@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { notifyOwners } from '@/lib/auth/approvals';
 import { clampString, parseFiniteNumber } from '@/lib/security/guards';
 import { withSharedLock } from '@/lib/office/store';
+import { dispatchExpoPushToUsers } from '@/lib/notifications/push-dispatch';
 
 function assertValidCoords(lat: number, lng: number) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
@@ -140,6 +141,18 @@ export async function triggerFieldSos(visitId: string, reason: string, actor: Se
       body: `SOS ALERT from ${actor.name} at ${data.destination_label}: ${safeReason} · GPS (${Number(data.last_lat).toFixed(4)}, ${Number(data.last_lng).toFixed(4)})`,
       metadata: { visitId, lat: data.last_lat, lng: data.last_lng, mapsLink },
     });
+
+    // The bell and chat row alone do not reach a locked phone: push the SOS to the owners' devices too.
+    await dispatchExpoPushToUsers(['USR-01', 'USR-02'], {
+      title: `FIELD SOS — ${actor.name}`,
+      body: `${data.destination_label}: ${safeReason}`.slice(0, 220),
+      channelId: 'urgent-alerts',
+      androidChannelId: 'urgent-alerts',
+      priority: 'high',
+      severity: 'critical',
+      url: '/os/field-gps',
+      data: { visitId: String(visitId), mapsLink },
+    }).catch(() => undefined);
 
     return data;
   });

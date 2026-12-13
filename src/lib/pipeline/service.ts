@@ -259,7 +259,7 @@ export async function createMortgageCaseWithVault(
   const assignedAdvisorId = scope === 'OWN' ? actor.id : input.advisorId || actor.id;
 
   const profile: BorrowerProfileType = input.borrowerProfile || 'salaried';
-  const residency = input.residencyStatus || (profile === 'non_resident' ? 'non_resident' : 'expat_resident');
+  const residency = input.residencyStatus || (profile === 'non_resident' || profile === 'non_resident_self_employed' ? 'non_resident' : 'expat_resident');
   const borrowerAge = Math.round(parseFiniteNumber(input.borrowerAge, { fallback: 35, min: 1, max: 95 }));
   const mortgageTypeClean = clampString(input.mortgageType || 'Resale Purchase (Secondary)', 80);
   const isFirstHome = input.isFirstHome ?? true;

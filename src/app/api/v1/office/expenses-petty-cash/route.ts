@@ -252,99 +252,105 @@ export async function POST(req: Request) {
       if (!SAFE_ID_RE.test(id)) {
         return NextResponse.json({ error: 'Valid claim id is required.' }, { status: 400 });
       }
-      const existing = await readSetting<StaffExpenseClaim | null>(`${CLAIM_PREFIX}${id}`, null);
-      if (!existing) {
-        return NextResponse.json({ error: 'Expense claim not found.' }, { status: 404 });
-      }
-      if (!isOwner && existing.submittedById !== auth.user.id) {
-        return NextResponse.json({ error: 'FORBIDDEN: You can only edit your own expense claims.' }, { status: 403 });
-      }
-      if (!isOwner && existing.status !== 'Submitted') {
-        return NextResponse.json(
-          { error: 'FORBIDDEN: Approved or reimbursed claims are locked. Contact an Owner for adjustments.' },
-          { status: 403 },
-        );
-      }
-
-      const hasNewAmount = body.amountAed !== undefined;
-      const vatMode: VatMode = VALID_VAT_MODES.has(String(body.vatMode ?? existing.vatMode) as VatMode)
-        ? (String(body.vatMode ?? existing.vatMode) as VatMode)
-        : existing.vatMode;
-      const vatModeChanged = body.vatMode !== undefined && vatMode !== existing.vatMode;
-
-      let netAed: number;
-      let vatAed: number;
-      let totalAed: number;
-
-      if (!hasNewAmount && !vatModeChanged) {
-        netAed = existing.netAmountAed;
-        vatAed = existing.vatAed;
-        totalAed = existing.amountAed;
-      } else {
-        const fallbackBase =
-          vatMode === 'INCLUSIVE_5_PCT'
-            ? existing.amountAed
-            : existing.netAmountAed || existing.amountAed;
-        const enteredAmount = parseFiniteNumber(hasNewAmount ? body.amountAed : fallbackBase, {
-          fallback: 0,
-          min: 0,
-          max: 5_000_000,
-        });
-        if (enteredAmount <= 0) {
-          return NextResponse.json({ error: 'Amount (AED) must be greater than zero.' }, { status: 400 });
+      // Same lock as decide_claim, so an Owner's decision made meanwhile cannot be overwritten by this edit.
+      const locked = await withSharedLock('expenses_petty_cash', async (): Promise<NextResponse | StaffExpenseClaim> => {
+        const existing = await readSetting<StaffExpenseClaim | null>(`${CLAIM_PREFIX}${id}`, null);
+        if (!existing) {
+          return NextResponse.json({ error: 'Expense claim not found.' }, { status: 404 });
         }
-        const split = computeVatSplit(enteredAmount, vatMode);
-        netAed = split.netAed;
-        vatAed = split.vatAed;
-        totalAed = split.totalAed;
-      }
-      const description = body.description !== undefined ? clampString(body.description, 800) : existing.description;
-      const proofRef = body.proofRef !== undefined ? clampString(body.proofRef, 120) : existing.proofRef;
-      const proofs = body.proofs !== undefined ? sanitizeProofAttachments(body.proofs) : existing.proofs;
-      const proofCheck = validateProofOrDescription({ description, proofRef, proofs });
-      if (!proofCheck.ok) {
-        return NextResponse.json({ error: proofCheck.error }, { status: 400 });
-      }
-
-      const updated: StaffExpenseClaim = {
-        ...existing,
-        date: body.date ? normalizeDate(body.date) : existing.date,
-        ledger: VALID_CLAIM_LEDGERS.has(String(body.ledger) as StaffClaimLedger)
-          ? (String(body.ledger) as StaffClaimLedger)
-          : existing.ledger,
-        category: body.category !== undefined ? clampString(body.category, 100) : existing.category,
-        vendor: body.vendor !== undefined ? clampString(body.vendor, 160) : existing.vendor,
-        description,
-        proofRef,
-        proofs,
-        netAmountAed: netAed,
-        vatAed,
-        amountAed: totalAed,
-        vatMode,
-        paymentMethod: body.paymentMethod !== undefined ? clampString(body.paymentMethod, 60) : existing.paymentMethod,
-        caseRef: body.caseRef !== undefined ? clampString(body.caseRef, 80) : existing.caseRef,
-        updatedAt: now,
-      };
-
-      await writeSetting(`${CLAIM_PREFIX}${id}`, updated, auth.user.id);
-      if (updated.linkedPettyCashId) {
-        const linkedPc = await readSetting<PettyCashEntry | null>(`${PETTY_PREFIX}${updated.linkedPettyCashId}`, null);
-        if (linkedPc) {
-          await writeSetting(
-            `${PETTY_PREFIX}${updated.linkedPettyCashId}`,
-            {
-              ...linkedPc,
-              date: updated.date,
-              amountAed: round2(updated.amountAed),
-              proofRef: updated.proofRef || updated.voucherNo,
-              proofs: updated.proofs,
-              description: `Petty cash reimbursement for ${updated.voucherNo} · ${updated.vendor}${updated.description ? ` — ${updated.description}` : ''}`.slice(0, 800),
-              updatedAt: now,
-            },
-            auth.user.id,
+        if (!isOwner && existing.submittedById !== auth.user.id) {
+          return NextResponse.json({ error: 'FORBIDDEN: You can only edit your own expense claims.' }, { status: 403 });
+        }
+        if (!isOwner && existing.status !== 'Submitted') {
+          return NextResponse.json(
+            { error: 'FORBIDDEN: Approved or reimbursed claims are locked. Contact an Owner for adjustments.' },
+            { status: 403 },
           );
         }
-      }
+
+        const hasNewAmount = body.amountAed !== undefined;
+        const vatMode: VatMode = VALID_VAT_MODES.has(String(body.vatMode ?? existing.vatMode) as VatMode)
+          ? (String(body.vatMode ?? existing.vatMode) as VatMode)
+          : existing.vatMode;
+        const vatModeChanged = body.vatMode !== undefined && vatMode !== existing.vatMode;
+
+        let netAed: number;
+        let vatAed: number;
+        let totalAed: number;
+
+        if (!hasNewAmount && !vatModeChanged) {
+          netAed = existing.netAmountAed;
+          vatAed = existing.vatAed;
+          totalAed = existing.amountAed;
+        } else {
+          const fallbackBase =
+            vatMode === 'INCLUSIVE_5_PCT'
+              ? existing.amountAed
+              : existing.netAmountAed || existing.amountAed;
+          const enteredAmount = parseFiniteNumber(hasNewAmount ? body.amountAed : fallbackBase, {
+            fallback: 0,
+            min: 0,
+            max: 5_000_000,
+          });
+          if (enteredAmount <= 0) {
+            return NextResponse.json({ error: 'Amount (AED) must be greater than zero.' }, { status: 400 });
+          }
+          const split = computeVatSplit(enteredAmount, vatMode);
+          netAed = split.netAed;
+          vatAed = split.vatAed;
+          totalAed = split.totalAed;
+        }
+        const description = body.description !== undefined ? clampString(body.description, 800) : existing.description;
+        const proofRef = body.proofRef !== undefined ? clampString(body.proofRef, 120) : existing.proofRef;
+        const proofs = body.proofs !== undefined ? sanitizeProofAttachments(body.proofs) : existing.proofs;
+        const proofCheck = validateProofOrDescription({ description, proofRef, proofs });
+        if (!proofCheck.ok) {
+          return NextResponse.json({ error: proofCheck.error }, { status: 400 });
+        }
+
+        const updated: StaffExpenseClaim = {
+          ...existing,
+          date: body.date ? normalizeDate(body.date) : existing.date,
+          ledger: VALID_CLAIM_LEDGERS.has(String(body.ledger) as StaffClaimLedger)
+            ? (String(body.ledger) as StaffClaimLedger)
+            : existing.ledger,
+          category: body.category !== undefined ? clampString(body.category, 100) : existing.category,
+          vendor: body.vendor !== undefined ? clampString(body.vendor, 160) : existing.vendor,
+          description,
+          proofRef,
+          proofs,
+          netAmountAed: netAed,
+          vatAed,
+          amountAed: totalAed,
+          vatMode,
+          paymentMethod: body.paymentMethod !== undefined ? clampString(body.paymentMethod, 60) : existing.paymentMethod,
+          caseRef: body.caseRef !== undefined ? clampString(body.caseRef, 80) : existing.caseRef,
+          updatedAt: now,
+        };
+
+        await writeSetting(`${CLAIM_PREFIX}${id}`, updated, auth.user.id);
+        if (updated.linkedPettyCashId) {
+          const linkedPc = await readSetting<PettyCashEntry | null>(`${PETTY_PREFIX}${updated.linkedPettyCashId}`, null);
+          if (linkedPc) {
+            await writeSetting(
+              `${PETTY_PREFIX}${updated.linkedPettyCashId}`,
+              {
+                ...linkedPc,
+                date: updated.date,
+                amountAed: round2(updated.amountAed),
+                proofRef: updated.proofRef || updated.voucherNo,
+                proofs: updated.proofs,
+                description: `Petty cash reimbursement for ${updated.voucherNo} · ${updated.vendor}${updated.description ? ` — ${updated.description}` : ''}`.slice(0, 800),
+                updatedAt: now,
+              },
+              auth.user.id,
+            );
+          }
+        }
+        return updated;
+      });
+      if (locked instanceof NextResponse) return locked;
+      const updated = locked;
       const payload = await buildPayloadForUser(auth.user);
       return NextResponse.json({ ok: true, claim: updated, data: payload });
     }

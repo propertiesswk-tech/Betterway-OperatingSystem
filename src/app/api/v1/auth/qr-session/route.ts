@@ -306,6 +306,14 @@ export async function POST(req: Request) {
           return NextResponse.json({ error: 'This unlock QR belongs to a different signed-in staff account.' }, { status: 403 });
         }
 
+        // Once approved, the QR is final: no second scan, no downgrade to "scanned", and no second account may take it over.
+        if (rec.status === 'confirmed') {
+          return NextResponse.json({ error: 'This QR was already approved.' }, { status: 409 });
+        }
+        if (rec.approvedUserId && rec.approvedUserId !== user.id) {
+          return NextResponse.json({ error: 'This QR is already being approved by another account.' }, { status: 409 });
+        }
+
         const updated: QrChallengeRecord = {
           ...rec,
           status: step,
