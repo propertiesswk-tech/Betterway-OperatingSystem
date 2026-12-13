@@ -1,4 +1,5 @@
 import { listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
+import { sendWebPushToUsers } from '@/lib/notifications/web-push';
 
 export type NotificationChannelId =
   | 'urgent-alerts'
@@ -158,10 +159,34 @@ export interface PushDispatchPayload {
 }
 
 /**
- * Best-effort native iOS / Android push delivery via Expo Push API (`exp.host/--/api/v2/push/send`).
- * Respects per-user channel preferences and sound settings. Never throws into calling business logic.
+ * Best-effort push to every phone and home-screen app of these people: the Android app through the Expo Push API
+ * (`exp.host/--/api/v2/push/send`) and the iPhone Safari home-screen app through Web Push.
+ * Respects per-user channel preferences. Never throws into calling business logic.
  */
 export async function dispatchExpoPushToUsers(
+  userIds: string[],
+  payload: PushDispatchPayload,
+): Promise<{ sent: number; skipped: number }> {
+  const channelId: NotificationChannelId = payload.channelId ?? 'case-handoffs';
+  const allowed: string[] = [];
+  for (const uid of Array.from(new Set(userIds.filter(Boolean)))) {
+    const state = await getUserPushState(uid).catch(() => null);
+    if (state?.prefs.channels[channelId] !== false) allowed.push(uid);
+  }
+  const [phones, web] = await Promise.all([
+    dispatchExpoOnly(userIds, payload),
+    sendWebPushToUsers(allowed, {
+      title: payload.title,
+      body: payload.body,
+      url: payload.url,
+      tag: payload.data?.tag ?? payload.data?.serverCallId,
+      ttl: payload.ttl,
+    }).catch(() => ({ sent: 0, skipped: 0 })),
+  ]);
+  return { sent: phones.sent + web.sent, skipped: phones.skipped + web.skipped };
+}
+
+async function dispatchExpoOnly(
   userIds: string[],
   payload: PushDispatchPayload,
 ): Promise<{ sent: number; skipped: number }> {

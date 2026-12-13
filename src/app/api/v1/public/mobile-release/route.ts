@@ -18,7 +18,7 @@ import { checkRateLimit, clampString, extractTrustedClientIp, timingSafeStringEq
 
 /**
  * GET /api/v1/public/mobile-release
- * Returns the latest published Betterway Android APK/AAB & iOS IPA release info.
+ * Returns the latest published Betterway Android APK/AAB release info.
  * Combines the webhook-persisted DB record (`office:mobile_release_latest`) with live GitHub Release metadata.
  */
 export async function GET(req: Request) {
@@ -43,7 +43,7 @@ export async function GET(req: Request) {
 
 /**
  * POST /api/v1/public/mobile-release
- * Called by GitHub Actions (`mobile-android-ios.yml`) whenever a new Android APK/AAB or iOS IPA is published
+ * Called by GitHub Actions (`mobile-android.yml`) whenever a new Android APK/AAB is published
  * after a green-tick merge to `main`, or manually by an authenticated Owner to re-broadcast an update notice.
  * Persists the latest release metadata and creates an in-OS notification for every active Betterway OS user.
  */
@@ -100,7 +100,7 @@ export async function POST(req: Request) {
     const rawBuild = Number(b.buildNumber);
     const buildNumber = Number.isInteger(rawBuild) && rawBuild > 0 && rawBuild < 1_000_000 ? rawBuild : extractBuildNumber(String(b.title ?? ''));
     const tag = clampString(b.tag ?? RELEASE_TAG, 60) || RELEASE_TAG;
-    const title = clampString(b.title ?? `Betterway Mortgages app v${version} (Android APK/AAB & iOS)`, 180);
+    const title = clampString(b.title ?? `Betterway Mortgages app v${version} (Android APK/AAB)`, 180);
     const notes = clampString(b.notes ?? FALLBACK_RELEASE.notes, 1200);
     const publishedAt = clampString(b.publishedAt ?? new Date().toISOString(), 60) || new Date().toISOString();
     const rawReleaseUrl = clampString(b.releaseUrl ?? FALLBACK_RELEASE.releaseUrl, 400);
@@ -139,8 +139,6 @@ export async function POST(req: Request) {
       assets: {
         androidApk: parseAsset(rawAssets.androidApk) ?? existing?.assets?.androidApk ?? null,
         androidAab: parseAsset(rawAssets.androidAab) ?? existing?.assets?.androidAab ?? null,
-        iosIpa: parseAsset(rawAssets.iosIpa) ?? existing?.assets?.iosIpa ?? null,
-        iosSim: parseAsset(rawAssets.iosSim) ?? existing?.assets?.iosSim ?? null,
       },
       checkedAt: new Date().toISOString(),
     };
@@ -161,12 +159,7 @@ export async function POST(req: Request) {
         .map((u: { id?: string }) => u.id)
         .filter((id): id is string => typeof id === 'string' && id.length > 0);
       if (userIds.length > 0) {
-        const availablePlatforms = [
-          release.assets.androidApk ? 'Android APK' : null,
-          release.assets.iosIpa ? 'iOS IPA' : null,
-        ]
-          .filter(Boolean)
-          .join(' & ') || 'Android & iOS';
+        const availablePlatforms = 'Android';
 
         await db.from('notifications').insert(
           userIds.map((uid: string) => ({

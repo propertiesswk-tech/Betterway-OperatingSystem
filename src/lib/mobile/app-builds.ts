@@ -10,7 +10,7 @@ import { getLatestMobileRelease, type MobileReleaseInfo } from '@/lib/mobile/rel
 export interface AppBuildRecord {
   build: number;
   version: string;
-  platform: 'android' | 'ios';
+  platform: 'android';
   seenAt: string;
 }
 
@@ -20,9 +20,8 @@ export function parseAppBuildHeaders(headers: Headers): Omit<AppBuildRecord, 'se
   if (headers.get('x-bw-client') !== 'native') return null;
   const build = Number(headers.get('x-bw-app-build'));
   if (!Number.isInteger(build) || build <= 0 || build >= 1_000_000) return null;
-  const platform = headers.get('x-bw-app-platform') === 'ios' ? 'ios' : 'android';
   const version = (headers.get('x-bw-app-version') || '').replace(/[^0-9A-Za-z.+-]/g, '').slice(0, 40);
-  return { build, version, platform };
+  return { build, version, platform: 'android' };
 }
 
 export async function readAppBuild(userId: string): Promise<AppBuildRecord | null> {
@@ -58,15 +57,11 @@ export function computeUpdateStatus(
   release: Pick<MobileReleaseInfo, 'buildNumber' | 'version' | 'assets' | 'releaseUrl' | 'publishedAt'>,
   myBuild: number | null,
   hasPhoneDevice: boolean,
-  platform: 'android' | 'ios' = 'android',
 ): UpdateStatus {
   const latestBuild = release.buildNumber && release.buildNumber > 0 ? release.buildNumber : null;
   const hasApp = myBuild !== null || hasPhoneDevice;
   const needsUpdate = latestBuild !== null && hasApp && (myBuild === null || myBuild < latestBuild);
-  const downloadUrl =
-    platform === 'ios'
-      ? release.assets?.iosIpa?.url ?? release.releaseUrl ?? null
-      : release.assets?.androidApk?.url ?? null;
+  const downloadUrl = release.assets?.androidApk?.url ?? null;
   return {
     latestBuild,
     latestVersion: release.version,
@@ -87,12 +82,6 @@ export async function getUpdateStatusForUser(userId: string, headers: Headers): 
     getUserPushState(userId).catch(() => ({ devices: [] as Array<{ platform: string }> })),
   ]);
   const myBuild = fromHeaders?.build ?? stored?.build ?? null;
-  const hasPhoneDevice = push.devices.some((d) => d.platform === 'android' || d.platform === 'ios');
-  const inferredPlatform: 'android' | 'ios' =
-    fromHeaders?.platform ??
-    stored?.platform ??
-    (push.devices.some((d) => d.platform === 'ios') && !push.devices.some((d) => d.platform === 'android')
-      ? 'ios'
-      : 'android');
-  return computeUpdateStatus(release, myBuild, hasPhoneDevice, inferredPlatform);
+  const hasPhoneDevice = push.devices.some((d) => d.platform === 'android');
+  return computeUpdateStatus(release, myBuild, hasPhoneDevice);
 }

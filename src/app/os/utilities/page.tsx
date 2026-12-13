@@ -49,7 +49,7 @@ const UTILITY_SUB_TABS: ReadonlyArray<SubFeatureItem<UtilitySubTab>> = [
   { id: 'translate', num: '05', label: 'Translator (9 Langs)', icon: Languages },
   { id: 'calc_qr', num: '06', label: 'Calculators & QR', icon: Calculator },
   { id: 'search', num: '07', label: 'Unified Search', icon: Search },
-  { id: 'mobile', num: '08', label: 'Mobile Apps (Android & iOS)', icon: Smartphone },
+  { id: 'mobile', num: '08', label: 'Mobile Apps (Android & iPhone)', icon: Smartphone },
   { id: 'customise', num: '09', label: 'Customise UI Studio', icon: Palette },
 ];
 
@@ -104,7 +104,7 @@ export default function UtilitiesPage() {
   const [showAllExcel, setShowAllExcel] = useState(false);
   const [selectedLetter, setSelectedLetter] = useState(LETTER_TEMPLATES[0]);
 
-  // Live Mobile App Release (Android APK/AAB & iOS IPA)
+  // Live Mobile App Release (Android APK/AAB)
   const [mobileRelease, setMobileRelease] = useState<{
     version: string;
     tag: string;
@@ -117,8 +117,6 @@ export default function UtilitiesPage() {
     assets: {
       androidApk: { name: string; url: string; sizeBytes?: number } | null;
       androidAab: { name: string; url: string; sizeBytes?: number } | null;
-      iosIpa: { name: string; url: string; sizeBytes?: number } | null;
-      iosSim: { name: string; url: string; sizeBytes?: number } | null;
     };
   } | null>(null);
   const [checkingMobile, setCheckingMobile] = useState(false);
@@ -356,9 +354,9 @@ export default function UtilitiesPage() {
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Mobile App Sync</div>
                 <div className="font-display text-2xl font-extrabold text-white mt-0.5 flex items-center gap-1.5">
-                  <Smartphone size={18} className="text-[var(--bw-primary-bright)]" /> iOS &amp; Android
+                  <Smartphone size={18} className="text-[var(--bw-primary-bright)]" /> Android &amp; iPhone
                 </div>
-                <div className="text-[11px] text-slate-300">Capacitor 7 + PWA Ready</div>
+                <div className="text-[11px] text-slate-300">Android app + iPhone home-screen app</div>
               </div>
             </div>
 
@@ -615,7 +613,7 @@ export default function UtilitiesPage() {
         </div>
       )}
 
-      {/* 08 MOBILE APPS (ANDROID & iOS) */}
+      {/* 08 MOBILE APPS (ANDROID APP & IPHONE HOME-SCREEN APP) */}
       {tab === 'mobile' && (
         <div className="grid md:grid-cols-2 gap-5 text-xs">
           <GlossyBlackCard className="p-6 space-y-4" accent="dual">
@@ -632,16 +630,16 @@ export default function UtilitiesPage() {
                 <RefreshCw size={11} /> {checkingMobile ? 'Checking…' : 'Check for Update'}
               </button>
             </div>
-            <h3 className="font-display text-xl font-extrabold text-white">Native Betterway Mobile Apps (Android &amp; iOS)</h3>
+            <h3 className="font-display text-xl font-extrabold text-white">Betterway Mobile Apps (Android &amp; iPhone)</h3>
             <ul className="space-y-2 text-slate-300 leading-relaxed">
               <li>• <strong className="text-white">Android (APK + Play AAB):</strong> Direct-install APK &amp; Google Play AAB automatically rebuilt and published to <code className="text-[var(--bw-gold-soft)]">mobile-latest</code> after every green-tick merge to <code className="text-white">main</code>.</li>
-              <li>• <strong className="text-white">iOS (IPA + Simulator):</strong> Native Expo/React Native iOS build synced with Owner UI theme, custom modules, hidden menus, unified tasks, and live <code className="text-[var(--bw-primary-bright)]">os.betterwaymortgages.ae</code> API.</li>
-              <li>• <strong className="text-white">Live In-OS Update Alerts:</strong> Every new published build automatically pushes an in-OS notification banner &amp; bell alert so staff always stay on the latest APK/IPA.</li>
+              <li>• <strong className="text-white">iPhone (Safari home-screen app):</strong> Same screens as Android, always current, no download. Open <code className="text-[var(--bw-primary-bright)]">os.betterwaymortgages.ae/app</code> in Safari, tap Share, then Add to Home Screen.</li>
+              <li>• <strong className="text-white">Live In-OS Update Alerts:</strong> Every new published build automatically pushes an in-OS notification banner &amp; bell alert so Android staff always stay on the latest APK.</li>
             </ul>
 
             <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-white">{mobileRelease?.title || 'Betterway Mortgages app v4.0.0 (Android APK/AAB & iOS)'}</span>
+                <span className="font-bold text-white">{mobileRelease?.title || 'Betterway Mortgages app v4.0.0 (Android APK/AAB)'}</span>
                 {mobileRelease?.commitSha && (
                   <span className="font-mono-num text-[10.5px] px-2 py-0.5 rounded-full bg-[var(--bw-primary)]/25 text-[var(--bw-primary-bright)]">
                     #{mobileRelease.commitSha}
@@ -677,17 +675,12 @@ export default function UtilitiesPage() {
                   <Download size={13} /> Play Store AAB
                 </a>
               )}
-              <a
-                href={mobileRelease?.assets?.iosIpa?.url || mobileRelease?.releaseUrl || 'https://github.com/swkpropertiesuae/BETTERWAYOS/releases/tag/mobile-latest'}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/app"
                 className="px-3.5 py-2 rounded-full bg-[var(--bw-gold)] text-[var(--bw-panel)] text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-95 transition"
               >
-                <Smartphone size={13} />
-                {mobileRelease?.assets?.iosIpa
-                  ? `Download iOS IPA (${(mobileRelease.assets.iosIpa.sizeBytes ? `${(mobileRelease.assets.iosIpa.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : `v${mobileRelease.version}`)})`
-                  : `iOS IPA & Simulator (v${mobileRelease?.version || '4.0.0'})`}
-              </a>
+                <Smartphone size={13} /> iPhone: Add to Home Screen
+              </Link>
               {canCustomise && (
                 <button
                   type="button"
@@ -714,7 +707,7 @@ export default function UtilitiesPage() {
                 'All-Format File Attachments',
                 '12 UAE Calculators',
                 'Owner Theme & Menu Sync',
-                'Auto-Build APK/IPA on Merge',
+                'Auto-Build APK on Merge',
               ].map((f) => (
                 <div key={f} className="p-3 rounded-2xl bg-[var(--bw-soft)] border border-[var(--bw-line)] font-semibold flex items-center gap-2">
                   <CheckCircle2 size={13} className="text-[var(--bw-primary)] shrink-0" /> {f}

@@ -9,26 +9,6 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#070e1a",
     "primaryColor": "#0e6954",
-    "ios": {
-      "bundleIdentifier": "com.betterwaymortgages.os",
-      "buildNumber": "48",
-      "supportsTablet": true,
-      "config": {
-        "usesNonExemptEncryption": false
-      },
-      "infoPlist": {
-        "NSFaceIDUsageDescription": "Use Face ID to unlock Betterway and confirm owner approvals.",
-        "NSCameraUsageDescription": "Scan the reception QR code to check in, and turn on your camera for video calls.",
-        "NSLocationWhenInUseUsageDescription": "Confirm you are at the office when you check in.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Remind you to check in when you arrive at the Betterway office and to submit your daily close when you leave.",
-        "NSMicrophoneUsageDescription": "Record voice messages and talk on Betterway calls.",
-        "UIBackgroundModes": [
-          "audio",
-          "voip",
-          "remote-notification"
-        ]
-      }
-    },
     "android": {
       "package": "com.betterwaymortgages.os",
       "versionCode": 48,
@@ -147,7 +127,6 @@
       [
         "expo-callkit-telecom",
         {
-          "iconTemplateIos": "./assets/adaptive-monochrome.png",
           "notificationIconAndroid": "./assets/adaptive-monochrome.png",
           "incomingCallTimeout": 45,
           "outgoingCallTimeout": 60,
@@ -164,6 +143,9 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "platforms": [
+      "android"
+    ]
   }
 }

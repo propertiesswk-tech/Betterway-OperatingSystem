@@ -22,12 +22,9 @@ interface PublicBuildMeta {
   buildNumber: number | null;
   hasAndroidApk: boolean;
   androidSizeMb: number | null;
-  hasIosIpa: boolean;
-  iosSizeMb: number | null;
 }
 
 const ANDROID_DOWNLOAD_ENDPOINT = '/api/v1/public/mobile-download?platform=android';
-const IOS_DOWNLOAD_ENDPOINT = '/api/v1/public/mobile-download?platform=ios';
 
 function detectDeviceKind(): DeviceKind {
   if (typeof navigator === 'undefined') return 'desktop';
@@ -47,8 +44,6 @@ export default function BrandedMobileAppDownloadPage() {
     buildNumber: null,
     hasAndroidApk: false,
     androidSizeMb: null,
-    hasIosIpa: false,
-    iosSizeMb: null,
   });
   const autoTriggeredRef = useRef(false);
 
@@ -80,7 +75,6 @@ export default function BrandedMobileAppDownloadPage() {
             buildNumber?: number;
             assets?: {
               androidApk?: { sizeBytes?: number } | null;
-              iosIpa?: { sizeBytes?: number } | null;
             };
           };
         } | null;
@@ -89,14 +83,11 @@ export default function BrandedMobileAppDownloadPage() {
 
         const rel = json?.release;
         const androidAsset = rel?.assets?.androidApk ?? null;
-        const iosAsset = rel?.assets?.iosIpa ?? null;
         const nextMeta: PublicBuildMeta = {
           version: rel?.version || '4.0.0',
           buildNumber: typeof rel?.buildNumber === 'number' ? rel.buildNumber : null,
           hasAndroidApk: Boolean(androidAsset),
           androidSizeMb: androidAsset?.sizeBytes ? Math.round(androidAsset.sizeBytes / 1_048_576) : null,
-          hasIosIpa: Boolean(iosAsset),
-          iosSizeMb: iosAsset?.sizeBytes ? Math.round(iosAsset.sizeBytes / 1_048_576) : null,
         };
         setMeta(nextMeta);
 
@@ -292,15 +283,6 @@ export default function BrandedMobileAppDownloadPage() {
                   >
                     Open Betterway OS <ArrowRight size={14} />
                   </Link>
-                  {meta.hasIosIpa ? (
-                    <a
-                      href={IOS_DOWNLOAD_ENDPOINT}
-                      download
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-3.5 py-2 text-xs font-bold text-white no-underline hover:bg-white/10 transition"
-                    >
-                      <Download size={13} /> iOS Package (.ipa{meta.iosSizeMb ? ` · ${meta.iosSizeMb} MB` : ''})
-                    </a>
-                  ) : null}
                 </div>
               </div>
             )}
@@ -322,15 +304,6 @@ export default function BrandedMobileAppDownloadPage() {
                     >
                       <Download size={14} /> Download Android App (.apk
                       {meta.androidSizeMb ? ` · ${meta.androidSizeMb} MB` : ''})
-                    </a>
-                  ) : null}
-                  {meta.hasIosIpa ? (
-                    <a
-                      href={IOS_DOWNLOAD_ENDPOINT}
-                      download
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#D7B158]/50 bg-[#D7B158]/15 px-4 py-2.5 text-xs font-extrabold text-[#D7B158] no-underline hover:bg-[#D7B158]/25 transition"
-                    >
-                      <Smartphone size={14} /> iOS Package (.ipa{meta.iosSizeMb ? ` · ${meta.iosSizeMb} MB` : ''})
                     </a>
                   ) : null}
                   <Link
@@ -403,7 +376,7 @@ export default function BrandedMobileAppDownloadPage() {
                 <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#D7B158]">
                   Separate WhatsApp-Style App
                 </div>
-                <div className="text-sm font-extrabold text-white">Betterway Inside (.apk &amp; iPhone Safari)</div>
+                <div className="text-sm font-extrabold text-white">Betterway Inside (Android app &amp; iPhone Safari)</div>
                 <div className="text-[11px] text-slate-300">
                   Internal WhatsApp chats, Cloud PBX extensions &amp; Zero-Leak Lead Vault.
                 </div>

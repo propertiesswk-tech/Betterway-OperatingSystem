@@ -13,7 +13,14 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: '#0b192c',
     theme_color: '#0b192c',
     categories: ['finance', 'business', 'productivity'],
+    id: '/os',
     icons: [
+      {
+        src: '/brand/betterway-app-icon-192.png',
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'any',
+      },
       {
         src: '/brand/betterway-app-icon-dark-squircle-512x512.png',
         sizes: '512x512',

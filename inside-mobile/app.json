@@ -44,7 +44,6 @@
       [
         "expo-callkit-telecom",
         {
-          "iconTemplateIos": "./assets/adaptive-monochrome.png",
           "notificationIconAndroid": "./assets/adaptive-monochrome.png",
           "incomingCallTimeout": 45,
           "outgoingCallTimeout": 60,
@@ -71,22 +70,6 @@
         }
       ]
     ],
-    "ios": {
-      "bundleIdentifier": "com.betterwaymortgages.inside",
-      "supportsTablet": true,
-      "config": {
-        "usesNonExemptEncryption": false
-      },
-      "infoPlist": {
-        "NSMicrophoneUsageDescription": "Talk on calls and record voice messages.",
-        "NSCameraUsageDescription": "Send photos and documents in chats.",
-        "UIBackgroundModes": [
-          "audio",
-          "voip",
-          "remote-notification"
-        ]
-      }
-    },
     "android": {
       "package": "com.betterwaymortgages.inside",
       "versionCode": 1,
@@ -104,6 +87,9 @@
       },
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize"
-    }
+    },
+    "platforms": [
+      "android"
+    ]
   }
 }

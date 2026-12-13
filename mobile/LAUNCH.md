@@ -1,7 +1,7 @@
-# Launching Betterway on the App Store and Google Play
+# Launching Betterway on Google Play (and iPhone via Safari)
 
 The app talks to `https://os.betterwaymortgages.ae` (`app.json` → `extra.apiBaseUrl`), and no other server: it is the only host built into the app (`mobile/src/lib/server-trust.ts`), and the sign-in screen has no server switch. Make sure that domain serves the live OS (see `docs/AWS_CLOUDFLARE_DEPLOYMENT.md`) before release. Calls run on your own
-LiveKit server and ring like a normal phone call (CallKit on iPhone, the system call screen on Android).
+LiveKit server and ring like a normal phone call (the system call screen on Android, even with the app closed).
 
 Do these in order. Steps 1–3 are one-time.
 
@@ -21,12 +21,7 @@ Needs a Linux server with a public IP (2 vCPU / 4 GB handles a few dozen people 
 
 Without these, the app says "Calls are not set up" instead of connecting.
 
-## 2. Native ring (VoIP push)
-
-**iPhone (Apple Developer account):**
-1. Certificates, Identifiers & Profiles → Keys → create a key with **Apple Push Notifications service (APNs)**. Download the `.p8`.
-2. In the OS's production environment, add: `APNS_KEY_P8` (the whole .p8 file contents), `APNS_KEY_ID`, `APNS_TEAM_ID`,
-   `APNS_BUNDLE_ID=com.betterwaymortgages.os`. Add `APNS_SANDBOX=1` only while testing internal/dev builds signed for development.
+## 2. Native ring and push (Firebase)
 
 **Android (Firebase):**
 1. Firebase console → add an Android app with package `com.betterwaymortgages.os` → download `google-services.json`.
@@ -38,8 +33,6 @@ Phones without the native ring (older app version, or the keys above missing) st
 
 ## 3. Store accounts
 
-- Apple: App Store Connect app with bundle id `com.betterwaymortgages.os`. App Review: mention that VoIP push is used
-  only to ring incoming Betterway staff calls (CallKit), and give a reviewer login.
 - Google Play: app with package `com.betterwaymortgages.os`. In the Play Console declaration for
   `USE_FULL_SCREEN_INTENT`, choose "calling" (the app shows incoming calls).
 
@@ -48,11 +41,11 @@ Phones without the native ring (older app version, or the keys above missing) st
 ```bash
 cd mobile
 npx eas-cli@latest login
-npx eas-cli@latest build --platform all --profile production
-npx eas-cli@latest submit --platform all --profile production
+npx eas-cli@latest build --platform android --profile production
+npx eas-cli@latest submit --platform android --profile production
 ```
 
-`--profile preview` gives an installable Android APK and an internal iOS build for testing first.
+`--profile preview` gives an installable Android APK for testing first.
 
 ## Test before you submit (two real phones)
 
@@ -60,3 +53,10 @@ npx eas-cli@latest submit --platform all --profile production
 - Decline from the lock screen; caller hangs up while it rings (the ring must stop).
 - Group call from a desk, a "New call" with 3+ people, and "Add" during a 1:1 call.
 - One phone on mobile data and one on office Wi-Fi (checks the TURN relay).
+
+## iPhone (no App Store)
+
+There is no iPhone app to submit. iPhone and iPad users open `https://os.betterwaymortgages.ae/app` in **Safari**, tap
+**Share → Add to Home Screen**, and open the Betterway icon: it runs full-screen with the same screens as Android.
+Allow notifications when asked (iOS 16.4 or newer). Set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
+`VAPID_SUBJECT` on the OS server so those notifications can be sent (see `.env.example`).

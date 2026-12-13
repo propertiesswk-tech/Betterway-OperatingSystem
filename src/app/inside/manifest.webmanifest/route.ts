@@ -22,6 +22,12 @@ export function GET() {
     categories: ['communication', 'business', 'productivity'],
     icons: [
       {
+        src: '/brand/betterway-app-icon-192.png',
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'any',
+      },
+      {
         src: '/brand/betterway-app-icon-dark-squircle-512x512.png',
         sizes: '512x512',
         type: 'image/png',

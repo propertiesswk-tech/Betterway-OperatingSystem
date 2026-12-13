@@ -1,8 +1,8 @@
-# Betterway Mortgages — native mobile app (Android & iOS)
+# Betterway Mortgages — native Android app
 
-A true native app (React Native + Expo SDK 58, Expo Router, native tab bars, SF Symbols / Material Symbols, Face ID / fingerprint) for the Betterway team. It talks to the same Betterway OS API (`/api/v1`) as the web app, so owners and staff see one live system.
+A true native app (React Native + Expo SDK 58, Expo Router, native tab bars, Material Symbols, Face ID / fingerprint) for the Betterway team. It talks to the same Betterway OS API (`/api/v1`) as the web app, so owners and staff see one live system.
 
-App id on both stores: `com.betterwaymortgages.os` (same id as the old Capacitor wrapper, so installs upgrade in place).
+App id on Google Play: `com.betterwaymortgages.os` (same id as the old Capacitor wrapper, so installs upgrade in place).
 
 ## What each role gets
 
@@ -43,21 +43,21 @@ Open **Utilities** from the ⚡ icon on Command/Today or from Me/Profile.
 ```bash
 cd mobile
 npm install
-npx expo run:android   # or: npx expo run:ios (macOS + Xcode)
+npx expo run:android
 ```
 
 Point at another server with `EXPO_PUBLIC_API_URL=https://staging.example.com`. `npx expo start --web` renders a browser preview for UI work only (no keychain).
 
-Checks: `npx tsc --noEmit`, `npx expo lint`, `npx expo export --platform ios --platform android`.
+Checks: `npx tsc --noEmit`, `npx expo lint`, `npx expo export --platform android`.
 
 ## Builds
 
-`.github/workflows/mobile-android-ios.yml` runs on pushes touching `mobile/**`:
+`.github/workflows/mobile-android.yml` runs on pushes touching `mobile/**`:
 - **Android**: `expo prebuild` → Gradle → `Betterway-Mortgages-Android-v4.0.0.apk` (sideload) and `.aab` (Play Store). Signed with the `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` secrets (`plugins/with-release-signing.js`); without them it falls back to the debug key.
-- **iOS** (paused: set the repository variable `BW_BUILD_IOS` to `true` to build it again): unsigned `.ipa` and a Simulator `.app.zip`. App Store / TestFlight needs an Apple Developer account: sign in Xcode, or use `npx eas-cli build -p ios`.
-- On `main`, artifacts are published to the `mobile-latest` GitHub release, titled with the build number (`… build 44 …`). Raise `versionCode` / `buildNumber` in `app.json` for every release: staff whose phones run an older build get an update popup on the web dashboard (every hour until they install it) and an alert and banner on the app's home screen.
+- **iPhone**: there is no iOS build. iPhone users open `https://os.betterwaymortgages.ae/app` in Safari, tap Share, then **Add to Home Screen**: the same screens and sign-in, always current.
+- On `main`, artifacts are published to the `mobile-latest` GitHub release, titled with the build number (`… build 44 …`). Raise `versionCode` / `versionCode` in `app.json` for every release: staff whose phones run an older build get an update popup on the web dashboard (every hour until they install it) and an alert and banner on the app's home screen.
 
-`android/` and `ios/` are generated (Continuous Native Generation) and not committed; change native config in `app.json` or `plugins/`.
+`android/` is generated (Continuous Native Generation) and not committed; change native config in `app.json` or `plugins/`.
 
 ## Server contract
 

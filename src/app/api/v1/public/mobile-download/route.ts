@@ -4,8 +4,6 @@ import { checkRateLimit, extractTrustedClientIp } from '@/lib/security/guards';
 
 export const dynamic = 'force-dynamic';
 
-type DownloadPlatform = 'android' | 'ios';
-
 function isAllowedUpstreamAssetUrl(candidate: string): boolean {
   try {
     const u = new URL(candidate);
@@ -25,11 +23,11 @@ function sanitizeVersion(raw: string | undefined): string {
   return clean || '4.0.0';
 }
 
-function parsePlatform(req: Request): DownloadPlatform | null {
+/** Android is the only downloadable package; iPhone installs from Safari (Add to Home Screen). */
+function parsePlatform(req: Request): 'android' | null {
   const url = new URL(req.url);
   const raw = (url.searchParams.get('platform') || 'android').trim().toLowerCase();
   if (raw === 'android' || raw === 'apk') return 'android';
-  if (raw === 'ios' || raw === 'ipa') return 'ios';
   return null;
 }
 
@@ -46,23 +44,20 @@ async function handleDownload(req: Request, method: 'GET' | 'HEAD') {
   const platform = parsePlatform(req);
   if (!platform) {
     return NextResponse.json(
-      { ok: false, error: 'Unsupported platform. Choose android or ios.' },
+      { ok: false, error: 'Only the Android package can be downloaded. On iPhone, open this site in Safari and use Share → Add to Home Screen.' },
       { status: 400, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 
   try {
     const release = await getLatestMobileRelease(false);
-    const asset = platform === 'ios' ? release.assets.iosIpa : release.assets.androidApk;
+    const asset = release.assets.androidApk;
 
     if (!asset?.url || !isAllowedUpstreamAssetUrl(asset.url)) {
       return NextResponse.json(
         {
           ok: false,
-          error:
-            platform === 'ios'
-              ? 'The Betterway iOS package is currently syncing. Use Safari → Add to Home Screen for instant access.'
-              : 'The latest Betterway Android App build is currently syncing. Please try again in a moment.',
+          error: 'The latest Betterway Android App build is currently syncing. Please try again in a moment.',
         },
         { status: 503, headers: { 'Cache-Control': 'no-store' } },
       );
@@ -90,10 +85,8 @@ async function handleDownload(req: Request, method: 'GET' | 'HEAD') {
     }
 
     const version = sanitizeVersion(release.version);
-    const ext = platform === 'ios' ? 'ipa' : 'apk';
-    const filename = `Betterway-Mortgages-v${version}.${ext}`;
-    const contentType =
-      platform === 'ios' ? 'application/octet-stream' : 'application/vnd.android.package-archive';
+    const filename = `Betterway-Mortgages-v${version}.apk`;
+    const contentType = 'application/vnd.android.package-archive';
 
     const headers = new Headers();
     headers.set('Content-Type', contentType);

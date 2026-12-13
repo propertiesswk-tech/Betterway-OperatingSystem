@@ -1,14 +1,12 @@
 import crypto from 'node:crypto';
-import http2 from 'node:http2';
 import { listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 
 /**
- * Native call ring: an APNs VoIP push (iOS, CallKit) or an FCM data message (Android, Core-Telecom)
- * that expo-callkit-telecom turns into the system incoming-call screen, even when the app is killed.
- * Env (iOS): APNS_KEY_P8 (contents of the .p8), APNS_KEY_ID, APNS_TEAM_ID, APNS_BUNDLE_ID, APNS_SANDBOX=1 for dev builds.
- * Env (Android): FCM_SERVICE_ACCOUNT_JSON (the Firebase service-account JSON).
+ * Native call ring: an FCM data message (Android, Core-Telecom) that expo-callkit-telecom turns into the
+ * system incoming-call screen, even when the app is killed. iPhones use the Safari home-screen app (no VoIP push).
+ * Env: FCM_SERVICE_ACCOUNT_JSON (the Firebase service-account JSON).
  */
-export type VoipTokenType = 'APNS_VOIP' | 'FCM';
+export type VoipTokenType = 'FCM';
 export interface VoipDevice {
   token: string;
   type: VoipTokenType;
@@ -18,10 +16,13 @@ export interface VoipDevice {
 const key = (uid: string) => `voip_devices:${uid}`;
 const TOKEN_RE = /^[A-Za-z0-9:_-]{32,512}$/;
 
-export const getVoipDevices = (uid: string) => readSetting<VoipDevice[]>(key(uid), []).catch(() => [] as VoipDevice[]);
+export const getVoipDevices = (uid: string) =>
+  readSetting<VoipDevice[]>(key(uid), [])
+    .then((list) => list.filter((d) => d.type === 'FCM')) // drop tokens saved by the retired iPhone app
+    .catch(() => [] as VoipDevice[]);
 
 export async function saveVoipDevice(uid: string, token: string, type: VoipTokenType): Promise<void> {
-  if (!TOKEN_RE.test(token) || !['APNS_VOIP', 'FCM'].includes(type)) throw new Error('Invalid VoIP push token.');
+  if (!TOKEN_RE.test(token) || type !== 'FCM') throw new Error('Invalid VoIP push token.');
   // The phone now rings only for the person signed in on it: take its token off anyone else's list.
   const all = await listSettings<VoipDevice[]>('voip_devices:').catch(() => ({}) as Record<string, VoipDevice[]>);
   for (const [otherId, list] of Object.entries(all)) {
@@ -41,73 +42,6 @@ export async function removeVoipDevice(uid: string, token: string): Promise<void
 }
 
 const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url');
-
-// ---------- APNs (token auth, ES256) ----------
-let apnsJwt: { token: string; at: number } | null = null;
-function apnsAuth(): string | null {
-  const p8 = process.env.APNS_KEY_P8?.replace(/\\n/g, '\n');
-  const kid = process.env.APNS_KEY_ID;
-  const iss = process.env.APNS_TEAM_ID;
-  if (!p8 || !kid || !iss) return null;
-  if (apnsJwt && Date.now() - apnsJwt.at < 50 * 60_000) return apnsJwt.token; // Apple wants 20–60 min reuse
-  const head = b64url(JSON.stringify({ alg: 'ES256', kid }));
-  const body = b64url(JSON.stringify({ iss, iat: Math.floor(Date.now() / 1000) }));
-  const sig = crypto.sign('sha256', Buffer.from(`${head}.${body}`), { key: p8, dsaEncoding: 'ieee-p1363' });
-  apnsJwt = { token: `${head}.${body}.${b64url(sig)}`, at: Date.now() };
-  return apnsJwt.token;
-}
-
-function sendApns(token: string, payload: object): Promise<number> {
-  let auth: string | null = null;
-  try {
-    auth = apnsAuth();
-  } catch {
-    return Promise.resolve(0);
-  }
-  const topic = `${process.env.APNS_BUNDLE_ID || 'com.betterwaymortgages.os'}.voip`;
-  if (!auth) return Promise.resolve(0);
-  const host = process.env.APNS_SANDBOX === '1' ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
-  return new Promise((resolveRaw) => {
-    let settled = false;
-    const client = http2.connect(host);
-    const resolve = (n: number) => {
-      if (settled) return;
-      settled = true;
-      try {
-        client.close();
-      } catch {
-        /* already closed */
-      }
-      resolveRaw(n);
-    };
-    client.on('error', () => resolve(0));
-    const req = client.request({
-      ':method': 'POST',
-      ':path': `/3/device/${token}`,
-      authorization: `bearer ${auth}`,
-      'apns-topic': topic,
-      'apns-push-type': 'voip',
-      'apns-priority': '10',
-      'apns-expiration': '0', // a ring that arrives late is worse than none
-    });
-    let status = 0;
-    req.on('response', (h) => (status = Number(h[':status']) || 0));
-    req.on('end', () => {
-      client.close();
-      resolve(status);
-    });
-    req.on('error', () => {
-      client.close();
-      resolve(0);
-    });
-    req.setTimeout(8_000, () => {
-      req.close();
-      resolve(0);
-    });
-    req.resume();
-    req.end(JSON.stringify(payload));
-  });
-}
 
 // ---------- FCM HTTP v1 (service account, RS256) ----------
 let fcmAccess: { token: string; exp: number; project: string } | null = null;
@@ -167,18 +101,18 @@ export async function sendIncomingCallPush(userIds: string[], call: IncomingCall
   return fallback;
 }
 
-/** Stops a ringing phone whose app is killed (Android; on iOS the woken app ends the call itself). */
+/** Stops a ringing phone whose app is killed (Android). */
 export async function sendCallEndedPush(userIds: string[], serverCallId: string, reason: 'remoteEnded' | 'unanswered' | 'answeredElsewhere' | 'declinedElsewhere'): Promise<void> {
   await Promise.all(
     userIds.map(async (uid) => {
-      const devices = (await getVoipDevices(uid)).filter((d) => d.type === 'FCM'); // a VoIP push on iOS must report a new call
+      const devices = await getVoipDevices(uid);
       await Promise.all(devices.map((d) => sendTo(uid, d, 'callEnded', { eventId: crypto.randomUUID(), serverCallId, reason })));
     }),
   );
 }
 
 async function sendTo(uid: string, d: VoipDevice, messageType: 'incomingCall' | 'callEnded', event: object): Promise<boolean> {
-  const status = d.type === 'APNS_VOIP' ? await sendApns(d.token, { [messageType]: event }) : await sendFcm(d.token, { messageType, [messageType]: JSON.stringify(event) });
-  if (status === 410 || (d.type === 'FCM' && status === 404)) await removeVoipDevice(uid, d.token); // app uninstalled / token rotated
+  const status = await sendFcm(d.token, { messageType, [messageType]: JSON.stringify(event) });
+  if (status === 410 || status === 404) await removeVoipDevice(uid, d.token); // app uninstalled / token rotated
   return status === 200;
 }

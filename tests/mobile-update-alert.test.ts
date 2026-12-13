@@ -8,7 +8,7 @@ const release = (buildNumber?: number) => ({
   version: '4.0.0',
   publishedAt: '2026-12-07T00:00:00.000Z',
   releaseUrl: 'https://github.com/x/y/releases/tag/mobile-latest',
-  assets: { androidApk: { name: 'app.apk', url: 'https://example.test/app.apk' }, androidAab: null, iosIpa: null, iosSim: null },
+  assets: { androidApk: { name: 'app.apk', url: 'https://example.test/app.apk' }, androidAab: null },
 });
 
 describe('phone app update alert', () => {

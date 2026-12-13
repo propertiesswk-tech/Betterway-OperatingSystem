@@ -347,7 +347,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     expect(cc.monthlyDbrFreedAed).toBe(2_500);
     expect(cc.extraMortgageCapacityAed).toBeGreaterThan(350_000);
 
-    // Master Excel, Daily Backup Cron, GitHub Actions & Native Android/iOS Capacitor project presence
+    // Master Excel, Daily Backup Cron, GitHub Actions & native Android project presence
     const requiredFiles = [
       'src/lib/backup/master-workbook.ts',
       'src/app/api/v1/utilities/master-backup-excel/route.ts',
@@ -356,7 +356,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'scripts/daily-backup.ts',
       '.github/workflows/daily-backup.yml',
       '.github/workflows/scheduled-jobs.yml',
-      '.github/workflows/mobile-android-ios.yml',
+      '.github/workflows/mobile-android.yml',
       'mobile/app.json',
       'mobile/src/app/_layout.tsx',
       'mobile/src/app/(app)/(tabs)/_layout.tsx',
@@ -703,22 +703,20 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       expect(src, `${formScreen} missing AttachmentPicker`).toContain('AttachmentPicker');
     }
 
-    // Native Android & iOS app (Expo / React Native, v4): brand, API target, permissions & CI artifacts
+    // Native Android app (Expo / React Native, v4): brand, API target, permissions & CI artifacts
     const appJson = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'mobile/app.json'), 'utf8')).expo;
-    expect(appJson.ios.bundleIdentifier).toBe('com.betterwaymortgages.os');
+    expect(appJson.ios).toBeUndefined();
     expect(appJson.android.package).toBe('com.betterwaymortgages.os');
     expect(appJson.extra.apiBaseUrl).toBe('https://os.betterwaymortgages.ae');
     expect(appJson.extra.fallbackApiBaseUrls).not.toContain('https://betterwayos.vercel.app');
     expect(appJson.extra.fallbackApiBaseUrls).not.toContain('https://betterway-mortgages-os.vercel.app');
     expect(appJson.android.adaptiveIcon.backgroundColor).toBe('#070e1a');
     expect(appJson.android.permissions).toEqual(expect.arrayContaining(['android.permission.INTERNET', 'android.permission.CAMERA', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.USE_BIOMETRIC']));
-    expect(appJson.ios.infoPlist.NSFaceIDUsageDescription).toBeTruthy();
-    expect(appJson.ios.infoPlist.NSCameraUsageDescription).toBeTruthy();
-    const mobWorkflow = fs.readFileSync(path.join(process.cwd(), '.github/workflows/mobile-android-ios.yml'), 'utf8');
+    const mobWorkflow = fs.readFileSync(path.join(process.cwd(), '.github/workflows/mobile-android.yml'), 'utf8');
     expect(mobWorkflow).toContain('expo prebuild');
     expect(mobWorkflow).toContain("APP_VERSION: '4.0.0'");
     expect(mobWorkflow).toContain('Betterway-Mortgages-Android-v${APP_VERSION}.apk');
-    expect(mobWorkflow).toContain('Betterway-Mortgages-iOS-v${APP_VERSION}.ipa');
+    expect(mobWorkflow).not.toContain('.ipa');
     expect(appJson.version).toBe('4.0.0');
   });
 });
