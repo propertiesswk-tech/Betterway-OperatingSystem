@@ -40,10 +40,10 @@ export function VoiceNote({ attachment }: { attachment: ChatAttachment }) {
   return (
     <Pressable onPress={toggle} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 170 }} accessibilityLabel="Play voice message">
       <Text style={{ fontSize: 24, color: C.gold }}>{status.playing ? '⏸' : '▶️'}</Text>
-      <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: '#ffffff33', overflow: 'hidden' }}>
+      <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: C.line, overflow: 'hidden' }}>
         <View style={{ width: `${total ? Math.min(100, (status.currentTime / total) * 100) : 0}%`, height: 4, backgroundColor: C.gold }} />
       </View>
-      <Text style={{ color: '#ffffffcc', fontSize: 11 }}>{fmtDuration(status.playing || status.currentTime > 0 ? status.currentTime : total)}</Text>
+      <Text style={{ color: C.muted, fontSize: 11 }}>{fmtDuration(status.playing || status.currentTime > 0 ? status.currentTime : total)}</Text>
     </Pressable>
   );
 }

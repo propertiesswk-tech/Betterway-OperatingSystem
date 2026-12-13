@@ -39,7 +39,7 @@ function Gate() {
 export default function Root() {
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <AuthProvider>
         <Gate />
       </AuthProvider>

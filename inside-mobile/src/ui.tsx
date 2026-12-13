@@ -53,7 +53,7 @@ export function Button({ label, onPress, busy, kind = 'primary', style }: { labe
       disabled={busy}
       style={({ pressed }) => [s.btn, kind === 'ghost' && s.btnGhost, pressed && { opacity: 0.8 }, style]}
     >
-      {busy ? <ActivityIndicator color={kind === 'ghost' ? C.gold : C.navy} /> : <Text style={[s.btnText, kind === 'ghost' && { color: C.gold }]}>{label}</Text>}
+      {busy ? <ActivityIndicator color={kind === 'ghost' ? C.gold : C.ink} /> : <Text style={[s.btnText, kind === 'ghost' && { color: C.gold }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -71,7 +71,7 @@ export function Field(props: TextInputProps & { label?: string }) {
 export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={[s.chip, active && s.chipOn]}>
-      <Text style={[s.chipText, active && { color: C.navy }]}>{label}</Text>
+      <Text style={[s.chipText, active && { color: C.ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -93,7 +93,7 @@ const s = StyleSheet.create({
   badgeText: { color: '#fff', fontSize: 12, fontWeight: '800' },
   btn: { backgroundColor: C.gold, borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
   btnGhost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.gold },
-  btnText: { color: C.navy, fontSize: 16, fontWeight: '800' },
+  btnText: { color: C.ink, fontSize: 16, fontWeight: '800' },
   label: { color: C.muted, fontSize: 13, fontWeight: '600' },
   input: { backgroundColor: C.panel, color: C.text, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16 },
   chip: { borderRadius: 20, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: C.panel },

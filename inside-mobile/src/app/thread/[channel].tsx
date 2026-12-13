@@ -155,9 +155,9 @@ const st = StyleSheet.create({
   who: { color: C.gold, fontSize: 12, fontWeight: '700' },
   body: { color: C.text, fontSize: 16 },
   file: { color: C.gold, fontSize: 15, textDecorationLine: 'underline' },
-  time: { color: '#ffffff99', fontSize: 11, alignSelf: 'flex-end' },
+  time: { color: C.muted, fontSize: 11, alignSelf: 'flex-end' },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, padding: 12, borderTopWidth: 1, borderTopColor: C.line },
   input: { flex: 1, maxHeight: 120, backgroundColor: C.panel, color: C.text, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, fontSize: 16 },
   send: { backgroundColor: C.gold, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 13 },
-  sendText: { color: C.navy, fontWeight: '800' },
+  sendText: { color: C.ink, fontWeight: '800' },
 });

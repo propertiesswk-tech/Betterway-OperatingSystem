@@ -6,8 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "betterway-inside",
-    "userInterfaceStyle": "automatic",
-    "backgroundColor": "#070e1a",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f3f1ec",
     "plugins": [
       "expo-router",
       [
@@ -15,7 +15,7 @@
         {
           "image": "./assets/splash.png",
           "resizeMode": "cover",
-          "backgroundColor": "#070e1a",
+          "backgroundColor": "#f3f1ec",
           "imageWidth": 1242
         }
       ],
@@ -81,7 +81,7 @@
         "POST_NOTIFICATIONS"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#070e1a",
+        "backgroundColor": "#f3f1ec",
         "foregroundImage": "./assets/adaptive-foreground.png",
         "monochromeImage": "./assets/adaptive-monochrome.png"
       },
