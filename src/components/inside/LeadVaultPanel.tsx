@@ -1204,7 +1204,7 @@ export function LeadVaultPanel({
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <form
             onSubmit={submitBulkImport}
-            className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0F1929] border border-slate-200 dark:border-white/15 shadow-2xl overflow-hidden"
+            className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0F1929] border border-slate-200 dark:border-white/15 shadow-2xl max-h-[90dvh] overflow-y-auto"
           >
             <div className="px-5 py-3.5 bg-[#070E1A] text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1297,7 +1297,7 @@ export function LeadVaultPanel({
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <form
             onSubmit={submitShareUpdate}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0F1929] border border-slate-200 dark:border-white/15 shadow-2xl overflow-hidden"
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0F1929] border border-slate-200 dark:border-white/15 shadow-2xl max-h-[90dvh] overflow-y-auto"
           >
             <div className="px-5 py-3.5 bg-[#070E1A] text-white flex items-center justify-between">
               <div className="flex items-center gap-2">

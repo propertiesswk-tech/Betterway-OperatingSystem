@@ -128,7 +128,7 @@ export function AlarmWatcher({ userId }: { userId: string }) {
   return (
     <div className="fixed inset-0 z-[200] grid place-items-center p-4 no-print" role="alertdialog" aria-modal="true" aria-label={active.title}>
       <div className="absolute inset-0 bg-[rgb(13_24_17/0.5)] backdrop-blur-[3px]" />
-      <div className="relative w-full max-w-md rounded-[24px] p-5 text-[#2b2414] shadow-[0_30px_80px_-20px_rgb(0_0_0/0.55)]" style={{ background: NOTE_BG[active.color] ?? NOTE_BG.orange }}>
+      <div className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-[24px] p-5 text-[#2b2414] shadow-[0_30px_80px_-20px_rgb(0_0_0/0.55)]" style={{ background: NOTE_BG[active.color] ?? NOTE_BG.orange }}>
         <div className="flex items-center gap-3">
           <span className={`grid size-12 place-items-center rounded-full bg-white/70 ${active.kind === 'alarm' ? 'bw-alarm-ring' : ''}`}>
             <BellRing size={24} />

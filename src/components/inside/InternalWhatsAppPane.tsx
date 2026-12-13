@@ -1182,7 +1182,7 @@ export function InternalWhatsAppPane({
       {/* Forward Message Modal */}
       {forwardMsg && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#111C2E] border border-[#070E1A]/15 dark:border-white/15 p-4 space-y-3 shadow-2xl">
+          <div className="w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111C2E] border border-[#070E1A]/15 dark:border-white/15 p-4 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
               <div className="text-sm font-extrabold text-[#070E1A] dark:text-white">Forward Message</div>
               <button type="button" onClick={() => setForwardMsg(null)} className="cursor-pointer">
