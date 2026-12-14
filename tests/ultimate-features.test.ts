@@ -77,7 +77,7 @@ describe('Ultimate Features Contract Suite', () => {
       'https://us05web.zoom.us/j/1234567890',
     );
     expect(sanitizeExternalMeetingUrl('javascript:alert(1)', 'zoom')).toBe('');
-    expect(findNav('/os/meetings')?.item.label).toBe('Video & Team Meetings');
+    expect(findNav('/os/meetings')?.item.label).toBe('Team meetings');
   });
 
   it('5. Ultimate UI Customizer evaluates Excel formulas client-side & creates all block types', () => {
