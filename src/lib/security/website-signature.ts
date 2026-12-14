@@ -19,6 +19,10 @@ export function verifyWebsiteSignature(
   }
   if (!signatureHeader) return { ok: false, status: 401, error: 'Missing x-betterway-signature HMAC header' };
   const tsRaw = timestampHeader?.trim() || '';
+  // Turn this on only after the website sends x-betterway-timestamp; it stops a captured request being replayed later.
+  if (!tsRaw && process.env.BW_REQUIRE_SIGNATURE_TIMESTAMP === 'true') {
+    return { ok: false, status: 401, error: 'Missing x-betterway-timestamp header' };
+  }
   if (tsRaw) {
     const tsNum = Number(tsRaw);
     const tsMs = Number.isFinite(tsNum) ? (tsNum < 1e12 ? tsNum * 1000 : tsNum) : Date.parse(tsRaw);

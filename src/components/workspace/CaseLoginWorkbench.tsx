@@ -1329,7 +1329,7 @@ export function CaseLoginWorkbench({
       ``,
       `• *Portal Link:* ${origin}/portal`,
       `• *Case Reference ID:* ${refId}`,
-      tempPassword ? `• *Temporary Password:* ${tempPassword}` : `• *Status:* Portal Active (sign in with your personal password)`,
+      tempPassword ? `• *Temporary Password:* ${tempPassword}` : `• *Status:* Sign in with your personal password (a temporary password is shown only once, when the login is created)`,
       ``,
       `Use "First-Time Portal Signup" with your Reference ID & Temporary Password to set your permanent password, view live 12-stage bank progress, and securely upload ${docsPhrase}.`,
       `AED 0 Client Broker Fee · Betterway Mortgages LLC, Dubai`,

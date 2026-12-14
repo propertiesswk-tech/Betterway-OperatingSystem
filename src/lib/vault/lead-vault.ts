@@ -27,7 +27,7 @@ import { normalizePhoneE164, phoneMatchTail } from '@/lib/zadarma/store';
  */
 
 const LEAD_VAULT_STORE_KEY = 'inside:lead_vault_records';
-const MAX_VAULT_LEADS = 1000;
+const MAX_VAULT_LEADS = 3000;
 const MAX_ACTIVITY_ENTRIES = 60;
 const VAULT_CACHE_TTL_MS = 4_000;
 
@@ -718,7 +718,8 @@ export async function createVaultLead(
       updatedAt: now,
     };
 
-    await writeSetting(LEAD_VAULT_STORE_KEY, [record, ...list].slice(0, MAX_VAULT_LEADS), actor.id);
+    if (list.length >= MAX_VAULT_LEADS) throw new Error(`The Lead Vault is full (${MAX_VAULT_LEADS} leads). Archive or delete old leads before adding more.`);
+    await writeSetting(LEAD_VAULT_STORE_KEY, [record, ...list], actor.id);
     invalidateVaultCache();
     return record;
   });
@@ -832,7 +833,8 @@ export async function bulkImportVaultLeads(
     }
 
     if (imported.length > 0) {
-      await writeSetting(LEAD_VAULT_STORE_KEY, [...imported, ...list].slice(0, MAX_VAULT_LEADS), actor.id);
+      if (imported.length + list.length > MAX_VAULT_LEADS) throw new Error(`Import stopped: the Lead Vault holds at most ${MAX_VAULT_LEADS} leads and nothing was imported. Remove old leads or import fewer.`);
+      await writeSetting(LEAD_VAULT_STORE_KEY, [...imported, ...list], actor.id);
       invalidateVaultCache();
     }
     return { imported, skipped };
