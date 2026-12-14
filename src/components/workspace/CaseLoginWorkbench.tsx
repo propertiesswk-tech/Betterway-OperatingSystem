@@ -823,7 +823,7 @@ export function CaseLoginWorkbench({
   // New Case Login Form State
   const [leadChannel, setLeadChannel] = useState('Cold Calling');
   const [emirate, setEmirate] = useState('Dubai');
-  const [community, setCommunity] = useState('Dubai Hills Estate');
+  const [community, setCommunity] = useState('');
   const [projectOrBuilding, setProjectOrBuilding] = useState('');
   const [propertyType, setPropertyType] = useState<'Apartment' | 'Villa' | 'Townhouse' | 'Commercial' | 'Land'>('Villa');
   const [transactionType, setTransactionType] = useState<(typeof MORTGAGE_TYPES)[number]>('Resale Purchase (Secondary)');

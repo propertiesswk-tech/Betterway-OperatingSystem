@@ -315,8 +315,12 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser, quarter
   const activeFtInvoices = (ftInvoices ?? []).filter(
     (r) => !NON_TAXABLE_STATUSES.has(String(r.status || '').trim().toLowerCase()),
   );
+  // A CREDIT_NOTE invoice always reduces the totals, whether entered as a positive or a negative amount.
   const sum = (rows: Array<Record<string, unknown>> | null, key: string) =>
-    (rows ?? []).reduce((acc, r) => acc + Number(r[key] || 0), 0);
+    (rows ?? []).reduce((acc, r) => {
+      const v = Number(r[key] || 0);
+      return acc + (String(r.invoice_type || '').toUpperCase() === 'CREDIT_NOTE' ? -Math.abs(v) : v);
+    }, 0);
 
   const standardRevenueAed = sum(activeStdInvoices, 'subtotal_aed');
   const standardOutputVatAed = sum(activeStdInvoices, 'vat_amount_aed');
