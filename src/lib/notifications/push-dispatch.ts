@@ -196,6 +196,7 @@ async function dispatchExpoOnly(
   const channelId: NotificationChannelId = payload.channelId ?? 'case-handoffs';
   const messages: Array<Record<string, unknown>> = [];
   let skipped = 0;
+  const tokenOwner = new Map<string, string>();
 
   for (const uid of uniqueIds) {
     const state = await getUserPushState(uid).catch(() => null);
@@ -210,6 +211,7 @@ async function dispatchExpoOnly(
     const badge = payload.badgeByUser?.[uid] ?? payload.badge;
     for (const dev of state.devices) {
       if (!isValidExpoPushToken(dev.token)) continue;
+      tokenOwner.set(dev.token, uid);
       messages.push({
         to: dev.token,
         title: payload.title.slice(0, 120),
@@ -247,8 +249,18 @@ async function dispatchExpoOnly(
         body: JSON.stringify(batch),
         signal: AbortSignal.timeout(8_000),
       });
-      if (res.ok) sent += batch.length;
-      else skipped += batch.length;
+      if (res.ok) {
+        sent += batch.length;
+        // Forget phones Expo says no longer exist (app removed), so we stop pushing to dead tokens.
+        const tickets = ((await res.json().catch(() => null)) as { data?: Array<{ status?: string; details?: { error?: string } }> } | null)?.data ?? [];
+        await Promise.all(
+          tickets.map((t, idx) => {
+            const m = batch[idx] as { to?: string } | undefined;
+            const owner = m?.to ? tokenOwner.get(m.to) : undefined;
+            return t?.details?.error === 'DeviceNotRegistered' && owner && m?.to ? removeUserPushDevice(owner, m.to).catch(() => undefined) : undefined;
+          }),
+        );
+      } else skipped += batch.length;
     } catch {
       skipped += batch.length;
     }

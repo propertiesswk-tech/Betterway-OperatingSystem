@@ -107,7 +107,7 @@ export function PwaBootstrap() {
             <div className="text-sm font-bold">Add Betterway to your Home Screen</div>
             <p className="mt-1 text-xs leading-relaxed text-slate-300">
               Tap the <strong>Share</strong> button in Safari, then <strong>Add to Home Screen</strong>. It opens full-screen like an app
-              and can send you call and message alerts.
+              and can send you call and message alerts. Alerts need iOS 16.4 or newer and only work from the Home Screen icon, not from a Safari tab.
             </p>
             <button type="button" onClick={dismiss} className="mt-3 h-10 w-full rounded-xl bg-white/10 text-xs font-bold text-white">
               Got it
