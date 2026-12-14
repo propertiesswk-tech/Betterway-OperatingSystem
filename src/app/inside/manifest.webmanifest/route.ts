@@ -17,8 +17,8 @@ export function GET() {
     display: 'standalone',
     display_override: ['window-controls-overlay', 'standalone'],
     orientation: 'any',
-    background_color: '#070E1A',
-    theme_color: '#070E1A',
+    background_color: '#ffffff',
+    theme_color: '#ffffff',
     categories: ['communication', 'business', 'productivity'],
     icons: [
       {
@@ -34,8 +34,8 @@ export function GET() {
         purpose: 'any',
       },
       {
-        src: '/brand/betterway-icon-4k-transparent.png',
-        sizes: '1024x1024',
+        src: '/brand/betterway-maskable-512.png',
+        sizes: '512x512',
         type: 'image/png',
         purpose: 'maskable',
       },

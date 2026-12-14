@@ -1,5 +1,6 @@
 'use client';
 
+import { Dialog } from '@/components/ui/Dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -1180,19 +1181,11 @@ export function InternalWhatsAppPane({
       )}
 
       {/* Forward Message Modal */}
-      {forwardMsg && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111C2E] border border-[#070E1A]/15 dark:border-white/15 p-4 space-y-3 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div className="text-sm font-extrabold text-[#070E1A] dark:text-white">Forward Message</div>
-              <button type="button" onClick={() => setForwardMsg(null)} className="cursor-pointer">
-                <X size={15} />
-              </button>
-            </div>
-            <div className="p-2.5 rounded-xl bg-[#F1EFE9] dark:bg-[#070E1A] text-xs line-clamp-3">
-              {forwardMsg.body}
-            </div>
-            <div className="max-h-60 overflow-y-auto space-y-1">
+      <Dialog open={Boolean(forwardMsg)} onClose={() => setForwardMsg(null)} title="Forward Message" size="sm">
+        {forwardMsg && (
+          <div className="space-y-3">
+            <div className="p-2.5 rounded-xl bg-[#F1EFE9] dark:bg-[#070E1A] text-xs line-clamp-3">{forwardMsg.body}</div>
+            <div className="space-y-1">
               {forwardTargets.map((t) => (
                 <button
                   key={t.id}
@@ -1215,8 +1208,8 @@ export function InternalWhatsAppPane({
               ))}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Dialog>
     </div>
   );
 }
