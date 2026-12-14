@@ -1,3 +1,4 @@
+import { pushNotification } from '@/lib/notifications/notify-push';
 import crypto from 'node:crypto';
 import type { SessionUser, StageCode } from '@/lib/domain/types';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
@@ -186,6 +187,12 @@ export async function ingestDailyEnquiry(input: {
     title: `New Enquiry ${referenceCode} (5m SLA)`,
     body: `${contactName} via ${clampString(input.sourceChannel, 60) || 'Website'} · AED ${price.toLocaleString()}`,
     href: '/os/crm',
+  });
+  await pushNotification([assignedTo!], {
+    title: `New enquiry ${referenceCode}`,
+    body: `${contactName} · call within 5 minutes`,
+    href: '/os/crm',
+    severity: 'warning',
   });
 
   return data;

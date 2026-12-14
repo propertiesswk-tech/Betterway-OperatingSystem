@@ -27,7 +27,6 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
@@ -68,8 +67,8 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Confirm you are at the office when you check in, and pin field visits.",
-          "locationAlwaysAndWhenInUsePermission": "Remind you to check in when you arrive at the Betterway office and to submit your daily close when you leave.",
-          "isAndroidBackgroundLocationEnabled": true
+          "locationAlwaysAndWhenInUsePermission": "Confirm you are at the office when you check in, and pin field visits.",
+          "isAndroidBackgroundLocationEnabled": false
         }
       ],
       [
@@ -90,7 +89,8 @@
           "android": {
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "minSdkVersion": 26
+            "minSdkVersion": 26,
+            "targetSdkVersion": 36
           }
         }
       ],

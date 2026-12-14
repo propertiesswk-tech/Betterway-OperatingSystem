@@ -65,7 +65,7 @@ Data is encrypted in transit (HTTPS). Users can request deletion through the off
 | Permission | Why | Declaration |
 |---|---|---|
 | `USE_FULL_SCREEN_INTENT` | Show the incoming-call screen over the lock screen | Core use: calling. Choose "calling" |
-| `ACCESS_BACKGROUND_LOCATION` | Remind staff to check in on arrival and to close the day on leaving the office (geofence) | Needs the **background location** form: describe the geofence reminder and attach a 30-second video showing the reminder. If Play rejects it, remove this permission and the `isAndroidBackgroundLocationEnabled` flag in `app.json`; check-in still works with the QR code |
+| `ACCESS_BACKGROUND_LOCATION` | Not requested. The store build has no arrival/leaving reminders; check-in uses the reception QR code or office Wi-Fi with foreground location | No background-location form is needed. Do not add the permission back without a new Play declaration |
 | `FOREGROUND_SERVICE_PHONE_CALL`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_CAMERA`, `MANAGE_OWN_CALLS` | Keep an active call alive and routed | Core use: calling |
 | `RECORD_AUDIO`, `CAMERA` | Voice messages, calls, QR scan | Runtime prompts shown when first used |
 | `USE_BIOMETRIC` | Unlock and confirm approvals | none |

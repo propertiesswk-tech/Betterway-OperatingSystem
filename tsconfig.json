@@ -19,5 +19,5 @@
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", ".superpowers", "mobile", "inside-mobile", "inside-android", ".amplify", ".amplify-hosting", "out", "dist"]
+  "exclude": ["node_modules", ".superpowers", "mobile", "inside-android", ".amplify", ".amplify-hosting", "out", "dist"]
 }

@@ -1,3 +1,4 @@
+import { pushNotification } from '@/lib/notifications/notify-push';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
@@ -138,6 +139,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         }));
       if (notifs.length > 0) {
         await db.from('notifications').insert(notifs);
+        await pushNotification(notifs.map((n) => n.recipient_user_id), {
+          title: `Task escalated: ${task.title}`,
+          body: `${auth.user.name} (${channel}): ${note}`,
+          href: '/os/place',
+          severity: 'warning',
+        });
       }
     }
 

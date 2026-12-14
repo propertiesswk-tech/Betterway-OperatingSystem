@@ -34,7 +34,7 @@ describe('iPhone Safari home-screen app (PWA) and web push', () => {
   });
 
   it('has no native iPhone build left', () => {
-    for (const f of ['mobile/app.json', 'inside-mobile/app.json']) {
+    for (const f of ['mobile/app.json']) {
       expect(JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')).expo.ios).toBeUndefined();
     }
     expect(fs.existsSync(path.join(root, '.github/workflows/mobile-android-ios.yml'))).toBe(false);

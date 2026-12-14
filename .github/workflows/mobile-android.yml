@@ -97,13 +97,17 @@ jobs:
             echo "::error::ANDROID_KEYSTORE_BASE64 is required when BW_REQUIRE_RELEASE_SIGNING=true."
             exit 1
           else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 not set: release is signed with the debug key (sideload preview only; set ANDROID_KEYSTORE_* secrets and repo var BW_REQUIRE_RELEASE_SIGNING=true for Play Store releases)."
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not set: APK is signed with the debug key (sideload preview only) and NO Play Store bundle (.aab) is built. Set ANDROID_KEYSTORE_* secrets for a Play release."
           fi
+          TASKS="assembleRelease"
+          if [ "$BW_REQUIRE_RELEASE_SIGNING" = "true" ]; then TASKS="assembleRelease bundleRelease"; fi
           # Expo's generated gradle.properties caps the heap at 2 GB; bundleRelease ran out of it ("Java heap space").
-          ./gradlew assembleRelease bundleRelease --no-daemon -Porg.gradle.java.installations.auto-download=false -Dorg.gradle.java.installations.auto-download=false -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
+          ./gradlew $TASKS --no-daemon -Porg.gradle.java.installations.auto-download=false -Dorg.gradle.java.installations.auto-download=false -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/Betterway-Mortgages-Android-v${APP_VERSION}.apk"
-          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/out/Betterway-Mortgages-Android-v${APP_VERSION}.aab"
+          if [ -f app/build/outputs/bundle/release/app-release.aab ]; then
+            cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/out/Betterway-Mortgages-Android-v${APP_VERSION}.aab"
+          fi
           ls -lh "$GITHUB_WORKSPACE/out"
       - uses: actions/upload-artifact@v4
         with:
