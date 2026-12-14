@@ -203,11 +203,11 @@ export function calculateAssessedMonthlyIncome(input: IncomeAssessmentInput): In
       );
       const directorSal = Math.max(0, Number(input.directorSalaryMonthlyAed) || 0);
       const bizMonthly = (turnover * (marginPct / 100) * (sharePct / 100)) / 12;
-      grossMonthlyBeforeHaircutAed = Math.round(bizMonthly + directorSal + rentalMonthlyAddBackAed);
+      // Turnover-based profit already pays the director, so salary is not added again (it would double count).
+      if (directorSal > 0) policyWarnings.push('Director salary is not added on the turnover method: the margin already covers it.');
+      grossMonthlyBeforeHaircutAed = Math.round(bizMonthly + rentalMonthlyAddBackAed);
       formulaHeadline = 'Self-Employed 12M Company Credit Turnover (CTO)';
-      formulaDetail = `(AED ${Math.round(turnover).toLocaleString('en-US')} × ${marginPct}% margin × ${sharePct}% share) ÷ 12${
-        directorSal > 0 ? ` + AED ${Math.round(directorSal).toLocaleString('en-US')} director salary` : ''
-      }${rentalMonthlyAddBackAed > 0 ? ` + AED ${rentalMonthlyAddBackAed.toLocaleString('en-US')} (80% rent)` : ''}`;
+      formulaDetail = `(AED ${Math.round(turnover).toLocaleString('en-US')} × ${marginPct}% margin × ${sharePct}% share) ÷ 12${rentalMonthlyAddBackAed > 0 ? ` + AED ${rentalMonthlyAddBackAed.toLocaleString('en-US')} (80% rent)` : ''}`;
     } else if (seMethod === 'audited_net_profit' && hasAuditInput) {
       usedFormulaDerivation = true;
       const rawY1 = input.netProfitYear1Aed != null ? Number(input.netProfitYear1Aed) : NaN;
@@ -296,9 +296,9 @@ export function calculateAssessedMonthlyIncome(input: IncomeAssessmentInput): In
     }
   }
 
-  // Non-Resident overseas tax / FX haircut (0% when not specified so legacy direct net inputs remain exact)
+  // Non-Resident overseas tax / FX haircut (15% unless the advisor sets another value; 0% means the income is already net)
   const haircutPct = isNonResident
-    ? Math.max(0, Math.min(50, Number(input.foreignIncomeHaircutPct ?? 0) || 0))
+    ? Math.max(0, Math.min(50, Number(input.foreignIncomeHaircutPct ?? 15) || 0))
     : 0;
   const assessedMonthlyIncomeAed =
     haircutPct > 0

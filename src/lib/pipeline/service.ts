@@ -1,3 +1,4 @@
+import { findVaultLeadByPhone } from '@/lib/vault/lead-vault';
 import { pushNotification } from '@/lib/notifications/notify-push';
 import crypto from 'node:crypto';
 import type { SessionUser, StageCode } from '@/lib/domain/types';
@@ -82,7 +83,8 @@ export async function ingestDailyEnquiry(input: {
     : 'salaried';
   const db = await getSupabaseAdmin();
 
-  const dedupeMinutes = Number(input.dedupeWindowMinutes || 0);
+  // Same phone within 30 days (open leads) is one client, whichever channel it came from, unless the caller sets its own window.
+  const dedupeMinutes = Number(input.dedupeWindowMinutes ?? 30 * 24 * 60);
   if (dedupeMinutes > 0) {
     const targetDigits = normalizePhoneDigits(contactPhone);
     if (targetDigits.length >= 7) {
@@ -93,7 +95,7 @@ export async function ingestDailyEnquiry(input: {
         .eq('deleted_soft', false)
         .gte('created_at', sinceIso)
         .order('created_at', { ascending: false })
-        .limit(150);
+        .limit(1000);
       const match = (recentLeads ?? []).find(
         (r: { status?: string; contact_phone?: string }) =>
           r.status !== 'Lost' &&
@@ -128,9 +130,10 @@ export async function ingestDailyEnquiry(input: {
     cleanedPreferred.length >= 6
       ? cleanedPreferred
       : `BW-ENQ-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-  const price = parseFiniteNumber(input.propertyPriceAed, { fallback: 2_500_000, min: 0, max: 500_000_000 }) || 2_500_000;
+  // No invented figures: an enquiry with no price/income stays at 0 ("not given") until the advisor records it.
+  const price = parseFiniteNumber(input.propertyPriceAed, { fallback: 0, min: 0, max: 500_000_000 });
   const downPaymentPct = parseFiniteNumber(input.downPaymentPct, { fallback: 20, min: 0, max: 100 });
-  const monthlyIncome = parseFiniteNumber(input.monthlyIncomeAed, { fallback: 45_000, min: 0, max: 50_000_000 }) || 45_000;
+  const monthlyIncome = parseFiniteNumber(input.monthlyIncomeAed, { fallback: 0, min: 0, max: 50_000_000 });
   const loanEst = Math.round(price * (1 - downPaymentPct / 100));
 
   // Auto-route advisor using Master Log lead_routing_rules if not explicitly assigned
@@ -148,6 +151,10 @@ export async function ingestDailyEnquiry(input: {
     );
     assignedTo = match?.target_user_id || (loanEst >= 5_000_000 ? 'USR-03' : 'USR-07');
   }
+
+  let notes = clampString(input.notes, 2000);
+  const vaulted = await findVaultLeadByPhone(contactPhone).catch(() => null);
+  if (vaulted) notes = clampString(`[Already in Lead Vault ${vaulted.vaultCode}] ${notes}`.trim(), 2000);
 
   const isSwk = String(input.partnerAgency || '').toLowerCase().includes('swk');
   const { data, error } = await db
@@ -173,7 +180,7 @@ export async function ingestDailyEnquiry(input: {
       partner_brn: clampString(input.partnerBrn, 60),
       is_swk_relay: isSwk,
       assigned_to: assignedTo,
-      notes: clampString(input.notes, 2000),
+      notes,
     })
     .select('*')
     .single();
@@ -185,7 +192,7 @@ export async function ingestDailyEnquiry(input: {
     recipient_user_id: assignedTo!,
     severity: 'warning',
     title: `New Enquiry ${referenceCode} (5m SLA)`,
-    body: `${contactName} via ${clampString(input.sourceChannel, 60) || 'Website'} · AED ${price.toLocaleString()}`,
+    body: `${contactName} via ${clampString(input.sourceChannel, 60) || 'Website'} · ${price > 0 ? `AED ${price.toLocaleString()}` : 'price not given'}`,
     href: '/os/crm',
   });
   await pushNotification([assignedTo!], {
@@ -378,6 +385,12 @@ export async function advanceMortgageStage(
   if (nextOrder < currentOrder && !(actor.role === 'OWNER' && opts?.allowRollback === true)) {
     throw new Error(
       `BAD_REQUEST: Stage cannot move backward (${existing.stage_code} -> ${nextStage}) without Owner rollback override.`,
+    );
+  }
+
+  if (nextOrder - currentOrder > 1 && actor.role !== 'OWNER') {
+    throw new Error(
+      `BAD_REQUEST: Stages move one step at a time (${existing.stage_code} -> ${nextStage}). Only an Owner can skip a stage.`,
     );
   }
 
