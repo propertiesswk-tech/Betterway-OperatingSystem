@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { genericError } from '@/lib/security/guards';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { createOwnerApproval, logAudit } from '@/lib/auth/approvals';
@@ -119,7 +120,7 @@ export async function GET(req: Request) {
     });
   } catch (err: unknown) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Unable to load accounting summary' },
+      { error: genericError(err, 'Unable to load accounting summary') },
       { status: 500 },
     );
   }

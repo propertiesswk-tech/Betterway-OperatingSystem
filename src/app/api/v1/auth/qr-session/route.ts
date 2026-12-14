@@ -17,6 +17,8 @@ interface QrChallengeRecord {
   secretCode: string;
   /** Separate secret held only by the requesting desktop browser (never encoded in the QR code). */
   pollSecret?: string;
+  /** 4-digit code shown on the computer screen; the phone user must type it to approve a sign-in. */
+  matchCode?: string;
   /** Bound user id for 'unlock' challenges so another account cannot approve or redeem them. */
   expectedUserId?: string;
   purpose: 'signin' | 'unlock';
@@ -214,6 +216,7 @@ export async function POST(req: Request) {
       challengeId?: string;
       secretCode?: string;
       step?: 'scanned' | 'confirmed';
+      matchCode?: string;
     };
     const action = body.action || 'create';
 
@@ -230,6 +233,7 @@ export async function POST(req: Request) {
       const challengeId = `qr_${crypto.randomBytes(12).toString('hex')}`;
       const secretCode = crypto.randomBytes(16).toString('hex');
       const pollSecret = crypto.randomBytes(16).toString('hex');
+      const matchCode = String(crypto.randomInt(0, 10_000)).padStart(4, '0');
       const now = Date.now();
       const expiresAt = new Date(now + TTL_SECONDS * 1000).toISOString();
       const deviceLabel = String(body.deviceLabel || 'Betterway Desktop OS').slice(0, 80);
@@ -248,6 +252,7 @@ export async function POST(req: Request) {
         challengeId,
         secretCode,
         pollSecret,
+        matchCode,
         expectedUserId,
         purpose,
         status: 'pending',
@@ -263,6 +268,7 @@ export async function POST(req: Request) {
           ok: true,
           challengeId,
           pollSecret,
+          matchCode,
           purpose,
           status: 'pending' as QrChallengeStatus,
           qrDataUrl,
@@ -304,6 +310,13 @@ export async function POST(req: Request) {
         }
         if (rec.expectedUserId && rec.expectedUserId !== user.id) {
           return NextResponse.json({ error: 'This unlock QR belongs to a different signed-in staff account.' }, { status: 403 });
+        }
+
+        if (step === 'confirmed' && rec.purpose === 'signin' && rec.matchCode) {
+          const typed = String(body.matchCode || '').trim();
+          if (!typed || !timingSafeStringEqual(typed, rec.matchCode)) {
+            return NextResponse.json({ error: 'Type the 4-digit code shown on the computer screen to approve this sign-in.' }, { status: 400 });
+          }
         }
 
         // Once approved, the QR is final: no second scan, no downgrade to "scanned", and no second account may take it over.

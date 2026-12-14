@@ -533,3 +533,9 @@ export function resetSecurityRateLimitersForTest(): void {
   rateBuckets.clear();
   loginLockouts.clear();
 }
+
+/** Message for a 500 response: log the real error on the server, tell the caller only the plain text. */
+export function genericError(err: unknown, message: string): string {
+  console.error(message, err);
+  return message;
+}

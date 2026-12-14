@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentSessionUser } from '@/lib/auth/session';
+import { genericError } from '@/lib/security/guards';
 import { getUpdateStatusForUser, recordAppBuild } from '@/lib/mobile/app-builds';
 
 /** GET /api/v1/mobile/update-status: is a newer phone app build out than the one this person runs? */
@@ -12,7 +13,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: true, ...status }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : 'Unable to check for updates' },
+      { ok: false, error: genericError(err, 'Unable to check for updates') },
       { status: 500 },
     );
   }

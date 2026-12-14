@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { genericError } from '@/lib/security/guards';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
@@ -101,7 +102,7 @@ export async function GET(req: Request) {
       return NextResponse.json(out);
     } catch (err: unknown) {
       return NextResponse.json(
-        { error: err instanceof Error ? err.message : 'Daily backup job failed' },
+        { error: genericError(err, 'Daily backup job failed') },
         { status: 500 },
       );
     }
@@ -193,7 +194,7 @@ export async function POST() {
     return NextResponse.json(out);
   } catch (err: unknown) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Daily backup failed' },
+      { error: genericError(err, 'Daily backup failed') },
       { status: 500 },
     );
   }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { genericError } from '@/lib/security/guards';
 import { logAudit } from '@/lib/auth/approvals';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { noteDataChange } from '@/lib/live/data-changes';
@@ -73,7 +74,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ items: filtered }, { headers: NO_STORE });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to load desk state' },
+      { error: genericError(err, 'Failed to load desk state') },
       { status: 500, headers: NO_STORE },
     );
   }

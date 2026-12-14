@@ -14,6 +14,7 @@ export default function QrApprovePage() {
 
   const [state, setState] = useState<'ready' | 'confirming' | 'done' | 'error'>('ready');
   const [message, setMessage] = useState('');
+  const [matchCode, setMatchCode] = useState('');
 
   // Notify desktop that QR has been scanned as soon as the mobile user opens the link
   useEffect(() => {
@@ -31,7 +32,7 @@ export default function QrApprovePage() {
       const res = await fetch('/api/v1/auth/qr-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'approve', challengeId, secretCode, step: 'confirmed' }),
+        body: JSON.stringify({ action: 'approve', challengeId, secretCode, step: 'confirmed', matchCode }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not approve QR check-in');
@@ -92,9 +93,21 @@ export default function QrApprovePage() {
                 {user?.name} ({user?.email}) · {user?.designation}
               </div>
             </div>
+            <label className="block text-start text-xs font-bold text-[var(--bw-ink)]">
+              4-digit code shown on the computer
+              <input
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={4}
+                value={matchCode}
+                onChange={(e) => setMatchCode(e.target.value.replace(/\D+/g, ''))}
+                className="mt-1 w-full rounded-xl border border-[var(--bw-line)] px-3 py-2 text-center text-lg font-extrabold tracking-[0.4em]"
+                placeholder="0000"
+              />
+            </label>
             <button
               type="button"
-              disabled={state === 'confirming'}
+              disabled={state === 'confirming' || matchCode.length !== 4}
               onClick={() => void confirmCheckIn()}
               className="w-full min-h-[46px] rounded-full text-sm font-bold text-white cursor-pointer transition"
               style={{

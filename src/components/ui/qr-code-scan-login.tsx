@@ -64,6 +64,7 @@ export function QrCodeScanLogin({
   const [challengeId, setChallengeId] = useState('');
   const [pollSecret, setPollSecret] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState('');
+  const [matchCode, setMatchCode] = useState('');
   const [approveUrl, setApproveUrl] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(120);
   const [totalSeconds, setTotalSeconds] = useState(120);
@@ -131,6 +132,7 @@ export function QrCodeScanLogin({
       setChallengeId(data.challengeId);
       setPollSecret(typeof data.pollSecret === 'string' ? data.pollSecret : '');
       setQrDataUrl(data.qrDataUrl);
+      setMatchCode(mode === 'signin' && typeof data.matchCode === 'string' ? data.matchCode : '');
       setApproveUrl(data.approveUrl || '');
       const ttl = Number(data.ttlSeconds || 120);
       setTotalSeconds(ttl);
@@ -278,6 +280,12 @@ export function QrCodeScanLogin({
           <div className="space-y-4">
             {/* QR Scanner Frame */}
             <div className="relative mx-auto flex flex-col items-center justify-center rounded-[24px] border border-[var(--bw-line)] bg-[var(--bw-soft)]/80 p-5">
+              {matchCode && (status === 'pending' || status === 'scanned') && (
+                <div className="mb-3 text-center text-xs text-[var(--bw-muted)]">
+                  Type this code on your phone
+                  <div className="font-mono-num text-2xl font-extrabold tracking-[0.35em] text-[var(--bw-ink)]">{matchCode}</div>
+                </div>
+              )}
               <div className="relative grid size-[218px] place-items-center rounded-[20px] bg-white p-3 shadow-[0_14px_32px_-16px_rgba(9,94,74,0.28)] border border-[#119C78]/18">
                 {/* 4 Logo-Colored Scanner Corner Brackets */}
                 <span aria-hidden className="pointer-events-none absolute -top-1 -left-1 size-5 rounded-tl-xl border-t-[3px] border-l-[3px] border-[#119C78]" />

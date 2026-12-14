@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { genericError } from '@/lib/security/guards';
 import { requireSession } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/approvals';
 import { deleteSetting, listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
@@ -151,7 +152,7 @@ export async function GET() {
     return NextResponse.json(payload, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err: unknown) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Unable to load expense sheet & petty cash ledger' },
+      { error: genericError(err, 'Unable to load expense sheet & petty cash ledger') },
       { status: 500 },
     );
   }

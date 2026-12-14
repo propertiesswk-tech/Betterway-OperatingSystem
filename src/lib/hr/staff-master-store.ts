@@ -1154,15 +1154,23 @@ async function syncApprovedLeaveToStaffMasterUnlocked(
   const current = all.find((r) => r.id === userId);
   if (!current) return;
   const lt = String(leaveType || '').toLowerCase();
-  const next: StaffHrMasterRecord = { ...current, updatedAt: new Date().toISOString(), updatedBy: actorId };
+  const thisYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric' }).format(new Date()));
+  const next: StaffHrMasterRecord = { ...current, updatedAt: new Date().toISOString(), updatedBy: actorId, leaveYear: thisYear };
+  // Yearly reset: counters from a previous year do not eat into this year's allowance.
+  if (current.leaveYear !== undefined && current.leaveYear !== thisYear) { // older records have no year yet: stamp only, never wipe
+    next.sickLeaveTakenDays = 0;
+    next.emergencyLeaveTakenDays = 0;
+    next.unpaidLeaveTakenDays = 0;
+    next.annualLeaveTakenDays = 0;
+  }
   if (lt.includes('sick') || lt.includes('medical')) {
-    next.sickLeaveTakenDays = Number(current.sickLeaveTakenDays || 0) + safeDays;
+    next.sickLeaveTakenDays = Number(next.sickLeaveTakenDays || 0) + safeDays;
   } else if (lt.includes('emergency')) {
-    next.emergencyLeaveTakenDays = Number(current.emergencyLeaveTakenDays || 0) + safeDays;
+    next.emergencyLeaveTakenDays = Number(next.emergencyLeaveTakenDays || 0) + safeDays;
   } else if (lt.includes('unpaid')) {
-    next.unpaidLeaveTakenDays = Number(current.unpaidLeaveTakenDays || 0) + safeDays;
+    next.unpaidLeaveTakenDays = Number(next.unpaidLeaveTakenDays || 0) + safeDays;
   } else if (lt.includes('annual')) {
-    next.annualLeaveTakenDays = Number(current.annualLeaveTakenDays || 0) + safeDays;
+    next.annualLeaveTakenDays = Number(next.annualLeaveTakenDays || 0) + safeDays;
   }
   next.lastLeaveSummary = `Approved ${safeDays}d ${leaveType} (${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date())})`;
   await writeSingleStaffRecord(computeDerivedFields(next), actorId);

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { genericError } from '@/lib/security/guards';
 import { getCurrentSessionUser } from '@/lib/auth/session';
 import { readSetting, writeSetting } from '@/lib/office/store';
 import {
@@ -35,7 +36,7 @@ export async function GET(req: Request) {
     });
   } catch (err) {
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : 'Unable to check mobile release' },
+      { ok: false, error: genericError(err, 'Unable to check mobile release') },
       { status: 500 },
     );
   }
@@ -183,7 +184,7 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : 'Unable to save mobile release notification' },
+      { ok: false, error: genericError(err, 'Unable to save mobile release notification') },
       { status: 500 },
     );
   }
