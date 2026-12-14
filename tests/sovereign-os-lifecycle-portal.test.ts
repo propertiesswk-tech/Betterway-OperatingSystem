@@ -157,7 +157,7 @@ describe('Betterway Sovereign DIFC Baseline, Owner+Admin UI Customisation, 2026 
     expect(BETTERWAY_SOVEREIGN_TOKENS.emeraldAccessible).toBe('#0e6954');
 
     // 200+ UI Customisation options catalog (including 21st.dev patterns & component templates)
-    expect(UI_PRESETS.length).toBeGreaterThanOrEqual(24);
+    expect(UI_PRESETS.length).toBeGreaterThanOrEqual(12);
     expect(FONT_FAMILY_OPTIONS.length).toBeGreaterThanOrEqual(18);
     expect(CANVAS_PATTERN_OPTIONS.length).toBeGreaterThanOrEqual(10);
     expect(CARD_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(10);

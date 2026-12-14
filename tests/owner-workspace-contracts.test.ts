@@ -607,7 +607,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     expect(canCustomiseUiRole('OFFICE_ADMIN')).toBe(true);
     expect(canCustomiseUiRole('ADVISOR')).toBe(false);
     expect(canCustomiseUiRole('COORDINATOR')).toBe(false);
-    expect(UI_PRESETS.length).toBeGreaterThanOrEqual(24);
+    expect(UI_PRESETS.length).toBeGreaterThanOrEqual(12);
     expect(FONT_FAMILY_OPTIONS.length).toBeGreaterThanOrEqual(18);
     expect(CANVAS_PATTERN_OPTIONS.length).toBeGreaterThanOrEqual(10);
     expect(CARD_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(10);

@@ -1,5 +1,6 @@
 'use client';
 
+import { ErrorState, LoadingState } from '@/components/ui/States';
 import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -79,7 +80,7 @@ function MortgageDeskInner() {
     sp.set('tab', nextTab);
     return `/os/mortgage-desk?${sp.toString()}`;
   };
-  const { data: liveDesk, reload } = useInstantApi<{ events: any[]; valuations: any[]; banks: any[]; cases: any[] }>('/api/v1/mortgage-desk');
+  const { data: liveDesk, reload, error: loadError, loading: isLoading } = useInstantApi<{ events: any[]; valuations: any[]; banks: any[]; cases: any[] }>('/api/v1/mortgage-desk');
   const desk = liveDesk ?? { events: [], valuations: [], banks: [], cases: [] };
 
   // Valuation form (bookedDate populated client-side to avoid SSR hydration mismatch)
@@ -315,6 +316,8 @@ function MortgageDeskInner() {
 
   return (
     <div className="space-y-6">
+      {loadError && !isLoading ? <ErrorState message={loadError} onRetry={() => void reload()} /> : null}
+      {isLoading ? <LoadingState /> : null}
       <PageHeader
         eyebrow="Mortgage desk"
         title="Mortgage Desk"

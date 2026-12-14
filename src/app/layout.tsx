@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { OsProvider } from '@/components/os/OsProvider';
 import { PwaBootstrap } from '@/components/os/PwaBootstrap';
+import { DialogBehavior } from '@/components/os/DialogBehavior';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen antialiased">
         <OsProvider>{children}</OsProvider>
         <PwaBootstrap />
+        <DialogBehavior />
       </body>
     </html>
   );
