@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/auth/session';
+import { genericError } from '@/lib/security/guards';
 import { logAudit } from '@/lib/auth/approvals';
 import {
   PRODUCTION_CLEAN_CONFIRM_PHRASE,
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     return NextResponse.json(report);
   } catch (err: unknown) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Production clean reset failed' },
+      { error: genericError(err, 'Production clean reset failed') },
       { status: 500 },
     );
   }

@@ -1,3 +1,4 @@
+import { pushNotification } from '@/lib/notifications/notify-push';
 import type { ApprovalKind, ApprovalMode, SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
@@ -37,6 +38,7 @@ export async function notifyOwners(
     { recipient_user_id: 'USR-01', severity, title, body, href },
     { recipient_user_id: 'USR-02', severity, title, body, href },
   ]);
+  await pushNotification(['USR-01', 'USR-02'], { title, body, href, severity, kind: /approval|sign-off/i.test(title) ? 'approval' : 'case' });
 }
 
 export async function createOwnerApproval(params: {
@@ -185,6 +187,13 @@ export async function decideOwnerApproval(
       title: `[2nd Sign-Off Needed] ${existing.title}`,
       body: `${actor.name} completed 1st Owner sign-off. Your 2nd Owner approval is required to release.`,
       href: '/os/executive',
+    });
+    await pushNotification([otherOwnerId], {
+      title: `2nd sign-off needed: ${existing.title}`,
+      body: `${actor.name} completed the 1st Owner sign-off. Your approval releases it.`,
+      href: '/os/executive',
+      severity: 'critical',
+      kind: 'approval',
     });
 
     return updated;

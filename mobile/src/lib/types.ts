@@ -249,3 +249,55 @@ export interface ChannelSummary {
   unread?: number;
   muted?: boolean;
 }
+
+// --- Client WhatsApp lines, office phone line and Lead Vault (moved in from the retired Inside app) ---
+export interface ExternalThread {
+  phoneKey: string;
+  phoneE164: string;
+  displayName: string;
+  lastMessageAt: string;
+  lastMessagePreview: string;
+  unreadCount: number;
+  caseRef?: string;
+  vaultId?: string;
+  vaultLocked?: boolean;
+  status: 'OPEN' | 'FOLLOW_UP' | 'CLOSED';
+}
+export interface ExternalMessage {
+  id: string;
+  channel: 'WHATSAPP' | 'PBX_CALL' | 'PBX_SMS' | 'INTERNAL_NOTE';
+  direction: 'INBOUND' | 'OUTBOUND' | 'INTERNAL';
+  body: string;
+  senderName: string;
+  createdAt: string;
+  status?: string;
+}
+export interface PbxCdr {
+  id: string;
+  direction: string;
+  callerNumber?: string;
+  destinationNumber?: string;
+  matchedContactName?: string;
+  startedAt?: string;
+  durationSec?: number;
+  disposition?: string;
+  vaultLocked?: boolean;
+}
+export const LEAD_STAGES = ['New', 'Contacted', 'Qualified', 'Docs Requested', 'Pre-Approval', 'Closed', 'Archived'] as const;
+export interface VaultLead {
+  id: string;
+  vaultCode: string;
+  masked: boolean;
+  unmasked: boolean;
+  revealed?: boolean;
+  revealedPhone?: string;
+  displayName: string;
+  phoneDisplay: string;
+  community: string;
+  propertyType: string;
+  borrowerProfile: string;
+  loanRangeLabel: string;
+  stage: (typeof LEAD_STAGES)[number];
+  advisorBrief: string;
+  activityLog: { id: string; at: string; actorName: string; action: string; note: string }[];
+}

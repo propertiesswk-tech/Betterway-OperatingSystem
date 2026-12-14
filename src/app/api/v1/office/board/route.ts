@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { genericError } from '@/lib/security/guards';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { hydrateTasksWithMeta } from '@/lib/workspace/task-followups-server';
 import {
@@ -182,6 +183,6 @@ export async function GET() {
       });
       return NextResponse.json({ date: today, departments, tasks: [] } satisfies BoardPayload);
     }
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Board failed' }, { status: 500 });
+    return NextResponse.json({ error: genericError(err, 'Board failed') }, { status: 500 });
   }
 }

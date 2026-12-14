@@ -38,6 +38,11 @@ export default function AppLayout() {
       <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       <Stack.Screen name="all-tasks" options={{ title: 'Team tasks' }} />
       <Stack.Screen name="utilities" options={{ title: 'Utilities' }} />
+      <Stack.Screen name="whatsapp" options={{ title: 'Client WhatsApp' }} />
+      <Stack.Screen name="wa/[key]" options={{ title: '' }} />
+      <Stack.Screen name="phone" options={{ title: 'Office phone line' }} />
+      <Stack.Screen name="leads" options={{ title: 'My leads' }} />
+      <Stack.Screen name="lead/[id]" options={{ title: '' }} />
       <Stack.Screen name="tool/[id]" options={{ title: '' }} />
       <Stack.Screen name="qr" options={{ title: 'QR generator' }} />
       <Stack.Screen name="search" options={{ title: 'Search' }} />

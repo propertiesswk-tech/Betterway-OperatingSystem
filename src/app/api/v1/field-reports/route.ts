@@ -1,3 +1,4 @@
+import { pushNotification } from '@/lib/notifications/notify-push';
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
@@ -283,6 +284,12 @@ export async function POST(req: Request) {
         href: '/os/executive',
       })),
     );
+    await pushNotification(notifyIds.filter((id) => id !== auth.user.id), {
+      title: `New ${reportType} field report (${reportNo})`,
+      body: `${auth.user.name} · ${created.building_or_project || created.community} (${created.outcome})`,
+      href: '/os/executive',
+      severity: created.outcome === 'Closed' ? 'info' : 'warning',
+    });
 
     await logAudit(auth.user, 'forensic_field_reports', created.id, 'FORENSIC_REPORT_SUBMITTED', {
       reportNo,

@@ -154,6 +154,8 @@ export interface StaffHrMasterRecord {
   /** 5. Leave Balances & Attendance */
   annualLeaveQuotaDays: number;
   annualLeaveTakenDays: number;
+  /** Calendar year (Dubai) the leave-taken counters belong to; they restart at 0 each January. */
+  leaveYear?: number;
   annualLeaveRemainingDays: number;
   sickLeaveTakenDays: number;
   emergencyLeaveTakenDays: number;

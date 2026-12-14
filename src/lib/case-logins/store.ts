@@ -1086,8 +1086,8 @@ async function createCaseLoginUnlocked(
     clientPortal: {
       refId,
       activated: false,
+      // Only the hash is kept; the readable password is returned once to the staff member who created the login.
       tempPasswordHash: hashPassword(tempPassword),
-      tempPasswordIssuedOnce: tempPassword,
     },
     notes: [
       {

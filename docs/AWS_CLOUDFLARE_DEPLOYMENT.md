@@ -49,7 +49,7 @@ Add any of these the app uses today: `BW_CLIENT_PORTAL_SECRET`, `BW_PARTNER_PORT
 `BW_BANK_MAIL_WEBHOOK_SECRET`, `RESEND_API_KEY`, `BW_MAIL_FROM`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`,
 `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, the `BW_EIBOR_*` keys,
 calls (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) and phone ringing
-(`APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`, `FCM_SERVICE_ACCOUNT_JSON`); see `mobile/LAUNCH.md`.
+(`FCM_SERVICE_ACCOUNT_JSON`); see `mobile/LAUNCH.md`.
 
 Keys can be added or removed later without touching the stack: run the deploy workflow again to restart with them.
 Copy the secret's **ARN**.

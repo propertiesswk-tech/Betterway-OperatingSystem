@@ -77,7 +77,7 @@ describe('Ultimate Features Contract Suite', () => {
       'https://us05web.zoom.us/j/1234567890',
     );
     expect(sanitizeExternalMeetingUrl('javascript:alert(1)', 'zoom')).toBe('');
-    expect(findNav('/os/meetings')?.item.label).toBe('Video & Team Meetings');
+    expect(findNav('/os/meetings')?.item.label).toBe('Team meetings');
   });
 
   it('5. Ultimate UI Customizer evaluates Excel formulas client-side & creates all block types', () => {
@@ -129,7 +129,7 @@ describe('Ultimate Features Contract Suite', () => {
     expect(mobileTypes).toBe(webTypes);
   });
 
-  it('7. Auto-Updating Android APK / iOS IPA workflow on green-tick merge & In-OS Update Notifier', () => {
+  it('7. Auto-Updating Android APK workflow on green-tick merge & In-OS Update Notifier', () => {
     const root = process.cwd();
     expect(fs.existsSync(path.join(root, 'src/app/api/v1/public/mobile-release/route.ts'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'src/components/os/MobileUpdateNotifier.tsx'))).toBe(true);
@@ -137,17 +137,18 @@ describe('Ultimate Features Contract Suite', () => {
     const provider = fs.readFileSync(path.join(root, 'src/components/os/OsProvider.tsx'), 'utf8');
     expect(provider).toContain('MobileUpdateNotifier');
 
-    const workflow = fs.readFileSync(path.join(root, '.github/workflows/mobile-android-ios.yml'), 'utf8');
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows/mobile-android.yml'), 'utf8');
     expect(workflow).toContain("APP_VERSION: '4.0.0'");
     expect(workflow).toContain('workflow_run:');
     expect(workflow).toContain('Betterway OS v3 CI');
-    expect(workflow).toContain("needs.build-android.result == 'success' || needs.build-ios.result == 'success'");
+    expect(workflow).toContain("needs.build-android.result == 'success'");
+    expect(workflow).not.toContain('build-ios');
     expect(workflow).toContain('/api/v1/public/mobile-release');
 
     const appJson = JSON.parse(fs.readFileSync(path.join(root, 'mobile/app.json'), 'utf8'));
     expect(appJson.expo.version).toBe('4.0.0');
     expect(appJson.expo.android.versionCode).toBe(48);
-    expect(appJson.expo.ios.buildNumber).toBe('48');
+    expect(appJson.expo.ios).toBeUndefined(); // iPhone uses the Safari home-screen app
   });
 
   it('8. Global Sovereign DIFC Locked UI consistency & Case Workboard removal', () => {

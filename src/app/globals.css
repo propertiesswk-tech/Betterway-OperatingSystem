@@ -1817,3 +1817,29 @@ html[data-bw-card-motion='on'] .bw-welcome-hero::after {
   box-shadow: 0 0 0 8px rgba(215, 177, 88, 0.22) !important;
   transition: box-shadow 0.25s ease, outline-color 0.25s ease;
 }
+
+/* Phone fit: 16px form text stops iOS zoom-on-focus, 44px targets for touch (WCAG 2.5.5), notch-safe full-height pages. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+@media (pointer: coarse) {
+  button:not(.bw-tap-auto),
+  [role='button']:not(.bw-tap-auto),
+  select,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']) {
+    min-height: 44px;
+  }
+  /* Dense inline icon buttons keep their size but get a 44px hit area. */
+  .bw-tap-auto {
+    position: relative;
+  }
+  .bw-tap-auto::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+}

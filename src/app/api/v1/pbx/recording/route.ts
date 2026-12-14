@@ -34,7 +34,8 @@ export async function GET(req: Request) {
   if (!privileged) {
     const [cdrs, vaultIdx] = await Promise.all([listZadarmaCdrs(500), buildVaultPhoneIndex()]);
     const cdr = cdrs.find(
-      (c) => (pbxCallId && c.pbxCallId === pbxCallId) || (callId && c.callIdWithRec === callId),
+      // Both ids, when sent, must name the same call: otherwise an allowed id could unlock another call's recording.
+      (c) => (!pbxCallId || c.pbxCallId === pbxCallId) && (!callId || c.callIdWithRec === callId),
     );
     if (!cdr) {
       return NextResponse.json(

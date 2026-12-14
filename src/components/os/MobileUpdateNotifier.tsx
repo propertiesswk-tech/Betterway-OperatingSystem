@@ -26,8 +26,6 @@ interface MobileReleaseInfo {
   assets: {
     androidApk: MobileReleaseAsset | null;
     androidAab: MobileReleaseAsset | null;
-    iosIpa: MobileReleaseAsset | null;
-    iosSim: MobileReleaseAsset | null;
   };
 }
 
@@ -61,11 +59,11 @@ function readSnooze(build: number): number {
 }
 
 function buildReleaseKey(r: MobileReleaseInfo): string {
-  return `${r.version}|${r.publishedAt}|${r.commitSha || ''}|${r.assets.androidApk?.name || ''}|${r.assets.iosIpa?.name || ''}`;
+  return `${r.version}|${r.publishedAt}|${r.commitSha || ''}|${r.assets.androidApk?.name || ''}`;
 }
 
 /**
- * Live in-OS notification banner for Betterway Mobile App (Android APK & iOS IPA) updates.
+ * Live in-OS notification banner for Betterway Mobile App (Android APK) updates.
  * Automatically detects whenever a green-tick merge publishes a fresh release to GitHub Releases / DB,
  * surfaces a sleek non-intrusive card with 1-click APK download + Mobile Studio link, and stays quiet
  * once dismissed until the next newer build arrives.
@@ -102,7 +100,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
 
       // Only pop the update notification if there is a real published build (not static offline fallback)
       const hasRealBuild =
-        rel.source !== 'fallback' || Boolean(rel.assets?.androidApk || rel.assets?.iosIpa);
+        rel.source !== 'fallback' || Boolean(rel.assets?.androidApk);
       if (!hasRealBuild) return;
 
       const key = buildReleaseKey(rel);
@@ -241,12 +239,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
 
   if (!visible || !release) return null;
 
-  const platforms = [
-    release.assets.androidApk ? 'Android APK' : null,
-    release.assets.iosIpa ? 'iOS IPA' : null,
-  ]
-    .filter(Boolean)
-    .join(' · ') || 'Android & iOS';
+  const platforms = 'Android APK';
 
   const publishedLabel = (() => {
     const d = new Date(release.publishedAt);
@@ -289,7 +282,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
       </div>
 
       <p className="mt-2 text-[11.5px] text-[#e2f2ec] leading-relaxed">
-        Updated automatically on <strong className="text-white">{publishedLabel}</strong> from the latest verified merge. Download the latest Android APK or iOS IPA to stay in sync.
+        Updated automatically on <strong className="text-white">{publishedLabel}</strong> from the latest verified merge. Download the latest Android APK to stay in sync. iPhone users get updates automatically from the home-screen app.
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">

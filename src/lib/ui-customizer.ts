@@ -35,6 +35,7 @@ import type {
   TopbarStyleId,
 } from '@/lib/office/owner-config';
 
+import { relativeLuminance } from '@/lib/color-contrast';
 export { BETTERWAY_OS_LOCKED_BASELINE, LOCKED_BASE_VERSION, UI_BASELINE_LOCKED, canCustomiseUiRole };
 
 export type FontFamilyChoice = FontFamilyId;
@@ -234,7 +235,7 @@ export interface UiPreset {
 }
 
 /** 24 Curated World-Class Theme Presets (Sovereign DIFC, 21st.dev Glass/Bento/Spotlight, Private Banking & Dark Vault). */
-export const UI_PRESETS: UiPreset[] = [
+const ALL_UI_PRESETS: UiPreset[] = [
   {
     id: 'sovereign-difc',
     name: 'Sovereign DIFC (Default)',
@@ -545,6 +546,11 @@ export const UI_PRESETS: UiPreset[] = [
     },
   },
 ];
+
+/** Only light presets are offered: dark ones cannot be seen or read on bright screens and are not part of the light-only product. */
+export const UI_PRESETS: UiPreset[] = ALL_UI_PRESETS.filter(
+  (p) => p.category !== 'Executive Dark' && relativeLuminance(String(p.patch.bgColor ?? '#ffffff')) > 0.5,
+);
 
 export const FONT_FAMILY_OPTIONS: Array<{ id: FontFamilyChoice; label: string; sample: string; stack: string }> = [
   { id: 'jakarta', label: 'Plus Jakarta Sans (Default)', sample: 'AED 4,250,000 · Dubai Hills', stack: "'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif" },

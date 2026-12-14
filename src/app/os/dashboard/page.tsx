@@ -1,5 +1,6 @@
 'use client';
 
+import { ErrorState, LoadingState } from '@/components/ui/States';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -155,7 +156,7 @@ const EMPTY_DASHBOARD = {
 
 export default function DashboardPage() {
   const { user, toast } = useOs();
-  const { data: liveData, reload } = useInstantApi<any>('/api/v1/dashboard/overview');
+  const { data: liveData, reload, error: loadError, loading: isLoading } = useInstantApi<any>('/api/v1/dashboard/overview');
   const data = liveData ?? EMPTY_DASHBOARD;
 
   const [ledgerWindow, setLedgerWindow] = useState<'today' | '7d' | '14d'>('7d');
@@ -329,6 +330,8 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {loadError && !isLoading ? <ErrorState message={loadError} onRetry={() => void reload()} /> : null}
+      {isLoading ? <LoadingState /> : null}
       {/* 21st.dev Brand-Matched Sovereign Executive Welcome Hero Card */}
       <SovereignWelcomeBanner
         eyebrow={

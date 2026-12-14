@@ -36,8 +36,8 @@ import {
 
 const INDEX_KEY = 'inside:ext_threads_index';
 const threadKey = (phoneKey: string) => `inside:ext_thread:${phoneKey}`;
-const MAX_THREADS = 250;
-const MAX_MESSAGES_PER_THREAD = 180;
+const MAX_THREADS = 1500;
+const MAX_MESSAGES_PER_THREAD = 1000;
 
 export type ExternalLineChannel = 'WHATSAPP' | 'PBX_CALL' | 'PBX_SMS' | 'INTERNAL_NOTE';
 

@@ -150,6 +150,28 @@ export async function POST(req: Request) {
     if (!docRow) return NextResponse.json({ error: 'Document slot not found' }, { status: 404 });
     await assertCaseAccess(docRow.case_id, auth.user);
 
+    // Same Lead Vault rule as the listing above: a case whose phone is in the confidential vault stays hidden from others.
+    if (!isVaultPrivilegedUser(auth.user)) {
+      let idx: Awaited<ReturnType<typeof buildVaultPhoneIndex>>;
+      try {
+        idx = await buildVaultPhoneIndex();
+      } catch {
+        return NextResponse.json(
+          { error: 'VAULT_SHIELD_UNAVAILABLE: Unable to verify Confidential Vault access.' },
+          { status: 503 },
+        );
+      }
+      const { data: caseRow } = await db
+        .from('mortgage_cases')
+        .select('borrower_phone')
+        .eq('id', docRow.case_id)
+        .maybeSingle();
+      const hit = matchPhoneInVaultIndex(idx, caseRow?.borrower_phone ?? null);
+      if (hit && !canUserAccessVaultLead(hit, auth.user)) {
+        return NextResponse.json({ error: 'Document slot not found' }, { status: 404 });
+      }
+    }
+
     if (body.action === 'download_url') {
       if (!docRow.storage_path) return NextResponse.json({ error: 'No file uploaded yet' }, { status: 404 });
       const safeFileName = sanitizeHeaderFileName(

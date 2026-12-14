@@ -83,7 +83,7 @@ describe('3D App Icon, Mobile Chat Orientation & LiveKit Real Calling Contracts'
     expect(readPngDimensions('mobile/assets/adaptive-foreground.png')).toEqual({ width: 1024, height: 1024 });
     expect(readPngDimensions('mobile/assets/splash-icon.png')).toEqual({ width: 1024, height: 1024 });
     expect(readPngDimensions('mobile/assets/favicon.png')).toEqual({ width: 64, height: 64 });
-    expect(readPngDimensions('public/apple-touch-icon.png')).toEqual({ width: 1024, height: 1024 });
+    expect(readPngDimensions('public/apple-touch-icon.png')).toEqual({ width: 180, height: 180 });
     expect(readPngDimensions('public/brand/betterway-app-icon-dark-squircle-512x512.png')).toEqual({ width: 512, height: 512 });
 
     // Canonical SVG markers remain strictly intact

@@ -92,7 +92,8 @@ export async function POST(req: Request) {
       reply:
         'Thank you for messaging Betterway Mortgages Dubai. Your message has been logged with our Oud Metha advisory desk — an advisor will respond shortly.',
     });
-  } catch {
-    return NextResponse.json({ error: 'Invalid live chat payload.' }, { status: 400 });
+  } catch (err) {
+    if (err instanceof SyntaxError) return NextResponse.json({ error: 'Invalid live chat payload.' }, { status: 400 });
+    return NextResponse.json({ error: 'Live chat is temporarily unavailable. Please retry.' }, { status: 503 });
   }
 }

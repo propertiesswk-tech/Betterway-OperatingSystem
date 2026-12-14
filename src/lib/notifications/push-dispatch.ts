@@ -1,4 +1,5 @@
 import { listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
+import { sendWebPushToUsers } from '@/lib/notifications/web-push';
 
 export type NotificationChannelId =
   | 'urgent-alerts'
@@ -158,10 +159,34 @@ export interface PushDispatchPayload {
 }
 
 /**
- * Best-effort native iOS / Android push delivery via Expo Push API (`exp.host/--/api/v2/push/send`).
- * Respects per-user channel preferences and sound settings. Never throws into calling business logic.
+ * Best-effort push to every phone and home-screen app of these people: the Android app through the Expo Push API
+ * (`exp.host/--/api/v2/push/send`) and the iPhone Safari home-screen app through Web Push.
+ * Respects per-user channel preferences. Never throws into calling business logic.
  */
 export async function dispatchExpoPushToUsers(
+  userIds: string[],
+  payload: PushDispatchPayload,
+): Promise<{ sent: number; skipped: number }> {
+  const channelId: NotificationChannelId = payload.channelId ?? 'case-handoffs';
+  const allowed: string[] = [];
+  for (const uid of Array.from(new Set(userIds.filter(Boolean)))) {
+    const state = await getUserPushState(uid).catch(() => null);
+    if (state?.prefs.channels[channelId] !== false) allowed.push(uid);
+  }
+  const [phones, web] = await Promise.all([
+    dispatchExpoOnly(userIds, payload),
+    sendWebPushToUsers(allowed, {
+      title: payload.title,
+      body: payload.body,
+      url: payload.url,
+      tag: payload.data?.tag ?? payload.data?.serverCallId,
+      ttl: payload.ttl,
+    }).catch(() => ({ sent: 0, skipped: 0 })),
+  ]);
+  return { sent: phones.sent + web.sent, skipped: phones.skipped + web.skipped };
+}
+
+async function dispatchExpoOnly(
   userIds: string[],
   payload: PushDispatchPayload,
 ): Promise<{ sent: number; skipped: number }> {
@@ -171,6 +196,7 @@ export async function dispatchExpoPushToUsers(
   const channelId: NotificationChannelId = payload.channelId ?? 'case-handoffs';
   const messages: Array<Record<string, unknown>> = [];
   let skipped = 0;
+  const tokenOwner = new Map<string, string>();
 
   for (const uid of uniqueIds) {
     const state = await getUserPushState(uid).catch(() => null);
@@ -185,6 +211,7 @@ export async function dispatchExpoPushToUsers(
     const badge = payload.badgeByUser?.[uid] ?? payload.badge;
     for (const dev of state.devices) {
       if (!isValidExpoPushToken(dev.token)) continue;
+      tokenOwner.set(dev.token, uid);
       messages.push({
         to: dev.token,
         title: payload.title.slice(0, 120),
@@ -222,8 +249,18 @@ export async function dispatchExpoPushToUsers(
         body: JSON.stringify(batch),
         signal: AbortSignal.timeout(8_000),
       });
-      if (res.ok) sent += batch.length;
-      else skipped += batch.length;
+      if (res.ok) {
+        sent += batch.length;
+        // Forget phones Expo says no longer exist (app removed), so we stop pushing to dead tokens.
+        const tickets = ((await res.json().catch(() => null)) as { data?: Array<{ status?: string; details?: { error?: string } }> } | null)?.data ?? [];
+        await Promise.all(
+          tickets.map((t, idx) => {
+            const m = batch[idx] as { to?: string } | undefined;
+            const owner = m?.to ? tokenOwner.get(m.to) : undefined;
+            return t?.details?.error === 'DeviceNotRegistered' && owner && m?.to ? removeUserPushDevice(owner, m.to).catch(() => undefined) : undefined;
+          }),
+        );
+      } else skipped += batch.length;
     } catch {
       skipped += batch.length;
     }

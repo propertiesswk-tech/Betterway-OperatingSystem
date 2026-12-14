@@ -48,9 +48,20 @@ export async function GET(req: Request) {
     if (!ISO_MONTH_RE.test(wpsPeriod)) {
       return NextResponse.json({ error: 'wpsPeriod must follow YYYY-MM format.' }, { status: 400 });
     }
+    const employerId = (process.env.BW_MOHRE_EMPLOYER_ID || '').replace(/\D+/g, '');
+    if (employerId.length < 8) {
+      return NextResponse.json({ error: 'Set the company MOHRE employer id (BW_MOHRE_EMPLOYER_ID) before exporting a WPS file.' }, { status: 409 });
+    }
     const rows = (compRes.data ?? []).filter((c) => Number(c.basic_salary_aed || 0) > 0);
+    const incomplete = rows.filter((r) => !r.mohre_labour_card || !r.wps_routing_code || !/^AE\d{21}$/i.test(String(r.wps_iban || '').replace(/\s+/g, '')));
+    if (incomplete.length > 0) {
+      return NextResponse.json(
+        { error: `${incomplete.length} employee(s) have no labour card, bank routing code or valid IBAN. Complete them before exporting.`, userIds: incomplete.map((r) => r.user_id) },
+        { status: 409 },
+      );
+    }
     const sif = generateMohreWpsSif(
-      '0000000000001',
+      employerId,
       wpsPeriod,
       rows.map((r) => ({
         molId: r.mohre_labour_card,
@@ -121,6 +132,22 @@ export async function POST(req: Request) {
       }
       if (leaveRow.user_id === auth.user.id && auth.user.role !== 'OWNER') {
         return NextResponse.json({ error: 'FORBIDDEN: You cannot decide your own leave request.' }, { status: 403 });
+      }
+
+      if (decision === 'Approved' && /annual/i.test(String(leaveRow.leave_type || ''))) {
+        const { getStaffHrRecord } = await import('@/lib/hr/staff-master-store');
+        const rec = await getStaffHrRecord(auth.user, String(leaveRow.user_id)).catch(() => null);
+        if (rec && Number(rec.annualLeaveQuotaDays) > 0) {
+          const thisYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric' }).format(new Date()));
+          const taken = rec.leaveYear === undefined || rec.leaveYear === thisYear ? Number(rec.annualLeaveTakenDays || 0) : 0;
+          const left = Number(rec.annualLeaveQuotaDays) - taken;
+          if (Number(leaveRow.days || 0) > left && body.allowOverBalance !== true) {
+            return NextResponse.json(
+              { error: `Only ${left} annual leave day(s) left this year; this request is ${leaveRow.days}. Approve again with "allow over balance" to override.`, daysLeft: left },
+              { status: 409 },
+            );
+          }
+        }
       }
 
       const { data, error } = await db

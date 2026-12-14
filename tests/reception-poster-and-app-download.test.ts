@@ -26,12 +26,6 @@ let mockRelease: MobileReleaseInfo = {
       sizeBytes: 176_098_483,
     },
     androidAab: null,
-    iosIpa: {
-      name: 'Betterway-Mortgages-iOS-v4.0.0.ipa',
-      url: 'https://github.com/swkpropertiesuae/BETTERWAYOS/releases/download/mobile-latest/Betterway-Mortgages-iOS-v4.0.0.ipa',
-      sizeBytes: 24_312_611,
-    },
-    iosSim: null,
   },
   checkedAt: new Date().toISOString(),
 };
@@ -61,7 +55,8 @@ describe('Double-Sided Reception Attendance Poster & Branded /app Download Porta
 
     const appPage = read('src/app/app/page.tsx');
     expect(appPage).toContain('/api/v1/public/mobile-download?platform=android');
-    expect(appPage).toContain('/api/v1/public/mobile-download?platform=ios');
+    expect(appPage).not.toContain('platform=ios');
+    expect(appPage).toContain('Add to Home Screen');
     expect(appPage).toContain('/brand/betterway-logo-horizontal-dark-transparent.svg');
     expect(appPage.toLowerCase()).not.toContain('github');
     expect(appPage).not.toContain('animate-spin');
@@ -70,7 +65,7 @@ describe('Double-Sided Reception Attendance Poster & Branded /app Download Porta
     }
   });
 
-  it('streams Android APK and iOS IPA from /api/v1/public/mobile-download without exposing GitHub links or SSRF', async () => {
+  it('streams Android APK from /api/v1/public/mobile-download without exposing GitHub links or SSRF', async () => {
     const fakeBody = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
     globalThis.fetch = vi.fn(async () => {
       return new Response(fakeBody, {
@@ -95,10 +90,9 @@ describe('Double-Sided Reception Attendance Poster & Branded /app Download Porta
     const apkBytes = new Uint8Array(await apkRes.arrayBuffer());
     expect(Array.from(apkBytes)).toEqual([0x50, 0x4b, 0x03, 0x04]);
 
-    // iOS IPA streaming
-    const ipaRes = await GET(new Request('http://localhost/api/v1/public/mobile-download?platform=ios'));
-    expect(ipaRes.status).toBe(200);
-    expect(ipaRes.headers.get('content-disposition')).toBe('attachment; filename="Betterway-Mortgages-v4.0.0.ipa"');
+    // iPhone has no download: the retired iOS platform is rejected like any unknown one
+    const iosRes = await GET(new Request('http://localhost/api/v1/public/mobile-download?platform=ios'));
+    expect(iosRes.status).toBe(400);
 
     // Rejects invalid platform cleanly
     const badRes = await GET(new Request('http://localhost/api/v1/public/mobile-download?platform=windows'));

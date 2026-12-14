@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { removeVoipDevice, saveVoipDevice, type VoipTokenType } from '@/lib/notifications/voip-push';
 
-/** POST {token, type: 'APNS_VOIP'|'FCM'} registers this phone for native call ringing; DELETE {token} on sign-out. */
+/** POST {token, type: 'FCM'} registers this phone for native call ringing; DELETE {token} on sign-out. */
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;

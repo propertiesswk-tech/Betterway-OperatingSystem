@@ -2984,7 +2984,7 @@ export function HomeExpensePettyCashHub({
           onClick={() => setInspectingProof(null)}
         >
           <div
-            className="w-full max-w-[680px] rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 shadow-2xl space-y-4"
+            className="w-full max-w-[680px] max-h-[90dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3">

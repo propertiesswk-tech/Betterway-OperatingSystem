@@ -96,8 +96,8 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    height: 58px;
-    padding: 0 clamp(12px, 1.4vw, 20px);
+    height: calc(58px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) clamp(12px, 1.4vw, 20px) 0;
     background: var(--bw-topbar-bg-custom, rgba(251, 250, 247, 0.92));
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);

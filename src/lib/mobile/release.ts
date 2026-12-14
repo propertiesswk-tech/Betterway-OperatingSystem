@@ -2,7 +2,7 @@ import { readSetting } from '@/lib/office/store';
 
 /*
  * The latest phone app release (GitHub release `mobile-latest`), as stored by the build workflow's webhook or read
- * from the GitHub API. `buildNumber` is the Android versionCode / iOS build number; the update alert compares it
+ * from the GitHub API. `buildNumber` is the Android versionCode; the update alert compares it
  * with the build each phone reports.
  */
 export const STORE_KEY = 'office:mobile_release_latest';
@@ -26,14 +26,12 @@ export interface MobileReleaseInfo {
   releaseUrl: string;
   commitSha?: string;
   workflowRunUrl?: string;
-  /** Android versionCode / iOS build number of this release, when known. */
+  /** Android versionCode of this release, when known. */
   buildNumber?: number;
   source: 'webhook' | 'github' | 'fallback';
   assets: {
     androidApk: MobileReleaseAsset | null;
     androidAab: MobileReleaseAsset | null;
-    iosIpa: MobileReleaseAsset | null;
-    iosSim: MobileReleaseAsset | null;
   };
   checkedAt: string;
 }
@@ -41,17 +39,15 @@ export interface MobileReleaseInfo {
 export const FALLBACK_RELEASE: MobileReleaseInfo = {
   version: '4.0.0',
   tag: RELEASE_TAG,
-  title: 'Betterway Mortgages app v4.0.0 (Android APK/AAB & iOS)',
+  title: 'Betterway Mortgages app v4.0.0 (Android APK/AAB)',
   notes:
-    'Native Android & iOS app automatically rebuilt and published on every green-tick merge to main.',
+    'Native Android app automatically rebuilt and published on every green-tick merge to main.',
   publishedAt: '2026-01-01T00:00:00.000Z',
   releaseUrl: `https://github.com/${REPO}/releases/tag/${RELEASE_TAG}`,
   source: 'fallback',
   assets: {
     androidApk: null,
     androidAab: null,
-    iosIpa: null,
-    iosSim: null,
   },
   checkedAt: new Date(0).toISOString(),
 };
@@ -119,8 +115,6 @@ export async function fetchGitHubLatestRelease(forceRefresh: boolean): Promise<M
     const rawAssets = Array.isArray(json.assets) ? json.assets : [];
     const androidApk = pickAsset(rawAssets, (n) => n.endsWith('.apk'));
     const androidAab = pickAsset(rawAssets, (n) => n.endsWith('.aab'));
-    const iosIpa = pickAsset(rawAssets, (n) => n.endsWith('.ipa'));
-    const iosSim = pickAsset(rawAssets, (n) => n.includes('simulator') && n.endsWith('.zip'));
 
     // Most recent asset timestamp often updates even when the rolling tag's original published_at does not.
     const timestamps = [
@@ -128,15 +122,13 @@ export async function fetchGitHubLatestRelease(forceRefresh: boolean): Promise<M
       json.created_at,
       androidApk?.updatedAt,
       androidAab?.updatedAt,
-      iosIpa?.updatedAt,
-      iosSim?.updatedAt,
     ]
       .filter((t): t is string => Boolean(t))
       .sort();
     const latestTimestamp = timestamps[timestamps.length - 1] || new Date().toISOString();
 
     const title = json.name || FALLBACK_RELEASE.title;
-    const version = extractVersion(androidApk?.name || iosIpa?.name || title);
+    const version = extractVersion(androidApk?.name || title);
 
     const parsed: MobileReleaseInfo = {
       version,
@@ -148,7 +140,7 @@ export async function fetchGitHubLatestRelease(forceRefresh: boolean): Promise<M
       releaseUrl: json.html_url || FALLBACK_RELEASE.releaseUrl,
       commitSha: json.target_commitish ? String(json.target_commitish).slice(0, 12) : undefined,
       source: 'github',
-      assets: { androidApk, androidAab, iosIpa, iosSim },
+      assets: { androidApk, androidAab },
       checkedAt: new Date().toISOString(),
     };
 
@@ -182,8 +174,6 @@ export async function getLatestMobileRelease(refresh = false): Promise<MobileRel
       assets: {
         androidApk: primary.assets?.androidApk ?? secondary.assets?.androidApk ?? null,
         androidAab: primary.assets?.androidAab ?? secondary.assets?.androidAab ?? null,
-        iosIpa: primary.assets?.iosIpa ?? secondary.assets?.iosIpa ?? null,
-        iosSim: primary.assets?.iosSim ?? secondary.assets?.iosSim ?? null,
       },
       checkedAt: new Date().toISOString(),
     };

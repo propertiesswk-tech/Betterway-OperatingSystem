@@ -1,3 +1,4 @@
+import { readableOr } from '@/lib/color-contrast';
 import { SAFE_HEX_COLOR_RE } from '@/lib/security/guards';
 
 /**
@@ -352,21 +353,28 @@ export function sanitizeCompanyUiConfig(raw: Record<string, unknown> | null | un
 
   const dockPosRaw = raw.dockPos as { x?: unknown; y?: unknown } | undefined;
 
+  // Colours that cannot be read together (for example white text on a white page) fall back to the default pair.
+  const bgColor = safeHex(raw.bgColor, DEFAULTS.bgColor);
+  const cardBgColor = safeHex(raw.cardBgColor, DEFAULTS.cardBgColor);
+  const textColor = readableOr(safeHex(raw.textColor, DEFAULTS.textColor), cardBgColor, DEFAULTS.textColor);
+  const buttonBgColor = safeHex(raw.buttonBgColor, DEFAULTS.buttonBgColor);
+  const buttonTextColor = readableOr(safeHex(raw.buttonTextColor, DEFAULTS.buttonTextColor), buttonBgColor, DEFAULTS.buttonTextColor);
+
   return {
     presetId: String(raw.presetId ?? DEFAULTS.presetId).replace(/[^a-z0-9_-]/gi, '').slice(0, 48) || DEFAULTS.presetId,
-    bgColor: safeHex(raw.bgColor, DEFAULTS.bgColor),
+    bgColor,
     useCustomBgSolid: Boolean(raw.useCustomBgSolid),
-    cardBgColor: safeHex(raw.cardBgColor, DEFAULTS.cardBgColor),
+    cardBgColor,
     heroBgColor: safeHex(raw.heroBgColor, DEFAULTS.heroBgColor),
     sidebarBgColor: safeHex(raw.sidebarBgColor, DEFAULTS.sidebarBgColor),
     topbarBgColor: safeHex(raw.topbarBgColor, DEFAULTS.topbarBgColor),
-    textColor: safeHex(raw.textColor, DEFAULTS.textColor),
+    textColor,
     mutedColor: safeHex(raw.mutedColor, DEFAULTS.mutedColor),
     highlightColor: safeHex(raw.highlightColor, DEFAULTS.highlightColor),
     goldColor: safeHex(raw.goldColor, DEFAULTS.goldColor),
     borderColor: safeHex(raw.borderColor, DEFAULTS.borderColor),
-    buttonBgColor: safeHex(raw.buttonBgColor, DEFAULTS.buttonBgColor),
-    buttonTextColor: safeHex(raw.buttonTextColor, DEFAULTS.buttonTextColor),
+    buttonBgColor,
+    buttonTextColor,
     tableHeaderBgColor: safeHex(raw.tableHeaderBgColor, DEFAULTS.tableHeaderBgColor),
     inputBgColor: safeHex(raw.inputBgColor, DEFAULTS.inputBgColor),
     canvasPattern: pick(raw.canvasPattern, VALID_CANVAS_PATTERNS, DEFAULTS.canvasPattern),

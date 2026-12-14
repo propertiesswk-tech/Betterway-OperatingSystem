@@ -108,9 +108,9 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
   const [convertingRow, setConvertingRow] = useState<ColdCallRecord | null>(null);
   const [convName, setConvName] = useState('');
   const [convEmail, setConvEmail] = useState('');
-  const [convCommunity, setConvCommunity] = useState('Dubai Hills Estate');
-  const [convPrice, setConvPrice] = useState('2500000');
-  const [convIncome, setConvIncome] = useState('45000');
+  const [convCommunity, setConvCommunity] = useState('');
+  const [convPrice, setConvPrice] = useState('');
+  const [convIncome, setConvIncome] = useState('');
   const [convNotes, setConvNotes] = useState('');
   const [lastCreatedLead, setLastCreatedLead] = useState<{ ref: string; name: string; phone: string; price: number; income: number; community: string } | null>(null);
 
@@ -301,8 +301,8 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
           contactName: convName.trim() || convertingRow.contactName || 'Cold Call Lead',
           contactEmail: convEmail.trim(),
           community: convCommunity.trim() || 'Dubai',
-          propertyPriceAed: Number(convPrice || 2_500_000),
-          monthlyIncomeAed: Number(convIncome || 45_000),
+          propertyPriceAed: Number(convPrice || 0),
+          monthlyIncomeAed: Number(convIncome || 0),
           notes: convNotes.trim(),
         }),
       });
@@ -955,15 +955,15 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
               </label>
               <label className="space-y-1">
                 <span className="block text-[11px] font-bold text-[var(--bw-muted)]">Community / Area</span>
-                <input value={convCommunity} onChange={(e) => setConvCommunity(e.target.value)} className={inputCls} />
+                <input placeholder="e.g. Dubai Hills Estate" value={convCommunity} onChange={(e) => setConvCommunity(e.target.value)} className={inputCls} />
               </label>
               <label className="space-y-1">
                 <span className="block text-[11px] font-bold text-[var(--bw-muted)]">Property Value (AED)</span>
-                <input type="number" value={convPrice} onChange={(e) => setConvPrice(e.target.value)} className={`${inputCls} font-mono-num`} />
+                <input type="number" placeholder="Leave blank if not known" value={convPrice} onChange={(e) => setConvPrice(e.target.value)} className={`${inputCls} font-mono-num`} />
               </label>
               <label className="space-y-1 sm:col-span-2">
                 <span className="block text-[11px] font-bold text-[var(--bw-muted)]">Monthly Income (AED)</span>
-                <input type="number" value={convIncome} onChange={(e) => setConvIncome(e.target.value)} className={`${inputCls} font-mono-num`} />
+                <input type="number" placeholder="Leave blank if not known" value={convIncome} onChange={(e) => setConvIncome(e.target.value)} className={`${inputCls} font-mono-num`} />
               </label>
             </div>
             <label className="block space-y-1">

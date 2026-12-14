@@ -5,6 +5,14 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Audit fixes, one Android app, plainer menus.** Security and data-loss fixes; light app chrome and phone fit rules;
+  Inside screens (client WhatsApp, office phone, leads) moved into the single Android app and `inside-mobile/` removed;
+  iPhone uses the Safari home-screen app with web push; push alerts for owner approvals, new enquiries, field reports,
+  task escalations and SOS; leads de-duplicated across channels and the Lead Vault; stage moves one step at a time
+  (Owner can skip); no invented price or income on new enquiries; 15% non-resident haircut by default; WPS needs
+  `BW_MOHRE_EMPLOYER_ID`; VAT 201 by quarter and credit notes (migration 015); yearly leave reset and balance check;
+  QR sign-in needs a 4-digit code; plainer menu labels. New variables: `BW_MOHRE_EMPLOYER_ID`,
+  `BW_REQUIRE_SIGNATURE_TIMESTAMP`.
 - **OS declutter.** The top bar keeps search, Inside, alerts, Quick Add and the account menu (clock, screen time, guide switch, theme, customise and edit moved into the account menu or off the bar); page headers lose the eyebrow line and logo tile; the page-guide strip shows only while the Visual Guide is on; Home drops the Inside widget, the KPI tiles and the Guide button.
 - **Native Inside app (`inside-mobile/`), day log in Inside web, roomier OS spacing.** The new Expo app has chats with files and voice notes, WhatsApp, phone, leads, day log and in-app LiveKit calls; Inside web gets a "My day" view; OS pages get wider padding and gaps.
 - **Inside moved out of the OS; day log; masked-lead assignment; Mortgage Academy library.** The OS menu now has one

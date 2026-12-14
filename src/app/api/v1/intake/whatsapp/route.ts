@@ -174,7 +174,8 @@ export async function POST(req: Request) {
       },
       { status: 201 },
     );
-  } catch {
-    return NextResponse.json({ error: 'WhatsApp intake failed' }, { status: 400 });
+  } catch (err) {
+    if (err instanceof SyntaxError) return NextResponse.json({ error: 'WhatsApp intake failed' }, { status: 400 });
+    return NextResponse.json({ error: 'WhatsApp intake is temporarily unavailable. Please retry.' }, { status: 503 });
   }
 }

@@ -12,10 +12,10 @@ import { secure } from './secure';
 
 const K_API_BASE_URL = 'bw.apiBaseUrl';
 
-/** The build this install runs (Android versionCode / iOS build number). The server compares it with the latest release. */
+/** The build this install runs (Android versionCode). The server compares it with the latest release. */
 export function getAppBuildNumber(): number | null {
   const cfg = Constants.expoConfig;
-  const raw = Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode;
+  const raw = cfg?.android?.versionCode;
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : null;
 }
@@ -27,7 +27,7 @@ export function nativeClientHeaders(): Record<string, string> {
     'X-BW-Client': 'native',
     ...(build ? { 'X-BW-App-Build': String(build) } : {}),
     'X-BW-App-Version': String(Constants.expoConfig?.version ?? ''),
-    'X-BW-App-Platform': Platform.OS === 'ios' ? 'ios' : 'android',
+    'X-BW-App-Platform': 'android',
   };
 }
 

@@ -204,7 +204,9 @@ export async function POST(req: Request) {
       },
       { status: 201 },
     );
-  } catch {
-    return NextResponse.json({ error: 'Invalid intake request payload.' }, { status: 400 });
+  } catch (err) {
+    // Bad JSON is the sender's fault (400); anything else is ours, so answer 5xx and let the sender retry.
+    if (err instanceof SyntaxError) return NextResponse.json({ error: 'Invalid intake request payload.' }, { status: 400 });
+    return NextResponse.json({ error: 'Lead intake is temporarily unavailable. Please retry.' }, { status: 503 });
   }
 }

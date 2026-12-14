@@ -1,16 +1,15 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { OsProvider } from '@/components/os/OsProvider';
+import { PwaBootstrap } from '@/components/os/PwaBootstrap';
+import { DialogBehavior } from '@/components/os/DialogBehavior';
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
   viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0f1213' },
-  ],
+  themeColor: '#ffffff',
 };
 
 export const metadata: Metadata = {
@@ -20,7 +19,7 @@ export const metadata: Metadata = {
   applicationName: 'Betterway Mortgages OS',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
     title: 'Betterway OS',
   },
   icons: {
@@ -28,7 +27,7 @@ export const metadata: Metadata = {
       { url: '/brand/betterway-favicon.svg', type: 'image/svg+xml' },
       { url: '/brand/favicon-4k.png', sizes: '512x512', type: 'image/png' },
     ],
-    apple: [{ url: '/apple-touch-icon.png', sizes: '1024x1024', type: 'image/png' }],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
 };
 
@@ -37,6 +36,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen antialiased">
         <OsProvider>{children}</OsProvider>
+        <PwaBootstrap />
+        <DialogBehavior />
       </body>
     </html>
   );

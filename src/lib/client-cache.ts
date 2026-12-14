@@ -127,6 +127,7 @@ export function readMemCachedJson<T>(key: string, maxAgeMs = 120_000): T | null 
 export function useInstantApi<T>(url: string | null) {
   const [data, setData] = useState<T | null>(() => (clientHydrated && url ? readMemCachedJson<T>(url) : null));
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const reload = useCallback(async () => {
@@ -143,9 +144,13 @@ export function useInstantApi<T>(url: string | null) {
         if (controller.signal.aborted) return;
         writeCachedJson(url, json);
         setData(json);
+        setError(null);
+      } else {
+        setError(r.status === 401 || r.status === 403 ? 'You do not have access to this page.' : 'We could not load this. Please try again.');
       }
     } catch {
-      /* ignore aborted requests and transient offline errors */
+      // Aborted requests are normal; a real network failure is shown so the page can offer a retry.
+      if (!controller.signal.aborted) setError('You look offline. Check your connection and try again.');
     } finally {
       if (!controller.signal.aborted) {
         setRefreshing(false);
@@ -171,5 +176,7 @@ export function useInstantApi<T>(url: string | null) {
 
   useLiveRefresh(reload);
 
-  return { data, setData, refreshing, reload };
+  // `loading` is true only until the first answer; with cached data the page shows it at once and refreshes quietly.
+  const loading = data === null && error === null && url !== null;
+  return { data, setData, refreshing, reload, error, loading };
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { genericError } from '@/lib/security/guards';
 import { logAudit } from '@/lib/auth/approvals';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import type { SessionUser } from '@/lib/domain/types';
@@ -165,7 +166,7 @@ export async function GET(req: Request) {
     const out = allowed ? Object.fromEntries(Object.entries(values).filter(([id]) => allowed.has(id))) : values;
     return NextResponse.json({ values: out });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Read failed' }, { status: 500 });
+    return NextResponse.json({ error: genericError(err, 'Read failed') }, { status: 500 });
   }
 }
 
@@ -197,6 +198,6 @@ export async function POST(req: Request) {
     }).catch(() => {});
     return NextResponse.json({ ok: true, values: clean });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Save failed' }, { status: 500 });
+    return NextResponse.json({ error: genericError(err, 'Save failed') }, { status: 500 });
   }
 }

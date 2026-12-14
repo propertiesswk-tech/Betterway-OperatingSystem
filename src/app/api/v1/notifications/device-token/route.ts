@@ -82,8 +82,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const rawPlatform = String(body.platform || 'ios').toLowerCase();
-    const platform = rawPlatform === 'android' ? 'android' : rawPlatform === 'web' ? 'web' : 'ios';
+    const rawPlatform = String(body.platform || 'android').toLowerCase();
+    const platform = rawPlatform === 'android' ? 'android' : rawPlatform === 'web' ? 'web' : 'android';
     const deviceName = clampString(body.deviceName || `${platform.toUpperCase()} Phone`, 80);
 
     const state = await upsertUserPushDevice(auth.user.id, { token, platform, deviceName });

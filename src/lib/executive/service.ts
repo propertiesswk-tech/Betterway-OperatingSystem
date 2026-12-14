@@ -247,8 +247,26 @@ export async function createFastTrackDoc(
  * Option A Owner-Only Consolidated P&L & UAE VAT 201 summary:
  * Merges Standard Company Ledger + Segregated Owner Privacy Fast Track Invoices privately for Warda & Shabib.
  */
-export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
+/** "2026-Q4" -> Dubai-calendar quarter bounds (ISO dates, end exclusive). */
+export function vatQuarterBounds(quarter: string): { from: string; to: string } | null {
+  const m = /^(\d{4})-Q([1-4])$/.exec(quarter.trim());
+  if (!m) return null;
+  const y = Number(m[1]);
+  const q = Number(m[2]);
+  const startMonth = (q - 1) * 3 + 1;
+  const endMonth = startMonth + 3;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return { from: `${y}-${pad(startMonth)}-01`, to: endMonth > 12 ? `${y + 1}-01-01` : `${y}-${pad(endMonth)}-01` };
+}
+
+/**
+ * Pass `quarter` ("2026-Q4") for one VAT 201 return period; without it the whole history is summed.
+ * Credit notes: rows with negative subtotal/VAT reduce output VAT automatically (no separate credit-note table exists yet).
+ */
+export async function getOwnerConsolidatedVatSummary(owner: SessionUser, quarter?: string) {
   assertOwner(owner);
+  const bounds = quarter ? vatQuarterBounds(quarter) : null;
+  if (quarter && !bounds) throw new Error('BAD_REQUEST: quarter must look like 2026-Q4.');
   const db = await getSupabaseAdmin();
 
   const fetchAll = async <T extends Record<string, unknown>>(
@@ -270,13 +288,21 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
   };
 
   const [stdInvoices, stdExpenses, ftInvoices] = await Promise.all([
-    fetchAll(() => db.from('invoices').select('subtotal_aed,vat_amount_aed,total_aed,status,invoice_type')),
-    fetchAll(() => db.from('expenses').select('amount_aed,vat_aed')),
+    fetchAll(() => {
+      const q = db.from('invoices').select('subtotal_aed,vat_amount_aed,total_aed,status,invoice_type');
+      return (bounds ? q.gte('created_at', bounds.from).lt('created_at', bounds.to) : q) as typeof q;
+    }),
+    fetchAll(() => {
+      const q = db.from('expenses').select('amount_aed,vat_aed');
+      return (bounds ? q.gte('expense_date', bounds.from).lt('expense_date', bounds.to) : q) as typeof q;
+    }),
     fetchAll(() =>
       db
         .from('privacy_fast_track_invoices')
         .select('subtotal_aed,vat_amount_aed,total_aed,status')
-        .or(`private_to_owner_id.is.null,private_to_owner_id.eq.${owner.id}`),
+        .or(`private_to_owner_id.is.null,private_to_owner_id.eq.${owner.id}`)
+        .gte('created_at', bounds?.from ?? '1970-01-01')
+        .lt('created_at', bounds?.to ?? '2999-01-01'),
     ),
   ]);
 
@@ -289,8 +315,12 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
   const activeFtInvoices = (ftInvoices ?? []).filter(
     (r) => !NON_TAXABLE_STATUSES.has(String(r.status || '').trim().toLowerCase()),
   );
+  // A CREDIT_NOTE invoice always reduces the totals, whether entered as a positive or a negative amount.
   const sum = (rows: Array<Record<string, unknown>> | null, key: string) =>
-    (rows ?? []).reduce((acc, r) => acc + Number(r[key] || 0), 0);
+    (rows ?? []).reduce((acc, r) => {
+      const v = Number(r[key] || 0);
+      return acc + (String(r.invoice_type || '').toUpperCase() === 'CREDIT_NOTE' ? -Math.abs(v) : v);
+    }, 0);
 
   const standardRevenueAed = sum(activeStdInvoices, 'subtotal_aed');
   const standardOutputVatAed = sum(activeStdInvoices, 'vat_amount_aed');
@@ -305,6 +335,7 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
   const consolidatedNetProfitAed = Number((consolidatedRevenueAed - standardExpensesAed).toFixed(2));
 
   return {
+    period: quarter ?? 'all-time',
     standardRevenueAed,
     standardOutputVatAed,
     fastTrackRevenueAed,

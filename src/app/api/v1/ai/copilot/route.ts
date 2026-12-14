@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { genericError } from '@/lib/security/guards';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { answerUnderwritingQuery } from '@/lib/ai/underwriting-engine';
 import {
@@ -55,6 +56,6 @@ export async function POST(req: Request) {
     });
     return NextResponse.json(res);
   } catch (err: unknown) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Underwriting query error' }, { status: 500 });
+    return NextResponse.json({ error: genericError(err, 'Underwriting query error') }, { status: 500 });
   }
 }

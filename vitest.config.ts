@@ -8,7 +8,7 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     testTimeout: 30000,
     // The phone app has its own runner (node --test, run by the mobile workflow); keep it out of this suite.
-    exclude: ['**/node_modules/**', 'mobile/**', 'inside-mobile/**', '.next/**'],
+    exclude: ['**/node_modules/**', 'mobile/**', '.next/**'],
   },
   resolve: {
     alias: {

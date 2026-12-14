@@ -1,5 +1,6 @@
 'use client';
 
+import { ErrorState, LoadingState } from '@/components/ui/States';
 import { useUrlTab } from '@/lib/use-url-tab';
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -62,7 +63,7 @@ const SALES_SUB_TABS: ReadonlyArray<SubFeatureItem<SalesSubTab>> = [
 export default function SalesAndServicesPage() {
   const { user, toast } = useOs();
   const [subTab, setSubTab] = useUrlTab<SalesSubTab>(SALES_SUB_TABS.map((t) => t.id), 'deals');
-  const { data: liveData, reload } = useInstantApi<{ brokers: any[]; cases: any[]; referrals: any[] }>('/api/v1/sales');
+  const { data: liveData, reload, error: loadError, loading: isLoading } = useInstantApi<{ brokers: any[]; cases: any[]; referrals: any[] }>('/api/v1/sales');
   const data = liveData ?? { brokers: [], cases: [], referrals: [] };
 
   const [refForm, setRefForm] = useState({
@@ -122,6 +123,8 @@ export default function SalesAndServicesPage() {
 
   return (
     <div className="space-y-5">
+      {loadError && !isLoading ? <ErrorState message={loadError} onRetry={() => void reload()} /> : null}
+      {isLoading ? <LoadingState /> : null}
       <PageHeader
         eyebrow="100% UAE Mortgage Closing & Services · 12-Module Advisory Desk"
         title="Sales &"

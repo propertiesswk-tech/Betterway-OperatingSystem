@@ -121,6 +121,22 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
   );
   const [bulkTarget, setBulkTarget] = useState<'vault' | 'leads' | 'fast_track'>('vault');
   const [bulkResult, setBulkResult] = useState<any>(null);
+  const [vatQuarter, setVatQuarter] = useState(''); // '' = all time
+  const [quarterVat, setQuarterVat] = useState<any>(null);
+  useEffect(() => {
+    if (!vatQuarter) {
+      setQuarterVat(null);
+      return;
+    }
+    let off = false;
+    fetch(`/api/v1/executive/consolidated-vat?quarter=${encodeURIComponent(vatQuarter)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => !off && setQuarterVat(j))
+      .catch(() => undefined);
+    return () => {
+      off = true;
+    };
+  }, [vatQuarter]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -160,7 +176,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
         ? "Shabib's Corner"
         : "Warda's Corner";
   const privacyTitle = user.privacyLaneTitle || (isShabib ? "Shabib's Client — Privacy Fast Track" : "Warda's Client — Privacy Fast Track");
-  const vat = data?.consolidatedVat;
+  const vat = vatQuarter && quarterVat ? quarterVat : data?.consolidatedVat;
   const meta = TAB_META[activeTab];
 
   const createFastTrack = async (e: React.FormEvent) => {
@@ -714,6 +730,20 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
 
       {data && activeTab === 'vat' && vat && (
         <div className="space-y-4">
+          <label className="flex flex-wrap items-center gap-2 text-xs font-bold">
+            VAT return period
+            <select value={vatQuarter} onChange={(e) => setVatQuarter(e.target.value)} className="rounded-lg border border-[var(--bw-line)] px-2 py-1.5 text-sm">
+              <option value="">All time</option>
+              {Array.from({ length: 8 }, (_, i) => {
+                const d = new Date();
+                const idx = d.getFullYear() * 4 + Math.floor(d.getMonth() / 3) - i;
+                return `${Math.floor(idx / 4)}-Q${(idx % 4) + 1}`;
+              }).map((q) => (
+                <option key={q} value={q}>{q}</option>
+              ))}
+            </select>
+            <span className="font-normal text-[var(--bw-muted)]">Pick a quarter to match the FTA VAT 201 you file.</span>
+          </label>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <MetricTile label="Standard Ledger Revenue" value={fmtAed(vat.standardRevenueAed)} hint={`Output VAT: ${fmtAed(vat.standardOutputVatAed)}`} />
             <MetricTile label="Privacy Fast Track Revenue" value={fmtAed(vat.fastTrackRevenueAed)} hint={`Output VAT: ${fmtAed(vat.fastTrackOutputVatAed)}`} tone="navy" />

@@ -11,6 +11,7 @@ import { useApi } from './use-api';
 export { distanceMeters, isOfficeWifiLanIp };
 
 export const GEOFENCE_TASK = 'bw-office-geofence';
+const BACKGROUND_REMINDERS_ENABLED = false;
 
 export interface OfficeBranch {
   id: string;
@@ -59,6 +60,8 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(GEOFENCE_TASK)) {
 
 /** Opt-in arrival / leaving reminders. Needs "Always" location; office Wi-Fi check-in works indoors regardless of GPS drift. */
 export async function startOfficeReminders(branch: OfficeBranch): Promise<{ ok: boolean; reason?: string }> {
+  // Google Play review for background location is a heavy declaration; the store build does not request it.
+  if (!BACKGROUND_REMINDERS_ENABLED) return { ok: false, reason: 'Arrival reminders are not part of this version. Check in with the reception QR code or office Wi-Fi.' };
   const notif = await Notifications.requestPermissionsAsync();
   if (!notif.granted) return { ok: false, reason: 'Allow notifications to get arrival reminders.' };
   const fg = await Location.requestForegroundPermissionsAsync();

@@ -6,29 +6,9 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "betterway",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "backgroundColor": "#070e1a",
     "primaryColor": "#0e6954",
-    "ios": {
-      "bundleIdentifier": "com.betterwaymortgages.os",
-      "buildNumber": "48",
-      "supportsTablet": true,
-      "config": {
-        "usesNonExemptEncryption": false
-      },
-      "infoPlist": {
-        "NSFaceIDUsageDescription": "Use Face ID to unlock Betterway and confirm owner approvals.",
-        "NSCameraUsageDescription": "Scan the reception QR code to check in, and turn on your camera for video calls.",
-        "NSLocationWhenInUseUsageDescription": "Confirm you are at the office when you check in.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Remind you to check in when you arrive at the Betterway office and to submit your daily close when you leave.",
-        "NSMicrophoneUsageDescription": "Record voice messages and talk on Betterway calls.",
-        "UIBackgroundModes": [
-          "audio",
-          "voip",
-          "remote-notification"
-        ]
-      }
-    },
     "android": {
       "package": "com.betterwaymortgages.os",
       "versionCode": 48,
@@ -47,7 +27,6 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
@@ -88,8 +67,8 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Confirm you are at the office when you check in, and pin field visits.",
-          "locationAlwaysAndWhenInUsePermission": "Remind you to check in when you arrive at the Betterway office and to submit your daily close when you leave.",
-          "isAndroidBackgroundLocationEnabled": true
+          "locationAlwaysAndWhenInUsePermission": "Confirm you are at the office when you check in, and pin field visits.",
+          "isAndroidBackgroundLocationEnabled": false
         }
       ],
       [
@@ -110,7 +89,8 @@
           "android": {
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "minSdkVersion": 26
+            "minSdkVersion": 26,
+            "targetSdkVersion": 36
           }
         }
       ],
@@ -147,7 +127,6 @@
       [
         "expo-callkit-telecom",
         {
-          "iconTemplateIos": "./assets/adaptive-monochrome.png",
           "notificationIconAndroid": "./assets/adaptive-monochrome.png",
           "incomingCallTimeout": 45,
           "outgoingCallTimeout": 60,
@@ -164,6 +143,9 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "platforms": [
+      "android"
+    ]
   }
 }

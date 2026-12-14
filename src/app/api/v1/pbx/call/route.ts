@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/approvals';
-import { clampString } from '@/lib/security/guards';
+import { checkRateLimit, clampString } from '@/lib/security/guards';
 import { zadarmaApi } from '@/lib/zadarma/client';
 import {
   matchPhoneInBetterwayCrm,
@@ -37,6 +37,12 @@ import {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+
+  // shortcut: per-server-instance counter, move to the shared store if calls ever run on several instances.
+  const callLimit = checkRateLimit(`pbx-call:${auth.user.id}`, 30, 15 * 60 * 1000);
+  if (!callLimit.allowed) {
+    return NextResponse.json({ error: `Too many calls started. Try again in ${callLimit.retryAfterSec} seconds.` }, { status: 429, headers: { 'Retry-After': String(callLimit.retryAfterSec) } });
+  }
 
   try {
     const body = (await req.json()) as {

@@ -28,6 +28,8 @@ const PUBLIC_EXACT = new Set([
   '/favicon.ico',
   '/favicon.svg',
   '/apple-touch-icon.png',
+  '/sw.js',
+  '/offline.html',
 ]);
 
 // Public directory prefixes (static assets + signed webhooks + isolated client portal & public NFC cards). Each ends with '/'.

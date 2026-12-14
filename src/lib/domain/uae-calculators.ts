@@ -497,8 +497,11 @@ export function calcAdvisorTools(input: {
   const grossBankDsaAed = Math.round((loan * Math.max(0, input.bankDsaPct)) / 100);
   const ftaVat5PctAed = Math.round(grossBankDsaAed * 0.05);
   const totalBankInvoiceAed = grossBankDsaAed + ftaVat5PctAed;
-  const advisorPayoutAed = Math.round((grossBankDsaAed * Math.max(0, input.advisorSplitPct)) / 100);
-  const thirdPartyPayoutAed = Math.round((grossBankDsaAed * Math.max(0, input.thirdPartySplitPct)) / 100);
+  // Splits can never pay out more than the gross: the advisor is paid first, the third party gets what is left of 100%.
+  const advisorPct = clamp(Number(input.advisorSplitPct) || 0, 0, 100);
+  const thirdPartyPct = clamp(Number(input.thirdPartySplitPct) || 0, 0, 100 - advisorPct);
+  const advisorPayoutAed = Math.round((grossBankDsaAed * advisorPct) / 100);
+  const thirdPartyPayoutAed = Math.round((grossBankDsaAed * thirdPartyPct) / 100);
   const houseNetAed = Math.max(0, grossBankDsaAed - advisorPayoutAed - thirdPartyPayoutAed);
 
   return {

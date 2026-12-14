@@ -212,11 +212,13 @@ async function recordPartnerPayoutUnlocked(
     const p = await getPartner(partnerId);
     if (!p) throw new Error('NOT_FOUND: Partner not found.');
     const now = new Date().toISOString();
-    const status: PayoutStatus = requestedStatus;
+    let status: PayoutStatus = requestedStatus;
     let payouts = [...(p.payouts ?? [])];
     if (input.payoutId) {
       const idx = payouts.findIndex((x) => x.id === input.payoutId);
       if (idx < 0) throw new Error('NOT_FOUND: Payout not found.');
+      // A note-only edit (no status sent) must keep the current status instead of resetting it to Pending.
+      if (!input.status) status = payouts[idx].status;
       payouts[idx] = {
         ...payouts[idx],
         status,

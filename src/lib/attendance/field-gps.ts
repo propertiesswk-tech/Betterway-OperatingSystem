@@ -141,6 +141,7 @@ export async function triggerFieldSos(visitId: string, reason: string, actor: Se
       metadata: { visitId, lat: data.last_lat, lng: data.last_lng, mapsLink },
     });
 
+
     return data;
   });
 }

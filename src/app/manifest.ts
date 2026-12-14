@@ -10,10 +10,17 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#0b192c',
-    theme_color: '#0b192c',
+    background_color: '#ffffff',
+    theme_color: '#ffffff',
     categories: ['finance', 'business', 'productivity'],
+    id: '/os',
     icons: [
+      {
+        src: '/brand/betterway-app-icon-192.png',
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'any',
+      },
       {
         src: '/brand/betterway-app-icon-dark-squircle-512x512.png',
         sizes: '512x512',
@@ -21,8 +28,8 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: 'any',
       },
       {
-        src: '/brand/betterway-icon-4k-transparent.png',
-        sizes: '1024x1024',
+        src: '/brand/betterway-maskable-512.png',
+        sizes: '512x512',
         type: 'image/png',
         purpose: 'maskable',
       },

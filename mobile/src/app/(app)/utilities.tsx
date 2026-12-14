@@ -13,6 +13,11 @@ export default function Utilities() {
   const t = useTheme();
   const { user } = useAuth();
 
+  const clients: Item[] = [
+    { icon: 'chat', title: 'Client WhatsApp', subtitle: 'WhatsApp and SMS chats with clients', href: '/whatsapp', color: t.success },
+    { icon: 'call', title: 'Office phone line', subtitle: 'Dial clients and see call history', href: '/phone' },
+    { icon: 'team', title: 'My leads', subtitle: 'Leads assigned to you in the Lead Vault', href: '/leads', color: Brand.gold },
+  ];
   const field: Item[] = [
     { icon: 'qr', title: 'Office check-in', subtitle: 'Geofenced reception QR', href: '/check-in' },
     { icon: 'pin', title: 'Field duty & SOS', subtitle: 'GPS bank, valuation & trustee visits', href: '/field-duty', color: t.info },
@@ -41,6 +46,9 @@ export default function Utilities() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, paddingBottom: 80 }}>
       <Txt tone="muted">Every Betterway tool, on your phone.</Txt>
+      <SectionHeader title="Clients" />
+      {list(clients)}
+
       <SectionHeader title="Field day" />
       {list(field)}
 
