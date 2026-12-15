@@ -1,44 +1,52 @@
-# Production AWS EC2 / Lightsail stack behind Cloudflare Proxy (Full Strict SSL).
+# Production AWS EC2 / UAE Host stack behind Nginx + Cloudflare Proxy (Full Strict SSL).
 # Usage:
 #   1. Place Cloudflare Origin Certificate & Private Key in ./certs/origin.crt and ./certs/origin.key
-#   2. Create .env.production at the repo root with Supabase & Betterway OS secrets
-#   3. Run: docker compose --env-file .env.production -f infra/aws/docker-compose.aws.yml up -d --build
+#   2. Create .env at the repo root with Postgres / Supabase & Betterway OS secrets
+#   3. Run: docker compose --env-file .env -f infra/aws/docker-compose.aws.yml up -d --build
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   betterway-os:
     build:
       context: ../..
       dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
-        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://os.betterwaymortgages.ae}
-        NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-false}
     container_name: betterway-mortgages-os
     restart: unless-stopped
+    logging: *logging
     expose:
-      - "3001"
+      - "8080"
     env_file:
-      - ../../.env.production
+      - path: ../../.env
+        required: false
     environment:
       NODE_ENV: production
-      PORT: 3001
-      HOSTNAME: 0.0.0.0
-      BW_TRUST_CLOUDFLARE: "true"
-      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://os.betterwaymortgages.ae}
+      PORT: "8080"
+      HOST: 0.0.0.0
+      DATA_DIR: /data
+      PG_SCHEMA: ${PG_SCHEMA:-betterway}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
+      TRUST_PROXY: "true"
+      BEHIND_CLOUDFLARE: "true"
+      COOKIE_SECURE: "true"
+      PUBLIC_URL: ${PUBLIC_URL:-https://os.betterwaymortgages.ae}
+      WEBSITE_URL: ${WEBSITE_URL:-https://betterwaymortgages.ae}
       BW_WEBSITE_URL: ${BW_WEBSITE_URL:-https://betterwaymortgages.ae}
-      BW_ALLOWED_ORIGINS: ${BW_ALLOWED_ORIGINS:-https://os.betterwaymortgages.ae,https://betterwaymortgages.ae}
-    read_only: true
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://os.betterwaymortgages.ae,https://betterwaymortgages.ae}
+    volumes:
+      - betterway-data:/data
     tmpfs:
       - /tmp
-      - /app/.next/cache
-      - /app/backups
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/api/health?mode=live >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -50,6 +58,7 @@ services:
     image: nginx:1.27-alpine
     container_name: betterway-os-edge
     restart: unless-stopped
+    logging: *logging
     depends_on:
       betterway-os:
         condition: service_healthy
@@ -75,6 +84,9 @@ services:
       - ./certs:/etc/nginx/certs:ro
     networks:
       - bw_internal
+
+volumes:
+  betterway-data:
 
 networks:
   bw_internal:

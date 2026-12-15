@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { ENTITIES, ENTITY_LIST, MODULE_DEFS, validateMeta } from '../src/shared/entities'
 import { BW_STAFF_ACCOUNTS, getCaseLoginScope, isOwnerBwUser, resolveBwRole } from '../src/shared/bw-staff-access'
 import { resolveAccountsConfig } from '../src/server/config'
-import { openDatabase, q, runInDb } from '../src/server/db'
+import { isPg, openDatabase, openPg, type PgDatabase, q, runInDb } from '../src/server/db'
 import { syncSchema } from '../src/server/schema'
 import { seedReference } from '../src/server/seed'
 import {
@@ -38,7 +38,8 @@ import {
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-dual-owner-'))
 const dbPath = path.join(tmpDir, 'betterway-test.db')
-const testDb = openDatabase(dbPath)
+const pgSchema = `bw_test_dual_${Date.now().toString(36)}`
+const testDb = isPg ? openPg(pgSchema) : openDatabase(dbPath)
 
 try {
   await runInDb(testDb, async () => {
@@ -194,7 +195,7 @@ try {
 
     const prodDb1 = path.join(tmpDir, 'prod-seed-random.db')
     const boot1 = execFileSync(process.execPath, [...process.execArgv, prodSeedScriptPath], {
-      env: { ...process.env, NODE_ENV: 'production', TEST_PROD_DB: prodDb1, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: '', ADVISOR_PASSWORD: '' },
+      env: { ...process.env, DATABASE_URL: '', NODE_ENV: 'production', TEST_PROD_DB: prodDb1, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: '', ADVISOR_PASSWORD: '' },
       encoding: 'utf8',
     })
     assert.ok(boot1.includes('[Betterway Seed] One-time initial password for warda@betterwaymortgages.com:'), 'First prod boot must print generated password once')
@@ -203,7 +204,7 @@ try {
     assert.ok(flags1.every(f => Number(f.must_change_password) === 1), 'Random prod accounts must force password change on first login')
 
     const boot2 = execFileSync(process.execPath, [...process.execArgv, prodSeedScriptPath], {
-      env: { ...process.env, NODE_ENV: 'production', TEST_PROD_DB: prodDb1, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: '', ADVISOR_PASSWORD: '' },
+      env: { ...process.env, DATABASE_URL: '', NODE_ENV: 'production', TEST_PROD_DB: prodDb1, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: '', ADVISOR_PASSWORD: '' },
       encoding: 'utf8',
     })
     assert.equal(boot2.includes('[Betterway Seed] One-time initial password'), false, 'Subsequent boots must never re-print one-time passwords')
@@ -520,6 +521,7 @@ try {
     assert.equal(userFromToken(sess3.token), null, 'Other sessions must be revoked by revokeOtherSessions')
   })
 } finally {
+  if (isPg) (testDb as unknown as PgDatabase).dropSchema()
   testDb.close()
   fs.rmSync(tmpDir, { recursive: true, force: true })
 }

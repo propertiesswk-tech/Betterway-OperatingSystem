@@ -1,19 +1,27 @@
-# Self-hosted LiveKit for Betterway calls. Run on a Linux server with a public IP:
-#   ./setup.sh calls.yourdomain.com turn.yourdomain.com   (once)
+# Self-hosted LiveKit SFU + TURN for Betterway OS calls.
+# Run on a Linux server with a public IP:
+#   ./setup.sh calls.betterwaymortgages.ae turn.betterwaymortgages.ae   (once)
 #   docker compose up -d
 services:
   caddy:
-    image: livekit/caddyl4
+    image: livekit/caddyl4:latest
     command: run --config /etc/caddy.yaml --adapter yaml
     restart: unless-stopped
     network_mode: host
     volumes:
-      - ./caddy.yaml:/etc/caddy.yaml
+      - ./caddy.yaml:/etc/caddy.yaml:ro
       - ./caddy_data:/data
+
   livekit:
     image: livekit/livekit-server:latest
     command: --config /etc/livekit.yaml
     restart: unless-stopped
     network_mode: host
     volumes:
-      - ./livekit.yaml:/etc/livekit.yaml
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --bind 127.0.0.1 --save ""
+    restart: unless-stopped
+    network_mode: host

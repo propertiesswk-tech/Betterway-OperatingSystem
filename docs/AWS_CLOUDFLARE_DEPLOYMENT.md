@@ -1,113 +1,96 @@
-# Production deployment: AWS (me-central-1) + Cloudflare
+# Stack B — Corporate Enterprise AWS ECS Fargate (UAE `me-central-1`) + Cloudflare
+
+Stack B runs **Betterway OS v5** as a multi-task, auto-scaling **Amazon ECS Fargate** deployment in **Middle East (UAE) `me-central-1`** behind an Application Load Balancer locked to Cloudflare IP ranges and verified by a Cloudflare Origin Lock header.
 
 ```
-Phone app / browser ──► Cloudflare (os.betterwaymortgages.ae, proxied, SSL Full (strict))
-                            │  adds X-Betterway-Edge-Secret
-                            ▼
-                   AWS ALB (HTTPS, accepts Cloudflare IPs only)
-                            ▼
-                   ECS Fargate: 2–6 containers (CPU autoscaling), logs in CloudWatch
-                            ▼
-                   Supabase (database, storage, realtime)
+Web & Mobile Clients ──► Cloudflare (os.betterwaymortgages.ae, Proxied, SSL Full (strict))
+                              │  Injects X-Betterway-Edge-Secret
+                              ▼
+                        AWS ALB (HTTPS :443, accepts Cloudflare IPv4 CIDRs only)
+                              │  Forwards HTTP :8080 (health check: /api/health)
+                              ▼
+                        ECS Fargate Service (2–6 tasks, 1 vCPU / 2 GB RAM each, SCHEDULER_ENABLED=false)
+                          scripts/start-server.mjs ──► hydrates BW_SECRETS_JSON ──► dist/server/index.mjs
+                              │
+                              ▼
+                        PostgreSQL / Supabase (port 5432, PG_SCHEMA=betterway) + Private Storage + CloudWatch (/ecs/betterway-os)
 ```
 
-**Today the OS runs on AWS Amplify**, connected to this repository: each merge to `main` goes live at
-`os.betterwaymortgages.ae` (a DNS-only Cloudflare CNAME to the Amplify app), and pull requests get an
-Amplify preview. Nothing below is needed for that.
+---
 
-The rest of this guide is an optional move to ECS Fargate. Everything for it is one CloudFormation
-stack: `infra/aws/betterway-os-ecs.yaml`. There is no deploy workflow for it: build the Docker image,
-push it to ECR as `:latest` and force a new ECS deployment yourself (or add a workflow back).
+## Architecture Highlights (`infra/aws/betterway-os-ecs.yaml`)
 
-App Runner is not used: AWS closed it to new customers on 30 April 2026, and it never ran in me-central-1.
+- **Region & Networking:** UAE `me-central-1`, 2-AZ VPC (`10.40.0.0/16`), public subnets with task security group allowing TCP `8080` strictly from `AlbSecurityGroup`.
+- **Double Origin Protection:**
+  1. `AlbSecurityGroup` restricts inbound HTTPS `:443` strictly to Cloudflare's published IPv4 CIDRs.
+  2. Cloudflare Transform Rules inject `X-Betterway-Edge-Secret`, validated on every non-`/api/health` request by Fastify (`403 ORIGIN_LOCKED` otherwise).
+- **Task Sizing & Runtime:** `Cpu: '1024'` (1 vCPU), `Memory: '2048'` (2 GB RAM for headless Chromium PDF rendering), `PORT=8080`, `CHROME_PATH=/usr/bin/chromium`, `PG_SCHEMA=betterway`, `REQUIRE_DATABASE_URL=true`, `SCHEDULER_ENABLED=false`, `TRUST_PROXY=true`, `BEHIND_CLOUDFLARE=true`, `COOKIE_SECURE=true`.
+- **Scaling & Resilience:** 2 tasks minimum across 2 AZs (`MinCapacity: 2`, `MaxCapacity: 6` at 60% CPU), ECS deployment circuit breaker with automatic rollback, CloudWatch Logs (`/ecs/betterway-os`, 90-day retention).
+- **Authoritative Cron Separation:** Because multiple Fargate tasks run concurrently, `SCHEDULER_ENABLED` is `'false'`. Weekday EIBOR syncs (`.github/workflows/scheduled-jobs.yml`) and 00:00 GST 17-sheet Excel backups (`.github/workflows/daily-backup.yml`) execute from GitHub Actions. Multi-task locks, rate limits (`app_rate_limits`), and FCM live-acks (`live_ack_tokens`) share PostgreSQL state across all tasks.
 
-Do the steps in order. Steps 1–6 are one-time.
+---
 
-## 1. Domain
+## Step-by-Step Provisioning
 
-`betterwaymortgages.ae` is already active in Cloudflare (it also serves the website). Nothing to do here.
-Email addresses stay on `betterwaymortgages.com`.
+### 1. Create Runtime Secret in AWS Secrets Manager (`me-central-1`)
 
-## 2. Runtime secret (AWS Secrets Manager, region me-central-1)
+Create one **Other** secret named `betterway-os/production` containing JSON key/value pairs hydrated at boot by `scripts/start-server.mjs`:
 
-Create one secret, type **Other**, named `betterway-os/production`, as key/value pairs. Copy the
-current values from where the app runs today (AWS Amplify → Hosting → Environment variables, and the Supabase dashboard).
+| Required Key | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL / Supabase session pooler URI (port `5432`) |
+| `PG_CA_CERT` | Provider root CA PEM if required (escaped `\n` supported) |
+| `APP_SECRET` | 32+ hex char encryption key for stored credentials (`REQUIRE_APP_SECRET=true` recommended) |
+| `BW_SESSION_SECRET` | 32+ hex char HMAC key for `bw_sid` staff sessions |
+| `BW_CLOUDFLARE_EDGE_SECRET` | Shared origin-lock secret injected by Cloudflare Transform Rules |
+| `CRON_SECRET` | Shared Bearer secret for `.github/workflows/scheduled-jobs.yml` |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Private `client-vault` and `daily-backups` bucket access |
 
-Required:
+Add optional integration keys as needed (`BW_INTAKE_HMAC_SECRET`, `BW_CMS_REVALIDATE_SECRET`, `BW_CLIENT_PORTAL_SECRET`, `BW_PARTNER_PORTAL_SECRET`, `BW_HIKVISION_HMAC_SECRET`, `BW_BANK_MAIL_WEBHOOK_SECRET`, `RESEND_API_KEY`, `GEMINI_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `ZADARMA_*`, `WHATSAPP_*`, `FCM_SERVICE_ACCOUNT_JSON`, `VAPID_*`, `BW_MOHRE_EMPLOYER_ID`).
 
-| Key | Value |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key |
-| `BW_SESSION_SECRET` | keep the current value, or every user is signed out |
-| `BW_CLOUDFLARE_EDGE_SECRET` | new random value: `openssl rand -hex 32`. Also used in step 5 |
-| `CRON_SECRET` | random value |
+Copy the secret **ARN**.
 
-Add any of these the app uses today: `BW_CLIENT_PORTAL_SECRET`, `BW_PARTNER_PORTAL_SECRET`,
-`BW_INTAKE_HMAC_SECRET`, `BW_CMS_REVALIDATE_SECRET`, `BW_HIKVISION_HMAC_SECRET`, `BW_RATES_INGEST_SECRET`,
-`BW_BANK_MAIL_WEBHOOK_SECRET`, `RESEND_API_KEY`, `BW_MAIL_FROM`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`,
-`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, the `BW_EIBOR_*` keys,
-calls (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) and phone ringing
-(`FCM_SERVICE_ACCOUNT_JSON`); see `mobile/LAUNCH.md`.
+### 2. Deploy CloudFormation Stack (`infra/aws/betterway-os-ecs.yaml`)
 
-Keys can be added or removed later without touching the stack: run the deploy workflow again to restart with them.
-Copy the secret's **ARN**.
+1. Open **AWS CloudFormation** in **`me-central-1`** and upload `infra/aws/betterway-os-ecs.yaml` as stack `betterway-os`.
+2. Set `SecretArn` to the Secrets Manager ARN, leave `ServiceRunning='false'`, and set `GitHubRepo` to `<org>/BETTERWAYOS` (set `CreateGitHubOidcProvider='false'` if `token.actions.githubusercontent.com` already exists in IAM).
+3. While creation pauses on ACM DNS validation, open **AWS Certificate Manager (`me-central-1`)**, copy the validation CNAME, and create it in **Cloudflare DNS** as **DNS only** (grey cloud).
+4. Record `DeployRoleArn` and `LoadBalancerDns` from the stack **Outputs**.
 
-## 3. Create the AWS stack
+### 3. Configure GitHub Secrets & Push First Image
 
-AWS console, region **Middle East (UAE) me-central-1** → CloudFormation → **Create stack** → upload
-`infra/aws/betterway-os-ecs.yaml` → stack name `betterway-os`.
+Add repository secrets under **Settings → Secrets and variables → Actions**:
+- `AWS_ROLE_TO_ASSUME`: `DeployRoleArn` from CloudFormation Outputs
+- `CRON_SECRET`, `DATABASE_URL`, `APP_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (for `scheduled-jobs.yml` and `daily-backup.yml`)
+- Optional Cloudflare cache purge: `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_API_TOKEN`
 
-- `SecretArn`: the ARN from step 2.
-- `ServiceRunning`: leave `false`.
-- `CreateGitHubOidcProvider`: `false` only if IAM → Identity providers already lists `token.actions.githubusercontent.com`.
+Run **Deploy to AWS ECS Fargate (`deploy-ecs.yml`)** via `workflow_dispatch` (or push a `v*` release tag) to build the `Dockerfile`, push to ECR `betterway-os`, and deploy.
 
-Tick "I acknowledge that AWS CloudFormation might create IAM resources" and create.
+### 4. Activate ECS Service & Cloudflare Origin Lock
 
-While it says `CREATE_IN_PROGRESS`, open **Certificate Manager** (same region) → the pending certificate
-for `os.betterwaymortgages.ae` → copy its CNAME name and value. In Cloudflare → DNS, add that CNAME
-with proxy status **DNS only** (grey cloud). The stack completes a few minutes later.
+1. Update the `betterway-os` CloudFormation stack setting `ServiceRunning='true'`.
+2. In **Cloudflare DNS**, point CNAME `os` → `LoadBalancerDns` (**Proxied** / orange cloud).
+3. In **Cloudflare SSL/TLS**, set mode to **Full (strict)** and enable **Always Use HTTPS**.
+4. In **Cloudflare Rules → Transform Rules → Modify Request Header**:
+   - Match hostname equals `os.betterwaymortgages.ae`
+   - Set static header `X-Betterway-Edge-Secret` to the exact `BW_CLOUDFLARE_EDGE_SECRET` stored in AWS Secrets Manager.
 
-From the stack's **Outputs** tab, note `DeployRoleArn` and `LoadBalancerDns`.
-
-## 4. GitHub
-
-Repository → Settings → Secrets and variables → Actions → **New repository secret**:
-
-- `AWS_ROLE_TO_ASSUME` = `DeployRoleArn`
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (built into the web pages)
-- `CRON_SECRET` (same value as in step 2; runs the weekday rates sync)
-- Optional, to purge Cloudflare's cache after each deploy: `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_API_TOKEN` (permission: Zone → Cache Purge).
-
-Then build and push the container image to ECR (`docker build` + `docker push` to `:latest`) and update the ECS service (or add a GitHub Actions workflow using `AWS_ROLE_TO_ASSUME`). Note that primary production hosting runs automatically via AWS Amplify on every push to `main` using `amplify.jsonc`.
-
-## 5. Start the service and point Cloudflare at it
-
-1. CloudFormation → `betterway-os` → **Update** → use current template → `ServiceRunning` = `true`.
-2. Cloudflare → DNS: CNAME `os` → `LoadBalancerDns`, **Proxied** (orange cloud).
-3. Cloudflare → SSL/TLS → Overview: **Full (strict)**. SSL/TLS → Edge Certificates: **Always Use HTTPS** on.
-4. Cloudflare → Rules → **Transform Rules** → Modify Request Header → create rule:
-   - When: Hostname equals `os.betterwaymortgages.ae`
-   - Set static: `X-Betterway-Edge-Secret` = the `BW_CLOUDFLARE_EDGE_SECRET` value from step 2.
-
-## 6. Check it
+### 5. Verify Production Health
 
 ```bash
-curl -s https://os.betterwaymortgages.ae/api/health
+curl -fsS https://os.betterwaymortgages.ae/api/health
 ```
 
-It should return `"status":"operational"`. Then sign in on the web and in the phone app. The phone app talks
-only to `os.betterwaymortgages.ae`; older installs that used another address must update the app.
+Expected response includes `"ok":true,"status":"operational","db":"postgres","dbOk":true,"originLocked":true`.
 
-Requests that skip Cloudflare are refused twice: the load balancer only accepts Cloudflare's IP ranges,
-and the app answers `ORIGIN_LOCKED` without the edge secret.
+---
 
-## Running it
+## Optional EC2 + Nginx Compose Alternative (`infra/aws/docker-compose.aws.yml`)
 
-- **Deploy:** merge to `main`. Watch Actions; the job waits until the new containers are healthy.
-- **Logs:** CloudWatch → Log groups → `/ecs/betterway-os`. Metrics: ECS → `betterway-os` (Container Insights).
-- **Rollback:** a rollout that fails health checks rolls back by itself. To undo a bad change that is healthy, revert the commit on `main`.
-- **Scale:** 2 containers minimum (one per availability zone), up to 6 at 60 % CPU. Change `MinCapacity` / `MaxCapacity` in the template.
-- **Cloudflare IP ranges:** listed in the template's `Mappings`. If Cloudflare publishes new ranges (https://www.cloudflare.com/ips-v4/), update them and the stack.
+For a single UAE EC2 instance terminating a Cloudflare Origin CA certificate in Nginx instead of ALB + Fargate, place `origin.crt` and `origin.key` under `infra/aws/certs/` and run:
 
+```bash
+docker compose --env-file .env -f infra/aws/docker-compose.aws.yml up -d --build
+```
+
+`infra/aws/nginx-cloudflare.conf` restores `CF-Connecting-IP`, disables buffering on SSE endpoints (`/api/(chat|inside|notifications|field-gps)/stream`), and forwards traffic to `betterway-os:8080`.

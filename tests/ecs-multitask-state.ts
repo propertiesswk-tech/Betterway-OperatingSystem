@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { openDatabase, runInDb } from '../src/server/db'
+import { isPg, openDatabase, openPg, PgDatabase, runInDb } from '../src/server/db'
 import { syncSchema } from '../src/server/schema'
 import { checkDbRateLimit, hasLiveAck, pgPubSub, recordLiveAck } from '../src/server/lib/pg-pubsub'
 import { setLocalStorageRootForTests, storage } from '../src/server/integrations/storage'
@@ -13,9 +13,10 @@ const dbPath = path.join(tmpDir, 'betterway-ecs.db')
 const uploadsDir = path.join(tmpDir, 'uploads')
 fs.mkdirSync(uploadsDir, { recursive: true })
 
+const pgSchema = `bw_test_ecs_${Date.now().toString(36)}`
 // Simulate two independent ECS Fargate task DB handles sharing the same backing database
-const taskADb = openDatabase(dbPath)
-const taskBDb = openDatabase(dbPath)
+const taskADb = isPg ? openPg(pgSchema) : openDatabase(dbPath)
+const taskBDb = isPg ? (new PgDatabase(pgSchema) as unknown as typeof taskADb) : openDatabase(dbPath)
 
 try {
   runInDb(taskADb, () => {
@@ -138,6 +139,7 @@ try {
   assert.equal(afterDelete, null, 'Deleted object must return null on getObject')
 } finally {
   setLocalStorageRootForTests(null)
+  if (isPg) (taskADb as unknown as PgDatabase).dropSchema()
   taskADb.close()
   taskBDb.close()
   fs.rmSync(tmpDir, { recursive: true, force: true })

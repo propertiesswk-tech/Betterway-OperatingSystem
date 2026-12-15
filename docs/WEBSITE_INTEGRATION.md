@@ -1,56 +1,43 @@
-# Website integration
+# Website Integration (`betterwaymortgages.ae` ↔ Betterway OS v5)
 
-The public website (betterwaymortgages.ae) never shows OS screens or calls the OS from the browser. Its server relays
-a fixed set of requests here and signs them. This document lists what arrives and how it is checked.
+The public website (`https://betterwaymortgages.ae`) never embeds internal OS screens or calls OS routes directly from visitor browsers. Its server-side Worker relays signed requests to Betterway OS v5 (`https://os.betterwaymortgages.ae`) and forwards strictly scoped client or partner portal session cookies.
 
-## Endpoints the website uses
+---
 
-| OS endpoint | Purpose | Check |
+## 1. Relayed Website & Portal Endpoints
+
+| OS Route (`src/server/routes/`) | Purpose | Verification & Rate Controls |
 |---|---|---|
-| `POST /api/v1/intake/leads` | Every website lead: contact forms, rate requests, service bookings, live chat | Signed body |
-| `POST /api/v1/intake/applications` | Online application: opens a lead and a case login at `02_ELIGIBILITY`, records consents, activates the client portal and signs the client in | Signed body, then 5 per 15 minutes per IP |
-| `GET /api/v1/portal/me`, `POST /api/v1/portal/auth`, `/notes` | Client portal: the client's own case, sign-in, messages | Client portal session |
-| `POST /api/v1/portal/documents/file` | Client document upload, up to 10 MB | Client portal session; size, type and file-signature checks |
-| `POST /api/v1/partner-portal/register` | Agent applies; the team manager is notified | Signed body |
-| `POST /api/v1/partner-portal/auth`, `GET /me`, `POST /referrals` | Approved agents sign in, see their dashboard and refer clients | Partner session |
+| `POST /api/v1/intake/leads` (`website-compat.ts`) | Website contact, rate request, callback, and chat leads | Timing-safe `x-betterway-signature` HMAC + `app_rate_limits` per verified visitor IP |
+| `POST /api/v1/intake/applications` (`website-compat.ts`) | Online mortgage application: opens lead + Case Login (`02_ELIGIBILITY`), logs 3 consents, provisions Client Portal credentials | HMAC signature + `5` requests / 15 min per verified visitor IP |
+| `GET /api/v1/public/rates`, `/cms`, `/vcard/:slug` (`website-compat.ts`) | Public bank rate matrix, published CMS offers/banners, advisor vCard exports | Edge-cacheable read-only JSON / `.vcf` feeds (`Cache-Control: public`) |
+| `GET /api/v1/portal/me`, `POST /api/v1/portal/auth`, `/notes` (`client-portal.ts`) | Isolated Client Portal: single Case Login stage, bank applications, checklist & messages | `bw_client_portal_session` HMAC cookie + DB-backed lockout |
+| `POST /api/v1/portal/documents/file` (`client-portal.ts`) | Client KYC / income document upload (up to 10 MB) | Portal session + extension, MIME & magic-byte validation (`validateClientPortalFile`) into private `client-vault` bucket |
+| `POST /api/v1/partner-portal/register` (`partner-portal.ts`) | Partner brokerage registration (queued for Management / Co-Owner approval) | HMAC signature |
+| `POST /api/v1/partner-portal/auth`, `GET /me`, `POST /referrals` (`partner-portal.ts`) | Partner Portal dashboard and referral submission | `bw_partner_session` HMAC cookie (12h TTL) |
 
-The partner-portal paths are public in `src/middleware.ts`; each route does its own checks.
+---
 
-## Signatures and sessions
+## 2. Signatures, Visitor IP Relay & Cookie Isolation
 
-- The website signs each body with `BW_INTAKE_HMAC_SECRET` (`x-betterway-signature: sha256=…`), checked by
-  `src/lib/security/website-signature.ts`. In production, with no secret set, the check fails and the request is refused.
-- The visitor's IP address arrives as `x-betterway-client-ip` with `x-betterway-relay-ts` and
-  `x-betterway-relay-sig` (HMAC of `ip|ts`, valid for five minutes). `src/lib/security/guards.ts` trusts it only when
-  the signature is valid, and uses it for rate limits.
-- Client sessions use the `bw_client_portal_session` cookie (signed with `BW_CLIENT_PORTAL_SECRET`, or
-  `BW_SESSION_SECRET` if unset). Partner sessions use `bw_partner_session` for 12 hours (signed with
-  `BW_PARTNER_PORTAL_SECRET`, or `BW_SESSION_SECRET` if unset). The website forwards only these two cookies.
+- **HMAC Body Verification (`src/server/lib/website-security.ts`):** Every intake webhook checks `x-betterway-signature: sha256=<hex>` computed with `BW_INTAKE_HMAC_SECRET`. When `x-betterway-timestamp` is supplied (or `BW_REQUIRE_SIGNATURE_TIMESTAMP=true`), replay timestamps older than 5 minutes are rejected. In `NODE_ENV=production`, missing secrets fail closed with `503 INTAKE_UNCONFIGURED`.
+- **Signed Visitor IP Relay:** Visitor IPs arrive via `x-betterway-client-ip`, `x-betterway-relay-ts` (5-minute window), and `x-betterway-relay-sig` (HMAC of `${ip}|${ts}`). Unverified headers are ignored.
+- **Portal Cookie Scoping:**
+  - Client portal sessions use `bw_client_portal_session` signed with `BW_CLIENT_PORTAL_SECRET` (or `BW_SESSION_SECRET`). `sanitizeCaseLoginForClient` strips staff notes, internal rates, and storage object keys.
+  - Partner sessions use `bw_partner_session` signed with `BW_PARTNER_PORTAL_SECRET` (or `BW_SESSION_SECRET`). Partners view only referral first name, pipeline stage, and payout status.
+- **Role Governance:** Website CMS offer publishing (`/api/website/offers/:id/publish`) and partner approvals/payouts enforce **Co-Owner** / **Management** RBAC checks server-side (`src/server/routes/website.ts`, `src/server/routes/partner-portal.ts`).
 
-## What clients and partners can see
+---
 
-- **Clients** get `sanitizeCaseLoginForClient` output only: stage, documents (without storage paths), messages and
-  each bank application's bank, status and date. No staff notes, rates or other clients.
-- **Partners** get `listPartnerReferralCases`: client first name, stage, created and updated dates. Commission status
-  and amounts come from the payouts recorded by the office. No documents, income, bank or rate details.
+## 3. Required Configuration
 
-## Office side
-
-- New online applications appear as cases on the advisory desk, with the stored form and the three consents (AECB
-  credit check, sharing with partner banks, privacy notice).
-- **Partner agents** (`/os/partners`): owner, team manager, operations manager and office admin approve or reject
-  applications; owner and office admin record payouts.
-- Client files are stored in the private Supabase bucket `client-vault` with `SUPABASE_SERVICE_ROLE_KEY`. Staff open
-  them through a short-lived signed link from the case workbench. Without the key, uploads return 503.
-
-## Settings
-
-| Name | Value |
+| Variable | Description |
 |---|---|
-| `BW_INTAKE_HMAC_SECRET` | Same value as on the website Worker (`openssl rand -hex 32`) |
-| `BW_SESSION_SECRET` | Long random value; signs staff sessions and, by default, client and partner sessions |
-| `BW_CLIENT_PORTAL_SECRET`, `BW_PARTNER_PORTAL_SECRET` | Optional separate signing secrets |
-| `SUPABASE_SERVICE_ROLE_KEY` | Needed for document storage |
-| `BW_WEBSITE_URL` | `https://betterwaymortgages.ae` |
+| `BW_INTAKE_HMAC_SECRET` | Shared 32+ byte secret matching the website Worker (`openssl rand -hex 32`) |
+| `BW_SESSION_SECRET` | Primary signing secret for staff sessions and default portal signing |
+| `BW_CLIENT_PORTAL_SECRET`, `BW_PARTNER_PORTAL_SECRET` | Optional dedicated secrets for client and partner portal cookies |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (or `R2_*`) | Required for private `client-vault` document storage |
+| `BW_WEBSITE_URL` / `WEBSITE_URL` | `https://betterwaymortgages.ae` |
+| `CORS_ALLOWED_ORIGINS` | `https://os.betterwaymortgages.ae,https://betterwaymortgages.ae` |
 
-Tests: `tests/website-applications-partners.test.ts`.
+Automated verification suite: `npx tsx tests/website-compat.ts`.

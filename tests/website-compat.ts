@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { openDatabase, q, runInDb } from '../src/server/db'
+import { isPg, openDatabase, openPg, type PgDatabase, q, runInDb } from '../src/server/db'
 import { syncSchema } from '../src/server/schema'
 import { seedReference } from '../src/server/seed'
 import { createSession, loadUser } from '../src/server/auth'
@@ -17,7 +17,8 @@ const uploadsDir = path.join(tmpDir, 'uploads')
 fs.mkdirSync(uploadsDir, { recursive: true })
 setLocalStorageRootForTests(uploadsDir)
 
-const testDb = openDatabase(dbPath)
+const pgSchema = `bw_test_compat_${Date.now().toString(36)}`
+const testDb = isPg ? openPg(pgSchema) : openDatabase(dbPath)
 
 const INTAKE_SECRET = 'bw-test-intake-hmac-secret-2026'
 const HIKVISION_SECRET = 'bw-test-hikvision-secret-2026'
@@ -1113,6 +1114,7 @@ try {
     if (v === undefined) delete process.env[k]
     else process.env[k] = v
   }
+  if (isPg) (testDb as unknown as PgDatabase).dropSchema()
   testDb.close()
   fs.rmSync(tmpDir, { recursive: true, force: true })
 }

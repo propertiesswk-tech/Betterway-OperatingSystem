@@ -12,7 +12,7 @@ const dbPath = path.join(tmpDir, 'betterway-smoke.db')
 const uploadsDir = path.join(tmpDir, 'uploads')
 fs.mkdirSync(uploadsDir, { recursive: true })
 
-const { openDatabase, q, runInDb } = await import('../src/server/db')
+const { isPg, openDatabase, openPg, q, runInDb } = await import('../src/server/db')
 const { createSession } = await import('../src/server/auth')
 const { syncSchema } = await import('../src/server/schema')
 const { seedReference } = await import('../src/server/seed')
@@ -26,7 +26,8 @@ const { dispatchPushWithLiveDedup } = await import('../src/server/routes/push')
 const { applySectionCustomization } = await import('../src/server/routes/studio')
 
 setLocalStorageRootForTests(uploadsDir)
-const testDb = openDatabase(dbPath)
+const pgSchema = `bw_test_smoke_${Date.now().toString(36)}`
+const testDb = isPg ? openPg(pgSchema) : openDatabase(dbPath)
 
 function extractSessionCookie(res: { headers: Record<string, any> }): string {
   const raw = res.headers['set-cookie']
@@ -723,6 +724,7 @@ try {
 
   console.log('ALL BETTERWAY MORTGAGE API SMOKE TESTS PASSED!')
 } finally {
+  if (isPg) (testDb as any).dropSchema?.()
   testDb.close()
   fs.rmSync(tmpDir, { recursive: true, force: true })
 }

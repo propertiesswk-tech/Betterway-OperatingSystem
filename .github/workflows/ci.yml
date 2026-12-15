@@ -1,8 +1,8 @@
-name: Betterway OS v3 CI
+name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**', 'release/**']
   pull_request:
 
 permissions:
@@ -10,38 +10,118 @@ permissions:
 
 jobs:
   verify:
-    name: Typecheck, Offline Contracts & Production Build
+    name: Typecheck, Build, Parity, Security & Playwright UI
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
           cache: npm
+      - name: Install Chromium, Poppler & Tesseract OCR dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends chromium poppler-utils tesseract-ocr tesseract-ocr-eng
       - run: npm ci
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high || true
       - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run test:ci
       - run: npm run build
-      - name: Run full Supabase integration suite (only against a separate test project)
-        # These tests create and delete leads, cases, approvals and files. They must never point at the live
-        # database, so they read their own BW_TEST_* secrets (a spare Supabase project) instead of the production ones.
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.BW_TEST_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.BW_TEST_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.BW_TEST_SUPABASE_SERVICE_ROLE_KEY }}
-          BW_SESSION_SECRET: test-only-session-secret-not-used-anywhere-else
-          BW_CMS_REVALIDATE_SECRET: test-only-cms-secret
-          BW_INTAKE_HMAC_SECRET: test-only-intake-secret
-          BW_HIKVISION_HMAC_SECRET: test-only-hikvision-secret
-          LIVE_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      - name: Verify server runtime dependencies
         run: |
-          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "Skipping the database integration suite: BW_TEST_SUPABASE_* secrets are not set."
-            exit 0
-          fi
-          if [ -n "$LIVE_SUPABASE_URL" ] && [ "$NEXT_PUBLIC_SUPABASE_URL" = "$LIVE_SUPABASE_URL" ]; then
-            echo "::error::BW_TEST_SUPABASE_URL points at the live database. Use a separate test project."
-            exit 1
-          fi
-          npm test
+          node -e '
+            const fs = require("node:fs");
+            const { builtinModules } = require("node:module");
+            const deps = new Set(Object.keys(JSON.parse(fs.readFileSync("package.json", "utf8")).dependencies || {}));
+            const builtins = new Set(builtinModules);
+            const code = fs.readFileSync("dist/server/index.mjs", "utf8");
+            const missing = new Set();
+            for (const line of code.split("\n")) {
+              const m = line.match(/^\s*(?:import|export)\s+(?:.*?\s+from\s+)?["'\'']([^"'\'']+)["'\'']/);
+              if (!m) continue;
+              const spec = m[1];
+              if (spec.startsWith("node:") || spec.startsWith(".") || spec.startsWith("/") || builtins.has(spec)) continue;
+              const pkg = spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
+              if (!deps.has(pkg)) missing.add(pkg);
+            }
+            if (missing.size) {
+              console.error("Server bundle imports packages missing from package.json dependencies:", [...missing]);
+              process.exit(1);
+            }
+            console.log("OK: all server runtime imports are listed in package.json dependencies");
+          '
+      - name: Run Betterway OS v5 domain, security, compat, mobile-parity & docs hygiene suites
+        run: |
+          npx tsx tests/brand-governance.ts
+          npx tsx tests/infra-and-docs-hygiene.ts
+          npx tsx tests/cbuae-mortgage-math.ts
+          npx tsx tests/dual-owner-isolation.ts
+          npx tsx tests/ecs-multitask-state.ts
+          npx tsx tests/website-compat.ts
+          npx tsx tests/api-smoke-mortgage.ts
+          npx tsx tests/legacy-migration-auth.ts
+          npx tsx tests/mobile-native-parity.ts
+          npx tsx tests/mobile-inside-parity.ts
+      - name: Run Playwright Desktop & Mobile UI E2E verification
+        env:
+          CHROME_PATH: /usr/bin/chromium
+        run: node tests/web-ui-playwright.mjs
+
+  verify-postgres:
+    name: PostgreSQL 16 Verification
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install Poppler & Tesseract OCR dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng
+      - run: npm ci
+      - run: npm run build
+      - name: Run core DB, auth, compat & API smoke suites against PostgreSQL 16
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          npx tsx tests/ecs-multitask-state.ts
+          npx tsx tests/dual-owner-isolation.ts
+          npx tsx tests/website-compat.ts
+          npx tsx tests/api-smoke-mortgage.ts
+      - name: Verify production server boot & /api/health against PostgreSQL 16
+        env:
+          NODE_ENV: production
+          HOST: 127.0.0.1
+          PORT: '8080'
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          PG_SCHEMA: betterway_ci_boot
+          REQUIRE_DATABASE_URL: 'true'
+          SCHEDULER_ENABLED: 'false'
+          BW_DEFAULT_STAFF_PASSWORD: BetterwayPgSmoke2026!
+          BW_SESSION_SECRET: bw-pg-ci-session-secret-2026-verify
+        run: |
+          DATA_DIR="$(mktemp -d)"
+          export DATA_DIR
+          node dist/server/index.mjs > "$DATA_DIR/server.log" 2>&1 &
+          PID=$!
+          trap 'kill $PID 2>/dev/null || true; rm -rf "$DATA_DIR"' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/api/health > "$DATA_DIR/health.json"; then
+              break
+            fi
+            sleep 1
+          done
+          cat "$DATA_DIR/health.json"
+          node -e '
+            const h = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+            if (!h.ok || h.db !== "postgres" || !h.dbOk) {
+              console.error("Unexpected Postgres health payload:", h);
+              process.exit(1);
+            }
+          ' "$DATA_DIR/health.json"

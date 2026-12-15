@@ -1,0 +1,209 @@
+name: Betterway Inside Mobile (native Android)
+
+# Builds the standalone Betterway Inside native Android app (mobile-inside/, com.betterwaymortgages.inside)
+# featuring Kotlin BwLiveService always-on SSE, LiveKit calls, Zadarma Cloud PBX, Client Vault FLAG_SECURE,
+# Advisor Desk, and Mortgage Academy.
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'HTTPS Betterway OS URL baked into Betterway Inside'
+        required: false
+        default: 'https://os.betterwaymortgages.ae'
+  push:
+    branches: [main, 'feat/**', 'release/**']
+    paths:
+      - 'mobile-inside/**'
+      - 'src/server/routes/inside-app.ts'
+      - '.github/workflows/inside-native-build.yml'
+  pull_request:
+    paths:
+      - 'mobile-inside/**'
+      - '.github/workflows/inside-native-build.yml'
+
+concurrency:
+  group: inside-native-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  APP_VERSION: '1.2.1'
+  # Android versionCode matching mobile-inside/app.json
+  APP_BUILD: '5'
+
+jobs:
+  verify:
+    name: Typecheck, test, lint & Expo bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile-inside
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile-inside/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npx expo lint
+      - run: npx expo export --platform android --output-dir dist
+
+  build-android:
+    name: Android APK & Play Store AAB
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile-inside/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            mobile-inside/package-lock.json
+            mobile-inside/app.json
+      - name: Prepare optional Firebase config before Expo prebuild (main branch only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          INSIDE_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.INSIDE_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$INSIDE_GOOGLE_SERVICES_JSON_BASE64" ]; then
+            umask 077
+            echo "$INSIDE_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > mobile-inside/google-services.json
+          fi
+      - name: Install & generate native Android project (including Kotlin BwLiveService)
+        working-directory: mobile-inside
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
+        run: |
+          npm ci
+          npx expo prebuild --platform android --no-install --clean
+      - name: Build signed APK + Play Store AAB
+        working-directory: mobile-inside/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
+          ANDROID_KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/main' && (secrets.INSIDE_ANDROID_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64) || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && (secrets.INSIDE_ANDROID_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD) || '' }}
+          ANDROID_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && (secrets.INSIDE_ANDROID_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS) || '' }}
+          ANDROID_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && (secrets.INSIDE_ANDROID_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD) || '' }}
+        run: |
+          set -eo pipefail
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            umask 077
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/inside-release.jks"
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/inside-release.jks"
+          else
+            echo "::warning::INSIDE_ANDROID_KEYSTORE_BASE64 not set (or non-main branch): signed with debug key (sideload QA only)."
+          fi
+          ./gradlew assembleRelease bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/Betterway-Inside-Android-v${APP_VERSION}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/out/Betterway-Inside-Android-v${APP_VERSION}.aab"
+      - name: Cleanup temporary signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/inside-release.jks" mobile-inside/google-services.json mobile-inside/android/app/google-services.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Betterway-Inside-Android
+          path: out/*
+          retention-days: 30
+
+  publish:
+    name: Publish inside-latest release & notify Betterway OS
+    needs: [verify, build-android]
+    if: always() && needs.verify.result == 'success' && needs.build-android.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Betterway-Inside-Android
+          path: dist
+      - name: Publish inside-latest GitHub Release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eo pipefail
+          TAG=inside-latest
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          TITLE="Betterway Inside v${APP_VERSION} build ${APP_BUILD} (Android APK/AAB · ${SHORT_SHA})"
+          NOTES="Native Betterway Inside for Android (com.betterwaymortgages.inside) with Kotlin BwLiveService from ${GITHUB_SHA}. Served at /get-inside."
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GH_REPO" --clobber
+            gh release edit "$TAG" --repo "$GH_REPO" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" dist/* --repo "$GH_REPO" --target "$GITHUB_SHA" --prerelease --latest=false --title "$TITLE" --notes "$NOTES"
+          fi
+          echo "published_at=${PUBLISHED_AT}" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+      - name: Notify Betterway OS of new inside-latest release
+        env:
+          BW_OS_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
+          WEBHOOK_SECRET: ${{ secrets.BW_CMS_REVALIDATE_SECRET || secrets.BW_INTAKE_HMAC_SECRET }}
+          REPO: ${{ github.repository }}
+          PUBLISHED_AT: ${{ steps.release.outputs.published_at }}
+          COMMIT_SHA: ${{ steps.release.outputs.commit_sha }}
+        run: |
+          set -eo pipefail
+          if [ -z "$WEBHOOK_SECRET" ]; then
+            echo "::notice::BW_CMS_REVALIDATE_SECRET / BW_INTAKE_HMAC_SECRET not configured — skipping webhook notification."
+            exit 0
+          fi
+          export BASE_DL="https://github.com/${REPO}/releases/download/inside-latest"
+          export APK_FILE=$(ls dist/*.apk 2>/dev/null | head -n1 || true)
+          export AAB_FILE=$(ls dist/*.aab 2>/dev/null | head -n1 || true)
+
+          export PAYLOAD=$(node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const base = process.env.BASE_DL;
+            const mk = (f) => {
+              if (!f) return null;
+              const name = path.basename(f);
+              const sizeBytes = fs.statSync(f).size;
+              return { name, url: `${base}/${encodeURIComponent(name)}`, sizeBytes };
+            };
+            process.stdout.write(JSON.stringify({
+              packageId: "com.betterwaymortgages.inside",
+              version: process.env.APP_VERSION,
+              buildNumber: Number(process.env.APP_BUILD),
+              tag: "inside-latest",
+              title: `Betterway Inside v${process.env.APP_VERSION} build ${process.env.APP_BUILD} (${process.env.COMMIT_SHA})`,
+              notes: "Auto-published from main.",
+              publishedAt: process.env.PUBLISHED_AT,
+              releaseUrl: `https://github.com/${process.env.REPO}/releases/tag/inside-latest`,
+              commitSha: process.env.COMMIT_SHA,
+              assets: {
+                androidApk: mk(process.env.APK_FILE),
+                androidAab: mk(process.env.AAB_FILE),
+              },
+            }));
+          ')
+
+          SIG=$(node -e '
+            const crypto = require("crypto");
+            process.stdout.write("sha256=" + crypto.createHmac("sha256", process.env.WEBHOOK_SECRET).update(process.env.PAYLOAD).digest("hex"));
+          ')
+
+          curl -fsS -X POST "${BW_OS_URL%/}/api/v1/public/inside-release" \
+            -H "Content-Type: application/json" \
+            -H "x-betterway-signature: ${SIG}" \
+            -d "${PAYLOAD}" || echo "::warning::Webhook notification failed."

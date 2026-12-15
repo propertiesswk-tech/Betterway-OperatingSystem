@@ -1,0 +1,79 @@
+# Stack A: AWS Lightsail / UAE EC2 + Docker Compose + Cloudflare Tunnel + Daily Backup
+# Run from this folder:
+#   docker compose --env-file ../../.env up -d --build
+# Capped container logs prevent disk exhaustion on compact instances.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  betterwayos:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    env_file:
+      - ../../.env
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      HOST: 0.0.0.0
+      DATA_DIR: /data
+      PG_SCHEMA: ${PG_SCHEMA:-betterway}
+      SCHEDULER_ENABLED: "true"
+      TRUST_PROXY: "true"
+      BEHIND_CLOUDFLARE: "true"
+      COOKIE_SECURE: "true"
+      NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-512}
+    volumes:
+      - betterway-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
+    depends_on:
+      betterwayos:
+        condition: service_healthy
+
+  # Daily archive of /data uploads + consistent SQLite snapshot (when not using PostgreSQL)
+  # stored under BACKUP_DIR with 14-day local retention (excludes .secret and WAL/SHM files).
+  backup:
+    image: alpine:3.20
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    volumes:
+      - betterway-data:/data:ro
+      - ${BACKUP_DIR:-./backups}:/backup
+    command: >
+      sh -c 'apk add --no-cache sqlite >/dev/null && umask 077 && while true; do
+      SNAP=/tmp/betterway-snapshot.db && rm -f "$$SNAP" ;
+      if [ -f /data/betterway.db ]; then sqlite3 /data/betterway.db ".backup '\''$$SNAP'\''" ; fi ;
+      TMPDIR=/tmp/bw-bk-stage && rm -rf "$$TMPDIR" && mkdir -p "$$TMPDIR" ;
+      if [ -f "$$SNAP" ]; then mv "$$SNAP" "$$TMPDIR/betterway.db" ; fi ;
+      tar czf /backup/betterwayos-$$(date +%F).tgz --exclude="./.secret" --exclude="./betterway.db" --exclude="./betterway.db-wal" --exclude="./betterway.db-shm" -C /data . -C "$$TMPDIR" . ;
+      rm -rf "$$TMPDIR" ;
+      find /backup -name "betterwayos-*.tgz" -mtime +14 -delete ;
+      sleep 86400 ; done'
+
+volumes:
+  betterway-data:

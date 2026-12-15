@@ -1,8 +1,9 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
-  Betterway OS production backend on Amazon ECS Fargate (me-central-1) behind an Application Load
-  Balancer that only accepts Cloudflare traffic. Cloudflare proxies os.betterwaymortgages.ae to the
-  ALB (SSL mode Full (strict)) and adds X-Betterway-Edge-Secret. See docs/AWS_CLOUDFLARE_DEPLOYMENT.md.
+  Betterway OS v5 production backend on Amazon ECS Fargate (UAE me-central-1) behind an
+  Application Load Balancer that only accepts Cloudflare traffic. Cloudflare proxies
+  os.betterwaymortgages.ae to the ALB (SSL mode Full (strict)) and injects
+  X-Betterway-Edge-Secret. See docs/AWS_CLOUDFLARE_DEPLOYMENT.md.
 
 Parameters:
   DomainName:
@@ -14,16 +15,16 @@ Parameters:
     Default: https://betterwaymortgages.ae
   SecretArn:
     Type: String
-    Description: ARN of the Secrets Manager secret (one JSON object of runtime variables, e.g. SUPABASE_SERVICE_ROLE_KEY).
+    Description: ARN of the AWS Secrets Manager secret (one JSON object of runtime variables, e.g. DATABASE_URL, BW_SESSION_SECRET, SUPABASE_SERVICE_ROLE_KEY).
   ServiceRunning:
     Type: String
     AllowedValues: ['false', 'true']
     Default: 'false'
-    Description: Keep 'false' until the first image is in ECR (pushed by hand, see docs/AWS_CLOUDFLARE_DEPLOYMENT.md), then update the stack to 'true'.
+    Description: Keep 'false' until the first image is pushed to ECR, then update the stack to 'true'.
   GitHubRepo:
     Type: String
     Default: swkpropertiesuae/BETTERWAYOS
-    Description: owner/name of the repository whose main branch may deploy.
+    Description: owner/name of the GitHub repository authorised to deploy via OIDC.
   CreateGitHubOidcProvider:
     Type: String
     AllowedValues: ['true', 'false']
@@ -35,7 +36,7 @@ Conditions:
   CreateOidc: !Equals [!Ref CreateGitHubOidcProvider, 'true']
 
 Mappings:
-  # https://www.cloudflare.com/ips-v4/ (checked 2026-12-07). Re-check when Cloudflare announces changes.
+  # https://www.cloudflare.com/ips-v4/ (re-check whenever Cloudflare announces range changes).
   Cloudflare:
     Ranges:
       V4:
@@ -56,7 +57,7 @@ Mappings:
         - 131.0.72.0/22
 
 Resources:
-  # ---------- Network: two public subnets; tasks accept traffic from the ALB only ----------
+  # ---------- Network: 2-AZ public subnets; Fargate tasks accept traffic from ALB only ----------
   Vpc:
     Type: AWS::EC2::VPC
     Properties:
@@ -112,7 +113,7 @@ Resources:
   AlbSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: HTTPS from Cloudflare edge only
+      GroupDescription: HTTPS from Cloudflare edge IPv4 ranges only
       VpcId: !Ref Vpc
       SecurityGroupIngress:
         - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Select [0, !FindInMap [Cloudflare, Ranges, V4]] }
@@ -133,17 +134,15 @@ Resources:
   TaskSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: App port from the load balancer only
+      GroupDescription: Fastify app port 8080 from the load balancer only
       VpcId: !Ref Vpc
       SecurityGroupIngress:
         - IpProtocol: tcp
-          FromPort: 3001
-          ToPort: 3001
+          FromPort: 8080
+          ToPort: 8080
           SourceSecurityGroupId: !Ref AlbSecurityGroup
 
-  # ---------- TLS + load balancer ----------
-  # DNS-validated: CloudFormation waits until the validation CNAME (shown in the stack's events and in
-  # ACM) is added in Cloudflare as DNS only.
+  # ---------- TLS + Application Load Balancer ----------
   Certificate:
     Type: AWS::CertificateManager::Certificate
     Properties:
@@ -165,8 +164,8 @@ Resources:
       VpcId: !Ref Vpc
       TargetType: ip
       Protocol: HTTP
-      Port: 3001
-      HealthCheckPath: /api/health?mode=live
+      Port: 8080
+      HealthCheckPath: /api/health
       HealthCheckIntervalSeconds: 15
       HealthyThresholdCount: 2
       UnhealthyThresholdCount: 3
@@ -183,7 +182,7 @@ Resources:
       Certificates: [{ CertificateArn: !Ref Certificate }]
       DefaultActions: [{ Type: forward, TargetGroupArn: !Ref TargetGroup }]
 
-  # ---------- Container image, logs, cluster ----------
+  # ---------- ECR repository, CloudWatch Logs, ECS Cluster ----------
   Repository:
     Type: AWS::ECR::Repository
     Properties:
@@ -238,25 +237,31 @@ Resources:
       TaskRoleArn: !GetAtt TaskRole.Arn
       ContainerDefinitions:
         - Name: betterway-os
-          # Pushing :latest and forcing a new deployment pulls it again.
           Image: !Sub '${Repository.RepositoryUri}:latest'
           Essential: true
           LinuxParameters:
             Capabilities:
               Drop: [ALL]
-          PortMappings: [{ ContainerPort: 3001, Protocol: tcp }]
+          PortMappings: [{ ContainerPort: 8080, Protocol: tcp }]
           Environment:
             - { Name: NODE_ENV, Value: production }
-            - { Name: PORT, Value: '3001' }
-            - { Name: HOSTNAME, Value: 0.0.0.0 }
-            - { Name: NEXT_TELEMETRY_DISABLED, Value: '1' }
-            - { Name: BW_TRUST_CLOUDFLARE, Value: 'true' }
-            - { Name: NEXT_PUBLIC_DEMO_MODE, Value: 'false' }
-            - { Name: NEXT_PUBLIC_APP_URL, Value: !Sub 'https://${DomainName}' }
+            - { Name: PORT, Value: '8080' }
+            - { Name: HOST, Value: 0.0.0.0 }
+            - { Name: DATA_DIR, Value: /data }
+            - { Name: PG_SCHEMA, Value: betterway }
+            - { Name: SCHEDULER_ENABLED, Value: 'false' }
+            - { Name: TRUST_PROXY, Value: 'true' }
+            - { Name: BEHIND_CLOUDFLARE, Value: 'true' }
+            - { Name: COOKIE_SECURE, Value: 'true' }
+            - { Name: REQUIRE_DATABASE_URL, Value: 'true' }
+            - { Name: CHROME_PATH, Value: /usr/bin/chromium }
+            - { Name: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD, Value: '1' }
+            - { Name: PUBLIC_URL, Value: !Sub 'https://${DomainName}' }
+            - { Name: WEBSITE_URL, Value: !Ref WebsiteUrl }
             - { Name: BW_WEBSITE_URL, Value: !Ref WebsiteUrl }
-            - { Name: BW_ALLOWED_ORIGINS, Value: !Sub 'https://${DomainName},${WebsiteUrl}' }
+            - { Name: CORS_ALLOWED_ORIGINS, Value: !Sub 'https://${DomainName},${WebsiteUrl}' }
           Secrets:
-            # The whole JSON secret; scripts/start-server.mjs expands it into environment variables.
+            # Whole Secrets Manager JSON blob hydrated into process.env by scripts/start-server.mjs.
             - { Name: BW_SECRETS_JSON, ValueFrom: !Ref SecretArn }
           LogConfiguration:
             LogDriver: awslogs
@@ -286,7 +291,7 @@ Resources:
           Subnets: [!Ref SubnetA, !Ref SubnetB]
           SecurityGroups: [!Ref TaskSecurityGroup]
       LoadBalancers:
-        - { ContainerName: betterway-os, ContainerPort: 3001, TargetGroupArn: !Ref TargetGroup }
+        - { ContainerName: betterway-os, ContainerPort: 8080, TargetGroupArn: !Ref TargetGroup }
 
   ScalableTarget:
     Type: AWS::ApplicationAutoScaling::ScalableTarget
@@ -308,7 +313,7 @@ Resources:
         TargetValue: 60
         PredefinedMetricSpecification: { PredefinedMetricType: ECSServiceAverageCPUUtilization }
 
-  # ---------- GitHub Actions deploy role (OIDC, no long-lived keys) ----------
+  # ---------- GitHub Actions OIDC deploy role (no static AWS access keys) ----------
   GitHubOidcProvider:
     Type: AWS::IAM::OIDCProvider
     Condition: CreateOidc
@@ -331,7 +336,10 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubRepo}:ref:refs/heads/main'
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub 'repo:${GitHubRepo}:ref:refs/heads/main'
+                  - !Sub 'repo:${GitHubRepo}:ref:refs/tags/v*'
       Policies:
         - PolicyName: PushImageAndDeploy
           PolicyDocument:
@@ -351,6 +359,9 @@ Resources:
               - Effect: Allow
                 Action: [ecs:UpdateService, ecs:DescribeServices]
                 Resource: !Ref Service
+              - Effect: Allow
+                Action: [ecs:DescribeClusters]
+                Resource: !GetAtt Cluster.Arn
 
 Outputs:
   LoadBalancerDns:
@@ -364,4 +375,4 @@ Outputs:
   ClusterName:
     Value: !Ref Cluster
   ServiceName:
-    Value: !GetAtt Service.Name
+    Value: !Ref Service.Name

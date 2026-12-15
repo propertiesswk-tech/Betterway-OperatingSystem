@@ -1,8 +1,11 @@
 name: Betterway OS Daily Master Excel Backup
 
+# Runs daily at 00:00 Asia/Dubai (GST = UTC+4 -> 20:00 UTC) and uploads the
+# 17-sheet Master Excel backup exclusively to the private Supabase `daily-backups` bucket
+# (or R2 if configured). NEVER uploads PII backups as GitHub Actions artifacts.
+
 on:
   schedule:
-    # Runs every day at 00:00 Asia/Dubai (GST = UTC+4 -> 20:00 UTC)
     - cron: '0 20 * * *'
   workflow_dispatch:
 
@@ -12,20 +15,24 @@ permissions:
 jobs:
   daily-excel-backup:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    # Job-level env so the step `if:` below can read it (step-level env is invisible to `if:`).
     env:
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      PG_SCHEMA: ${{ vars.PG_SCHEMA || 'betterway' }}
+      PG_CA_CERT: ${{ secrets.PG_CA_CERT }}
+      REQUIRE_DATABASE_URL: 'true'
+      APP_SECRET: ${{ secrets.APP_SECRET }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-      BW_BACKEND_AUTH_EMAIL: ${{ secrets.BW_BACKEND_AUTH_EMAIL }}
-      BW_BACKEND_AUTH_PASSWORD: ${{ secrets.BW_BACKEND_AUTH_PASSWORD }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
     steps:
-      - name: Verify Supabase backup secrets are configured
-        if: env.NEXT_PUBLIC_SUPABASE_URL == '' || env.SUPABASE_SERVICE_ROLE_KEY == ''
+      - name: Verify database and private cloud storage secrets are configured
+        if: env.DATABASE_URL == '' || ((env.SUPABASE_URL == '' || env.SUPABASE_SERVICE_ROLE_KEY == '') && env.R2_BUCKET == '')
         run: |
-          echo "::error title=Missing Supabase secrets::NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured for daily cloud backup."
+          echo "::error title=Missing backup secrets::DATABASE_URL and private storage secrets (SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY or R2_*) must be configured."
           exit 1
 
       - name: Checkout repository
@@ -35,17 +42,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Generate 17-Sheet Master Excel & Upload to Private Supabase Storage
-        # Backups contain client & staff PII and are stored exclusively in the private Supabase
-        # `daily-backups` bucket (never uploaded as unencrypted GitHub Actions artifacts).
-        run: |
-          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "::error::Backup secrets are missing; refusing to report a green run without a backup."
-            exit 1
-          fi
-          npx tsx scripts/daily-backup.ts
+      - name: Generate 17-Sheet Master Excel & Upload Exclusively to Private Cloud Bucket
+        run: npx tsx scripts/daily-backup.ts

@@ -1,81 +1,99 @@
-import dotenv from 'dotenv';
-dotenv.config({ path: '.env.local' });
-dotenv.config();
+import { createClient } from '@supabase/supabase-js'
+import { config } from '../src/server/config'
+import { mainDb, q, runInDb } from '../src/server/db'
+import { buildMasterBackupWorkbook } from '../src/server/domain/master-workbook'
+import { r2Configured, r2Put } from '../src/server/integrations/storage'
+import { syncSchema } from '../src/server/schema'
+import { nowIso } from '../src/server/util'
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { getSupabaseAdmin } from '../src/lib/supabase/admin';
-import { buildMasterBackupWorkbook } from '../src/lib/backup/master-workbook';
+const DAILY_BACKUP_BUCKET = 'daily-backups'
 
-async function main() {
-  const db = await getSupabaseAdmin();
-  const result = await buildMasterBackupWorkbook(db, null, { systemCron: true });
-
-  const outDir = path.join(process.cwd(), 'backups', 'daily');
-  fs.mkdirSync(outDir, { recursive: true });
-  const xlsxPath = path.join(outDir, result.filename);
-  const jsonPath = path.join(outDir, result.filename.replace(/\.xlsx$/i, '.json'));
-
-  fs.writeFileSync(xlsxPath, result.buffer);
-  fs.writeFileSync(jsonPath, JSON.stringify(result.snapshotJson, null, 2), 'utf8');
-
-  // Ensure private cloud bucket exists; ignore "already exists" errors only.
-  const { error: bucketErr } = await db.storage.createBucket('daily-backups', { public: false });
-  if (bucketErr && !/already exists|duplicate/i.test(bucketErr.message)) {
-    throw new Error(`Daily backup bucket creation failed: ${bucketErr.message}`);
+async function uploadToPrivateSupabaseBucket(filename: string, buffer: Buffer): Promise<string> {
+  const url = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? config.supabaseUrl ?? '').trim()
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? config.supabaseServiceRoleKey ?? '').trim()
+  if (!url || !key) {
+    throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for daily-backups storage upload')
   }
 
-  const { error: uploadErr } = await db.storage.from('daily-backups').upload(result.filename, result.buffer, {
+  const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { error: bucketErr } = await sb.storage.createBucket(DAILY_BACKUP_BUCKET, { public: false })
+  if (bucketErr && !/already exists|duplicate/i.test(bucketErr.message)) {
+    throw new Error(`Daily backup bucket creation failed: ${bucketErr.message}`)
+  }
+
+  const { error: uploadErr } = await sb.storage.from(DAILY_BACKUP_BUCKET).upload(filename, buffer, {
     contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     upsert: true,
-  });
+  })
   if (uploadErr) {
-    throw new Error(`Daily backup cloud upload failed: ${uploadErr.message}`);
+    throw new Error(`Daily backup cloud upload failed: ${uploadErr.message}`)
   }
-  const cloudStoragePath = `supabase://daily-backups/${result.filename}`;
-
-  const { error: auditErr } = await db.from('audit_events').insert({
-    actor_id: 'SYSTEM_CRON',
-    actor_name: 'Automated 00:00 Dubai GST Daily Backup Script',
-    actor_role: 'SYSTEM_CRON',
-    action: 'DAILY_BACKUP_COMPLETED',
-    entity_table: 'master_backup_excel',
-    entity_id: result.filename,
-    details: {
-      actor: 'Automated 00:00 Dubai GST Daily Backup Script',
-      generatedAtDubai: result.generatedAtDubai,
-      sheetCount: result.sheetCount,
-      totalRows: result.totalRows,
-      sha256: result.sha256,
-      localSavedPath: `backups/daily/${result.filename}`,
-      cloudStoragePath,
-      counts: result.counts,
-    },
-  });
-  if (auditErr) {
-    throw new Error(`Daily backup audit log insert failed: ${auditErr.message}`);
-  }
-
-  console.log(
-    JSON.stringify(
-      {
-        status: 'DAILY_BACKUP_SUCCESS',
-        file: xlsxPath,
-        jsonManifest: jsonPath,
-        sheetCount: result.sheetCount,
-        totalRows: result.totalRows,
-        sizeBytes: result.buffer.length,
-        sha256: result.sha256,
-        cloudUploaded: true,
-        cloudStoragePath,
-      },
-      null,
-      2,
-    ),
-  );
+  return `supabase://${DAILY_BACKUP_BUCKET}/${filename}`
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+async function main() {
+  const supabaseReady = Boolean(
+    (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || config.supabaseUrl) &&
+      (process.env.SUPABASE_SERVICE_ROLE_KEY || config.supabaseServiceRoleKey),
+  )
+  const r2Ready = r2Configured()
+
+  if (!supabaseReady && !r2Ready) {
+    throw new Error(
+      'No private cloud backup storage target configured. Set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (for private daily-backups bucket) or R2_* credentials.',
+    )
+  }
+
+  await runInDb(mainDb, async () => {
+    syncSchema()
+    const result = await buildMasterBackupWorkbook(null, { systemCron: true })
+
+    const uploadedPaths: string[] = []
+    if (supabaseReady) {
+      uploadedPaths.push(await uploadToPrivateSupabaseBucket(result.filename, result.buffer))
+    }
+    if (r2Ready) {
+      const r2Key = `${DAILY_BACKUP_BUCKET}/${result.filename}`
+      await r2Put(r2Key, result.buffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      uploadedPaths.push(`r2://${r2Key}`)
+    }
+
+    q.run(
+      `INSERT INTO audit_log(at, user_id, user_name, entity, record_id, record_label, action, changes, ip)
+       VALUES (?, NULL, ?, 'master_backup_excel', NULL, ?, 'DAILY_BACKUP_COMPLETED', ?, 'github-actions')`,
+      nowIso(),
+      'Automated 00:00 GST Daily Backup Script',
+      result.filename,
+      JSON.stringify({
+        generatedAtDubai: result.generatedAtDubai,
+        sheetCount: result.sheetCount,
+        totalRows: result.totalRows,
+        sha256: result.sha256,
+        cloudStoragePaths: uploadedPaths,
+        counts: result.counts,
+      }),
+    )
+
+    console.log(
+      JSON.stringify(
+        {
+          status: 'DAILY_BACKUP_SUCCESS',
+          filename: result.filename,
+          sheetCount: result.sheetCount,
+          totalRows: result.totalRows,
+          sizeBytes: result.buffer.length,
+          sha256: result.sha256,
+          cloudUploaded: true,
+          cloudStoragePaths: uploadedPaths,
+        },
+        null,
+        2,
+      ),
+    )
+  })
+}
+
+main().catch(err => {
+  console.error('[daily-backup] Failed:', err instanceof Error ? err.stack || err.message : err)
+  process.exit(1)
+})

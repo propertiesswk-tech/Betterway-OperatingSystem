@@ -1,10 +1,10 @@
 name: Betterway OS scheduled jobs
 
-# Scheduled jobs for the AWS deployment. The daily backup has its own workflow (daily-backup.yml).
+# Authoritative weekday EIBOR / bank rates trigger for BOTH AWS stacks (Lightsail & ECS Fargate).
 on:
   schedule:
-    - cron: '30 8 * * 1-5' # rates sync, weekdays 12:30 PM Dubai GST (15 min after CBUAE 12:15 PM fixing)
-    - cron: '0 10 * * 1-5' # rates sync retry / afternoon verification, weekdays 2:00 PM Dubai GST
+    - cron: '30 8 * * 1-5' # 12:30 PM Dubai GST (15 min after CBUAE 12:15 PM fixing)
+    - cron: '0 10 * * 1-5' # 2:00 PM Dubai GST afternoon verification / retry
   workflow_dispatch:
 
 permissions:
@@ -17,13 +17,12 @@ jobs:
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
       BASE_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
     steps:
-      # Fail loudly instead of skipping: a skipped sync still showed a green tick, so missing setup went unnoticed.
       - name: Check CRON_SECRET is set
         if: env.CRON_SECRET == ''
         run: |
-          echo "::error title=CRON_SECRET missing::Add the CRON_SECRET repository secret (Settings > Secrets and variables > Actions), with the same value as CRON_SECRET in the deployment environment variables. The rates sync did not run."
+          echo "::error title=CRON_SECRET missing::Add CRON_SECRET in repository secrets matching the server environment. The rates sync did not run."
           exit 1
-      - name: Trigger CBUAE / bank rates sync
+      - name: Trigger CBUAE / bank rates cron-sync
         run: |
-          RESP=$(curl -fsS --retry 3 --max-time 120 -H "Authorization: Bearer $CRON_SECRET" "$BASE_URL/api/v1/rates/cron-sync")
+          RESP=$(curl -fsS --retry 3 --max-time 120 -H "Authorization: Bearer $CRON_SECRET" "${BASE_URL%/}/api/v1/rates/cron-sync")
           echo "Sync response: $RESP" | cut -c 1-500

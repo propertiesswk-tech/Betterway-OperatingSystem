@@ -1,39 +1,50 @@
-name: Betterway Mobile (native Android)
+name: Betterway OS Mobile (native Android)
 
 on:
   workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'HTTPS Betterway OS API base URL baked into the native app'
+        required: false
+        default: 'https://os.betterwaymortgages.ae'
   workflow_run:
-    workflows: ['Betterway OS v3 CI']
+    workflows: ['CI']
     types: [completed]
     branches: [main]
-  # main is built once, after CI passes (workflow_run above); pushes build only work branches.
   push:
-    branches: ['claude/**']
+    branches: ['feat/**', 'release/**']
     paths:
-      - 'mobile/**'
-      - 'src/**'
+      - 'mobile-native/**'
+      - 'src/server/routes/mobile-v1.ts'
+      - 'src/server/app.ts'
+      - 'src/shared/mortgage/**'
       - '.github/workflows/mobile-android.yml'
 
 concurrency:
-  group: mobile-build-${{ github.ref }}
+  group: mobile-native-build-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 env:
-  APP_VERSION: '4.0.0'
+  APP_VERSION: '4.2.0'
+  # Android versionCode matching mobile-native/app.json
+  APP_BUILD: '50'
 
 jobs:
   verify:
-    name: Typecheck, lint & bundle
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    name: Typecheck, test, lint & Expo bundle
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    outputs:
-      app_build: ${{ steps.meta.outputs.app_build }}
     defaults:
       run:
-        working-directory: mobile
+        working-directory: mobile-native
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,10 +53,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: mobile/package-lock.json
-      - name: Read the build number (Android versionCode) for the update alert
-        id: meta
-        run: echo "app_build=$(node -p "require('./app.json').expo.android.versionCode")" >> "$GITHUB_OUTPUT"
+          cache-dependency-path: mobile-native/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
@@ -56,7 +64,7 @@ jobs:
     name: Android APK & Play Store AAB
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,31 +73,50 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: mobile/package-lock.json
+          cache-dependency-path: mobile-native/package-lock.json
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Install & generate native Android project
-        working-directory: mobile
+          cache: gradle
+          cache-dependency-path: |
+            mobile-native/package-lock.json
+            mobile-native/app.json
+      - name: Prepare optional Firebase config before Expo prebuild (main branch only)
+        if: >-
+          github.event_name != 'pull_request' &&
+          (github.ref == 'refs/heads/main' ||
+           (github.event_name == 'workflow_run' &&
+            github.event.workflow_run.event == 'push' &&
+            github.event.workflow_run.head_branch == 'main' &&
+            github.event.workflow_run.head_repository.full_name == github.repository))
         env:
-          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            umask 077
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > mobile-native/google-services.json
+          fi
+      - name: Install & generate native Android project
+        working-directory: mobile-native
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
         run: |
           npm ci
           npx expo prebuild --platform android --no-install --clean
-      - name: Build signed APK + AAB
-        working-directory: mobile/android
+      - name: Build signed APK + Play Store AAB
+        working-directory: mobile-native/android
         env:
-          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
+          ANDROID_KEYSTORE_BASE64: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)) && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)) && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)) && secrets.ANDROID_KEY_ALIAS || '' }}
+          ANDROID_KEY_PASSWORD: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)) && secrets.ANDROID_KEY_PASSWORD || '' }}
           BW_REQUIRE_RELEASE_SIGNING: ${{ vars.BW_REQUIRE_RELEASE_SIGNING || '' }}
         run: |
           set -eo pipefail
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            umask 077
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/betterway-release.jks"
             export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/betterway-release.jks"
             export BW_REQUIRE_RELEASE_SIGNING="true"
@@ -97,18 +124,16 @@ jobs:
             echo "::error::ANDROID_KEYSTORE_BASE64 is required when BW_REQUIRE_RELEASE_SIGNING=true."
             exit 1
           else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 not set: APK is signed with the debug key (sideload preview only) and NO Play Store bundle (.aab) is built. Set ANDROID_KEYSTORE_* secrets for a Play release."
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not set (or non-main branch): signed with debug key for sideload QA only."
           fi
-          TASKS="assembleRelease"
-          if [ "$BW_REQUIRE_RELEASE_SIGNING" = "true" ]; then TASKS="assembleRelease bundleRelease"; fi
-          # Expo's generated gradle.properties caps the heap at 2 GB; bundleRelease ran out of it ("Java heap space").
-          ./gradlew $TASKS --no-daemon -Porg.gradle.java.installations.auto-download=false -Dorg.gradle.java.installations.auto-download=false -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
+          ./gradlew assembleRelease bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/Betterway-Mortgages-Android-v${APP_VERSION}.apk"
-          if [ -f app/build/outputs/bundle/release/app-release.aab ]; then
-            cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/out/Betterway-Mortgages-Android-v${APP_VERSION}.aab"
-          fi
+          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/out/Betterway-Mortgages-Android-v${APP_VERSION}.aab"
           ls -lh "$GITHUB_WORKSPACE/out"
+      - name: Cleanup temporary signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/betterway-release.jks" mobile-native/google-services.json mobile-native/android/app/google-services.json
       - uses: actions/upload-artifact@v4
         with:
           name: Betterway-Mortgages-Android
@@ -116,11 +141,15 @@ jobs:
           retention-days: 30
 
   publish:
-    name: Publish to mobile-latest release & notify Betterway OS
+    name: Publish Android APK/AAB to mobile-latest & notify Betterway OS
     if: >-
       always() &&
       needs.verify.result == 'success' &&
-      github.ref == 'refs/heads/main' &&
+      (github.ref == 'refs/heads/main' ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository)) &&
       needs.build-android.result == 'success'
     needs: [verify, build-android]
     runs-on: ubuntu-latest
@@ -129,42 +158,31 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          name: Betterway-Mortgages-Android
           path: out
-          merge-multiple: true
       - name: Publish Android APK/AAB to mobile-latest release
         id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ANDROID_STATUS: ${{ needs.build-android.result }}
+          GH_REPO: ${{ github.repository }}
           COMMIT_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-          APP_BUILD: ${{ needs.verify.outputs.app_build }}
         run: |
           set -eo pipefail
           TAG=mobile-latest
-          REPO="${{ github.repository }}"
+          REPO="$GH_REPO"
           SHORT_SHA="${COMMIT_SHA:0:7}"
           PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-          TITLE="Betterway Mortgages app v${APP_VERSION} build ${APP_BUILD} (Android APK/AAB · ${SHORT_SHA})"
-          NOTES="Native React Native (Expo) app automatically rebuilt on verified merge (${SHORT_SHA}) at ${PUBLISHED_AT}. Android build: ${ANDROID_STATUS}. Includes Command dashboard, QR scan check-in, biometric owner approvals, 12-stage pipeline, team tasks, Inside chat, geofenced office check-in, field duty & SOS, 12 calculators, scan-to-PDF, letters and Excel reports."
+          TITLE="Betterway Mortgages OS app v${APP_VERSION} build ${APP_BUILD} (Android APK/AAB · ${SHORT_SHA})"
+          NOTES="Native React Native (Expo 58) app (com.betterwaymortgages.os) rebuilt on verified merge (${SHORT_SHA}) at ${PUBLISHED_AT}. Includes Command dashboard, QR reception check-in, Dual-Owner biometric approvals, 12-stage mortgage pipeline, Advisor Desk, CBUAE calculators, Document Studio, Mortgage Academy, and Field Duty GPS."
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --repo "$REPO" --clobber
-            gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes "$NOTES"
+            gh release edit "$TAG" --repo "$REPO" --latest --title "$TITLE" --notes "$NOTES"
           else
-            gh release create "$TAG" out/* --repo "$REPO" --title "$TITLE" --notes "$NOTES"
+            gh release create "$TAG" out/* --repo "$REPO" --target "$COMMIT_SHA" --latest --title "$TITLE" --notes "$NOTES"
           fi
-          # Remove older versioned files for platforms that succeeded in this run.
-          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' | while read -r NAME; do
-            if [ "$ANDROID_STATUS" = "success" ] && [[ "$NAME" == *Android* ]] && [ ! -f "out/$NAME" ]; then
-              gh release delete-asset "$TAG" "$NAME" --repo "$REPO" --yes
-            fi
-            # The iPhone app now runs from Safari; drop the retired iOS packages.
-            if [[ "$NAME" == *iOS* ]]; then
-              gh release delete-asset "$TAG" "$NAME" --repo "$REPO" --yes
-            fi
-          done
           echo "published_at=${PUBLISHED_AT}" >> "$GITHUB_OUTPUT"
           echo "commit_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-      - name: Notify Betterway OS of new mobile build
+      - name: Notify Betterway OS of new mobile-latest release
         env:
           BW_OS_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
           WEBHOOK_SECRET: ${{ secrets.BW_CMS_REVALIDATE_SECRET || secrets.BW_INTAKE_HMAC_SECRET }}
@@ -172,11 +190,10 @@ jobs:
           PUBLISHED_AT: ${{ steps.release.outputs.published_at }}
           COMMIT_SHA: ${{ steps.release.outputs.commit_sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          APP_BUILD: ${{ needs.verify.outputs.app_build }}
         run: |
           set -eo pipefail
           if [ -z "$WEBHOOK_SECRET" ]; then
-            echo "::notice::BW_CMS_REVALIDATE_SECRET / BW_INTAKE_HMAC_SECRET not configured — Betterway OS will still auto-detect the new release via GitHub Releases API."
+            echo "::notice::BW_CMS_REVALIDATE_SECRET / BW_INTAKE_HMAC_SECRET not configured — skipping webhook notification."
             exit 0
           fi
           export BASE_DL="https://github.com/${REPO}/releases/download/mobile-latest"
@@ -193,12 +210,13 @@ jobs:
               const sizeBytes = fs.statSync(f).size;
               return { name, url: `${base}/${encodeURIComponent(name)}`, sizeBytes };
             };
-            const body = {
+            process.stdout.write(JSON.stringify({
+              packageId: "com.betterwaymortgages.os",
               version: process.env.APP_VERSION,
-              buildNumber: Number(process.env.APP_BUILD) || undefined,
+              buildNumber: Number(process.env.APP_BUILD),
               tag: "mobile-latest",
-              title: `Betterway Mortgages app v${process.env.APP_VERSION} build ${process.env.APP_BUILD} (Android APK/AAB · ${process.env.COMMIT_SHA})`,
-              notes: "Auto-published after green-tick CI merge to main.",
+              title: `Betterway Mortgages OS app v${process.env.APP_VERSION} build ${process.env.APP_BUILD} (${process.env.COMMIT_SHA})`,
+              notes: "Auto-published after green CI merge to main.",
               publishedAt: process.env.PUBLISHED_AT,
               releaseUrl: `https://github.com/${process.env.REPO}/releases/tag/mobile-latest`,
               commitSha: process.env.COMMIT_SHA,
@@ -207,17 +225,15 @@ jobs:
                 androidApk: mk(process.env.APK_FILE),
                 androidAab: mk(process.env.AAB_FILE),
               },
-            };
-            process.stdout.write(JSON.stringify(body));
+            }));
           ')
 
           SIG=$(node -e '
             const crypto = require("crypto");
-            const h = crypto.createHmac("sha256", process.env.WEBHOOK_SECRET).update(process.env.PAYLOAD).digest("hex");
-            process.stdout.write("sha256=" + h);
+            process.stdout.write("sha256=" + crypto.createHmac("sha256", process.env.WEBHOOK_SECRET).update(process.env.PAYLOAD).digest("hex"));
           ')
 
           curl -fsS -X POST "${BW_OS_URL%/}/api/v1/public/mobile-release" \
             -H "Content-Type: application/json" \
             -H "x-betterway-signature: ${SIG}" \
-            -d "${PAYLOAD}" || echo "::warning::Webhook notification failed (OS will still detect release via GitHub Releases API)."
+            -d "${PAYLOAD}" || echo "::warning::Webhook notification failed."
