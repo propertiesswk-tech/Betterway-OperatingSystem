@@ -1,0 +1,122 @@
+/* ============================================================================
+   Betterway OS phone apps (Android / iOS, Capacitor). Applies only when <html> carries
+   .bwos-native-app (set in main.tsx), so the website is unaffected.
+
+   Android 15+/16 and iOS draw the app edge-to-edge under the status bar and the
+   gesture bar. Capacitor exposes the system insets as --safe-area-inset-* (Android)
+   and env(safe-area-inset-*) (iOS); both are read through --bwos-safe-*.
+   ========================================================================== */
+@layer components {
+  html.bwos-native-app {
+    --bwos-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --bwos-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior-y: none;
+  }
+
+  /* Brand petrol strip behind the status bar on every screen (sign-in, lock, workspace). */
+  html.bwos-native-app body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--bwos-safe-top);
+    background: #070E1A;
+    z-index: 2147483000;
+    pointer-events: none;
+  }
+
+  /* Header sits below the status bar and stays sticky. */
+  html.bwos-native-app .bwos-top {
+    padding-top: var(--bwos-safe-top);
+    height: calc(56px + var(--bwos-safe-top));
+  }
+  html.bwos-native-app .bwos-live-stack {
+    top: calc(66px + var(--bwos-safe-top));
+  }
+  html.bwos-native-app .overlay {
+    padding-top: calc(clamp(12px, 3vh, 24px) + var(--bwos-safe-top));
+    padding-bottom: calc(clamp(12px, 3vh, 24px) + var(--bwos-safe-bottom));
+  }
+  html.bwos-native-app .toast-stack {
+    bottom: calc(74px + var(--bwos-safe-bottom));
+  }
+
+  @media (max-width: 767.98px) {
+    html.bwos-native-app .bwos-top {
+      height: calc(54px + var(--bwos-safe-top));
+    }
+    html.bwos-native-app .bwos-live-stack {
+      top: calc(62px + var(--bwos-safe-top));
+    }
+    html.bwos-native-app .overlay {
+      padding: calc(8px + var(--bwos-safe-top)) 8px calc(8px + var(--bwos-safe-bottom));
+    }
+    html.bwos-native-app .modal {
+      max-height: calc(100dvh - 16px - var(--bwos-safe-top) - var(--bwos-safe-bottom));
+    }
+    html.bwos-native-app .bwos-main {
+      padding-bottom: calc(92px + var(--bwos-safe-bottom));
+    }
+  }
+
+  /* While typing, the dock would float above the keyboard and hide the field. */
+  html.bwos-native-app.bwos-kb-open .bwos-tabbar {
+    display: none;
+  }
+  html.bwos-native-app.bwos-kb-open .bwos-main {
+    padding-bottom: 16px;
+  }
+
+  /* Short status notices: offline, saved to Downloads, press back again. */
+  .bwos-native-notice {
+    position: fixed;
+    left: 50%;
+    top: calc(var(--bwos-safe-top, 0px) + 64px);
+    z-index: 2147482000;
+    max-width: calc(100vw - 24px);
+    padding: 10px 18px;
+    border-radius: 16px;
+    border: 1.5px solid rgba(215, 177, 88, 0.72);
+    background: #070e1a;
+    color: #ffffff;
+    font: 600 13px/1.35 var(--font-sans, system-ui, sans-serif);
+    text-align: center;
+    box-shadow: 0 12px 32px rgba(7, 14, 26, 0.42);
+    opacity: 0;
+    transform: translate(-50%, -10px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    pointer-events: none;
+  }
+  .bwos-native-notice.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  .bwos-native-notice[data-tone='ok'] {
+    border-color: #34d399;
+    background: #047857;
+  }
+  .bwos-native-notice[data-tone='warn'] {
+    border-color: #fbbf24;
+    background: #b45309;
+    color: #ffffff;
+  }
+  .bwos-native-notice[data-tone='error'] {
+    border-color: #fb7185;
+    background: #be123c;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bwos-native-notice {
+      transition: none;
+    }
+  }
+
+  @media print {
+    html.bwos-native-app body::before,
+    .bwos-native-notice {
+      display: none !important;
+    }
+  }
+}

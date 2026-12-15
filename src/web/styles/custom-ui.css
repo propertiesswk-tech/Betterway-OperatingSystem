@@ -1,0 +1,337 @@
+/* =====================================================================================
+   Betterway OS — Customise UI Live Override Engine, Highlight System, Pinned Dock & Quick-Pad
+   Activated ONLY under @media screen + html[data-ui-customized="1"].
+   Studio controls (.bwos-customise-studio-panel), A4 document papers (.studio-paper),
+   and print sheets (.print-sheet) remain 100% immune so controls and legal documents
+   are ALWAYS crisp and high-contrast regardless of user color experiments.
+   ===================================================================================== */
+
+@media screen {
+  /* ---------------- 1. LIVE CUSTOM THEME SURFACE & TYPOGRAPHY ENGINE ---------------- */
+  html[data-ui-customized='1'] {
+    font-size: var(--bwos-ui-font-size, 15px);
+  }
+
+  html[data-ui-customized='1'] body {
+    font-family: var(--font-sans) !important;
+    font-size: var(--bwos-ui-font-size, 15px) !important;
+    font-weight: var(--bwos-ui-font-weight, 400) !important;
+    font-style: var(--bwos-ui-font-style, normal) !important;
+    letter-spacing: var(--bwos-ui-letter-spacing, -0.006em) !important;
+    color: var(--body) !important;
+    background-color: var(--bg) !important;
+    background-image: var(--bwos-ui-bg-image, none) !important;
+  }
+
+  html[data-ui-customized='1'] .bwos-atmosphere {
+    background: var(--bwos-ui-bg-image, var(--bg)) !important;
+  }
+
+  html[data-ui-customized='1'][data-ui-watermark='0'] .bwos-atmosphere img {
+    display: none !important;
+  }
+
+  /* Headings (exclude immune studio panels, print sheets, dark welcome hero banners, and studio paper previews) */
+  html[data-ui-customized='1'] :where(h1, h2, h3, h4, .font-display):not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *):not(.bw-welcome-hero *):not(.bwos-gloss-black *):not(.bw-glossy-black *) {
+    font-family: var(--font-display) !important;
+    color: var(--ink);
+    font-style: var(--bwos-ui-font-style, normal);
+  }
+
+  html[data-ui-customized='1'] h1:not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *):not(.bw-welcome-hero *) {
+    font-size: calc(clamp(1.5rem, 2.2vw, 2.1rem) * var(--bwos-ui-heading-scale, 1));
+  }
+  html[data-ui-customized='1'] h2:not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *):not(.bw-welcome-hero *) {
+    font-size: calc(clamp(1.12rem, 1.5vw, 1.45rem) * var(--bwos-ui-heading-scale, 1));
+  }
+  html[data-ui-customized='1'] h3:not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *):not(.bw-welcome-hero *) {
+    font-size: calc(1.02rem * var(--bwos-ui-heading-scale, 1));
+  }
+
+  html[data-ui-customized='1'][data-ui-uppercase-headings='1'] :where(h1, h2, h3):not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *):not(.bw-welcome-hero *) {
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+  }
+
+  html[data-ui-customized='1'] :where(.font-mono, code, pre):not(.bwos-customise-studio-panel *) {
+    font-family: var(--font-mono) !important;
+  }
+
+  /* Header */
+  html[data-ui-customized='1'] .bwos-top {
+    background: var(--bwos-ui-header-bg, var(--card)) !important;
+    border-bottom-color: var(--line) !important;
+    color: var(--ink) !important;
+  }
+
+  /* True Card Surfaces (radius + shadow + background) */
+  html[data-ui-customized='1'] :where(.card, .bwos-card, .bw-card, .bw-page-header-card, .bwos-tint-card, .bwos-tint-panel, .panel, .web-card, .bwos-stat, .bwos-workflow-bar, .bwos-menu, .modal):not(.bwos-customise-studio-panel):not(.bwos-customise-studio-panel *):not(.studio-paper):not(.print-sheet) {
+    background-color: var(--card) !important;
+    border-color: var(--line) !important;
+    border-radius: var(--radius) !important;
+    box-shadow: var(--bwos-ui-card-shadow, var(--surface-raised)) !important;
+  }
+
+  /* White Tailwind card/surface backgrounds inside .bwos-main */
+  html[data-ui-customized='1'] .bwos-main :where(.bg-white, .bg-white\/95, .bg-white\/92, .bg-white\/90, .bg-white\/88, .bg-white\/86, .bg-white\/80):not(.bwos-customise-studio-panel):not(.bwos-customise-studio-panel *):not(.studio-paper):not(.studio-paper *):not(.print-sheet):not(.print-sheet *) {
+    background-color: var(--card) !important;
+    border-color: var(--line) !important;
+  }
+
+  /* Dark-mode remapping for light-tinted badges, icon boxes & Mobile Ops Sheet */
+  html[data-ui-customized='1'][data-theme='dark'] .bwos-main :where(.bg-\[\#faf7ef\], .bg-\[\#f7f7f9\], .bg-\[\#f4f7fa\], .bg-\[\#f8f9fb\], .bg-\[\#f5f6f8\]):not(.bwos-customise-studio-panel):not(.bwos-customise-studio-panel *):not(.studio-paper *) {
+    background-color: var(--soft) !important;
+    border-color: var(--line) !important;
+  }
+  html[data-ui-customized='1'][data-theme='dark'] .bwos-ops-sheet {
+    background-color: var(--card) !important;
+    color: var(--ink) !important;
+    border-color: var(--line) !important;
+  }
+  html[data-ui-customized='1'][data-theme='dark'] .bwos-ops-sheet :where(.bg-white, .bg-soft\/80, .bg-soft\/75) {
+    background-color: var(--soft) !important;
+    border-color: var(--line) !important;
+    color: var(--ink) !important;
+  }
+  html[data-ui-customized='1'][data-theme='dark'] .bwos-ops-sheet :where(.text-\[\#070E1A\], .text-\[\#121212\], .text-ink) {
+    color: var(--ink) !important;
+  }
+  html[data-ui-customized='1'][data-theme='dark'] .bwos-ops-sheet :where(.text-\[\#475569\], .text-muted) {
+    color: var(--muted) !important;
+  }
+
+  /* Text ink override inside workspace */
+  html[data-ui-customized='1'] .bwos-main :where(.text-\[\#070E1A\], .text-\[\#0a0b0e\], .text-\[\#121212\], .text-ink):not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *):not(.bw-welcome-hero *) {
+    color: var(--ink) !important;
+  }
+  html[data-ui-customized='1'] .bwos-main :where(.text-\[\#4b5262\], .text-\[\#5b616e\], .text-\[\#5b6778\], .text-\[\#475569\], .text-\[\#64748b\], .text-muted):not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *):not(.bw-welcome-hero *) {
+    color: var(--muted) !important;
+  }
+
+  /* Dark Executive Feature Cards & Midnight Navy Welcome Hero (always crisp white/sky ink) */
+  html[data-ui-customized='1'] .bwos-gloss-black,
+  html[data-ui-customized='1'] .bw-glossy-black {
+    background: var(--bwos-ui-gloss-bg, #070e1a) !important;
+    border-color: color-mix(in srgb, var(--bwos-ui-accent, #d7b158) 45%, transparent) !important;
+    border-radius: var(--radius) !important;
+  }
+  html[data-ui-customized='1'] .bwos-gloss-black :where(h1, h2, h3, h4, .text-white),
+  html[data-ui-customized='1'] .bw-glossy-black :where(h1, h2, h3, h4, .text-white),
+  html[data-ui-customized='1'] .bw-welcome-hero :where(h1, h2, h3, h4, .text-white) {
+    color: #ffffff !important;
+  }
+  html[data-ui-customized='1'] .bw-welcome-hero .bw-welcome-kpi .font-display {
+    color: #ecd9a2 !important;
+  }
+  html[data-ui-customized='1'] .bwos-gloss-black :where(.text-white\/75, .text-white\/70),
+  html[data-ui-customized='1'] .bw-glossy-black :where(.text-white\/75, .text-white\/70) {
+    color: rgba(255, 255, 255, 0.78) !important;
+  }
+
+  /* Inputs, Selects, Tables */
+  html[data-ui-customized='1'] :where(input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']), select:not([class*='tone-']), textarea):not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *) {
+    background-color: var(--card) !important;
+    color: var(--ink) !important;
+    border-color: var(--line) !important;
+  }
+  html[data-ui-customized='1'] table:not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *) th {
+    color: var(--muted) !important;
+    border-color: var(--line) !important;
+  }
+  html[data-ui-customized='1'] table:not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *) td {
+    color: var(--body) !important;
+    border-color: var(--line) !important;
+  }
+
+  /* Primary Buttons (clean flat fill) */
+  html[data-ui-customized='1'] :where(.btn:not(.outline):not(.ghost):not(.red):not(.emerald):not(.grey), .bwos-btn:not(.bwos-btn-outline):not(.bwos-btn-ghost), .bwos-create):not(.bwos-customise-studio-panel *) {
+    background: var(--bwos-ui-btn-bg, #070e1a) !important;
+    color: var(--bwos-ui-btn-text, #ffffff) !important;
+    border-color: var(--bwos-ui-btn-bg, #070e1a) !important;
+  }
+  html[data-ui-customized='1'] :where(.btn.outline, .bwos-btn-outline):not(.bwos-customise-studio-panel *) {
+    background: var(--card) !important;
+    color: var(--ink) !important;
+    border-color: var(--line) !important;
+  }
+
+  /* Density Presets (preserve bottom dock & mobile safe-area clearance) */
+  html[data-ui-customized='1'][data-ui-density='compact'] .bwos-main {
+    padding-top: 12px !important;
+    padding-inline: clamp(12px, 1.4vw, 20px) !important;
+    padding-bottom: calc(104px + var(--bwos-sb, env(safe-area-inset-bottom, 0px))) !important;
+  }
+  html[data-ui-customized='1'][data-ui-density='compact'] .card:not(.bwos-customise-studio-panel),
+  html[data-ui-customized='1'][data-ui-density='compact'] .bwos-card:not(.bwos-customise-studio-panel) {
+    padding: 12px 14px !important;
+  }
+  html[data-ui-customized='1'][data-ui-density='spacious'] .bwos-main {
+    padding-top: 24px !important;
+    padding-inline: clamp(18px, 2.6vw, 36px) !important;
+    padding-bottom: calc(116px + var(--bwos-sb, env(safe-area-inset-bottom, 0px))) !important;
+  }
+  html[data-ui-customized='1'][data-ui-density='spacious'] .card:not(.bwos-customise-studio-panel),
+  html[data-ui-customized='1'][data-ui-density='spacious'] .bwos-card:not(.bwos-customise-studio-panel) {
+    padding: 20px 22px !important;
+  }
+}
+
+/* Immune Customise UI Studio Panel — ALWAYS clean, legible recovery controls in any theme */
+.bwos-customise-studio-panel {
+  font-family: 'Switzer', system-ui, -apple-system, sans-serif !important;
+  font-size: 13.5px !important;
+  font-style: normal !important;
+  font-weight: 400 !important;
+  letter-spacing: -0.006em !important;
+  background-color: #ffffff !important;
+  color: #111824 !important;
+  border-color: #e4e1d8 !important;
+}
+.bwos-customise-studio-panel input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+.bwos-customise-studio-panel select {
+  background-color: #ffffff !important;
+  color: #111824 !important;
+  border-color: #d4d1c9 !important;
+}
+
+/* ---------------- 2. HIGHLIGHT FEATURE SYSTEM ---------------- */
+.bwos-ui-highlighted {
+  position: relative;
+  border-color: var(--bwos-ui-highlight, #0e6954) !important;
+  box-shadow: 0 0 0 1px var(--bwos-ui-highlight, #0e6954) !important;
+}
+html[data-ui-highlight='vivid'] .bwos-ui-highlighted:not(.bwos-gloss-black) {
+  background-color: var(--bwos-ui-highlight-bg, #f7f3eb) !important;
+  box-shadow: 0 0 0 2px var(--bwos-ui-highlight, #0e6954) !important;
+}
+html[data-ui-highlight='off'] .bwos-ui-highlighted {
+  box-shadow: none !important;
+}
+html[data-ui-customized='1'][data-ui-focus-glow='1'] .bwos-main a:hover,
+html[data-ui-customized='1'][data-ui-focus-glow='1'] .card:hover,
+html[data-ui-customized='1'][data-ui-focus-glow='1'] .bwos-card:hover {
+  border-color: color-mix(in srgb, var(--bwos-ui-highlight, #0e6954) 65%, transparent);
+}
+
+/* ---------------- 3. DOCKABLE PINNED QUICK-LAUNCH BAR ---------------- */
+.bwos-pin-dock {
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bwos-ui-header-bg, var(--card));
+  border-color: var(--line, #e4e1d8);
+  color: var(--ink, #111824);
+}
+.bwos-pin-dock--top {
+  width: 100%;
+  padding: 6px clamp(14px, 1.8vw, 24px);
+  border-bottom: 1px solid var(--line, #e4e1d8);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bwos-pin-dock--bottom {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  max-width: min(calc(100vw - 320px), 680px);
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong, #d4d1c9);
+  border-radius: 12px;
+  box-shadow: var(--surface-floating);
+  overflow-x: auto;
+  scrollbar-width: none;
+  z-index: 62;
+}
+@media (max-width: 767.98px) {
+  .bwos-pin-dock--bottom {
+    left: 10px;
+    right: 10px;
+    bottom: calc(74px + var(--bwos-sb, env(safe-area-inset-bottom, 0px)));
+    max-width: calc(100vw - 20px);
+  }
+}
+
+@media (min-width: 960px) {
+  .bwos-pin-dock--left,
+  .bwos-pin-dock--right {
+    position: fixed;
+    top: 70px;
+    flex-direction: column;
+    align-items: stretch;
+    max-height: calc(100vh - 156px);
+    width: 176px;
+    overflow-y: auto;
+    padding: 8px;
+    border: 1px solid var(--line, #e4e1d8);
+    border-radius: 10px;
+    box-shadow: var(--surface-raised);
+    z-index: 45;
+  }
+  .bwos-pin-dock--left {
+    left: 10px;
+  }
+  .bwos-pin-dock--right {
+    right: 10px;
+  }
+  html[data-ui-dock='left'] .bwos-body {
+    padding-left: 194px;
+  }
+  html[data-ui-dock='right'] .bwos-body {
+    padding-right: 194px;
+  }
+}
+
+@media (max-width: 959px) {
+  .bwos-pin-dock--left,
+  .bwos-pin-dock--right {
+    width: 100%;
+    padding: 6px 14px;
+    border-bottom: 1px solid var(--line, #e4e1d8);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+.bwos-pin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--line, #e4e1d8);
+  background: var(--card, #ffffff);
+  color: var(--ink, #111824);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: grab;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.bwos-pin-pill:hover {
+  background: var(--hover, #eeece6);
+  border-color: var(--bwos-ui-highlight, #0e6954);
+}
+.bwos-pin-pill.is-dragging {
+  opacity: 0.5;
+  cursor: grabbing;
+}
+
+/* ---------------- 4. DRAGGABLE FLOATING QUICK-PAD ---------------- */
+.bwos-floating-pad {
+  position: fixed;
+  z-index: 75;
+}
+.bwos-floating-pad-handle {
+  touch-action: none;
+  user-select: none;
+}
+
+/* ---------------- 5. PRINT IMMUNITY GUARD ---------------- */
+@media print {
+  .bwos-pin-dock,
+  .bwos-floating-pad,
+  .bwos-customise-drawer {
+    display: none !important;
+  }
+}

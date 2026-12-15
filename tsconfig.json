@@ -1,23 +1,32 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["dom", "dom.iterable", "esnext"],
-    "allowJs": false,
-    "skipLibCheck": true,
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
     "strict": true,
-    "noEmit": true,
+    "noUnusedLocals": false,
+    "skipLibCheck": true,
     "esModuleInterop": true,
-    "module": "esnext",
-    "moduleResolution": "bundler",
     "resolveJsonModule": true,
+    "allowImportingTsExtensions": false,
     "isolatedModules": true,
-    "jsx": "preserve",
-    "incremental": true,
-    "plugins": [{ "name": "next" }],
-    "paths": {
-      "@/*": ["./src/*"]
-    }
+    "noEmit": true,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": { "@shared/*": ["src/shared/*"], "@/*": ["src/web/*"] }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", ".superpowers", "mobile", "inside-android", ".amplify", ".amplify-hosting", "out", "dist"]
+  "include": ["src", "tests", "vite.config.ts"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    ".superpowers",
+    "mobile",
+    "mobile-native",
+    "mobile-inside",
+    "inside-android",
+    "tests/*.test.ts",
+    "tests/setup.ts"
+  ]
 }
