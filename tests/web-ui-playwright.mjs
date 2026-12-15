@@ -313,6 +313,40 @@ try {
     assertNoForbiddenText(txt, w.path)
   }
 
+  // 10c. Wave 4 Executive, HR, RBAC, Meetings, Partners, Website Studio, 9-Tab CRM & Demo Scenarios
+  const wave4Checks = [
+    { path: '/owner-suite', expectText: 'Day-by-Day Executive Operations Matrix' },
+    { path: '/team', expectText: '360° Staff HR Dossiers' },
+    { path: '/admin/roles', expectText: '40 Granular Permissions' },
+    { path: '/meetings', expectText: 'WebRTC Video Room' },
+    { path: '/partner-agents', expectText: 'Partner Real Estate Agencies' },
+    { path: '/website-studio', expectText: '6-Tab Website CMS Studio' },
+    { path: '/crm', expectText: 'CRM Hub & Permanent BW-REF Ledger' },
+    { path: '/demo-scenarios', expectText: '16 UAE Mortgage Demo Scenarios' },
+  ]
+  for (const w4 of wave4Checks) {
+    await page.goto(`${baseUrl}${w4.path}`, { waitUntil: 'networkidle' })
+    const txt = await page.locator('body').innerText()
+    assert.ok(txt.includes(w4.expectText), `${w4.path} must include "${w4.expectText}"`)
+    assertNoForbiddenText(txt, w4.path)
+  }
+
+  // Verify /meetings instant room creation API returns 201
+  await page.goto(`${baseUrl}/meetings`, { waitUntil: 'networkidle' })
+  const [mtgRes] = await Promise.all([
+    page.waitForResponse(r => r.url().includes('/api/v1/meetings') && r.request().method() === 'POST'),
+    page.click('button:has-text("Start Instant Meeting Room")'),
+  ])
+  assert.equal(mtgRes.status(), 201, 'Instant Meeting Room POST must return HTTP 201')
+  await page.waitForFunction(() => document.body.innerText.includes('BW-MTG-'), { timeout: 6000 })
+
+  // Verify /demo-scenarios launches /mortgage-desk with query params prefilled
+  await page.goto(`${baseUrl}/demo-scenarios`, { waitUntil: 'networkidle' })
+  await page.click('a:has-text("Launch Desk") >> nth=0')
+  await page.waitForURL(url => url.pathname === '/mortgage-desk' && url.searchParams.has('propertyValue'), { timeout: 8000 })
+  await page.waitForLoadState('networkidle')
+  assertNoForbiddenText(await page.locator('body').innerText(), '/mortgage-desk?scenario=...')
+
   // 11. /inside (standalone app outside OS shell + Vault & Chat tabs)
   await page.goto(`${baseUrl}/inside`, { waitUntil: 'networkidle' })
   const insideText = await page.locator('body').innerText()
@@ -348,6 +382,14 @@ try {
     '/invoice-designer',
     '/expenses',
     '/reception-qr/poster',
+    '/owner-suite',
+    '/team',
+    '/admin/roles',
+    '/meetings',
+    '/partner-agents',
+    '/website-studio',
+    '/crm',
+    '/demo-scenarios',
     '/inside',
     '/get-app',
   ]) {

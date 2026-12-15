@@ -235,6 +235,39 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
     }
   })
 
+  app.get('/api/v1/partners/payouts', async req => {
+    if (!canManagePartners(req.user!)) {
+      throw forbidden('Only Team Managers, Operations, Office Admin, or Owners can view partner payouts')
+    }
+    const rows = q.all<Record<string, any>>(
+      `SELECT p.*, a.company_name AS partner_company_name, a.partner_code
+       FROM partner_payouts p
+       LEFT JOIN partner_agencies a ON a.id = p.partner_agency_id
+       WHERE p.deleted_at IS NULL
+       ORDER BY p.id DESC LIMIT 200`,
+    )
+    return {
+      ok: true,
+      payouts: rows.map(r => ({
+        id: r.id,
+        payoutNo: r.payout_no,
+        partnerAgencyId: r.partner_agency_id,
+        partnerCode: r.partner_code || '',
+        partnerCompanyName: r.partner_company_name || `Partner #${r.partner_agency_id}`,
+        payeeAccountType: r.payee_account_type || 'CORPORATE',
+        destinationIban: r.destination_iban || '',
+        amountAed: fromCents(Number(r.amount_aed || 0)),
+        vatAmountAed: fromCents(Number(r.vat_amount_aed || 0)),
+        totalAed: fromCents(Number(r.total_aed || 0)),
+        status: r.status || 'Pending Dual-Owner Approval',
+        payoutDate: r.payout_date || null,
+        bankRef: r.bank_ref || '',
+        notes: r.notes || '',
+        createdAt: r.created_at,
+      })),
+    }
+  })
+
   const handlePartnerDecision = async (req: any) => {
     const partnerId = idOf(req.params.id)
     const parsed = partnerDecisionSchema.parse(req.body ?? {})

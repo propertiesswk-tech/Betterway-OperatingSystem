@@ -5,6 +5,7 @@ import { fmtDateTime } from '../lib/format';
 import { useToast } from '../lib/toast';
 import { ActionButton, PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../ui/kit';
 import { NoticePanel } from '../components/NoticePanel';
+import { RbacMatrixPanel } from '../components/admin/RbacMatrixPanel';
 
 export function AdminUsersPage() {
   const toast = useToast();
@@ -176,8 +177,13 @@ export function AdminRolesPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Access Control" title="Roles & Permission Matrix" subtitle="Owner-governed RBAC tiers and module capabilities." />
-      <SectionCard title={`System Roles (${roles.length})`}>
+      <PageHeader
+        eyebrow="Access Control & Governance"
+        title="7 Betterway Roles × 40 Granular Permissions RBAC Checklist"
+        subtitle="Interactive corporate governance permission matrix across 7 modules, owner-editable overrides & 1-click printable audit matrix."
+      />
+      <RbacMatrixPanel />
+      <SectionCard title={`System Role Descriptions (${roles.length})`}>
         <div className="space-y-3 text-xs">
           {roles.map((r) => (
             <div key={r.id} className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">

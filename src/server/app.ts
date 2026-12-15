@@ -62,6 +62,7 @@ import { websiteRoutes } from './routes/website'
 import { mobileV1Routes } from './routes/mobile-v1'
 import { coldCallingRoutes } from './routes/cold-calling'
 import { permanentRefRoutes } from './routes/permanent-ref'
+import { meetingsRoutes } from './routes/meetings'
 
 export const COOKIE = 'bw_sid'
 export const DEMO_PREFIX = 'demo.'
@@ -382,7 +383,7 @@ export async function buildApp(
   })
 
   await app.register(rateLimit, {
-    max: 300,
+    max: isProdEnv() ? 300 : Number(process.env.BW_DEV_RATE_LIMIT_MAX || 2000),
     timeWindow: '1 minute',
     keyGenerator: rateLimitClientKey,
     allowList: (req) => !req.url.startsWith('/api/') || req.url === '/api/health',
@@ -663,6 +664,7 @@ export async function buildApp(
   await app.register(mobileV1Routes)
   await app.register(coldCallingRoutes)
   await app.register(permanentRefRoutes)
+  await app.register(meetingsRoutes)
 
   for (const plugin of extraRoutes) {
     await app.register(plugin)

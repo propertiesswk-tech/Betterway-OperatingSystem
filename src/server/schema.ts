@@ -1188,6 +1188,59 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
     );
     `,
   },
+  {
+    id: '008_wave4_meetings_and_routing',
+    sql: `
+    CREATE TABLE IF NOT EXISTS team_meetings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_code TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'scheduled',
+      scheduled_at TEXT,
+      permanent_ref TEXT,
+      participants_json TEXT NOT NULL DEFAULT '[]',
+      external_provider TEXT,
+      external_url TEXT,
+      notes TEXT,
+      created_by INTEGER NOT NULL,
+      created_by_name TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_team_meetings_code ON team_meetings(room_code);
+    CREATE INDEX IF NOT EXISTS ix_team_meetings_ref ON team_meetings(permanent_ref);
+
+    CREATE TABLE IF NOT EXISTS meeting_signals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_code TEXT NOT NULL,
+      sender_id INTEGER NOT NULL,
+      sender_name TEXT,
+      signal_type TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_meeting_signals_room ON meeting_signals(room_code, id);
+
+    CREATE TABLE IF NOT EXISTS lead_routing_rules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      strategy TEXT NOT NULL DEFAULT 'round_robin',
+      area_filter TEXT,
+      min_loan_aed INTEGER NOT NULL DEFAULT 0,
+      max_loan_aed INTEGER NOT NULL DEFAULT 0,
+      assigned_user_id INTEGER,
+      assigned_user_name TEXT,
+      priority INTEGER NOT NULL DEFAULT 10,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_by INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_lead_routing_active ON lead_routing_rules(active, priority);
+    `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */

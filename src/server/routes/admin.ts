@@ -3,11 +3,12 @@ import { q } from '../db'
 import { hashPassword, validatePasswordStrength } from '../auth'
 import { audit } from '../engine'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
+import { mergeRbacOverrides, RBAC_MODULES, RBAC_PERMISSIONS, RBAC_ROLES } from '../../shared/rbac-matrix'
 import { CONNECTOR_SECTIONS } from '../integrations/connectors'
 import { safeFetch } from '../lib/net-guard'
 import { buildMasterBackupWorkbook } from '../domain/master-workbook'
 import { MASK } from '../engine'
-import { loadSettings, publicSettings, SECRET_SETTINGS, SETTING_DEFAULTS, setSettings } from '../settings'
+import { getSetting, loadSettings, publicSettings, SECRET_SETTINGS, SETTING_DEFAULTS, setSettings } from '../settings'
 import { bad, conflict, forbidden, nowIso } from '../util'
 import { extractProxyClientIp } from '../app'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
@@ -40,7 +41,7 @@ export const adminRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/admin/roles', async req => {
     need(req, 'admin', 'view')
-    const rows = q.all(`SELECT id, name, description, permissions_json, active FROM roles WHERE deleted_at IS NULL ORDER BY id ASC`)
+    const rows = q.all(`SELECT id, name, description, permissions AS permissions_json, is_system FROM roles WHERE deleted_at IS NULL ORDER BY id ASC`)
     return { ok: true, roles: rows }
   })
 
@@ -54,7 +55,7 @@ export const adminRoutes: FastifyPluginAsync = async app => {
       throw forbidden('Owner role retains full control and cannot be downgraded')
     }
     q.run(
-      `UPDATE roles SET permissions_json = COALESCE(?, permissions_json), description = COALESCE(?, description), updated_at = ? WHERE id = ?`,
+      `UPDATE roles SET permissions = COALESCE(?, permissions), description = COALESCE(?, description), updated_at = ? WHERE id = ?`,
       b.permissions ? JSON.stringify(b.permissions) : null,
       b.description ?? null,
       nowIso(),
@@ -62,6 +63,39 @@ export const adminRoutes: FastifyPluginAsync = async app => {
     )
     logAudit(reqCtx(req), 'roles', id, 'update', {}, role.name)
     return { ok: true }
+  })
+
+  app.get('/api/admin/rbac-matrix', async req => {
+    need(req, 'admin', 'view')
+    const overrides = (getSetting('rbac_matrix_overrides') as Record<string, Record<string, boolean>> | null) || {}
+    const matrix = mergeRbacOverrides(overrides)
+    return {
+      ok: true,
+      roles: RBAC_ROLES,
+      modules: RBAC_MODULES,
+      permissions: RBAC_PERMISSIONS,
+      matrix,
+      overrides,
+      canEdit: isOwnerBwUser(req.user),
+      updatedAt: nowIso(),
+    }
+  })
+
+  app.put('/api/admin/rbac-matrix', async req => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may edit the 40-permission RBAC Governance Matrix')
+    const b = body<{ overrides?: Record<string, Record<string, boolean>>; reset?: boolean }>(req)
+    const nextOverrides = b.reset ? {} : (b.overrides && typeof b.overrides === 'object' ? b.overrides : {})
+    setSettings({ rbac_matrix_overrides: nextOverrides })
+    const matrix = mergeRbacOverrides(nextOverrides)
+    logAudit(reqCtx(req), 'roles', 0, b.reset ? 'rbac_reset' : 'rbac_matrix_update', {
+      overriddenRoles: Object.keys(nextOverrides),
+    })
+    return {
+      ok: true,
+      matrix,
+      overrides: nextOverrides,
+      updatedAt: nowIso(),
+    }
   })
 
   app.get('/api/admin/audit', async req => {

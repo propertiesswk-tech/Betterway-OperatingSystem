@@ -206,4 +206,82 @@ export const crmVaultRoutes: FastifyPluginAsync = async app => {
     reply.code(201)
     return { ok: true, id: rid, token: crypto.randomUUID() }
   })
+
+  // ---------------- CRM Lead Routing Rules CRUD ----------------
+  app.get('/api/crm/routing-rules', async req => {
+    if (req.user?.party_id) throw forbidden('Staff only')
+    const rules = q.all<Record<string, any>>(
+      `SELECT * FROM lead_routing_rules WHERE deleted_at IS NULL ORDER BY priority ASC, id DESC LIMIT 100`,
+    )
+    return { ok: true, rules }
+  })
+
+  app.post('/api/crm/routing-rules', async (req, reply) => {
+    if (req.user?.party_id) throw forbidden('Staff only')
+    const b = body<{
+      name?: string
+      strategy?: string
+      area_filter?: string
+      min_loan_aed?: number
+      max_loan_aed?: number
+      assigned_user_id?: number
+      assigned_user_name?: string
+      priority?: number
+      active?: boolean
+    }>(req)
+    const name = String(b.name ?? '').trim()
+    if (!name) throw bad('Routing rule name is required')
+    const now = nowIso()
+    const id = q.insert(
+      `INSERT INTO lead_routing_rules(
+         name, strategy, area_filter, min_loan_aed, max_loan_aed,
+         assigned_user_id, assigned_user_name, priority, active, created_by, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      name.slice(0, 140),
+      String(b.strategy || 'round_robin').slice(0, 40),
+      String(b.area_filter ?? '').slice(0, 140),
+      Math.max(0, Number(b.min_loan_aed || 0)),
+      Math.max(0, Number(b.max_loan_aed || 0)),
+      b.assigned_user_id ? Number(b.assigned_user_id) : null,
+      String(b.assigned_user_name ?? '').slice(0, 120),
+      Number(b.priority ?? 10),
+      b.active === false ? 0 : 1,
+      req.user!.id,
+      now,
+      now,
+    )
+    reply.code(201)
+    return { ok: true, rule: q.get(`SELECT * FROM lead_routing_rules WHERE id = ?`, id) }
+  })
+
+  app.patch('/api/crm/routing-rules/:id', async req => {
+    if (req.user?.party_id) throw forbidden('Staff only')
+    const id = idOf((req.params as { id: string }).id)
+    const b = body<{ active?: boolean; priority?: number; name?: string; area_filter?: string; assigned_user_name?: string }>(req)
+    q.run(
+      `UPDATE lead_routing_rules
+       SET active = COALESCE(?, active),
+           priority = COALESCE(?, priority),
+           name = COALESCE(?, name),
+           area_filter = COALESCE(?, area_filter),
+           assigned_user_name = COALESCE(?, assigned_user_name),
+           updated_at = ?
+       WHERE id = ? AND deleted_at IS NULL`,
+      b.active === undefined ? null : b.active ? 1 : 0,
+      b.priority !== undefined ? Number(b.priority) : null,
+      b.name ?? null,
+      b.area_filter ?? null,
+      b.assigned_user_name ?? null,
+      nowIso(),
+      id,
+    )
+    return { ok: true, rule: q.get(`SELECT * FROM lead_routing_rules WHERE id = ?`, id) }
+  })
+
+  app.delete('/api/crm/routing-rules/:id', async req => {
+    if (req.user?.party_id) throw forbidden('Staff only')
+    const id = idOf((req.params as { id: string }).id)
+    q.run(`UPDATE lead_routing_rules SET deleted_at = ?, updated_at = ? WHERE id = ?`, nowIso(), nowIso(), id)
+    return { ok: true }
+  })
 }

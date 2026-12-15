@@ -280,6 +280,32 @@ export function MortgageDeskPage() {
       .catch(() => {});
   }, [searchParams]);
 
+  // Load demo scenario prefill from ?scenario=...&propertyValue=...&salary=...&residency=...&employment=...
+  useEffect(() => {
+    const scenarioCode = (searchParams.get('scenario') || '').trim();
+    const pv = searchParams.get('propertyValue');
+    const sal = searchParams.get('salary');
+    const resParam = searchParams.get('residency');
+    const empParam = searchParams.get('employment');
+    const cName = searchParams.get('clientName');
+    const tenParam = searchParams.get('tenure');
+    if (!scenarioCode && !pv && !sal && !resParam && !empParam) return;
+    if (scenarioCode && !searchParams.get('ref')) setPermanentRef(scenarioCode.toUpperCase());
+    if (cName) setClientName(cName);
+    if (pv && Number(pv) > 0) setPropertyValue(String(Math.round(Number(pv))));
+    if (sal && Number(sal) > 0) setMonthlyIncome(String(Math.round(Number(sal))));
+    if (tenParam && Number(tenParam) > 0) setTenureYears(String(Math.min(25, Math.max(5, Math.round(Number(tenParam))))));
+    if (resParam === 'uae_national' || resParam === 'expat_resident' || resParam === 'non_resident') {
+      setResidency(resParam);
+      if (resParam === 'non_resident') setLoanProfile('NR');
+    }
+    if (empParam === 'salaried' || empParam === 'self_employed') {
+      setEmployment(empParam);
+      if (empParam === 'self_employed' && resParam !== 'non_resident') setLoanProfile('SE_FULL');
+      else if (empParam === 'salaried' && resParam !== 'non_resident') setLoanProfile('STL');
+    }
+  }, [searchParams]);
+
   useEffect(() => {
     Promise.all([
       apiGet<LiveRatesApiPayload>('/api/v1/rates/live').catch(() => null),

@@ -13,7 +13,7 @@ import {
 } from '../engine'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
 import { getSetting, setSettings } from '../settings'
-import { bad, forbidden, notFound, nowIso, todayStr } from '../util'
+import { bad, forbidden, fromCents, notFound, nowIso, r2, todayStr, toCents } from '../util'
 import { listPendingOwnerDecisions } from './owner-home'
 import { body, idOf, logAudit, reqCtx } from './helpers'
 
@@ -505,5 +505,169 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
     )
     reply.code(201)
     return { ok: true, id }
+  })
+
+  app.get('/api/owner-suite/day-matrix', async req => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Executive Day Matrix is restricted to Betterway Co-Owners')
+    const days: Array<{
+      date: string
+      coldCalls: number
+      newLeads: number
+      caseLogins: number
+      preApprovals: number
+      fols: number
+      disbursals: number
+      revenueAed: number
+    }> = []
+
+    const today = new Date()
+    for (let offset = 6; offset >= 0; offset--) {
+      const d = new Date(today.getTime() - offset * 86_400_000)
+      const ds = d.toISOString().slice(0, 10)
+      const likePrefix = `${ds}%`
+      const coldCalls = q.val<number>(`SELECT COUNT(*) FROM cold_calls WHERE deleted_at IS NULL AND created_at LIKE ?`, likePrefix) ?? 0
+      const newLeads = q.val<number>(`SELECT COUNT(*) FROM leads WHERE deleted_at IS NULL AND created_at LIKE ?`, likePrefix) ?? 0
+      const caseLogins = q.val<number>(`SELECT COUNT(*) FROM case_logins WHERE deleted_at IS NULL AND (created_date_dubai = ? OR created_at LIKE ?)`, ds, likePrefix) ?? 0
+      const preApprovals = q.val<number>(`SELECT COUNT(*) FROM mortgage_cases WHERE deleted_at IS NULL AND stage = '06_PRE_APPROVAL' AND updated_at LIKE ?`, likePrefix) ?? 0
+      const fols = q.val<number>(`SELECT COUNT(*) FROM fol_records WHERE deleted_at IS NULL AND created_at LIKE ?`, likePrefix) ?? 0
+      const disbursals = q.val<number>(`SELECT COUNT(*) FROM mortgage_cases WHERE deleted_at IS NULL AND stage IN ('10_DISBURSAL','11_COMMISSION','12_CLIENT_CARE') AND updated_at LIKE ?`, likePrefix) ?? 0
+      const invSub = q.val<number>(`SELECT COALESCE(SUM(total),0) FROM invoices WHERE deleted_at IS NULL AND COALESCE(status,'') <> 'Void' AND invoice_date = ?`, ds) ?? 0
+      days.push({
+        date: ds,
+        coldCalls,
+        newLeads,
+        caseLogins,
+        preApprovals,
+        fols,
+        disbursals,
+        revenueAed: fromCents(invSub),
+      })
+    }
+
+    const nextDayPlan = getSetting('owner_next_day_plan') || {
+      date: todayStr(),
+      priorities: [
+        'Sign off pending 2-of-2 Quorum approvals & bank DSA tax invoices',
+        'Review active FOL & DLD trustee transfer dates with Operations desk',
+        'Audit high-value Dubai Hills & Palm Jumeirah pre-approval packs',
+      ],
+      blockers: [],
+      executiveNote: 'Zero client broker fee discipline enforced across all 24 UAE panel banks.',
+      updatedAt: nowIso(),
+    }
+
+    const invoiceableCases = q.all<Record<string, any>>(
+      `SELECT mc.id, mc.case_no, mc.permanent_ref, mc.client_name, b.name AS bank_name, mc.loan_amount_aed, mc.stage, mc.updated_at
+       FROM mortgage_cases mc
+       LEFT JOIN banks b ON b.id = mc.bank_id
+       WHERE mc.deleted_at IS NULL ORDER BY mc.id DESC LIMIT 40`,
+    )
+
+    const activeTracks = q.all<Record<string, any>>(
+      `SELECT mc.id, mc.case_no, mc.permanent_ref, mc.client_name, cm.name AS community, b.name AS bank_name, mc.loan_amount_aed, mc.stage, mc.updated_at
+       FROM mortgage_cases mc
+       LEFT JOIN banks b ON b.id = mc.bank_id
+       LEFT JOIN communities cm ON cm.id = mc.community_id
+       WHERE mc.deleted_at IS NULL ORDER BY mc.id DESC LIMIT 60`,
+    )
+
+    return {
+      ok: true,
+      today: todayStr(),
+      days,
+      nextDayPlan,
+      invoiceableCases: invoiceableCases.map(c => ({
+        ...c,
+        loanAmountAed: fromCents(Number(c.loan_amount_aed || 0)),
+      })),
+      activeTracks: activeTracks.map(c => ({
+        ...c,
+        loanAmountAed: fromCents(Number(c.loan_amount_aed || 0)),
+      })),
+    }
+  })
+
+  app.put('/api/owner-suite/next-day-plan', async req => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may update the Next-Day Executive Plan')
+    const b = body<{ date?: string; priorities?: string[]; blockers?: string[]; executiveNote?: string }>(req)
+    const plan = {
+      date: String(b.date || todayStr()),
+      priorities: Array.isArray(b.priorities) ? b.priorities.map(s => String(s).trim()).filter(Boolean).slice(0, 20) : [],
+      blockers: Array.isArray(b.blockers) ? b.blockers.map(s => String(s).trim()).filter(Boolean).slice(0, 20) : [],
+      executiveNote: String(b.executiveNote ?? '').slice(0, 2000),
+      updatedBy: req.user!.name,
+      updatedAt: nowIso(),
+    }
+    setSettings({ owner_next_day_plan: plan })
+    logAudit(reqCtx(req), 'settings', 0, 'owner_next_day_plan')
+    return { ok: true, nextDayPlan: plan }
+  })
+
+  app.post('/api/owner-suite/fast-track-invoice', async (req, reply) => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may issue fast-track 5% VAT Tax Invoices')
+    const b = body<{
+      permanentRef?: string
+      mortgageCaseId?: number
+      bankName?: string
+      clientName?: string
+      loanAmountAed?: number
+      dsaRatePct?: number
+      feeAed?: number
+      notes?: string
+    }>(req)
+
+    const loanAed = Math.max(0, Number(b.loanAmountAed || 0))
+    const dsaPct = Number(b.dsaRatePct ?? 0.85)
+    const subtotalAed = Number(b.feeAed || 0) > 0 ? r2(Number(b.feeAed)) : r2((loanAed * dsaPct) / 100)
+    if (subtotalAed <= 0) throw bad('Provide either a positive loanAmountAed or feeAed')
+
+    const vatAed = r2(subtotalAed * 0.05)
+    const totalAed = r2(subtotalAed + vatAed)
+    const refStr = String(b.permanentRef || '').trim().toUpperCase() || `BW-DSA-${todayStr().slice(0, 4)}-${String(nextSeq('invoices')).padStart(5, '0')}`
+    const bankLabel = String(b.bankName || 'Partner UAE Lending Bank').trim()
+    const clientLabel = String(b.clientName || 'Disbursed Borrower').trim()
+
+    const invoiceNo = `BWTX-${todayStr().slice(2, 4)}${String(nextSeq('invoices')).padStart(5, '0')}`
+    const today = todayStr()
+    const due = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10)
+    const now = nowIso()
+
+    const id = q.insert(
+      `INSERT INTO invoices(
+         invoice_no, invoice_type, doc_type, invoice_date, due_date, reference, permanent_ref, mortgage_case_id,
+         subtotal, vat_total, total, status, notes, created_by, created_at, updated_at
+       ) VALUES (?, 'BANK_DSA', 'Tax Invoice', ?, ?, ?, ?, ?, ?, ?, ?, 'Issued', ?, ?, ?, ?)`,
+      invoiceNo,
+      today,
+      due,
+      `${bankLabel} · ${clientLabel} (${refStr})`,
+      refStr,
+      b.mortgageCaseId ? Number(b.mortgageCaseId) : null,
+      toCents(subtotalAed),
+      toCents(vatAed),
+      toCents(totalAed),
+      String(b.notes || `Fast-Track 5% UAE VAT Bank DSA Tax Invoice · Loan AED ${loanAed.toLocaleString('en-US')} @ ${dsaPct}%`),
+      req.user!.id,
+      now,
+      now,
+    )
+    logAudit(reqCtx(req), 'invoices', id, 'fast_track_vat_invoice', { invoiceNo, subtotalAed, vatAed, totalAed }, invoiceNo)
+    reply.code(201)
+    return {
+      ok: true,
+      invoice: {
+        id,
+        invoiceNo,
+        invoiceDate: today,
+        dueDate: due,
+        permanentRef: refStr,
+        bankName: bankLabel,
+        clientName: clientLabel,
+        subtotalAed,
+        vatAed,
+        totalAed,
+        status: 'Issued',
+      },
+    }
   })
 }
