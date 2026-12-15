@@ -102,6 +102,12 @@ const server500s = []
 const failedUrls = []
 try {
   await waitForHealth(baseUrl)
+  const healthRes = await fetch(`${baseUrl}/api/health`)
+  const healthJson = await healthRes.json()
+  assert.equal(healthJson?.v1BaseModel?.version, '1.0.0', '/api/health must expose v1BaseModel.version = 1.0.0')
+  assert.equal(healthJson?.v1BaseModel?.tag, 'v1.0.0-base-model', '/api/health must expose v1BaseModel.tag')
+  assert.equal(healthJson?.v1BaseModel?.branch, 'base/v1-locked', '/api/health must expose v1BaseModel.branch')
+  assert.equal(healthJson?.v1BaseModel?.commit, '5d99a44', '/api/health must expose v1BaseModel.commit')
 
   const executablePath = resolveBrowserExecutable()
   browser = await chromium.launch({
@@ -147,6 +153,39 @@ try {
   assert.ok(ownerText.includes('Decisions') || ownerText.includes('all caught up'), '/owner must render Owner Decisions')
   assert.ok(ownerText.includes('Today') || ownerText.includes('Staff'), '/owner must render Today KPIs')
   assertNoForbiddenText(ownerText, '/owner')
+
+  // 2b. Verify exact 6 collapsible sidebar folders exist in locked order and expand/collapse cleanly
+  const folderIds = await page.locator('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id]').evaluateAll(
+    els => els.map(el => el.getAttribute('data-folder-id')),
+  )
+  assert.deepEqual(
+    folderIds,
+    ['pinned', 'crm_leads', 'mortgage_workflow', 'operations_owner', 'accounts_compliance', 'tools_settings'],
+    `Sidebar folders must match locked 6-folder order, got: ${JSON.stringify(folderIds)}`,
+  )
+  const crmFolderBtn = page.locator('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id="crm_leads"]')
+  const initialCrmExpanded = await crmFolderBtn.getAttribute('aria-expanded')
+  assert.equal(initialCrmExpanded, 'false', 'Inactive crm_leads folder must start collapsed by default')
+  await crmFolderBtn.click()
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id="crm_leads"]')
+        ?.getAttribute('aria-expanded') === 'true',
+    { timeout: 5000 },
+  )
+  assert.ok(
+    await page.locator('aside[aria-label="Primary Workspace Sidebar"] a[href="/cold-calling/followups"]').isVisible(),
+    'Expanding crm_leads folder must reveal Follow-Ups subsection link',
+  )
+  await crmFolderBtn.click()
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id="crm_leads"]')
+        ?.getAttribute('aria-expanded') === 'false',
+    { timeout: 5000 },
+  )
 
   // 3. Navigate to /home + verify Dark Mode (#070e1a) & Arabic RTL toggle
   await page.goto(`${baseUrl}/home`, { waitUntil: 'networkidle' })

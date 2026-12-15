@@ -1,5 +1,6 @@
 import React, { Component, Suspense, lazy } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { MotionConfig } from 'motion/react';
 import { canAccessAdminLogic, isOwnerBwUser } from '@shared/bw-staff-access';
 import { BrandSplashScreen } from './components/BrandSplashScreen';
 import { NoticePanel } from './components/NoticePanel';
@@ -200,8 +201,9 @@ function WrappedShellRoute({ children }: { children: React.ReactNode }) {
 
 export function App() {
   return (
-    <AppErrorBoundary>
-      <Suspense fallback={<BrandSplashScreen />}>
+    <MotionConfig reducedMotion="user">
+      <AppErrorBoundary>
+        <Suspense fallback={<BrandSplashScreen />}>
         <Routes>
           {/* Public & Standalone Authentication */}
           <Route path="/login" element={<Login />} />
@@ -259,10 +261,12 @@ export function App() {
           <Route path="/academy" element={<WrappedShellRoute><AcademyPage /></WrappedShellRoute>} />
           <Route path="/ai-training" element={<WrappedShellRoute><AcademyPage /></WrappedShellRoute>} />
           <Route path="/partners" element={<WrappedShellRoute><PartnerAgentsPage /></WrappedShellRoute>} />
+          <Route path="/partner-agents" element={<WrappedShellRoute><PartnerAgentsPage /></WrappedShellRoute>} />
           <Route path="/digital-cards" element={<WrappedShellRoute><DigitalCardsPage /></WrappedShellRoute>} />
           <Route path="/field-duty" element={<WrappedShellRoute><FieldDutyPage /></WrappedShellRoute>} />
           <Route path="/field-live" element={<WrappedShellRoute><FieldLiveMapPage /></WrappedShellRoute>} />
           <Route path="/cold-calling" element={<WrappedShellRoute><ColdCallingPage /></WrappedShellRoute>} />
+          <Route path="/cold-calling/followups" element={<WrappedShellRoute><ColdCallingPage /></WrappedShellRoute>} />
           <Route path="/crm" element={<WrappedShellRoute><CrmHubPage /></WrappedShellRoute>} />
           <Route path="/crm-hub" element={<WrappedShellRoute><CrmHubPage /></WrappedShellRoute>} />
           <Route path="/crm-vault" element={<WrappedShellRoute><CrmVaultPage /></WrappedShellRoute>} />
@@ -283,9 +287,11 @@ export function App() {
           <Route path="/my-work" element={<WrappedShellRoute><MyWorkPage /></WrappedShellRoute>} />
           <Route path="/automations" element={<WrappedShellRoute><AutomationsPage /></WrappedShellRoute>} />
           <Route path="/website" element={<WrappedShellRoute><WebsiteStudioPage /></WrappedShellRoute>} />
+          <Route path="/website-studio" element={<WrappedShellRoute><WebsiteStudioPage /></WrappedShellRoute>} />
           <Route path="/utilities" element={<WrappedShellRoute><UtilitiesHubPage /></WrappedShellRoute>} />
           <Route path="/utilities/word" element={<WrappedShellRoute><WordStudioPage /></WrappedShellRoute>} />
           <Route path="/word" element={<WrappedShellRoute><WordStudioPage /></WrappedShellRoute>} />
+          <Route path="/word-studio" element={<WrappedShellRoute><WordStudioPage /></WrappedShellRoute>} />
           <Route path="/translator" element={<WrappedShellRoute><TranslatorPage /></WrappedShellRoute>} />
           <Route path="/search" element={<WrappedShellRoute><UnifiedSearchPage /></WrappedShellRoute>} />
           <Route path="/customise-ui" element={<WrappedShellRoute><CustomiseUiPage /></WrappedShellRoute>} />
@@ -298,8 +304,10 @@ export function App() {
           <Route path="/studio/:id" element={<WrappedShellRoute><StudioPage /></WrappedShellRoute>} />
           <Route path="/reports" element={<WrappedShellRoute><ReportsPage /></WrappedShellRoute>} />
           <Route path="/calendar" element={<WrappedShellRoute><CalendarPage /></WrappedShellRoute>} />
+          <Route path="/meetings" element={<WrappedShellRoute><CalendarPage /></WrappedShellRoute>} />
           <Route path="/documents" element={<WrappedShellRoute><DocumentsPage /></WrappedShellRoute>} />
           <Route path="/documents-tools" element={<WrappedShellRoute><DocumentToolsPage /></WrappedShellRoute>} />
+          <Route path="/document-tools" element={<WrappedShellRoute><DocumentToolsPage /></WrappedShellRoute>} />
           <Route path="/profile" element={<WrappedShellRoute><ProfilePage /></WrappedShellRoute>} />
           <Route path="/ai" element={<WrappedShellRoute><AiPage /></WrappedShellRoute>} />
           <Route path="/whatsapp" element={<WrappedShellRoute><WhatsAppPage /></WrappedShellRoute>} />
@@ -329,5 +337,6 @@ export function App() {
         </Routes>
       </Suspense>
     </AppErrorBoundary>
+    </MotionConfig>
   );
 }

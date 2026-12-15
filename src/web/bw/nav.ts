@@ -3,6 +3,7 @@ import {
   AppWindow,
   Award,
   BadgeCheck,
+  Banknote,
   BarChart3,
   BookOpen,
   Briefcase,
@@ -16,6 +17,7 @@ import {
   Crown,
   Database,
   FileCheck2,
+  FileSignature,
   FileSpreadsheet,
   FileText,
   FolderArchive,
@@ -24,6 +26,7 @@ import {
   Globe,
   GraduationCap,
   Headset,
+  History,
   Home,
   Inbox,
   KeyRound,
@@ -39,9 +42,13 @@ import {
   MessageSquareText,
   Palette,
   PhoneCall,
+  PhoneForwarded,
   PieChart,
+  Pin,
   QrCode,
   Receipt,
+  RotateCcw,
+  Route,
   Scale,
   Search,
   Settings,
@@ -49,10 +56,12 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Target,
   Trash2,
   TrendingUp,
   UserCheck,
   Users,
+  Video,
   Wallet,
   Webhook,
   Workflow,
@@ -71,6 +80,7 @@ import {
   isOwnerBwUser,
   resolveBwRole,
 } from '@shared/bw-staff-access';
+import { V1_SIDEBAR_FOLDER_ORDER, type V1SidebarFolderId } from '@shared/v1-base-lock';
 import { readNavLayout, writeNavLayout, type NavLayoutConfig } from '../lib/navLayout';
 
 export type NavCategoryId =
@@ -909,34 +919,277 @@ export function launcherApps(
   })).filter((cat) => cat.items.length > 0);
 }
 
+export type SidebarFolderId = V1SidebarFolderId;
+
+export interface SidebarFolderSection {
+  id: SidebarFolderId;
+  title: string;
+  icon: LucideIcon;
+  defaultOpen?: boolean;
+  items: BwNavItem[];
+}
+
+function makeSidebarItem(
+  id: string,
+  label: string,
+  path: string,
+  icon: LucideIcon,
+  category: NavCategoryId,
+  opts?: Partial<Pick<BwNavItem, 'shortLabel' | 'description' | 'badge' | 'accent' | 'ownerOnly' | 'adminOnly' | 'canShow'>>,
+): BwNavItem {
+  return {
+    id,
+    label,
+    path,
+    category,
+    icon,
+    description: opts?.description || label,
+    ...opts,
+  };
+}
+
+const SIDEBAR_FOLDER_DEFS: ReadonlyArray<{
+  id: SidebarFolderId;
+  title: string;
+  icon: LucideIcon;
+  defaultOpen?: boolean;
+  items: BwNavItem[];
+}> = [
+  {
+    id: 'pinned',
+    title: 'Pinned',
+    icon: Pin,
+    defaultOpen: true,
+    items: [
+      makeSidebarItem('sb-pin-owner', 'Owner Home', '/owner', Crown, 'executive-comms', {
+        ownerOnly: true,
+        accent: 'gold',
+        canShow: (u) => Boolean(u && isOwnerBwUser(u)),
+      }),
+      makeSidebarItem('sb-pin-home', 'Home', '/home', Home, 'mortgage-workflow', {
+        accent: 'navy',
+        canShow: (u) => Boolean(!u || !isOwnerBwUser(u)),
+      }),
+      makeSidebarItem('sb-pin-cold-calling', 'Cold Calling', '/cold-calling', PhoneCall, 'website-partners', {
+        accent: 'navy',
+      }),
+      makeSidebarItem('sb-pin-mortgage-desk', 'Mortgage Desk', '/mortgage-desk', Landmark, 'mortgage-workflow', {
+        badge: 'CBUAE',
+        accent: 'emerald',
+      }),
+      makeSidebarItem('sb-pin-deals-board', '12-Step Deals Board', '/pipeline', Workflow, 'mortgage-workflow', {
+        accent: 'emerald',
+      }),
+      makeSidebarItem('sb-pin-case-logins', 'Case Logins', '/coordinator', ClipboardCheck, 'mortgage-workflow', {
+        badge: '24 Banks',
+        accent: 'gold',
+      }),
+      makeSidebarItem('sb-pin-inside', 'Betterway Inside', '/inside', PhoneCall, 'executive-comms', {
+        badge: 'Live',
+        accent: 'emerald',
+      }),
+    ],
+  },
+  {
+    id: 'crm_leads',
+    title: 'CRM & Leads',
+    icon: Users,
+    items: [
+      makeSidebarItem('sb-crm-cold-calling', 'Cold Calling', '/cold-calling', PhoneCall, 'website-partners'),
+      makeSidebarItem('sb-crm-followups', 'Follow-Ups', '/cold-calling/followups', PhoneForwarded, 'website-partners'),
+      makeSidebarItem('sb-crm-ledger', 'CRM & Ref # Ledger', '/crm', Inbox, 'website-partners', { badge: 'BW-REF' }),
+      makeSidebarItem('sb-crm-leads', 'Leads', '/e/leads', UserCheck, 'mortgage-workflow'),
+      makeSidebarItem('sb-crm-contacts', 'Contacts', '/e/contacts', Users, 'mortgage-workflow'),
+      makeSidebarItem('sb-crm-client-vault', 'Client Vault', '/client-vault', FolderLock, 'website-partners', {
+        canShow: (u) => Boolean(u && canAccessClientVault(u)),
+      }),
+      makeSidebarItem('sb-crm-my-deals', 'My Assigned Deals', '/my-deals', Briefcase, 'website-partners'),
+      makeSidebarItem('sb-crm-whatsapp', 'WhatsApp', '/whatsapp', MessageCircle, 'executive-comms'),
+      makeSidebarItem('sb-crm-email', 'Email', '/email', Mail, 'executive-comms'),
+      makeSidebarItem('sb-crm-opportunities', 'Opportunities', '/e/opportunities', Target, 'website-partners'),
+      makeSidebarItem('sb-crm-lead-routing', 'Lead Routing', '/e/lead_routing_rules', Route, 'website-partners'),
+    ],
+  },
+  {
+    id: 'mortgage_workflow',
+    title: 'Mortgage Workflow',
+    icon: Landmark,
+    items: [
+      makeSidebarItem('sb-mw-advisor-desk', 'Advisor Desk', '/advisor-desk', Headset, 'mortgage-workflow', {
+        canShow: (u) => Boolean(u && (canUseAdvisorDesk(u) || isOwnerBwUser(u))),
+      }),
+      makeSidebarItem('sb-mw-pipeline', '12-Step Deals Board', '/pipeline', Workflow, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-mortgage-desk', 'Mortgage Desk', '/mortgage-desk', Landmark, 'mortgage-workflow', { badge: 'CBUAE' }),
+      makeSidebarItem('sb-mw-case-logins', 'Case Logins', '/coordinator', ClipboardCheck, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-mandate-kfs', 'Mandate & KFS', '/e/client_mandates', FileSignature, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-consultations', 'Consultations', '/e/bank_consultations', CalendarDays, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-pre-approvals', 'Pre-Approvals', '/e/mortgage_proposals', FileSpreadsheet, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-form-f', 'Form F', '/e/contracts', FileText, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-valuations', 'Valuations', '/e/case_valuations', Scale, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-noc', 'NOC', '/e/developer_nocs', FileCheck2, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-dld-transfer', 'DLD Transfer', '/e/dld_mortgage_filings', ShieldCheck, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-fol', 'FOL', '/e/fol_records', BadgeCheck, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-rate-reset', 'Rate-Reset', '/e/rate_reset_schedules', TrendingUp, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-manager-cheques', 'Manager Cheques', '/e/manager_cheques', Banknote, 'mortgage-workflow'),
+      makeSidebarItem('sb-mw-partners', 'Partners', '/partners', Users, 'website-partners'),
+      makeSidebarItem('sb-mw-refunds', 'Refunds', '/e/deal_withdrawals', RotateCcw, 'mortgage-workflow'),
+    ],
+  },
+  {
+    id: 'operations_owner',
+    title: 'Operations & Owner',
+    icon: Crown,
+    items: [
+      makeSidebarItem('sb-op-owner', 'Owner Home', '/owner', Crown, 'executive-comms', {
+        ownerOnly: true,
+        canShow: (u) => Boolean(u && isOwnerBwUser(u)),
+      }),
+      makeSidebarItem('sb-op-decisions', 'Decisions', '/decisions', Scale, 'executive-comms', {
+        ownerOnly: true,
+        canShow: (u) => Boolean(u && isOwnerBwUser(u)),
+      }),
+      makeSidebarItem('sb-op-owner-suite', 'Owner Suite', '/owner-suite', ShieldCheck, 'executive-comms', {
+        ownerOnly: true,
+        canShow: (u) => Boolean(u && isOwnerBwUser(u)),
+      }),
+      makeSidebarItem('sb-op-dashboard', 'Dashboard', '/dashboard', Gauge, 'executive-comms'),
+      makeSidebarItem('sb-op-team-today', 'Team Today', '/command', Activity, 'executive-comms'),
+      makeSidebarItem('sb-op-delete-requests', 'Delete Requests', '/recycle-bin', Trash2, 'money-compliance', {
+        canShow: (u) => Boolean(u && (isOwnerBwUser(u) || resolveBwRole(u) === 'OPERATIONS_MANAGER')),
+      }),
+      makeSidebarItem('sb-op-calendar', 'Calendar', '/calendar', CalendarDays, 'team-field'),
+      makeSidebarItem('sb-op-inside', 'Betterway Inside', '/inside', PhoneCall, 'executive-comms', { badge: 'Live' }),
+      makeSidebarItem('sb-op-work-automations', 'Betterway Work & Automations', '/automations', Workflow, 'tools-settings'),
+      makeSidebarItem('sb-op-team-hr', 'Team & HR 360°', '/team', Users, 'team-field'),
+      makeSidebarItem('sb-op-reception-qr', 'Reception QR & Poster', '/reception-qr', QrCode, 'team-field', {
+        canShow: (u) => Boolean(u && canPrintReceptionQr(u)),
+      }),
+      makeSidebarItem('sb-op-digital-cards', 'Digital Business Cards', '/digital-cards', BadgeCheck, 'team-field'),
+      makeSidebarItem('sb-op-meetings', 'Team Meetings', '/meetings', Video, 'team-field'),
+      makeSidebarItem('sb-op-field-visits', 'Field Visits GPS', '/field-duty', MapPin, 'team-field'),
+      makeSidebarItem('sb-op-website-studio', 'Website Studio', '/website-studio', Globe, 'website-partners'),
+      makeSidebarItem('sb-op-partner-agents', 'Partner Agents', '/partner-agents', Users, 'website-partners'),
+      makeSidebarItem('sb-op-company-records', 'Company Records', '/e/corporate_governance_items', Building2, 'money-compliance'),
+    ],
+  },
+  {
+    id: 'accounts_compliance',
+    title: 'Accounts & Compliance',
+    icon: Wallet,
+    items: [
+      makeSidebarItem('sb-ac-expenses', 'Expenses & Petty Cash', '/expenses', Wallet, 'money-compliance'),
+      makeSidebarItem('sb-ac-invoices', 'Tax Invoices & PINT AE', '/e/invoices', Receipt, 'money-compliance'),
+      makeSidebarItem('sb-ac-invoice-studio', 'Bilingual Invoice Studio', '/invoice-designer', Palette, 'money-compliance'),
+      makeSidebarItem('sb-ac-receipts', 'Receipts', '/e/receipts', FileCheck2, 'money-compliance'),
+      makeSidebarItem('sb-ac-commissions', '50/50 Commissions', '/commissions', Award, 'money-compliance'),
+      makeSidebarItem('sb-ac-bills', 'Bills', '/e/bills', FileText, 'money-compliance'),
+      makeSidebarItem('sb-ac-payments', 'Payments', '/e/payments', CreditCard, 'money-compliance'),
+      makeSidebarItem('sb-ac-bank-matching', 'Bank Matching', '/finance/bank-import', Landmark, 'money-compliance'),
+      makeSidebarItem('sb-ac-pnl-vat', 'P&L & UAE VAT 201', '/finance/year-end', PieChart, 'money-compliance'),
+      makeSidebarItem('sb-ac-doc-studio', 'Document Studio', '/studio', FileText, 'money-compliance', {
+        badge: '40',
+        canShow: (u) => Boolean(u && canAccessDocumentTemplates(u)),
+      }),
+      makeSidebarItem('sb-ac-files-esign', 'All Files & E-Signatures', '/documents', FolderArchive, 'money-compliance'),
+      makeSidebarItem('sb-ac-kyc-aml', 'KYC / AML / CBUAE Compliance', '/compliance', ShieldAlert, 'money-compliance'),
+    ],
+  },
+  {
+    id: 'tools_settings',
+    title: 'Tools & Settings',
+    icon: Settings,
+    items: [
+      makeSidebarItem('sb-ts-utilities', 'Utility Tools', '/utilities', FileSpreadsheet, 'tools-settings'),
+      makeSidebarItem('sb-ts-calculators', '12 Mortgage Calculators', '/calculators', Calculator, 'mortgage-workflow', { badge: '12' }),
+      makeSidebarItem('sb-ts-academy', 'Mortgage Academy', '/academy', GraduationCap, 'mortgage-workflow'),
+      makeSidebarItem('sb-ts-demo', '16 Niche Demo Scenarios', '/demo-scenarios', Sparkles, 'mortgage-workflow', { badge: '16' }),
+      makeSidebarItem('sb-ts-word', 'Word Studio', '/word-studio', BookOpen, 'tools-settings'),
+      makeSidebarItem('sb-ts-pdf-ocr', 'PDF / Image / OCR Tools', '/document-tools', FileCheck2, 'money-compliance'),
+      makeSidebarItem('sb-ts-translator', 'Translator', '/translator', Languages, 'tools-settings'),
+      makeSidebarItem('sb-ts-search', 'Unified Search', '/search', Search, 'tools-settings'),
+      makeSidebarItem('sb-ts-ai', 'In-House AI', '/ai', Sparkles, 'tools-settings'),
+      makeSidebarItem('sb-ts-mobile', 'Mobile Apps', '/mobile-apps', Smartphone, 'tools-settings'),
+      makeSidebarItem('sb-ts-customise', 'Customise UI', '/customise-ui', Palette, 'tools-settings'),
+      makeSidebarItem('sb-ts-lists', 'Custom Lists', '/lists', ListChecks, 'tools-settings'),
+      makeSidebarItem('sb-ts-company-settings', 'Company Settings', '/admin/settings', Settings, 'tools-settings', {
+        adminOnly: true,
+        canShow: (u) => Boolean(u && (canAccessAdminLogic(u) || isOwnerBwUser(u))),
+      }),
+      makeSidebarItem('sb-ts-roles', '40-Permission Roles & Access', '/admin/roles', Lock, 'tools-settings', {
+        adminOnly: true,
+        canShow: (u) => Boolean(u && (canAccessAdminLogic(u) || isOwnerBwUser(u))),
+      }),
+      makeSidebarItem('sb-ts-integrations', 'Integrations', '/integrations', Webhook, 'tools-settings'),
+      makeSidebarItem('sb-ts-backups', 'Backups & 17-Sheet Excel', '/admin/backup', Database, 'tools-settings', {
+        adminOnly: true,
+        canShow: (u) => Boolean(u && (canAccessAdminLogic(u) || isOwnerBwUser(u))),
+      }),
+      makeSidebarItem('sb-ts-audit', 'Change History', '/admin/audit', History, 'tools-settings', {
+        adminOnly: true,
+        canShow: (u) => Boolean(u && (canAccessAdminLogic(u) || isOwnerBwUser(u))),
+      }),
+      makeSidebarItem('sb-ts-sections', 'Sections & Menu', '/sections', Layers, 'tools-settings'),
+    ],
+  },
+];
+
+export const SIDEBAR_FOLDERS: readonly SidebarFolderSection[] = V1_SIDEBAR_FOLDER_ORDER.map(
+  (folderId) => SIDEBAR_FOLDER_DEFS.find((f) => f.id === folderId)!,
+);
+
+const ALL_SIDEBAR_ITEMS: BwNavItem[] = SIDEBAR_FOLDERS.flatMap((f) => f.items);
+
 export function navSections(
   user: { role?: string; bw_role?: string; email?: string } | null,
-): Array<{ id: string; title: string; items: BwNavItem[] }> {
+): SidebarFolderSection[] {
   const layout = readNavLayout();
-  const visible = BW_NAV.filter((item) => canAccessNavItem(item, user) && !layout.hiddenIds.includes(item.id));
-  const pinned = layout.pinnedIds
-    .map((id) => visible.find((item) => item.id === id))
-    .filter((v): v is BwNavItem => Boolean(v));
+  return SIDEBAR_FOLDERS.map((folder) => {
+    const items = folder.items.filter((item) => {
+      if (!canAccessNavItem(item, user)) return false;
+      if (layout.hiddenIds.includes(item.id)) return false;
+      return true;
+    });
+    return {
+      ...folder,
+      items,
+    };
+  }).filter((folder) => folder.items.length > 0);
+}
 
-  const sections: Array<{ id: string; title: string; items: BwNavItem[] }> = [];
-  if (pinned.length > 0) {
-    sections.push({ id: 'pinned', title: 'Pinned Desks', items: pinned });
-  }
-  for (const cat of LAUNCHER_CATEGORIES) {
-    const items = visible.filter((item) => item.category === cat.id);
-    if (items.length > 0) {
-      sections.push({ id: cat.id, title: cat.title, items });
+export function findActiveSidebarFolder(
+  pathname: string,
+  sections: readonly SidebarFolderSection[],
+): SidebarFolderId | null {
+  if (!pathname) return null;
+  const clean = pathname.split('?')[0];
+  // Prefer non-pinned operational folders first so the relevant domain folder auto-expands
+  const nonPinned = sections.filter((s) => s.id !== 'pinned');
+  for (const folder of nonPinned) {
+    if (
+      folder.items.some(
+        (item) => clean === item.path || (item.path !== '/home' && clean.startsWith(`${item.path}/`)),
+      )
+    ) {
+      return folder.id;
     }
   }
-  return sections;
+  const pinned = sections.find((s) => s.id === 'pinned');
+  if (
+    pinned &&
+    pinned.items.some((item) => clean === item.path || (item.path !== '/home' && clean.startsWith(`${item.path}/`)))
+  ) {
+    return 'pinned';
+  }
+  return null;
 }
 
 export function findNav(pathname: string): BwNavItem | undefined {
   if (!pathname) return undefined;
   const clean = pathname.split('?')[0];
-  const exact = BW_NAV.find((item) => item.path === clean);
+  const pool = [...ALL_SIDEBAR_ITEMS, ...BW_NAV];
+  const exact = pool.find((item) => item.path === clean);
   if (exact) return exact;
-  return [...BW_NAV]
+  return [...pool]
     .sort((a, b) => b.path.length - a.path.length)
     .find((item) => item.path !== '/home' && (clean === item.path || clean.startsWith(`${item.path}/`)));
 }

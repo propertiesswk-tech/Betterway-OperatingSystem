@@ -9,6 +9,7 @@ import { ActionButton, ErrorBox, FieldError, PageHeader, SectionCard, SkeletonRo
 import { CustomSelect } from './CustomSelect';
 import { RefSelect } from './RefSelect';
 import { FormAttachmentField } from './FormAttachmentField';
+import { FormProgressStrip } from './motion/CorporatePrimitives21';
 
 export function EntityForm({ entity, id }: { entity: string; id?: string }) {
   const isEdit = Boolean(id && id !== 'new');
@@ -45,6 +46,15 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
     { name: 'status', label: 'Status', type: 'text' },
     { name: 'notes', label: 'Notes', type: 'textarea' },
   ];
+
+  const editableFields = fields.filter((f) => !f.readonly);
+  const requiredFields = editableFields.filter((f) => f.required);
+  const completedRequiredCount = requiredFields.filter((f) => {
+    const v = values[f.name];
+    if (f.type === 'bool') return v !== undefined && v !== null;
+    if (typeof v === 'number') return Number.isFinite(v);
+    return String(v ?? '').trim().length > 0;
+  }).length;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -108,10 +118,15 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
           <SkeletonRows rows={6} />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            {requiredFields.length > 0 && (
+              <FormProgressStrip
+                completed={completedRequiredCount}
+                total={requiredFields.length}
+                label={`${def?.label || entity} Required Fields`}
+              />
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {fields
-                .filter((f) => !f.readonly)
-                .map((f) => {
+              {editableFields.map((f) => {
                   const val = values[f.name];
                   const errMsg = fieldErrors[f.name];
                   const isWide = f.type === 'textarea' || f.type === 'json';

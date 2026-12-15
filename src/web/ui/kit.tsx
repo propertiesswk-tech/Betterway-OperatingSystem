@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { ChevronRight, Loader2, X } from 'lucide-react';
 import { getStatusMeta } from '../lib/status';
 import {
@@ -255,25 +256,41 @@ export function TabsBar<T extends string>({
   value: T;
   onChange: (next: T) => void;
 }) {
+  const railId = useId();
   return (
-    <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[var(--bwos-surface-2,#EAE6DC)] border border-[var(--bwos-border,rgba(7,14,26,0.08))]">
+    <div
+      role="tablist"
+      className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[var(--bwos-surface-2,#EAE6DC)] border border-[var(--bwos-border,rgba(7,14,26,0.08))]"
+    >
       {tabs.map((tab) => {
         const active = tab.id === value;
         return (
           <button
             key={tab.id}
+            role="tab"
+            aria-selected={active}
             type="button"
             data-testid={tab.testId}
             onClick={() => onChange(tab.id)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
               active
-                ? 'bg-[var(--bwos-surface,#FFFFFF)] text-[var(--bwos-ink,#070E1A)] shadow-xs border border-[var(--bwos-border,rgba(7,14,26,0.08))]'
+                ? 'text-[var(--bwos-ink,#070E1A)]'
                 : 'text-[var(--bwos-muted,#5E6B7B)] hover:text-[var(--bwos-ink,#070E1A)]'
             }`}
           >
-            <span>{tab.label}</span>
+            {active && (
+              <motion.span
+                layoutId={`bw-tabs-pill-${railId}`}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute inset-0 rounded-lg bg-[var(--bwos-surface,#FFFFFF)] shadow-xs border border-[var(--bwos-border,rgba(7,14,26,0.08))]"
+                aria-hidden="true"
+              >
+                <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-gradient-to-r from-[#0E6954] to-[#D7B158]" />
+              </motion.span>
+            )}
+            <span className="relative z-10">{tab.label}</span>
             {typeof tab.count === 'number' && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-[#0E6954]/12 text-[#0E6954] dark:text-emerald-300">
+              <span className="relative z-10 font-mono-num px-1.5 py-0.2 rounded-full text-[10px] bg-[#0E6954]/12 text-[#0E6954] dark:text-emerald-300">
                 {tab.count}
               </span>
             )}

@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { ENTITIES, MODULE_DEFS } from '../../shared/entities'
 import { PIPELINE_STAGES } from '../../shared/mortgage/workflow'
+import { assertV1BaseModelIntegrity } from '../../shared/v1-base-lock'
 import { can } from '../engine'
 import { publicSettings } from '../settings'
 
@@ -24,6 +25,7 @@ export const metaRoutes: FastifyPluginAsync = async app => {
       entities: visibleEntities,
       pipelineStages: PIPELINE_STAGES,
       settings: publicSettings(),
+      v1BaseModel: assertV1BaseModelIntegrity(),
     }
   })
 }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { ClipboardCheck, Home, Landmark, Menu, Workflow } from 'lucide-react';
 import { useMeta } from '../lib/meta';
 
@@ -23,7 +24,14 @@ export function MobileTabBar({ onOpenMenu }: { onOpenMenu: () => void }) {
           const active = tab.match(pathname);
           return (
             <Link key={tab.to} to={tab.to} className={`bwos-tabbar-item ${active ? 'active' : ''}`}>
-              {active && <span className="bwos-tabbar-pill" aria-hidden="true" />}
+              {active && (
+                <motion.span
+                  layoutId="bw-mobile-tab-indicator"
+                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  className="bwos-tabbar-pill"
+                  aria-hidden="true"
+                />
+              )}
               <span className="bwos-tabbar-icon">
                 <Icon className="w-4 h-4" />
               </span>
@@ -31,7 +39,7 @@ export function MobileTabBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             </Link>
           );
         })}
-        <button type="button" onClick={onOpenMenu} className="bwos-tabbar-item">
+        <button type="button" onClick={onOpenMenu} className="bwos-tabbar-item" aria-label="Open Apps Drawer">
           <span className="bwos-tabbar-icon">
             <Menu className="w-4 h-4" />
           </span>

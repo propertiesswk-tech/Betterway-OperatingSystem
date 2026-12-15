@@ -17,6 +17,7 @@ import {
   BW_FEE_POLICY,
 } from '../../shared/corporate-footer'
 import { BW_STAFF_ACCOUNTS } from '../../shared/bw-staff-access'
+import { assertV1BaseModelIntegrity } from '../../shared/v1-base-lock'
 import { UAE_BANKS } from '../../shared/mortgage/banks'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { getLatestLiveRatesSnapshot, syncLiveEiborIfStale } from '../../shared/mortgage/live-eibor-engine'
@@ -134,6 +135,7 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       dbOk = false
     }
     const now = nowIso()
+    const v1BaseModel = assertV1BaseModelIntegrity()
     return {
       ok: true,
       status: 'operational',
@@ -144,6 +146,7 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       originLocked: Boolean(getCloudflareEdgeSecret()),
       db: isPg ? 'postgres' : 'sqlite',
       dbOk,
+      v1BaseModel,
     }
   })
 
