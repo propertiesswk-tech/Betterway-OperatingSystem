@@ -109,8 +109,8 @@ export const authRoutes: FastifyPluginAsync = async app => {
       totp_secret: string | null
       phone: string | null
       designation: string | null
-      avatar_url: string | null
-    }>(`SELECT must_change_password, totp_secret, phone, designation, avatar_url FROM users WHERE id = ?`, req.user.id)
+      photo_stored: string | null
+    }>(`SELECT must_change_password, totp_secret, phone, designation, photo_stored FROM users WHERE id = ?`, req.user.id)
 
     const prefRow = q.get<{ prefs_json: string }>(`SELECT prefs_json FROM user_ui_preferences WHERE user_id = ?`, req.user.id)
 
@@ -120,7 +120,7 @@ export const authRoutes: FastifyPluginAsync = async app => {
         ...req.user,
         phone: row?.phone ?? '',
         designation: row?.designation ?? '',
-        avatar_url: row?.avatar_url ?? null,
+        avatar_url: row?.photo_stored ?? null,
       },
       mustChangePassword: Boolean(row?.must_change_password),
       totpEnabled: Boolean(row?.totp_secret),

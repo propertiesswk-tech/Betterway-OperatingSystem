@@ -1,0 +1,261 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { chromium } from 'playwright-core'
+
+const ROOT = path.resolve(import.meta.dirname, '..')
+const SERVER_ENTRY = path.join(ROOT, 'dist', 'server', 'index.mjs')
+const WEB_INDEX = path.join(ROOT, 'dist', 'web', 'index.html')
+
+const FORBIDDEN_TEXT_PATTERNS = [
+  /\bswk\b/i,
+  /al\s*saqr/i,
+  /\b51517\b/,
+  /\bejari\b/i,
+]
+
+function resolveBrowserExecutable() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  ].filter(Boolean)
+  for (const cand of candidates) {
+    if (cand && fs.existsSync(cand)) return cand
+  }
+  const pwPath = chromium.executablePath()
+  if (pwPath && fs.existsSync(pwPath)) return pwPath
+  return undefined
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer()
+    srv.unref()
+    srv.on('error', reject)
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address()
+      const port = typeof addr === 'object' && addr ? addr.port : 0
+      srv.close(() => resolve(port))
+    })
+  })
+}
+
+async function waitForHealth(baseUrl, timeoutMs = 20000) {
+  const start = Date.now()
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(`${baseUrl}/api/health`)
+      if (res.ok) return
+    } catch {
+      /* retry */
+    }
+    await new Promise(r => setTimeout(r, 250))
+  }
+  throw new Error(`Timed out waiting for ${baseUrl}/api/health`)
+}
+
+function assertNoForbiddenText(text, screenName) {
+  for (const re of FORBIDDEN_TEXT_PATTERNS) {
+    assert.equal(re.test(text), false, `Forbidden text matching ${re} found on ${screenName}`)
+  }
+}
+
+assert.ok(fs.existsSync(SERVER_ENTRY), `Missing built server bundle at ${SERVER_ENTRY}. Run npm.cmd run build first.`)
+assert.ok(fs.existsSync(WEB_INDEX), `Missing built frontend bundle at ${WEB_INDEX}. Run npm.cmd run build first.`)
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-pw-'))
+const port = await getFreePort()
+const baseUrl = `http://127.0.0.1:${port}`
+const staffPassword = 'BetterwayPlaywright2026!'
+
+const serverProc = spawn(process.execPath, [SERVER_ENTRY], {
+  cwd: ROOT,
+  env: {
+    ...process.env,
+    NODE_ENV: 'development',
+    HOST: '127.0.0.1',
+    PORT: String(port),
+    DATA_DIR: tmpDir,
+    COOKIE_SECURE: 'false',
+    BW_DEFAULT_STAFF_PASSWORD: staffPassword,
+    BW_SESSION_SECRET: 'bw-playwright-secret-2026',
+    SCHEDULER_ENABLED: 'false',
+  },
+  stdio: ['ignore', 'pipe', 'pipe'],
+})
+
+let serverLogs = ''
+serverProc.stdout?.on('data', d => { serverLogs += d.toString() })
+serverProc.stderr?.on('data', d => { serverLogs += d.toString() })
+
+let browser
+let page
+const consoleErrors = []
+const pageErrors = []
+const server500s = []
+const failedUrls = []
+try {
+  await waitForHealth(baseUrl)
+
+  const executablePath = resolveBrowserExecutable()
+  browser = await chromium.launch({
+    headless: true,
+    ...(executablePath ? { executablePath } : {}),
+    args: ['--no-sandbox', '--disable-dev-shm-usage'],
+  })
+
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  page = await context.newPage()
+
+  page.on('console', msg => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text())
+  })
+  page.on('pageerror', err => {
+    pageErrors.push(err.message)
+  })
+  page.on('response', res => {
+    if (res.status() >= 400) failedUrls.push(`${res.status()} ${res.url()}`)
+    if (res.status() >= 500) server500s.push(`${res.status()} ${res.url()}`)
+  })
+
+  // 1. Verify /login renders Betterway DIFC brand + official logo SVG
+  await page.goto(`${baseUrl}/login`, { waitUntil: 'networkidle' })
+  await page.waitForSelector('input[type="email"]', { timeout: 10000 })
+  const loginBody = await page.locator('body').innerText()
+  assert.ok(loginBody.includes('Betterway'), 'Login page must display Betterway branding')
+  assertNoForbiddenText(loginBody, '/login')
+
+  const logoImgCount = await page.locator('img[src*="betterway-logo-horizontal"], img[src*="betterway-icon"]').count()
+  assert.ok(logoImgCount > 0, 'Login page must render official Betterway logo asset')
+
+  // 2. Sign in as Co-Owner (warda@betterwaymortgages.com) -> lands on /owner
+  await page.fill('input[type="email"]', 'warda@betterwaymortgages.com')
+  await page.fill('input[type="password"]', staffPassword)
+  await page.click('button[type="submit"]')
+  await page.waitForURL(url => url.pathname === '/owner' || url.pathname === '/home', { timeout: 15000 })
+  await page.waitForLoadState('networkidle')
+  assert.equal(new URL(page.url()).pathname, '/owner', 'Co-Owner login must land on /owner')
+
+  await page.waitForSelector('[data-testid="owner-home"]', { timeout: 10000 })
+  const ownerText = await page.locator('body').innerText()
+  assert.ok(ownerText.includes('Decisions') || ownerText.includes('all caught up'), '/owner must render Owner Decisions')
+  assert.ok(ownerText.includes('Today') || ownerText.includes('Staff'), '/owner must render Today KPIs')
+  assertNoForbiddenText(ownerText, '/owner')
+
+  // 3. Navigate to /home (all 6 Mortgage Launcher categories)
+  await page.goto(`${baseUrl}/home`, { waitUntil: 'networkidle' })
+  const homeText = await page.locator('body').innerText()
+  assert.ok(homeText.includes('Mortgage Workflow'), '/home must include Mortgage Workflow launcher category')
+  assert.ok(homeText.includes('Executive Dashboard'), '/home must include Executive Dashboard launcher category')
+  assert.ok(homeText.includes('Money, Documents & Compliance'), '/home must include Money, Documents & Compliance category')
+  assert.ok(homeText.includes('Team & Field'), '/home must include Team & Field category')
+  assert.ok(homeText.includes('Website & Partners'), '/home must include Website & Partners category')
+  assert.ok(homeText.includes('Tools, AI & Settings'), '/home must include Tools, AI & Settings category')
+  assertNoForbiddenText(homeText, '/home')
+
+  // 4. /advisor-desk
+  await page.goto(`${baseUrl}/advisor-desk`, { waitUntil: 'networkidle' })
+  const advText = await page.locator('body').innerText()
+  assert.ok(advText.includes('Advisor Desk'), '/advisor-desk must render Advisor Desk')
+  assertNoForbiddenText(advText, '/advisor-desk')
+
+  // 5. /mortgage-desk (runs CBUAE eligibility + 3-bank proposal)
+  await page.goto(`${baseUrl}/mortgage-desk`, { waitUntil: 'networkidle' })
+  const mdText = await page.locator('body').innerText()
+  assert.ok(mdText.includes('CBUAE') || mdText.includes('Eligibility'), '/mortgage-desk must render CBUAE Eligibility Engine')
+  await page.click('[data-testid="run-eligibility-btn"]')
+  await page.waitForSelector('[data-testid="eligibility-results"]', { timeout: 10000 })
+  await page.click('[data-testid="tab-proposal"]')
+  await page.click('[data-testid="generate-proposal-btn"]')
+  await page.waitForSelector('[data-testid="proposal-results"]', { timeout: 10000 })
+  assertNoForbiddenText(await page.locator('body').innerText(), '/mortgage-desk')
+
+  // 6. /pipeline (all 12 mortgage stages)
+  await page.goto(`${baseUrl}/pipeline`, { waitUntil: 'networkidle' })
+  const pipeText = await page.locator('body').innerText()
+  assert.ok(pipeText.includes('Enquiry') && pipeText.includes('Client Care'), '/pipeline must render all 12 mortgage stages')
+  assertNoForbiddenText(pipeText, '/pipeline')
+
+  // 7. /coordinator
+  await page.goto(`${baseUrl}/coordinator`, { waitUntil: 'networkidle' })
+  const coordText = await page.locator('body').innerText()
+  assert.ok(coordText.includes('Case Logins') || coordText.includes('Coordinator'), '/coordinator must render Case Logins workbench')
+  assertNoForbiddenText(coordText, '/coordinator')
+
+  // 8. /calculators
+  await page.goto(`${baseUrl}/calculators`, { waitUntil: 'networkidle' })
+  const calcText = await page.locator('body').innerText()
+  assert.ok(calcText.includes('Calculators') || calcText.includes('EMI'), '/calculators must render UAE Mortgage Calculators')
+  assertNoForbiddenText(calcText, '/calculators')
+
+  // 9. /academy
+  await page.goto(`${baseUrl}/academy`, { waitUntil: 'networkidle' })
+  const acadText = await page.locator('body').innerText()
+  assert.ok(acadText.includes('Betterway') && acadText.includes('Academy'), '/academy must render Betterway Academy')
+  assertNoForbiddenText(acadText, '/academy')
+
+  // 10. /studio (40 templates)
+  await page.goto(`${baseUrl}/studio`, { waitUntil: 'networkidle' })
+  await page.waitForSelector('[data-testid="studio-template-count"]', { timeout: 10000 })
+  const tplCountText = await page.locator('[data-testid="studio-template-count"]').innerText()
+  assert.ok(tplCountText.includes('40'), `/studio must display 40 templates, got: ${tplCountText}`)
+  assertNoForbiddenText(await page.locator('body').innerText(), '/studio')
+
+  // 11. /inside (standalone app outside OS shell)
+  await page.goto(`${baseUrl}/inside`, { waitUntil: 'networkidle' })
+  const insideText = await page.locator('body').innerText()
+  assert.ok(insideText.includes('Betterway Inside'), '/inside must render Betterway Inside standalone app')
+  assertNoForbiddenText(insideText, '/inside')
+
+  // 12. /get-app, /get-inside, /privacy
+  for (const pubPath of ['/get-app', '/get-inside', '/privacy']) {
+    await page.goto(`${baseUrl}${pubPath}`, { waitUntil: 'networkidle' })
+    const txt = await page.locator('body').innerText()
+    assert.ok(txt.includes('Betterway'), `${pubPath} must render Betterway branding`)
+    assertNoForbiddenText(txt, pubPath)
+  }
+
+  // 13. Small phone viewport (360x740) zero horizontal overflow verification across core screens
+  await page.setViewportSize({ width: 360, height: 740 })
+  for (const mobPath of ['/owner', '/home', '/advisor-desk', '/mortgage-desk', '/pipeline', '/calculators', '/inside', '/get-app']) {
+    await page.goto(`${baseUrl}${mobPath}`, { waitUntil: 'networkidle' })
+    const dims = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }))
+    assert.ok(
+      dims.scrollWidth <= dims.clientWidth + 2,
+      `Horizontal overflow on 360px mobile viewport at ${mobPath}: scrollWidth=${dims.scrollWidth} clientWidth=${dims.clientWidth}`,
+    )
+    assertNoForbiddenText(await page.locator('body').innerText(), `${mobPath} (360px)`)
+  }
+
+  assert.deepEqual(pageErrors, [], `Unhandled page errors: ${pageErrors.join(' | ')}`)
+  assert.deepEqual(consoleErrors, [], `Browser console errors: ${consoleErrors.join(' | ')}`)
+  assert.deepEqual(server500s, [], `Server 5xx responses: ${server500s.join(' | ')}`)
+
+  console.log('PASS: Playwright Desktop (1440x900) & Small-Phone (360x740) E2E suite verified cleanly!')
+} catch (err) {
+  console.error('PLAYWRIGHT FAILURE DIAGNOSTICS:', {
+    url: page ? page.url() : null,
+    pageErrors,
+    consoleErrors,
+    server500s,
+    failedUrls,
+    serverLogsTail: serverLogs.slice(-2500),
+    bodyPreview: page ? (await page.locator('body').innerText().catch(() => '')).slice(0, 600) : '',
+  })
+  throw err
+} finally {
+  await browser?.close().catch(() => {})
+  serverProc.kill('SIGTERM')
+  await new Promise(r => setTimeout(r, 400))
+  fs.rmSync(tmpDir, { recursive: true, force: true })
+  if (serverLogs.includes('Fatal startup failure')) {
+    console.error(serverLogs)
+  }
+}

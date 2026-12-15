@@ -1,0 +1,279 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { AUTH_EXPIRED_EVENT, apiGet, apiPost, clearToken, getToken, setToken } from './api';
+import { BwRole, BW_ROLE_PERMISSIONS, isOwnerBwUser, resolveBwRole } from '@shared/bw-staff-access';
+import { useUiCustomization, UiPreferences } from './uiCustomization';
+
+export interface WebUser {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  bw_role?: string;
+  phone?: string;
+  title?: string;
+  photo?: string;
+  active?: boolean | number;
+  department?: string;
+  desk?: string;
+}
+
+export interface WebEntityField {
+  name: string;
+  label: string;
+  type: 'text' | 'textarea' | 'number' | 'money' | 'date' | 'datetime' | 'select' | 'bool' | 'ref' | 'email' | 'phone' | 'file' | 'json' | string;
+  required?: boolean;
+  options?: Array<string | { value: string; label: string }>;
+  refEntity?: string;
+  refLabel?: string;
+  listColumn?: boolean;
+  searchable?: boolean;
+  readonly?: boolean;
+  placeholder?: string;
+  help?: string;
+  section?: string;
+}
+
+export interface WebEntityDef {
+  key: string;
+  label: string;
+  plural: string;
+  description?: string;
+  icon?: string;
+  primaryField?: string;
+  secondaryField?: string;
+  statusField?: string;
+  fields: WebEntityField[];
+  readOnly?: boolean;
+}
+
+export interface PipelineStageDef {
+  key: string;
+  label: string;
+  order: number;
+  color?: string;
+  description?: string;
+}
+
+export interface MetaContextValue {
+  loading: boolean;
+  authenticated: boolean;
+  user: WebUser | null;
+  bwRole: BwRole | null;
+  isOwner: boolean;
+  mustChangePassword: boolean;
+  totpEnabled: boolean;
+  demo: boolean;
+  permissions: Record<string, boolean>;
+  modules: string[];
+  entities: Record<string, WebEntityDef>;
+  pipelineStages: PipelineStageDef[];
+  settings: Record<string, unknown>;
+  loginWithToken: (token: string) => Promise<void>;
+  logout: () => Promise<void>;
+  refreshMeta: () => Promise<void>;
+  hasPermission: (perm: string) => boolean;
+}
+
+const MetaContext = createContext<MetaContextValue | null>(null);
+
+export function MetaProvider({ children }: { children: React.ReactNode }) {
+  const { hydrateFromServer } = useUiCustomization();
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<WebUser | null>(null);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [totpEnabled, setTotpEnabled] = useState(false);
+  const [demo, setDemo] = useState(false);
+  const [permissions, setPermissions] = useState<Record<string, boolean>>({});
+  const [modules, setModules] = useState<string[]>([]);
+  const [entities, setEntities] = useState<Record<string, WebEntityDef>>({});
+  const [pipelineStages, setPipelineStages] = useState<PipelineStageDef[]>([]);
+  const [settings, setSettings] = useState<Record<string, unknown>>({});
+
+  const clearSessionState = useCallback(() => {
+    setUser(null);
+    setMustChangePassword(false);
+    setTotpEnabled(false);
+    setPermissions({});
+    setModules([]);
+    setEntities({});
+    setPipelineStages([]);
+  }, []);
+
+  const refreshMeta = useCallback(async () => {
+    const token = getToken();
+    if (!token) {
+      clearSessionState();
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const me = await apiGet<{
+        ok: boolean;
+        user: WebUser;
+        mustChangePassword?: boolean;
+        totpEnabled?: boolean;
+        uiPreferences?: Partial<UiPreferences>;
+        settings?: Record<string, unknown>;
+        demo?: boolean;
+      }>('/api/auth/me');
+
+      if (!me?.user) {
+        clearToken();
+        clearSessionState();
+        setLoading(false);
+        return;
+      }
+
+      setUser(me.user);
+      setMustChangePassword(Boolean(me.mustChangePassword));
+      setTotpEnabled(Boolean(me.totpEnabled));
+      setDemo(Boolean(me.demo));
+      if (me.uiPreferences) {
+        hydrateFromServer(me.uiPreferences);
+      }
+
+      const meta = await apiGet<{
+        ok: boolean;
+        user?: WebUser;
+        role?: string;
+        bw_role?: string;
+        isOwner?: boolean;
+        permissions?: Record<string, boolean> | string[];
+        modules?: string[];
+        entities?: Record<string, WebEntityDef>;
+        pipelineStages?: PipelineStageDef[];
+        settings?: Record<string, unknown>;
+      }>('/api/meta');
+
+      if (meta) {
+        if (meta.user) setUser(meta.user);
+        if (Array.isArray(meta.permissions)) {
+          const map: Record<string, boolean> = {};
+          meta.permissions.forEach((p) => {
+            map[p] = true;
+          });
+          setPermissions(map);
+        } else if (meta.permissions && typeof meta.permissions === 'object') {
+          setPermissions(meta.permissions);
+        }
+        setModules(Array.isArray(meta.modules) ? meta.modules : []);
+        setEntities(meta.entities && typeof meta.entities === 'object' ? meta.entities : {});
+        setPipelineStages(Array.isArray(meta.pipelineStages) ? meta.pipelineStages : []);
+        setSettings(meta.settings || me.settings || {});
+      }
+    } catch {
+      clearToken();
+      clearSessionState();
+    } finally {
+      setLoading(false);
+    }
+  }, [clearSessionState, hydrateFromServer]);
+
+  useEffect(() => {
+    refreshMeta();
+  }, [refreshMeta]);
+
+  useEffect(() => {
+    const onExpired = () => {
+      clearToken();
+      clearSessionState();
+      setLoading(false);
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, [clearSessionState]);
+
+  const loginWithToken = useCallback(
+    async (token: string) => {
+      setToken(token);
+      setLoading(true);
+      await refreshMeta();
+    },
+    [refreshMeta],
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await apiPost('/api/auth/logout', {});
+    } catch {
+      // ignore logout transport error
+    }
+    clearToken();
+    clearSessionState();
+  }, [clearSessionState]);
+
+  const bwRole = useMemo<BwRole | null>(() => {
+    if (!user) return null;
+    return resolveBwRole(user);
+  }, [user]);
+
+  const isOwner = useMemo(() => {
+    if (!user) return false;
+    return isOwnerBwUser(user);
+  }, [user]);
+
+  const hasPermission = useCallback(
+    (perm: string): boolean => {
+      if (!user) return false;
+      if (isOwner) return true;
+      if (permissions['*'] || permissions[perm]) return true;
+      if (bwRole) {
+        const list = BW_ROLE_PERMISSIONS[bwRole] as unknown as string[] | undefined;
+        if (Array.isArray(list) && (list.includes('*') || list.includes(perm))) return true;
+      }
+      return false;
+    },
+    [user, isOwner, permissions, bwRole],
+  );
+
+  const value = useMemo<MetaContextValue>(
+    () => ({
+      loading,
+      authenticated: Boolean(user),
+      user,
+      bwRole,
+      isOwner,
+      mustChangePassword,
+      totpEnabled,
+      demo,
+      permissions,
+      modules,
+      entities,
+      pipelineStages,
+      settings,
+      loginWithToken,
+      logout,
+      refreshMeta,
+      hasPermission,
+    }),
+    [
+      loading,
+      user,
+      bwRole,
+      isOwner,
+      mustChangePassword,
+      totpEnabled,
+      demo,
+      permissions,
+      modules,
+      entities,
+      pipelineStages,
+      settings,
+      loginWithToken,
+      logout,
+      refreshMeta,
+      hasPermission,
+    ],
+  );
+
+  return <MetaContext.Provider value={value}>{children}</MetaContext.Provider>;
+}
+
+export function useMeta(): MetaContextValue {
+  const ctx = useContext(MetaContext);
+  if (!ctx) {
+    throw new Error('useMeta must be used inside MetaProvider');
+  }
+  return ctx;
+}

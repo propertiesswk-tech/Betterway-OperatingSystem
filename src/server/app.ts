@@ -383,6 +383,7 @@ export async function buildApp(
     max: 300,
     timeWindow: '1 minute',
     keyGenerator: rateLimitClientKey,
+    allowList: (req) => !req.url.startsWith('/api/') || req.url === '/api/health',
   })
 
   // Custom JSON & form parsers preserving rawBody for HMAC checks AND stripping prototype-pollution keys

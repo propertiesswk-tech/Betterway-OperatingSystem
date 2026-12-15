@@ -1,0 +1,300 @@
+import React, { Component, Suspense, lazy } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { canAccessAdminLogic, isOwnerBwUser } from '@shared/bw-staff-access';
+import { BrandSplashScreen } from './components/BrandSplashScreen';
+import { NoticePanel } from './components/NoticePanel';
+import { Shell } from './components/Shell';
+import { useMeta } from './lib/meta';
+import { ActionButton } from './ui/kit';
+
+// Public & Core Immediate Imports
+import { Login } from './pages/Login';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { AcceptInvite } from './pages/AcceptInvite';
+import { PortalPage } from './pages/PortalPage';
+import { PartnerPortalPage } from './pages/PartnerPortalPage';
+import { ReceptionQrPage } from './pages/ReceptionQrPage';
+import { PublicDigitalCardPage } from './pages/PublicDigitalCardPage';
+import { PublicAppDownloadPage } from './pages/PublicAppDownloadPage';
+import { PublicInsideDownloadPage } from './pages/PublicInsideDownloadPage';
+import { PrivacyPage } from './pages/PrivacyPage';
+import { PrintPage } from './print/PrintPage';
+import { Launcher } from './pages/Launcher';
+import { OwnerHome } from './pages/OwnerHome';
+import { DecisionsPage } from './pages/DecisionsPage';
+
+// Lazy-loaded Workspace & Mortgage Desks
+const InsideApp = lazy(() => import('./pages/inside/InsideApp').then((m) => ({ default: m.InsideApp })));
+const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const EntityListPage = lazy(() => import('./pages/EntityPages').then((m) => ({ default: m.EntityListPage })));
+const EntityFormPage = lazy(() => import('./pages/EntityPages').then((m) => ({ default: m.EntityFormPage })));
+const EntityRecordPage = lazy(() => import('./pages/EntityPages').then((m) => ({ default: m.EntityRecordPage })));
+const CustomListsPage = lazy(() => import('./pages/CustomListsPage').then((m) => ({ default: m.CustomListsPage })));
+const SectionsPage = lazy(() => import('./pages/SectionsPage').then((m) => ({ default: m.SectionsPage })));
+const AdminUsersPage = lazy(() => import('./pages/AdminPages').then((m) => ({ default: m.AdminUsersPage })));
+const AdminSettingsPage = lazy(() => import('./pages/AdminPages').then((m) => ({ default: m.AdminSettingsPage })));
+const AdminAuditPage = lazy(() => import('./pages/AdminPages').then((m) => ({ default: m.AdminAuditPage })));
+const AdminBackupPage = lazy(() => import('./pages/AdminPages').then((m) => ({ default: m.AdminBackupPage })));
+const IntegrationsPage = lazy(() => import('./pages/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })));
+const StudioPage = lazy(() => import('./pages/StudioPage').then((m) => ({ default: m.StudioPage })));
+const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+const CalendarPage = lazy(() => import('./pages/CalendarPage').then((m) => ({ default: m.CalendarPage })));
+const DocumentsPage = lazy(() => import('./pages/DocumentsPage').then((m) => ({ default: m.DocumentsPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const AiPage = lazy(() => import('./pages/AiPage').then((m) => ({ default: m.AiPage })));
+const WhatsAppPage = lazy(() => import('./pages/WhatsAppPage').then((m) => ({ default: m.WhatsAppPage })));
+const EmailPage = lazy(() => import('./pages/EmailPage').then((m) => ({ default: m.EmailPage })));
+const ChatPage = lazy(() => import('./pages/ChatPage').then((m) => ({ default: m.ChatPage })));
+
+// Dedicated Mortgage Workbenches (bw/*)
+const OwnerSuitePage = lazy(() => import('./pages/bw/OwnerSuitePage').then((m) => ({ default: m.OwnerSuitePage })));
+const AdvisorDeskPage = lazy(() => import('./pages/bw/AdvisorDeskPage').then((m) => ({ default: m.AdvisorDeskPage })));
+const MortgageDeskPage = lazy(() => import('./pages/bw/MortgageDeskPage').then((m) => ({ default: m.MortgageDeskPage })));
+const CoordinatorPage = lazy(() => import('./pages/bw/CoordinatorPage').then((m) => ({ default: m.CoordinatorPage })));
+const PipelinePage = lazy(() => import('./pages/bw/PipelinePage').then((m) => ({ default: m.PipelinePage })));
+const SalesDisbursalPage = lazy(() => import('./pages/bw/SalesDisbursalPage').then((m) => ({ default: m.SalesDisbursalPage })));
+const CalculatorsPage = lazy(() => import('./pages/bw/CalculatorsPage').then((m) => ({ default: m.CalculatorsPage })));
+const DemoScenariosPage = lazy(() => import('./pages/bw/DemoScenariosPage').then((m) => ({ default: m.DemoScenariosPage })));
+const AcademyPage = lazy(() => import('./pages/bw/AcademyPage').then((m) => ({ default: m.AcademyPage })));
+const PartnerAgentsPage = lazy(() => import('./pages/bw/PartnerAgentsPage').then((m) => ({ default: m.PartnerAgentsPage })));
+const DigitalCardsPage = lazy(() => import('./pages/bw/DigitalCardsPage').then((m) => ({ default: m.DigitalCardsPage })));
+const FieldDutyPage = lazy(() => import('./pages/bw/FieldDutyPage').then((m) => ({ default: m.FieldDutyPage })));
+const FieldLiveMapPage = lazy(() => import('./pages/bw/FieldLiveMapPage').then((m) => ({ default: m.FieldLiveMapPage })));
+const ColdCallingPage = lazy(() => import('./pages/bw/ColdCallingPage').then((m) => ({ default: m.ColdCallingPage })));
+const CrmHubPage = lazy(() => import('./pages/bw/CrmHubPage').then((m) => ({ default: m.CrmHubPage })));
+const CrmVaultPage = lazy(() => import('./pages/bw/CrmVaultPage').then((m) => ({ default: m.CrmVaultPage })));
+const ClientVaultPage = lazy(() => import('./pages/bw/ClientVaultPage').then((m) => ({ default: m.ClientVaultPage })));
+const MyAssignedDealsPage = lazy(() => import('./pages/bw/MyAssignedDealsPage').then((m) => ({ default: m.MyAssignedDealsPage })));
+const CommandCenterPage = lazy(() => import('./pages/bw/CommandCenterPage').then((m) => ({ default: m.CommandCenterPage })));
+const MasterLogPage = lazy(() => import('./pages/bw/MasterLogPage').then((m) => ({ default: m.MasterLogPage })));
+const ExpensesPage = lazy(() => import('./pages/bw/ExpensesPage').then((m) => ({ default: m.ExpensesPage })));
+const CommissionsPage = lazy(() => import('./pages/bw/CommissionsPage').then((m) => ({ default: m.CommissionsPage })));
+const InvoiceDesignerPage = lazy(() => import('./pages/bw/InvoiceDesignerPage').then((m) => ({ default: m.InvoiceDesignerPage })));
+const CompliancePage = lazy(() => import('./pages/bw/CompliancePage').then((m) => ({ default: m.CompliancePage })));
+const TeamPage = lazy(() => import('./pages/bw/TeamPage').then((m) => ({ default: m.TeamPage })));
+const WarningsPage = lazy(() => import('./pages/bw/WarningsPage').then((m) => ({ default: m.WarningsPage })));
+const MyWorkPage = lazy(() => import('./pages/bw/MyWorkPage').then((m) => ({ default: m.MyWorkPage })));
+const AutomationsPage = lazy(() => import('./pages/bw/AutomationsPage').then((m) => ({ default: m.AutomationsPage })));
+const WebsiteStudioPage = lazy(() => import('./pages/bw/WebsiteStudioPage').then((m) => ({ default: m.WebsiteStudioPage })));
+const UtilitiesHubPage = lazy(() => import('./pages/bw/UtilitiesHubPage').then((m) => ({ default: m.UtilitiesHubPage })));
+const WordStudioPage = lazy(() => import('./pages/bw/WordStudioPage').then((m) => ({ default: m.WordStudioPage })));
+const TranslatorPage = lazy(() => import('./pages/bw/TranslatorPage').then((m) => ({ default: m.TranslatorPage })));
+const UnifiedSearchPage = lazy(() => import('./pages/bw/UnifiedSearchPage').then((m) => ({ default: m.UnifiedSearchPage })));
+const CustomiseUiPage = lazy(() => import('./pages/bw/CustomiseUiPage').then((m) => ({ default: m.CustomiseUiPage })));
+const MobileAppsPage = lazy(() => import('./pages/bw/MobileAppsPage').then((m) => ({ default: m.MobileAppsPage })));
+const RecycleBinPage = lazy(() => import('./pages/bw/RecycleBinPage').then((m) => ({ default: m.RecycleBinPage })));
+const MarketPage = lazy(() => import('./pages/bw/MarketPage').then((m) => ({ default: m.MarketPage })));
+const SidebarPage = lazy(() => import('./pages/bw/SidebarPage').then((m) => ({ default: m.SidebarPage })));
+const WithdrawalsPage = lazy(() => import('./pages/bw/WithdrawalsPage').then((m) => ({ default: m.WithdrawalsPage })));
+const DocumentToolsPage = lazy(() => import('./pages/bw/DocumentToolsPage').then((m) => ({ default: m.DocumentToolsPage })));
+
+class AppErrorBoundary extends Component<
+  { children: React.ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Unexpected UI error' };
+  }
+
+  componentDidCatch(error: Error) {
+    const msg = String(error?.message || error || '');
+    const isChunk = /ChunkLoadError|Failed to fetch dynamically imported module|Importing a module script failed/i.test(msg);
+    if (isChunk) {
+      try {
+        const retried = sessionStorage.getItem('bwos_chunk_reload');
+        if (!retried) {
+          sessionStorage.setItem('bwos_chunk_reload', '1');
+          window.location.reload();
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[var(--bwos-bg,#F1EFE9)] p-6">
+          <div className="max-w-md w-full">
+            <NoticePanel
+              tone="error"
+              title="Betterway OS refreshed a workspace module"
+              message={this.state.message}
+              action={
+                <ActionButton variant="primary" size="sm" onClick={() => window.location.reload()}>
+                  Reload Page
+                </ActionButton>
+              }
+            />
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const { loading, authenticated } = useMeta();
+  const location = useLocation();
+  if (loading) return <BrandSplashScreen />;
+  if (!authenticated) {
+    const next = encodeURIComponent(`${location.pathname}${location.search}`);
+    return <Navigate to={`/login?next=${next}`} replace />;
+  }
+  return <>{children}</>;
+}
+
+function OwnerRoute({ children }: { children: React.ReactNode }) {
+  const { user } = useMeta();
+  if (!isOwnerBwUser(user)) return <Navigate to="/home" replace />;
+  return <>{children}</>;
+}
+
+function AdminRoute({ children }: { children: React.ReactNode }) {
+  const { user } = useMeta();
+  if (!canAccessAdminLogic(user) && !isOwnerBwUser(user)) return <Navigate to="/home" replace />;
+  return <>{children}</>;
+}
+
+function HomeRedirect() {
+  const { isOwner } = useMeta();
+  return <Navigate to={isOwner ? '/owner' : '/home'} replace />;
+}
+
+function WrappedShellRoute({ children }: { children: React.ReactNode }) {
+  return (
+    <RequireAuth>
+      <Shell>
+        <Suspense fallback={<BrandSplashScreen message="Opening Betterway Desk…" />}>{children}</Suspense>
+      </Shell>
+    </RequireAuth>
+  );
+}
+
+export function App() {
+  return (
+    <AppErrorBoundary>
+      <Suspense fallback={<BrandSplashScreen />}>
+        <Routes>
+          {/* Public & Standalone Authentication */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/accept-invite" element={<AcceptInvite />} />
+
+          {/* Public Client, Partner, Kiosk & App Install Routes */}
+          <Route path="/portal" element={<PortalPage />} />
+          <Route path="/partner-portal" element={<PartnerPortalPage />} />
+          <Route path="/kiosk" element={<ReceptionQrPage kioskMode />} />
+          <Route path="/reception-qr" element={<ReceptionQrPage />} />
+          <Route path="/card/:slug" element={<PublicDigitalCardPage />} />
+          <Route path="/get-app" element={<PublicAppDownloadPage />} />
+          <Route path="/app" element={<PublicAppDownloadPage />} />
+          <Route path="/get-inside" element={<PublicInsideDownloadPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+
+          {/* Standalone Authenticated Routes (Outside OS Shell) */}
+          <Route
+            path="/inside/*"
+            element={
+              <RequireAuth>
+                <InsideApp />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/print/:entity/:id"
+            element={
+              <RequireAuth>
+                <PrintPage />
+              </RequireAuth>
+            }
+          />
+
+          {/* Main OS Shell Routes */}
+          <Route path="/" element={<WrappedShellRoute><HomeRedirect /></WrappedShellRoute>} />
+          <Route path="/home" element={<WrappedShellRoute><Launcher /></WrappedShellRoute>} />
+          <Route path="/owner" element={<WrappedShellRoute><OwnerRoute><OwnerHome /></OwnerRoute></WrappedShellRoute>} />
+          <Route path="/decisions" element={<WrappedShellRoute><OwnerRoute><DecisionsPage /></OwnerRoute></WrappedShellRoute>} />
+          <Route path="/owner-suite" element={<WrappedShellRoute><OwnerRoute><OwnerSuitePage /></OwnerRoute></WrappedShellRoute>} />
+          <Route path="/withdrawals" element={<WrappedShellRoute><OwnerRoute><WithdrawalsPage /></OwnerRoute></WrappedShellRoute>} />
+
+          <Route path="/dashboard" element={<WrappedShellRoute><Dashboard /></WrappedShellRoute>} />
+          <Route path="/advisor-desk" element={<WrappedShellRoute><AdvisorDeskPage /></WrappedShellRoute>} />
+          <Route path="/mortgage-desk" element={<WrappedShellRoute><MortgageDeskPage /></WrappedShellRoute>} />
+          <Route path="/coordinator" element={<WrappedShellRoute><CoordinatorPage /></WrappedShellRoute>} />
+          <Route path="/pipeline" element={<WrappedShellRoute><PipelinePage /></WrappedShellRoute>} />
+          <Route path="/sales" element={<WrappedShellRoute><SalesDisbursalPage /></WrappedShellRoute>} />
+          <Route path="/calculators" element={<WrappedShellRoute><CalculatorsPage /></WrappedShellRoute>} />
+          <Route path="/demo" element={<WrappedShellRoute><DemoScenariosPage /></WrappedShellRoute>} />
+          <Route path="/academy" element={<WrappedShellRoute><AcademyPage /></WrappedShellRoute>} />
+          <Route path="/partners" element={<WrappedShellRoute><PartnerAgentsPage /></WrappedShellRoute>} />
+          <Route path="/digital-cards" element={<WrappedShellRoute><DigitalCardsPage /></WrappedShellRoute>} />
+          <Route path="/field-duty" element={<WrappedShellRoute><FieldDutyPage /></WrappedShellRoute>} />
+          <Route path="/field-live" element={<WrappedShellRoute><FieldLiveMapPage /></WrappedShellRoute>} />
+          <Route path="/cold-calling" element={<WrappedShellRoute><ColdCallingPage /></WrappedShellRoute>} />
+          <Route path="/crm-hub" element={<WrappedShellRoute><CrmHubPage /></WrappedShellRoute>} />
+          <Route path="/crm-vault" element={<WrappedShellRoute><CrmVaultPage /></WrappedShellRoute>} />
+          <Route path="/client-vault" element={<WrappedShellRoute><ClientVaultPage /></WrappedShellRoute>} />
+          <Route path="/my-deals" element={<WrappedShellRoute><MyAssignedDealsPage /></WrappedShellRoute>} />
+          <Route path="/command" element={<WrappedShellRoute><CommandCenterPage /></WrappedShellRoute>} />
+          <Route path="/master-log" element={<WrappedShellRoute><MasterLogPage /></WrappedShellRoute>} />
+          <Route path="/expenses" element={<WrappedShellRoute><ExpensesPage /></WrappedShellRoute>} />
+          <Route path="/commissions" element={<WrappedShellRoute><CommissionsPage /></WrappedShellRoute>} />
+          <Route path="/invoice-designer" element={<WrappedShellRoute><InvoiceDesignerPage /></WrappedShellRoute>} />
+          <Route path="/compliance" element={<WrappedShellRoute><CompliancePage /></WrappedShellRoute>} />
+          <Route path="/team" element={<WrappedShellRoute><TeamPage /></WrappedShellRoute>} />
+          <Route path="/warnings" element={<WrappedShellRoute><WarningsPage /></WrappedShellRoute>} />
+          <Route path="/my-work" element={<WrappedShellRoute><MyWorkPage /></WrappedShellRoute>} />
+          <Route path="/automations" element={<WrappedShellRoute><AutomationsPage /></WrappedShellRoute>} />
+          <Route path="/website" element={<WrappedShellRoute><WebsiteStudioPage /></WrappedShellRoute>} />
+          <Route path="/utilities" element={<WrappedShellRoute><UtilitiesHubPage /></WrappedShellRoute>} />
+          <Route path="/word" element={<WrappedShellRoute><WordStudioPage /></WrappedShellRoute>} />
+          <Route path="/translator" element={<WrappedShellRoute><TranslatorPage /></WrappedShellRoute>} />
+          <Route path="/search" element={<WrappedShellRoute><UnifiedSearchPage /></WrappedShellRoute>} />
+          <Route path="/customise-ui" element={<WrappedShellRoute><CustomiseUiPage /></WrappedShellRoute>} />
+          <Route path="/mobile-apps" element={<WrappedShellRoute><MobileAppsPage /></WrappedShellRoute>} />
+          <Route path="/recycle-bin" element={<WrappedShellRoute><RecycleBinPage /></WrappedShellRoute>} />
+          <Route path="/market" element={<WrappedShellRoute><MarketPage /></WrappedShellRoute>} />
+          <Route path="/sidebar" element={<WrappedShellRoute><SidebarPage /></WrappedShellRoute>} />
+
+          <Route path="/studio" element={<WrappedShellRoute><StudioPage /></WrappedShellRoute>} />
+          <Route path="/reports" element={<WrappedShellRoute><ReportsPage /></WrappedShellRoute>} />
+          <Route path="/calendar" element={<WrappedShellRoute><CalendarPage /></WrappedShellRoute>} />
+          <Route path="/documents" element={<WrappedShellRoute><DocumentsPage /></WrappedShellRoute>} />
+          <Route path="/documents-tools" element={<WrappedShellRoute><DocumentToolsPage /></WrappedShellRoute>} />
+          <Route path="/profile" element={<WrappedShellRoute><ProfilePage /></WrappedShellRoute>} />
+          <Route path="/ai" element={<WrappedShellRoute><AiPage /></WrappedShellRoute>} />
+          <Route path="/whatsapp" element={<WrappedShellRoute><WhatsAppPage /></WrappedShellRoute>} />
+          <Route path="/email" element={<WrappedShellRoute><EmailPage /></WrappedShellRoute>} />
+          <Route path="/chat" element={<WrappedShellRoute><ChatPage /></WrappedShellRoute>} />
+          <Route path="/lists" element={<WrappedShellRoute><CustomListsPage /></WrappedShellRoute>} />
+          <Route path="/sections" element={<WrappedShellRoute><SectionsPage /></WrappedShellRoute>} />
+          <Route path="/integrations" element={<WrappedShellRoute><IntegrationsPage /></WrappedShellRoute>} />
+
+          {/* Admin Governance Routes */}
+          <Route path="/admin/users" element={<WrappedShellRoute><AdminRoute><AdminUsersPage /></AdminRoute></WrappedShellRoute>} />
+          <Route path="/admin/settings" element={<WrappedShellRoute><AdminRoute><AdminSettingsPage /></AdminRoute></WrappedShellRoute>} />
+          <Route path="/admin/audit" element={<WrappedShellRoute><AdminRoute><AdminAuditPage /></AdminRoute></WrappedShellRoute>} />
+          <Route path="/admin/backup" element={<WrappedShellRoute><AdminRoute><AdminBackupPage /></AdminRoute></WrappedShellRoute>} />
+
+          {/* Generic Dynamic Entity Ledger Routes */}
+          <Route path="/e/:entity" element={<WrappedShellRoute><EntityListPage /></WrappedShellRoute>} />
+          <Route path="/e/:entity/new" element={<WrappedShellRoute><EntityFormPage /></WrappedShellRoute>} />
+          <Route path="/e/:entity/:id/edit" element={<WrappedShellRoute><EntityFormPage /></WrappedShellRoute>} />
+          <Route path="/e/:entity/:id" element={<WrappedShellRoute><EntityRecordPage /></WrappedShellRoute>} />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </AppErrorBoundary>
+  );
+}
