@@ -1,0 +1,908 @@
+import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+import { openDatabase, q, runInDb } from '../src/server/db'
+import { syncSchema } from '../src/server/schema'
+import { seedReference } from '../src/server/seed'
+import { createSession, loadUser } from '../src/server/auth'
+import { setLocalStorageRootForTests } from '../src/server/integrations/storage'
+import { buildApp, COOKIE } from '../src/server/app'
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-website-compat-'))
+const dbPath = path.join(tmpDir, 'betterway-compat.db')
+const uploadsDir = path.join(tmpDir, 'uploads')
+fs.mkdirSync(uploadsDir, { recursive: true })
+setLocalStorageRootForTests(uploadsDir)
+
+const testDb = openDatabase(dbPath)
+
+const INTAKE_SECRET = 'bw-test-intake-hmac-secret-2026'
+const HIKVISION_SECRET = 'bw-test-hikvision-secret-2026'
+const BANK_MAIL_SECRET = 'bw-test-bank-mail-secret-2026'
+const CRON_SECRET = 'bw-test-cron-secret-2026'
+const SESSION_SECRET = 'bw-test-session-secret-2026'
+
+const prevEnv: Record<string, string | undefined> = {
+  BW_INTAKE_HMAC_SECRET: process.env.BW_INTAKE_HMAC_SECRET,
+  BW_HIKVISION_HMAC_SECRET: process.env.BW_HIKVISION_HMAC_SECRET,
+  BW_BANK_MAIL_WEBHOOK_SECRET: process.env.BW_BANK_MAIL_WEBHOOK_SECRET,
+  CRON_SECRET: process.env.CRON_SECRET,
+  BW_SESSION_SECRET: process.env.BW_SESSION_SECRET,
+  BW_CLOUDFLARE_EDGE_SECRET: process.env.BW_CLOUDFLARE_EDGE_SECRET,
+  NODE_ENV: process.env.NODE_ENV,
+}
+
+process.env.BW_INTAKE_HMAC_SECRET = INTAKE_SECRET
+process.env.BW_HIKVISION_HMAC_SECRET = HIKVISION_SECRET
+process.env.BW_BANK_MAIL_WEBHOOK_SECRET = BANK_MAIL_SECRET
+process.env.CRON_SECRET = CRON_SECRET
+process.env.BW_SESSION_SECRET = SESSION_SECRET
+delete process.env.BW_CLOUDFLARE_EDGE_SECRET
+
+function signIntake(rawBody: string, secret = INTAKE_SECRET, ts?: string): Record<string, string> {
+  const payload = ts ? `${ts}.${rawBody}` : rawBody
+  const sig = `sha256=${crypto.createHmac('sha256', secret).update(payload).digest('hex')}`
+  return ts ? { 'x-betterway-signature': sig, 'x-betterway-timestamp': ts } : { 'x-betterway-signature': sig }
+}
+
+function signRelayIp(ip: string, ts = String(Date.now()), secret = INTAKE_SECRET): Record<string, string> {
+  const sig = crypto.createHmac('sha256', secret).update(`${ip}|${ts}`).digest('hex')
+  return {
+    'x-betterway-client-ip': ip,
+    'x-betterway-relay-ts': ts,
+    'x-betterway-relay-sig': sig,
+  }
+}
+
+function signHikvision(rawBody: string, secret = HIKVISION_SECRET): string {
+  return `sha256=${crypto.createHmac('sha256', secret).update(rawBody).digest('hex')}`
+}
+
+function parseSetCookies(res: { headers: Record<string, any> }): Record<string, string> {
+  const raw = res.headers['set-cookie']
+  const list = Array.isArray(raw) ? raw : raw ? [String(raw)] : []
+  const out: Record<string, string> = {}
+  for (const line of list) {
+    const first = line.split(';')[0] ?? ''
+    const eq = first.indexOf('=')
+    if (eq > 0) out[first.slice(0, eq).trim()] = first.slice(eq + 1).trim()
+  }
+  return out
+}
+
+function buildMultipartPdf(boundary: string, docId: string, filename: string, contentType: string, content: Buffer): Buffer {
+  const head1 = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="docId"\r\n\r\n${docId}\r\n`,
+    'utf8',
+  )
+  const head2 = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${contentType}\r\n\r\n`,
+    'utf8',
+  )
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8')
+  return Buffer.concat([head1, head2, content, tail])
+}
+
+try {
+  await runInDb(testDb, async () => {
+    syncSchema()
+    await seedReference()
+
+    const app = await buildApp()
+
+    const userByEmail = (email: string) => {
+      const id = q.val<number>(`SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, email.toLowerCase())
+      assert.ok(id, `Seeded user missing: ${email}`)
+      const u = loadUser(id)
+      assert.ok(u, `Failed to load user: ${email}`)
+      return u
+    }
+
+    const warda = userByEmail('warda@betterwaymortgages.com')
+    const shabib = userByEmail('shabib@betterwaymortgages.com')
+    const daniel = userByEmail('daniel@betterwaymortgages.com')
+    const elton = userByEmail('elton@betterwaymortgages.com')
+    const asif = userByEmail('asif@betterwaymortgages.com')
+    const reshma = userByEmail('reshma@betterwaymortgages.com')
+
+    const cookieFor = (userId: number) => `${COOKIE}=${createSession(userId, '127.0.0.1', 'compat-test').token}`
+    const wardaCookie = cookieFor(warda.id)
+    const shabibCookie = cookieFor(shabib.id)
+    const danielCookie = cookieFor(daniel.id)
+    const eltonCookie = cookieFor(elton.id)
+    const asifCookie = cookieFor(asif.id)
+    const reshmaCookie = cookieFor(reshma.id)
+
+    // -----------------------------------------------------------------------
+    // 1. Health & Cloudflare Origin Lock
+    // -----------------------------------------------------------------------
+    {
+      const healthRes = await app.inject({ method: 'GET', url: '/api/health' })
+      assert.equal(healthRes.statusCode, 200)
+      const healthBody = healthRes.json()
+      assert.equal(healthBody.status, 'operational')
+      assert.equal(healthBody.service, 'betterway-os')
+
+      process.env.BW_CLOUDFLARE_EDGE_SECRET = 'edge-lock-secret-xyz'
+      try {
+        const lockedRes = await app.inject({ method: 'GET', url: '/api/v1/public/rates' })
+        assert.equal(lockedRes.statusCode, 403, 'Non-health request without X-Betterway-Edge-Secret must return 403')
+        assert.equal(lockedRes.json().error, 'ORIGIN_LOCKED')
+
+        const badEdgeRes = await app.inject({
+          method: 'GET',
+          url: '/api/v1/public/rates',
+          headers: { 'x-betterway-edge-secret': 'wrong-secret' },
+        })
+        assert.equal(badEdgeRes.statusCode, 403)
+        assert.equal(badEdgeRes.json().error, 'ORIGIN_LOCKED')
+
+        const exemptHealthRes = await app.inject({ method: 'GET', url: '/api/health' })
+        assert.equal(exemptHealthRes.statusCode, 200, '/api/health must always remain exempt from Origin Lock')
+        assert.equal(exemptHealthRes.json().status, 'operational')
+
+        const unlockedRes = await app.inject({
+          method: 'GET',
+          url: '/api/v1/public/rates',
+          headers: { 'x-betterway-edge-secret': 'edge-lock-secret-xyz' },
+        })
+        assert.equal(unlockedRes.statusCode, 200)
+      } finally {
+        delete process.env.BW_CLOUDFLARE_EDGE_SECRET
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. Production Demo Lockdown & Prototype Pollution Stripping
+    // -----------------------------------------------------------------------
+    {
+      const prevNodeEnv = process.env.NODE_ENV
+      process.env.NODE_ENV = 'production'
+      try {
+        const demoBlocked = await app.inject({
+          method: 'GET',
+          url: '/api/advisor-desk/today',
+          headers: { cookie: `${COOKIE}=demo.fake-token` },
+        })
+        assert.equal(demoBlocked.statusCode, 403, 'Demo sessions must be refused with 403 when NODE_ENV=production')
+      } finally {
+        if (prevNodeEnv === undefined) delete process.env.NODE_ENV
+        else process.env.NODE_ENV = prevNodeEnv
+      }
+
+      const protoRes = await app.inject({
+        method: 'POST',
+        url: '/api/mortgage-desk/eligibility',
+        headers: {
+          cookie: asifCookie,
+          'x-bw-client': 'web',
+          'content-type': 'application/json',
+        },
+        payload: '{"__proto__":{"polluted":"yes"},"monthlyIncomeAed":-10,"propertyValueAed":2000000}',
+      })
+      assert.equal(({} as any).polluted, undefined, 'Prototype pollution keys must be stripped by parser')
+      assert.equal(protoRes.statusCode, 400)
+      assert.ok(protoRes.json().error && protoRes.json().fields, 'Validation errors must return { error, fields }')
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. Intake Leads (HMAC, Replay Timestamp, Relay IP, Deduplication)
+    // -----------------------------------------------------------------------
+    {
+      const leadPayload = JSON.stringify({
+        contactName: 'Rami Al Khoury',
+        contactPhone: '+971 50 777 8899',
+        contactEmail: 'rami.khoury@example.com',
+        formId: 'calculator-lead',
+        source: 'betterwaymortgages.ae',
+        propertyPriceAed: 3_000_000,
+        monthlyIncomeAed: 55_000,
+      })
+
+      const unsignedRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/intake/leads',
+        headers: { 'content-type': 'application/json' },
+        payload: leadPayload,
+      })
+      assert.equal(unsignedRes.statusCode, 401, 'Unsigned intake lead must be rejected')
+
+      const badHmacRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/intake/leads',
+        headers: { 'content-type': 'application/json', 'x-betterway-signature': 'sha256=deadbeef' },
+        payload: leadPayload,
+      })
+      assert.equal(badHmacRes.statusCode, 401, 'Bad-HMAC intake lead must be rejected')
+
+      const staleTs = String(Date.now() - 10 * 60_000)
+      const staleRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/intake/leads',
+        headers: { 'content-type': 'application/json', ...signIntake(leadPayload, INTAKE_SECRET, staleTs) },
+        payload: leadPayload,
+      })
+      assert.equal(staleRes.statusCode, 401, 'Stale timestamp (>5m) intake lead must be rejected')
+
+      const freshTs = String(Date.now())
+      const okLeadRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/intake/leads',
+        headers: {
+          'content-type': 'application/json',
+          ...signIntake(leadPayload, INTAKE_SECRET, freshTs),
+          ...signRelayIp('203.0.113.10'),
+        },
+        payload: leadPayload,
+      })
+      assert.equal(okLeadRes.statusCode, 201)
+      const okLead = okLeadRes.json()
+      assert.equal(okLead.ok, true)
+      assert.match(okLead.referenceCode, /^BW-REF-2026-[A-Z0-9]{6,}$/)
+
+      // Deduplicate by phone/email across channels
+      const dupPayload = JSON.stringify({
+        contactName: 'Rami Al Khoury',
+        contactPhone: '+971507778899',
+        contactEmail: 'rami.khoury@example.com',
+        formId: 'whatsapp-callback',
+        source: 'WhatsApp',
+      })
+      const dupRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/intake/leads',
+        headers: { 'content-type': 'application/json', ...signIntake(dupPayload) },
+        payload: dupPayload,
+      })
+      assert.equal(dupRes.statusCode, 200)
+      assert.equal(dupRes.json().duplicate, true)
+      assert.equal(dupRes.json().referenceCode, okLead.referenceCode)
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. Online Applications + Client Portal Isolation + Upload + 429 Rate Limit
+    // -----------------------------------------------------------------------
+    let appRefId = ''
+    let appCaseId = ''
+    let clientPortalCookie = ''
+    let uploadDocId = ''
+    const clientPassword = 'ClientStrongPass!2026'
+
+    {
+      const makeAppBody = (idx: number, email = `priya.nair.${idx}@example.com`, phone = `+971 50 123 45${String(idx).padStart(2, '0')}`) =>
+        JSON.stringify({
+          applicant: {
+            fullName: `Priya Raman Nair ${idx}`,
+            email,
+            phone,
+            nationality: 'Indian',
+            residency: 'expat_resident',
+            employmentType: 'salaried',
+            employerOrCompanyName: 'Acme FZ LLC',
+            monthlyIncomeAed: 42_000,
+            existingEmisAed: 1_500,
+            creditCardLimitsAed: 30_000,
+          },
+          property: {
+            emirate: 'Dubai',
+            community: 'Dubai Hills Estate',
+            propertyType: 'Apartment',
+            transactionType: 'Resale Purchase (Secondary)',
+            propertyValueAed: 2_000_000,
+            requestedLoanAed: 1_600_000,
+          },
+          consent: { creditCheck: true, shareWithBanks: true, privacyNotice: true },
+          password: clientPassword,
+          sourcePage: '/apply',
+        })
+
+      const body1 = makeAppBody(1)
+      const unsignedApp = await app.inject({
+        method: 'POST',
+        url: '/api/v1/intake/applications',
+        headers: { 'content-type': 'application/json' },
+        payload: body1,
+      })
+      assert.equal(unsignedApp.statusCode, 401)
+
+      const badHmacApp = await app.inject({
+        method: 'POST',
+        url: '/api/v1/intake/applications',
+        headers: { 'content-type': 'application/json', 'x-betterway-signature': 'sha256=bad' },
+        payload: body1,
+      })
+      assert.equal(badHmacApp.statusCode, 401)
+
+      const staleTs = String(Date.now() - 8 * 60_000)
+      const staleApp = await app.inject({
+        method: 'POST',
+        url: '/api/v1/intake/applications',
+        headers: { 'content-type': 'application/json', ...signIntake(body1, INTAKE_SECRET, staleTs) },
+        payload: body1,
+      })
+      assert.equal(staleApp.statusCode, 401)
+
+      const appIp = '198.51.100.42'
+      const okAppRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/intake/applications',
+        headers: {
+          'content-type': 'application/json',
+          ...signIntake(body1, INTAKE_SECRET, String(Date.now())),
+          ...signRelayIp(appIp),
+        },
+        payload: body1,
+      })
+      assert.equal(okAppRes.statusCode, 201)
+      const okApp = okAppRes.json()
+      assert.equal(okApp.ok, true)
+      assert.match(okApp.refId, /^BW-LGN-2026-[A-Z0-9]{6,}$/)
+      assert.ok(okApp.caseLoginId)
+      appRefId = okApp.refId
+      appCaseId = String(okApp.caseLoginId)
+
+      const setCookies = parseSetCookies(okAppRes)
+      assert.ok(setCookies.bw_client_portal_session, 'Must set signed bw_client_portal_session cookie')
+      clientPortalCookie = `bw_client_portal_session=${setCookies.bw_client_portal_session}`
+
+      // Verify DB row has stage 02_ELIGIBILITY, Team Manager Daniel, and NEVER stores plaintext password
+      const dbCaseRow = q.get<any>(`SELECT * FROM case_logins WHERE id = ?`, Number(appCaseId))
+      assert.ok(dbCaseRow)
+      assert.equal(dbCaseRow.pipeline_stage, '02_ELIGIBILITY')
+      assert.equal(dbCaseRow.team_manager_user_id, daniel.id)
+      assert.ok(!JSON.stringify(dbCaseRow).includes(clientPassword), 'Plaintext password must NEVER be stored in DB')
+
+      // Internal staff note added by Daniel must NOT leak to client portal
+      const staffNoteRes = await app.inject({
+        method: 'PATCH',
+        url: `/api/v1/case-logins/${appCaseId}`,
+        headers: { cookie: danielCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({
+          addNote: { message: 'INTERNAL_STAFF_RATE_NOTE: 0.90% DSA margin check', clientVisible: false },
+        }),
+      })
+      assert.equal(staffNoteRes.statusCode, 200)
+
+      // GET /api/v1/portal/me strictly sanitized
+      const portalMeRes = await app.inject({
+        method: 'GET',
+        url: '/api/v1/portal/me',
+        headers: { cookie: clientPortalCookie },
+      })
+      assert.equal(portalMeRes.statusCode, 200)
+      const portalMe = portalMeRes.json()
+      assert.equal(portalMe.authenticated, true)
+      assert.equal(portalMe.application.refId, appRefId)
+      assert.equal(portalMe.application.pipelineStage, '02_ELIGIBILITY')
+      assert.ok(Array.isArray(portalMe.application.documents) && portalMe.application.documents.length > 0)
+      uploadDocId = String(portalMe.application.documents[0].id)
+
+      const serializedMe = JSON.stringify(portalMe)
+      assert.ok(!serializedMe.includes('INTERNAL_STAFF_RATE_NOTE'), 'Staff internal notes must NEVER leak to /api/v1/portal/me')
+      assert.ok(!serializedMe.includes('storagePath') && !serializedMe.includes('storage_path'), 'Raw storage paths must NEVER leak')
+      assert.ok(!serializedMe.includes('passwordHash') && !serializedMe.includes('tempPassword'), 'Password hashes must NEVER leak')
+
+      // Cross-case query attempt -> 403
+      const crossCaseRes = await app.inject({
+        method: 'GET',
+        url: `/api/v1/portal/me?refId=BW-LGN-2026-OTHER1`,
+        headers: { cookie: clientPortalCookie },
+      })
+      assert.equal(crossCaseRes.statusCode, 403)
+
+      // Client note append
+      const clientNoteRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/portal/notes',
+        headers: { cookie: clientPortalCookie, 'content-type': 'application/json' },
+        payload: JSON.stringify({ message: 'Uploaded my salary certificate, please check.' }),
+      })
+      assert.equal(clientNoteRes.statusCode, 200)
+      assert.ok(
+        clientNoteRes.json().application.notes.some((n: any) => n.message.includes('Uploaded my salary certificate')),
+      )
+
+      // Document upload: reject fake .pdf containing plain text -> 400
+      const fakeBoundary = '----bwFakePdfBoundary'
+      const fakePdfPayload = buildMultipartPdf(
+        fakeBoundary,
+        uploadDocId,
+        'payslip.pdf',
+        'application/pdf',
+        Buffer.from('This is plain text pretending to be a PDF', 'utf8'),
+      )
+      const badUploadRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/portal/documents/file',
+        headers: {
+          cookie: clientPortalCookie,
+          'content-type': `multipart/form-data; boundary=${fakeBoundary}`,
+        },
+        payload: fakePdfPayload,
+      })
+      assert.equal(badUploadRes.statusCode, 400, 'Fake .pdf containing plain text must be rejected with 400')
+
+      // Document upload: accept valid PDF magic bytes
+      const validBoundary = '----bwValidPdfBoundary'
+      const validPdfPayload = buildMultipartPdf(
+        validBoundary,
+        uploadDocId,
+        'passport.pdf',
+        'application/pdf',
+        Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n', 'utf8'),
+      )
+      const okUploadRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/portal/documents/file',
+        headers: {
+          cookie: clientPortalCookie,
+          'content-type': `multipart/form-data; boundary=${validBoundary}`,
+        },
+        payload: validPdfPayload,
+      })
+      assert.equal(okUploadRes.statusCode, 200)
+      const uploadedDoc = okUploadRes.json().application.documents.find((d: any) => String(d.id) === uploadDocId)
+      assert.equal(uploadedDoc.status, 'uploaded')
+      assert.equal(uploadedDoc.fileName, 'passport.pdf')
+      assert.equal(uploadedDoc.storagePath, undefined)
+
+      // Logout + re-login via /api/v1/portal/auth
+      const logoutRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/portal/logout',
+        headers: { cookie: clientPortalCookie },
+      })
+      assert.equal(logoutRes.statusCode, 200)
+
+      const authRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/portal/auth',
+        headers: { 'content-type': 'application/json' },
+        payload: JSON.stringify({ refId: appRefId, password: clientPassword }),
+      })
+      assert.equal(authRes.statusCode, 200)
+      assert.ok(parseSetCookies(authRes).bw_client_portal_session)
+
+      // 6th signed /api/v1/intake/applications within 15m from same relayed IP must return 429
+      for (let i = 2; i <= 5; i++) {
+        const b = makeAppBody(i)
+        const r = await app.inject({
+          method: 'POST',
+          url: '/api/v1/intake/applications',
+          headers: { 'content-type': 'application/json', ...signIntake(b), ...signRelayIp(appIp) },
+          payload: b,
+        })
+        assert.equal(r.statusCode, 201, `Application #${i} within 5/15m cap should succeed`)
+      }
+      const b6 = makeAppBody(6)
+      const r6 = await app.inject({
+        method: 'POST',
+        url: '/api/v1/intake/applications',
+        headers: { 'content-type': 'application/json', ...signIntake(b6), ...signRelayIp(appIp) },
+        payload: b6,
+      })
+      assert.equal(r6.statusCode, 429, '6th signed /api/v1/intake/applications within 15m from same IP must return 429')
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. Public Rates, CMS, vCard & Mobile Update Status (Legacy Build 48)
+    // -----------------------------------------------------------------------
+    {
+      const pubRates = await app.inject({ method: 'GET', url: '/api/v1/public/rates' })
+      assert.equal(pubRates.statusCode, 200)
+      assert.equal(pubRates.json().banks.length, 12)
+      assert.ok(pubRates.json().eibor.threeMonth > 0)
+
+      const pubCms = await app.inject({ method: 'GET', url: '/api/v1/public/cms' })
+      assert.equal(pubCms.statusCode, 200)
+      assert.equal(pubCms.json().team.length, 9)
+
+      const vcard = await app.inject({ method: 'GET', url: '/api/v1/public/vcard/warda-kapadia' })
+      assert.equal(vcard.statusCode, 200)
+      assert.match(String(vcard.headers['content-type']), /text\/vcard/i)
+      assert.ok(vcard.body.includes('BEGIN:VCARD') && vcard.body.includes('Warda Kapadia'))
+
+      const mob48 = await app.inject({
+        method: 'GET',
+        url: '/api/v1/mobile/update-status',
+        headers: { 'x-bw-client': 'native', 'x-bw-app-build': '48', 'x-bw-app-version': '4.0.0' },
+      })
+      assert.equal(mob48.statusCode, 200)
+      assert.equal(mob48.json().updateRequired, true, 'Legacy build 48 must immediately get updateRequired: true')
+      assert.equal(mob48.json().myBuild, 48)
+      assert.ok(Number(mob48.json().latestBuild) > 48)
+
+      const mobNew = await app.inject({
+        method: 'GET',
+        url: '/api/v1/mobile/update-status',
+        headers: { 'x-bw-client': 'native', 'x-bw-app-build': '999' },
+      })
+      assert.equal(mobNew.statusCode, 200)
+      assert.equal(mobNew.json().updateRequired, false)
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. Partner Portal Flow (Register -> Approve -> Login -> Referral -> Payout -> Sanitized /me)
+    // -----------------------------------------------------------------------
+    {
+      const partnerPass = 'PartnerSecret!2026'
+      const regBody = JSON.stringify({
+        contactName: 'Omar Haddad',
+        agencyName: 'Haddad Luxury Realty LLC',
+        email: 'omar@haddadrealty.ae',
+        phone: '+971 55 400 1122',
+        reraOrn: 'ORN-7788',
+        reraBrn: 'BRN-12345',
+        tradeLicense: 'DED-987654',
+        corporateBankName: 'Emirates NBD',
+        corporateIban: 'AE070331234567890123456',
+        password: partnerPass,
+        agreement: true,
+      })
+
+      const unsignedReg = await app.inject({
+        method: 'POST',
+        url: '/api/v1/partner-portal/register',
+        headers: { 'content-type': 'application/json' },
+        payload: regBody,
+      })
+      assert.equal(unsignedReg.statusCode, 401)
+
+      const regRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/partner-portal/register',
+        headers: { 'content-type': 'application/json', ...signIntake(regBody) },
+        payload: regBody,
+      })
+      assert.equal(regRes.statusCode, 201)
+      const partnerId = String(regRes.json().partnerId)
+
+      // Pending partner cannot sign in yet
+      const pendingAuth = await app.inject({
+        method: 'POST',
+        url: '/api/v1/partner-portal/auth',
+        headers: { 'content-type': 'application/json' },
+        payload: JSON.stringify({ email: 'omar@haddadrealty.ae', password: partnerPass }),
+      })
+      assert.equal(pendingAuth.statusCode, 403)
+
+      // Advisor cannot approve partner -> 403
+      const advisorApprove = await app.inject({
+        method: 'PATCH',
+        url: `/api/v1/partners/${partnerId}`,
+        headers: { cookie: asifCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({ action: 'approve' }),
+      })
+      assert.equal(advisorApprove.statusCode, 403)
+
+      // Team Manager approves partner -> 200
+      const tmApprove = await app.inject({
+        method: 'PATCH',
+        url: `/api/v1/partners/${partnerId}`,
+        headers: { cookie: danielCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({ action: 'approve', note: 'Verified RERA ORN & DED licence' }),
+      })
+      assert.equal(tmApprove.statusCode, 200)
+      assert.equal(tmApprove.json().partner.status, 'Approved')
+
+      // Partner logs in
+      const partnerAuth = await app.inject({
+        method: 'POST',
+        url: '/api/v1/partner-portal/auth',
+        headers: { 'content-type': 'application/json' },
+        payload: JSON.stringify({ email: 'omar@haddadrealty.ae', password: partnerPass }),
+      })
+      assert.equal(partnerAuth.statusCode, 200)
+      const pCookies = parseSetCookies(partnerAuth)
+      assert.ok(pCookies.bw_partner_session)
+      const partnerCookie = `bw_partner_session=${pCookies.bw_partner_session}`
+
+      // Partner submits referral
+      const refRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/partner-portal/referrals',
+        headers: { cookie: partnerCookie, 'content-type': 'application/json' },
+        payload: JSON.stringify({
+          clientName: 'Layla Al Mansoor',
+          clientPhone: '+971 52 999 8877',
+          clientEmail: 'layla.secret@example.com',
+          propertyPriceAed: 3_500_000,
+          propertyCommunity: 'Palm Jumeirah',
+          clientConsent: true,
+        }),
+      })
+      assert.equal(refRes.statusCode, 201)
+      const referralRef = refRes.json().referenceCode
+      assert.match(referralRef, /^BW-REF-2026-[A-Z0-9]{6,}$/)
+
+      // Reject personal account payout; create valid corporate payout subject to 2-of-2 Dual-Owner approval
+      const badPayout = await app.inject({
+        method: 'POST',
+        url: `/api/v1/partners/${partnerId}/payouts`,
+        headers: { cookie: wardaCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({
+          caseRefId: referralRef,
+          amountAed: 6_500,
+          payeeAccountType: 'PERSONAL',
+          destinationIban: 'AE070331234567890123456',
+          ornVerified: true,
+          bankLetterVerified: true,
+        }),
+      })
+      assert.equal(badPayout.statusCode, 400)
+
+      const okPayout = await app.inject({
+        method: 'POST',
+        url: `/api/v1/partners/${partnerId}/payouts`,
+        headers: { cookie: wardaCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({
+          caseRefId: referralRef,
+          amountAed: 6_500,
+          payeeAccountType: 'CORPORATE',
+          destinationIban: 'AE070331234567890123456',
+          ornVerified: true,
+          bankLetterVerified: true,
+        }),
+      })
+      assert.equal(okPayout.statusCode, 201)
+      assert.equal(okPayout.json().approval.requires_dual_owner, 1)
+      assert.equal(okPayout.json().approval.approval_mode, '2_OF_2')
+
+      // Partner /me strictly returns first name + stage + dates + payouts ONLY
+      const partnerMe = await app.inject({
+        method: 'GET',
+        url: '/api/v1/partner-portal/me',
+        headers: { cookie: partnerCookie },
+      })
+      assert.equal(partnerMe.statusCode, 200)
+      const pmBody = partnerMe.json()
+      assert.equal(pmBody.referrals.length, 1)
+      assert.equal(pmBody.referrals[0].clientFirstName, 'Layla')
+      assert.ok(pmBody.referrals[0].stage)
+      assert.deepEqual(Object.keys(pmBody.referrals[0]).sort(), ['clientFirstName', 'ref', 'stage', 'stageOrder', 'submittedAt', 'updatedAt'])
+      assert.equal(pmBody.payouts.length, 1)
+      assert.equal(pmBody.payouts[0].amountAed, 6_500)
+      const pmStr = JSON.stringify(pmBody)
+      assert.ok(!pmStr.includes('999 8877') && !pmStr.includes('layla.secret@example.com'), 'Partner /me must NEVER expose client phone/email/income/docs')
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. Hikvision Biometric Attendance
+    // -----------------------------------------------------------------------
+    {
+      const ev1 = JSON.stringify({
+        employeeNoString: 'BW-007',
+        eventTime: new Date().toISOString(),
+        deviceSerial: 'DS-K1T342MFX-OUDMETHA',
+      })
+      const badHik = await app.inject({
+        method: 'POST',
+        url: '/api/v1/attendance/hikvision',
+        headers: { 'content-type': 'application/json', 'x-betterway-hikvision-sig': 'sha256=bad' },
+        payload: ev1,
+      })
+      assert.equal(badHik.statusCode, 401)
+
+      const hik1 = await app.inject({
+        method: 'POST',
+        url: '/api/v1/attendance/hikvision',
+        headers: { 'content-type': 'application/json', 'x-betterway-hikvision-sig': signHikvision(ev1) },
+        payload: ev1,
+      })
+      assert.equal(hik1.statusCode, 201)
+      assert.equal(hik1.json().results[0].eventKind, 'CHECK_IN')
+
+      const ev2 = JSON.stringify({
+        employeeNoString: 'BW-007',
+        eventTime: new Date(Date.now() + 30_000).toISOString(),
+        deviceSerial: 'DS-K1T342MFX-OUDMETHA',
+      })
+      const hik2 = await app.inject({
+        method: 'POST',
+        url: '/api/v1/attendance/hikvision',
+        headers: { 'content-type': 'application/json', 'x-betterway-hikvision-sig': signHikvision(ev2) },
+        payload: ev2,
+      })
+      assert.equal(hik2.statusCode, 201)
+      assert.equal(hik2.json().results[0].eventKind, 'DOOR_REENTRY')
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. Rates Cron-Sync, Template & Sync-Sheet Drafts
+    // -----------------------------------------------------------------------
+    {
+      const noCronAuth = await app.inject({ method: 'GET', url: '/api/v1/rates/cron-sync' })
+      assert.equal(noCronAuth.statusCode, 401)
+
+      const badCronAuth = await app.inject({
+        method: 'GET',
+        url: '/api/v1/rates/cron-sync',
+        headers: { authorization: 'Bearer wrong-cron-secret' },
+      })
+      assert.equal(badCronAuth.statusCode, 401)
+
+      const okCron = await app.inject({
+        method: 'GET',
+        url: '/api/v1/rates/cron-sync',
+        headers: { authorization: `Bearer ${CRON_SECRET}` },
+      })
+      assert.equal(okCron.statusCode, 200)
+      assert.equal(okCron.json().ok, true)
+
+      const tplRes = await app.inject({
+        method: 'GET',
+        url: '/api/v1/rates/template',
+        headers: { cookie: wardaCookie },
+      })
+      assert.equal(tplRes.statusCode, 200)
+      assert.ok(tplRes.rawPayload.subarray(0, 2).toString('ascii') === 'PK', 'Template must be valid XLSX zip archive')
+
+      const draftSheetRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/rates/sync-sheet',
+        headers: { cookie: wardaCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({
+          mode: 'draft',
+          circularText: 'ENBD STL: 3.79% fixed for 3 years, follow-on 1.49% + 3M EIBOR',
+        }),
+      })
+      assert.equal(draftSheetRes.statusCode, 200)
+      assert.ok(draftSheetRes.json().draftsCreated >= 1)
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. Case Logins Parity, Isolation, Staff Download & Bank Mail Webhook
+    // -----------------------------------------------------------------------
+    {
+      const clRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/case-logins',
+        headers: { cookie: asifCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({
+          propertyDetails: {
+            emirate: 'Dubai',
+            community: 'Dubai Marina',
+            propertyType: 'Apartment',
+            transactionType: 'Resale Purchase (Secondary)',
+            propertyValueAed: 3_000_000,
+            requestedLoanAed: 2_400_000,
+          },
+          mainApplicant: {
+            fullName: 'Tariq Mansoor',
+            workEmail: 'tariq@corp.ae',
+            phone: '+971 50 333 4455',
+            residency: 'expat_resident',
+            employmentType: 'salaried',
+            monthlyIncomeAed: 50_000,
+          },
+          coBorrower: {
+            fullName: 'Nadia Mansoor',
+            relationshipToMain: 'Spouse',
+            workEmail: 'nadia@corp.ae',
+            phone: '+971 50 333 4456',
+            residency: 'expat_resident',
+            employmentType: 'salaried',
+            monthlyIncomeAed: 30_000,
+          },
+        }),
+      })
+      assert.equal(clRes.statusCode, 201)
+      const createdCl = clRes.json().caseLogin
+      assert.ok(createdCl.documents.some((d: any) => d.owner === 'main_applicant'))
+      assert.ok(createdCl.documents.some((d: any) => d.owner === 'co_borrower'), 'Must generate Co-Borrower checklist parity')
+
+      // Reshma (other ADVISOR) must get 403
+      const reshmaBlocked = await app.inject({
+        method: 'GET',
+        url: `/api/v1/case-logins/${createdCl.id}`,
+        headers: { cookie: reshmaCookie },
+      })
+      assert.equal(reshmaBlocked.statusCode, 403)
+
+      // Elton (Operations Manager) can download uploaded document from client portal case
+      const staffDownload = await app.inject({
+        method: 'GET',
+        url: `/api/v1/case-logins/${appCaseId}/documents/${uploadDocId}/file`,
+        headers: { cookie: eltonCookie },
+      })
+      assert.equal(staffDownload.statusCode, 200)
+      assert.ok(staffDownload.rawPayload.toString('utf8').startsWith('%PDF-1.4'))
+
+      // Bank Mail Webhook
+      const badMail = await app.inject({
+        method: 'POST',
+        url: '/api/v1/case-logins/bank-mail-webhook',
+        headers: { 'content-type': 'application/json', 'x-webhook-secret': 'bad-secret' },
+        payload: JSON.stringify({ subject: 'Test', body: 'Hello' }),
+      })
+      assert.equal(badMail.statusCode, 401)
+
+      const okMail = await app.inject({
+        method: 'POST',
+        url: '/api/v1/case-logins/bank-mail-webhook',
+        headers: { 'content-type': 'application/json', 'x-webhook-secret': BANK_MAIL_SECRET },
+        payload: JSON.stringify({
+          caseRefId: createdCl.refId,
+          bankName: 'Emirates NBD',
+          fromEmail: 'mortgages@emiratesnbd.com',
+          subject: `${createdCl.refId} Additional Documents Required`,
+          body: 'Please provide updated Salary Certificate and 6 months Bank Statements and AECB Report.',
+          messageId: 'msg-enbd-001',
+        }),
+      })
+      assert.equal(okMail.statusCode, 201)
+      assert.equal(okMail.json().caseRefId, createdCl.refId)
+      assert.ok(okMail.json().analysis)
+    }
+
+    // -----------------------------------------------------------------------
+    // 10. Mortgage Desk & Advisor Desk
+    // -----------------------------------------------------------------------
+    {
+      const eligRes = await app.inject({
+        method: 'POST',
+        url: '/api/mortgage-desk/eligibility',
+        headers: { cookie: asifCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({
+          monthlyIncomeAed: 45_000,
+          propertyValueAed: 2_500_000,
+          existingEmisAed: 1_500,
+          creditCardLimitsAed: 40_000,
+          residency: 'expat_resident',
+          employment: 'salaried',
+          firstProperty: true,
+        }),
+      })
+      assert.equal(eligRes.statusCode, 200)
+      assert.equal(eligRes.json().summary.overallStatus, 'Eligible')
+      assert.equal(eligRes.json().banks.length, 12)
+
+      const dbrRes = await app.inject({
+        method: 'POST',
+        url: '/api/mortgage-desk/dbr',
+        headers: { cookie: asifCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({
+          cards: [{ bank: 'ENBD', oldLimitAed: 100_000, newLimitAed: 0 }],
+        }),
+      })
+      assert.equal(dbrRes.statusCode, 200)
+      assert.equal(dbrRes.json().impact.monthlyDbrFreedAed, 5_000)
+
+      const deskPost = await app.inject({
+        method: 'POST',
+        url: '/api/advisor-desk/entries',
+        headers: { cookie: asifCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({
+          kind: 'case',
+          contact_name: 'Salman Tariq',
+          community: 'Jumeirah Village Circle',
+          property_value_aed: 1_800_000,
+          loan_amount_aed: 1_440_000,
+        }),
+      })
+      assert.equal(deskPost.statusCode, 200)
+      assert.equal(deskPost.json().row.ltv_pct, 80)
+
+      const deskToday = await app.inject({
+        method: 'GET',
+        url: '/api/advisor-desk/today',
+        headers: { cookie: asifCookie },
+      })
+      assert.equal(deskToday.statusCode, 200)
+      assert.equal(deskToday.json().counts.case, 1)
+    }
+  })
+} finally {
+  setLocalStorageRootForTests(null)
+  for (const [k, v] of Object.entries(prevEnv)) {
+    if (v === undefined) delete process.env[k]
+    else process.env[k] = v
+  }
+  testDb.close()
+  fs.rmSync(tmpDir, { recursive: true, force: true })
+}
+
+console.log('PASS: Task 4 website-compat verified (health, Origin Lock, HMAC/replay/relay, 5/15m rate limit, portal isolation, magic-byte upload, partner portal, Hikvision, live EIBOR cron, case logins, mortgage/advisor desk).')

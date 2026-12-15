@@ -1,0 +1,241 @@
+import type { FastifyPluginAsync } from 'fastify'
+import { z } from 'zod'
+import { createRecord, getDef, listRecords } from '../engine'
+import { latestDbEiborSnapshot } from '../domain/live-rates-db'
+import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
+import {
+  buildEligibilitySummary,
+  evaluateBanks,
+  type EligibilityInput,
+} from '../../shared/mortgage/eligibility'
+import {
+  bankOptionDefaults,
+  calculateProposal,
+  DEFAULT_FEES,
+  PROPOSAL_BANKS,
+  type BankOptionInput,
+  type ProposalInput,
+} from '../../shared/mortgage/proposal-sheet'
+import { calculateCtoAndAvgBalance } from '../../shared/mortgage/cbuae-math'
+import {
+  computeCreditCardDbrImpact,
+  CREDIT_ANALYST_STATEMENT_CHECKLIST,
+} from '../../shared/mortgage/credit-desk'
+import { PIPELINE_STAGES } from '../../shared/mortgage/workflow'
+import { bad } from '../util'
+import { need, parseListParams } from './helpers'
+
+const eligibilitySchema = z
+  .object({
+    monthlyIncomeAed: z.coerce.number().positive('Monthly income must be greater than AED 0').max(50_000_000),
+    propertyValueAed: z.coerce.number().positive('Property value must be greater than AED 0').max(500_000_000),
+    existingEmisAed: z.coerce.number().min(0).max(50_000_000).default(0),
+    creditCardLimitsAed: z.coerce.number().min(0).max(50_000_000).default(0),
+    residency: z.enum(['uae_national', 'expat_resident', 'non_resident']).default('expat_resident'),
+    employment: z.enum(['salaried', 'self_employed']).default('salaried'),
+    firstProperty: z.boolean().default(true),
+    preference: z.enum(['all', 'islamic', 'conventional']).default('all'),
+    tenureYears: z.coerce.number().int().min(1).max(25).default(25),
+    offPlan: z.boolean().optional(),
+    loanProfile: z.enum(['STL', 'NSTL', 'SE_FULL', 'SE_LOW', 'NR']).optional(),
+    ageYears: z.coerce.number().min(18).max(75).optional(),
+  })
+  .passthrough()
+
+const proposalOptionSchema = z.object({
+  bankCode: z.string().trim().min(1).max(40),
+  customBankName: z.string().trim().max(100).optional(),
+  loanProfile: z.enum(['STL', 'NSTL', 'SE_FULL', 'SE_LOW', 'NR']).default('STL'),
+  financePct: z.coerce.number().min(1).max(90).default(80),
+  tenureMonths: z.coerce.number().int().min(12).max(300).default(300),
+  fixedRatePct: z.coerce.number().positive().max(20).nullish(),
+  fixedMonths: z.coerce.number().int().min(0).max(300).optional(),
+  followOnRatePct: z.coerce.number().positive().max(20).nullish(),
+  lifeInsurancePaPct: z.coerce.number().min(0).max(5).optional(),
+  propertyInsurancePaPct: z.coerce.number().min(0).max(5).optional(),
+  processingFeePct: z.coerce.number().min(0).max(5).optional(),
+  processingFeeMinAed: z.coerce.number().min(0).max(500_000).optional(),
+  valuationFeeAed: z.coerce.number().min(0).max(100_000).optional(),
+})
+
+const proposalRequestSchema = z.object({
+  propertyValueAed: z.coerce.number().positive().max(500_000_000),
+  residency: z.enum(['UAE Resident (Expat)', 'UAE National', 'Non-Resident']).default('UAE Resident (Expat)'),
+  employment: z
+    .enum([
+      'Salaried',
+      'Self Employed (Full Doc)',
+      'Self Employed (Low Doc)',
+      'Non-Resident (Salaried)',
+      'Non-Resident (Self Employed)',
+    ])
+    .default('Salaried'),
+  transactionType: z.enum(['Resale', 'Handover', 'Buyout', 'Equity Release', 'Buyout + Equity']).default('Resale'),
+  firstProperty: z.boolean().default(true),
+  partPaymentAed: z.coerce.number().min(0).max(500_000_000).default(0),
+  partPaymentMonth: z.coerce.number().int().min(0).max(300).default(0),
+  otherLoanEmiAed: z.coerce.number().min(0).max(10_000_000).default(0),
+  fees: z.record(z.string(), z.any()).optional(),
+  options: z.array(proposalOptionSchema).min(1).max(6),
+})
+
+const dbrRequestSchema = z.object({
+  cards: z
+    .array(
+      z.object({
+        bank: z.string().trim().min(1).max(80),
+        oldLimitAed: z.coerce.number().min(0).max(50_000_000),
+        newLimitAed: z.coerce.number().min(0).max(50_000_000),
+      }),
+    )
+    .max(30)
+    .optional(),
+  statements: z
+    .array(
+      z.object({
+        month: z.string().trim().min(1).max(40),
+        creditsAed: z.coerce.number().min(0).max(500_000_000),
+        minBalanceAed: z.coerce.number().max(500_000_000),
+        avgBalanceAed: z.coerce.number().max(500_000_000),
+        transactionCount: z.coerce.number().int().min(0).optional(),
+      }),
+    )
+    .max(24)
+    .optional(),
+  stressRatePct: z.coerce.number().min(0).max(20).default(6.5),
+  tenureYears: z.coerce.number().int().min(1).max(25).default(25),
+})
+
+export const mortgageDeskRoutes: FastifyPluginAsync = async app => {
+  app.get('/api/mortgage-desk', async req => {
+    need(req, 'cases', 'view')
+    const snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
+    return {
+      ok: true,
+      stages: PIPELINE_STAGES,
+      eibor: snap.eibor,
+      banksCount: PROPOSAL_BANKS.length,
+      statementChecklist: CREDIT_ANALYST_STATEMENT_CHECKLIST,
+    }
+  })
+
+  const handleEligibility = async (rawInput: unknown) => {
+    const parsed = eligibilitySchema.parse(rawInput ?? {})
+    const input: EligibilityInput = {
+      ...parsed,
+      monthlyIncomeAed: parsed.monthlyIncomeAed,
+      propertyValueAed: parsed.propertyValueAed,
+      existingEmisAed: parsed.existingEmisAed,
+      creditCardLimitsAed: parsed.creditCardLimitsAed,
+      residency: parsed.residency,
+      employment: parsed.employment,
+      firstProperty: parsed.firstProperty,
+      preference: parsed.preference,
+      tenureYears: parsed.tenureYears,
+    }
+    const banks = evaluateBanks(input)
+    const summary = buildEligibilitySummary(input, banks)
+    const snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
+    return {
+      ok: true,
+      input,
+      summary,
+      banks,
+      eibor: snap.eibor,
+    }
+  }
+
+  app.post('/api/mortgage-desk/eligibility', async req => {
+    need(req, 'cases', 'view')
+    return handleEligibility(req.body)
+  })
+
+  app.get('/api/mortgage-desk/eligibility', async req => {
+    need(req, 'cases', 'view')
+    const qObj = (req.query ?? {}) as Record<string, any>
+    const normalized = {
+      ...qObj,
+      firstProperty: qObj.firstProperty !== undefined ? qObj.firstProperty !== 'false' && qObj.firstProperty !== '0' : true,
+      offPlan: qObj.offPlan === 'true' || qObj.offPlan === '1',
+    }
+    return handleEligibility(normalized)
+  })
+
+  app.post('/api/mortgage-desk/proposal', async req => {
+    need(req, 'cases', 'view')
+    const parsed = proposalRequestSchema.parse(req.body ?? {})
+    const snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
+
+    const options: BankOptionInput[] = parsed.options.map(opt => {
+      const def = bankOptionDefaults(opt.bankCode, opt.loanProfile, opt.financePct, opt.tenureMonths, {
+        eibor: snap.eibor,
+      })
+      return {
+        ...def,
+        customBankName: opt.customBankName ?? def.customBankName,
+        fixedRatePct: opt.fixedRatePct ?? def.fixedRatePct,
+        fixedMonths: opt.fixedMonths ?? def.fixedMonths,
+        followOnRatePct: opt.followOnRatePct ?? def.followOnRatePct,
+        lifeInsurancePaPct: opt.lifeInsurancePaPct ?? def.lifeInsurancePaPct,
+        propertyInsurancePaPct: opt.propertyInsurancePaPct ?? def.propertyInsurancePaPct,
+        processingFeePct: opt.processingFeePct ?? def.processingFeePct,
+        processingFeeMinAed: opt.processingFeeMinAed ?? def.processingFeeMinAed,
+        valuationFeeAed: opt.valuationFeeAed ?? def.valuationFeeAed,
+      }
+    })
+
+    const proposalInput: ProposalInput = {
+      propertyValueAed: parsed.propertyValueAed,
+      residency: parsed.residency,
+      employment: parsed.employment,
+      transactionType: parsed.transactionType,
+      firstProperty: parsed.firstProperty,
+      fees: { ...DEFAULT_FEES, ...(parsed.fees ?? {}) },
+      partPaymentAed: parsed.partPaymentAed,
+      partPaymentMonth: parsed.partPaymentMonth,
+      otherLoanEmiAed: parsed.otherLoanEmiAed,
+      options,
+    }
+
+    const proposal = calculateProposal(proposalInput)
+    return {
+      ok: true,
+      input: proposalInput,
+      proposal,
+      eibor: snap.eibor,
+    }
+  })
+
+  app.post('/api/mortgage-desk/dbr', async req => {
+    need(req, 'cases', 'view')
+    const parsed = dbrRequestSchema.parse(req.body ?? {})
+    if (!parsed.cards?.length && !parsed.statements?.length) {
+      throw bad('Provide credit card limits (cards) or monthly bank statements (statements)')
+    }
+    const impact = parsed.cards?.length
+      ? computeCreditCardDbrImpact(parsed.cards, parsed.stressRatePct, parsed.tenureYears)
+      : null
+    const cto = parsed.statements?.length ? calculateCtoAndAvgBalance(parsed.statements) : null
+    return {
+      ok: true,
+      impact,
+      cto,
+      checklist: CREDIT_ANALYST_STATEMENT_CHECKLIST,
+    }
+  })
+
+  app.get('/api/mortgage-desk/valuations', async req => {
+    need(req, 'cases', 'view')
+    return listRecords(getDef('case_valuations'), parseListParams((req.query ?? {}) as Record<string, any>), {
+      user: req.user!,
+    })
+  })
+
+  app.post('/api/mortgage-desk/valuations', async (req, reply) => {
+    need(req, 'cases', 'create')
+    const row = createRecord(getDef('case_valuations'), (req.body ?? {}) as Record<string, any>, {
+      user: req.user!,
+    })
+    return reply.code(201).send({ ok: true, row })
+  })
+}
