@@ -46,11 +46,11 @@ export function applySectionCustomization(rawBody: string, customization?: Docum
     const esc = secKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     out = out.replace(
       new RegExp(`(<section[^>]*data-section="${esc}"[^>]*>)[\\s\\S]*?(<\\/section>)`, 'gi'),
-      `$1${replacement}$2`,
+      (_m, open, close) => `${open}${replacement}${close}`,
     )
     out = out.replace(
       new RegExp(`(\\[${esc}\\])[\\s\\S]*?(?=\\n\\[|$)`, 'gi'),
-      `$1\n${replacement}`,
+      (_m, header) => `${header}\n${replacement}`,
     )
   }
 

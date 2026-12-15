@@ -91,7 +91,7 @@ export function listPendingOwnerDecisions(): OwnerDecisionItem[] {
 
   for (const r of safeAll<any>(
     'recycle_bin_requests',
-    `SELECT * FROM recycle_bin_requests WHERE status IN ('Pending Owner Approval', 'Pending First Owner', 'Pending Second Owner') AND deleted_at IS NULL ORDER BY id ASC`,
+    `SELECT * FROM recycle_bin_requests WHERE status IN ('Pending Owner Approval', 'Owner 1 Approved', 'Pending First Owner', 'Pending Second Owner') AND deleted_at IS NULL ORDER BY id ASC`,
   )) {
     if (r.approval_id) representedApprovals.add(Number(r.approval_id))
     items.push({

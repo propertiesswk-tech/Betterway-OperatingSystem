@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify'
-import { q } from '../db'
+import { q, qi } from '../db'
 import {
   assertFastTrackAccess,
   createOwnerApproval,
@@ -69,6 +69,126 @@ function applyMasterChangeRequest(row: any, decision: 'APPROVED' | 'REJECTED', r
   return status
 }
 
+export function applyRecycleBinApprovalOutcome(
+  binId: number,
+  approval: {
+    status?: string
+    owner_1_id?: number | null
+    owner_1_at?: string | null
+    owner_2_id?: number | null
+    owner_2_at?: string | null
+  },
+  req: any,
+  note: string,
+): string {
+  const bin = q.get<any>(`SELECT * FROM recycle_bin_requests WHERE id = ? AND deleted_at IS NULL`, binId)
+  if (!bin) throw notFound('Delete bin approval request not found')
+  const now = nowIso()
+
+  if (approval.status === 'OWNER_1_APPROVED') {
+    q.run(
+      `UPDATE recycle_bin_requests
+       SET status = 'Owner 1 Approved',
+           owner_1_id = COALESCE(?, owner_1_id),
+           owner_1_at = COALESCE(?, owner_1_at),
+           decision_notes = ?,
+           updated_at = ?
+       WHERE id = ?`,
+      approval.owner_1_id ?? req.user!.id,
+      approval.owner_1_at ?? now,
+      note,
+      now,
+      bin.id,
+    )
+    return 'Owner 1 Approved'
+  }
+
+  if (approval.status === 'APPROVED') {
+    const def = getDef(String(bin.entity_key))
+    const targetId = Number(bin.record_id)
+    const targetRow = q.get<{ id: number; deleted_at: string | null }>(
+      `SELECT id, deleted_at FROM ${qi(def.key)} WHERE id = ?`,
+      targetId,
+    )
+    if (targetRow && !targetRow.deleted_at) {
+      deleteRecord(def, targetId, {
+        ...reqCtx(req),
+        auditReason: note || bin.reason || `2-of-2 Co-Owner deletion #${bin.id}`,
+      })
+    }
+    q.run(
+      `UPDATE recycle_bin_requests
+       SET status = 'Approved & Permanently Deleted',
+           owner_1_id = COALESCE(?, owner_1_id),
+           owner_1_at = COALESCE(?, owner_1_at),
+           owner_2_id = COALESCE(?, owner_2_id),
+           owner_2_at = COALESCE(?, owner_2_at),
+           decided_by = ?,
+           decided_at = ?,
+           decision_notes = ?,
+           updated_at = ?
+       WHERE id = ?`,
+      approval.owner_1_id ?? null,
+      approval.owner_1_at ?? null,
+      approval.owner_2_id ?? req.user!.id,
+      approval.owner_2_at ?? now,
+      req.user!.id,
+      now,
+      note,
+      now,
+      bin.id,
+    )
+    return 'Approved & Permanently Deleted'
+  }
+
+  if (approval.status === 'REJECTED') {
+    q.run(
+      `UPDATE recycle_bin_requests
+       SET status = 'Restored (Deletion Rejected)',
+           decided_by = ?,
+           decided_at = ?,
+           decision_notes = ?,
+           updated_at = ?
+       WHERE id = ?`,
+      req.user!.id,
+      now,
+      note,
+      now,
+      bin.id,
+    )
+    return 'Restored (Deletion Rejected)'
+  }
+
+  return String(bin.status || 'Pending Owner Approval')
+}
+
+function finalizeOwnerApprovalSideEffects(updated: any, req: any, note: string): string | undefined {
+  if (
+    updated.reference_table === 'document_seal_approvals' &&
+    updated.reference_id &&
+    (updated.status === 'APPROVED' || updated.status === 'REJECTED')
+  ) {
+    const sealStatus = updated.status === 'APPROVED' ? 'Approved' : 'Rejected'
+    q.run(
+      `UPDATE document_seal_approvals SET status = ?, decided_by_user_id = ?, decided_by_name = ?, decision_note = ?, decided_at = ? WHERE id = ?`,
+      sealStatus,
+      req.user!.id,
+      req.user!.name,
+      note,
+      nowIso(),
+      Number(updated.reference_id),
+    )
+    return sealStatus
+  }
+  if (
+    (updated.reference_table === 'delete_bin_requests' || updated.reference_table === 'recycle_bin_requests') &&
+    updated.reference_id
+  ) {
+    return applyRecycleBinApprovalOutcome(Number(updated.reference_id), updated, req, note)
+  }
+  return undefined
+}
+
 export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
   const handleListDecisions = async (req: any) => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Executive Decisions are restricted to Betterway Co-Owners')
@@ -89,19 +209,8 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
 
     if (!b.kind || b.kind === 'owner_approval') {
       const updated = decideDualOwnerApproval(id, req.user!, decision, note)
-      if (updated.reference_table === 'document_seal_approvals' && updated.reference_id && (updated.status === 'APPROVED' || updated.status === 'REJECTED')) {
-        const sealStatus = updated.status === 'APPROVED' ? 'Approved' : 'Rejected'
-        q.run(
-          `UPDATE document_seal_approvals SET status = ?, decided_by_user_id = ?, decided_by_name = ?, decision_note = ?, decided_at = ? WHERE id = ?`,
-          sealStatus,
-          req.user!.id,
-          req.user!.name,
-          note,
-          nowIso(),
-          Number(updated.reference_id),
-        )
-      }
-      return { ok: true, approval: updated }
+      const status = finalizeOwnerApprovalSideEffects(updated, req, note)
+      return status ? { ok: true, approval: updated, status } : { ok: true, approval: updated }
     }
 
     if (b.kind === 'seal') {
@@ -132,10 +241,11 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
     }
 
     if (b.kind === 'delete') {
-      const bin = q.get<{ approval_id: number | null }>(`SELECT approval_id FROM recycle_bin_requests WHERE id = ? AND deleted_at IS NULL`, id)
+      const bin = q.get<{ id: number; approval_id: number | null }>(`SELECT id, approval_id FROM recycle_bin_requests WHERE id = ? AND deleted_at IS NULL`, id)
       if (!bin || !bin.approval_id) throw notFound('Delete bin approval request not found')
       const approval = decideDualOwnerApproval(Number(bin.approval_id), req.user!, decision, note)
-      return { ok: true, approval, status: approval.status }
+      const status = applyRecycleBinApprovalOutcome(bin.id, approval, req, note)
+      return { ok: true, approval, status }
     }
 
     if (b.kind === 'withdrawal') {
@@ -156,7 +266,8 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
     }
 
     const updated = decideDualOwnerApproval(id, req.user!, decision, note)
-    return { ok: true, approval: updated }
+    const status = finalizeOwnerApprovalSideEffects(updated, req, note)
+    return status ? { ok: true, approval: updated, status } : { ok: true, approval: updated }
   }
 
   app.post('/api/decisions/:id/decide', handleDecide)

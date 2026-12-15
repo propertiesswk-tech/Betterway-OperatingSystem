@@ -23,6 +23,7 @@ const { BW_COMPANY_ADDRESS, BW_COMPANY_PHONE } = await import('../src/shared/cor
 const { DEFAULT_LETTERHEAD_PRESETS } = await import('../src/shared/mortgage/document-studio-templates')
 const { isTrustedProxyPeer } = await import('../src/server/lib/website-security')
 const { dispatchPushWithLiveDedup } = await import('../src/server/routes/push')
+const { applySectionCustomization } = await import('../src/server/routes/studio')
 
 setLocalStorageRootForTests(uploadsDir)
 const testDb = openDatabase(dbPath)
@@ -65,12 +66,14 @@ try {
     }
 
     const owner = await loginAs('warda@betterwaymortgages.com')
+    const shabib = await loginAs('shabib@betterwaymortgages.com')
     const officeAdmin = await loginAs('admin@betterwaymortgages.com')
     const hrManager = await loginAs('rahaba@betterwaymortgages.com')
     const itUser = await loginAs('nusrik@betterwaymortgages.com')
     const advisor = await loginAs('asif@betterwaymortgages.com')
 
     const ownerHeaders = { cookie: owner.cookie, 'x-bw-client': 'web' }
+    const shabibHeaders = { cookie: shabib.cookie, 'x-bw-client': 'web' }
     const officeAdminHeaders = { cookie: officeAdmin.cookie, 'x-bw-client': 'web' }
     const hrHeaders = { cookie: hrManager.cookie, 'x-bw-client': 'web' }
     const itHeaders = { cookie: itUser.cookie, 'x-bw-client': 'web' }
@@ -418,6 +421,76 @@ try {
       'Decided seal and master_log items must disappear from pending /api/decisions',
     )
 
+    // 16b. Fix Round 2: Full 2-of-2 Co-Owner delete decision lifecycle via kind: 'delete'
+    const campCreate = await app.inject({
+      method: 'POST',
+      url: '/api/e/campaigns',
+      headers: itHeaders,
+      payload: { name: 'Disposable Campaign For 2-of-2 Delete' },
+    })
+    assert.equal(campCreate.statusCode, 201, `POST /api/e/campaigns failed: ${campCreate.body}`)
+    const camp = JSON.parse(campCreate.body)
+
+    const delQueueRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/e/campaigns/${camp.id}?reason=${encodeURIComponent('Duplicate campaign test')}`,
+      headers: itHeaders,
+    })
+    assert.equal(delQueueRes.statusCode, 200, `DELETE /api/e/campaigns/:id failed: ${delQueueRes.body}`)
+    const delQueueJson = JSON.parse(delQueueRes.body)
+    assert.equal(delQueueJson.pending_owner_approval, true)
+    const binReqId = Number(delQueueJson.bin_request_id)
+    assert.ok(binReqId > 0, 'Pending delete bin request ID must be returned')
+
+    const delStep1 = await app.inject({
+      method: 'POST',
+      url: `/api/decisions/${binReqId}/decide`,
+      headers: ownerHeaders,
+      payload: { kind: 'delete', decision: 'APPROVED', note: 'Warda 1-of-2 approved' },
+    })
+    assert.equal(delStep1.statusCode, 200, `Warda delete step 1 failed: ${delStep1.body}`)
+    assert.equal(JSON.parse(delStep1.body).status, 'Owner 1 Approved')
+    assert.equal(
+      q.val<string>(`SELECT status FROM recycle_bin_requests WHERE id = ?`, binReqId),
+      'Owner 1 Approved',
+      'recycle_bin_requests must move to Owner 1 Approved after first Co-Owner sign-off',
+    )
+    assert.equal(
+      q.val<string | null>(`SELECT deleted_at FROM campaigns WHERE id = ?`, camp.id),
+      null,
+      'Target record must NOT be deleted after only 1-of-2 Co-Owner approval',
+    )
+    const decMid = JSON.parse((await app.inject({ method: 'GET', url: '/api/decisions', headers: shabibHeaders })).body)
+    assert.equal(
+      (decMid.decisions ?? []).some((d: any) => d.kind === 'delete' && Number(d.id) === binReqId && d.status === 'Owner 1 Approved'),
+      true,
+      'Owner 1 Approved delete request must remain visible in /api/decisions for second Co-Owner',
+    )
+
+    const delStep2 = await app.inject({
+      method: 'POST',
+      url: `/api/decisions/${binReqId}/decide`,
+      headers: shabibHeaders,
+      payload: { kind: 'delete', decision: 'APPROVED', note: 'Shabib 2-of-2 approved' },
+    })
+    assert.equal(delStep2.statusCode, 200, `Shabib delete step 2 failed: ${delStep2.body}`)
+    assert.equal(JSON.parse(delStep2.body).status, 'Approved & Permanently Deleted')
+    assert.equal(
+      q.val<string>(`SELECT status FROM recycle_bin_requests WHERE id = ?`, binReqId),
+      'Approved & Permanently Deleted',
+      'recycle_bin_requests must move to Approved & Permanently Deleted after 2-of-2 sign-off',
+    )
+    assert.ok(
+      q.val<string | null>(`SELECT deleted_at FROM campaigns WHERE id = ?`, camp.id),
+      'Target record must be soft-deleted once 2-of-2 Co-Owner approval completes',
+    )
+    const decFinal = JSON.parse((await app.inject({ method: 'GET', url: '/api/decisions', headers: ownerHeaders })).body)
+    assert.equal(
+      (decFinal.decisions ?? []).some((d: any) => d.kind === 'delete' && Number(d.id) === binReqId),
+      false,
+      'Completed 2-of-2 delete request must disappear from pending /api/decisions',
+    )
+
     // 17. Fix Round 1: CRM Vault + Inside Vault + Master Backup & Search & Mobile RBAC
     const vaultCreate = await app.inject({
       method: 'POST',
@@ -599,6 +672,13 @@ try {
     })
     assert.equal(studioDocPdf.statusCode, 200, `GET /api/studio/docs/:id/pdf failed: ${studioDocPdf.body}`)
     assert.equal(studioDocPdf.rawPayload.slice(0, 5).toString('utf8'), '%PDF-', 'Customized studio doc PDF must start with %PDF-')
+
+    const dollarCustomized = applySectionCustomization(
+      '<section data-section="Fee">Old</section>\n[Clause]\nOriginal',
+      { sectionOverrides: { Fee: 'Fee $100 and $$50', Clause: 'AED 5,000 ($1 fee)' } },
+    )
+    assert.ok(dollarCustomized.includes('Fee $100 and $$50'), 'Section override must preserve literal $1 and $$ tokens in HTML sections')
+    assert.ok(dollarCustomized.includes('AED 5,000 ($1 fee)'), 'Section override must preserve literal $1 tokens in bracket sections')
 
     const pushSub = await app.inject({
       method: 'POST',

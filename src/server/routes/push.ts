@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
-import { sendNotification, setVapidDetails } from 'web-push'
+import { sendNotification } from 'web-push'
 import { q } from '../db'
 import { registerNotificationPushHook } from '../notify'
 import { hasLiveAck } from '../lib/pg-pubsub'
@@ -88,10 +88,6 @@ export async function dispatchPushWithLiveDedup(
   }
 
   let delivered = 0
-  if (vapidReady) {
-    setVapidDetails(vapidSubject, vapidPublic, vapidPrivate)
-  }
-
   let fcmBearer: string | null = null
   if (fcmReady && subs.some(s => s.channel === 'fcm')) {
     try {

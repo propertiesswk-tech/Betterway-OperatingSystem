@@ -7,6 +7,7 @@ import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { bad, forbidden, fromCents, nowIso, todayStr } from '../util'
 import { extractProxyClientIp } from '../app'
+import { applyRecycleBinApprovalOutcome } from './owner-suite'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
 
 export const bwOpsRoutes: FastifyPluginAsync = async app => {
@@ -104,7 +105,8 @@ export const bwOpsRoutes: FastifyPluginAsync = async app => {
 
     if (row.approval_id) {
       const approval = decideDualOwnerApproval(Number(row.approval_id), req.user!, decision, b.note || '')
-      return { ok: true, approval, status: approval.status }
+      const status = applyRecycleBinApprovalOutcome(row.id, approval, req, b.note || '')
+      return { ok: true, approval, status }
     }
 
     const nextStatus = decision === 'REJECTED' ? 'Rejected' : 'Permanently Deleted'
