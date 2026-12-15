@@ -48,18 +48,8 @@ jobs:
             }
             console.log("OK: all server runtime imports are listed in package.json dependencies");
           '
-      - name: Run Betterway OS v5 domain, security, compat, mobile-parity & docs hygiene suites
-        run: |
-          npx tsx tests/brand-governance.ts
-          npx tsx tests/infra-and-docs-hygiene.ts
-          npx tsx tests/cbuae-mortgage-math.ts
-          npx tsx tests/dual-owner-isolation.ts
-          npx tsx tests/ecs-multitask-state.ts
-          npx tsx tests/website-compat.ts
-          npx tsx tests/api-smoke-mortgage.ts
-          npx tsx tests/legacy-migration-auth.ts
-          npx tsx tests/mobile-native-parity.ts
-          npx tsx tests/mobile-inside-parity.ts
+      - name: Run Betterway OS v5 domain, security, compat, mobile-parity, docs hygiene & brand isolation suites
+        run: sh tests/run-all.sh
       - name: Run Playwright Desktop & Mobile UI E2E verification
         env:
           CHROME_PATH: /usr/bin/chromium

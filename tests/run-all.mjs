@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const ROOT = path.resolve(__dirname, '..')
+const auditOnly = process.argv.includes('--audit-only')
+
+const SUITES = auditOnly
+  ? ['tests/zero-swk-leak-audit.ts']
+  : [
+      'tests/brand-governance.ts',
+      'tests/cbuae-mortgage-math.ts',
+      'tests/dual-owner-isolation.ts',
+      'tests/ecs-multitask-state.ts',
+      'tests/website-compat.ts',
+      'tests/legacy-migration-auth.ts',
+      'tests/api-smoke-mortgage.ts',
+      'tests/mobile-native-parity.ts',
+      'tests/mobile-inside-parity.ts',
+      'tests/infra-and-docs-hygiene.ts',
+      'tests/zero-swk-leak-audit.ts',
+    ]
+
+const tsxCli = path.join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs')
+
+for (const suite of SUITES) {
+  console.log(`\n>>> Running ${suite}`)
+  const res = spawnSync(process.execPath, [tsxCli, path.join(ROOT, suite)], {
+    cwd: ROOT,
+    stdio: 'inherit',
+    env: process.env,
+  })
+  if (res.status !== 0) {
+    process.exit(res.status ?? 1)
+  }
+}
+
+if (!auditOnly && process.env.RUN_PLAYWRIGHT === '1') {
+  console.log('\n>>> Running tests/web-ui-playwright.mjs')
+  const res = spawnSync(process.execPath, [path.join(ROOT, 'tests', 'web-ui-playwright.mjs')], {
+    cwd: ROOT,
+    stdio: 'inherit',
+    env: process.env,
+  })
+  if (res.status !== 0) {
+    process.exit(res.status ?? 1)
+  }
+}
+
+console.log(`\n=== ALL ${SUITES.length} BETTERWAY OS v5 SUITES PASSED ===`)

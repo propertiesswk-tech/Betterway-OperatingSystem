@@ -22,11 +22,7 @@
     "node_modules",
     "dist",
     ".superpowers",
-    "mobile",
     "mobile-native",
-    "mobile-inside",
-    "inside-android",
-    "tests/*.test.ts",
-    "tests/setup.ts"
+    "mobile-inside"
   ]
 }

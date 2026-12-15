@@ -7,7 +7,7 @@
 
 ## 1. Sovereign DIFC Corporate Identity
 
-- **Official Canonical Logo (LOCKED):** Sculpted emerald-teal & brushed gold `b` emblem with glossy black house (gold roof, chimney & door) paired with bold `betterway` + spaced gold `M O R T G A G E S` (`public/brand/betterway-logo-horizontal-light-transparent.svg`, `public/brand/betterway-logo-horizontal-dark-transparent.svg`, `public/brand/betterway-icon.svg`, `public/brand/betterway-favicon.svg`). Legacy `public/brand/sovereign/` and `public/brand/kit/` variants are permanently prohibited.
+- **Official Canonical Logo (LOCKED):** Sculpted emerald-teal & brushed gold `b` emblem with glossy black house (gold roof, chimney & door) paired with bold `betterway` + spaced gold `M O R T G A G E S` (`public/brand/betterway-logo-horizontal-light-transparent.svg`, `public/brand/betterway-logo-horizontal-dark-transparent.svg`, `public/brand/betterway-icon.svg`, `public/brand/betterway-favicon.svg`). Legacy retired squircle logo subfolders are permanently prohibited.
 - **80 / 15 / 5 Colour Architecture (`src/web/styles/tokens.css`):**
   - **80% Calm Editorial Surfaces:** Warm Alabaster Paper (`#F1EFE9`), Pure White (`#FFFFFF`), and 1px hairlines (`#DEDAD0`).
   - **15% Midnight Banking Navy Authority:** Deep Midnight Navy (`#070E1A`) and Elevated Card Navy (`#0C1524`).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds branded PPTX decks and PDF books from src/lib/academy/mortgage-academy-library.json
+"""Builds branded PPTX decks and PDF books from src/shared/academy/mortgage-academy-library.json
 into public/academy/library/. Run: python3 scripts/build-academy-library.py
 Needs: python-pptx, reportlab."""
 import json, os
@@ -16,7 +16,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'public/academy/library')
-LIB = json.load(open(os.path.join(ROOT, 'src/lib/academy/mortgage-academy-library.json'), encoding='utf-8'))
+LIB = json.load(open(os.path.join(ROOT, 'src/shared/academy/mortgage-academy-library.json'), encoding='utf-8'))
 LOGO = os.path.join(ROOT, 'public/brand/logo-horizontal-dark.png')
 NAVY, GOLD, GREEN = RGBColor(0x07, 0x0E, 0x1A), RGBColor(0xD7, 0xB1, 0x58), RGBColor(0x0E, 0x69, 0x54)
 os.makedirs(OUT, exist_ok=True)

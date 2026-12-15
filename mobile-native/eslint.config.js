@@ -5,7 +5,7 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    // lib/shared is a byte-for-byte copy of the web OS engines (checked by tests/mobile-native-app.test.ts).
+    // lib/shared is a byte-for-byte copy of the web OS engines (checked by tests/mobile-native-parity.ts).
     ignores: ['dist/*', 'src/lib/shared/**'],
   },
 ]);
