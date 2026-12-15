@@ -156,14 +156,14 @@ export default function Desk() {
             </>
           ) : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.md }}>
-              {(stages.length ? stages : [{ code: '01_ENQUIRY', order: 1, label: 'Enquiry', shortLabel: 'Enquiry' }]).map((st) => {
+              {(stages.length ? stages : [{ code: '01_ENQUIRY', order: 1, label: 'Enquiry', shortLabel: '01 Enquiry', accentHex: Brand.midnight }]).map((st) => {
                 const deals = boardEntries.filter((e) => (e.stage || '01_ENQUIRY') === st.code && (e.kind === 'case' || e.kind === 'bank_login'));
                 return (
                   <View key={st.code} style={{ width: 264, gap: space.sm }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm }}>
-                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: st.color || Brand.gold }} />
+                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: st.accentHex ?? st.color ?? Brand.gold }} />
                       <Txt variant="label" style={{ flex: 1 }}>
-                        {st.order}. {st.shortLabel || st.label}
+                        {st.shortLabel || st.label}
                       </Txt>
                       <Txt variant="small">{deals.length}</Txt>
                     </View>

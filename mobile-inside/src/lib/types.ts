@@ -136,6 +136,7 @@ export interface DeskStage {
   order: number;
   label: string;
   shortLabel: string;
+  accentHex?: string;
   color?: string;
 }
 

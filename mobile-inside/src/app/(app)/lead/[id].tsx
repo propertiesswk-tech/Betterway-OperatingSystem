@@ -45,12 +45,12 @@ export default function LeadDetail() {
   const [localHistory, setLocalHistory] = useState<{ key: string; at: string; head: string; text: string }[]>([]);
   const [busy, setBusy] = useState(false);
 
-  // Enforce Android FLAG_SECURE for the entire lifecycle of the Vault Lead detail screen.
+  // Enforce ref-counted Android FLAG_SECURE for the entire lifecycle of the Vault Lead detail screen.
   useFocusEffect(
     useCallback(() => {
-      BwLive.setScreenSecure(true);
+      BwLive.acquireScreenSecure();
       return () => {
-        BwLive.setScreenSecure(false);
+        BwLive.releaseScreenSecure();
       };
     }, []),
   );

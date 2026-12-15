@@ -179,12 +179,12 @@ export default function DeskEntryScreen() {
           {(kind === 'case' || kind === 'bank_login') && stages.length ? (
             <Chips
               label="Mortgage pipeline stage"
-              options={stages.map((s) => `${s.order}. ${s.shortLabel}`)}
+              options={stages.map((s) => s.shortLabel || s.label)}
               value={(() => {
                 const st = stages.find((s) => s.code === (val('stage') || '01_ENQUIRY'));
-                return st ? `${st.order}. ${st.shortLabel}` : '';
+                return st ? st.shortLabel || st.label : '';
               })()}
-              onChange={(v) => set('stage')(stages.find((s) => `${s.order}. ${s.shortLabel}` === v)?.code ?? '')}
+              onChange={(v) => set('stage')(stages.find((s) => (s.shortLabel || s.label) === v)?.code ?? '')}
             />
           ) : null}
           <Chips label="Mortgage purpose" options={mortgageTypes} value={val('purpose')} onChange={set('purpose')} />

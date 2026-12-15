@@ -20,9 +20,9 @@ export default function AssignLeadScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      BwLive.setScreenSecure(true);
+      BwLive.acquireScreenSecure();
       return () => {
-        BwLive.setScreenSecure(false);
+        BwLive.releaseScreenSecure();
       };
     }, []),
   );

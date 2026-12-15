@@ -29,9 +29,9 @@ export default function WhatsAppThread() {
 
   useFocusEffect(
     useCallback(() => {
-      if (isVault) BwLive.setScreenSecure(true);
+      if (isVault) BwLive.acquireScreenSecure();
       return () => {
-        if (isVault) BwLive.setScreenSecure(false);
+        if (isVault) BwLive.releaseScreenSecure();
       };
     }, [isVault]),
   );

@@ -243,14 +243,14 @@ object BwLiveNotifier {
 
   // ------------------------------------------------------------------ calls
 
-  fun showIncomingCall(ctx: Context, callId: String, callerName: String, video: Boolean, group: Boolean) {
+  fun showIncomingCall(ctx: Context, callId: String, callerName: String, video: Boolean, group: Boolean, roomName: String) {
     val req = callId.hashCode() and 0x0fffffff
     val caller = Person.Builder().setName(callerName).setImportant(true).build()
-    val fullScreen = PendingIntent.getActivity(ctx, 500_000 + (req % 100_000), IncomingCallActivity.intent(ctx, callId, callerName, video, group, null), flags())
+    val fullScreen = PendingIntent.getActivity(ctx, 500_000 + (req % 100_000), IncomingCallActivity.intent(ctx, callId, callerName, video, group, roomName, null), flags())
     val answer = PendingIntent.getActivity(
       ctx,
       600_000 + (req % 100_000),
-      IncomingCallActivity.intent(ctx, callId, callerName, video, group, IncomingCallActivity.ACTION_ANSWER),
+      IncomingCallActivity.intent(ctx, callId, callerName, video, group, roomName, IncomingCallActivity.ACTION_ANSWER),
       flags(),
     )
     val decline = broadcast(ctx, BwLiveReceiver.ACTION_DECLINE, 700_000 + (req % 100_000)) { putExtra(BwLiveReceiver.EXTRA_CALL, callId) }

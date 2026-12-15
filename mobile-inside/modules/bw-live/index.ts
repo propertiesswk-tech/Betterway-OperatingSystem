@@ -1,10 +1,12 @@
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
+import { createScreenSecureController } from '../../src/lib/screen-secure';
+
 /**
  * Betterway Inside's always-on Android connection (see android/.../BwLiveService.kt) plus
- * FLAG_SECURE protection for the Client Privacy Vault. On web or Expo Go without native code,
- * every method is a safe no-op so the app still runs cleanly.
+ * ref-counted FLAG_SECURE protection for the Client Privacy Vault. On web or Expo Go without
+ * native code, every method is a safe no-op so the app still runs cleanly.
  */
 export interface StartOptions {
   baseUrls: string[];
@@ -25,6 +27,9 @@ interface BwLiveNative {
   setOngoingCall(callId: string, title: string, video: boolean): void;
   cancelCallAlert(callId: string): void;
   setScreenSecure(enabled: boolean): void;
+  acquireScreenSecure(): number;
+  releaseScreenSecure(): number;
+  resetScreenSecure(): void;
   batteryUnrestricted(): boolean;
   openBatterySettings(): void;
   canUseFullScreen(): boolean;
@@ -44,10 +49,18 @@ const safe = <T>(fn: () => T, fallback: T): T => {
   }
 };
 
+const screenSecure = createScreenSecureController((enabled) => {
+  safe(() => native!.setScreenSecure(enabled), undefined);
+});
+
 export const BwLive = {
   available: Boolean(native),
   start: (opts: StartOptions) => safe(() => native!.start(opts), false),
-  stop: () => safe(() => native!.stop(), undefined),
+  stop: () => {
+    screenSecure.reset();
+    safe(() => native!.resetScreenSecure(), undefined);
+    return safe(() => native!.stop(), undefined);
+  },
   isRunning: () => safe(() => native!.isRunning(), false),
   isConnected: () => safe(() => native!.isConnected(), false),
   ensureChannels: () => safe(() => native!.ensureChannels(), undefined),
@@ -57,6 +70,12 @@ export const BwLive = {
     safe(() => native!.setOngoingCall(callId ?? '', title, video), undefined),
   cancelCallAlert: (callId: string) => safe(() => native!.cancelCallAlert(callId), undefined),
   setScreenSecure: (enabled: boolean) => safe(() => native!.setScreenSecure(enabled), undefined),
+  acquireScreenSecure: () => screenSecure.acquire(),
+  releaseScreenSecure: () => screenSecure.release(),
+  resetScreenSecure: () => {
+    screenSecure.reset();
+    safe(() => native!.resetScreenSecure(), undefined);
+  },
   batteryUnrestricted: () => safe(() => native!.batteryUnrestricted(), true),
   openBatterySettings: () => safe(() => native!.openBatterySettings(), undefined),
   canUseFullScreen: () => safe(() => native!.canUseFullScreen(), true),

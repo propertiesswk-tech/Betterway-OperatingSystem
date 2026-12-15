@@ -31,15 +31,17 @@ class IncomingCallActivity : Activity() {
     private const val EXTRA_NAME = "name"
     private const val EXTRA_VIDEO = "video"
     private const val EXTRA_GROUP = "group"
+    private const val EXTRA_ROOM = "roomName"
     private var current: WeakReference<IncomingCallActivity>? = null
 
-    fun intent(ctx: Context, callId: String, name: String, video: Boolean, group: Boolean, action: String?): Intent =
+    fun intent(ctx: Context, callId: String, name: String, video: Boolean, group: Boolean, roomName: String, action: String?): Intent =
       Intent(ctx, IncomingCallActivity::class.java).apply {
         this.action = action ?: "com.betterwaymortgages.inside.live.SHOW_$callId"
         putExtra(EXTRA_CALL, callId)
         putExtra(EXTRA_NAME, name)
         putExtra(EXTRA_VIDEO, video)
         putExtra(EXTRA_GROUP, group)
+        putExtra(EXTRA_ROOM, roomName)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
       }
 
@@ -50,6 +52,10 @@ class IncomingCallActivity : Activity() {
   }
 
   private var callId = ""
+  private var callName = "Betterway team"
+  private var callVideo = false
+  private var callGroup = false
+  private var callRoomName = ""
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -72,11 +78,12 @@ class IncomingCallActivity : Activity() {
     callId = i.getStringExtra(EXTRA_CALL) ?: ""
     if (callId.isEmpty()) return finish()
     current = WeakReference(this)
-    val name = i.getStringExtra(EXTRA_NAME) ?: "Betterway team"
-    val video = i.getBooleanExtra(EXTRA_VIDEO, false)
-    val group = i.getBooleanExtra(EXTRA_GROUP, false)
+    callName = i.getStringExtra(EXTRA_NAME)?.ifBlank { "Betterway team" } ?: "Betterway team"
+    callVideo = i.getBooleanExtra(EXTRA_VIDEO, false)
+    callGroup = i.getBooleanExtra(EXTRA_GROUP, false)
+    callRoomName = i.getStringExtra(EXTRA_ROOM)?.ifBlank { "bw-room-$callId" } ?: "bw-room-$callId"
     if (i.action == ACTION_ANSWER) return answer()
-    setContentView(buildUi(name, video, group))
+    setContentView(buildUi(callName, callVideo, callGroup))
   }
 
   @Suppress("DEPRECATION")
@@ -99,7 +106,17 @@ class IncomingCallActivity : Activity() {
     val id = callId
     BwLiveNotifier.cancelCall(applicationContext, id)
     BwLiveService.forgetRinging(id)
-    val open = Intent(Intent.ACTION_VIEW, Uri.parse("betterwayinside://call/$id?answer=1")).apply {
+    val deepLink = Uri.Builder()
+      .scheme("betterwayinside")
+      .authority("call")
+      .appendPath(id)
+      .appendQueryParameter("answer", "1")
+      .appendQueryParameter("video", if (callVideo) "1" else "0")
+      .appendQueryParameter("group", if (callGroup) "1" else "0")
+      .appendQueryParameter("title", callName)
+      .appendQueryParameter("roomName", callRoomName)
+      .build()
+    val open = Intent(Intent.ACTION_VIEW, deepLink).apply {
       setPackage(packageName)
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

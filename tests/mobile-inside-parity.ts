@@ -163,10 +163,22 @@ assert.match(serviceKt, /"eventId"/, 'BwLiveService.kt must send eventId in /api
 const moduleKt = readText(path.join(kotlinDir, 'BwLiveModule.kt'))
 assert.match(moduleKt, /Name\("BwLive"\)/, 'BwLiveModule.kt must register native module name BwLive')
 assert.match(moduleKt, /Function\("setScreenSecure"\)/, 'BwLiveModule.kt must expose setScreenSecure(enabled: Boolean)')
+assert.match(moduleKt, /Function\("acquireScreenSecure"\)/, 'BwLiveModule.kt must expose ref-counted acquireScreenSecure()')
+assert.match(moduleKt, /Function\("releaseScreenSecure"\)/, 'BwLiveModule.kt must expose ref-counted releaseScreenSecure()')
+assert.match(moduleKt, /Function\("resetScreenSecure"\)/, 'BwLiveModule.kt must expose resetScreenSecure()')
 assert.match(moduleKt, /FLAG_SECURE/, 'BwLiveModule.kt must toggle WindowManager.LayoutParams.FLAG_SECURE')
+
+const incomingKt = readText(path.join(kotlinDir, 'IncomingCallActivity.kt'))
+assert.match(incomingKt, /appendQueryParameter\("video"/, 'IncomingCallActivity.kt must forward video query param on Answer')
+assert.match(incomingKt, /appendQueryParameter\("group"/, 'IncomingCallActivity.kt must forward group query param on Answer')
+assert.match(incomingKt, /appendQueryParameter\("title"/, 'IncomingCallActivity.kt must forward title query param on Answer')
+assert.match(incomingKt, /appendQueryParameter\("roomName"/, 'IncomingCallActivity.kt must forward roomName query param on Answer')
 
 const bwLiveIndexTs = readText(path.join(bwLiveBase, 'index.ts'))
 assert.match(bwLiveIndexTs, /setScreenSecure/, 'modules/bw-live/index.ts must bridge setScreenSecure')
+assert.match(bwLiveIndexTs, /acquireScreenSecure/, 'modules/bw-live/index.ts must expose ref-counted acquireScreenSecure')
+assert.match(bwLiveIndexTs, /releaseScreenSecure/, 'modules/bw-live/index.ts must expose ref-counted releaseScreenSecure')
+assert.match(bwLiveIndexTs, /resetScreenSecure/, 'modules/bw-live/index.ts must expose resetScreenSecure')
 
 const manifestXml = readText(path.join(bwLiveBase, 'android/src/main/AndroidManifest.xml'))
 assert.match(manifestXml, /com\.betterwaymortgages\.inside\.live\.BwLiveService/)
@@ -235,12 +247,17 @@ for (const rel of REQUIRED_FILES) {
   assert.ok(fs.existsSync(path.join(INSIDE_DIR, rel)), `Missing required mobile-inside file: ${rel}`)
 }
 
-// 8. Leads Vault FLAG_SECURE enforcement, Update Notice & Play Store governance
+// 8. Leads Vault ref-counted FLAG_SECURE enforcement, Update Notice & Play Store governance
 const leadsTabSrc = readText(path.join(INSIDE_DIR, 'src/app/(app)/(tabs)/leads.tsx'))
-assert.match(leadsTabSrc, /setScreenSecure\(true\)/, 'leads.tsx must enable FLAG_SECURE via BwLive.setScreenSecure(true)')
-assert.match(leadsTabSrc, /setScreenSecure\(false\)/, 'leads.tsx must clear FLAG_SECURE on blur/unmount')
+assert.match(leadsTabSrc, /acquireScreenSecure\(\)/, 'leads.tsx must acquire ref-counted FLAG_SECURE via BwLive.acquireScreenSecure()')
+assert.match(leadsTabSrc, /releaseScreenSecure\(\)/, 'leads.tsx must release ref-counted FLAG_SECURE on blur/unmount')
 const leadDetailSrc = readText(path.join(INSIDE_DIR, 'src/app/(app)/lead/[id].tsx'))
-assert.match(leadDetailSrc, /setScreenSecure\(true\)/, 'lead/[id].tsx must enable FLAG_SECURE on mount')
+assert.match(leadDetailSrc, /acquireScreenSecure\(\)/, 'lead/[id].tsx must acquire ref-counted FLAG_SECURE on focus')
+assert.match(leadDetailSrc, /releaseScreenSecure\(\)/, 'lead/[id].tsx must release ref-counted FLAG_SECURE on blur/unmount')
+const assignLeadSrc = readText(path.join(INSIDE_DIR, 'src/app/(app)/assign/[id].tsx'))
+assert.match(assignLeadSrc, /acquireScreenSecure\(\)/, 'assign/[id].tsx must acquire ref-counted FLAG_SECURE on focus')
+const waThreadSrc = readText(path.join(INSIDE_DIR, 'src/app/(app)/wa/[waId].tsx'))
+assert.match(waThreadSrc, /acquireScreenSecure\(\)/, 'wa/[waId].tsx must acquire ref-counted FLAG_SECURE for vault threads')
 
 const updateNoticeSrc = readText(path.join(INSIDE_DIR, 'src/components/update-notice.tsx'))
 assert.match(updateNoticeSrc, /\/api\/inside\/update-status/, 'update-notice.tsx must check /api/inside/update-status')
@@ -301,6 +318,8 @@ for (const fullPath of codeFiles) {
 // Verify positive v5 Fastify API usage
 const authSrc = readText(path.join(INSIDE_DIR, 'src/lib/auth.tsx'))
 assert.match(authSrc, /\/api\/inside\/bootstrap/, 'auth.tsx must call /api/inside/bootstrap')
+assert.match(authSrc, /OFFICE_ADMIN/, 'auth.tsx must include OFFICE_ADMIN in advisorDesk permission check')
+assert.match(authSrc, /resetScreenSecure\(\)/, 'auth.tsx clear() must reset ref-counted FLAG_SECURE on sign-out')
 assert.match(authSrc, /currentPassword/, 'auth.tsx changePassword must send currentPassword/newPassword')
 assert.match(authSrc, /newPassword/, 'auth.tsx changePassword must send newPassword')
 assert.match(authSrc, /if \(res\?\.token\)/, 'auth.tsx changePassword must persist refreshed session token')
@@ -315,6 +334,10 @@ assert.match(callsTabSrc, /\/api\/pbx\/call/, 'calls.tsx must initiate outbound 
 
 const deskTabSrc = readText(path.join(INSIDE_DIR, 'src/app/(app)/(tabs)/desk.tsx'))
 assert.match(deskTabSrc, /\/api\/advisor-desk\/today/, 'desk.tsx must fetch /api/advisor-desk/today')
+assert.match(deskTabSrc, /accentHex/, 'desk.tsx must read stage accentHex from PIPELINE_STAGES')
+assert.doesNotMatch(deskTabSrc, /\$\{st\.order\}\.\s*\$\{st\.shortLabel/, 'desk.tsx must not duplicate stage order prefix on shortLabel')
+const deskEntrySrc = readText(path.join(INSIDE_DIR, 'src/app/(app)/desk/[id].tsx'))
+assert.doesNotMatch(deskEntrySrc, /\$\{s\.order\}\.\s*\$\{s\.shortLabel/, 'desk/[id].tsx must not duplicate stage order prefix on shortLabel')
 
 assert.match(leadsTabSrc, /\/api\/crm-vault\/leads/, 'leads.tsx must fetch /api/crm-vault/leads')
 
@@ -376,7 +399,7 @@ for (const filePath of tsFiles) {
   }
 }
 
-// 12. Run mobile-inside unit tests (format, server-trust, sse) via node --test
+// 12. Run mobile-inside unit tests (format, server-trust, sse, screen-secure) via node --test
 execFileSync(
   process.execPath,
   [
@@ -384,6 +407,7 @@ execFileSync(
     path.join(INSIDE_DIR, 'src/lib/format.test.ts'),
     path.join(INSIDE_DIR, 'src/lib/server-trust.test.ts'),
     path.join(INSIDE_DIR, 'src/lib/sse.test.ts'),
+    path.join(INSIDE_DIR, 'src/lib/screen-secure.test.ts'),
   ],
   { stdio: 'inherit' },
 )

@@ -23,12 +23,12 @@ export default function Leads() {
   const [tab, setTab] = useState<Tab>('mine');
   const [q, setQ] = useState('');
 
-  // Enforce Android FLAG_SECURE while the Client Privacy Vault screen is focused.
+  // Enforce ref-counted Android FLAG_SECURE while the Client Privacy Vault screen is focused.
   useFocusEffect(
     useCallback(() => {
-      BwLive.setScreenSecure(true);
+      BwLive.acquireScreenSecure();
       return () => {
-        BwLive.setScreenSecure(false);
+        BwLive.releaseScreenSecure();
       };
     }, []),
   );

@@ -433,10 +433,11 @@ class BwLiveService : Service() {
         has(invitees) { invitees!!.optJSONObject(it)?.optString("id") ?: "" }
     }
     val name = if (group != null) group.optString("title").ifBlank { "Group call" } else call.optString("callerName").ifBlank { "Betterway team" }
+    val roomName = call.optString("roomName").ifBlank { call.optString("roomId").ifBlank { "bw-room-$id" } }
     if (ringsForMe) {
       ack(cfg, "call:$id")
       if (ongoing?.callId == id) return
-      if (ringing.add(id) && !appVisible) BwLiveNotifier.showIncomingCall(this, id, name, video, group != null)
+      if (ringing.add(id) && !appVisible) BwLiveNotifier.showIncomingCall(this, id, name, video, group != null, roomName)
       return
     }
     if (ringing.remove(id)) {

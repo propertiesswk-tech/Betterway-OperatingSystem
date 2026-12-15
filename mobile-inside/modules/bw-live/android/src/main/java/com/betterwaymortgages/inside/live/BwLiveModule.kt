@@ -30,9 +30,26 @@ class StartOptions : Record {
  */
 class BwLiveModule : Module() {
   private var ringtone: android.media.Ringtone? = null
+  private val secureLock = Any()
+  private var secureRefCount = 0
 
   private val ctx: Context
     get() = appContext.reactContext?.applicationContext ?: throw IllegalStateException("No Android context")
+
+  private fun applyScreenSecure(enabled: Boolean) {
+    val activity = appContext.currentActivity ?: return
+    activity.runOnUiThread {
+      try {
+        if (enabled) {
+          activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+          activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+      } catch (_: Exception) {
+        /* ignore window state race during teardown */
+      }
+    }
+  }
 
   override fun definition() = ModuleDefinition {
     Name("BwLive")
@@ -49,6 +66,8 @@ class BwLiveModule : Module() {
     }
 
     Function("stop") {
+      synchronized(secureLock) { secureRefCount = 0 }
+      applyScreenSecure(false)
       BwLiveStore.clear(ctx)
       BwLiveService.stop(ctx)
       BwLiveNotifier.clearAll(ctx)
@@ -82,18 +101,31 @@ class BwLiveModule : Module() {
      * and app-switcher thumbnails are blocked while viewing Client Privacy Vault leads.
      */
     Function("setScreenSecure") { enabled: Boolean ->
-      val activity = appContext.currentActivity ?: return@Function null
-      activity.runOnUiThread {
-        try {
-          if (enabled) {
-            activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-          } else {
-            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-          }
-        } catch (_: Exception) {
-          /* ignore window state race during teardown */
-        }
+      applyScreenSecure(enabled)
+      null
+    }
+
+    Function("acquireScreenSecure") {
+      val next = synchronized(secureLock) {
+        secureRefCount += 1
+        secureRefCount
       }
+      if (next == 1) applyScreenSecure(true)
+      next
+    }
+
+    Function("releaseScreenSecure") {
+      val next = synchronized(secureLock) {
+        if (secureRefCount > 0) secureRefCount -= 1
+        secureRefCount
+      }
+      if (next == 0) applyScreenSecure(false)
+      next
+    }
+
+    Function("resetScreenSecure") {
+      synchronized(secureLock) { secureRefCount = 0 }
+      applyScreenSecure(false)
       null
     }
 
@@ -146,6 +178,8 @@ class BwLiveModule : Module() {
     }
 
     OnDestroy {
+      synchronized(secureLock) { secureRefCount = 0 }
+      applyScreenSecure(false)
       ringtone?.stop()
       ringtone = null
     }

@@ -78,7 +78,12 @@ function normalizeBootstrap(raw: RawBootstrap, pbx: RawPbxWebrtc | null): Bootst
   const u = raw.user;
   const bwRole = String(u?.bw_role ?? u?.role_name ?? u?.role ?? 'ADVISOR').toUpperCase();
   const isOwner = Boolean(raw.isOwner || u?.isOwner || bwRole === 'OWNER');
-  const advisorDesk = isOwner || bwRole === 'ADVISOR' || bwRole === 'TEAM_MANAGER' || bwRole === 'OPERATIONS_MANAGER';
+  const advisorDesk =
+    isOwner ||
+    bwRole === 'OFFICE_ADMIN' ||
+    bwRole === 'ADVISOR' ||
+    bwRole === 'TEAM_MANAGER' ||
+    bwRole === 'OPERATIONS_MANAGER';
   const advisorDeskSupervisor = isOwner || bwRole === 'TEAM_MANAGER' || bwRole === 'OPERATIONS_MANAGER';
 
   return {
@@ -131,7 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clear = useCallback(async () => {
     stopLive();
-    BwLive.setScreenSecure(false);
+    BwLive.resetScreenSecure();
     BwLive.stop();
     setAuthToken(null);
     clearApiCache();
