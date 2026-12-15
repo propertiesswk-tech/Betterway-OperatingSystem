@@ -41,6 +41,10 @@ import {
   registerLiveRatesPersistenceAdapter,
 } from '../src/shared/mortgage'
 import {
+  buildMasterBankRatesTemplateWorkbook,
+  parseBankRatesExcelBuffer,
+} from '../src/shared/mortgage/bank-rate-sheet-excel'
+import {
   ACADEMY_MODULES,
   ENCYCLOPEDIA_ARTICLES,
   JARGONS_DICTIONARY,
@@ -533,6 +537,23 @@ function collectFiles(relDir: string): string[] {
   assert.ok(eligSummary.benchmarkBank !== null, 'Eligible salaried expat must match a benchmark bank')
   assert.equal(eligSummary.overallStatus, 'Eligible')
 
+  // Server-only ExcelJS workbook round-trip test (imported directly, NOT from isomorphic barrel)
+  const resolvedMatrix = resolveLiveBankMatrix(snap.bankOverrides, snap.eibor)
+  const xlsxBuf = await buildMasterBankRatesTemplateWorkbook(resolvedMatrix, snap.eibor)
+  assert.ok(Buffer.isBuffer(xlsxBuf) && xlsxBuf.byteLength > 2_000, 'Generated .xlsx workbook must be a non-empty Buffer')
+  const roundTripped = await parseBankRatesExcelBuffer(xlsxBuf)
+  assert.equal(roundTripped.warnings.length, 0, `Round-trip Excel parse should have 0 warnings, got: ${roundTripped.warnings.join('; ')}`)
+  assert.ok(roundTripped.rowsProcessed >= 30, `Expected >=30 bank×profile rows in round-trip workbook, got ${roundTripped.rowsProcessed}`)
+  const roundTripBankCodes = new Set(roundTripped.overrides.map((o) => o.bankCode))
+  for (const bank of resolvedMatrix) {
+    assert.ok(roundTripBankCodes.has(bank.code), `Round-trip Excel parse missing bank ${bank.code}`)
+  }
+  const enbdStlExpected = resolvedMatrix.find((b) => b.code === 'ENBD')?.profiles.STL?.fixedRatePct
+  const enbdStlParsed = roundTripped.overrides.find((o) => o.bankCode === 'ENBD' && o.profile === 'STL')?.fixedRatePct
+  assert.equal(enbdStlParsed, enbdStlExpected, 'ENBD STL fixed rate must round-trip cleanly through Excel')
+  assert.equal(roundTripped.eiborPatch?.asOfDate, snap.eibor.asOfDate, 'EIBOR asOfDate must round-trip through Excel')
+  assert.equal(roundTripped.eiborPatch?.threeMonth, snap.eibor.threeMonth, '3M EIBOR must round-trip through Excel')
+
   // Academy library integrity
   assert.ok(ACADEMY_MODULES.length >= 6, 'ACADEMY_MODULES must be ported')
   assert.ok(ENCYCLOPEDIA_ARTICLES.length >= 5, 'ENCYCLOPEDIA_ARTICLES must be ported')
@@ -546,7 +567,7 @@ function collectFiles(relDir: string): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// 10. Zero Next.js or Supabase Coupling in Shared Domain & Academy Modules
+// 10. Zero Next.js / Supabase Coupling & Isomorphic Barrel Node-Only Import Guard
 // ---------------------------------------------------------------------------
 {
   const sharedFiles = [
@@ -554,13 +575,55 @@ function collectFiles(relDir: string): string[] {
     ...collectFiles('src/shared/academy'),
   ].filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))
 
-  assert.ok(sharedFiles.length >= 20, `Expected >=20 shared TS files, found ${sharedFiles.length}`)
+  assert.ok(sharedFiles.length >= 21, `Expected >=21 shared TS files, found ${sharedFiles.length}`)
 
   for (const rel of sharedFiles) {
     const content = fs.readFileSync(path.join(ROOT, rel), 'utf8')
     assert.ok(!/from\s+['"]next\//.test(content), `Forbidden Next.js import found in ${rel}`)
     assert.ok(!/from\s+['"]@supabase\//.test(content), `Forbidden Supabase import found in ${rel}`)
     assert.ok(!/from\s+['"]@\/lib\//.test(content), `Legacy Next.js @/lib/* import found in ${rel}`)
+  }
+
+  // Walk every file reachable from the isomorphic barrels (`src/shared/mortgage/index.ts` & `src/shared/academy/index.ts`)
+  const collectReachable = (entryRel: string): string[] => {
+    const visited = new Set<string>()
+    const queue = [entryRel]
+    while (queue.length > 0) {
+      const cur = queue.shift()!
+      if (visited.has(cur)) continue
+      visited.add(cur)
+      if (!cur.endsWith('.ts') && !cur.endsWith('.tsx')) continue
+      const text = fs.readFileSync(path.join(ROOT, cur), 'utf8')
+      const dir = path.dirname(cur)
+      for (const m of text.matchAll(/(?:import|export)\s+(?:[\s\S]*?\s+from\s+)?['"](\.[^'"]+)['"]/g)) {
+        const spec = m[1]
+        const base = path.posix.normalize(path.posix.join(dir.replace(/\\/g, '/'), spec))
+        const candidates = [base, `${base}.ts`, `${base}.tsx`, `${base}.json`, `${base}/index.ts`]
+        const found = candidates.find((c) => fs.existsSync(path.join(ROOT, c)) && fs.statSync(path.join(ROOT, c)).isFile())
+        if (found) queue.push(found)
+      }
+    }
+    return [...visited]
+  }
+
+  const mortgageBarrelFiles = collectReachable('src/shared/mortgage/index.ts')
+  const academyBarrelFiles = collectReachable('src/shared/academy/index.ts')
+  const isomorphicFiles = [...new Set([...mortgageBarrelFiles, ...academyBarrelFiles])].filter(
+    (f) => f.endsWith('.ts') || f.endsWith('.tsx'),
+  )
+
+  assert.ok(
+    !mortgageBarrelFiles.includes('src/shared/mortgage/bank-rate-sheet-excel.ts'),
+    'Server-only bank-rate-sheet-excel.ts MUST NOT be re-exported by src/shared/mortgage/index.ts',
+  )
+  assert.ok(mortgageBarrelFiles.length >= 18, `Expected >=18 files reachable from mortgage barrel, found ${mortgageBarrelFiles.length}`)
+
+  const NODE_ONLY_IMPORT_RE =
+    /(?:from\s+|import\s*\(\s*|require\s*\(\s*)['"](?:exceljs|node:[^'"]+|fs|path|stream|zlib|crypto|http|https|os|child_process)['"]/
+  for (const rel of isomorphicFiles) {
+    const content = fs.readFileSync(path.join(ROOT, rel), 'utf8')
+    assert.ok(!NODE_ONLY_IMPORT_RE.test(content), `Forbidden Node-only import found in isomorphic barrel file ${rel}`)
+    assert.ok(!/\bBuffer\b/.test(content), `Forbidden unguarded Buffer reference found in isomorphic barrel file ${rel}`)
   }
 }
 
