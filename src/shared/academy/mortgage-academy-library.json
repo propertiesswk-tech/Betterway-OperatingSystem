@@ -1,0 +1,187 @@
+{
+  "note": "Betterway Mortgage Academy library. Source for the PPT decks, PDF books and the Library tab. Rules change: confirm the current CBUAE, RERA, DLD and bank policy before quoting a figure to a client.",
+  "decks": [
+    {
+      "id": "sales-mastery",
+      "track": "Sales",
+      "title": "Mortgage Sales Mastery",
+      "subtitle": "From first message to signed mandate",
+      "level": "Foundation",
+      "slides": [
+        { "title": "Our promise to the client", "bullets": ["We find the right loan, not the loan that pays us most", "Plain words, honest numbers, no pressure", "Fast replies: first answer within 1 hour of an enquiry", "Everything is written down, so nothing is forgotten"] },
+        { "title": "The first call: 5 minutes", "bullets": ["Greet by name, say who you are and why you are calling", "Ask permission: is this a good time for 3 minutes?", "Ask 4 questions: buying or refinancing, price, income, timeline", "Close the call with one next step and a time"] },
+        { "title": "Fact-find: what to ask", "bullets": ["Residency, age and employment type (salaried, self-employed, non-resident)", "Monthly salary and every loan or credit card, with the limits", "Property: ready or off-plan, first or second home, price", "Deposit available and the date they must complete"] },
+        { "title": "Qualify before you promise", "bullets": ["Check DBR against the 50% ceiling before naming a loan amount", "Check LTV against the CBUAE cap for this property and buyer", "Check age plus tenure against the bank limit", "If it does not work today, say what would make it work"] },
+        { "title": "Presenting three banks", "bullets": ["Show 3 banks side by side: rate, fees, EMI, total cost", "Lead with the best fit for this client, and say why", "Explain fixed versus variable in one sentence each", "Never hide a fee; show every cost in AED"] },
+        { "title": "Handling objections: A.C.E.", "bullets": ["Acknowledge: repeat the worry in your own words", "Clarify: ask one question to find the real reason", "Educate: give one fact or one example, then offer the next step", "Never argue; a client who feels heard keeps talking"] },
+        { "title": "Closing", "bullets": ["Summarise what was agreed in 3 lines", "Ask for the decision: shall we start the file today?", "Send the mandate and document list the same hour", "Book the next call before you hang up"] },
+        { "title": "Follow-up discipline", "bullets": ["Every lead has a next action and a date in the CRM", "Missed call: message within 5 minutes", "No reply: day 1, day 3, day 7, then monthly, always with a useful fact", "Log every call with a remark in Betterway Inside"] }
+      ]
+    },
+    {
+      "id": "uae-mortgage-fundamentals",
+      "track": "Product knowledge",
+      "title": "UAE Mortgage Fundamentals",
+      "subtitle": "How a home loan works, in plain words",
+      "level": "Foundation",
+      "slides": [
+        { "title": "What a mortgage is", "bullets": ["A loan secured on a property; the bank holds a charge until it is repaid", "The buyer pays a deposit; the bank lends the rest", "Repaid monthly (EMI) over up to 25 years, subject to age limits", "Missing payments lets the bank enforce the charge"] },
+        { "title": "LTV: how much the bank lends", "bullets": ["Loan-to-value is the loan divided by the property value", "The Central Bank sets maximum LTV by buyer and property", "Resident expat first home up to AED 5M: up to 80%", "Higher values, second homes, off-plan and non-residents have lower caps"] },
+        { "title": "DBR: can the client afford it", "bullets": ["Debt burden ratio is monthly debts divided by monthly income", "The ceiling is 50% including the new EMI", "Credit cards count at 5% of the limit, used or not", "Cancelling unused cards is often the quickest fix"] },
+        { "title": "Fixed, variable and EIBOR", "bullets": ["Fixed: the rate is locked for 1 to 5 years, then reverts", "Variable: bank margin plus EIBOR, so the EMI can move", "EIBOR is the Emirates interbank rate, published by the Central Bank", "Always show the reversion rate, not only the teaser rate"] },
+        { "title": "Fees to explain up front", "bullets": ["DLD transfer fee: 4% of the property value, plus admin fees", "Mortgage registration fee: 0.25% of the loan, plus admin fee", "Bank processing fee, valuation fee, life and property insurance", "Agent commission is separate; our advisory fee is in the mandate"] },
+        { "title": "Ready, off-plan and Islamic", "bullets": ["Ready: valuation, final offer letter, manager cheques, DLD transfer", "Off-plan: lower LTV, tied to the developer payment plan", "Islamic finance: Ijara or Murabaha, same eligibility rules, different structure", "Refinance and equity release: buyout, early settlement fee, new valuation"] },
+        { "title": "Documents the bank will ask for", "bullets": ["Passport, visa, Emirates ID", "Salary certificate, 3 to 6 months payslips and bank statements", "Self-employed: trade licence, MOA, audited accounts or 12 months statements", "Property: MOU or sale contract, title deed or SPA, developer statement"] }
+      ]
+    },
+    {
+      "id": "case-journey-12",
+      "track": "Operations",
+      "title": "The 12-Step Case Journey",
+      "subtitle": "What happens at each stage and who owns it",
+      "level": "Foundation",
+      "slides": [
+        { "title": "Why 12 steps", "bullets": ["One file, one reference number, from enquiry to client care", "Each stage has an owner, a time limit and required proof", "The deals board shows every case by stage, live", "Moving a case forward needs evidence, not a promise"] },
+        { "title": "Steps 1 to 3: win the file", "bullets": ["01 Enquiry: source logged, duplicate checked, PDPL consent recorded", "02 Eligibility: DBR, LTV and age checked, honest answer given", "03 Pick banks: 1 to 3 banks shortlisted, comparison sent"] },
+        { "title": "Steps 4 to 6: get approval", "bullets": ["04 Collect papers: every mandatory document uploaded and recent", "05 Submit: application sent, bank reference logged", "06 Pre-approval: written approval in principle saved with its expiry date"] },
+        { "title": "Steps 7 to 9: before transfer", "bullets": ["07 Valuation: booked, inspected, value recorded", "08 Final offer letter: signed, insurance confirmed", "09 Developer NOC: statement settled, NOC issued"] },
+        { "title": "Steps 10 to 12: finish and care", "bullets": ["10 Transfer and disbursal: DLD trustee transfer, bank releases funds", "11 Commission: bank invoice matched, VAT booked, payouts cleared", "12 Client care: handover message and a rate-reset watch before the fixed period ends"] },
+        { "title": "Daily rules for every agent", "bullets": ["Update the board the moment something changes", "Add your day log: calls, visits, documents, new contacts", "Ask for help early when a case is stuck", "Never keep a client waiting without a message"] }
+      ]
+    },
+    {
+      "id": "compliance-aml",
+      "track": "Compliance",
+      "title": "Compliance, KYC and AML Essentials",
+      "subtitle": "Protect the client, the company and your licence",
+      "level": "Foundation",
+      "slides": [
+        { "title": "Why compliance is part of sales", "bullets": ["Banks and regulators hold us responsible for who we introduce", "One careless file can stop all our files at that bank", "Clear records protect you in any dispute", "When unsure, stop and ask the compliance officer"] },
+        { "title": "Know your customer (KYC)", "bullets": ["Verify identity with the original passport and Emirates ID", "Record the source of funds and source of wealth for the deposit", "Identify the real owner when a company is the buyer", "Refresh documents that are out of date"] },
+        { "title": "Red flags", "bullets": ["Cash deposits or payment from an unrelated third party", "Client avoids questions or pushes for unusual speed", "Property price far from market value", "Documents that look altered or do not match each other"] },
+        { "title": "Sanctions and PEP screening", "bullets": ["Screen every borrower and co-borrower before submission", "A politically exposed person needs extra approval and enhanced checks", "A sanctions match means stop: do not tell the client, tell the compliance officer", "Keep the screening result on the file"] },
+        { "title": "Reporting suspicion", "bullets": ["Suspicious activity is reported to the compliance officer at once", "The officer files with the UAE Financial Intelligence Unit through goAML", "Never warn the client that a report may be made (tipping off)", "Reporting in good faith protects you"] },
+        { "title": "Client data and PDPL", "bullets": ["Collect only what the file needs and record consent", "Keep client numbers masked unless you were given access", "Never post client details in group chats or personal apps", "Share documents only through the vault, never to personal email"] },
+        { "title": "Records and conduct", "bullets": ["Keep client files for at least five years after the relationship ends", "Gifts and commissions are declared, never hidden", "Be honest about fees and rates in every message", "Complaints are logged and answered within the stated time"] }
+      ]
+    },
+    {
+      "id": "language-and-etiquette",
+      "track": "Language",
+      "title": "Client Language and Etiquette",
+      "subtitle": "English, Arabic, Hindi, Urdu and Russian for mortgage conversations",
+      "level": "Foundation",
+      "slides": [
+        { "title": "Who we serve", "bullets": ["UAE nationals, Arab expats, South Asians, Russian speakers and Europeans", "Greet first in the client's language, then continue in the one they prefer", "Ask which language is most comfortable; never assume from a name", "Use one clear sentence at a time"] },
+        { "title": "Arabic clients", "bullets": ["Begin with Assalamu alaykum; reply to Wa alaykum assalam", "Respect prayer times and Friday timing for meetings", "Rapport comes before numbers; ask about family and work", "Write numbers clearly; send key documents in English and Arabic if asked"] },
+        { "title": "South Asian clients", "bullets": ["Use a respectful tone; sir or madam until invited otherwise", "Many prefer a mix of English with Hindi or Urdu: follow their lead", "Explain EMI, tenure and total cost with a worked example", "Family often decides together; offer to explain to everyone"] },
+        { "title": "Russian-speaking clients", "bullets": ["Be direct, precise and prepared; they value facts", "Have a clear fee table ready before the first meeting", "Offer a written summary in Russian where possible", "Check residency and source of funds early"] },
+        { "title": "WhatsApp etiquette", "bullets": ["Reply within the hour in working time; set expectations after hours", "One topic per message; short lines; no jargon", "Voice notes only if the client uses them first", "Confirm every call with a written summary"] },
+        { "title": "Words to avoid", "bullets": ["Guaranteed approval, lowest rate in the market, no risk", "Slang and abbreviations the client may not know", "Negative comments about banks, developers or competitors", "Promises about valuation or timing that you do not control"] },
+        { "title": "Use the phrasebook", "bullets": ["Open the Phrasebook tab in the Academy for 25 key phrases", "Practise aloud with a colleague who speaks the language", "Ask a native speaker to check any phrase before sending it in writing", "Add new phrases you learn to the team list"] }
+      ]
+    },
+    {
+      "id": "b2b-partnerships",
+      "track": "Business development",
+      "title": "Corporate B2B and Partnerships",
+      "subtitle": "Developers, agencies, employers and banks",
+      "level": "Intermediate",
+      "slides": [
+        { "title": "Who partners with a broker", "bullets": ["Real estate agencies and developer sales teams", "Employers and HR teams offering staff home-loan help", "Banks and relationship managers", "Lawyers, valuers and trustee offices"] },
+        { "title": "What we offer a partner", "bullets": ["Fast, honest eligibility checks for their buyers", "One point of contact and daily status updates", "Higher completion rates on their deals", "Clear referral terms agreed in writing"] },
+        { "title": "The first meeting", "bullets": ["Research the company and its recent launches first", "Ask about their buyers, their delays and their needs", "Present one short deck, then leave a one-page summary", "Agree the next step and a date before you leave"] },
+        { "title": "Presenting to a team", "bullets": ["Ten minutes: who we are, how a case runs, what partners get", "Show a real anonymised case from enquiry to disbursal", "Take questions; note them for the follow-up", "Record the presentation in your day log"] },
+        { "title": "Keeping the relationship", "bullets": ["Monthly update with numbers: files, approvals, disbursals", "Share market rate changes the same day", "Thank partners publicly when a case completes", "Log every contact and promise in the CRM"] },
+        { "title": "Rules that protect us", "bullets": ["No referral fee without a signed agreement", "Never pay or receive money outside the written terms", "Respect each partner's exclusivity and client data", "Compliance reviews every new corporate agreement"] }
+      ]
+    },
+    {
+      "id": "inside-and-daily-discipline",
+      "track": "Operations",
+      "title": "Working Inside: Daily Discipline",
+      "subtitle": "Betterway Inside, the day log and masked leads",
+      "level": "Foundation",
+      "slides": [
+        { "title": "One app for talking", "bullets": ["Betterway Inside holds team chat, client WhatsApp and calling", "Calls go through the office phone system and are logged", "Leads assigned to you appear in the Leads tab", "Install it on your phone and keep notifications on"] },
+        { "title": "Masked and unmasked leads", "bullets": ["A masked lead hides the name and number; you call and message through the app", "An unmasked lead shows you the name and number because your manager chose so", "Either way, you may not copy a number into a personal app", "Ask your manager if you need a lead changed"] },
+        { "title": "After every call", "bullets": ["Choose the outcome: connected, no answer, call back, not interested", "Write a remark: what was said and what happens next", "Set the follow-up date", "The remark is visible to your manager and the owner"] },
+        { "title": "The day log", "bullets": ["Log briefings, presentations, B2B meetings, documents collected, case logins, visits, calls and new contacts", "For each: a name, a number and one line of context", "Log as you go, not at 7 pm", "Managers review it on the deals board"] },
+        { "title": "End of day", "bullets": ["Every open lead has a next action", "Every case has an updated stage", "Tomorrow's first three calls are written down", "Close the day with the day-close report"] }
+      ]
+    }
+  ],
+  "books": [
+    {
+      "id": "advisor-handbook",
+      "title": "The Betterway Mortgage Advisor Handbook",
+      "subtitle": "Everything a new advisor needs in the first 90 days",
+      "chapters": [
+        { "title": "1. Who we are and how we work", "paragraphs": ["Betterway Mortgages is a licensed mortgage brokerage in Dubai. We help residents, non-residents and investors compare lenders, qualify honestly and complete their purchase or refinance with confidence.", "Our advantage is not a secret rate. It is speed, clear advice and a file that is always up to date. This handbook explains the habits that make that possible.", "Three rules sit above every other: tell the truth about numbers, protect client data, and never leave a client without a next step."] },
+        { "title": "2. Your first 30 days", "paragraphs": ["Week one: learn the 12-step case journey, the deals board and Betterway Inside. Shadow two calls a day and read the CBUAE rules chapter of the encyclopedia.", "Week two: take your first enquiries with a manager listening. Practise the fact-find until it is a conversation, not a form.", "Weeks three and four: run your own files. Log everything in the day log. Ask for feedback every Friday."] },
+        { "title": "3. The fact-find", "paragraphs": ["A good fact-find takes ten minutes and prevents ten days of rework. Ask about residency, age, employment, salary, existing loans and cards, the property and the deposit.", "Write what the client said, not what you assume. If a number is an estimate, mark it as an estimate.", "Finish with a summary: here is what I understood, is that right? Then name the next step."] },
+        { "title": "4. Eligibility in plain numbers", "paragraphs": ["Three checks decide most files: debt burden ratio, loan-to-value and age plus tenure.", "DBR must stay at or below 50% of monthly income including the new EMI. Credit cards count at 5% of the limit. Remove unused cards before applying.", "LTV caps depend on the buyer and property. First home up to AED 5 million for a resident expat allows the highest loan. Second homes, higher values, off-plan and non-residents allow less. Check the current rule in the Academy encyclopedia before quoting.", "The maximum age at the end of the loan is set by the bank and the Central Bank rule. Show the client the longest tenure they can honestly have."] },
+        { "title": "5. Choosing and presenting banks", "paragraphs": ["Shortlist one to three banks that fit the client's profile, not every bank. Salaried, self-employed and non-resident clients are treated differently.", "Show rate, reversion rate, fees, EMI and total cost for each. A low teaser rate that reverts higher is not the cheapest loan.", "Send the comparison in writing the same day."] },
+        { "title": "6. Documents and submission", "paragraphs": ["Send the document checklist before the client asks. Check every document for date, name match and legibility before it goes to the bank.", "Upload to the client vault only. Do not keep documents on a personal phone or email.", "Submit when the file is complete. An incomplete submission costs days."] },
+        { "title": "7. Valuation, offer and transfer", "paragraphs": ["After pre-approval the bank values the property. A low valuation changes the loan amount, so warn the client early.", "The final offer letter must be read with the client: rate, fees, insurance and conditions.", "For transfer day, confirm manager cheques, developer clearance and trustee appointment the day before."] },
+        { "title": "8. After the sale", "paragraphs": ["Send a handover message, ask for a review and put the end of the fixed period in the calendar.", "Ninety days before a fixed rate ends, contact the client with a refinance comparison. Most repeat business starts here."] },
+        { "title": "9. Daily habits of top advisors", "paragraphs": ["Reply fast. Log every call. Keep every lead's next action dated. Review your board each morning and each evening.", "Use the day log to record briefings, presentations, partner meetings, documents collected, case logins, visits, calls and new contacts, with names and numbers.", "Ask a colleague to listen to one call a week and give you one thing to improve."] }
+      ]
+    },
+    {
+      "id": "compliance-guide",
+      "title": "UAE Mortgage Compliance Guide",
+      "subtitle": "KYC, AML, data protection and conduct for brokers",
+      "chapters": [
+        { "title": "1. Why we comply", "paragraphs": ["Banks, regulators and clients trust us to bring them honest files. Compliance is how we keep that trust and our licence.", "This guide is a working summary for staff. It does not replace the law, the regulator's rules or advice from our compliance officer."] },
+        { "title": "2. Know your customer", "paragraphs": ["Identify every borrower and co-borrower from original documents. Match the name on every document. Record where the deposit and the wealth come from.", "When the buyer is a company, identify the people who own and control it. Record the reason for the purchase."] },
+        { "title": "3. Screening", "paragraphs": ["Screen every client against sanctions lists and for politically exposed person status before the file goes to a bank. Keep the result on file.", "A confirmed match or a possible match is escalated to the compliance officer immediately. Do not discuss it with the client."] },
+        { "title": "4. Suspicious activity", "paragraphs": ["Examples of concern: cash used in unusual ways, payments from unrelated parties, unexplained wealth, pressure to avoid checks, altered documents.", "Tell the compliance officer the same day. The officer decides whether to file a report with the UAE Financial Intelligence Unit through goAML.", "Never tell the client that a report is being considered. Doing so is called tipping off and is an offence."] },
+        { "title": "5. Client data protection", "paragraphs": ["The UAE personal data protection law requires a lawful reason, clear consent and secure handling of personal data.", "Use the company systems only. Keep numbers masked unless access was assigned to you. Do not send client documents through personal accounts.", "Report a lost phone or a wrong send to your manager at once."] },
+        { "title": "6. Honest advertising and advice", "paragraphs": ["Every rate we quote is current, has conditions stated and shows fees. We do not guarantee approval or valuation.", "Compare lenders fairly and say when we receive a commission. Record advice and the reasons for it."] },
+        { "title": "7. Records and complaints", "paragraphs": ["Keep files and call records for at least five years after the relationship ends, or longer if the regulator or a bank requires.", "Log every complaint, answer it within the time we have promised, and tell the compliance officer."] },
+        { "title": "8. When in doubt", "paragraphs": ["Stop, write down what you know, and ask the compliance officer. A delay costs a day; a mistake can cost a licence."] }
+      ]
+    },
+    {
+      "id": "sales-playbook",
+      "title": "The Betterway Sales Playbook",
+      "subtitle": "Scripts, objections and follow-up that work in the UAE market",
+      "chapters": [
+        { "title": "1. The mindset", "paragraphs": ["We are advisors first. The client is making the largest financial decision of their life. Calm, clear and honest wins more files than pressure."] },
+        { "title": "2. Opening a call", "paragraphs": ["Script: Hello, this is [name] from Betterway Mortgages. You asked about a home loan. Is now a good time for three minutes?", "Then ask: are you buying or refinancing, what is the property price, what is your monthly income, and when do you need to complete?"] },
+        { "title": "3. Objections and replies", "paragraphs": ["\"The rate is higher than another offer.\" Acknowledge. Ask which rate and for how long. Show the reversion rate and total cost over five years.", "\"I will think about it.\" Acknowledge. Ask what would help you decide. Offer to send the comparison and call back on a set day.", "\"I will go directly to my bank.\" Acknowledge. Explain that we compare several banks at no extra cost to you and that your own bank can still be one of them.", "\"Your fee is too high.\" Acknowledge. Show the fee against the saving and the time we remove. Be ready to show the written fee terms."] },
+        { "title": "4. Closing and the mandate", "paragraphs": ["Summarise, ask for the decision, send the mandate. Do not wait for the next day.", "A signed mandate and a document list in the same hour doubles the chance the file starts this week."] },
+        { "title": "5. Follow-up cadence", "paragraphs": ["Day 0 first call and summary. Day 1 documents reminder. Day 3 useful fact. Day 7 call. Then monthly with a market note.", "Always add something useful: a rate change, a new rule, a case example. Never message only to ask if they have decided."] },
+        { "title": "6. Referrals and partners", "paragraphs": ["After a successful completion, ask for an introduction. Keep a short list of agents, developers and employers and speak to each monthly.", "Record presentations and partner meetings in the day log with the name, number and context."] }
+      ]
+    }
+  ],
+  "phrasebook": [
+    { "en": "Hello, this is Betterway Mortgages.", "ar": "مرحباً، معك بيتر واي للرهن العقاري.", "arRoman": "Marhaban, ma'ak Betterway lil-rahn al-'aqari.", "hiRoman": "Namaste, main Betterway Mortgages se bol raha/rahi hoon.", "urRoman": "Assalam-o-alaikum, main Betterway Mortgages se bol raha/rahi hoon.", "ru": "Здравствуйте, это Betterway Mortgages." },
+    { "en": "Is this a good time to talk for three minutes?", "ar": "هل الوقت مناسب للحديث لثلاث دقائق؟", "arRoman": "Hal al-waqt munasib lil-hadith li-thalath daqa'iq?", "hiRoman": "Kya abhi teen minute baat karne ka sahi samay hai?", "urRoman": "Kya abhi teen minute baat karne ka munasib waqt hai?", "ru": "Вам удобно поговорить три минуты?" },
+    { "en": "Are you buying a property or refinancing?", "ar": "هل ترغب بشراء عقار أم إعادة تمويل؟", "arRoman": "Hal targhab bi-shira' 'aqar am i'adat tamweel?", "hiRoman": "Aap property kharidna chahte hain ya refinance karwana?", "urRoman": "Aap property kharidna chahte hain ya refinance karwana?", "ru": "Вы покупаете недвижимость или рефинансируете кредит?" },
+    { "en": "What is the price of the property?", "ar": "كم سعر العقار؟", "arRoman": "Kam si'r al-'aqar?", "hiRoman": "Property ki keemat kitni hai?", "urRoman": "Property ki qeemat kitni hai?", "ru": "Какова цена объекта?" },
+    { "en": "What is your monthly salary?", "ar": "كم راتبك الشهري؟", "arRoman": "Kam raatibuka al-shahri?", "hiRoman": "Aapki maasik tankhwah kitni hai?", "urRoman": "Aapki mahana tankhwah kitni hai?", "ru": "Каков ваш ежемесячный доход?" },
+    { "en": "Do you have any loans or credit cards?", "ar": "هل لديك قروض أو بطاقات ائتمان؟", "arRoman": "Hal ladayka qurood aw bitaqat i'timan?", "hiRoman": "Kya aapke paas koi loan ya credit card hai?", "urRoman": "Kya aapke paas koi loan ya credit card hai?", "ru": "Есть ли у вас кредиты или кредитные карты?" },
+    { "en": "How much deposit do you have?", "ar": "كم الدفعة الأولى المتوفرة لديك؟", "arRoman": "Kam al-daf'a al-ula al-mutawaffira ladayk?", "hiRoman": "Aapke paas kitna down payment hai?", "urRoman": "Aapke paas kitna down payment hai?", "ru": "Какой первоначальный взнос у вас есть?" },
+    { "en": "I will send you a comparison of three banks today.", "ar": "سأرسل لك مقارنة بين ثلاثة بنوك اليوم.", "arRoman": "Sa-ursilu laka muqarana bayna thalathat bunuk al-yawm.", "hiRoman": "Main aaj aapko teen banks ki tulna bhejoonga/bhejoongi.", "urRoman": "Main aaj aapko teen banks ka muqabla bhejoonga/bhejoongi.", "ru": "Сегодня я отправлю вам сравнение трёх банков." },
+    { "en": "The monthly payment is approximately this amount.", "ar": "القسط الشهري تقريباً هذا المبلغ.", "arRoman": "Al-qist al-shahri taqriban hadha al-mablagh.", "hiRoman": "Maasik kisht lagbhag itni hogi.", "urRoman": "Mahana qist taqriban itni hogi.", "ru": "Ежемесячный платёж составит примерно такую сумму." },
+    { "en": "The rate is fixed for the first period, then it changes.", "ar": "السعر ثابت للفترة الأولى ثم يتغير.", "arRoman": "Al-si'r thabit lil-fatra al-ula thumma yataghayyar.", "hiRoman": "Pehli avadhi ke liye dar tay hai, phir badal jaati hai.", "urRoman": "Pehli muddat ke liye sharh tay hai, phir badal jati hai.", "ru": "Ставка фиксирована на первый период, затем она меняется." },
+    { "en": "Please send your passport and Emirates ID.", "ar": "يرجى إرسال جواز السفر والهوية الإماراتية.", "arRoman": "Yurja irsal jawaz al-safar wa al-huwiyya al-imaratiyya.", "hiRoman": "Kripya apna passport aur Emirates ID bhejein.", "urRoman": "Barah-e-meharbani apna passport aur Emirates ID bhejein.", "ru": "Пожалуйста, отправьте паспорт и Emirates ID." },
+    { "en": "Please send the last six months of bank statements.", "ar": "يرجى إرسال كشوف الحساب البنكي لآخر ستة أشهر.", "arRoman": "Yurja irsal kushuf al-hisab al-banki li-akhir sittat ashhur.", "hiRoman": "Kripya pichhle chhah mahine ke bank statement bhejein.", "urRoman": "Barah-e-meharbani pichhle chhe mahine ke bank statement bhejein.", "ru": "Пожалуйста, отправьте банковские выписки за последние шесть месяцев." },
+    { "en": "Your application has been submitted to the bank.", "ar": "تم تقديم طلبك إلى البنك.", "arRoman": "Tamma taqdim talabika ila al-bank.", "hiRoman": "Aapka aavedan bank ko bhej diya gaya hai.", "urRoman": "Aapki darkhwast bank ko bhej di gayi hai.", "ru": "Ваша заявка подана в банк." },
+    { "en": "The bank has given pre-approval.", "ar": "حصلت على الموافقة المبدئية من البنك.", "arRoman": "Hasalta 'ala al-muwafaqa al-mubdi'iyya min al-bank.", "hiRoman": "Bank ne pre-approval de diya hai.", "urRoman": "Bank ne pre-approval de di hai.", "ru": "Банк выдал предварительное одобрение." },
+    { "en": "The bank will visit the property for a valuation.", "ar": "سيقوم البنك بتقييم العقار.", "arRoman": "Sa-yaqum al-bank bi-taqyim al-'aqar.", "hiRoman": "Bank valuation ke liye property ka daura karega.", "urRoman": "Bank valuation ke liye property ka daura karega.", "ru": "Банк проведёт оценку объекта." },
+    { "en": "Let us book the transfer at the Land Department.", "ar": "لنحجز موعد نقل الملكية في دائرة الأراضي.", "arRoman": "Linahjiz maw'id naql al-milkiyya fi da'irat al-aradi.", "hiRoman": "Chaliye Land Department mein transfer ki tareekh tay karein.", "urRoman": "Chaliye Land Department mein transfer ki tareekh tay karein.", "ru": "Давайте назначим передачу прав в Земельном департаменте." },
+    { "en": "I understand your concern.", "ar": "أتفهم قلقك.", "arRoman": "Atafahham qalaqak.", "hiRoman": "Main aapki chinta samajhta/samajhti hoon.", "urRoman": "Main aapki fikar samajhta/samajhti hoon.", "ru": "Я понимаю ваше беспокойство." },
+    { "en": "Let me explain the total cost clearly.", "ar": "دعني أوضح لك التكلفة الإجمالية بوضوح.", "arRoman": "Da'ni uwaddih laka al-taklifa al-ijmaliyya bi-wudooh.", "hiRoman": "Main poori laagat saaf shabdon mein samjhaata/samjhaati hoon.", "urRoman": "Main poori lagat saaf alfaaz mein samjhata/samjhati hoon.", "ru": "Позвольте ясно объяснить полную стоимость." },
+    { "en": "I cannot promise approval, but I will do my best.", "ar": "لا أستطيع ضمان الموافقة، لكنني سأبذل قصارى جهدي.", "arRoman": "La astati' daman al-muwafaqa, lakinni sa-abdhul qusara juhdi.", "hiRoman": "Main manzoori ka vaada nahin kar sakta/sakti, par poori koshish karoonga/karoongi.", "urRoman": "Main manzoori ka wada nahin kar sakta/sakti, lekin poori koshish karoonga/karoongi.", "ru": "Я не могу обещать одобрение, но сделаю всё возможное." },
+    { "en": "May I call you back tomorrow at this time?", "ar": "هل يمكنني الاتصال بك غداً في هذا الوقت؟", "arRoman": "Hal yumkinuni al-ittisal bika ghadan fi hadha al-waqt?", "hiRoman": "Kya main kal isi samay aapko dobara call kar sakta/sakti hoon?", "urRoman": "Kya main kal isi waqt aapko dobara call kar sakta/sakti hoon?", "ru": "Могу ли я перезвонить вам завтра в это же время?" },
+    { "en": "Thank you for your time.", "ar": "شكراً لوقتك.", "arRoman": "Shukran li-waqtik.", "hiRoman": "Aapke samay ke liye dhanyavaad.", "urRoman": "Aapke waqt ka shukriya.", "ru": "Спасибо за уделённое время." },
+    { "en": "Congratulations on your new home.", "ar": "مبروك منزلك الجديد.", "arRoman": "Mabrook manzilak al-jadeed.", "hiRoman": "Aapko naye ghar ki badhai ho.", "urRoman": "Aapko naye ghar ki mubarakbad.", "ru": "Поздравляем с новым домом." },
+    { "en": "Do you want to speak in English, Arabic, Hindi, Urdu or Russian?", "ar": "هل تفضل التحدث بالإنجليزية أو العربية أو الهندية أو الأردية أو الروسية؟", "arRoman": "Hal tufaddil al-tahaddmuth bil-injliziyya aw al-'arabiyya aw al-hindiyya aw al-urduyya aw al-rusiyya?", "hiRoman": "Aap English, Arabic, Hindi, Urdu ya Russian mein baat karna chahenge?", "urRoman": "Aap English, Arabic, Hindi, Urdu ya Russian mein baat karna pasand karenge?", "ru": "На каком языке вам удобнее говорить: английском, арабском, хинди, урду или русском?" },
+    { "en": "Your information is private and protected.", "ar": "معلوماتك سرية ومحمية.", "arRoman": "Ma'lumatuka sirriyya wa mahmiyya.", "hiRoman": "Aapki jaankari gopniya aur surakshit hai.", "urRoman": "Aapki maloomat khufiya aur mehfooz hain.", "ru": "Ваши данные конфиденциальны и защищены." },
+    { "en": "I will confirm this in writing.", "ar": "سأؤكد ذلك كتابياً.", "arRoman": "Sa-ukkidu dhalika kitabiyyan.", "hiRoman": "Main ise likhit mein pushti kar doonga/doongi.", "urRoman": "Main ise tehreeri taur par tasdeeq kar doonga/doongi.", "ru": "Я подтвержу это письменно." }
+  ]
+}
