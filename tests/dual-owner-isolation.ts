@@ -211,7 +211,7 @@ try {
 
     const prodDb2 = path.join(tmpDir, 'prod-seed-shared.db')
     const bootShared = execFileSync(process.execPath, [...process.execArgv, prodSeedScriptPath], {
-      env: { ...process.env, NODE_ENV: 'production', TEST_PROD_DB: prodDb2, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: 'BetterwaySharedProd2026!', ADVISOR_PASSWORD: '' },
+      env: { ...process.env, DATABASE_URL: '', NODE_ENV: 'production', TEST_PROD_DB: prodDb2, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: 'BetterwaySharedProd2026!', ADVISOR_PASSWORD: '' },
       encoding: 'utf8',
     })
     assert.equal(bootShared.includes('[Betterway Seed] One-time initial password'), false, 'Explicit BW_DEFAULT_STAFF_PASSWORD must not trigger random password logs')

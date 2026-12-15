@@ -7,7 +7,7 @@ import { extractRawBody, isProdEnv, timingSafeStringEqual } from '../lib/website
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
 import { BW_COMPANY_NAME, BW_COMPANY_PRIMARY_WEBSITE } from '../../shared/corporate-footer'
 import { nowIso, safeJson } from '../util'
-import { safePublicBaseUrl } from './helpers'
+import { assertCookieCsrfIfBrowser, safePublicBaseUrl } from './helpers'
 
 type ReleaseChannel = 'mobile' | 'inside'
 
@@ -82,14 +82,15 @@ function isAllowedReleaseUrl(candidate: string): boolean {
 
 function verifyReleaseWebhookOrOwner(req: FastifyRequest): { ok: true } | { ok: false; status: number; error: string } {
   if (req.user && isOwnerBwUser(req.user)) {
+    assertCookieCsrfIfBrowser(req)
     return { ok: true }
   }
-  const secret = (
-    process.env.BW_CMS_REVALIDATE_SECRET ??
-    process.env.BW_INTAKE_HMAC_SECRET ??
-    config.intakeHmacSecret ??
+  const secret =
+    (process.env.BW_CMS_REVALIDATE_SECRET || '').trim() ||
+    (process.env.BW_INTAKE_HMAC_SECRET || '').trim() ||
+    (process.env.INTAKE_HMAC_SECRET || '').trim() ||
+    config.intakeHmacSecret ||
     ''
-  ).trim()
   if (!secret) {
     return isProdEnv()
       ? { ok: false, status: 503, error: 'RELEASE_WEBHOOK_UNCONFIGURED: Owner session or signing secret required.' }
@@ -111,13 +112,13 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
   const buildManifest = (channel: ReleaseChannel) => {
     const meta = CHANNEL_DEFAULTS[channel]
     const stored = readStoredRelease(channel)
-    const envVersion = channel === 'inside' ? process.env.BW_INSIDE_VERSION : process.env.BW_APP_VERSION
-    const envBuild = channel === 'inside' ? process.env.BW_INSIDE_BUILD : process.env.BW_APP_BUILD
+    const envVersion = (channel === 'inside' ? process.env.BW_INSIDE_VERSION : process.env.BW_APP_VERSION)?.trim()
+    const envBuild = (channel === 'inside' ? process.env.BW_INSIDE_BUILD : process.env.BW_APP_BUILD)?.trim()
     const version = (envVersion || stored?.version || meta.defaultVersion).trim()
     const parsedBuild = Number(envBuild || stored?.build || meta.defaultBuild)
     const build = Number.isFinite(parsedBuild) && parsedBuild > 0 ? Math.trunc(parsedBuild) : meta.defaultBuild
     const base = safePublicBaseUrl()
-    const envApk = channel === 'inside' ? process.env.BW_INSIDE_APK_URL : process.env.BW_ANDROID_APK_URL
+    const envApk = (channel === 'inside' ? process.env.BW_INSIDE_APK_URL : process.env.BW_ANDROID_APK_URL)?.trim()
     const apkEndpoint = channel === 'inside' ? `${base}/api/public/inside/apk` : `${base}/api/public/app/apk`
     return {
       ok: true,
@@ -187,8 +188,9 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/inside/update-status', async () => {
     const stored = readStoredRelease('inside')
-    const latestVersion = process.env.BW_INSIDE_VERSION || stored?.version || '1.2.1'
-    const latestBuild = Number(process.env.BW_INSIDE_BUILD || stored?.build || 5)
+    const base = safePublicBaseUrl()
+    const latestVersion = (process.env.BW_INSIDE_VERSION || '').trim() || stored?.version || '1.2.1'
+    const latestBuild = Number((process.env.BW_INSIDE_BUILD || '').trim() || stored?.build || 5)
     return {
       ok: true,
       packageId: 'com.betterwaymortgages.inside',
@@ -197,7 +199,8 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
       minSupportedVersion: '1.2.1',
       updateAvailable: false,
       forceReload: false,
-      downloadUrl: process.env.BW_INSIDE_APK_URL || stored?.androidApkUrl || undefined,
+      downloadUrl: `${base}/api/public/inside/apk`,
+      releaseUrl: stored?.releaseUrl || stored?.androidApkUrl || undefined,
       releaseNotes: 'Betterway Inside v1.2.1 — LiveKit HD Calls, Client Vault FLAG_SECURE & Always-On Alerts',
     }
   })

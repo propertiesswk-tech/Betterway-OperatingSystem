@@ -27,7 +27,7 @@ export function useUpdateStatus() {
 }
 
 function safeDownloadUrl(raw?: string): string {
-  const fallback = `${getActiveApiBaseUrl()}/api/public/app/apk`;
+  const fallback = `${getActiveApiBaseUrl()}/api/public/inside/apk`;
   if (!raw) return fallback;
   const origin = normalizeApiBaseUrl(raw);
   if (origin && isTrustedApiBaseUrl(origin)) return raw;

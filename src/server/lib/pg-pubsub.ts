@@ -126,6 +126,11 @@ class PgPubSubBus {
     }
   }
 
+  async awaitReady(): Promise<void> {
+    if (!isPg || this.closed) return
+    await this.ensurePgClients()
+  }
+
   subscribe(channel: string, handler: PubSubHandler): () => void {
     const ch = String(channel || '').trim()
     const listener = (payload: any) => handler(payload, ch)

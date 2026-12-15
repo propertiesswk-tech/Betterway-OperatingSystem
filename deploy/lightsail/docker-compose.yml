@@ -62,7 +62,7 @@ services:
       - no-new-privileges:true
     logging: *logging
     volumes:
-      - betterway-data:/data:ro
+      - betterway-data:/data
       - ${BACKUP_DIR:-./backups}:/backup
     command: >
       sh -c 'apk add --no-cache sqlite >/dev/null && umask 077 && while true; do

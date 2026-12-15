@@ -34,7 +34,7 @@ The public website (`https://betterwaymortgages.ae`) never embeds internal OS sc
 | Variable | Description |
 |---|---|
 | `BW_INTAKE_HMAC_SECRET` | Shared 32+ byte secret matching the website Worker (`openssl rand -hex 32`) |
-| `BW_SESSION_SECRET` | Primary signing secret for staff sessions and default portal signing |
+| `BW_SESSION_SECRET` | Signing secret for Client and Partner portal HMAC cookies (`bw_client_portal_session`, `bw_partner_session`); staff `bw_sid` sessions use 256-bit opaque DB-backed tokens keyed with `APP_SECRET` (`pv` fingerprint) |
 | `BW_CLIENT_PORTAL_SECRET`, `BW_PARTNER_PORTAL_SECRET` | Optional dedicated secrets for client and partner portal cookies |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (or `R2_*`) | Required for private `client-vault` document storage |
 | `BW_WEBSITE_URL` / `WEBSITE_URL` | `https://betterwaymortgages.ae` |

@@ -151,6 +151,15 @@ assert.match(lightsailCompose, /no-new-privileges:true/, 'Lightsail compose must
 assert.match(lightsailCompose, /json-file/, 'Lightsail compose must configure capped json-file logging')
 assert.match(lightsailCompose, /max-size:\s*["']?10m["']?/, 'Lightsail compose must cap log max-size at 10m')
 assert.match(lightsailCompose, /TUNNEL_TOKEN/, 'Lightsail compose must configure cloudflared TUNNEL_TOKEN')
+assert.doesNotMatch(lightsailCompose, /betterway-data:\/data:ro/, 'Lightsail backup container must mount betterway-data:/data writable for SQLite WAL coordination')
+
+for (const envVar of ['BW_APP_VERSION', 'BW_APP_BUILD', 'BW_INSIDE_VERSION', 'BW_INSIDE_BUILD']) {
+  assert.match(
+    envExample,
+    new RegExp(`^#\\s*${envVar}=`, 'm'),
+    `.env.example must keep ${envVar} commented out so webhook releases govern versions`,
+  )
+}
 
 for (const lkFile of [
   'deploy/livekit/README.md',
@@ -184,6 +193,8 @@ assert.match(ecsYaml, /173\.245\.48\.0\/20[\s\S]*131\.0\.72\.0\/22/, 'ECS ALB se
 assert.match(ecsYaml, /HealthCheckPath:\s*\/api\/health/, 'ECS TargetGroup must healthcheck /api/health')
 assert.match(ecsYaml, /BW_SECRETS_JSON/, 'ECS TaskDefinition must inject BW_SECRETS_JSON from Secrets Manager')
 assert.match(ecsYaml, /swkpropertiesuae\/BETTERWAYOS/, 'ECS GitHub OIDC role must scope to swkpropertiesuae/BETTERWAYOS')
+assert.match(ecsYaml, /ServiceName:\s*\r?\n\s*Value:\s*!GetAtt\s+Service\.Name/, 'ECS Outputs ServiceName must use !GetAtt Service.Name')
+assert.doesNotMatch(ecsYaml, /!Ref\s+Service\.Name/, 'ECS template must never use invalid !Ref Service.Name syntax')
 assert.doesNotMatch(ecsYaml, /3001|NEXT_PUBLIC_|NEXT_TELEMETRY_DISABLED/, 'ECS template must not retain legacy Next.js port 3001 or NEXT_* env vars')
 
 const awsCompose = readRel('infra/aws/docker-compose.aws.yml')
@@ -240,6 +251,8 @@ assert.match(mobileAndroidYml, /APP_VERSION:\s*['"]4\.2\.0['"]/, 'mobile-android
 assert.match(mobileAndroidYml, /APP_BUILD:\s*['"]50['"]/, 'mobile-android.yml must match build 50')
 assert.match(mobileAndroidYml, /mobile-latest/, 'mobile-android.yml must publish mobile-latest GitHub Release')
 assert.match(mobileAndroidYml, /\/api\/v1\/public\/mobile-release/, 'mobile-android.yml must notify /api/v1/public/mobile-release')
+assert.match(mobileAndroidYml, /IS_MAIN=/, 'mobile-android.yml must gate BW_REQUIRE_RELEASE_SIGNING to main branch')
+assert.ok(fs.existsSync(path.join(ROOT, 'mobile-native/package-lock.json')), 'mobile-native/package-lock.json must exist for CI npm ci & Gradle/node cache')
 
 const insideNativeYml = readRel('.github/workflows/inside-native-build.yml')
 assert.match(insideNativeYml, /mobile-inside/, 'inside-native-build.yml must build mobile-inside/')
@@ -247,6 +260,8 @@ assert.match(insideNativeYml, /APP_VERSION:\s*['"]1\.2\.1['"]/, 'inside-native-b
 assert.match(insideNativeYml, /APP_BUILD:\s*['"]5['"]/, 'inside-native-build.yml must match build 5')
 assert.match(insideNativeYml, /inside-latest/, 'inside-native-build.yml must publish inside-latest GitHub Release')
 assert.match(insideNativeYml, /\/api\/v1\/public\/inside-release/, 'inside-native-build.yml must notify /api/v1/public/inside-release')
+assert.match(insideNativeYml, /IS_MAIN=/, 'inside-native-build.yml must gate BW_REQUIRE_RELEASE_SIGNING to main branch')
+assert.ok(fs.existsSync(path.join(ROOT, 'mobile-inside/package-lock.json')), 'mobile-inside/package-lock.json must exist for CI npm ci & Gradle/node cache')
 
 const deployEcsYml = readRel('.github/workflows/deploy-ecs.yml')
 assert.match(deployEcsYml, /workflow_dispatch/, 'deploy-ecs.yml must support workflow_dispatch')
@@ -279,18 +294,23 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
 {
   const tmpAppDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-app-dl-'))
   const prevCwd = process.cwd()
+  const prevCmsSecret = process.env.BW_CMS_REVALIDATE_SECRET
   const prevIntakeSecret = process.env.BW_INTAKE_HMAC_SECRET
   const prevDataDir = process.env.DATA_DIR
+  process.env.BW_CMS_REVALIDATE_SECRET = ''
   process.env.BW_INTAKE_HMAC_SECRET = 'bw-infra-test-webhook-secret-2026'
   process.env.DATA_DIR = tmpAppDir
   try {
     const { mainDb, openDatabase, runInDb } = await import('../src/server/db')
     const { syncSchema } = await import('../src/server/schema')
-    const { buildApp } = await import('../src/server/app')
+    const { seedReference } = await import('../src/server/seed')
+    const { createSession } = await import('../src/server/auth')
+    const { buildApp, COOKIE } = await import('../src/server/app')
     const db = openDatabase(path.join(tmpAppDir, 'app-dl.db'))
     try {
       await runInDb(db, async () => {
         syncSchema()
+        await seedReference()
         const app = await buildApp(db)
 
         const infoRes = await app.inject({ method: 'GET', url: '/api/public/app/info' })
@@ -310,12 +330,6 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
         assert.equal(insideRes.json().version, '1.2.1')
         assert.equal(insideRes.json().build, 5)
 
-        const insideStatus = await app.inject({ method: 'GET', url: '/api/inside/update-status' })
-        assert.equal(insideStatus.statusCode, 200)
-        assert.equal(insideStatus.json().packageId, 'com.betterwaymortgages.inside')
-        assert.equal(insideStatus.json().latestVersion, '1.2.1')
-        assert.equal(insideStatus.json().latestBuild, 5)
-
         // Unsigned POST to mobile-release must be rejected
         const badPost = await app.inject({
           method: 'POST',
@@ -324,7 +338,50 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
         })
         assert.equal(badPost.statusCode, 401)
 
-        // Signed POST to inside-release must persist and reflect on GET
+        // Blank BW_CMS_REVALIDATE_SECRET="" must fall through to BW_INTAKE_HMAC_SECRET
+        const mobPayload = JSON.stringify({
+          packageId: 'com.betterwaymortgages.os',
+          version: '4.2.0',
+          buildNumber: 51,
+          tag: 'mobile-latest',
+          assets: {
+            androidApk: {
+              name: 'Betterway-Mortgages-Android-v4.2.0.apk',
+              url: 'https://github.com/swkpropertiesuae/BETTERWAYOS/releases/download/mobile-latest/Betterway-Mortgages-Android-v4.2.0.apk',
+            },
+          },
+        })
+        const mobSig = `sha256=${crypto.createHmac('sha256', process.env.BW_INTAKE_HMAC_SECRET!).update(mobPayload).digest('hex')}`
+        const mobPost = await app.inject({
+          method: 'POST',
+          url: '/api/v1/public/mobile-release',
+          headers: { 'content-type': 'application/json', 'x-betterway-signature': mobSig },
+          payload: mobPayload,
+        })
+        assert.equal(mobPost.statusCode, 200, 'Empty BW_CMS_REVALIDATE_SECRET must fall back to BW_INTAKE_HMAC_SECRET')
+        assert.equal(mobPost.json().release.build, 51)
+
+        // Owner cookie fallback must enforce X-BW-Client CSRF header
+        const ownerRow = db.prepare(`SELECT id FROM users WHERE lower(email) = 'warda@betterwaymortgages.com'`).get() as { id: number }
+        const ownerSess = createSession(ownerRow.id, '127.0.0.1', 'infra-test')
+        const noCsrfPost = await app.inject({
+          method: 'POST',
+          url: '/api/v1/public/mobile-release',
+          headers: { cookie: `${COOKIE}=${ownerSess.token}` },
+          payload: { version: '4.2.0', buildNumber: 52 },
+        })
+        assert.equal(noCsrfPost.statusCode, 403, 'Owner cookie release update without X-BW-Client must fail CSRF check')
+
+        const csrfPost = await app.inject({
+          method: 'POST',
+          url: '/api/v1/public/mobile-release',
+          headers: { cookie: `${COOKIE}=${ownerSess.token}`, 'x-bw-client': 'web' },
+          payload: { version: '4.2.0', buildNumber: 52 },
+        })
+        assert.equal(csrfPost.statusCode, 200)
+        assert.equal(csrfPost.json().release.build, 52)
+
+        // Signed POST to inside-release must persist and /api/inside/update-status must expose trusted /api/public/inside/apk URL
         const insidePayload = JSON.stringify({
           packageId: 'com.betterwaymortgages.inside',
           version: '1.2.1',
@@ -351,6 +408,18 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
         assert.equal(updatedInside.json().build, 6)
         assert.match(updatedInside.json().androidApkUrl, /Betterway-Inside-Android-v1\.2\.1\.apk/)
 
+        const insideStatus = await app.inject({ method: 'GET', url: '/api/inside/update-status' })
+        assert.equal(insideStatus.statusCode, 200)
+        assert.equal(insideStatus.json().packageId, 'com.betterwaymortgages.inside')
+        assert.equal(insideStatus.json().latestVersion, '1.2.1')
+        assert.equal(insideStatus.json().latestBuild, 6)
+        assert.match(
+          insideStatus.json().downloadUrl,
+          /^https:\/\/os\.betterwaymortgages\.ae\/api\/public\/inside\/apk$/,
+          'inside update-status downloadUrl must point to trusted server /api/public/inside/apk endpoint',
+        )
+        assert.match(insideStatus.json().releaseUrl, /Betterway-Inside-Android-v1\.2\.1\.apk/)
+
         await app.close()
       })
     } finally {
@@ -359,6 +428,8 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
     }
   } finally {
     process.chdir(prevCwd)
+    if (prevCmsSecret === undefined) delete process.env.BW_CMS_REVALIDATE_SECRET
+    else process.env.BW_CMS_REVALIDATE_SECRET = prevCmsSecret
     if (prevIntakeSecret === undefined) delete process.env.BW_INTAKE_HMAC_SECRET
     else process.env.BW_INTAKE_HMAC_SECRET = prevIntakeSecret
     if (prevDataDir === undefined) delete process.env.DATA_DIR
@@ -454,6 +525,9 @@ for (const rel of docFiles) {
     assert.ok(!re.test(txt), `Forbidden ${label} (${re}) found in ${rel}`)
   }
 }
+
+assert.match(readRel('SECURITY.md'), /opaque.*session token/i, 'SECURITY.md must describe bw_sid as an opaque DB-backed token')
+assert.doesNotMatch(readRel('SECURITY.md'), /HMAC Session Cookies.*bw_sid/i, 'SECURITY.md must not misdescribe bw_sid as HMAC-signed')
 
 console.log(
   `PASS: Task 9 infra-and-docs-hygiene verified (Docker/Compose, start-server.mjs, daily-backup.ts, Lightsail + ECS Fargate UAE stacks, 6 GitHub workflows, app-download package IDs, and ${docFiles.length} role-only docs).`,

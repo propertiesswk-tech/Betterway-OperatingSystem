@@ -100,13 +100,23 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && (secrets.INSIDE_ANDROID_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD) || '' }}
           ANDROID_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && (secrets.INSIDE_ANDROID_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS) || '' }}
           ANDROID_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && (secrets.INSIDE_ANDROID_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD) || '' }}
+          BW_REQUIRE_RELEASE_SIGNING: ${{ vars.BW_REQUIRE_RELEASE_SIGNING || '' }}
         run: |
           set -eo pipefail
+          IS_MAIN="false"
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            IS_MAIN="true"
+          fi
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             umask 077
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/inside-release.jks"
             export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/inside-release.jks"
+            export BW_REQUIRE_RELEASE_SIGNING="true"
+          elif [ "$IS_MAIN" = "true" ] && [ "$BW_REQUIRE_RELEASE_SIGNING" = "true" ]; then
+            echo "::error::INSIDE_ANDROID_KEYSTORE_BASE64 (or ANDROID_KEYSTORE_BASE64) is required on main when BW_REQUIRE_RELEASE_SIGNING=true."
+            exit 1
           else
+            export BW_REQUIRE_RELEASE_SIGNING="false"
             echo "::warning::INSIDE_ANDROID_KEYSTORE_BASE64 not set (or non-main branch): signed with debug key (sideload QA only)."
           fi
           ./gradlew assembleRelease bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"

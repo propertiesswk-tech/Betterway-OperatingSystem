@@ -80,18 +80,27 @@ try {
   const dupRecorded = runInDb(taskBDb, () => recordLiveAck(101, 'chat:555', 'fcm-device-token-1'))
   assert.equal(dupRecorded, false, 'Duplicate recordLiveAck must return false')
 
-  // 3. pgPubSub event delivery & unsubscribe
+  // 3. pgPubSub event delivery & unsubscribe (await LISTEN readiness + bounded poll for async PG NOTIFY delivery)
+  const waitForCondition = async (pred: () => boolean, timeoutMs = 2000) => {
+    const deadline = Date.now() + timeoutMs
+    while (!pred() && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 25))
+    }
+  }
   const receivedA: unknown[] = []
   const receivedB: unknown[] = []
   const unsubA = pgPubSub.subscribe('chat:thread:7', payload => receivedA.push(payload))
   const unsubB = pgPubSub.subscribe('chat:thread:7', payload => receivedB.push(payload))
+  await pgPubSub.awaitReady()
 
   await pgPubSub.publish('chat:thread:7', { messageId: 10, text: 'Hi from Task A' })
+  await waitForCondition(() => receivedA.length >= 1 && receivedB.length >= 1)
   assert.deepEqual(receivedA, [{ messageId: 10, text: 'Hi from Task A' }])
   assert.deepEqual(receivedB, [{ messageId: 10, text: 'Hi from Task A' }])
 
   unsubA()
   await pgPubSub.publish('chat:thread:7', { messageId: 11, text: 'Follow-up' })
+  await waitForCondition(() => receivedB.length >= 2)
   assert.equal(receivedA.length, 1, 'Unsubscribed handler must not receive subsequent events')
   assert.equal(receivedB.length, 2, 'Active handler must receive subsequent events')
   unsubB()

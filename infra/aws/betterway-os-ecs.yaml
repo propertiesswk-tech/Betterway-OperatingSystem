@@ -375,4 +375,4 @@ Outputs:
   ClusterName:
     Value: !Ref Cluster
   ServiceName:
-    Value: !Ref Service.Name
+    Value: !GetAtt Service.Name

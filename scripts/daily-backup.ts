@@ -8,9 +8,17 @@ import { nowIso } from '../src/server/util'
 
 const DAILY_BACKUP_BUCKET = 'daily-backups'
 
+function resolveSupabaseCreds(): { url: string; key: string } {
+  const url =
+    (process.env.SUPABASE_URL || '').trim() ||
+    (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim() ||
+    config.supabaseUrl
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim() || config.supabaseServiceRoleKey
+  return { url, key }
+}
+
 async function uploadToPrivateSupabaseBucket(filename: string, buffer: Buffer): Promise<string> {
-  const url = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? config.supabaseUrl ?? '').trim()
-  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? config.supabaseServiceRoleKey ?? '').trim()
+  const { url, key } = resolveSupabaseCreds()
   if (!url || !key) {
     throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for daily-backups storage upload')
   }
@@ -32,10 +40,8 @@ async function uploadToPrivateSupabaseBucket(filename: string, buffer: Buffer): 
 }
 
 async function main() {
-  const supabaseReady = Boolean(
-    (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || config.supabaseUrl) &&
-      (process.env.SUPABASE_SERVICE_ROLE_KEY || config.supabaseServiceRoleKey),
-  )
+  const sb = resolveSupabaseCreds()
+  const supabaseReady = Boolean(sb.url && sb.key)
   const r2Ready = r2Configured()
 
   if (!supabaseReady && !r2Ready) {

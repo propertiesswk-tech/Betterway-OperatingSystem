@@ -113,17 +113,25 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)) && secrets.ANDROID_KEY_ALIAS || '' }}
           ANDROID_KEY_PASSWORD: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)) && secrets.ANDROID_KEY_PASSWORD || '' }}
           BW_REQUIRE_RELEASE_SIGNING: ${{ vars.BW_REQUIRE_RELEASE_SIGNING || '' }}
+          WORKFLOW_RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch || '' }}
+          WORKFLOW_RUN_EVENT: ${{ github.event.workflow_run.event || '' }}
+          WORKFLOW_RUN_REPO: ${{ github.event.workflow_run.head_repository.full_name || '' }}
         run: |
           set -eo pipefail
+          IS_MAIN="false"
+          if [ "$GITHUB_REF" = "refs/heads/main" ] || { [ "$GITHUB_EVENT_NAME" = "workflow_run" ] && [ "$WORKFLOW_RUN_EVENT" = "push" ] && [ "$WORKFLOW_RUN_HEAD_BRANCH" = "main" ] && [ "$WORKFLOW_RUN_REPO" = "$GITHUB_REPOSITORY" ]; }; then
+            IS_MAIN="true"
+          fi
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             umask 077
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/betterway-release.jks"
             export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/betterway-release.jks"
             export BW_REQUIRE_RELEASE_SIGNING="true"
-          elif [ "$BW_REQUIRE_RELEASE_SIGNING" = "true" ]; then
-            echo "::error::ANDROID_KEYSTORE_BASE64 is required when BW_REQUIRE_RELEASE_SIGNING=true."
+          elif [ "$IS_MAIN" = "true" ] && [ "$BW_REQUIRE_RELEASE_SIGNING" = "true" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is required on main when BW_REQUIRE_RELEASE_SIGNING=true."
             exit 1
           else
+            export BW_REQUIRE_RELEASE_SIGNING="false"
             echo "::warning::ANDROID_KEYSTORE_BASE64 not set (or non-main branch): signed with debug key for sideload QA only."
           fi
           ./gradlew assembleRelease bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
