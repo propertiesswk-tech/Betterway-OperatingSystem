@@ -1,8 +1,9 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
+import { q } from '../db'
 import { config } from '../config'
 import { can } from '../engine'
-import { bad, forbidden, nowIso } from '../util'
+import { bad, forbidden, notFound, nowIso, safeJson } from '../util'
 import { notifyOwners } from '../notify'
 import { assertCookieCsrfIfBrowser } from './helpers'
 import { timingSafeStringEqual } from '../lib/website-security'
@@ -362,6 +363,83 @@ export const ratesRoutes: FastifyPluginAsync = async app => {
       snapshot: buildPublicRatesResponse(nextSnap),
       diffs,
       warnings,
+    }
+  })
+
+  app.post('/api/v1/rates/drafts/:id/decide', async req => {
+    const actor = req.user!
+    if (!actor.isOwner) {
+      throw forbidden('Only Co-Owners may approve or reject bank rate drafts')
+    }
+    const rawId = String((req.params as any).id ?? '').trim()
+    const draftId = Number(rawId)
+    if (!Number.isInteger(draftId) || draftId <= 0) throw bad('Invalid draft ID')
+    const draft = q.get<Record<string, any>>(`SELECT * FROM rate_drafts WHERE id = ?`, draftId)
+    if (!draft) throw notFound('Rate draft not found')
+
+    const body = (req.body ?? {}) as { decision?: string; note?: string }
+    const decision = String(body.decision || '').trim().toUpperCase()
+    if (decision !== 'APPROVED' && decision !== 'REJECTED') {
+      throw bad('decision must be APPROVED or REJECTED')
+    }
+
+    const now = nowIso()
+    const nextStatus = decision === 'APPROVED' ? 'Approved' : 'Rejected'
+    let publishedSnapshot: ReturnType<typeof buildPublicRatesResponse> | null = null
+
+    if (decision === 'APPROVED') {
+      const payload = safeJson<{ override?: BankRateOverride | null; eiborPatch?: Partial<LiveEiborTenors> | null }>(
+        draft.payload_json,
+        {},
+      )
+      const curSnap = latestDbEiborSnapshot(await getLatestLiveRatesSnapshot())
+      const history = await loadLiveRatesHistory()
+      const nextEibor = payload.eiborPatch ? mergeEiborTenors(curSnap.eibor, payload.eiborPatch) : curSnap.eibor
+      const nextOverrides = payload.override
+        ? mergeBankRateOverrides(curSnap.bankOverrides, [payload.override])
+        : curSnap.bankOverrides
+      const nextSnap: LiveRatesSnapshot = {
+        snapshotId: `SNAP-V${curSnap.version + 1}-${Date.now().toString().slice(-5)}`,
+        version: curSnap.version + 1,
+        effectiveFromIso: now,
+        updatedBy: actor.name,
+        source: `Approved Draft ${draft.draft_code} (${draft.source})`,
+        eibor: nextEibor,
+        fxPerAed: curSnap.fxPerAed,
+        bankOverrides: nextOverrides,
+        note: body.note || `Approved by ${actor.name}`,
+      }
+      await saveLiveRatesHistory([nextSnap, ...history])
+      await mirrorRatesToWebsiteAndSettings(nextSnap)
+      upsertEiborSnapshotRow(nextSnap)
+      publishedSnapshot = buildPublicRatesResponse(nextSnap)
+    }
+
+    q.run(
+      `UPDATE rate_drafts SET status = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?`,
+      nextStatus,
+      actor.id,
+      now,
+      now,
+      draftId,
+    )
+
+    try {
+      q.run(
+        `UPDATE owner_approvals SET status = ?, updated_at = ? WHERE reference_table = 'rate_drafts' AND reference_id = ? AND status IN ('PENDING','OWNER_1_APPROVED')`,
+        decision,
+        now,
+        String(draftId),
+      )
+    } catch {
+      /* non-fatal */
+    }
+
+    const updatedDraft = q.get<Record<string, any>>(`SELECT * FROM rate_drafts WHERE id = ?`, draftId)
+    return {
+      ok: true,
+      draft: updatedDraft,
+      snapshot: publishedSnapshot,
     }
   })
 

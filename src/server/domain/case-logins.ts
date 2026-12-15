@@ -981,7 +981,18 @@ export function updateCaseLoginStaff(
     allowStageRollback?: boolean
     addNote?: { message: string; clientVisible?: boolean }
     documentUpdate?: { docId: string; status: string; notes?: string }
-    bankLogin?: { bankName: string; status: string; bankPortalRef?: string; appliedAt?: string }
+    bankLogin?: {
+      bankName: string
+      status: string
+      bankPortalRef?: string
+      appliedAt?: string
+      rmName?: string
+      rmEmail?: string
+      rmPhone?: string
+      folAmountAed?: number
+      folDate?: string
+      notes?: string
+    }
   },
 ): { row: Record<string, any>; docs: Array<Record<string, any>>; notes: Array<Record<string, any>> } {
   return tx(() => {
@@ -1054,6 +1065,12 @@ export function updateCaseLoginStaff(
       if (existing) {
         existing.status = clampString(patch.bankLogin.status || existing.status, 60)
         if (patch.bankLogin.bankPortalRef !== undefined) existing.bankPortalRef = clampString(patch.bankLogin.bankPortalRef, 80)
+        if (patch.bankLogin.rmName !== undefined) existing.rmName = clampString(patch.bankLogin.rmName, 100)
+        if (patch.bankLogin.rmEmail !== undefined) existing.rmEmail = clampString(patch.bankLogin.rmEmail, 160)
+        if (patch.bankLogin.rmPhone !== undefined) existing.rmPhone = clampString(patch.bankLogin.rmPhone, 40)
+        if (patch.bankLogin.folAmountAed !== undefined) existing.folAmountAed = Number(patch.bankLogin.folAmountAed) || 0
+        if (patch.bankLogin.folDate !== undefined) existing.folDate = clampString(patch.bankLogin.folDate, 40)
+        if (patch.bankLogin.notes !== undefined) existing.notes = clampString(patch.bankLogin.notes, 400)
         existing.updatedAt = now
       } else {
         bankLogins.push({
@@ -1061,6 +1078,12 @@ export function updateCaseLoginStaff(
           bankName,
           status: clampString(patch.bankLogin.status || 'Emailed to Bank', 60),
           bankPortalRef: patch.bankLogin.bankPortalRef ? clampString(patch.bankLogin.bankPortalRef, 80) : undefined,
+          rmName: patch.bankLogin.rmName ? clampString(patch.bankLogin.rmName, 100) : undefined,
+          rmEmail: patch.bankLogin.rmEmail ? clampString(patch.bankLogin.rmEmail, 160) : undefined,
+          rmPhone: patch.bankLogin.rmPhone ? clampString(patch.bankLogin.rmPhone, 40) : undefined,
+          folAmountAed: patch.bankLogin.folAmountAed ? Number(patch.bankLogin.folAmountAed) : undefined,
+          folDate: patch.bankLogin.folDate ? clampString(patch.bankLogin.folDate, 40) : undefined,
+          notes: patch.bankLogin.notes ? clampString(patch.bankLogin.notes, 400) : undefined,
           appliedAt: patch.bankLogin.appliedAt || now,
         })
       }
@@ -1103,5 +1126,73 @@ export function updateCaseLoginStaff(
     const updated = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, caseId)!
     const { docs, notes } = loadCaseLoginChildren(caseId)
     return { row: updated, docs, notes }
+  })
+}
+
+export function appendOutboundBankMail(
+  caseId: number,
+  actor: SessionUser,
+  input: {
+    bankName: string
+    toEmail?: string
+    subject: string
+    body: string
+    attachments?: string[]
+  },
+): { row: Record<string, any>; docs: Array<Record<string, any>>; notes: Array<Record<string, any>>; message: Record<string, any> } {
+  return tx(() => {
+    const row = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ? AND deleted_at IS NULL`, caseId)
+    if (!row) throw notFound('Case Login not found')
+
+    const now = nowIso()
+    const refTag = `[${String(row.ref_id).toUpperCase()}]`
+    const rawSubj = clampString(input.subject, 260) || `Mortgage Application Submission`
+    const stampedSubject = rawSubj.toUpperCase().includes(String(row.ref_id).toUpperCase())
+      ? rawSubj
+      : `${refTag} ${rawSubj}`
+
+    const thread = safeJson<Array<Record<string, any>>>(row.bank_mail_thread_json, [])
+    const bankLogins = safeJson<Array<Record<string, any>>>(row.bank_logins_json, [])
+    const bankName = clampString(input.bankName, 80) || 'Partner Bank'
+
+    const message = {
+      id: `bmail-${crypto.randomUUID().slice(0, 10)}`,
+      direction: 'OUTBOUND_TO_BANK',
+      bankName,
+      fromName: actor.name,
+      fromEmail: actor.email,
+      toEmail: clampString(input.toEmail ?? '', 160),
+      subject: stampedSubject,
+      body: clampString(input.body, 20000),
+      attachments: input.attachments ?? [],
+      sentAt: now,
+    }
+    thread.unshift(message)
+
+    const existingBl = bankLogins.find(b => String(b.bankName || '').toLowerCase() === bankName.toLowerCase())
+    if (existingBl) {
+      existingBl.updatedAt = now
+      if (input.toEmail && !existingBl.rmEmail) existingBl.rmEmail = clampString(input.toEmail, 160)
+    } else {
+      bankLogins.push({
+        id: `bl-${crypto.randomUUID().slice(0, 8)}`,
+        bankName,
+        rmEmail: input.toEmail ? clampString(input.toEmail, 160) : undefined,
+        status: 'Emailed to Bank',
+        appliedAt: now,
+      })
+    }
+
+    q.run(
+      `UPDATE case_logins SET bank_mail_thread_json = ?, bank_logins_json = ?, updated_at = ? WHERE id = ?`,
+      JSON.stringify(thread.slice(0, 100)),
+      JSON.stringify(bankLogins),
+      now,
+      caseId,
+    )
+
+    const updated = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, caseId)!
+    const { docs, notes } = loadCaseLoginChildren(caseId)
+    return { row: updated, docs, notes, message }
   })
 }

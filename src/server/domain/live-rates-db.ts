@@ -189,6 +189,29 @@ export function createRateDraftRows(params: {
       const row = q.get<Record<string, any>>(`SELECT * FROM rate_drafts WHERE id = ?`, id)!
       created.push(row)
     }
+    if (created.length === 0 && params.eiborPatch && Object.keys(params.eiborPatch).length > 0) {
+      const draftCode = `RDF-EIBOR-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`
+      const ratePct = Number(params.eiborPatch.threeMonth ?? params.eiborPatch.oneMonth ?? 0)
+      const id = q.insert(
+        `INSERT INTO rate_drafts(
+           draft_code, bank_code, loan_profile, proposed_rate_pct, proposed_revert_margin_pct,
+           source, status, submitted_by, payload_json, created_at, updated_at
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        draftCode,
+        'EIBOR',
+        'TENORS',
+        ratePct,
+        null,
+        params.sourceLabel.slice(0, 120),
+        'Pending Owner Approval',
+        params.submittedByUserId,
+        JSON.stringify({ override: null, eiborPatch: params.eiborPatch }),
+        now,
+        now,
+      )
+      const row = q.get<Record<string, any>>(`SELECT * FROM rate_drafts WHERE id = ?`, id)!
+      created.push(row)
+    }
     if (created.length > 0) {
       createOwnerApproval({
         approvalKind: 'WEBSITE_PUBLISH',

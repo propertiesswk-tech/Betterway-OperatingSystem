@@ -3,15 +3,18 @@ import { z } from 'zod'
 import { q } from '../db'
 import { assertCaseLoginAccess, filterCaseLoginsForActor } from '../engine'
 import { storage } from '../integrations/storage'
-import { bad, forbidden, notFound } from '../util'
+import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
 import { assertCookieCsrfIfBrowser } from './helpers'
 import {
+  clampString,
   getBankMailWebhookSecret,
   isProdEnv,
   safeFileName,
   timingSafeStringEqual,
 } from '../lib/website-security'
 import {
+  analyzeBankMailDeterministic,
+  appendOutboundBankMail,
   createCaseLoginRecord,
   getCaseLoginByIdOrRef,
   ingestBankMailWebhook,
@@ -92,6 +95,12 @@ const patchCaseLoginSchema = z.object({
       status: z.string().trim().min(2).max(60),
       bankPortalRef: z.string().trim().max(80).optional(),
       appliedAt: z.string().trim().max(40).optional(),
+      rmName: z.string().trim().max(100).optional(),
+      rmEmail: z.string().trim().max(160).optional(),
+      rmPhone: z.string().trim().max(40).optional(),
+      folAmountAed: z.coerce.number().min(0).max(500_000_000).optional(),
+      folDate: z.string().trim().max(40).optional(),
+      notes: z.string().trim().max(400).optional(),
     })
     .optional(),
 })
@@ -225,6 +234,179 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
     return {
       ok: true,
       caseLogin: sanitizeCaseLoginForStaff(updated.row, updated.docs, updated.notes),
+    }
+  })
+
+  app.post('/api/v1/case-logins/:id/documents', async req => {
+    const actor = req.user!
+    if (actor.party_id) throw forbidden('Staff access required')
+    const row = getCaseLoginByIdOrRef((req.params as any).id)
+    if (!row) throw notFound('Case Login not found')
+    assertCaseLoginAccess(row, actor)
+
+    let docId = ''
+    let noteText = ''
+    let fileName = ''
+    let mimeType = 'application/pdf'
+    let fileBuffer: Buffer | null = null
+
+    if (req.isMultipart()) {
+      for await (const part of req.parts()) {
+        if (part.type === 'field') {
+          const val = String(part.value ?? '').trim()
+          if (part.fieldname === 'docId' || part.fieldname === 'docKey') docId = val
+          else if (part.fieldname === 'notes') noteText = clampString(val, 400)
+        } else if (part.type === 'file' && !fileBuffer) {
+          fileName = part.filename || 'document.pdf'
+          mimeType = part.mimetype || 'application/octet-stream'
+          const chunks: Buffer[] = []
+          let totalBytes = 0
+          for await (const chunk of part.file) {
+            totalBytes += chunk.length
+            if (totalBytes > 12 * 1024 * 1024) {
+              part.file.resume()
+              throw new HttpError(413, 'Document exceeds 12 MB limit')
+            }
+            chunks.push(chunk)
+          }
+          fileBuffer = Buffer.concat(chunks)
+        }
+      }
+    } else {
+      const b = (req.body ?? {}) as Record<string, any>
+      docId = String(b.docId ?? b.docKey ?? '').trim()
+      noteText = clampString(b.notes ?? '', 400)
+      fileName = String(b.fileName ?? 'document.pdf').trim()
+      mimeType = String(b.mimeType ?? 'application/pdf').trim()
+      if (typeof b.base64 === 'string' && b.base64.trim()) {
+        const raw = b.base64.includes(',') ? b.base64.split(',').pop()! : b.base64
+        fileBuffer = Buffer.from(raw, 'base64')
+        if (fileBuffer.byteLength > 12 * 1024 * 1024) {
+          throw new HttpError(413, 'Document exceeds 12 MB limit')
+        }
+      }
+    }
+
+    if (!docId) throw bad('docId is required')
+    if (!fileBuffer || fileBuffer.byteLength === 0) throw bad('A non-empty document file is required')
+
+    const docRow = /^\d+$/.test(docId)
+      ? q.get<Record<string, any>>(
+          `SELECT * FROM case_login_documents WHERE id = ? AND case_login_id = ?`,
+          Number(docId),
+          row.id,
+        )
+      : q.get<Record<string, any>>(
+          `SELECT * FROM case_login_documents WHERE doc_key = ? AND case_login_id = ?`,
+          docId,
+          row.id,
+        )
+    if (!docRow) throw notFound('Checklist document item not found for this case')
+
+    const cleanName = safeFileName(fileName, 'document.pdf')
+    const cleanMime = String(mimeType || 'application/pdf').split(';')[0]!.trim().toLowerCase()
+    const storageKey = `case-logins/${row.id}/${docRow.id}/${Date.now()}-${cleanName}`
+    const putRes = await storage.putObject(storageKey, fileBuffer, cleanMime)
+    const now = nowIso()
+
+    q.run(
+      `UPDATE case_login_documents
+       SET status = 'uploaded',
+           file_name = ?,
+           file_size_bytes = ?,
+           mime_type = ?,
+           storage_path = ?,
+           uploaded_by = ?,
+           uploaded_at = ?,
+           notes = COALESCE(?, notes),
+           updated_at = ?
+       WHERE id = ? AND case_login_id = ?`,
+      cleanName,
+      fileBuffer.byteLength,
+      cleanMime,
+      putRes.key,
+      actor.name,
+      now,
+      noteText || null,
+      now,
+      docRow.id,
+      row.id,
+    )
+    q.run(`UPDATE case_logins SET updated_at = ? WHERE id = ?`, now, row.id)
+
+    const updated = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, row.id)!
+    const { docs, notes } = loadCaseLoginChildren(row.id)
+    return { ok: true, caseLogin: sanitizeCaseLoginForStaff(updated, docs, notes) }
+  })
+
+  app.post('/api/v1/case-logins/:id/bank-mail', async req => {
+    const actor = req.user!
+    if (actor.party_id) throw forbidden('Staff access required')
+    const row = getCaseLoginByIdOrRef((req.params as any).id)
+    if (!row) throw notFound('Case Login not found')
+    assertCaseLoginAccess(row, actor)
+
+    const b = (req.body ?? {}) as {
+      direction?: 'OUTBOUND_TO_BANK' | 'INBOUND_FROM_BANK'
+      bankName?: string
+      toEmail?: string
+      fromEmail?: string
+      fromName?: string
+      subject?: string
+      body?: string
+      save?: boolean
+      attachments?: string[]
+    }
+
+    const direction = b.direction === 'INBOUND_FROM_BANK' ? 'INBOUND_FROM_BANK' : 'OUTBOUND_TO_BANK'
+    const mailBody = String(b.body ?? '').trim()
+    const subject = String(b.subject ?? '').trim()
+    if (!mailBody) throw bad('Email body is required')
+
+    if (direction === 'OUTBOUND_TO_BANK') {
+      const res = appendOutboundBankMail(row.id, actor, {
+        bankName: b.bankName || 'Partner Bank',
+        toEmail: b.toEmail,
+        subject: subject || `Mortgage Submission — ${row.ref_id}`,
+        body: mailBody,
+        attachments: b.attachments,
+      })
+      return {
+        ok: true,
+        direction,
+        message: res.message,
+        caseLogin: sanitizeCaseLoginForStaff(res.row, res.docs, res.notes),
+      }
+    }
+
+    // Inbound bank revert analyzer
+    const analysis = analyzeBankMailDeterministic({
+      subject: subject || `Bank Revert — ${row.ref_id}`,
+      body: mailBody,
+      bankName: b.bankName || 'Partner Bank',
+      caseRefId: row.ref_id,
+    })
+
+    if (b.save === false) {
+      return { ok: true, direction, analysis }
+    }
+
+    const ingested = ingestBankMailWebhook({
+      caseRefId: row.ref_id,
+      bankName: b.bankName || 'Partner Bank',
+      fromName: b.fromName || b.bankName || 'Bank Underwriting',
+      fromEmail: b.fromEmail && b.fromEmail.includes('@') ? b.fromEmail : 'underwriting@partnerbank.ae',
+      subject: subject || `[${row.ref_id}] Bank Revert`,
+      body: mailBody,
+      attachments: b.attachments,
+    })
+    const ch = loadCaseLoginChildren(ingested.caseLogin.id)
+    return {
+      ok: true,
+      direction,
+      deduplicated: ingested.deduplicated,
+      analysis: ingested.analysis,
+      caseLogin: sanitizeCaseLoginForStaff(ingested.caseLogin, ch.docs, ch.notes),
     }
   })
 

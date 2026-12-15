@@ -1,29 +1,60 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  ArrowRight,
   ArrowUpRight,
+  Award,
   Building2,
   Calculator,
-  CheckCircle2,
-  CreditCard,
+  ChevronDown,
+  ChevronUp,
   Eye,
   EyeOff,
   FileDown,
   FileSpreadsheet,
+  FileText,
   Landmark,
   Plus,
-  RefreshCw,
-  ShieldCheck,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
+import { UAE_BANKS } from '@shared/mortgage/banks';
+import {
+  annuityPayment,
+  buildEligibilitySummary,
+  evaluateBanks,
+  type EligibilityDetailedSummary,
+  type EligibilityInput,
+  type EligibilityRow,
+} from '@shared/mortgage/eligibility';
+import {
+  bankOptionDefaults,
+  calculateProposal,
+  DEFAULT_FEES,
+  isCustomBankCode,
+  PROPOSAL_BANKS,
+  trusteeFeeForValue,
+  type BankOptionResult,
+  type CustomProposalFeeLine,
+  type LoanProfile,
+} from '@shared/mortgage/proposal-sheet';
 import { apiGet, apiPost, downloadAuthPostFile } from '../../lib/api';
 import { fmtMoney, fmtPct } from '../../lib/format';
+import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import { useUiCustomization } from '../../lib/uiCustomization';
-import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge, TabsBar } from '../../ui/kit';
-import type { EligibilityDetailedSummary, EligibilityRow } from '@shared/mortgage/eligibility';
-import type { BankOptionResult, CustomProposalFeeLine } from '@shared/mortgage/proposal-sheet';
-import type { ResolvedLiveBank } from '@shared/mortgage/live-rates';
+import {
+  AnimatedNumber,
+  AnimatedTabRail,
+  CorporateActionButton,
+  CorporatePageTransition,
+  SpotlightSurface,
+} from '../../components/motion/CorporatePrimitives21';
+import { MetricTile, StatusPill } from '../../components/os/UiKit';
+import { CreditStatementDesk } from '../../components/mortgage/CreditStatementDesk';
+import { LiveRatesAdminDesk, type LiveRatesApiPayload } from '../../components/mortgage/LiveRatesAdminDesk';
+import { DocumentPreviewStudio, type StudioDocumentPayload } from '../../components/studio/DocumentPreviewStudio';
+import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 
 const PROFILE_OPTIONS = [
   { id: 'STL', label: 'Salaried — Salary Transfer (STL)' },
@@ -33,20 +64,92 @@ const PROFILE_OPTIONS = [
   { id: 'NR', label: 'Non-Resident International (NR)' },
 ] as const;
 
-const PROPOSAL_BANK_CHOICES = [
-  { code: 'ENBD', label: 'Emirates NBD' },
-  { code: 'DIB', label: 'Dubai Islamic Bank (DIB)' },
-  { code: 'ADIB', label: 'Abu Dhabi Islamic Bank (ADIB)' },
-  { code: 'FAB', label: 'First Abu Dhabi Bank (FAB)' },
-  { code: 'CBD', label: 'Commercial Bank of Dubai (CBD)' },
-  { code: 'MASHREQ', label: 'Mashreq Bank' },
-  { code: 'RAK', label: 'RAKBANK' },
-  { code: 'SIB', label: 'Sharjah Islamic Bank (SIB)' },
-  { code: 'EIB', label: 'Emirates Islamic Bank (EIB)' },
-  { code: 'NBF', label: 'National Bank of Fujairah (NBF)' },
-  { code: 'ARAB', label: 'Arab Bank' },
-  { code: 'AJMAN', label: 'Ajman Bank' },
+const PROPOSAL_BANK_CODE_SET = new Set(PROPOSAL_BANKS.map((b) => b.code.toUpperCase()));
+
+const ALL_24_BANK_CHOICES: Array<{ code: string; label: string; isCore: boolean; islamic: boolean; indicativeRate: number; revertMargin: number }> = [
+  ...PROPOSAL_BANKS.map((b) => ({
+    code: b.code,
+    label: b.name,
+    isCore: true,
+    islamic: b.islamic,
+    indicativeRate: b.profiles.STL?.fixedRatePct ?? 3.99,
+    revertMargin: b.profiles.STL?.followOnMarginPct ?? 1.75,
+  })),
+  ...UAE_BANKS.filter((ub) => {
+    const normalized = ub.short.toUpperCase().replace('RAKBANK', 'RAK').replace('EI', 'EIB');
+    return !PROPOSAL_BANK_CODE_SET.has(normalized) && !PROPOSAL_BANK_CODE_SET.has(ub.short.toUpperCase());
+  }).map((ub) => ({
+    code: `CUSTOM_${ub.short.toUpperCase().replace(/[^A-Z0-9]/g, '')}`,
+    label: `${ub.name} (Panel)`,
+    isCore: false,
+    islamic: ub.type === 'Islamic',
+    indicativeRate: ub.indicativeFixed3Y,
+    revertMargin: ub.revertMarginOver3m,
+  })),
+  { code: 'CUSTOM_USER', label: '+ Custom Bank (User-Typed Terms)', isCore: false, islamic: false, indicativeRate: 3.99, revertMargin: 1.5 },
 ];
+
+interface BankSlotConfig {
+  bankCode: string;
+  customBankName: string;
+  blindAlias: string;
+  fixedRatePct: string;
+  fixedYears: string;
+  revertMarginPct: string;
+  eiborTenorMonths: '1' | '3' | '6';
+  arrangementFeePct: string;
+  valuationFeeAed: string;
+  earlySettlementPct: string;
+  lifeInsMonthlyPct: string;
+  propInsAnnualPct: string;
+  cashbackAed: string;
+}
+
+function buildSlotDefaults(
+  bankCode: string,
+  profile: LoanProfile,
+  alias: string,
+  eibor?: { oneMonth?: number; threeMonth?: number; sixMonth?: number; oneYear?: number },
+): BankSlotConfig {
+  const choice = ALL_24_BANK_CHOICES.find((c) => c.code === bankCode);
+  if (isCustomBankCode(bankCode)) {
+    const cleanName = bankCode === 'CUSTOM_USER' ? 'Custom UAE Bank' : (choice?.label.replace(' (Panel)', '') || 'Custom Bank');
+    return {
+      bankCode,
+      customBankName: cleanName,
+      blindAlias: alias,
+      fixedRatePct: String(choice?.indicativeRate ?? 3.99),
+      fixedYears: '3',
+      revertMarginPct: String(choice?.revertMargin ?? 1.65),
+      eiborTenorMonths: '3',
+      arrangementFeePct: '0.5',
+      valuationFeeAed: '3150',
+      earlySettlementPct: '1',
+      lifeInsMonthlyPct: '0.013',
+      propInsAnnualPct: '0.04',
+      cashbackAed: '0',
+    };
+  }
+  const def = bankOptionDefaults(bankCode, profile, 80, 300, { eibor });
+  const bank = PROPOSAL_BANKS.find((b) => b.code === bankCode);
+  const terms = bank?.profiles[profile];
+  const eiborMo = terms?.followOnEiborMonths === 1 ? '1' : terms?.followOnEiborMonths === 6 ? '6' : '3';
+  return {
+    bankCode,
+    customBankName: bank?.name || bankCode,
+    blindAlias: alias,
+    fixedRatePct: String(def.fixedRatePct ?? 3.99),
+    fixedYears: String(Math.max(1, Math.round((def.fixedMonths || 36) / 12))),
+    revertMarginPct: String(terms?.followOnMarginPct ?? 1.75),
+    eiborTenorMonths: eiborMo,
+    arrangementFeePct: String(def.processingFeePct ?? 0.5),
+    valuationFeeAed: String(def.valuationFeeAed ?? 3150),
+    earlySettlementPct: '1',
+    lifeInsMonthlyPct: ((def.lifeInsurancePaPct ?? 0.16) / 12).toFixed(4),
+    propInsAnnualPct: String(def.propertyInsurancePaPct ?? 0.04),
+    cashbackAed: '0',
+  };
+}
 
 type ProposalOutcomeView =
   | { ok: true; result: BankOptionResult }
@@ -54,32 +157,73 @@ type ProposalOutcomeView =
 
 export function MortgageDeskPage() {
   const toast = useToast();
+  const { user } = useMeta();
   const { prefs } = useUiCustomization();
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState<'eligibility' | 'proposal' | 'dbr' | 'rates' | 'valuations'>('eligibility');
 
+  // Linked Permanent Ref & Lead Picker
   const [permanentRef, setPermanentRef] = useState(() => (searchParams.get('ref') || '').trim().toUpperCase());
   const [linkedLeadId, setLinkedLeadId] = useState<number | undefined>(undefined);
   const [linkedCaseId, setLinkedCaseId] = useState<number | undefined>(undefined);
+  const [leadsCatalog, setLeadsCatalog] = useState<
+    Array<{ id: number; lead_no?: string; permanent_ref?: string; company?: string; property_value_aed?: number; monthly_income_aed?: number }>
+  >([]);
+
+  // Core Borrower & Property Profile
   const [clientName, setClientName] = useState('Tariq Al Hashimi');
   const [residency, setResidency] = useState<'expat_resident' | 'uae_national' | 'non_resident'>('expat_resident');
   const [employment, setEmployment] = useState<'salaried' | 'self_employed'>('salaried');
-  const [loanProfile, setLoanProfile] = useState<'STL' | 'NSTL' | 'SE_FULL' | 'SE_LOW' | 'NR'>('STL');
+  const [loanProfile, setLoanProfile] = useState<LoanProfile>('STL');
   const [propertyType, setPropertyType] = useState<'READY' | 'OFF_PLAN'>('READY');
   const [firstProperty, setFirstProperty] = useState(true);
   const [propertyValue, setPropertyValue] = useState('3000000');
   const [monthlyIncome, setMonthlyIncome] = useState('48000');
+  const [annualBonus, setAnnualBonus] = useState('0');
+  const [annualRental, setAnnualRental] = useState('0');
   const [existingEmis, setExistingEmis] = useState('3500');
   const [creditCardLimits, setCreditCardLimits] = useState('60000');
   const [tenureYears, setTenureYears] = useState('25');
+  const [ageYears, setAgeYears] = useState('35');
   const [preference, setPreference] = useState<'all' | 'conventional' | 'islamic'>('all');
 
-  const [bank1, setBank1] = useState('ENBD');
-  const [bank2, setBank2] = useState('DIB');
-  const [bank3, setBank3] = useState('ADIB');
+  // Collapsible Custom Policy Overrides Panel (Desk 1)
+  const [showOverrides, setShowOverrides] = useState(false);
+  const [stressMode, setStressMode] = useState<'buffer' | 'fixed'>('buffer');
+  const [stressAddPct, setStressAddPct] = useState('2');
+  const [customStressRatePct, setCustomStressRatePct] = useState('6.5');
+  const [customDbrCapPct, setCustomDbrCapPct] = useState('50');
+  const [customLtvCapPct, setCustomLtvCapPct] = useState('');
+  const [customIncomeMultiple, setCustomIncomeMultiple] = useState('');
+  const [customMaxAgeYears, setCustomMaxAgeYears] = useState('');
+  const [bonusCreditPct, setBonusCreditPct] = useState('50');
+  const [rentalCreditPct, setRentalCreditPct] = useState('80');
+  const [seMethod, setSeMethod] = useState<'turnover_12m' | 'audited_net_profit' | 'bank_credits_low_doc'>('turnover_12m');
+  const [seCtoCreditPct, setSeCtoCreditPct] = useState('12');
+  const [seLowDocCreditPct, setSeLowDocCreditPct] = useState('25');
+  const [seTurnover12m, setSeTurnover12m] = useState('4800000');
+  const [seNetProfitY1, setSeNetProfitY1] = useState('550000');
+  const [seNetProfitY2, setSeNetProfitY2] = useState('620000');
+  const [seSharePct, setSeSharePct] = useState('100');
+
+  // Desk 2: 3-Bank Proposal Studio State
   const [txType, setTxType] = useState<'Resale' | 'Handover' | 'Buyout' | 'Equity Release' | 'Buyout + Equity'>('Resale');
+  const [slots, setSlots] = useState<[BankSlotConfig, BankSlotConfig, BankSlotConfig]>(() => [
+    buildSlotDefaults('ENBD', 'STL', 'Bank A'),
+    buildSlotDefaults('DIB', 'STL', 'Bank B'),
+    buildSlotDefaults('ADIB', 'STL', 'Bank C'),
+  ]);
+  const [expandedSlotIdx, setExpandedSlotIdx] = useState<number | null>(null);
+  const [dldPct, setDldPct] = useState('4');
+  const [dldAdminAed, setDldAdminAed] = useState('580');
+  const [trusteeFeeOverride, setTrusteeFeeOverride] = useState('');
+  const [mortgageRegPct, setMortgageRegPct] = useState('0.25');
+  const [mortgageRegAdminAed, setMortgageRegAdminAed] = useState('290');
+  const [agencyPct, setAgencyPct] = useState('2');
+  const [mandateFeeAed, setMandateFeeAed] = useState('0');
   const [customFees, setCustomFees] = useState<CustomProposalFeeLine[]>([]);
 
+  // API Results
   const [eligibilityRes, setEligibilityRes] = useState<{
     summary?: EligibilityDetailedSummary;
     banks?: EligibilityRow[];
@@ -87,22 +231,9 @@ export function MortgageDeskPage() {
   const [proposalRes, setProposalRes] = useState<{
     proposalNo?: string;
     leadRef?: string | null;
-    proposal?: { outcomes?: ProposalOutcomeView[]; ltvCapPct?: number };
+    proposal?: { outcomes?: ProposalOutcomeView[]; ltvCapPct?: number; lowestIndex?: number };
   } | null>(null);
-  const [dbrRes, setDbrRes] = useState<{
-    impact?: {
-      oldTotal: number;
-      newTotal: number;
-      limitReduced: number;
-      monthlyDbrFreedAed: number;
-      extraMortgageCapacityAed: number;
-    };
-    checklist?: string[];
-  } | null>(null);
-  const [liveRates, setLiveRates] = useState<{
-    banks?: ResolvedLiveBank[];
-    eibor?: { oneMonth?: number; threeMonth?: number; sixMonth?: number; oneYear?: number; asOfDate?: string };
-  } | null>(null);
+  const [liveRates, setLiveRates] = useState<LiveRatesApiPayload | null>(null);
   const [valuations, setValuations] = useState<Array<Record<string, unknown>>>([]);
   const [casesList, setCasesList] = useState<Array<{ id: number; case_number?: string; client_name?: string }>>([]);
   const [banksList, setBanksList] = useState<Array<{ id: number; name: string }>>([]);
@@ -114,8 +245,17 @@ export function MortgageDeskPage() {
 
   const [blindMode, setBlindMode] = useState<boolean>(prefs.blindModeDefault);
   const [busy, setBusy] = useState(false);
-  const [newCardLimits, setNewCardLimits] = useState('20000');
+  const [studioDoc, setStudioDoc] = useState<StudioDocumentPayload | null>(null);
 
+  const advisorName = user?.name || 'Betterway Advisory Desk';
+  const advisorEmail = user?.email || 'info@betterwaymortgages.com';
+
+  const reloadLiveRates = useCallback(async () => {
+    const rates = await apiGet<LiveRatesApiPayload>('/api/v1/rates/live').catch(() => null);
+    if (rates) setLiveRates(rates);
+  }, []);
+
+  // Load ref prefill from ?ref=
   useEffect(() => {
     const urlRef = (searchParams.get('ref') || '').trim().toUpperCase();
     if (!urlRef) return;
@@ -142,11 +282,12 @@ export function MortgageDeskPage() {
 
   useEffect(() => {
     Promise.all([
-      apiGet<typeof liveRates>('/api/v1/rates/live').catch(() => null),
+      apiGet<LiveRatesApiPayload>('/api/v1/rates/live').catch(() => null),
       apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/mortgage-desk/valuations').catch(() => null),
       apiGet<{ rows?: Array<{ id: number; case_number?: string; client_name?: string }> }>('/api/e/mortgage_cases?limit=40').catch(() => null),
       apiGet<{ rows?: Array<{ id: number; name: string }> }>('/api/e/banks?limit=30').catch(() => null),
-    ]).then(([rates, vals, cases, banks]) => {
+      apiGet<{ rows?: typeof leadsCatalog }>('/api/e/leads?limit=60').catch(() => null),
+    ]).then(([rates, vals, cases, banks, leads]) => {
       if (rates) setLiveRates(rates);
       if (vals) setValuations(vals.rows || []);
       if (cases?.rows) {
@@ -157,10 +298,11 @@ export function MortgageDeskPage() {
         setBanksList(banks.rows);
         if (banks.rows[0]) setValBankId(String(banks.rows[0].id));
       }
+      if (leads?.rows) setLeadsCatalog(leads.rows);
     });
   }, []);
 
-  function buildEligibilityPayload() {
+  function buildEligibilityPayload(): EligibilityInput {
     return {
       monthlyIncomeAed: Number(monthlyIncome) || 40000,
       propertyValueAed: Number(propertyValue) || 2500000,
@@ -173,7 +315,129 @@ export function MortgageDeskPage() {
       tenureYears: Math.min(25, Math.max(1, Number(tenureYears) || 25)),
       offPlan: propertyType === 'OFF_PLAN',
       loanProfile: residency === 'non_resident' ? 'NR' : loanProfile,
+      ageYears: Number(ageYears) || 35,
+      annualBonusAed: Number(annualBonus) || 0,
+      annualRentalIncomeAed: Number(annualRental) || 0,
+      // Custom Policy Overrides
+      stressMode,
+      stressAddPct: Number(stressAddPct) || 2,
+      customStressRatePct: stressMode === 'fixed' ? Number(customStressRatePct) || 6.5 : undefined,
+      dbrCapPct: Number(customDbrCapPct) || 50,
+      customLtvCapPct: customLtvCapPct.trim() ? Number(customLtvCapPct) : null,
+      customIncomeMultiple: customIncomeMultiple.trim() ? Number(customIncomeMultiple) : null,
+      customMaxAgeYears: customMaxAgeYears.trim() ? Number(customMaxAgeYears) : null,
+      bonusCreditPct: Number(bonusCreditPct) || 50,
+      rentalCreditPct: Number(rentalCreditPct) || 80,
+      // Self-Employed parameters
+      ...(employment === 'self_employed'
+        ? {
+            selfEmployedMethod: seMethod,
+            annualCompanyTurnover12mAed: Number(seTurnover12m) || 0,
+            industryMarginPct: Number(seCtoCreditPct) || 12,
+            lowDocRecognitionPct: Number(seLowDocCreditPct) || 25,
+            avgMonthlyBankCreditsAed: Math.round((Number(seTurnover12m) || 0) / 12),
+            netProfitYear1Aed: Number(seNetProfitY1) || 0,
+            netProfitYear2Aed: Number(seNetProfitY2) || 0,
+            companySharePct: Number(seSharePct) || 100,
+          }
+        : {}),
     };
+  }
+
+  // Live reactive preview (and extended to all 24 UAE panel banks)
+  const localElig = useMemo(() => {
+    const inp = buildEligibilityPayload();
+    const core = evaluateBanks(inp);
+    const sum = buildEligibilitySummary(inp, core);
+    return { core, summary: sum, input: inp };
+  }, [
+    monthlyIncome, propertyValue, existingEmis, creditCardLimits, residency, employment,
+    firstProperty, preference, tenureYears, propertyType, loanProfile, ageYears,
+    annualBonus, annualRental, stressMode, stressAddPct, customStressRatePct,
+    customDbrCapPct, customLtvCapPct, customIncomeMultiple, customMaxAgeYears,
+    bonusCreditPct, rentalCreditPct, seMethod, seCtoCreditPct, seLowDocCreditPct,
+    seTurnover12m, seNetProfitY1, seNetProfitY2, seSharePct,
+  ]);
+
+  const activeSummary = eligibilityRes?.summary ?? localElig.summary;
+  const activeCoreRows = eligibilityRes?.banks ?? localElig.core;
+
+  // Merge 12 core Proposal Banks + 12 additional UAE Panel Banks => full 24-bank qualification grid
+  const all24EligRows = useMemo(() => {
+    const coreCodes = new Set(activeCoreRows.map((r) => r.bank.code.toUpperCase()));
+    const extraBanks = UAE_BANKS.filter((ub) => {
+      const k = ub.short.toUpperCase().replace('RAKBANK', 'RAK').replace('EI', 'EIB');
+      if (coreCodes.has(k) || coreCodes.has(ub.short.toUpperCase())) return false;
+      if (preference === 'islamic' && ub.type !== 'Islamic') return false;
+      if (preference === 'conventional' && ub.type === 'Islamic') return false;
+      return true;
+    });
+
+    const months = Math.max(12, activeSummary.effectiveTenureYears * 12);
+    const extraRows = extraBanks.map((ub) => {
+      const supported =
+        (residency !== 'non_resident' || ub.nonResidentSupported) &&
+        (loanProfile !== 'SE_LOW' || ub.lowDocSupported);
+      const rate = ub.indicativeFixed3Y;
+      const stressRate =
+        stressMode === 'fixed'
+          ? Number(customStressRatePct) || 6.5
+          : Number((rate + (Number(stressAddPct) || 2)).toFixed(2));
+      const unit = annuityPayment(1, stressRate, months);
+      const byDbr = unit > 0 ? Math.min(Math.floor(activeSummary.emiRoomAed / unit), activeSummary.maxLoanByIncomeMultipleAed) : 0;
+      const byLtv = activeSummary.maxLoanByLtvAed;
+      const maxLoan = supported ? Math.max(0, Math.min(byLtv, byDbr)) : 0;
+      const emi = maxLoan > 0 ? Math.round(annuityPayment(maxLoan, rate, months)) : 0;
+      const stressedEmi = maxLoan > 0 ? Math.round(annuityPayment(maxLoan, stressRate, months)) : 0;
+      const stressedDbr =
+        activeSummary.monthlyIncomeAed > 0
+          ? Number((((activeSummary.totalExistingDebtAed + stressedEmi) / activeSummary.monthlyIncomeAed) * 100).toFixed(1))
+          : 100;
+      const verdict: EligibilityRow['verdict'] = !supported
+        ? 'Not offered'
+        : maxLoan <= 0
+          ? 'Not eligible'
+          : byDbr < byLtv
+            ? 'Limited by DBR'
+            : 'Eligible';
+      return {
+        code: ub.short,
+        name: ub.name,
+        islamic: ub.type === 'Islamic',
+        verdict,
+        ratePct: rate,
+        stressRatePct: stressRate,
+        maxLoanAed: maxLoan,
+        emiAed: emi,
+        stressedDbrPct: stressedDbr,
+        note: supported ? ub.note : 'Profile not offered on this bank panel',
+        proposalCode: `CUSTOM_${ub.short.toUpperCase().replace(/[^A-Z0-9]/g, '')}`,
+      };
+    });
+
+    return [
+      ...activeCoreRows.map((r) => ({
+        code: r.bank.code,
+        name: r.bank.name,
+        islamic: r.bank.islamic,
+        verdict: r.verdict,
+        ratePct: r.ratePct,
+        stressRatePct: r.stressRatePct,
+        maxLoanAed: r.maxLoanAed,
+        emiAed: r.emiAed,
+        stressedDbrPct: r.stressedDbrPct,
+        note: r.note,
+        proposalCode: r.bank.code,
+      })),
+      ...extraRows,
+    ];
+  }, [activeCoreRows, activeSummary, preference, residency, loanProfile, stressMode, customStressRatePct, stressAddPct]);
+
+  function resolveEiborTenor(tenor: '1' | '3' | '6'): number {
+    const e = liveRates?.eibor;
+    if (tenor === '1') return Number(e?.oneMonth ?? 4.241);
+    if (tenor === '6') return Number(e?.sixMonth ?? 4.129);
+    return Number(e?.threeMonth ?? 4.185);
   }
 
   function buildProposalPayload() {
@@ -194,29 +458,14 @@ export function MortgageDeskPage() {
             : 'Self Employed (Full Doc)'
           : 'Salaried';
 
-    const maxLtv =
-      propertyType === 'OFF_PLAN'
-        ? 50
-        : residency === 'non_resident'
-          ? 60
-          : !firstProperty
-            ? residency === 'uae_national'
-              ? 65
-              : 60
-            : (Number(propertyValue) || 0) <= 5_000_000
-              ? residency === 'uae_national'
-                ? 85
-                : 80
-              : residency === 'uae_national'
-                ? 75
-                : 70;
-
+    const maxLtv = activeSummary.ltvCapPct;
     const months = Math.min(300, Math.max(12, (Number(tenureYears) || 25) * 12));
-    const prof = residency === 'non_resident' ? 'NR' : loanProfile;
+    const prof: LoanProfile = residency === 'non_resident' ? 'NR' : loanProfile;
 
     return {
       clientName: clientName.trim() || 'Mortgage Desk Client',
       leadRef: permanentRef.trim().toUpperCase() || undefined,
+      permanentRef: permanentRef.trim().toUpperCase() || undefined,
       leadId: linkedLeadId,
       mortgageCaseId: linkedCaseId,
       blindBankMode: blindMode,
@@ -228,23 +477,67 @@ export function MortgageDeskPage() {
       firstProperty,
       otherLoanEmiAed: Number(existingEmis) || 0,
       fees: {
-        dldPct: 4,
-        dldAdminAed: 580,
-        agencyPct: 2,
-        mortgageRegistrationPct: 0.25,
-        mortgageRegistrationAdminAed: 290,
-        arrangementFeeAed: 0,
+        ...DEFAULT_FEES,
+        dldPct: Number(dldPct) || 4,
+        dldAdminAed: Number(dldAdminAed) || 580,
+        agencyPct: Number(agencyPct) || 0,
+        mortgageRegistrationPct: Number(mortgageRegPct) || 0.25,
+        mortgageRegistrationAdminAed: Number(mortgageRegAdminAed) || 290,
+        trusteeFeeAed: trusteeFeeOverride.trim() ? Number(trusteeFeeOverride) : null,
+        arrangementFeeAed: Number(mandateFeeAed) || 0,
         vatPct: 5,
         customFees,
       },
-      options: [bank1, bank2, bank3].map((code) => ({
-        bankCode: code,
-        loanProfile: prof,
-        financePct: maxLtv,
-        tenureMonths: months,
-      })),
+      options: slots.map((s) => {
+        const followOnRate = Number(
+          ((Number(s.revertMarginPct) || 1.5) + resolveEiborTenor(s.eiborTenorMonths)).toFixed(2),
+        );
+        return {
+          bankCode: s.bankCode,
+          customBankName: isCustomBankCode(s.bankCode) ? s.customBankName || 'Custom Bank' : undefined,
+          loanProfile: prof,
+          financePct: maxLtv,
+          tenureMonths: months,
+          fixedRatePct: Number(s.fixedRatePct) || 3.99,
+          fixedMonths: Math.min(months, Math.max(12, Math.round((Number(s.fixedYears) || 3) * 12))),
+          followOnRatePct: followOnRate,
+          lifeInsurancePaPct: Number(((Number(s.lifeInsMonthlyPct) || 0.013) * 12).toFixed(4)),
+          propertyInsurancePaPct: Number(s.propInsAnnualPct) || 0.04,
+          processingFeePct: Number(s.arrangementFeePct) || 0,
+          processingFeeMinAed: 0,
+          valuationFeeAed: Number(s.valuationFeeAed) || 3150,
+          cashbackAed: Number(s.cashbackAed) || 0,
+          earlySettlementPct: Number(s.earlySettlementPct) || 1,
+          blindAlias: s.blindAlias || undefined,
+        };
+      }),
     };
   }
+
+  // Live instant proposal matrix (so even before saving, advisor sees real-time changes!)
+  const liveLocalProposal = useMemo(() => {
+    const payload = buildProposalPayload();
+    return calculateProposal({
+      propertyValueAed: payload.propertyValueAed,
+      residency: payload.residency as any,
+      employment: payload.employment as any,
+      transactionType: payload.transactionType as any,
+      firstProperty: payload.firstProperty,
+      fees: payload.fees,
+      partPaymentAed: 0,
+      partPaymentMonth: 0,
+      otherLoanEmiAed: payload.otherLoanEmiAed,
+      options: payload.options.map((o) => ({
+        ...bankOptionDefaults(o.bankCode, o.loanProfile, o.financePct, o.tenureMonths, { eibor: liveRates?.eibor }),
+        ...o,
+      })),
+    });
+  }, [
+    propertyValue, residency, employment, txType, firstProperty, existingEmis,
+    dldPct, dldAdminAed, trusteeFeeOverride, mortgageRegPct, mortgageRegAdminAed,
+    agencyPct, mandateFeeAed, customFees, slots, tenureYears, loanProfile,
+    activeSummary.ltvCapPct, liveRates?.eibor,
+  ]);
 
   async function runEligibility() {
     setBusy(true);
@@ -254,7 +547,7 @@ export function MortgageDeskPage() {
         buildEligibilityPayload(),
       );
       setEligibilityRes(res);
-      toast.success('CBUAE eligibility sizing calculated');
+      toast.success('CBUAE eligibility sizing calculated across UAE banks');
     } catch (err) {
       toast.error(err);
     } finally {
@@ -267,84 +560,219 @@ export function MortgageDeskPage() {
     try {
       const res = await apiPost<typeof proposalRes>('/api/mortgage-desk/proposal', buildProposalPayload());
       setProposalRes(res);
-      toast.success('Official 3-Bank Comparison Proposal generated');
+      toast.success(`Official 3-Bank Proposal ${res?.proposalNo || ''} saved to DB`);
     } catch (err) {
       toast.error(err);
     } finally {
       setBusy(false);
     }
+  }
+
+  function pushTopBanksToProposal() {
+    const top3 = all24EligRows.filter((r) => r.verdict === 'Eligible' || r.verdict === 'Limited by DBR').slice(0, 3);
+    if (top3.length > 0) {
+      setSlots((prev) => [
+        top3[0] ? buildSlotDefaults(top3[0].proposalCode, loanProfile, 'Bank A', liveRates?.eibor) : prev[0],
+        top3[1] ? buildSlotDefaults(top3[1].proposalCode, loanProfile, 'Bank B', liveRates?.eibor) : prev[1],
+        top3[2] ? buildSlotDefaults(top3[2].proposalCode, loanProfile, 'Bank C', liveRates?.eibor) : prev[2],
+      ]);
+    }
+    setTab('proposal');
+    toast.success('Top-ranked eligible lenders pushed to 3-Bank Proposal Studio');
+  }
+
+  function openEligibilityStudio() {
+    const ref = permanentRef || `BW-REF-${new Date().getFullYear()}-ELIG`;
+    const aliases: Record<string, string> = {};
+    all24EligRows.forEach((r, idx) => {
+      aliases[r.name] = `UAE Bank Option ${idx + 1}`;
+    });
+    setStudioDoc({
+      title: `CBUAE Mortgage Eligibility & Lender Sizing — ${clientName}`,
+      docCategory: 'CBUAE UNDERWRITING ENGINE',
+      referenceCode: ref,
+      clientName,
+      advisorName,
+      advisorEmail,
+      blindModeSupported: true,
+      blindMode,
+      bankAliases: aliases,
+      executiveSummary: activeSummary.advisorRemark,
+      metrics: [
+        { label: 'Max Loan Sizing', value: fmtMoney(activeSummary.recommendedLoanAed), hint: `${activeSummary.eligibleCount} full-LTV banks` },
+        { label: 'CBUAE LTV Cap', value: fmtPct(activeSummary.ltvCapPct, 0), hint: `Max ${fmtMoney(activeSummary.maxLoanByLtvAed)}` },
+        { label: 'Existing DBR', value: fmtPct(activeSummary.existingDbrPct), hint: `Room: ${fmtMoney(activeSummary.emiRoomAed)}/mo` },
+        { label: 'Est. Monthly EMI', value: fmtMoney(activeSummary.recommendedEmiAed), hint: `Handover Cash: ${fmtMoney(activeSummary.handover.totalCashAtHandoverAed)}` },
+      ],
+      sections: [
+        {
+          id: 'calc-steps',
+          title: 'Step-by-Step CBUAE Underwriting Calculation',
+          type: 'table',
+          headers: ['Step', 'Formula / Policy Basis', 'Computed Result'],
+          rows: activeSummary.calculationSteps.map((s) => [s.label, s.formula, s.result]),
+        },
+        {
+          id: 'handover-cash',
+          title: 'Estimated Handover Cash & DLD Closing Breakdown',
+          type: 'kv',
+          kv: [
+            { label: 'Property Purchase Price', value: fmtMoney(activeSummary.handover.propertyValueAed) },
+            { label: 'Recommended Mortgage Loan', value: fmtMoney(activeSummary.handover.loanAmountAed) },
+            { label: 'Down Payment Required', value: fmtMoney(activeSummary.handover.downPaymentAed) },
+            { label: 'DLD Transfer Fee (4% + AED 580)', value: fmtMoney(activeSummary.handover.dldTransferFeeAed) },
+            { label: 'DLD Registration Trustee Fee', value: fmtMoney(activeSummary.handover.trusteeFeeAed) },
+            { label: 'Mortgage Registration (0.25% + AED 290)', value: fmtMoney(activeSummary.handover.mortgageRegFeeAed) },
+            { label: 'Bank Valuation + Processing Fee', value: fmtMoney(activeSummary.handover.valuationFeeAed + activeSummary.handover.bankProcessingFeeAed) },
+            { label: 'Total Cash Required at Handover', value: fmtMoney(activeSummary.handover.totalCashAtHandoverAed) },
+          ],
+        },
+        {
+          id: 'lender-grid',
+          title: `24-Bank UAE Qualification Grid (${all24EligRows.length} Banks)`,
+          type: 'table',
+          headers: ['UAE Bank', 'Type', 'Verdict', 'Rate %', 'Max Loan', 'Est. EMI', 'Stressed DBR'],
+          rows: all24EligRows.map((r, i) => [
+            blindMode ? `Bank Option ${i + 1}` : r.name,
+            r.islamic ? 'Islamic' : 'Conventional',
+            r.verdict,
+            r.ratePct != null ? fmtPct(r.ratePct) : 'Manual',
+            fmtMoney(r.maxLoanAed),
+            fmtMoney(r.emiAed),
+            fmtPct(r.stressedDbrPct),
+          ]),
+        },
+        {
+          id: 'remediation',
+          title: 'Advisor Action Plan & Underwriting Notes',
+          type: 'bullets',
+          bullets: activeSummary.remediationSteps,
+        },
+      ],
+      csvExport: {
+        filename: `Betterway-Eligibility-${ref}.csv`,
+        headers: ['Bank', 'Type', 'Verdict', 'Rate %', 'Max Loan AED', 'EMI AED', 'Stressed DBR %'],
+        rows: all24EligRows.map((r) => [
+          r.name,
+          r.islamic ? 'Islamic' : 'Conventional',
+          r.verdict,
+          r.ratePct ?? '',
+          r.maxLoanAed,
+          r.emiAed,
+          r.stressedDbrPct,
+        ]),
+      },
+    });
+  }
+
+  function computeFiveYearTco(r: BankOptionResult, cashbackAed: number): number {
+    const first60 = r.schedule.slice(0, 60);
+    const interest60 = first60.reduce((s, row) => s + row.interest + row.lifeInsurance + row.propertyInsurance, 0);
+    const feesOnly = r.costLines.filter((l) => l.key !== 'down').reduce((s, l) => s + l.amountAed, 0);
+    return Math.round(interest60 + feesOnly - cashbackAed);
+  }
+
+  function openProposalStudio() {
+    const outcomes = (proposalRes?.proposal?.outcomes ?? liveLocalProposal.outcomes) as ProposalOutcomeView[];
+    const ref = permanentRef || proposalRes?.leadRef || proposalRes?.proposalNo || `BW-REF-${new Date().getFullYear()}-PROP`;
+    const aliases: Record<string, string> = {};
+    outcomes.forEach((out, idx) => {
+      if (out && out.ok && 'result' in out) {
+        aliases[out.result.bank.name] = slots[idx]?.blindAlias || `Bank ${String.fromCharCode(65 + idx)}`;
+      }
+    });
+
+    const validPairs = outcomes
+      .map((out, idx) => ({ out, idx, slot: slots[idx]! }))
+      .filter((x): x is { out: { ok: true; result: BankOptionResult }; idx: number; slot: BankSlotConfig } => Boolean(x.out && x.out.ok && 'result' in x.out));
+
+    const bestIdx = validPairs.reduce(
+      (best, cur) =>
+        computeFiveYearTco(cur.out.result, Number(cur.slot.cashbackAed) || 0) <
+        computeFiveYearTco(best.out.result, Number(best.slot.cashbackAed) || 0)
+          ? cur
+          : best,
+      validPairs[0],
+    )?.idx;
+
+    setStudioDoc({
+      title: `Official 3-Bank Mortgage Comparison Proposal — ${clientName}`,
+      docCategory: '3-BANK PROPOSAL STUDIO',
+      referenceCode: ref,
+      clientName,
+      advisorName,
+      advisorEmail,
+      blindModeSupported: true,
+      blindMode,
+      bankAliases: aliases,
+      executiveSummary: `Tailored ${txType} financing comparison on property valued at ${fmtMoney(Number(propertyValue) || 0)} (${activeSummary.ltvCapPct}% LTV, ${tenureYears} years). All bank rates, insurance, DLD closing fees, and 5-year Total Cost of Ownership are benchmarked transparently with AED 0 Client Broker Fee.`,
+      metrics: validPairs.slice(0, 3).map(({ out, idx, slot }) => {
+        const r = out.result;
+        const label = blindMode ? slot.blindAlias || `Bank ${String.fromCharCode(65 + idx)}` : r.bank.name;
+        return {
+          label: `${label}${idx === bestIdx ? ' ★' : ''}`,
+          value: `${fmtMoney(r.first.emi)}/mo`,
+          hint: `${r.input.fixedRatePct}% fixed · 5Y TCO ${fmtMoney(computeFiveYearTco(r, Number(slot.cashbackAed) || 0))}`,
+        };
+      }),
+      sections: [
+        {
+          id: 'comparison-matrix',
+          title: 'Executive 3-Bank Side-by-Side Comparison Matrix',
+          type: 'table',
+          headers: ['Metric', ...validPairs.map(({ out, idx, slot }) => (blindMode ? slot.blindAlias : out.result.bank.name))],
+          rows: [
+            ['Loan Amount', ...validPairs.map(({ out }) => fmtMoney(out.result.loanAmountAed))],
+            ['Fixed Rate & Period', ...validPairs.map(({ out }) => `${out.result.input.fixedRatePct}% for ${Math.round(out.result.input.fixedMonths / 12)}Y`)],
+            ['Revert Variable Rate', ...validPairs.map(({ out, slot }) => `${out.result.input.followOnRatePct}% (${slot.revertMarginPct}% + ${slot.eiborTenorMonths}M EIBOR)`)],
+            ['Monthly EMI (Fixed)', ...validPairs.map(({ out }) => fmtMoney(out.result.first.emi))],
+            ['Monthly Total (incl. Ins.)', ...validPairs.map(({ out }) => fmtMoney(out.result.first.total))],
+            ['Monthly EMI (Revert)', ...validPairs.map(({ out }) => (out.result.afterFixed ? fmtMoney(out.result.afterFixed.emi) : 'N/A'))],
+            ['Upfront Cash Required', ...validPairs.map(({ out }) => fmtMoney(out.result.customerPaysAed))],
+            ['Cashback / Rebate', ...validPairs.map(({ slot }) => fmtMoney(Number(slot.cashbackAed) || 0))],
+            ['5-Year Total Cost (TCO)', ...validPairs.map(({ out, slot }) => fmtMoney(computeFiveYearTco(out.result, Number(slot.cashbackAed) || 0)))],
+            ['Lifetime Total Interest', ...validPairs.map(({ out }) => fmtMoney(out.result.totals.interest))],
+            ['Early Settlement Policy', ...validPairs.map(({ slot }) => `${slot.earlySettlementPct}% (CBUAE max AED 10,000 + VAT)`)],
+          ],
+        },
+        ...(validPairs[0]
+          ? [
+              {
+                id: 'closing-costs',
+                title: 'DLD Transfer, Registration & Closing Fee Schedule (Option A Baseline)',
+                type: 'table' as const,
+                headers: ['Fee Item', 'Basis', 'Amount (AED)'],
+                rows: validPairs[0].out.result.costLines.map((l) => [l.label, l.basis, fmtMoney(l.amountAed)]),
+              },
+            ]
+          : []),
+      ],
+      csvExport: {
+        filename: `Betterway-3Bank-Proposal-${ref}.csv`,
+        headers: ['Bank', 'Loan AED', 'Fixed Rate %', 'Fixed Yrs', 'Revert %', 'Fixed EMI', 'Revert EMI', 'Upfront Cash', 'Cashback', '5Y TCO', 'Total Interest'],
+        rows: validPairs.map(({ out, slot }) => [
+          blindMode ? slot.blindAlias : out.result.bank.name,
+          out.result.loanAmountAed,
+          out.result.input.fixedRatePct ?? '',
+          Math.round(out.result.input.fixedMonths / 12),
+          out.result.input.followOnRatePct ?? '',
+          Math.round(out.result.first.emi),
+          Math.round(out.result.afterFixed?.emi ?? 0),
+          Math.round(out.result.customerPaysAed),
+          Number(slot.cashbackAed) || 0,
+          computeFiveYearTco(out.result, Number(slot.cashbackAed) || 0),
+          Math.round(out.result.totals.interest),
+        ]),
+      },
+    });
   }
 
   async function exportProposalExcel() {
     try {
       await downloadAuthPostFile('/api/utilities/proposal-excel', buildProposalPayload(), 'Betterway-3Bank-Proposal.xlsx');
-      toast.success('Proposal Excel workbook downloaded');
+      toast.success('Proposal Excel workbook (.xlsx) downloaded');
     } catch (err) {
       toast.error(err);
-    }
-  }
-
-  async function exportProposalPdf() {
-    try {
-      const propOutcomes = proposalRes?.proposal?.outcomes || [];
-      const lines = propOutcomes
-        .map((out, i) => {
-          if (!out.ok || !('result' in out)) {
-            return `Option ${i + 1}: Not eligible (${'errors' in out ? out.errors.join(', ') : 'N/A'})`;
-          }
-          const r = out.result;
-          const bName = blindMode ? `Bank Option ${String.fromCharCode(65 + i)}` : r.bank.name;
-          return `${bName}: Rate ${r.input.fixedRatePct ?? 0}% | Loan ${fmtMoney(r.loanAmountAed)} | Monthly EMI ${fmtMoney(r.first.emi)} | Upfront ${fmtMoney(r.customerPaysAed)}`;
-        })
-        .join('\n');
-      await downloadAuthPostFile(
-        '/api/studio/render-pdf',
-        {
-          title: `3-Bank Mortgage Proposal — ${clientName}`,
-          content: `Client: ${clientName}\nProperty Value: ${fmtMoney(Number(propertyValue) || 0)}\nTransaction: ${txType}\n\n${lines}`,
-          referenceCode: permanentRef || proposalRes?.leadRef || proposalRes?.proposalNo || 'BW-PROP',
-        },
-        'Betterway-3Bank-Proposal.pdf',
-      );
-      toast.success('Proposal PDF downloaded');
-    } catch (err) {
-      toast.error(err);
-    }
-  }
-
-  async function runDbrReducer() {
-    setBusy(true);
-    try {
-      const res = await apiPost<typeof dbrRes>('/api/mortgage-desk/dbr', {
-        cards: [
-          {
-            bank: 'Combined UAE Credit Cards',
-            oldLimitAed: Number(creditCardLimits) || 0,
-            newLimitAed: Number(newCardLimits) || 0,
-          },
-        ],
-        stressRatePct: 6.5,
-        tenureYears: Math.min(25, Math.max(1, Number(tenureYears) || 25)),
-      });
-      setDbrRes(res);
-      toast.success('DBR improvement calculated');
-    } catch (err) {
-      toast.error(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function syncLiveRates() {
-    setBusy(true);
-    try {
-      const fresh = await apiPost<typeof liveRates>('/api/v1/rates/live', { action: 'refresh' });
-      if (fresh) setLiveRates(fresh);
-      toast.success('CBUAE EIBOR & 24-Bank rate matrix synced');
-    } catch (err) {
-      toast.error(err);
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -371,61 +799,118 @@ export function MortgageDeskPage() {
     }
   }
 
-  const summary = eligibilityRes?.summary;
-  const eligBanks = Array.isArray(eligibilityRes?.banks) ? eligibilityRes.banks : [];
-  const propOutcomes = Array.isArray(proposalRes?.proposal?.outcomes) ? proposalRes.proposal.outcomes : [];
-  const rateRows = Array.isArray(liveRates?.banks) ? liveRates.banks : [];
+  function updateSlot(idx: number, patch: Partial<BankSlotConfig>) {
+    setSlots((prev) => {
+      const next = [...prev] as [BankSlotConfig, BankSlotConfig, BankSlotConfig];
+      next[idx] = { ...next[idx], ...patch };
+      return next;
+    });
+  }
+
+  function handleSelectBankForSlot(idx: number, newCode: string) {
+    const alias = slots[idx].blindAlias || `Bank ${String.fromCharCode(65 + idx)}`;
+    const defaults = buildSlotDefaults(newCode, loanProfile, alias, liveRates?.eibor);
+    setSlots((prev) => {
+      const next = [...prev] as [BankSlotConfig, BankSlotConfig, BankSlotConfig];
+      next[idx] = defaults;
+      return next;
+    });
+  }
+
+  const propOutcomes = (proposalRes?.proposal?.outcomes ?? liveLocalProposal.outcomes) as ProposalOutcomeView[];
+  const validPropOutcomes = propOutcomes
+    .map((out, idx) => ({ out, idx, slot: slots[idx]! }))
+    .filter((x): x is { out: { ok: true; result: BankOptionResult }; idx: number; slot: BankSlotConfig } => Boolean(x.out && x.out.ok && 'result' in x.out));
+  const bestProposalIdx = validPropOutcomes.reduce(
+    (best, cur) =>
+      computeFiveYearTco(cur.out.result, Number(cur.slot.cashbackAed) || 0) <
+      computeFiveYearTco(best.out.result, Number(best.slot.cashbackAed) || 0)
+        ? cur
+        : best,
+    validPropOutcomes[0],
+  )?.idx;
 
   return (
-    <div className="space-y-5">
+    <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="CBUAE Underwriting Engine"
+        eyebrow="CBUAE Revenue & Underwriting Engine"
         title="UAE Mortgage Desk"
-        subtitle="Deterministic Central Bank LTV/DBR sizing, 3-Bank Official Proposals, Credit Card DBR Reducer & Live EIBOR Matrix."
+        subtitle="Full 24-Bank CBUAE Eligibility with Policy Overrides, 3-Bank Proposal Studio, Credit & CTO Statement Desk, and 4-Tab Live Rates Admin."
         actions={
-          <ActionButton
-            variant="secondary"
-            size="sm"
-            icon={blindMode ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-            onClick={() => setBlindMode((v) => !v)}
-          >
-            {blindMode ? 'Blind Mode ON' : 'Standard Named Mode'}
-          </ActionButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <CorporateActionButton
+              variant="secondary"
+              size="sm"
+              icon={blindMode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              onClick={() => setBlindMode((v) => !v)}
+            >
+              {blindMode ? 'Blind-Bank ON' : 'Named Banks'}
+            </CorporateActionButton>
+            {permanentRef && (
+              <Link to={`/coordinator?ref=${encodeURIComponent(permanentRef)}`}>
+                <CorporateActionButton variant="obsidian" size="sm" icon={<ArrowUpRight className="w-3.5 h-3.5" />}>
+                  Open Case Login ({permanentRef})
+                </CorporateActionButton>
+              </Link>
+            )}
+          </div>
         }
       />
 
-      <TabsBar
+      <AnimatedTabRail
+        layoutIdPrefix="mortgage-desk-main"
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'eligibility', label: '1. CBUAE Eligibility', testId: 'tab-eligibility' },
-          { id: 'proposal', label: '2. 3-Bank Proposal', testId: 'tab-proposal' },
-          { id: 'dbr', label: '3. DBR Card Reducer', testId: 'tab-dbr' },
-          { id: 'rates', label: '4. Live 24-Bank Rates', count: rateRows.length, testId: 'tab-rates' },
+          { id: 'eligibility', label: '1. CBUAE Eligibility', count: all24EligRows.length, testId: 'tab-eligibility' },
+          { id: 'proposal', label: '2. 3-Bank Proposal Studio', testId: 'tab-proposal' },
+          { id: 'dbr', label: '3. Credit & Statement Desk', testId: 'tab-dbr' },
+          { id: 'rates', label: '4. Live Rates Admin', count: UAE_BANKS.length, testId: 'tab-rates' },
           { id: 'valuations', label: '5. Valuations', count: valuations.length, testId: 'tab-valuations' },
         ]}
       />
 
+      {/* Shared Synchronized Borrower & Property Bar across Desks 1-3 */}
       {(tab === 'eligibility' || tab === 'proposal' || tab === 'dbr') && (
         <SectionCard
           title="Borrower & Property Profile"
-          subtitle="Synchronized inputs across Eligibility, 3-Bank Proposal & DBR calculators"
+          subtitle="Permanent BW-REF synchronized across Eligibility, 3-Bank Proposal & Credit Statement Desks"
           actions={
             <div className="flex flex-wrap items-center gap-2 text-xs">
+              <select
+                value=""
+                onChange={(e) => {
+                  const chosen = leadsCatalog.find((l) => String(l.id) === e.target.value);
+                  if (!chosen) return;
+                  const ref = (chosen.permanent_ref || chosen.lead_no || '').toUpperCase();
+                  setPermanentRef(ref);
+                  setLinkedLeadId(chosen.id);
+                  if (chosen.company) setClientName(chosen.company);
+                  if (chosen.property_value_aed && Number(chosen.property_value_aed) > 0) {
+                    setPropertyValue(String(Math.round(Number(chosen.property_value_aed))));
+                  }
+                  if (chosen.monthly_income_aed && Number(chosen.monthly_income_aed) > 0) {
+                    setMonthlyIncome(String(Math.round(Number(chosen.monthly_income_aed))));
+                  }
+                  toast.success(`Linked lead ${ref || chosen.company}`);
+                }}
+                aria-label="Link Existing Lead"
+                className="h-8 max-w-[180px] px-2 rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))] text-[11px]"
+              >
+                <option value="">Link Existing Lead…</option>
+                {leadsCatalog.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {(l.permanent_ref || l.lead_no || `L-${l.id}`) + ' — ' + (l.company || 'Lead')}
+                  </option>
+                ))}
+              </select>
               <input
                 value={permanentRef}
                 onChange={(e) => setPermanentRef(e.target.value.toUpperCase())}
-                placeholder="Permanent Ref # (BW-REF-…)"
+                placeholder="BW-REF-2026-XXXXXX"
                 aria-label="Permanent Ref #"
-                className="h-8 w-44 px-2.5 rounded-lg font-mono text-[11px] bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                className="h-8 w-44 px-2.5 rounded-lg font-mono text-[11px] font-bold bg-[#070E1A] text-[#D7B158] border border-[#D7B158]/50 placeholder:text-[#D7B158]/50"
               />
-              {permanentRef && (
-                <Link to={`/coordinator?ref=${encodeURIComponent(permanentRef)}`}>
-                  <ActionButton variant="primary" size="sm" icon={<ArrowUpRight className="w-3 h-3" />}>
-                    Case Login
-                  </ActionButton>
-                </Link>
-              )}
             </div>
           }
         >
@@ -439,7 +924,6 @@ export function MortgageDeskPage() {
                 className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
             </div>
-
             <div>
               <label className="block font-semibold mb-1">Residency Status</label>
               <select
@@ -449,16 +933,15 @@ export function MortgageDeskPage() {
               >
                 <option value="expat_resident">UAE Expat Resident (80% LTV)</option>
                 <option value="uae_national">UAE National (85% LTV)</option>
-                <option value="non_resident">Non-Resident International</option>
+                <option value="non_resident">Non-Resident International (60% LTV)</option>
               </select>
             </div>
-
             <div>
               <label className="block font-semibold mb-1">Employment & Bank Profile</label>
               <select
                 value={loanProfile}
                 onChange={(e) => {
-                  const p = e.target.value as typeof loanProfile;
+                  const p = e.target.value as LoanProfile;
                   setLoanProfile(p);
                   setEmployment(p === 'SE_FULL' || p === 'SE_LOW' ? 'self_employed' : 'salaried');
                 }}
@@ -471,7 +954,6 @@ export function MortgageDeskPage() {
                 ))}
               </select>
             </div>
-
             <div>
               <label className="block font-semibold mb-1">Property Type</label>
               <select
@@ -483,7 +965,6 @@ export function MortgageDeskPage() {
                 <option value="OFF_PLAN">Off-Plan (50% Cap)</option>
               </select>
             </div>
-
             <div>
               <label className="block font-semibold mb-1">Property Value (AED)</label>
               <input
@@ -493,7 +974,6 @@ export function MortgageDeskPage() {
                 className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
             </div>
-
             <div>
               <label className="block font-semibold mb-1">Monthly Income (AED)</label>
               <input
@@ -503,7 +983,6 @@ export function MortgageDeskPage() {
                 className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
             </div>
-
             <div>
               <label className="block font-semibold mb-1">Existing Monthly EMIs (AED)</label>
               <input
@@ -513,7 +992,6 @@ export function MortgageDeskPage() {
                 className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
             </div>
-
             <div>
               <label className="block font-semibold mb-1">Total Credit Card Limits (AED)</label>
               <input
@@ -525,118 +1003,9 @@ export function MortgageDeskPage() {
             </div>
           </div>
 
-          {tab === 'proposal' && (
-            <div className="space-y-4 mt-4 pt-4 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))]">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-                <div>
-                  <label className="block font-semibold mb-1">Transaction Purpose</label>
-                  <select
-                    value={txType}
-                    onChange={(e) => setTxType(e.target.value as typeof txType)}
-                    className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-                  >
-                    <option value="Resale">Resale</option>
-                    <option value="Handover">Handover</option>
-                    <option value="Buyout">Buyout</option>
-                    <option value="Equity Release">Equity Release</option>
-                    <option value="Buyout + Equity">Buyout + Equity</option>
-                  </select>
-                </div>
-                {[
-                  { label: 'Option A Bank', val: bank1, set: setBank1 },
-                  { label: 'Option B Bank', val: bank2, set: setBank2 },
-                  { label: 'Option C Bank', val: bank3, set: setBank3 },
-                ].map((slot) => (
-                  <div key={slot.label}>
-                    <label className="block font-semibold mb-1">{slot.label}</label>
-                    <select
-                      value={slot.val}
-                      onChange={(e) => slot.set(e.target.value)}
-                      className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-                    >
-                      {PROPOSAL_BANK_CHOICES.map((b) => (
-                        <option key={b.code} value={b.code}>
-                          {b.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold">Custom Closing Fee Lines ({customFees.length})</span>
-                  <ActionButton
-                    variant="secondary"
-                    size="sm"
-                    icon={<Plus className="w-3.5 h-3.5" />}
-                    onClick={() =>
-                      setCustomFees((prev) => [
-                        ...prev,
-                        { id: `${Date.now()}`, label: 'NOC / Courier Fee', mode: 'fixed', value: 1500, addVat: true },
-                      ])
-                    }
-                  >
-                    Add Custom Fee Line
-                  </ActionButton>
-                </div>
-                {customFees.map((cf) => (
-                  <div key={cf.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                    <input
-                      value={cf.label}
-                      onChange={(e) =>
-                        setCustomFees((prev) => prev.map((x) => (x.id === cf.id ? { ...x, label: e.target.value } : x)))
-                      }
-                      className="sm:col-span-5 h-8 px-2.5 rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] border"
-                    />
-                    <select
-                      value={cf.mode}
-                      onChange={(e) =>
-                        setCustomFees((prev) =>
-                          prev.map((x) => (x.id === cf.id ? { ...x, mode: e.target.value as CustomProposalFeeLine['mode'] } : x)),
-                        )
-                      }
-                      className="sm:col-span-3 h-8 px-2 rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] border"
-                    >
-                      <option value="fixed">Fixed AED</option>
-                      <option value="pct_property">% Property</option>
-                      <option value="pct_loan">% Loan</option>
-                    </select>
-                    <input
-                      type="number"
-                      value={cf.value}
-                      onChange={(e) =>
-                        setCustomFees((prev) => prev.map((x) => (x.id === cf.id ? { ...x, value: Number(e.target.value) || 0 } : x)))
-                      }
-                      className="sm:col-span-2 h-8 px-2 rounded-lg font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border"
-                    />
-                    <label className="sm:col-span-1 flex items-center gap-1 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={cf.addVat}
-                        onChange={(e) =>
-                          setCustomFees((prev) => prev.map((x) => (x.id === cf.id ? { ...x, addVat: e.target.checked } : x)))
-                        }
-                      />
-                      <span>VAT</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setCustomFees((prev) => prev.filter((x) => x.id !== cf.id))}
-                      className="sm:col-span-1 text-rose-600 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="mt-4 pt-4 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-4">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+          <div className="mt-3 pt-3 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer font-medium">
                 <input
                   type="checkbox"
                   checked={firstProperty}
@@ -650,123 +1019,293 @@ export function MortgageDeskPage() {
                 onChange={(e) => setPreference(e.target.value as 'all' | 'conventional' | 'islamic')}
                 className="h-8 px-2.5 rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]"
               >
-                <option value="all">Conventional & Islamic Banks</option>
-                <option value="islamic">Islamic Banks Only (Murabaha / Ijara)</option>
-                <option value="conventional">Conventional Banks Only</option>
+                <option value="all">Conventional & Islamic</option>
+                <option value="islamic">Islamic Only</option>
+                <option value="conventional">Conventional Only</option>
               </select>
-              <div className="flex items-center gap-1.5">
-                <span>Tenure (yrs):</span>
+              <label className="flex items-center gap-1">
+                <span>Tenure:</span>
                 <input
                   type="number"
                   min={1}
                   max={25}
                   value={tenureYears}
                   onChange={(e) => setTenureYears(e.target.value)}
-                  className="w-14 h-8 px-2 rounded-lg font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]"
+                  className="w-14 h-8 px-2 rounded-lg font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border"
                 />
-              </div>
+                <span>yrs</span>
+              </label>
+              <label className="flex items-center gap-1">
+                <span>Age:</span>
+                <input
+                  type="number"
+                  min={21}
+                  max={70}
+                  value={ageYears}
+                  onChange={(e) => setAgeYears(e.target.value)}
+                  className="w-14 h-8 px-2 rounded-lg font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border"
+                />
+              </label>
+              {tab === 'eligibility' && (
+                <button
+                  type="button"
+                  onClick={() => setShowOverrides((v) => !v)}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#D7B158]/50 bg-[#FAF5E8] text-[#8A6518] font-bold cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  Policy Overrides {activeSummary.appliedRules.hasCustomOverrides ? '(Active)' : ''}
+                  {showOverrides ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               {tab === 'eligibility' && (
-                <ActionButton
-                  data-testid="run-eligibility-btn"
-                  variant="primary"
-                  loading={busy}
-                  icon={<Calculator className="w-4 h-4" />}
-                  onClick={runEligibility}
-                >
-                  Run CBUAE Eligibility
-                </ActionButton>
+                <>
+                  <CorporateActionButton
+                    variant="secondary"
+                    size="sm"
+                    icon={<FileText className="w-3.5 h-3.5" />}
+                    onClick={openEligibilityStudio}
+                  >
+                    Preview Studio
+                  </CorporateActionButton>
+                  <CorporateActionButton
+                    variant="gold"
+                    size="sm"
+                    icon={<ArrowRight className="w-3.5 h-3.5" />}
+                    onClick={pushTopBanksToProposal}
+                  >
+                    Push to 3-Bank Proposal
+                  </CorporateActionButton>
+                  <CorporateActionButton
+                    data-testid="run-eligibility-btn"
+                    variant="primary"
+                    size="sm"
+                    loading={busy}
+                    icon={<Calculator className="w-3.5 h-3.5" />}
+                    onClick={runEligibility}
+                  >
+                    Run CBUAE Eligibility
+                  </CorporateActionButton>
+                </>
               )}
               {tab === 'proposal' && (
                 <>
-                  <ActionButton variant="secondary" size="md" icon={<FileSpreadsheet className="w-4 h-4" />} onClick={exportProposalExcel}>
-                    Excel Workbook
-                  </ActionButton>
-                  {proposalRes && (
-                    <ActionButton variant="secondary" size="md" icon={<FileDown className="w-4 h-4" />} onClick={exportProposalPdf}>
-                      Export PDF
-                    </ActionButton>
-                  )}
-                  <ActionButton
+                  <CorporateActionButton variant="secondary" size="sm" icon={<FileSpreadsheet className="w-3.5 h-3.5" />} onClick={exportProposalExcel}>
+                    Excel .xlsx
+                  </CorporateActionButton>
+                  <CorporateActionButton variant="gold" size="sm" icon={<FileText className="w-3.5 h-3.5" />} onClick={openProposalStudio}>
+                    Preview Studio (PDF/Word/PNG/WA)
+                  </CorporateActionButton>
+                  <CorporateActionButton
                     data-testid="generate-proposal-btn"
                     variant="primary"
+                    size="sm"
                     loading={busy}
-                    icon={<FileDown className="w-4 h-4" />}
+                    icon={<FileDown className="w-3.5 h-3.5" />}
                     onClick={generateProposal}
                   >
-                    Generate 3-Bank Proposal
-                  </ActionButton>
+                    Save 3-Bank Proposal
+                  </CorporateActionButton>
                 </>
-              )}
-              {tab === 'dbr' && (
-                <ActionButton variant="primary" loading={busy} icon={<CreditCard className="w-4 h-4" />} onClick={runDbrReducer}>
-                  Calculate DBR Recovery
-                </ActionButton>
               )}
             </div>
           </div>
+
+          {/* Collapsible Custom Policy Overrides Panel */}
+          {tab === 'eligibility' && showOverrides && (
+            <div className="mt-4 pt-4 border-t border-[#D7B158]/40 bg-[#FAF9F4] -mx-4 px-4 pb-3 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-[#070E1A]">CBUAE & Bank Policy Overrides (Live Recalculation)</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStressMode('buffer');
+                    setStressAddPct('2');
+                    setCustomStressRatePct('6.5');
+                    setCustomDbrCapPct('50');
+                    setCustomLtvCapPct('');
+                    setCustomIncomeMultiple('');
+                    setCustomMaxAgeYears('');
+                    setBonusCreditPct('50');
+                    setRentalCreditPct('80');
+                  }}
+                  className="text-[11px] font-semibold text-[#0E6954] underline cursor-pointer"
+                >
+                  Reset to CBUAE Standard
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                <div>
+                  <label className="block font-semibold mb-1">Stress Mode</label>
+                  <select value={stressMode} onChange={(e) => setStressMode(e.target.value as 'buffer' | 'fixed')} className="w-full h-8 px-2 rounded-lg border bg-white">
+                    <option value="buffer">Rate + Buffer %</option>
+                    <option value="fixed">Fixed Stress Rate %</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">{stressMode === 'fixed' ? 'Custom Stress %' : 'Stress Buffer %'}</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={stressMode === 'fixed' ? customStressRatePct : stressAddPct}
+                    onChange={(e) => (stressMode === 'fixed' ? setCustomStressRatePct(e.target.value) : setStressAddPct(e.target.value))}
+                    className="w-full h-8 px-2 rounded-lg font-mono border bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">DBR Cap %</label>
+                  <input type="number" value={customDbrCapPct} onChange={(e) => setCustomDbrCapPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Custom LTV Cap %</label>
+                  <input type="number" placeholder="Auto" value={customLtvCapPct} onChange={(e) => setCustomLtvCapPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Income Multiple (×)</label>
+                  <input type="number" placeholder="7x / 8x" value={customIncomeMultiple} onChange={(e) => setCustomIncomeMultiple(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Max Retirement Age</label>
+                  <input type="number" placeholder="65 / 70" value={customMaxAgeYears} onChange={(e) => setCustomMaxAgeYears(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Annual Bonus (AED)</label>
+                  <input type="number" value={annualBonus} onChange={(e) => setAnnualBonus(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Bonus Credit %</label>
+                  <input type="number" value={bonusCreditPct} onChange={(e) => setBonusCreditPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Annual Rental (AED)</label>
+                  <input type="number" value={annualRental} onChange={(e) => setAnnualRental(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Rental Credit %</label>
+                  <input type="number" value={rentalCreditPct} onChange={(e) => setRentalCreditPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                </div>
+                {employment === 'self_employed' && (
+                  <>
+                    <div>
+                      <label className="block font-semibold mb-1">SE Method</label>
+                      <select value={seMethod} onChange={(e) => setSeMethod(e.target.value as typeof seMethod)} className="w-full h-8 px-2 rounded-lg border bg-white">
+                        <option value="turnover_12m">CTO Turnover %</option>
+                        <option value="audited_net_profit">2Y Audited Profit</option>
+                        <option value="bank_credits_low_doc">6M Low-Doc Credits</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">SE CTO Margin %</label>
+                      <input type="number" value={seCtoCreditPct} onChange={(e) => setSeCtoCreditPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">12M Turnover AED</label>
+                      <input type="number" value={seTurnover12m} onChange={(e) => setSeTurnover12m(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">6M Low-Doc Credit %</label>
+                      <input type="number" value={seLowDocCreditPct} onChange={(e) => setSeLowDocCreditPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Net Profit Y1 / Y2</label>
+                      <div className="flex gap-1">
+                        <input type="number" value={seNetProfitY1} onChange={(e) => setSeNetProfitY1(e.target.value)} className="w-1/2 h-8 px-1.5 rounded-lg font-mono border bg-white" />
+                        <input type="number" value={seNetProfitY2} onChange={(e) => setSeNetProfitY2(e.target.value)} className="w-1/2 h-8 px-1.5 rounded-lg font-mono border bg-white" />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Shareholding %</label>
+                      <input type="number" value={seSharePct} onChange={(e) => setSeSharePct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </SectionCard>
       )}
 
-      {tab === 'eligibility' && summary && (
+      {/* DESK 1 — FULL ELIGIBILITY ENGINE */}
+      {tab === 'eligibility' && (
         <div data-testid="eligibility-results" className="space-y-4">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatTile
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <MetricTile
               label="Recommended Max Loan"
-              value={fmtMoney(summary.recommendedLoanAed)}
-              hint={`${summary.eligibleCount} eligible lenders`}
+              value={<AnimatedNumber value={activeSummary.recommendedLoanAed} prefix="AED " />}
+              hint={`${activeSummary.eligibleCount} core full-LTV lenders`}
               tone="emerald"
-              icon={<Landmark className="w-4 h-4" />}
             />
-            <StatTile
+            <MetricTile
               label="CBUAE Max LTV"
-              value={fmtPct(summary.ltvCapPct, 0)}
-              hint={`Cap: ${fmtMoney(summary.maxLoanByLtvAed)}`}
+              value={fmtPct(activeSummary.ltvCapPct, 0)}
+              hint={`Cap: ${fmtMoney(activeSummary.maxLoanByLtvAed)}`}
               tone="gold"
             />
-            <StatTile
+            <MetricTile
               label="Existing DBR"
-              value={fmtPct(summary.existingDbrPct)}
-              hint={`Max Debt Room: ${fmtMoney(summary.emiRoomAed)}/mo`}
-              tone={summary.overallStatus === 'Eligible' ? 'emerald' : 'amber'}
+              value={fmtPct(activeSummary.existingDbrPct)}
+              hint={`Debt Room: ${fmtMoney(activeSummary.emiRoomAed)}/mo (Cap ${activeSummary.appliedRules.dbrCapPct}%)`}
+              tone={activeSummary.overallStatus === 'Eligible' ? 'emerald' : 'red'}
             />
-            <StatTile
-              label="Recommended Monthly EMI"
-              value={fmtMoney(summary.recommendedEmiAed)}
-              hint={`Cash needed: ${fmtMoney(summary.benchmarkBank?.totalHandoverCashAed ?? summary.handover?.downPaymentAed ?? 0)}`}
+            <MetricTile
+              label="Est. Monthly EMI"
+              value={<AnimatedNumber value={activeSummary.recommendedEmiAed} prefix="AED " />}
+              hint={`Handover Cash: ${fmtMoney(activeSummary.handover.totalCashAtHandoverAed)}`}
               tone="navy"
             />
           </div>
 
+          <SpotlightSurface className="rounded-2xl border border-[#0E6954]/25 bg-[#EDF7F4] dark:bg-[#08392d]/50 p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <strong className="text-[#0A4A3E] dark:text-[#8ADBC4] uppercase tracking-wider text-[10.5px]">
+                Underwriting Verdict & Advisor Guidance
+              </strong>
+              <StatusPill
+                label={activeSummary.overallStatus}
+                tone={activeSummary.overallStatus === 'Eligible' ? 'emerald' : activeSummary.overallStatus === 'Limited by DBR' ? 'gold' : 'red'}
+              />
+            </div>
+            <p className="font-medium text-[var(--bwos-ink,#070E1A)]">{activeSummary.advisorRemark}</p>
+          </SpotlightSurface>
+
           <SectionCard
-            title={`UAE Lender Underwriting Matrix (${eligBanks.length} Banks Evaluated)`}
-            actions={<StatusBadge status={summary.overallStatus === 'Eligible' ? 'APPROVED' : 'PENDING'} label={summary.overallStatus} />}
+            title={`24-Bank UAE Qualification Grid (${all24EligRows.length} Banks Evaluated)`}
+            subtitle={blindMode ? 'Blind-Bank mode active — lender names masked' : 'Live CBUAE LTV, DBR & +Stress sizing across all UAE partner lenders'}
           >
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-muted,#516075)]">
-                    <th className="py-2 px-3">Bank</th>
-                    <th className="py-2 px-3">Verdict</th>
-                    <th className="py-2 px-3">Rate %</th>
-                    <th className="py-2 px-3">Max Loan</th>
-                    <th className="py-2 px-3">Monthly EMI</th>
-                    <th className="py-2 px-3">Stressed DBR</th>
+                    <th className="py-2 px-2.5">UAE Bank</th>
+                    <th className="py-2 px-2.5">Type</th>
+                    <th className="py-2 px-2.5">Verdict</th>
+                    <th className="py-2 px-2.5">Rate %</th>
+                    <th className="py-2 px-2.5">Max Loan</th>
+                    <th className="py-2 px-2.5">Monthly EMI</th>
+                    <th className="py-2 px-2.5">Stressed DBR</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
-                  {eligBanks.map((row) => (
-                    <tr key={row.bank.code}>
-                      <td className="py-2.5 px-3 font-bold">{row.bank.name}</td>
-                      <td className="py-2.5 px-3">
-                        <StatusBadge status={row.verdict === 'Eligible' ? 'APPROVED' : row.verdict === 'Limited by DBR' ? 'PENDING' : 'REJECTED'} label={row.verdict} />
+                  {all24EligRows.map((row, idx) => (
+                    <tr key={`${row.code}-${idx}`} className="hover:bg-black/[0.02]">
+                      <td className="py-2.5 px-2.5 font-bold">
+                        {blindMode ? `UAE Bank Option ${idx + 1}` : row.name}
                       </td>
-                      <td className="py-2.5 px-3 font-mono">{row.ratePct !== null ? fmtPct(row.ratePct) : 'Manual'}</td>
-                      <td className="py-2.5 px-3 font-mono font-semibold text-[#0E6954]">{fmtMoney(row.maxLoanAed)}</td>
-                      <td className="py-2.5 px-3 font-mono">{fmtMoney(row.emiAed)}</td>
-                      <td className="py-2.5 px-3 font-mono">{fmtPct(row.stressedDbrPct)}</td>
+                      <td className="py-2.5 px-2.5">
+                        <StatusPill label={row.islamic ? 'Islamic' : 'Conv.'} tone={row.islamic ? 'emerald' : 'slate'} />
+                      </td>
+                      <td className="py-2.5 px-2.5">
+                        <StatusBadge
+                          status={row.verdict === 'Eligible' ? 'APPROVED' : row.verdict === 'Limited by DBR' ? 'PENDING' : 'REJECTED'}
+                          label={row.verdict}
+                        />
+                      </td>
+                      <td className="py-2.5 px-2.5 font-mono">{row.ratePct !== null ? fmtPct(row.ratePct) : 'Manual'}</td>
+                      <td className="py-2.5 px-2.5 font-mono font-semibold text-[#0E6954]">{fmtMoney(row.maxLoanAed)}</td>
+                      <td className="py-2.5 px-2.5 font-mono">{fmtMoney(row.emiAed)}</td>
+                      <td className="py-2.5 px-2.5 font-mono">{fmtPct(row.stressedDbrPct)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -776,229 +1315,487 @@ export function MortgageDeskPage() {
         </div>
       )}
 
-      {tab === 'proposal' && proposalRes && (
-        <div data-testid="proposal-results" className="space-y-4">
+      {/* DESK 2 — FULL 3-BANK PROPOSAL STUDIO */}
+      {tab === 'proposal' && (
+        <div className="space-y-4">
+          {/* Bank Slot Pickers & Per-Bank Overrides */}
           <SectionCard
-            title={`Official 3-Bank Proposal ${proposalRes.proposalNo || ''}`}
-            subtitle={blindMode ? 'Blind Client Mode active (bank names masked as Option A / B / C)' : 'Ranked UAE Lender Comparison'}
-            actions={<StatusBadge status="APPROVED" label={preference.toUpperCase()} />}
+            title="3-Bank Configuration & Per-Bank Editable Overrides"
+            subtitle="Select from all 24 UAE banks or Custom Bank slot; click Customize Terms on any card to override rates, margins, insurance, cashback or blind alias."
+            actions={
+              <select
+                value={txType}
+                onChange={(e) => setTxType(e.target.value as typeof txType)}
+                className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-[var(--bwos-surface-2,#F6F4EF)] border"
+              >
+                <option value="Resale">Resale Purchase</option>
+                <option value="Handover">Handover</option>
+                <option value="Buyout">Buyout / Refinance</option>
+                <option value="Equity Release">Equity Release</option>
+                <option value="Buyout + Equity">Buyout + Equity</option>
+              </select>
+            }
           >
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {propOutcomes.map((out, idx) => {
-                if (!out.ok || !('result' in out)) {
-                  return (
-                    <div
-                      key={`err-${idx}`}
-                      className="p-4 rounded-2xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))] space-y-2 text-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-sm">{out.bankCode || `Option ${idx + 1}`}</span>
-                        <StatusBadge status="PENDING" label="N/A" />
-                      </div>
-                      <div className="text-[11px] text-amber-700">{(out.errors || []).join(' • ') || 'Profile not offered by this bank'}</div>
-                    </div>
-                  );
-                }
-                const r = out.result;
-                const label = blindMode ? `Bank Option ${String.fromCharCode(65 + idx)}` : r.bank.name;
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
+              {slots.map((slot, idx) => {
+                const openEdit = expandedSlotIdx === idx;
                 return (
                   <div
-                    key={r.bank.code}
-                    className="p-4 rounded-2xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))] space-y-2 text-xs"
+                    key={idx}
+                    className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.12))] bg-[var(--bwos-surface-2,#F6F4EF)] p-3.5 space-y-2.5"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-sm">{label}</span>
-                      <StatusBadge
-                        status="ACTIVE"
-                        label={r.input.fixedRatePct != null ? fmtPct(r.input.fixedRatePct) : 'Variable'}
-                      />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#0E6954] uppercase tracking-wider text-[10.5px]">
+                        Option {String.fromCharCode(65 + idx)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedSlotIdx(openEdit ? null : idx)}
+                        className="text-[11px] font-semibold text-[#070E1A] underline cursor-pointer"
+                      >
+                        {openEdit ? 'Hide Overrides' : 'Customize Terms'}
+                      </button>
                     </div>
-                    <div className="text-lg font-bold font-mono text-[#0E6954] dark:text-[#D7B158]" data-testid="proposal-emi">
-                      {fmtMoney(r.first.emi)} / mo
-                    </div>
-                    <div className="text-[11px] opacity-80">
-                      With Insurance: {fmtMoney(r.first.total)} / mo
-                      {r.afterFixed ? ` • Follow-On: ${fmtMoney(r.afterFixed.emi)} / mo` : ''}
-                    </div>
-                    <div className="text-[11px] opacity-80">
-                      Loan: {fmtMoney(r.loanAmountAed)} • Cash Needed: {fmtMoney(r.customerPaysAed)}
-                    </div>
-                    <div className="pt-2 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] space-y-1">
-                      {(r.costLines || []).slice(0, 6).map((cl) => (
-                        <div key={cl.key} className="flex justify-between text-[11px]">
-                          <span className="truncate pr-2">{cl.label}</span>
-                          <span className="font-mono font-semibold">{fmtMoney(cl.amountAed)}</span>
-                        </div>
+                    <select
+                      value={slot.bankCode}
+                      onChange={(e) => handleSelectBankForSlot(idx, e.target.value)}
+                      className="w-full h-9 px-2.5 rounded-xl bg-[var(--bwos-surface,#FFFFFF)] border font-semibold"
+                    >
+                      {ALL_24_BANK_CHOICES.map((b) => (
+                        <option key={b.code} value={b.code}>
+                          {b.label}
+                        </option>
                       ))}
+                    </select>
+                    {isCustomBankCode(slot.bankCode) && (
+                      <input
+                        value={slot.customBankName}
+                        onChange={(e) => updateSlot(idx, { customBankName: e.target.value })}
+                        placeholder="Type Custom Bank Name"
+                        className="w-full h-8 px-2.5 rounded-lg bg-[var(--bwos-surface,#FFFFFF)] border"
+                      />
+                    )}
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <div>
+                        <label className="block text-[10px] opacity-75">Fixed %</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={slot.fixedRatePct}
+                          onChange={(e) => updateSlot(idx, { fixedRatePct: e.target.value })}
+                          className="w-full h-8 px-2 rounded-lg font-mono bg-[var(--bwos-surface,#FFFFFF)] border"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] opacity-75">Fixed Yrs</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={25}
+                          value={slot.fixedYears}
+                          onChange={(e) => updateSlot(idx, { fixedYears: e.target.value })}
+                          className="w-full h-8 px-2 rounded-lg font-mono bg-[var(--bwos-surface,#FFFFFF)] border"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] opacity-75">Margin %</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={slot.revertMarginPct}
+                          onChange={(e) => updateSlot(idx, { revertMarginPct: e.target.value })}
+                          className="w-full h-8 px-2 rounded-lg font-mono bg-[var(--bwos-surface,#FFFFFF)] border"
+                        />
+                      </div>
                     </div>
+
+                    {openEdit && (
+                      <div className="pt-2 border-t border-black/10 grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[10px] opacity-75">EIBOR Tenor</label>
+                          <select
+                            value={slot.eiborTenorMonths}
+                            onChange={(e) => updateSlot(idx, { eiborTenorMonths: e.target.value as '1' | '3' | '6' })}
+                            className="w-full h-8 px-2 rounded-lg bg-white border"
+                          >
+                            <option value="1">1M EIBOR</option>
+                            <option value="3">3M EIBOR</option>
+                            <option value="6">6M EIBOR</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] opacity-75">Arrangement Fee %</label>
+                          <input
+                            type="number"
+                            step="0.05"
+                            value={slot.arrangementFeePct}
+                            onChange={(e) => updateSlot(idx, { arrangementFeePct: e.target.value })}
+                            className="w-full h-8 px-2 rounded-lg font-mono bg-white border"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] opacity-75">Valuation Fee AED</label>
+                          <input
+                            type="number"
+                            value={slot.valuationFeeAed}
+                            onChange={(e) => updateSlot(idx, { valuationFeeAed: e.target.value })}
+                            className="w-full h-8 px-2 rounded-lg font-mono bg-white border"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] opacity-75">Early Settlement %</label>
+                          <input
+                            type="number"
+                            step="0.1"
+                            value={slot.earlySettlementPct}
+                            onChange={(e) => updateSlot(idx, { earlySettlementPct: e.target.value })}
+                            className="w-full h-8 px-2 rounded-lg font-mono bg-white border"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] opacity-75">Life Ins. % / mo</label>
+                          <input
+                            type="number"
+                            step="0.001"
+                            value={slot.lifeInsMonthlyPct}
+                            onChange={(e) => updateSlot(idx, { lifeInsMonthlyPct: e.target.value })}
+                            className="w-full h-8 px-2 rounded-lg font-mono bg-white border"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] opacity-75">Prop. Ins. % / yr</label>
+                          <input
+                            type="number"
+                            step="0.005"
+                            value={slot.propInsAnnualPct}
+                            onChange={(e) => updateSlot(idx, { propInsAnnualPct: e.target.value })}
+                            className="w-full h-8 px-2 rounded-lg font-mono bg-white border"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] opacity-75">Cashback AED</label>
+                          <input
+                            type="number"
+                            value={slot.cashbackAed}
+                            onChange={(e) => updateSlot(idx, { cashbackAed: e.target.value })}
+                            className="w-full h-8 px-2 rounded-lg font-mono bg-white border"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] opacity-75">Blind-Bank Alias</label>
+                          <input
+                            value={slot.blindAlias}
+                            onChange={(e) => updateSlot(idx, { blindAlias: e.target.value })}
+                            className="w-full h-8 px-2 rounded-lg bg-white border"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
+
+            {/* Editable Base DLD & Closing Fees */}
+            <div className="mt-4 pt-3 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] space-y-3 text-xs">
+              <div className="font-bold">Editable Base DLD, Trustee & Closing Fees</div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                <div>
+                  <label className="block text-[10.5px] opacity-75">DLD Transfer %</label>
+                  <input type="number" step="0.1" value={dldPct} onChange={(e) => setDldPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]" />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] opacity-75">DLD Admin AED</label>
+                  <input type="number" value={dldAdminAed} onChange={(e) => setDldAdminAed(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]" />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] opacity-75">Trustee Fee AED</label>
+                  <input
+                    type="number"
+                    placeholder={String(trusteeFeeForValue(Number(propertyValue) || 0))}
+                    value={trusteeFeeOverride}
+                    onChange={(e) => setTrusteeFeeOverride(e.target.value)}
+                    className="w-full h-8 px-2 rounded-lg font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] opacity-75">Mortgage Reg %</label>
+                  <input type="number" step="0.01" value={mortgageRegPct} onChange={(e) => setMortgageRegPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]" />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] opacity-75">Mort. Admin AED</label>
+                  <input type="number" value={mortgageRegAdminAed} onChange={(e) => setMortgageRegAdminAed(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]" />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] opacity-75">Agency Fee %</label>
+                  <input type="number" step="0.1" value={agencyPct} onChange={(e) => setAgencyPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]" />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] opacity-75">Mandate Fee AED</label>
+                  <input type="number" value={mandateFeeAed} onChange={(e) => setMandateFeeAed(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]" />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">Custom Extra Closing Lines ({customFees.length})</span>
+                <CorporateActionButton
+                  variant="secondary"
+                  size="sm"
+                  icon={<Plus className="w-3.5 h-3.5" />}
+                  onClick={() =>
+                    setCustomFees((prev) => [
+                      ...prev,
+                      { id: `${Date.now()}`, label: 'Developer NOC Fee', mode: 'fixed', value: 1500, addVat: true },
+                    ])
+                  }
+                >
+                  Add Custom Fee
+                </CorporateActionButton>
+              </div>
+              {customFees.map((cf) => (
+                <div key={cf.id} className="grid grid-cols-12 gap-2 items-center">
+                  <input
+                    value={cf.label}
+                    onChange={(e) => setCustomFees((prev) => prev.map((x) => (x.id === cf.id ? { ...x, label: e.target.value } : x)))}
+                    className="col-span-5 h-8 px-2.5 rounded-lg border bg-[var(--bwos-surface-2,#F6F4EF)]"
+                  />
+                  <select
+                    value={cf.mode}
+                    onChange={(e) => setCustomFees((prev) => prev.map((x) => (x.id === cf.id ? { ...x, mode: e.target.value as CustomProposalFeeLine['mode'] } : x)))}
+                    className="col-span-3 h-8 px-2 rounded-lg border bg-[var(--bwos-surface-2,#F6F4EF)]"
+                  >
+                    <option value="fixed">Fixed AED</option>
+                    <option value="pct_property">% Property</option>
+                    <option value="pct_loan">% Loan</option>
+                  </select>
+                  <input
+                    type="number"
+                    value={cf.value}
+                    onChange={(e) => setCustomFees((prev) => prev.map((x) => (x.id === cf.id ? { ...x, value: Number(e.target.value) || 0 } : x)))}
+                    className="col-span-2 h-8 px-2 rounded-lg font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]"
+                  />
+                  <label className="col-span-1 flex items-center gap-1">
+                    <input type="checkbox" checked={cf.addVat} onChange={(e) => setCustomFees((prev) => prev.map((x) => (x.id === cf.id ? { ...x, addVat: e.target.checked } : x)))} />
+                    <span>VAT</span>
+                  </label>
+                  <button type="button" onClick={() => setCustomFees((prev) => prev.filter((x) => x.id !== cf.id))} className="col-span-1 text-rose-600 cursor-pointer">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </SectionCard>
+
+          {/* Executive Side-by-Side Comparison Matrix */}
+          <div data-testid="proposal-results" className="space-y-4">
+            <SectionCard
+              title={`Executive 3-Bank Comparison Matrix ${proposalRes?.proposalNo ? `(${proposalRes.proposalNo})` : '(Live Preview)'}`}
+              subtitle={blindMode ? 'Blind-Bank presentation active — using Option Aliases' : 'Side-by-side EMI, Reversion, Upfront Cash, Cashback & 5-Year TCO'}
+              actions={<StatusPill label={permanentRef || proposalRes?.leadRef || 'UNLINKED REF'} tone="navy" />}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+                {propOutcomes.map((out, idx) => {
+                  const slot = slots[idx]!;
+                  if (!out || !out.ok || !('result' in out)) {
+                    return (
+                      <div key={idx} className="p-4 rounded-2xl bg-[var(--bwos-surface-2,#F6F4EF)] border text-xs space-y-1.5">
+                        <div className="font-bold">{slot.customBankName || slot.bankCode}</div>
+                        <div className="text-amber-700">{(out && 'errors' in out ? out.errors : ['Profile unavailable']).join(' • ')}</div>
+                      </div>
+                    );
+                  }
+                  const r = out.result;
+                  const cashback = Number(slot.cashbackAed) || 0;
+                  const tco5y = computeFiveYearTco(r, cashback);
+                  const isBest = idx === bestProposalIdx;
+                  const displayName = blindMode ? slot.blindAlias || `Bank ${String.fromCharCode(65 + idx)}` : r.bank.name;
+                  return (
+                    <SpotlightSurface
+                      key={idx}
+                      className={`p-4 rounded-2xl border text-xs space-y-2.5 ${
+                        isBest
+                          ? 'bg-[#EDF7F4] dark:bg-[#08392d]/55 border-[#0E6954]'
+                          : 'bg-[var(--bwos-surface-2,#F6F4EF)] border-[var(--bwos-border,rgba(7,14,26,0.1))]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold text-sm">{displayName}</span>
+                        {isBest ? (
+                          <StatusPill label="Recommended Pick" tone="emerald" />
+                        ) : (
+                          <StatusPill label={r.bank.islamic ? 'Islamic' : 'Conventional'} tone="slate" />
+                        )}
+                      </div>
+                      <div className="flex items-baseline justify-between pt-1 border-t border-black/10">
+                        <span className="opacity-75">Fixed Monthly EMI</span>
+                        <span data-testid="proposal-emi" className="text-lg font-extrabold font-mono text-[#0E6954]">
+                          {fmtMoney(r.first.emi)}
+                        </span>
+                      </div>
+                      <div className="space-y-1 text-[11px]">
+                        <div className="flex justify-between">
+                          <span className="opacity-75">Fixed Rate / Period</span>
+                          <strong className="font-mono">{r.input.fixedRatePct}% ({Math.round(r.input.fixedMonths / 12)}Y)</strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="opacity-75">Revert EMI ({r.input.followOnRatePct}%)</span>
+                          <strong className="font-mono">{r.afterFixed ? fmtMoney(r.afterFixed.emi) : 'N/A'}</strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="opacity-75">Upfront Cash Required</span>
+                          <strong className="font-mono">{fmtMoney(r.customerPaysAed)}</strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="opacity-75">Net Cashback</span>
+                          <strong className="font-mono text-[#0E6954]">{fmtMoney(cashback)}</strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="opacity-75">5-Year Total Cost (TCO)</span>
+                          <strong className="font-mono text-[#070E1A]">{fmtMoney(tco5y)}</strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="opacity-75">Total Lifetime Interest</span>
+                          <strong className="font-mono">{fmtMoney(r.totals.interest)}</strong>
+                        </div>
+                      </div>
+                    </SpotlightSurface>
+                  );
+                })}
+              </div>
+
+              {validPropOutcomes.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-[#070E1A] text-white">
+                        <th className="py-2 px-3">Comparison Parameter</th>
+                        {validPropOutcomes.map(({ out, idx, slot }) => (
+                          <th key={idx} className="py-2 px-3">
+                            <span className="inline-flex items-center gap-1.5">
+                              {blindMode ? slot.blindAlias : out.result.bank.name}
+                              {idx === bestProposalIdx && <Award className="w-3.5 h-3.5 text-[#D7B158]" />}
+                            </span>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]">
+                      <tr>
+                        <td className="py-2 px-3 font-semibold">Loan Amount ({activeSummary.ltvCapPct}% LTV)</td>
+                        {validPropOutcomes.map(({ out, idx }) => (
+                          <td key={idx} className="py-2 px-3 font-mono">{fmtMoney(out.result.loanAmountAed)}</td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td className="py-2 px-3 font-semibold">Monthly EMI (Fixed) / Total w/ Ins.</td>
+                        {validPropOutcomes.map(({ out, idx }) => (
+                          <td key={idx} className="py-2 px-3 font-mono font-bold text-[#0E6954]">
+                            {fmtMoney(out.result.first.emi)} / {fmtMoney(out.result.first.total)}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td className="py-2 px-3 font-semibold">Revert EMI (Post-Fixed)</td>
+                        {validPropOutcomes.map(({ out, idx }) => (
+                          <td key={idx} className="py-2 px-3 font-mono">
+                            {out.result.afterFixed ? `${fmtMoney(out.result.afterFixed.emi)} @ ${out.result.input.followOnRatePct}%` : '—'}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td className="py-2 px-3 font-semibold">Bank Processing + Valuation Fee</td>
+                        {validPropOutcomes.map(({ out, idx }) => (
+                          <td key={idx} className="py-2 px-3 font-mono">
+                            {fmtMoney(out.result.processingFeeAed + out.result.input.valuationFeeAed)}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td className="py-2 px-3 font-semibold">Upfront Cash Required (DP + DLD + Fees)</td>
+                        {validPropOutcomes.map(({ out, idx }) => (
+                          <td key={idx} className="py-2 px-3 font-mono font-semibold">{fmtMoney(out.result.customerPaysAed)}</td>
+                        ))}
+                      </tr>
+                      <tr className="bg-[#FAF5E8]/60">
+                        <td className="py-2 px-3 font-bold">5-Year Total Cost of Ownership (Net Cashback)</td>
+                        {validPropOutcomes.map(({ out, idx, slot }) => (
+                          <td key={idx} className="py-2 px-3 font-mono font-extrabold text-[#070E1A]">
+                            {fmtMoney(computeFiveYearTco(out.result, Number(slot.cashbackAed) || 0))}
+                          </td>
+                        ))}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </SectionCard>
+          </div>
         </div>
       )}
 
+      {/* DESK 3 — CREDIT & STATEMENT ANALYSIS DESK */}
       {tab === 'dbr' && (
-        <SectionCard title="Credit Card Limit Reduction Simulator" subtitle="Every AED 100,000 card limit consumes AED 5,000/month under CBUAE 5% rule">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs mb-4">
-            <div>
-              <label className="block font-semibold mb-1">Target Reduced Card Limits (AED)</label>
-              <input
-                type="number"
-                value={newCardLimits}
-                onChange={(e) => setNewCardLimits(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              />
-            </div>
-            <div className="p-3 rounded-xl bg-[#0E6954]/8 border border-[#0E6954]/25 flex items-center justify-between">
-              <span>Live CBUAE 5% Monthly DBR Relief:</span>
-              <strong className="font-mono text-sm text-[#0E6954]">
-                {fmtMoney(Math.max(0, ((Number(creditCardLimits) || 0) - (Number(newCardLimits) || 0)) * 0.05))} / mo
-              </strong>
-            </div>
-          </div>
-
-          {dbrRes?.impact && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <StatTile label="Limit Cancelled" value={fmtMoney(dbrRes.impact.limitReduced)} tone="navy" />
-                <StatTile label="Monthly DBR Freed" value={`${fmtMoney(dbrRes.impact.monthlyDbrFreedAed)}/mo`} tone="emerald" />
-                <StatTile label="Extra Mortgage Power" value={fmtMoney(dbrRes.impact.extraMortgageCapacityAed)} tone="gold" />
-                <StatTile label="New Total Card Limits" value={fmtMoney(dbrRes.impact.newTotal)} tone="navy" />
-              </div>
-
-              {Array.isArray(dbrRes.checklist) && (
-                <div className="p-4 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1.5 text-xs">
-                  <div className="font-bold text-xs mb-2">Credit Analyst Bank Statement Verification Checklist</div>
-                  {dbrRes.checklist.map((item) => (
-                    <div key={item} className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#0E6954] shrink-0" />
-                      <span>{item}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </SectionCard>
+        <CreditStatementDesk
+          clientName={clientName}
+          permanentRef={permanentRef}
+          monthlyIncomeAed={Number(monthlyIncome) || 40000}
+          tenureYears={Number(tenureYears) || 25}
+          estimatedEmiAed={activeSummary.recommendedEmiAed}
+          advisorName={advisorName}
+          onOpenStudio={setStudioDoc}
+        />
       )}
 
+      {/* DESK 4 — 4-TAB LIVE RATES ADMIN */}
       {tab === 'rates' && (
-        <SectionCard
-          title="24-Bank UAE Mortgage Rate Matrix & EIBOR"
-          subtitle={`3M EIBOR ${liveRates?.eibor?.threeMonth ?? 4.24}% • Showing profile: ${loanProfile}`}
-          actions={
-            <ActionButton variant="secondary" size="sm" loading={busy} icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={syncLiveRates}>
-              Refresh Live EIBOR
-            </ActionButton>
-          }
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-muted,#516075)]">
-                  <th className="py-2.5 px-3">Lender</th>
-                  <th className="py-2.5 px-3">Type</th>
-                  <th className="py-2.5 px-3">Fixed Rate ({loanProfile})</th>
-                  <th className="py-2.5 px-3">Margin + EIBOR</th>
-                  <th className="py-2.5 px-3">Follow-On Rate</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
-                {rateRows.slice(0, 24).map((b) => {
-                  const prof = b.profiles?.[loanProfile] || b.profiles?.STL;
-                  return (
-                    <tr key={b.code}>
-                      <td className="py-2.5 px-3 font-bold flex items-center gap-2">
-                        <Building2 className="w-3.5 h-3.5 text-[#0E6954]" />
-                        {b.name}
-                      </td>
-                      <td className="py-2.5 px-3">{b.islamic ? 'Islamic' : 'Conventional'}</td>
-                      <td className="py-2.5 px-3 font-mono font-semibold text-[#0E6954]">
-                        {prof?.fixedRatePct != null ? fmtPct(prof.fixedRatePct) : 'Case by Case'}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono">
-                        {prof?.followOnMarginPct != null ? `+${fmtPct(prof.followOnMarginPct)}` : '—'}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono">
-                        {prof?.liveFollowOnRatePct != null ? fmtPct(prof.liveFollowOnRatePct) : '—'}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </SectionCard>
+        <LiveRatesAdminDesk liveRates={liveRates} onReloadRates={reloadLiveRates} />
       )}
 
+      {/* TAB 5 — BANK VALUATIONS */}
       {tab === 'valuations' && (
         <div className="space-y-4">
-          <SectionCard title="Order Bank Property Valuation">
-            <form onSubmit={createValuation} className="grid grid-cols-1 sm:grid-cols-6 gap-3 text-xs">
-              <select
-                value={valCaseId}
-                onChange={(e) => setValCaseId(e.target.value)}
-                className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              >
-                <option value="">Select Mortgage Case…</option>
+          <SectionCard title="Log Bank Property Valuation Order">
+            <form onSubmit={createValuation} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
+              <select value={valCaseId} onChange={(e) => setValCaseId(e.target.value)} className="h-9 px-3 rounded-xl border bg-[var(--bwos-surface-2,#F6F4EF)]">
+                <option value="">Select Case…</option>
                 {casesList.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    {c.case_number || `#${c.id}`} — {c.client_name || 'Case'}
+                  <option key={c.id} value={c.id}>
+                    {c.case_number || `Case #${c.id}`} — {c.client_name || 'Borrower'}
                   </option>
                 ))}
               </select>
-              <select
-                value={valBankId}
-                onChange={(e) => setValBankId(e.target.value)}
-                className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              >
+              <select value={valBankId} onChange={(e) => setValBankId(e.target.value)} className="h-9 px-3 rounded-xl border bg-[var(--bwos-surface-2,#F6F4EF)]">
                 <option value="">Select Bank…</option>
                 {banksList.map((b) => (
-                  <option key={b.id} value={String(b.id)}>
+                  <option key={b.id} value={b.id}>
                     {b.name}
                   </option>
                 ))}
               </select>
-              <input
-                value={valCompany}
-                onChange={(e) => setValCompany(e.target.value)}
-                placeholder="RERA Panel Valuer"
-                className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              />
-              <input
-                type="number"
-                value={valFeeAed}
-                onChange={(e) => setValFeeAed(e.target.value)}
-                placeholder="Fee AED"
-                className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              />
-              <input
-                type="number"
-                value={valAppraisedAed}
-                onChange={(e) => setValAppraisedAed(e.target.value)}
-                placeholder="Appraised AED"
-                className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              />
-              <ActionButton type="submit" variant="primary" icon={<Plus className="w-3.5 h-3.5" />}>
-                Book Valuation
-              </ActionButton>
+              <input value={valCompany} onChange={(e) => setValCompany(e.target.value)} placeholder="Valuer Company" className="h-9 px-3 rounded-xl border bg-[var(--bwos-surface-2,#F6F4EF)]" />
+              <input type="number" value={valFeeAed} onChange={(e) => setValFeeAed(e.target.value)} placeholder="Fee AED" className="h-9 px-3 rounded-xl font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]" />
+              <input type="number" value={valAppraisedAed} onChange={(e) => setValAppraisedAed(e.target.value)} placeholder="Appraised AED" className="h-9 px-3 rounded-xl font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]" />
+              <CorporateActionButton type="submit" variant="primary" size="md" icon={<Building2 className="w-3.5 h-3.5" />}>
+                Log Valuation
+              </CorporateActionButton>
             </form>
           </SectionCard>
 
-          <SectionCard title="Bank Property Valuations" actions={<ShieldCheck className="w-4 h-4 text-[#0E6954]" />}>
+          <SectionCard title={`Valuation Tracker (${valuations.length})`}>
             <div className="space-y-2 text-xs">
               {valuations.length === 0 ? (
-                <div className="py-6 text-center text-[var(--bwos-muted,#516075)]">No valuation orders recorded yet.</div>
+                <div className="p-6 text-center opacity-70">No bank valuations logged yet.</div>
               ) : (
                 valuations.map((v, i) => (
-                  <div key={String(v.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between">
+                  <div key={i} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div className="font-bold">{String(v.valuation_no || `VAL-${v.id}`)} • {String(v.valuation_company || 'Panel Valuer')}</div>
-                      <div className="text-[11px] opacity-75">Status: {String(v.status || 'Requested')}</div>
+                      <strong>{String(v.valuation_company || 'Panel Valuer')}</strong> · Case #{String(v.mortgage_case_id || '—')}
                     </div>
-                    <div className="font-mono font-bold text-[#0E6954]">{fmtMoney(Number(v.valued_amount_aed || 0))}</div>
+                    <div className="flex items-center gap-3 font-mono">
+                      <span>Appraised: {fmtMoney(Number(v.valued_amount_aed) || 0)}</span>
+                      <span>Fee: {fmtMoney(Number(v.fee_aed) || 0)}</span>
+                      <StatusBadge status={String(v.status || 'Requested')} />
+                    </div>
                   </div>
                 ))
               )}
@@ -1006,6 +1803,14 @@ export function MortgageDeskPage() {
           </SectionCard>
         </div>
       )}
-    </div>
+
+      {/* Interactive Document Preview Studio Modal */}
+      <DocumentPreviewStudio
+        open={Boolean(studioDoc)}
+        onClose={() => setStudioDoc(null)}
+        document={studioDoc}
+        onToast={(msg) => toast.success(msg)}
+      />
+    </CorporatePageTransition>
   );
 }

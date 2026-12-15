@@ -44,21 +44,29 @@ const eligibilitySchema = z
   })
   .passthrough()
 
-const proposalOptionSchema = z.object({
-  bankCode: z.string().trim().min(1).max(40),
-  customBankName: z.string().trim().max(100).optional(),
-  loanProfile: z.enum(['STL', 'NSTL', 'SE_FULL', 'SE_LOW', 'NR']).default('STL'),
-  financePct: z.coerce.number().min(1).max(90).default(80),
-  tenureMonths: z.coerce.number().int().min(12).max(300).default(300),
-  fixedRatePct: z.coerce.number().positive().max(20).nullish(),
-  fixedMonths: z.coerce.number().int().min(0).max(300).optional(),
-  followOnRatePct: z.coerce.number().positive().max(20).nullish(),
-  lifeInsurancePaPct: z.coerce.number().min(0).max(5).optional(),
-  propertyInsurancePaPct: z.coerce.number().min(0).max(5).optional(),
-  processingFeePct: z.coerce.number().min(0).max(5).optional(),
-  processingFeeMinAed: z.coerce.number().min(0).max(500_000).optional(),
-  valuationFeeAed: z.coerce.number().min(0).max(100_000).optional(),
-})
+const proposalOptionSchema = z
+  .object({
+    bankCode: z.string().trim().min(1).max(40),
+    customBankName: z.string().trim().max(100).optional(),
+    loanProfile: z.enum(['STL', 'NSTL', 'SE_FULL', 'SE_LOW', 'NR']).default('STL'),
+    financePct: z.coerce.number().min(1).max(90).default(80),
+    tenureMonths: z.coerce.number().int().min(12).max(300).default(300),
+    fixedRatePct: z.coerce.number().positive().max(20).nullish(),
+    fixedMonths: z.coerce.number().int().min(0).max(300).optional(),
+    followOnRatePct: z.coerce.number().positive().max(20).nullish(),
+    lifeInsurancePaPct: z.coerce.number().min(0).max(5).optional(),
+    propertyInsurancePaPct: z.coerce.number().min(0).max(5).optional(),
+    processingFeePct: z.coerce.number().min(0).max(5).optional(),
+    processingFeeMinAed: z.coerce.number().min(0).max(500_000).optional(),
+    processingFeeMode: z.enum(['percent', 'custom_flat', 'waived']).optional(),
+    processingFeeCustomAed: z.coerce.number().min(0).max(500_000).optional(),
+    processingFeeVatMode: z.enum(['add_vat', 'vat_inclusive', 'no_vat']).optional(),
+    valuationFeeAed: z.coerce.number().min(0).max(100_000).optional(),
+    cashbackAed: z.coerce.number().min(0).max(1_000_000).optional(),
+    earlySettlementPct: z.coerce.number().min(0).max(10).optional(),
+    blindAlias: z.string().trim().max(60).optional(),
+  })
+  .passthrough()
 
 const proposalRequestSchema = z.object({
   clientName: z.string().trim().min(2).max(120).optional(),
@@ -172,7 +180,7 @@ export const mortgageDeskRoutes: FastifyPluginAsync = async app => {
     return handleEligibility(normalized)
   })
 
-  app.post('/api/mortgage-desk/proposal', async req => {
+  const handleProposalPost = async (req: any) => {
     need(req, 'cases', 'view')
     const parsed = proposalRequestSchema.parse(req.body ?? {})
     if (parsed.save !== false) {
@@ -194,6 +202,9 @@ export const mortgageDeskRoutes: FastifyPluginAsync = async app => {
         propertyInsurancePaPct: opt.propertyInsurancePaPct ?? def.propertyInsurancePaPct,
         processingFeePct: opt.processingFeePct ?? def.processingFeePct,
         processingFeeMinAed: opt.processingFeeMinAed ?? def.processingFeeMinAed,
+        processingFeeMode: opt.processingFeeMode ?? def.processingFeeMode,
+        processingFeeCustomAed: opt.processingFeeCustomAed ?? def.processingFeeCustomAed,
+        processingFeeVatMode: opt.processingFeeVatMode ?? def.processingFeeVatMode,
         valuationFeeAed: opt.valuationFeeAed ?? def.valuationFeeAed,
       }
     })
@@ -278,6 +289,15 @@ export const mortgageDeskRoutes: FastifyPluginAsync = async app => {
       proposal,
       eibor: snap.eibor,
     }
+  }
+
+  app.post('/api/mortgage-desk/proposal', handleProposalPost)
+  app.post('/api/v1/proposals', handleProposalPost)
+  app.get('/api/v1/proposals', async req => {
+    need(req, 'proposals', 'view')
+    return listRecords(getDef('mortgage_proposals'), parseListParams((req.query ?? {}) as Record<string, any>), {
+      user: req.user!,
+    })
   })
 
   app.post('/api/mortgage-desk/dbr', async req => {

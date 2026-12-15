@@ -248,13 +248,19 @@ try {
   assert.ok(pipeText.includes('Enquiry') && pipeText.includes('Client Care'), '/pipeline must render all 12 mortgage stages')
   assertNoForbiddenText(pipeText, '/pipeline')
 
-  // 7. /coordinator
+  // 7. /coordinator (5-tab Case Login Coordinator + Smart Next-Step + Info Sheet)
   await page.goto(`${baseUrl}/coordinator`, { waitUntil: 'networkidle' })
   const coordText = await page.locator('body').innerText()
   assert.ok(coordText.includes('Case Logins') || coordText.includes('Coordinator'), '/coordinator must render Case Logins workbench')
   assertNoForbiddenText(coordText, '/coordinator')
 
-  // 8. /calculators + interactive switching across calculators
+  // 7b. /client-vault (Standalone 18-Doc CBUAE Client Document Vault)
+  await page.goto(`${baseUrl}/client-vault`, { waitUntil: 'networkidle' })
+  const vaultText = await page.locator('body').innerText()
+  assert.ok(vaultText.includes('Client Document Vault'), '/client-vault must render standalone Client Document Vault')
+  assertNoForbiddenText(vaultText, '/client-vault')
+
+  // 8. /calculators + interactive switching across calculators + Amortization Schedule + Branded Export Studio
   await page.goto(`${baseUrl}/calculators`, { waitUntil: 'networkidle' })
   const calcText = await page.locator('body').innerText()
   assert.ok(calcText.includes('Calculators') || calcText.includes('EMI'), '/calculators must render UAE Mortgage Calculators')
@@ -264,6 +270,9 @@ try {
   await page.waitForFunction(() => document.body.innerText.includes('Early Settlement Fee'), { timeout: 5000 })
   await page.click('[data-testid="calc-btn-fx"]')
   await page.waitForFunction(() => document.body.innerText.includes('US Dollar (USD)'), { timeout: 5000 })
+  await page.click('button:has-text("Branded Export Studio")')
+  await page.waitForSelector('[data-testid="document-preview-studio"]', { timeout: 5000 })
+  await page.click('[aria-label="Close Studio"]')
   assertNoForbiddenText(await page.locator('body').innerText(), '/calculators')
 
   // 9. /academy
@@ -303,7 +312,7 @@ try {
 
   // 13. Small phone viewport (360x740) zero horizontal overflow verification across core screens
   await page.setViewportSize({ width: 360, height: 740 })
-  for (const mobPath of ['/owner', '/home', '/advisor-desk', '/mortgage-desk', '/pipeline', '/calculators', '/inside', '/get-app']) {
+  for (const mobPath of ['/owner', '/home', '/advisor-desk', '/mortgage-desk', '/pipeline', '/calculators', '/coordinator', '/client-vault', '/inside', '/get-app']) {
     await page.goto(`${baseUrl}${mobPath}`, { waitUntil: 'networkidle' })
     const dims = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
