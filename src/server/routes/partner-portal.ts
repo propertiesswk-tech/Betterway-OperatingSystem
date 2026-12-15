@@ -33,10 +33,19 @@ const registerPartnerSchema = z.object({
   email: z.string().trim().email().max(160),
   phone: z.string().trim().min(7).max(40),
   reraOrn: z.string().trim().min(2).max(60),
-  reraBrn: z.string().trim().max(60).optional(),
-  tradeLicense: z.string().trim().max(80).optional(),
-  corporateBankName: z.string().trim().min(2).max(120),
-  corporateIban: z.string().trim().min(12).max(34),
+  reraBrn: z.string().trim().max(60).optional().or(z.literal('')),
+  tradeLicense: z.string().trim().max(80).optional().or(z.literal('')),
+  corporateBankName: z.string().trim().max(120).optional().or(z.literal('')),
+  corporateIban: z
+    .string()
+    .trim()
+    .max(34)
+    .optional()
+    .or(z.literal(''))
+    .refine(
+      v => !v || /^AE\d{21}$/i.test(v.replace(/\s+/g, '')),
+      'Corporate IBAN must be a valid 23-character UAE IBAN starting with AE',
+    ),
   password: z.string().min(8).max(128),
   agreement: z.literal(true),
   preferredSplitPct: z.coerce.number().min(0).max(50).optional(),
@@ -87,7 +96,7 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
       return reply.code(sigCheck.status).send({ error: sigCheck.error })
     }
 
-    const ip = resolveIntakeClientIp(req, () => extractProxyClientIp(req))
+    const ip = resolveIntakeClientIp(req, extractProxyClientIp)
     const rl = await checkDbRateLimit(`partner:register:${ip}`, 10, 15 * 60)
     if (!rl.allowed) {
       const retryAfter = Math.max(1, Math.ceil((Date.parse(rl.resetAt) - Date.now()) / 1000))
@@ -96,7 +105,10 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
     }
 
     const parsed = registerPartnerSchema.parse(req.body ?? {})
-    const partner = registerPartnerAgency(parsed)
+    const partner = registerPartnerAgency({
+      ...parsed,
+      defaultSplitPct: parsed.preferredSplitPct,
+    })
     return reply.code(201).send({
       ok: true,
       partnerId: String(partner.id),
@@ -107,7 +119,17 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
   })
 
   app.post('/api/v1/partner-portal/auth', async (req, reply) => {
-    const ip = extractProxyClientIp(req)
+    const ip = resolveIntakeClientIp(req, extractProxyClientIp)
+    const ipFailKey = `partner:auth:fail:ip:${ip}`
+    const ipLock = checkDbLockout(ipFailKey, 15)
+    if (ipLock.locked) {
+      reply.header('Retry-After', String(ipLock.retryAfterSec))
+      return reply.code(429).send({
+        error: 'Partner portal locked after repeated failed sign-ins. Wait 15 minutes.',
+        retryAfterSec: ipLock.retryAfterSec,
+      })
+    }
+
     const parsed = partnerAuthSchema.parse(req.body ?? {})
     const emailNorm = parsed.email.toLowerCase()
     const lockKey = `partner:lock:${emailNorm}:${ip}`
@@ -126,6 +148,7 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
     )
     if (!partner || !partner.portal_password_hash || !verifyPassword(parsed.password, String(partner.portal_password_hash))) {
       await checkDbRateLimit(lockKey, 5, 15 * 60)
+      await checkDbRateLimit(ipFailKey, 15, 15 * 60)
       return reply.code(401).send({ error: 'Invalid partner email or password' })
     }
 

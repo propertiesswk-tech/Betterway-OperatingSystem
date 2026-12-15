@@ -1,7 +1,9 @@
 import crypto from 'node:crypto'
+import net from 'node:net'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { config } from '../config'
 import { q } from '../db'
+import { isPrivateIp } from './net-guard'
 import { bad, HttpError, nowIso } from '../util'
 
 export const CLIENT_PORTAL_COOKIE = 'bw_client_portal_session'
@@ -122,12 +124,28 @@ export function websiteRelayedClientIp(headers: Record<string, any> | undefined)
   return timingSafeStringEqual(sig, expected) ? ip : null
 }
 
-export function resolveIntakeClientIp(req: FastifyRequest, fallbackProxyExtractor: (h: Record<string, any> | undefined) => string | null): string {
+export function isTrustedProxyPeer(addr: string | undefined): boolean {
+  if (!addr) return false
+  const clean = addr.trim().replace(/^::ffff:/i, '')
+  return clean === '127.0.0.1' || clean === '::1' || isPrivateIp(clean)
+}
+
+export function resolveIntakeClientIp(
+  req: FastifyRequest,
+  fallbackProxyExtractor?: (h: Record<string, any> | undefined) => string | null,
+): string {
   const relayed = websiteRelayedClientIp(req.headers)
   if (relayed) return relayed
-  const proxied = fallbackProxyExtractor(req.headers)
-  if (proxied) return proxied
-  return req.ip || (isProdEnv() ? 'unknown' : '127.0.0.1')
+
+  const rawPeer = String(req.raw?.socket?.remoteAddress || req.ip || '')
+    .trim()
+    .replace(/^::ffff:/i, '')
+  if (config.trustProxy && isTrustedProxyPeer(rawPeer) && fallbackProxyExtractor) {
+    const proxied = fallbackProxyExtractor(req.headers)
+    if (proxied && net.isIP(proxied)) return proxied
+  }
+  if (rawPeer && net.isIP(rawPeer)) return rawPeer
+  return isProdEnv() ? 'unknown' : '127.0.0.1'
 }
 
 export function randomReferenceTail(length = 6): string {

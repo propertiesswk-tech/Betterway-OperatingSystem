@@ -4,6 +4,7 @@ import { q } from '../db'
 import { assertCaseLoginAccess, filterCaseLoginsForActor } from '../engine'
 import { storage } from '../integrations/storage'
 import { bad, forbidden, notFound } from '../util'
+import { assertCookieCsrfIfBrowser } from './helpers'
 import {
   getBankMailWebhookSecret,
   isProdEnv,
@@ -48,10 +49,10 @@ const createCaseLoginSchema = z.object({
   coBorrower: z
     .object({
       fullName: z.string().trim().min(2).max(120),
-      relationshipToMain: z.string().trim().max(60).optional(),
-      workEmail: z.string().trim().email().max(160).optional(),
-      email: z.string().trim().email().max(160).optional(),
-      phone: z.string().trim().max(40).optional(),
+      relationshipToMain: z.string().trim().max(60).optional().or(z.literal('')).transform(v => v || undefined),
+      workEmail: z.string().trim().email().max(160).optional().or(z.literal('')).transform(v => v || undefined),
+      email: z.string().trim().email().max(160).optional().or(z.literal('')).transform(v => v || undefined),
+      phone: z.string().trim().max(40).optional().or(z.literal('')).transform(v => v || undefined),
       residency: z.string().trim().max(40).optional(),
       employmentType: z.string().trim().max(40).optional(),
       monthlyIncomeAed: z.coerce.number().min(0).max(50_000_000).optional(),
@@ -130,6 +131,7 @@ function verifyBankMailSecret(req: any): { ok: true } | { ok: false; status: num
       (req.user.bw_role ?? req.user.role_name) === 'OPERATIONS_MANAGER' ||
       (req.user.bw_role ?? req.user.role_name) === 'TEAM_MANAGER')
   ) {
+    assertCookieCsrfIfBrowser(req)
     return { ok: true }
   }
   return { ok: false, status: 401, error: 'Missing X-Webhook-Secret header' }

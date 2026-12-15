@@ -41,7 +41,6 @@ export function sanitizePartnerPublic(row: Record<string, any>) {
     status: row.status,
     approvedBy: row.approved_by ?? null,
     approvedAt: row.approved_at ?? null,
-    notes: row.notes || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -86,7 +85,11 @@ export function registerPartnerAgency(input: Record<string, any>): Record<string
         corporate_iban: corporateIban,
         vat_registered: Boolean(input.vatRegistered),
         trn: clampString(input.trn ?? '', 30),
-        default_split_pct: parseFiniteNumber(input.defaultSplitPct, { fallback: 20, min: 0, max: 100 }),
+        default_split_pct: parseFiniteNumber(input.defaultSplitPct ?? input.preferredSplitPct, {
+          fallback: 20,
+          min: 0,
+          max: 100,
+        }),
         portal_enabled: false,
         status: 'Pending Approval',
         notes: clampString(input.notes ?? '', 1000),

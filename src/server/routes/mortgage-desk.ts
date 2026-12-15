@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
+import { q } from '../db'
 import { createRecord, getDef, listRecords } from '../engine'
 import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
@@ -14,6 +15,7 @@ import {
   DEFAULT_FEES,
   PROPOSAL_BANKS,
   type BankOptionInput,
+  type BankOptionResult,
   type ProposalInput,
 } from '../../shared/mortgage/proposal-sheet'
 import { calculateCtoAndAvgBalance } from '../../shared/mortgage/cbuae-math'
@@ -22,7 +24,7 @@ import {
   CREDIT_ANALYST_STATEMENT_CHECKLIST,
 } from '../../shared/mortgage/credit-desk'
 import { PIPELINE_STAGES } from '../../shared/mortgage/workflow'
-import { bad } from '../util'
+import { bad, r2 } from '../util'
 import { need, parseListParams } from './helpers'
 
 const eligibilitySchema = z
@@ -59,6 +61,13 @@ const proposalOptionSchema = z.object({
 })
 
 const proposalRequestSchema = z.object({
+  clientName: z.string().trim().min(2).max(120).optional(),
+  mortgageCaseId: z.coerce.number().int().positive().optional(),
+  leadId: z.coerce.number().int().positive().optional(),
+  partyId: z.coerce.number().int().positive().optional(),
+  blindBankMode: z.boolean().default(false),
+  notes: z.string().trim().max(2000).optional(),
+  save: z.boolean().default(true),
   propertyValueAed: z.coerce.number().positive().max(500_000_000),
   residency: z.enum(['UAE Resident (Expat)', 'UAE National', 'Non-Resident']).default('UAE Resident (Expat)'),
   employment: z
@@ -164,6 +173,9 @@ export const mortgageDeskRoutes: FastifyPluginAsync = async app => {
   app.post('/api/mortgage-desk/proposal', async req => {
     need(req, 'cases', 'view')
     const parsed = proposalRequestSchema.parse(req.body ?? {})
+    if (parsed.save !== false) {
+      need(req, 'proposals', 'create')
+    }
     const snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
 
     const options: BankOptionInput[] = parsed.options.map(opt => {
@@ -198,8 +210,66 @@ export const mortgageDeskRoutes: FastifyPluginAsync = async app => {
     }
 
     const proposal = calculateProposal(proposalInput)
+
+    let savedRecord: Record<string, any> | null = null
+    if (parsed.save !== false) {
+      const okResults = proposal.outcomes
+        .filter((o): o is { ok: true; result: BankOptionResult } => Boolean(o && o.ok))
+        .map(o => o.result)
+      const primaryLoan = okResults[0]?.loanAmountAed ?? Math.round((parsed.propertyValueAed * (options[0]?.financePct ?? 80)) / 100)
+      const primaryLtv = parsed.propertyValueAed > 0 ? r2((primaryLoan / parsed.propertyValueAed) * 100) : 80
+      const lowestTotal = okResults.length ? Math.min(...okResults.map(r => r.totalCostAed)) : 0
+      const bankIds = [0, 1, 2].map(idx => {
+        const code = options[idx]?.bankCode
+        if (!code) return null
+        return (
+          q.val<number>(
+            `SELECT id FROM banks WHERE (upper(COALESCE(short_name, '')) = ? OR upper(name) LIKE ?) AND deleted_at IS NULL LIMIT 1`,
+            code.toUpperCase(),
+            `%${code.toUpperCase()}%`,
+          ) ?? null
+        )
+      })
+      const entityEmployment = parsed.employment.startsWith('Self') ? 'Self-Employed' : 'Salaried'
+      const entityTx =
+        parsed.transactionType === 'Buyout' || parsed.transactionType === 'Buyout + Equity'
+          ? 'Buyout / Refinance'
+          : parsed.transactionType
+
+      savedRecord = createRecord(
+        getDef('mortgage_proposals'),
+        {
+          mortgage_case_id: parsed.mortgageCaseId ?? null,
+          lead_id: parsed.leadId ?? null,
+          party_id: parsed.partyId ?? null,
+          client_name: parsed.clientName || 'Mortgage Desk Client',
+          advisor_id: req.user!.id,
+          property_value_aed: parsed.propertyValueAed,
+          loan_amount_aed: primaryLoan,
+          ltv_pct: primaryLtv,
+          residency: parsed.residency,
+          employment: entityEmployment,
+          transaction_type: entityTx,
+          first_property: parsed.firstProperty,
+          blind_bank_mode: parsed.blindBankMode,
+          bank_1_id: bankIds[0],
+          bank_2_id: bankIds[1],
+          bank_3_id: bankIds[2],
+          lowest_total_cost_aed: lowestTotal,
+          fees_json: proposalInput.fees,
+          options_json: proposal.outcomes,
+          status: 'Draft',
+          notes: parsed.notes ?? '',
+        },
+        { user: req.user! },
+      )
+    }
+
     return {
       ok: true,
+      id: savedRecord?.id ?? null,
+      proposalNo: savedRecord?.proposal_no ?? null,
+      savedRecord,
       input: proposalInput,
       proposal,
       eibor: snap.eibor,

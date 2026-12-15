@@ -4,6 +4,7 @@ import { config } from '../config'
 import { can } from '../engine'
 import { bad, forbidden, nowIso } from '../util'
 import { notifyOwners } from '../notify'
+import { assertCookieCsrfIfBrowser } from './helpers'
 import { timingSafeStringEqual } from '../lib/website-security'
 import {
   diffBankRateOverrides,
@@ -70,6 +71,7 @@ function hasCronOrStaffAuth(req: any): { ok: true } | { ok: false; status: numbe
 
   const role = req.user?.bw_role ?? req.user?.role_name
   if (req.user && (req.user.isOwner || role === 'OPERATIONS_MANAGER' || role === 'TEAM_MANAGER')) {
+    assertCookieCsrfIfBrowser(req)
     return { ok: true }
   }
 

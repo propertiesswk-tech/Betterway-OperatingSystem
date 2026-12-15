@@ -1,3 +1,4 @@
+import net from 'node:net'
 import Fastify, { type FastifyInstance, type FastifyPluginAsync, type FastifyReply, type FastifyRequest } from 'fastify'
 import cookie from '@fastify/cookie'
 import helmet from '@fastify/helmet'
@@ -6,12 +7,14 @@ import rateLimit from '@fastify/rate-limit'
 import type Database from 'better-sqlite3'
 import { ZodError } from 'zod'
 import { config } from './config'
-import { enterDb } from './db'
+import { bindDb, currentDb, enterDb, inDemo, mainDb as globalMainDb } from './db'
 import { userFromApiKey, userFromToken, type SessionUser } from './auth'
 import { friendlyValidation } from './lib/friendly-errors'
+import { isPrivateIp } from './lib/net-guard'
 import {
   getCloudflareEdgeSecret,
   isProdEnv,
+  isTrustedProxyPeer,
   timingSafeStringEqual,
 } from './lib/website-security'
 import { ensureLiveRatesPersistenceRegistered } from './domain/live-rates-db'
@@ -36,6 +39,8 @@ declare module 'fastify' {
     sessionDeviceId?: string
     isDemoSession?: boolean
     isApiKey?: boolean
+    _demoDb?: Database.Database | null
+    _baseDb?: Database.Database | null
   }
 }
 
@@ -82,37 +87,87 @@ function parseSafeFormUrlEncoded(raw: string): Record<string, unknown> {
 }
 
 export function redactUrl(rawUrl: string): string {
+  const redactedPath = String(rawUrl || '')
+    .replace(
+      /^(\/api\/(?:v1\/)?(?:public|intake|attendance|case-logins\/bank-mail-webhook|share|sign|invite|reset|tracking|track)\/(?:vcard\/|webhook\/|token\/)?)[^/?#]+/i,
+      '$1[REDACTED]',
+    )
   try {
-    const u = new URL(rawUrl, 'http://localhost')
+    const u = new URL(redactedPath, 'http://localhost')
     for (const k of ['ticket', 'token', 'sig', 'signature', 'key', 'secret', 'password']) {
       if (u.searchParams.has(k)) u.searchParams.set(k, '[REDACTED]')
     }
     return u.pathname + (u.search ? u.search : '')
   } catch {
-    return rawUrl.split('?')[0] ?? '/'
+    return redactedPath
+      .replace(/([?&](?:ticket|token|sig|signature|key|secret|password)=)[^&#]*/gi, '$1[REDACTED]')
+      .split('#')[0] ?? '/'
   }
 }
 
-export function extractProxyClientIp(req: FastifyRequest): string {
-  const cfIp = String(req.headers['cf-connecting-ip'] ?? '').trim()
-  if (cfIp) return cfIp
-  const xff = String(req.headers['x-forwarded-for'] ?? '').trim()
-  if (xff) {
-    const first = xff.split(',')[0]?.trim()
-    if (first) return first
+/** Extract verified proxy IP from Cloudflare, CloudFront, or XFF headers (only call after peer trust check!). */
+export function extractProxyClientIp(headersOrReq: Record<string, any> | FastifyRequest | undefined): string | null {
+  if (!headersOrReq) return null
+  const isReq = 'headers' in headersOrReq && ('raw' in headersOrReq || 'socket' in headersOrReq || 'ip' in headersOrReq)
+  let headers: Record<string, any> | undefined
+  if (isReq) {
+    const req = headersOrReq as FastifyRequest
+    const peer = req.raw?.socket?.remoteAddress || req.ip
+    if (!config.trustProxy || !isTrustedProxyPeer(peer)) return null
+    headers = req.headers
+  } else {
+    headers = headersOrReq as Record<string, any>
   }
-  const realIp = String(req.headers['x-real-ip'] ?? '').trim()
-  if (realIp) return realIp
-  return req.ip || '127.0.0.1'
+  if (!headers) return null
+
+  const cf = headers['cf-connecting-ip']
+  if (typeof cf === 'string' && cf.trim() && (!isProdEnv() || config.behindCloudflare)) {
+    const clean = cf.trim().replace(/^::ffff:/i, '')
+    if (net.isIP(clean)) return clean
+  }
+
+  const cfViewer = headers['cloudfront-viewer-address']
+  if (typeof cfViewer === 'string' && cfViewer.trim()) {
+    const raw = cfViewer.trim()
+    const hostPart = raw.startsWith('[')
+      ? raw.slice(1, raw.indexOf(']') > 0 ? raw.indexOf(']') : undefined)
+      : raw.includes(':') && raw.indexOf(':') === raw.lastIndexOf(':')
+        ? raw.slice(0, raw.lastIndexOf(':'))
+        : raw
+    const clean = hostPart.replace(/^::ffff:/i, '')
+    if (net.isIP(clean)) return clean
+  }
+
+  const xff = headers['x-forwarded-for']
+  if (typeof xff === 'string' && xff.trim()) {
+    const parts = xff
+      .split(',')
+      .map(s => s.trim().replace(/^::ffff:/i, ''))
+      .filter(s => net.isIP(s) !== 0)
+    if (parts.length) {
+      for (let i = parts.length - 1; i >= 0; i--) {
+        if (!isPrivateIp(parts[i]!)) return parts[i]!
+      }
+      return parts[0]!
+    }
+  }
+  return null
 }
 
 export function rateLimitKey(req: FastifyRequest): string {
-  if (req.user?.id) return `u:${req.user.id}`
-  return `ip:${extractProxyClientIp(req)}`
+  const peer = String(req.raw?.socket?.remoteAddress || req.ip || '127.0.0.1').replace(/^::ffff:/i, '')
+  if (config.trustProxy && isTrustedProxyPeer(peer)) {
+    const proxied = extractProxyClientIp(req.headers)
+    if (proxied) return proxied
+  }
+  return peer
 }
 
 export function rateLimitClientKey(req: FastifyRequest): string {
-  return `ip:${extractProxyClientIp(req)}`
+  if (req.user?.id) {
+    return `user:${req.isDemoSession ? 'demo:' : ''}${req.user.id}${req.user.apiKey ? ':key' : ''}`
+  }
+  return rateLimitKey(req)
 }
 
 const PUBLIC_EXACT_PATHS = new Set([
@@ -144,29 +199,57 @@ function isPublicApiPath(pathname: string): boolean {
   return PUBLIC_PREFIX_PATHS.some(prefix => pathname.startsWith(prefix))
 }
 
-function isOriginAllowed(origin: string): boolean {
-  if (!origin) return false
-  if (
-    origin === 'capacitor://localhost' ||
-    origin === 'ionic://localhost' ||
-    origin === 'http://localhost' ||
-    origin === 'https://localhost' ||
-    origin === 'null'
-  ) {
-    return !isProdEnv() || origin.startsWith('capacitor://') || origin.startsWith('ionic://')
+function resolveOriginCorsPolicy(origin: string): { allowed: boolean; allowCredentials: boolean } {
+  const clean = origin.trim()
+  if (!clean || clean === 'null') {
+    return { allowed: false, allowCredentials: false }
   }
-  const normalized = origin.trim().replace(/\/+$/, '')
-  if (config.corsAllowedOrigins.some(allowed => allowed.replace(/\/+$/, '') === normalized)) {
-    return true
-  }
-  if (config.baseUrl) {
+  const normOrigin = clean.replace(/\/+$/, '').toLowerCase()
+  const prod = isProdEnv()
+
+  const isBwDomainOrigin = prod
+    ? /^https:\/\/([a-z0-9-]+\.)?betterwaymortgages\.(ae|com)$/i.test(normOrigin)
+    : /^https?:\/\/([a-z0-9-]+\.)?betterwaymortgages\.(ae|com)$/i.test(normOrigin)
+
+  let isWebsiteOrBaseOrigin = false
+  for (const rawUrl of [config.websiteUrl, config.baseUrl]) {
+    if (!rawUrl) continue
     try {
-      if (new URL(config.baseUrl).origin === normalized) return true
+      if (new URL(rawUrl).origin.toLowerCase() === normOrigin) {
+        isWebsiteOrBaseOrigin = true
+        break
+      }
     } catch {
-      /* ignore invalid baseUrl */
+      /* ignore invalid URL */
     }
   }
-  return false
+
+  const isConfiguredCorsOrigin = config.corsAllowedOrigins.includes(normOrigin)
+  const escapedAmplifyId = config.amplifyAppId ? config.amplifyAppId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : ''
+  const isAmplifyOrigin =
+    !!escapedAmplifyId && new RegExp(`^https://[a-z0-9-]+\\.${escapedAmplifyId}\\.amplifyapp\\.com$`, 'i').test(normOrigin)
+  const isDevLocalhost = !prod && /^https?:\/\/localhost(:\d+)?$/i.test(normOrigin)
+  const isCapacitorOrigin = /^(?:capacitor|ionic):\/\/localhost(:\d+)?$/i.test(normOrigin)
+  const isHttpsLocalhost = /^https:\/\/localhost(:\d+)?$/i.test(normOrigin)
+
+  const allowed =
+    isBwDomainOrigin ||
+    isWebsiteOrBaseOrigin ||
+    isConfiguredCorsOrigin ||
+    isAmplifyOrigin ||
+    isDevLocalhost ||
+    isCapacitorOrigin ||
+    isHttpsLocalhost
+
+  const allowCredentials =
+    isBwDomainOrigin ||
+    isWebsiteOrBaseOrigin ||
+    isConfiguredCorsOrigin ||
+    isAmplifyOrigin ||
+    isDevLocalhost ||
+    isCapacitorOrigin
+
+  return { allowed, allowCredentials }
 }
 
 export async function buildApp(
@@ -174,7 +257,7 @@ export async function buildApp(
   getDemoDbArg?: () => Database.Database | null,
   extraRoutesArg?: FastifyPluginAsync[],
 ): Promise<FastifyInstance> {
-  let mainDb: Database.Database | undefined
+  let explicitMainDb: Database.Database | undefined
   let getDemoDb: (() => Database.Database | null) | undefined = getDemoDbArg
   let extraRoutes: FastifyPluginAsync[] = extraRoutesArg ?? []
 
@@ -183,13 +266,14 @@ export async function buildApp(
     typeof mainDbOrOpts === 'object' &&
     ('mainDb' in mainDbOrOpts || 'getDemoDb' in mainDbOrOpts || 'extraRoutes' in mainDbOrOpts)
   ) {
-    mainDb = mainDbOrOpts.mainDb
+    explicitMainDb = mainDbOrOpts.mainDb
     getDemoDb = mainDbOrOpts.getDemoDb
     extraRoutes = mainDbOrOpts.extraRoutes ?? []
   } else {
-    mainDb = mainDbOrOpts as Database.Database | undefined
+    explicitMainDb = mainDbOrOpts as Database.Database | undefined
   }
 
+  const capturedBaseDb = explicitMainDb ?? currentDb()
   const maxUploadMb = Math.max(25, config.maxUploadMb || 25)
   const quietLogs = (process.env.NODE_ENV === 'test' || !!process.env.VITEST) && process.env.BW_LOG !== '1'
 
@@ -218,20 +302,31 @@ export async function buildApp(
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-        connectSrc: ["'self'", 'https:'],
-        frameAncestors: ["'none'"],
+        mediaSrc: ["'self'", 'blob:', 'https:'],
+        connectSrc: config.isProd ? ["'self'", 'https:', 'wss:'] : ["'self'", 'https:', 'http:', 'wss:', 'ws:'],
+        frameSrc: [
+          "'self'",
+          'blob:',
+          'https://www.youtube.com',
+          'https://www.youtube-nocookie.com',
+          'https://player.vimeo.com',
+          'https://www.google.com',
+          'https://maps.google.com',
+        ],
+        frameAncestors: ["'self'"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],
       },
     },
     crossOriginEmbedderPolicy: false,
+    hsts: config.isProd ? { maxAge: 15552000 } : false,
   })
 
   await app.register(multipart, {
     limits: {
       fileSize: maxUploadMb * 1024 * 1024,
-      files: 12,
+      files: 25,
       fields: 60,
     },
   })
@@ -239,10 +334,10 @@ export async function buildApp(
   await app.register(rateLimit, {
     max: 300,
     timeWindow: '1 minute',
-    keyGenerator: rateLimitKey,
+    keyGenerator: rateLimitClientKey,
   })
 
-  // Custom JSON & form parsers that preserve rawBody for HMAC checks AND strip prototype-pollution keys
+  // Custom JSON & form parsers preserving rawBody for HMAC checks AND stripping prototype-pollution keys
   app.removeContentTypeParser('application/json')
   app.addContentTypeParser('application/json', { parseAs: 'string', bodyLimit: maxUploadMb * 1024 * 1024 }, (req, body, done) => {
     const raw = typeof body === 'string' ? body : String(body ?? '')
@@ -273,29 +368,13 @@ export async function buildApp(
     req.user = null
     req.isDemoSession = false
     req.isApiKey = false
+    req._demoDb = null
+    req._baseDb = capturedBaseDb
 
     const pathOnly = req.url.split('?')[0] ?? '/'
 
-    // CORS headers
-    const origin = String(req.headers.origin ?? '').trim()
-    if (origin && isOriginAllowed(origin)) {
-      reply.header('Access-Control-Allow-Origin', origin)
-      reply.header('Vary', 'Origin')
-      reply.header('Access-Control-Allow-Credentials', 'true')
-      reply.header('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS')
-      reply.header(
-        'Access-Control-Allow-Headers',
-        'Content-Type, Authorization, X-BW-Client, X-BW-Session, X-BW-App-Build, X-BW-App-Version, X-Betterway-Signature, X-Betterway-Timestamp, X-Betterway-Edge-Secret, X-Betterway-Origin-Secret, X-Betterway-Client-IP, X-Betterway-Relay-TS, X-Betterway-Relay-Sig, X-Hikvision-Signature, X-Webhook-Secret, X-Cron-Secret',
-      )
-    }
-
-    if (req.method === 'OPTIONS' && pathOnly.startsWith('/api')) {
-      reply.code(204).send()
-      return
-    }
-
-    // Cloudflare Origin Lock: fail closed on all /api/* routes except /api/health when secret is configured
-    if (pathOnly.startsWith('/api') && pathOnly !== '/api/health') {
+    // 1. Cloudflare Origin Lock FIRST (runs on ALL non-/api/health routes BEFORE OPTIONS / CORS / auth)
+    if (pathOnly !== '/api/health') {
       const edgeSecret = getCloudflareEdgeSecret()
       if (edgeSecret) {
         const providedEdge = String(
@@ -312,18 +391,46 @@ export async function buildApp(
       }
     }
 
-    // Demo route lockdown in production
+    // 2. Strict CORS Policy
+    const origin = String(req.headers.origin ?? '').trim()
+    if (origin) {
+      const policy = resolveOriginCorsPolicy(origin)
+      if (policy.allowed) {
+        reply.header('Access-Control-Allow-Origin', origin)
+        reply.header('Vary', 'Origin')
+        if (policy.allowCredentials) {
+          reply.header('Access-Control-Allow-Credentials', 'true')
+        }
+        reply.header('Access-Control-Allow-Methods', 'GET, HEAD, POST, PATCH, PUT, DELETE, OPTIONS')
+        reply.header(
+          'Access-Control-Allow-Headers',
+          'Content-Type, Authorization, X-BW-Client, X-BW-Session, X-BW-App-Build, X-BW-App-Version, X-Betterway-Signature, X-Betterway-Timestamp, X-Betterway-Edge-Secret, X-Betterway-Origin-Secret, X-Betterway-Client-IP, X-Betterway-Relay-TS, X-Betterway-Relay-Sig, X-Hikvision-Signature, X-Webhook-Secret, X-Cron-Secret',
+        )
+        reply.header('Access-Control-Expose-Headers', 'Content-Disposition')
+        if (req.method === 'OPTIONS') {
+          reply.code(204).send()
+          return
+        }
+      } else if (req.method === 'OPTIONS') {
+        reply.code(204).send()
+        return
+      }
+    } else if (req.method === 'OPTIONS' && pathOnly.startsWith('/api')) {
+      reply.code(204).send()
+      return
+    }
+
+    // 3. Production demo lockdown
     if (pathOnly.startsWith('/api/demo/') && isProdEnv()) {
       reply.code(403).send({ error: 'Demo workspace is disabled in production', code: 'DEMO_DISABLED' })
       return
     }
 
-    // Clean prototype-pollution keys from query params
     if (req.query && typeof req.query === 'object') {
       ;(req as any).query = stripDangerousKeys(req.query)
     }
 
-    // Extract Betterway OS staff session / API key
+    // 4. Session & Workspace Resolution
     const cookieTok = String(req.cookies?.[COOKIE] ?? '').trim()
     const headerTok = String(req.headers['x-bw-session'] ?? '').trim()
     const authHeader = String(req.headers.authorization ?? '').trim()
@@ -362,14 +469,36 @@ export async function buildApp(
         reply.code(503).send({ error: 'Demo workspace unavailable', code: 'DEMO_UNAVAILABLE' })
         return
       }
+      req._demoDb = demoDb
+      req.isDemoSession = true
       finishInDb(demoDb, rawSessionTok.slice(DEMO_PREFIX.length), true)
       return
     }
 
-    finishInDb(mainDb, rawSessionTok, false)
+    finishInDb(explicitMainDb, rawSessionTok, false)
+  })
+
+  // Re-bind AsyncLocalStorage across body parsing / multipart boundaries so demo or test contexts never leak across tasks.
+  app.addHook('preParsing', (req, _reply, payload, done) => {
+    if (req.isDemoSession && req._demoDb) bindDb(req._demoDb)
+    else if (!req.isDemoSession && req._baseDb) bindDb(req._baseDb)
+    done(null, payload)
   })
 
   app.addHook('preHandler', async (req: FastifyRequest, reply: FastifyReply) => {
+    if (req.isDemoSession && req._demoDb) {
+      if (!inDemo()) bindDb(req._demoDb)
+      if (!inDemo() || currentDb() !== req._demoDb) {
+        throw new HttpError(500, 'Workspace isolation check failed')
+      }
+    } else if (req._baseDb) {
+      if (currentDb() !== req._baseDb) bindDb(req._baseDb)
+      const isRunningGlobalMain = req._baseDb === globalMainDb
+      if (currentDb() !== req._baseDb || (isRunningGlobalMain && inDemo())) {
+        throw new HttpError(500, 'Workspace isolation check failed')
+      }
+    }
+
     const pathOnly = req.url.split('?')[0] ?? '/'
     if (!pathOnly.startsWith('/api')) return
     if (isPublicApiPath(pathOnly)) return
@@ -380,9 +509,9 @@ export async function buildApp(
 
     const mutating = req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH' || req.method === 'DELETE'
     if (mutating && !req.isApiKey) {
-      const hasCookieAuth = !!req.cookies?.[COOKIE]
-      const clientHdr = String(req.headers['x-bw-client'] ?? '').trim()
-      if (hasCookieAuth && !clientHdr) {
+      const hasCookieAuth = Boolean(req.cookies?.[COOKIE])
+      const clientHdr = String(req.headers['x-bw-client'] ?? '').trim().toLowerCase()
+      if (hasCookieAuth && clientHdr !== 'web' && clientHdr !== 'mobile' && clientHdr !== 'native') {
         return reply.code(403).send({ error: 'Missing X-BW-Client CSRF header' })
       }
     }

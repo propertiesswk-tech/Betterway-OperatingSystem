@@ -4,6 +4,7 @@ import { q } from '../db'
 import { forbidden, notFound, nowIso, r2 } from '../util'
 import { dubaiDateString } from '../lib/website-security'
 import { escapeLike, idOf } from './helpers'
+import { canUseAdvisorDesk } from '../../shared/bw-staff-access'
 import { MORTGAGE_TYPES, PIPELINE_STAGES } from '../../shared/mortgage/workflow'
 
 const DESK_KINDS = ['case', 'bank_login', 'valuation', 'noc', 'contact'] as const
@@ -49,7 +50,9 @@ function computeLtvPct(propVal: number | null | undefined, loanAmt: number | nul
 }
 
 export const advisorDeskRoutes: FastifyPluginAsync = async app => {
-  app.get('/api/advisor-desk/meta', async () => {
+  app.get('/api/advisor-desk/meta', async req => {
+    const actor = req.user!
+    if (!canUseAdvisorDesk(actor)) throw forbidden('Advisor Desk access is restricted to Advisory and Management staff')
     return {
       ok: true,
       kinds: [
@@ -68,19 +71,39 @@ export const advisorDeskRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/advisor-desk/today', async req => {
     const actor = req.user!
-    if (actor.party_id) throw forbidden('Staff access required')
+    if (!canUseAdvisorDesk(actor)) throw forbidden('Advisor Desk access is restricted to Advisory and Management staff')
 
     const qObj = (req.query ?? {}) as Record<string, unknown>
     const leadership = isDeskLeadership(actor)
     const reqUserId = qObj.userId ? Number(qObj.userId) : null
     const filterUserId = leadership && reqUserId && Number.isInteger(reqUserId) ? reqUserId : leadership && qObj.scope === 'team' ? null : actor.id
 
-    const where = filterUserId
-      ? `WHERE deleted_at IS NULL AND user_id = ?`
-      : `WHERE deleted_at IS NULL`
+    const todayDubai = dubaiDateString()
+    const dubaiStartIso = new Date(`${todayDubai}T00:00:00+04:00`).toISOString()
+    const dubaiEndIso = new Date(`${todayDubai}T23:59:59.999+04:00`).toISOString()
+    const dateLike = `${todayDubai}%`
+
+    const todayClause = `( (created_at >= ? AND created_at <= ?) OR COALESCE(scheduled_at, '') LIKE ? OR COALESCE(next_step_at, '') LIKE ? )`
     const rows = filterUserId
-      ? q.all<Record<string, any>>(`SELECT * FROM advisor_desk_entries ${where} ORDER BY id DESC LIMIT 300`, filterUserId)
-      : q.all<Record<string, any>>(`SELECT * FROM advisor_desk_entries ${where} ORDER BY id DESC LIMIT 300`)
+      ? q.all<Record<string, any>>(
+          `SELECT * FROM advisor_desk_entries
+           WHERE deleted_at IS NULL AND user_id = ? AND ${todayClause}
+           ORDER BY id DESC LIMIT 300`,
+          filterUserId,
+          dubaiStartIso,
+          dubaiEndIso,
+          dateLike,
+          dateLike,
+        )
+      : q.all<Record<string, any>>(
+          `SELECT * FROM advisor_desk_entries
+           WHERE deleted_at IS NULL AND ${todayClause}
+           ORDER BY id DESC LIMIT 300`,
+          dubaiStartIso,
+          dubaiEndIso,
+          dateLike,
+          dateLike,
+        )
 
     const counts: Record<DeskKind, number> & { total: number } = {
       case: 0,
@@ -108,7 +131,7 @@ export const advisorDeskRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/advisor-desk/entries', async req => {
     const actor = req.user!
-    if (actor.party_id) throw forbidden('Staff access required')
+    if (!canUseAdvisorDesk(actor)) throw forbidden('Advisor Desk access is restricted to Advisory and Management staff')
 
     const qObj = (req.query ?? {}) as Record<string, unknown>
     const leadership = isDeskLeadership(actor)
@@ -146,7 +169,7 @@ export const advisorDeskRoutes: FastifyPluginAsync = async app => {
 
   app.post('/api/advisor-desk/entries', async req => {
     const actor = req.user!
-    if (actor.party_id) throw forbidden('Staff access required')
+    if (!canUseAdvisorDesk(actor)) throw forbidden('Advisor Desk access is restricted to Advisory and Management staff')
 
     const parsed = createDeskEntrySchema.parse(req.body ?? {})
     const propVal = parsed.property_value_aed ?? null
@@ -195,6 +218,7 @@ export const advisorDeskRoutes: FastifyPluginAsync = async app => {
 
   app.patch('/api/advisor-desk/entries/:id', async req => {
     const actor = req.user!
+    if (!canUseAdvisorDesk(actor)) throw forbidden('Advisor Desk access is restricted to Advisory and Management staff')
     const id = idOf((req.params as any).id)
     const existing = q.get<Record<string, any>>(
       `SELECT * FROM advisor_desk_entries WHERE id = ? AND deleted_at IS NULL`,
@@ -209,6 +233,8 @@ export const advisorDeskRoutes: FastifyPluginAsync = async app => {
     const propVal = parsed.property_value_aed !== undefined ? parsed.property_value_aed : existing.property_value_aed
     const loanAmt = parsed.loan_amount_aed !== undefined ? parsed.loan_amount_aed : existing.loan_amount_aed
     const ltvPct = computeLtvPct(propVal, loanAmt, parsed.ltv_pct)
+    const nextScheduledAt = parsed.scheduled_at !== undefined ? (parsed.scheduled_at || null) : existing.scheduled_at
+    const nextStepAt = parsed.next_step_at !== undefined ? (parsed.next_step_at || null) : existing.next_step_at
     const now = nowIso()
 
     q.run(
@@ -227,11 +253,11 @@ export const advisorDeskRoutes: FastifyPluginAsync = async app => {
            property_value_aed = ?,
            loan_amount_aed = ?,
            ltv_pct = ?,
-           scheduled_at = COALESCE(?, scheduled_at),
+           scheduled_at = ?,
            context = COALESCE(?, context),
            outcome = COALESCE(?, outcome),
            next_step = COALESCE(?, next_step),
-           next_step_at = COALESCE(?, next_step_at),
+           next_step_at = ?,
            updated_at = ?
        WHERE id = ?`,
       parsed.kind ?? null,
@@ -248,11 +274,11 @@ export const advisorDeskRoutes: FastifyPluginAsync = async app => {
       propVal ?? null,
       loanAmt ?? null,
       ltvPct,
-      parsed.scheduled_at ?? null,
+      nextScheduledAt,
       parsed.context ?? null,
       parsed.outcome ?? null,
       parsed.next_step ?? null,
-      parsed.next_step_at ?? null,
+      nextStepAt,
       now,
       id,
     )
@@ -263,6 +289,7 @@ export const advisorDeskRoutes: FastifyPluginAsync = async app => {
 
   app.delete('/api/advisor-desk/entries/:id', async req => {
     const actor = req.user!
+    if (!canUseAdvisorDesk(actor)) throw forbidden('Advisor Desk access is restricted to Advisory and Management staff')
     const id = idOf((req.params as any).id)
     const existing = q.get<Record<string, any>>(
       `SELECT * FROM advisor_desk_entries WHERE id = ? AND deleted_at IS NULL`,

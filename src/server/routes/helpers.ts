@@ -95,3 +95,13 @@ export function safePublicBaseUrl(): string {
 export function escapeLike(raw: string): string {
   return String(raw ?? '').replace(/[\\%_]/g, c => '\\' + c)
 }
+
+export function assertCookieCsrfIfBrowser(req: FastifyRequest): void {
+  const hasCookieAuth = Boolean((req as any).cookies?.bw_sid)
+  if (hasCookieAuth && !(req as any).isApiKey) {
+    const clientHdr = String(req.headers['x-bw-client'] ?? '').trim().toLowerCase()
+    if (clientHdr !== 'web' && clientHdr !== 'mobile' && clientHdr !== 'native') {
+      throw new HttpError(403, 'Missing X-BW-Client CSRF header')
+    }
+  }
+}

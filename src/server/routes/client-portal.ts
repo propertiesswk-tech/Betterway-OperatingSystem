@@ -14,6 +14,7 @@ import {
   clearDbLockout,
   getClientPortalSession,
   MAX_CLIENT_PORTAL_FILE_BYTES,
+  resolveIntakeClientIp,
   safeFileName,
   signClientPortalToken,
   validateClientPortalFile,
@@ -37,12 +38,15 @@ const portalNoteSchema = z.object({
 
 export const clientPortalRoutes: FastifyPluginAsync = async app => {
   app.post('/api/v1/portal/auth', async (req, reply) => {
-    const ip = extractProxyClientIp(req)
-    const ipRl = await checkDbRateLimit(`portal:auth:ip:${ip}`, 30, 15 * 60)
-    if (!ipRl.allowed) {
-      const retryAfter = Math.max(1, Math.ceil((Date.parse(ipRl.resetAt) - Date.now()) / 1000))
-      reply.header('Retry-After', String(retryAfter))
-      return reply.code(429).send({ error: 'Too many sign-in attempts. Try again shortly.', retryAfterSec: retryAfter })
+    const ip = resolveIntakeClientIp(req, extractProxyClientIp)
+    const ipFailKey = `portal:auth:fail:ip:${ip}`
+    const ipFailLock = checkDbLockout(ipFailKey, 15)
+    if (ipFailLock.locked) {
+      reply.header('Retry-After', String(ipFailLock.retryAfterSec))
+      return reply.code(429).send({
+        error: 'Too many failed portal sign-in attempts from this IP. Please wait 15 minutes.',
+        retryAfterSec: ipFailLock.retryAfterSec,
+      })
     }
 
     const parsed = portalAuthSchema.parse(req.body ?? {})
@@ -60,6 +64,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async app => {
     const row = getCaseLoginByIdOrRef(refUpper)
     if (!row) {
       await checkDbRateLimit(lockKey, 5, 15 * 60)
+      await checkDbRateLimit(ipFailKey, 15, 15 * 60)
       return reply.code(401).send({ error: 'Invalid reference ID or password' })
     }
     if (row.portal_enabled === 0) {
@@ -71,6 +76,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async app => {
       (row.portal_temp_password_hash && verifyPassword(parsed.password, String(row.portal_temp_password_hash)))
     if (!pwOk) {
       await checkDbRateLimit(lockKey, 5, 15 * 60)
+      await checkDbRateLimit(ipFailKey, 15, 15 * 60)
       return reply.code(401).send({ error: 'Invalid reference ID or password' })
     }
 
@@ -280,7 +286,8 @@ export const clientPortalRoutes: FastifyPluginAsync = async app => {
     const cleanName = safeFileName(fileName, 'document.pdf')
     const cleanMime = String(mimeType || 'application/pdf').split(';')[0]!.trim().toLowerCase()
     const storageKey = `case-logins/${row.id}/${docRow.id}/${Date.now()}-${cleanName}`
-    await storage.putObject(storageKey, fileBuffer, cleanMime)
+    const putRes = await storage.putObject(storageKey, fileBuffer, cleanMime)
+    const persistedStoragePath = putRes.key
 
     let uploaderName = 'Client'
     try {
@@ -306,7 +313,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async app => {
       cleanName,
       fileBuffer.byteLength,
       cleanMime,
-      storageKey,
+      persistedStoragePath,
       uploaderName,
       now,
       noteText || null,

@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
 import { config } from '../config'
-import { q } from '../db'
+import { isPg, q } from '../db'
 import { checkDbRateLimit } from '../lib/pg-pubsub'
 import { bad, notFound, nowIso, safeJson } from '../util'
 import { extractProxyClientIp } from '../app'
@@ -95,10 +95,10 @@ const intakeApplicationSchema = z.object({
   coBorrower: z
     .object({
       fullName: z.string().trim().min(2).max(120),
-      relationshipToMain: z.string().trim().max(60).optional(),
-      email: z.string().trim().email().max(160).optional(),
-      workEmail: z.string().trim().email().max(160).optional(),
-      phone: z.string().trim().max(40).optional(),
+      relationshipToMain: z.string().trim().max(60).optional().or(z.literal('')).transform(v => v || undefined),
+      email: z.string().trim().email().max(160).optional().or(z.literal('')).transform(v => v || undefined),
+      workEmail: z.string().trim().email().max(160).optional().or(z.literal('')).transform(v => v || undefined),
+      phone: z.string().trim().max(40).optional().or(z.literal('')).transform(v => v || undefined),
       residency: z.string().trim().max(40).optional(),
       employmentType: z.string().trim().max(40).optional(),
       monthlyIncomeAed: z.coerce.number().min(0).max(50_000_000).optional(),
@@ -133,14 +133,17 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
     } catch {
       dbOk = false
     }
+    const now = nowIso()
     return {
       ok: true,
       status: 'operational',
       service: 'betterway-os',
       version: '5.0.0',
-      timestamp: nowIso(),
+      time: now,
+      timestamp: now,
       originLocked: Boolean(getCloudflareEdgeSecret()),
-      db: dbOk,
+      db: isPg ? 'postgres' : 'sqlite',
+      dbOk,
     }
   })
 
@@ -151,7 +154,7 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       return reply.code(sig.status).send({ error: sig.error })
     }
 
-    const clientIp = resolveIntakeClientIp(req, () => extractProxyClientIp(req))
+    const clientIp = resolveIntakeClientIp(req, extractProxyClientIp)
     const rl = await checkDbRateLimit(`intake:leads:${clientIp}`, 30, 15 * 60)
     if (!rl.allowed) {
       const retryAfter = Math.max(1, Math.ceil((Date.parse(rl.resetAt) - Date.now()) / 1000))
@@ -203,8 +206,8 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       return reply.code(sig.status).send({ error: sig.error })
     }
 
-    // Strict 5 applications per 15 minutes per visitor IP (verified via signed relay or proxy)
-    const clientIp = resolveIntakeClientIp(req, () => extractProxyClientIp(req))
+    // Strict 5 applications per 15 minutes per visitor IP (verified via signed relay or trusted proxy)
+    const clientIp = resolveIntakeClientIp(req, extractProxyClientIp)
     const rl = await checkDbRateLimit(`intake:apps:${clientIp}`, 5, 15 * 60)
     if (!rl.allowed) {
       const retryAfter = Math.max(1, Math.ceil((Date.parse(rl.resetAt) - Date.now()) / 1000))

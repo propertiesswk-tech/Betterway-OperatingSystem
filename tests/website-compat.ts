@@ -107,6 +107,7 @@ try {
     const elton = userByEmail('elton@betterwaymortgages.com')
     const asif = userByEmail('asif@betterwaymortgages.com')
     const reshma = userByEmail('reshma@betterwaymortgages.com')
+    const rahaba = userByEmail('rahaba@betterwaymortgages.com')
 
     const cookieFor = (userId: number) => `${COOKIE}=${createSession(userId, '127.0.0.1', 'compat-test').token}`
     const wardaCookie = cookieFor(warda.id)
@@ -115,9 +116,10 @@ try {
     const eltonCookie = cookieFor(elton.id)
     const asifCookie = cookieFor(asif.id)
     const reshmaCookie = cookieFor(reshma.id)
+    const rahabaCookie = cookieFor(rahaba.id)
 
     // -----------------------------------------------------------------------
-    // 1. Health & Cloudflare Origin Lock
+    // 1. Health & Cloudflare Origin Lock & CORS
     // -----------------------------------------------------------------------
     {
       const healthRes = await app.inject({ method: 'GET', url: '/api/health' })
@@ -125,12 +127,47 @@ try {
       const healthBody = healthRes.json()
       assert.equal(healthBody.status, 'operational')
       assert.equal(healthBody.service, 'betterway-os')
+      assert.equal(healthBody.db, 'sqlite')
+      assert.ok(typeof healthBody.time === 'string' && healthBody.time.length > 10)
+
+      // CORS checks
+      const corsAe = await app.inject({
+        method: 'OPTIONS',
+        url: '/api/v1/public/rates',
+        headers: { origin: 'https://betterwaymortgages.ae' },
+      })
+      assert.equal(corsAe.statusCode, 204)
+      assert.equal(corsAe.headers['access-control-allow-origin'], 'https://betterwaymortgages.ae')
+      assert.equal(corsAe.headers['access-control-allow-credentials'], 'true')
+
+      const corsLocal = await app.inject({
+        method: 'GET',
+        url: '/api/health',
+        headers: { origin: 'http://localhost:5173' },
+      })
+      assert.equal(corsLocal.headers['access-control-allow-origin'], 'http://localhost:5173')
+      assert.equal(corsLocal.headers['access-control-allow-credentials'], 'true')
+
+      const corsNull = await app.inject({
+        method: 'GET',
+        url: '/api/health',
+        headers: { origin: 'null' },
+      })
+      assert.equal(corsNull.headers['access-control-allow-origin'], undefined)
+      assert.equal(corsNull.headers['access-control-allow-credentials'], undefined)
 
       process.env.BW_CLOUDFLARE_EDGE_SECRET = 'edge-lock-secret-xyz'
       try {
         const lockedRes = await app.inject({ method: 'GET', url: '/api/v1/public/rates' })
         assert.equal(lockedRes.statusCode, 403, 'Non-health request without X-Betterway-Edge-Secret must return 403')
         assert.equal(lockedRes.json().error, 'ORIGIN_LOCKED')
+
+        const lockedOptions = await app.inject({
+          method: 'OPTIONS',
+          url: '/api/v1/public/rates',
+          headers: { origin: 'https://betterwaymortgages.ae' },
+        })
+        assert.equal(lockedOptions.statusCode, 403, 'OPTIONS must also fail closed when Origin Lock is active')
 
         const badEdgeRes = await app.inject({
           method: 'GET',
@@ -893,6 +930,181 @@ try {
       })
       assert.equal(deskToday.statusCode, 200)
       assert.equal(deskToday.json().counts.case, 1)
+
+      // ---------------------------------------------------------------------
+      // 11. Security & Contract Regressions (Fix Round 1)
+      // ---------------------------------------------------------------------
+      // A. Partner registration WITHOUT corporateBankName / corporateIban + preferredSplitPct, and no internal notes leak
+      const minimalPartnerBody = JSON.stringify({
+        contactName: 'Zara Siddiqui',
+        agencyName: 'Marina Horizon Realty LLC',
+        email: 'zara@marinahorizon.ae',
+        phone: '+971 50 888 7766',
+        reraOrn: 'ORN-9911',
+        preferredSplitPct: 25,
+        password: 'PartnerPass!2026',
+        agreement: true,
+        notes: 'INTERNAL_ADMIN_NOTE_MUST_NOT_LEAK',
+      })
+      const minPartnerRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/partner-portal/register',
+        headers: { 'content-type': 'application/json', ...signIntake(minimalPartnerBody) },
+        payload: minimalPartnerBody,
+      })
+      assert.equal(minPartnerRes.statusCode, 201, 'Partner registration without optional bank/IBAN fields must succeed')
+      const minPartnerJson = minPartnerRes.json()
+      assert.equal(minPartnerJson.partner.defaultSplitPct, 25)
+      assert.equal(minPartnerJson.partner.notes, undefined, 'sanitizePartnerPublic must omit internal admin notes')
+
+      // B. Unverified cf-connecting-ip spoofing must NOT bypass rate limits (on intake applications)
+      for (let i = 10; i <= 14; i++) {
+        const b = JSON.stringify({
+          applicant: {
+            fullName: `Spoof Applicant ${i}`,
+            email: `spoof.${i}@example.com`,
+            phone: `+971 50 900 10${i}`,
+            residency: 'expat_resident',
+            employmentType: 'salaried',
+            monthlyIncomeAed: 35_000,
+          },
+          property: {
+            emirate: 'Dubai',
+            community: 'JVC',
+            propertyValueAed: 1_500_000,
+            requestedLoanAed: 1_200_000,
+          },
+          consent: { creditCheck: true, shareWithBanks: true, privacyNotice: true },
+        })
+        const okRes = await app.inject({
+          method: 'POST',
+          url: '/api/v1/intake/applications',
+          headers: {
+            'content-type': 'application/json',
+            ...signIntake(b),
+            'cf-connecting-ip': `198.51.100.${100 + i}`,
+          },
+          payload: b,
+        })
+        assert.equal(okRes.statusCode, 201)
+      }
+      const spoofed6Body = JSON.stringify({
+        applicant: {
+          fullName: 'Spoof Applicant 15',
+          email: 'spoof.15@example.com',
+          phone: '+971 50 900 1015',
+          residency: 'expat_resident',
+          employmentType: 'salaried',
+          monthlyIncomeAed: 35_000,
+        },
+        property: { emirate: 'Dubai', community: 'JVC', propertyValueAed: 1_500_000, requestedLoanAed: 1_200_000 },
+        consent: { creditCheck: true, shareWithBanks: true, privacyNotice: true },
+      })
+      const spoofed6Res = await app.inject({
+        method: 'POST',
+        url: '/api/v1/intake/applications',
+        headers: {
+          'content-type': 'application/json',
+          ...signIntake(spoofed6Body),
+          'cf-connecting-ip': '198.51.100.250',
+        },
+        payload: spoofed6Body,
+      })
+      assert.equal(spoofed6Res.statusCode, 429, 'Unverified cf-connecting-ip spoofing must NOT bypass 5/15m IP cap')
+
+      // C. Portal auth allows valid login even after many valid sessions and blocks 16th failed attempt across references
+      for (let i = 1; i <= 15; i++) {
+        const failRes = await app.inject({
+          method: 'POST',
+          url: '/api/v1/portal/auth',
+          headers: { 'content-type': 'application/json', ...signRelayIp('203.0.113.88') },
+          payload: JSON.stringify({ refId: `BW-LGN-2026-FAKE${String(i).padStart(2, '0')}`, password: 'WrongPassword1!' }),
+        })
+        assert.equal(failRes.statusCode, 401)
+      }
+      const locked16 = await app.inject({
+        method: 'POST',
+        url: '/api/v1/portal/auth',
+        headers: { 'content-type': 'application/json', ...signRelayIp('203.0.113.88') },
+        payload: JSON.stringify({ refId: 'BW-LGN-2026-FAKE99', password: 'WrongPassword1!' }),
+      })
+      assert.equal(locked16.statusCode, 429, '16th failed portal auth across different refIds must be blocked with 429')
+
+      const validPortalRetry = await app.inject({
+        method: 'POST',
+        url: '/api/v1/portal/auth',
+        headers: { 'content-type': 'application/json', ...signRelayIp('203.0.113.89') },
+        payload: JSON.stringify({ refId: appRefId, password: clientPassword }),
+      })
+      assert.equal(validPortalRetry.statusCode, 200)
+
+      // D. POST /api/mortgage-desk/proposal persists to mortgage_proposals
+      const propRes = await app.inject({
+        method: 'POST',
+        url: '/api/mortgage-desk/proposal',
+        headers: { cookie: asifCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({
+          clientName: 'Hassan Al Maktoum',
+          propertyValueAed: 2_500_000,
+          options: [
+            { bankCode: 'ENBD', loanProfile: 'STL', financePct: 80, tenureMonths: 300 },
+            { bankCode: 'FAB', loanProfile: 'STL', financePct: 80, tenureMonths: 300 },
+          ],
+        }),
+      })
+      assert.equal(propRes.statusCode, 200)
+      const propJson = propRes.json()
+      assert.ok(propJson.id > 0 && propJson.proposalNo, 'Proposal endpoint must persist record in mortgage_proposals')
+      assert.equal(propJson.proposal.ready, true)
+      const dbProp = q.get<any>(`SELECT * FROM mortgage_proposals WHERE id = ?`, propJson.id)
+      assert.ok(dbProp && dbProp.client_name === 'Hassan Al Maktoum')
+
+      // E. Hikvision HR Manager session fallback (CSRF enforced) + employee email lookup
+      const hikNoCsrf = await app.inject({
+        method: 'POST',
+        url: '/api/v1/attendance/hikvision',
+        headers: { cookie: rahabaCookie, 'content-type': 'application/json' },
+        payload: JSON.stringify({ email: 'asif@betterwaymortgages.com', eventTime: new Date().toISOString() }),
+      })
+      assert.equal(hikNoCsrf.statusCode, 403, 'Cookie-authenticated Hikvision request without X-BW-Client must return 403')
+
+      const hikHrOk = await app.inject({
+        method: 'POST',
+        url: '/api/v1/attendance/hikvision',
+        headers: { cookie: rahabaCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({ email: 'asif@betterwaymortgages.com', eventTime: new Date().toISOString(), deviceSerial: 'HR-OVERRIDE' }),
+      })
+      assert.equal(hikHrOk.statusCode, 201)
+      assert.equal(hikHrOk.json().results[0].matched, true)
+      assert.equal(hikHrOk.json().results[0].employeeId > 0, true)
+
+      // F. Advisor Desk forbids HR_MANAGER & allows clearing scheduled_at to null
+      const hrDeskBlocked = await app.inject({
+        method: 'GET',
+        url: '/api/advisor-desk/today',
+        headers: { cookie: rahabaCookie },
+      })
+      assert.equal(hrDeskBlocked.statusCode, 403)
+
+      const scheduledPost = await app.inject({
+        method: 'POST',
+        url: '/api/advisor-desk/entries',
+        headers: { cookie: asifCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({
+          kind: 'valuation',
+          title: 'Palm Valuation',
+          scheduled_at: '2026-12-20T10:00:00Z',
+        }),
+      })
+      assert.equal(scheduledPost.statusCode, 200)
+      const clearedPatch = await app.inject({
+        method: 'PATCH',
+        url: `/api/advisor-desk/entries/${scheduledPost.json().row.id}`,
+        headers: { cookie: asifCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+        payload: JSON.stringify({ scheduled_at: null }),
+      })
+      assert.equal(clearedPatch.statusCode, 200)
+      assert.equal(clearedPatch.json().row.scheduled_at, null)
     }
   })
 } finally {

@@ -2,8 +2,9 @@ import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
 import { q, tx } from '../db'
 import { can, createRecord, getDef, SYSTEM_CTX } from '../engine'
-import { bad, nowIso, nowLocal } from '../util'
+import { bad, forbidden, nowIso, nowLocal } from '../util'
 import { extractProxyClientIp } from '../app'
+import { assertCookieCsrfIfBrowser } from './helpers'
 import {
   clampString,
   dubaiDateString,
@@ -15,6 +16,7 @@ import {
 
 interface HikvisionEventInput {
   employeeNoString: string
+  email?: string
   employeeName?: string
   eventTime: string
   deviceSerial: string
@@ -60,14 +62,16 @@ function parseHikvisionPayloads(body: unknown): HikvisionEventInput[] {
       acs.employeeNoString ?? acs.employeeNo ?? item.employeeNoString ?? item.empCode ?? item.emp_no ?? '',
       40,
     )
-    if (!empNo) continue
+    const email = clampString(acs.email ?? item.email ?? item.workEmail ?? '', 160).toLowerCase()
+    if (!empNo && !email) continue
     const eventTime = clampString(item.eventTime ?? item.dateTime ?? acs.time ?? nowIso(), 64)
     const deviceSerial = clampString(
       item.deviceSerial ?? acs.deviceSerialNo ?? acs.serialNo ?? item.deviceId ?? 'HIKVISION-OUDMETHA',
       80,
     )
     out.push({
-      employeeNoString: empNo,
+      employeeNoString: empNo || email,
+      email: email || undefined,
       employeeName: clampString(acs.name ?? item.employeeName ?? '', 120) || undefined,
       eventTime,
       deviceSerial,
@@ -89,16 +93,21 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
       if (!sigRes.ok) {
         return reply.code(sigRes.status).send({ error: sigRes.error })
       }
-    } else if (!req.user || (!req.user.isOwner && !can(req.user, 'attendance', 'create'))) {
+    } else if (!req.user) {
       return reply.code(401).send({ error: 'Hikvision HMAC signature or authorized HR/Operations session required' })
+    } else {
+      assertCookieCsrfIfBrowser(req)
+      if (!req.user.isOwner && !can(req.user, 'hr', 'create')) {
+        throw forbidden('HR or Operations authorization required for manual biometric punch recording')
+      }
     }
 
     const events = parseHikvisionPayloads(req.body)
     if (!events.length) {
-      throw bad('No valid Hikvision biometric events found in payload (employeeNoString is required)')
+      throw bad('No valid Hikvision biometric events found in payload (employeeNoString or email is required)')
     }
 
-    const clientIp = extractProxyClientIp(req)
+    const clientIp = extractProxyClientIp(req) || String(req.ip || '127.0.0.1')
     const results = tx(() => {
       const processed: Array<Record<string, unknown>> = []
 
@@ -110,16 +119,26 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
         const localStamp = nowLocal(evDate)
         const isoStamp = evDate.toISOString()
         const empCodeUpper = ev.employeeNoString.toUpperCase()
+        const emailLookup = (ev.email || (ev.employeeNoString.includes('@') ? ev.employeeNoString : '')).trim().toLowerCase()
 
         const emp = q.get<Record<string, any>>(
-          `SELECT e.id, e.emp_no, e.name, e.user_id
+          `SELECT e.id, e.emp_no, e.name, e.user_id, e.email
            FROM employees e
            LEFT JOIN users u ON u.id = e.user_id
            WHERE e.deleted_at IS NULL
-             AND (upper(COALESCE(e.emp_no, '')) = ? OR upper(COALESCE(u.emp_code, '')) = ?)
+             AND (
+               upper(COALESCE(e.emp_no, '')) = ?
+               OR upper(COALESCE(u.emp_code, '')) = ?
+               OR (? <> '' AND lower(COALESCE(e.email, '')) = ?)
+               OR (? <> '' AND lower(COALESCE(u.email, '')) = ?)
+             )
            LIMIT 1`,
           empCodeUpper,
           empCodeUpper,
+          emailLookup,
+          emailLookup,
+          emailLookup,
+          emailLookup,
         )
 
         if (!emp) {
