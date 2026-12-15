@@ -1,0 +1,1392 @@
+import crypto from 'node:crypto'
+import { db, q, qi, tx, isPg, columnsOf, tableExists } from './db'
+import { ENTITY_LIST } from '../shared/entities'
+import type { EntityDef, FieldDef } from '../shared/types'
+import { nowIso } from './util'
+
+export const MIGRATIONS: { id: string; sql: string }[] = [
+  {
+    id: '001_core_system_tables',
+    sql: `
+    CREATE TABLE IF NOT EXISTS sessions (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      last_seen TEXT NOT NULL,
+      ip TEXT,
+      user_agent TEXT,
+      device_id TEXT,
+      pw_fingerprint TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id);
+    CREATE INDEX IF NOT EXISTS ix_sessions_device ON sessions(device_id);
+
+    CREATE TABLE IF NOT EXISTS audit_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at TEXT NOT NULL,
+      user_id INTEGER,
+      user_name TEXT,
+      entity TEXT NOT NULL,
+      record_id INTEGER,
+      record_label TEXT,
+      action TEXT NOT NULL,
+      changes TEXT,
+      ip TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_audit_entity ON audit_log(entity, record_id);
+    CREATE INDEX IF NOT EXISTS ix_audit_at ON audit_log(at);
+
+    CREATE TABLE IF NOT EXISTS login_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at TEXT NOT NULL,
+      email TEXT,
+      user_id INTEGER,
+      success INTEGER NOT NULL,
+      reason TEXT,
+      ip TEXT,
+      user_agent TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_login_events_user ON login_events(user_id);
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'info',
+      title TEXT NOT NULL,
+      body TEXT,
+      link TEXT,
+      read_at TEXT,
+      created_at TEXT NOT NULL,
+      dedupe_key TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_notif_user ON notifications(user_id, read_at);
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_notif_dedupe ON notifications(user_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
+
+    CREATE TABLE IF NOT EXISTS comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entity TEXT NOT NULL,
+      record_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_comments_rec ON comments(entity, record_id);
+
+    CREATE TABLE IF NOT EXISTS record_refs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entity TEXT NOT NULL,
+      record_id INTEGER NOT NULL,
+      ref_type TEXT NOT NULL,
+      ref_value TEXT NOT NULL,
+      note TEXT,
+      created_by INTEGER,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_refs_rec ON record_refs(entity, record_id);
+    CREATE INDEX IF NOT EXISTS ix_refs_val ON record_refs(ref_value);
+
+    CREATE TABLE IF NOT EXISTS record_tags (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entity TEXT NOT NULL,
+      record_id INTEGER NOT NULL,
+      tag TEXT NOT NULL,
+      created_by INTEGER,
+      created_at TEXT NOT NULL,
+      UNIQUE(entity, record_id, tag)
+    );
+
+    CREATE TABLE IF NOT EXISTS record_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entity TEXT NOT NULL,
+      record_id INTEGER NOT NULL,
+      to_entity TEXT NOT NULL,
+      to_id INTEGER NOT NULL,
+      note TEXT,
+      created_by INTEGER,
+      created_at TEXT NOT NULL,
+      UNIQUE(entity, record_id, to_entity, to_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS record_likes (
+      entity TEXT NOT NULL,
+      record_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY(entity, record_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS video_calls (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entity TEXT NOT NULL,
+      record_id INTEGER NOT NULL,
+      room TEXT NOT NULL,
+      url TEXT NOT NULL,
+      created_by INTEGER,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_video_rec ON video_calls(entity, record_id);
+
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT,
+      updated_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS sequences (
+      key TEXT PRIMARY KEY,
+      value INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS webhook_deliveries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      webhook_id INTEGER NOT NULL,
+      event TEXT NOT NULL,
+      status INTEGER,
+      ok INTEGER,
+      response TEXT,
+      at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS approval_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entity TEXT NOT NULL,
+      record_id INTEGER NOT NULL,
+      requested_by INTEGER NOT NULL,
+      requested_at TEXT NOT NULL,
+      status TEXT NOT NULL,
+      decided_by INTEGER,
+      decided_at TEXT,
+      reason TEXT
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS ix_approval_pending ON approval_requests(entity, record_id) WHERE status = 'Pending';
+
+    CREATE TABLE IF NOT EXISTS email_drafts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      from_addr TEXT NOT NULL DEFAULT '',
+      to_addr TEXT NOT NULL DEFAULT '',
+      cc_addr TEXT NOT NULL DEFAULT '',
+      subject TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      version INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_email_drafts_user ON email_drafts(user_id, updated_at);
+
+    CREATE TABLE IF NOT EXISTS import_batches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entity TEXT NOT NULL,
+      file_hash TEXT NOT NULL,
+      created INTEGER NOT NULL DEFAULT 0,
+      failed INTEGER NOT NULL DEFAULT 0,
+      imported_by INTEGER,
+      imported_at TEXT NOT NULL,
+      UNIQUE(entity, file_hash)
+    );
+
+    CREATE TABLE IF NOT EXISTS lead_source_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_key TEXT NOT NULL UNIQUE,
+      source TEXT NOT NULL,
+      lead_id INTEGER,
+      new_lead INTEGER NOT NULL DEFAULT 0,
+      payload_json TEXT NOT NULL,
+      received_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_invites (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS share_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      token TEXT NOT NULL UNIQUE,
+      entity TEXT NOT NULL,
+      ref_ids TEXT NOT NULL,
+      title TEXT,
+      client_name TEXT,
+      created_by INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT,
+      revoked_at TEXT,
+      views INTEGER NOT NULL DEFAULT 0,
+      last_viewed_at TEXT
+    );
+    `,
+  },
+  {
+    id: '002_mobile_attendance_and_qr',
+    sql: `
+    CREATE TABLE IF NOT EXISTS mobile_devices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      employee_id INTEGER,
+      device_id TEXT NOT NULL,
+      device_name TEXT NOT NULL,
+      platform TEXT,
+      model TEXT,
+      manufacturer TEXT,
+      os_version TEXT,
+      app_version TEXT,
+      biometric_enabled INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'Trusted',
+      last_ip TEXT,
+      last_seen_at TEXT NOT NULL,
+      registered_at TEXT NOT NULL,
+      revoked_at TEXT,
+      revoked_reason TEXT,
+      UNIQUE(user_id, device_id)
+    );
+    CREATE INDEX IF NOT EXISTS ix_mob_dev_user ON mobile_devices(user_id, status);
+
+    CREATE TABLE IF NOT EXISTS staff_devices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      device_id TEXT NOT NULL,
+      label TEXT,
+      platform TEXT,
+      app_version TEXT,
+      biometric_enabled INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      first_seen TEXT NOT NULL,
+      last_seen TEXT NOT NULL,
+      decided_by INTEGER,
+      revoked_at TEXT,
+      revoked_reason TEXT,
+      UNIQUE(user_id, device_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS reception_qr_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      token_code TEXT NOT NULL UNIQUE,
+      short_code TEXT NOT NULL,
+      branch_id INTEGER,
+      office_network_hint TEXT,
+      issued_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      scans_count INTEGER NOT NULL DEFAULT 0,
+      created_by INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS ix_qr_tok_exp ON reception_qr_tokens(expires_at);
+
+    CREATE TABLE IF NOT EXISTS qr_used_nonces (
+      nonce_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      window_id INTEGER NOT NULL,
+      used_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_qr_nonce_exp ON qr_used_nonces(expires_at);
+
+    CREATE TABLE IF NOT EXISTS duty_location_batches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      field_session_id INTEGER NOT NULL,
+      employee_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      device_id TEXT,
+      points_json TEXT NOT NULL,
+      points_count INTEGER NOT NULL DEFAULT 1,
+      last_lat TEXT,
+      last_lng TEXT,
+      accuracy_m REAL,
+      battery_pct INTEGER,
+      network_type TEXT,
+      recorded_at TEXT NOT NULL,
+      received_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_duty_batch_session ON duty_location_batches(field_session_id, received_at);
+
+    CREATE TABLE IF NOT EXISTS staff_live_locations (
+      user_id INTEGER PRIMARY KEY,
+      employee_id INTEGER,
+      field_session_id INTEGER,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      accuracy_m REAL,
+      speed_mps REAL,
+      heading REAL,
+      battery_pct INTEGER,
+      purpose TEXT,
+      community TEXT,
+      is_flagged INTEGER NOT NULL DEFAULT 0,
+      flag_reason TEXT,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_staff_live_updated ON staff_live_locations(updated_at);
+
+    CREATE TABLE IF NOT EXISTS workday_states (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      employee_id INTEGER,
+      work_date TEXT NOT NULL,
+      presence_mode TEXT NOT NULL DEFAULT 'Office Work',
+      break_started_at TEXT,
+      break_minutes INTEGER NOT NULL DEFAULT 0,
+      checklist_json TEXT,
+      onboarding_json TEXT,
+      exit_json TEXT,
+      handover_to_user_id INTEGER,
+      handover_notes TEXT,
+      safety_confirmed_at TEXT,
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, work_date)
+    );
+
+    CREATE TABLE IF NOT EXISTS offline_sync_queue_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL,
+      device_id TEXT,
+      action_type TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      result_json TEXT,
+      queued_at TEXT NOT NULL,
+      synced_at TEXT NOT NULL
+    );
+    `,
+  },
+  {
+    id: '003_inside_chat_pbx_push',
+    sql: `
+    CREATE TABLE IF NOT EXISTS chat_threads (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT,
+      kind TEXT NOT NULL,
+      description TEXT,
+      announce INTEGER NOT NULL DEFAULT 0,
+      system_key TEXT,
+      created_by INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS chat_members (
+      thread_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      role TEXT NOT NULL DEFAULT 'member',
+      last_read_id INTEGER NOT NULL DEFAULT 0,
+      last_delivered_id INTEGER NOT NULL DEFAULT 0,
+      pinned INTEGER NOT NULL DEFAULT 0,
+      muted INTEGER NOT NULL DEFAULT 0,
+      archived INTEGER NOT NULL DEFAULT 0,
+      joined_at TEXT,
+      PRIMARY KEY (thread_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS chat_members_user ON chat_members(user_id);
+
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      thread_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'text',
+      body TEXT NOT NULL,
+      reply_to_id INTEGER,
+      forwarded INTEGER NOT NULL DEFAULT 0,
+      file_stored TEXT,
+      file_name TEXT,
+      file_mime TEXT,
+      file_size INTEGER,
+      edited_at TEXT,
+      deleted_at TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS chat_messages_thread ON chat_messages(thread_id, id);
+
+    CREATE TABLE IF NOT EXISTS chat_reactions (
+      message_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      emoji TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (message_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      device_id TEXT,
+      channel TEXT NOT NULL DEFAULT 'web_push',
+      endpoint_or_token TEXT NOT NULL UNIQUE,
+      p256dh TEXT,
+      auth_secret TEXT,
+      user_agent TEXT,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      last_used_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_push_sub_user ON push_subscriptions(user_id, active);
+    CREATE INDEX IF NOT EXISTS ix_push_sub_device ON push_subscriptions(device_id);
+
+    CREATE TABLE IF NOT EXISTS pbx_extensions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL UNIQUE,
+      extension_no TEXT NOT NULL UNIQUE,
+      pbx_id TEXT NOT NULL DEFAULT '',
+      sip_login TEXT NOT NULL DEFAULT '',
+      display_name TEXT NOT NULL DEFAULT '',
+      caller_id TEXT NOT NULL DEFAULT '',
+      recording_enabled INTEGER NOT NULL DEFAULT 1,
+      is_default_responsible INTEGER NOT NULL DEFAULT 0,
+      is_online INTEGER NOT NULL DEFAULT 0,
+      webrtc_key_enc TEXT NOT NULL DEFAULT '',
+      webrtc_key_expires_at TEXT,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_pbx_ext_user ON pbx_extensions(user_id);
+    CREATE INDEX IF NOT EXISTS ix_pbx_ext_no ON pbx_extensions(extension_no);
+
+    CREATE TABLE IF NOT EXISTS pbx_calls (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      pbx_call_id TEXT NOT NULL UNIQUE,
+      call_id_with_rec TEXT,
+      direction TEXT NOT NULL DEFAULT 'in',
+      event_state TEXT NOT NULL DEFAULT 'ringing',
+      caller_id TEXT NOT NULL DEFAULT '',
+      called_did TEXT NOT NULL DEFAULT '',
+      destination TEXT NOT NULL DEFAULT '',
+      internal_ext TEXT NOT NULL DEFAULT '',
+      user_id INTEGER,
+      contact_name TEXT,
+      party_id INTEGER,
+      lead_id INTEGER,
+      is_vault_masked INTEGER NOT NULL DEFAULT 0,
+      vault_lead_id INTEGER,
+      vault_ref TEXT NOT NULL DEFAULT '',
+      disposition TEXT NOT NULL DEFAULT '',
+      duration_sec INTEGER NOT NULL DEFAULT 0,
+      is_recorded INTEGER NOT NULL DEFAULT 0,
+      recording_url TEXT,
+      recording_expires_at TEXT,
+      started_at TEXT NOT NULL,
+      answered_at TEXT,
+      ended_at TEXT,
+      notes TEXT NOT NULL DEFAULT '',
+      raw_json TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_pbx_calls_user ON pbx_calls(user_id, started_at);
+    CREATE INDEX IF NOT EXISTS ix_pbx_calls_ext ON pbx_calls(internal_ext, started_at);
+    CREATE INDEX IF NOT EXISTS ix_pbx_calls_started ON pbx_calls(started_at);
+    CREATE INDEX IF NOT EXISTS ix_pbx_calls_vault ON pbx_calls(is_vault_masked, vault_lead_id);
+
+    CREATE TABLE IF NOT EXISTS pbx_sms (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      direction TEXT NOT NULL DEFAULT 'out',
+      phone TEXT NOT NULL,
+      sender_id TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'sent',
+      cost REAL,
+      parts INTEGER DEFAULT 1,
+      error TEXT,
+      user_id INTEGER,
+      contact_name TEXT,
+      party_id INTEGER,
+      lead_id INTEGER,
+      is_vault_masked INTEGER NOT NULL DEFAULT 0,
+      vault_lead_id INTEGER,
+      vault_ref TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_pbx_sms_phone ON pbx_sms(phone, id);
+    CREATE INDEX IF NOT EXISTS ix_pbx_sms_user ON pbx_sms(user_id, id);
+    CREATE INDEX IF NOT EXISTS ix_pbx_sms_vault ON pbx_sms(is_vault_masked, vault_lead_id);
+
+    CREATE TABLE IF NOT EXISTS pbx_blacklist (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      phone TEXT NOT NULL UNIQUE,
+      reason TEXT NOT NULL DEFAULT '',
+      created_by INTEGER,
+      created_at TEXT NOT NULL
+    );
+    `,
+  },
+  {
+    id: '004_crm_vault_and_workspace_tools',
+    sql: `
+    CREATE TABLE IF NOT EXISTS crm_vault_leads (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      vault_ref TEXT NOT NULL UNIQUE,
+      lead_category TEXT NOT NULL DEFAULT 'Mortgage Borrower',
+      client_name_enc TEXT NOT NULL DEFAULT '',
+      phone_enc TEXT NOT NULL DEFAULT '',
+      phone_hash TEXT NOT NULL DEFAULT '',
+      secondary_phone_enc TEXT NOT NULL DEFAULT '',
+      secondary_phone_hash TEXT NOT NULL DEFAULT '',
+      email_enc TEXT NOT NULL DEFAULT '',
+      email_hash TEXT NOT NULL DEFAULT '',
+      private_details_enc TEXT NOT NULL DEFAULT '',
+      community_area TEXT NOT NULL DEFAULT '',
+      mortgage_purpose TEXT NOT NULL DEFAULT '',
+      loan_band TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'Direct',
+      advisor_brief TEXT NOT NULL DEFAULT '',
+      share_mode TEXT NOT NULL DEFAULT 'masked',
+      status TEXT NOT NULL DEFAULT 'In Vault',
+      assigned_user_id INTEGER,
+      assigned_by_user_id INTEGER,
+      assigned_at TEXT,
+      agent_notes TEXT NOT NULL DEFAULT '',
+      last_contacted_at TEXT,
+      created_by INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_cvl_assigned ON crm_vault_leads(assigned_user_id, deleted_at);
+    CREATE INDEX IF NOT EXISTS ix_cvl_phone_hash ON crm_vault_leads(phone_hash);
+    CREATE INDEX IF NOT EXISTS ix_cvl_email_hash ON crm_vault_leads(email_hash);
+
+    CREATE TABLE IF NOT EXISTS crm_vault_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      vault_lead_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL,
+      channel TEXT NOT NULL,
+      status TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_cvll_lead ON crm_vault_logs(vault_lead_id, id);
+
+    CREATE TABLE IF NOT EXISTS crm_vault_remarks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      vault_lead_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL DEFAULT '',
+      outcome TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      next_follow_up_at TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_cvlr_lead ON crm_vault_remarks(vault_lead_id, id);
+
+    CREATE TABLE IF NOT EXISTS sticky_notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_id INTEGER NOT NULL,
+      owner_name TEXT,
+      for_user_id INTEGER,
+      broadcast INTEGER NOT NULL DEFAULT 0,
+      title TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      color TEXT NOT NULL DEFAULT 'yellow',
+      kind TEXT NOT NULL DEFAULT 'note',
+      remind_at TEXT,
+      repeat TEXT NOT NULL DEFAULT 'none',
+      pinned INTEGER NOT NULL DEFAULT 0,
+      done_by TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_sticky_notes_owner ON sticky_notes(owner_id, deleted_at);
+    CREATE INDEX IF NOT EXISTS ix_sticky_notes_for ON sticky_notes(for_user_id, deleted_at);
+
+    CREATE TABLE IF NOT EXISTS task_followups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      task_id INTEGER NOT NULL,
+      author_id INTEGER NOT NULL,
+      author_name TEXT NOT NULL,
+      channel TEXT NOT NULL DEFAULT 'Call',
+      outcome TEXT NOT NULL DEFAULT 'Reached — Moving Forward',
+      stage TEXT NOT NULL DEFAULT 'In progress',
+      note TEXT NOT NULL,
+      next_action TEXT,
+      next_followup_date TEXT,
+      next_followup_time TEXT,
+      contact_name TEXT,
+      contact_phone TEXT,
+      attachment_ids_json TEXT NOT NULL DEFAULT '[]',
+      escalated INTEGER NOT NULL DEFAULT 0,
+      reassigned_to_id INTEGER,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_task_followups_task ON task_followups(task_id, id);
+    CREATE INDEX IF NOT EXISTS ix_task_followups_next ON task_followups(next_followup_date);
+
+    CREATE TABLE IF NOT EXISTS custom_lists (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      list_key TEXT NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      section_key TEXT NOT NULL DEFAULT 'tools',
+      visible_to TEXT NOT NULL DEFAULT 'staff',
+      fields_json TEXT NOT NULL,
+      created_by INTEGER,
+      created_by_name TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_custom_lists_key ON custom_lists(list_key);
+
+    CREATE TABLE IF NOT EXISTS custom_list_rows (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      list_id INTEGER NOT NULL,
+      data_json TEXT NOT NULL,
+      created_by INTEGER,
+      created_by_name TEXT,
+      created_at TEXT NOT NULL,
+      updated_by INTEGER,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_custom_list_rows_list ON custom_list_rows(list_id, deleted_at);
+
+    CREATE TABLE IF NOT EXISTS user_ui_preferences (
+      user_id INTEGER PRIMARY KEY,
+      prefs_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS word_documents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      html_content TEXT NOT NULL DEFAULT '',
+      rtl INTEGER NOT NULL DEFAULT 0,
+      include_letterhead INTEGER NOT NULL DEFAULT 1,
+      include_seal INTEGER NOT NULL DEFAULT 0,
+      include_signature INTEGER NOT NULL DEFAULT 0,
+      source_template_id INTEGER,
+      linked_entity TEXT,
+      linked_id INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_word_docs_user ON word_documents(user_id, deleted_at, updated_at);
+    `,
+  },
+  {
+    id: '005_dual_owner_privacy_and_approvals',
+    sql: `
+    CREATE TABLE IF NOT EXISTS privacy_fast_track_jobs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ref_code TEXT NOT NULL UNIQUE,
+      created_by_owner_id INTEGER NOT NULL,
+      private_to_owner_id INTEGER,
+      client_name TEXT NOT NULL,
+      client_phone TEXT,
+      client_email TEXT,
+      property_label TEXT NOT NULL,
+      community TEXT,
+      developer_name TEXT,
+      deal_type TEXT NOT NULL DEFAULT 'Residential Mortgage',
+      deal_value_aed REAL NOT NULL DEFAULT 0,
+      loan_amount_aed REAL NOT NULL DEFAULT 0,
+      expected_cash_aed REAL NOT NULL DEFAULT 0,
+      urgency TEXT NOT NULL DEFAULT 'IMMEDIATE_CASH',
+      stage_12 TEXT NOT NULL DEFAULT '05_SUBMIT',
+      target_cash_date TEXT,
+      cash_status TEXT NOT NULL DEFAULT 'ARRANGING',
+      status TEXT NOT NULL DEFAULT 'Active',
+      notes TEXT,
+      created_by INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_pft_jobs_owner ON privacy_fast_track_jobs(private_to_owner_id, status);
+
+    CREATE TABLE IF NOT EXISTS privacy_fast_track_invoices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      job_id INTEGER,
+      created_by_owner_id INTEGER NOT NULL,
+      private_to_owner_id INTEGER,
+      invoice_no TEXT NOT NULL UNIQUE,
+      client_name TEXT NOT NULL,
+      client_trn TEXT,
+      description TEXT NOT NULL,
+      subtotal_aed REAL NOT NULL DEFAULT 0,
+      vat_rate REAL NOT NULL DEFAULT 5,
+      vat_aed REAL NOT NULL DEFAULT 0,
+      total_aed REAL NOT NULL DEFAULT 0,
+      corporate_iban TEXT NOT NULL DEFAULT '',
+      due_date TEXT,
+      status TEXT NOT NULL DEFAULT 'Issued',
+      paid_at TEXT,
+      notes TEXT,
+      created_by INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_pft_inv_job ON privacy_fast_track_invoices(job_id, status);
+
+    CREATE TABLE IF NOT EXISTS privacy_fast_track_docs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      job_id INTEGER,
+      created_by_owner_id INTEGER NOT NULL,
+      private_to_owner_id INTEGER,
+      title TEXT NOT NULL,
+      doc_type TEXT NOT NULL DEFAULT 'Executive Mandate',
+      content_text TEXT NOT NULL DEFAULT '',
+      storage_path TEXT NOT NULL DEFAULT '',
+      sealed_by INTEGER,
+      sealed_at TEXT,
+      created_by INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_pft_docs_job ON privacy_fast_track_docs(job_id);
+
+    CREATE TABLE IF NOT EXISTS owner_approvals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      approval_kind TEXT NOT NULL,
+      approval_mode TEXT NOT NULL DEFAULT '1_OF_2',
+      requires_dual_owner INTEGER NOT NULL DEFAULT 0,
+      reference_table TEXT NOT NULL,
+      reference_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      amount_aed REAL NOT NULL DEFAULT 0,
+      requested_by INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      owner_1_id INTEGER,
+      owner_1_at TEXT,
+      owner_1_note TEXT DEFAULT '',
+      owner_2_id INTEGER,
+      owner_2_at TEXT,
+      owner_2_note TEXT DEFAULT '',
+      rejected_by INTEGER,
+      rejected_at TEXT,
+      rejection_note TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_owner_app_status ON owner_approvals(status, requires_dual_owner, created_at);
+    CREATE INDEX IF NOT EXISTS ix_owner_app_ref ON owner_approvals(reference_table, reference_id);
+
+    CREATE TABLE IF NOT EXISTS document_seal_approvals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      requester_user_id INTEGER NOT NULL,
+      requester_name TEXT NOT NULL,
+      requester_email TEXT NOT NULL,
+      requester_role TEXT NOT NULL,
+      source_type TEXT NOT NULL,
+      source_entity TEXT,
+      source_id INTEGER,
+      document_title TEXT NOT NULL,
+      recipient_name TEXT,
+      reason TEXT NOT NULL,
+      content_hash TEXT,
+      include_seal INTEGER NOT NULL DEFAULT 1,
+      include_signature INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      decided_by_user_id INTEGER,
+      decided_by_name TEXT,
+      decision_note TEXT,
+      decided_at TEXT,
+      expires_at TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_seal_app_req ON document_seal_approvals(requester_user_id, status, created_at);
+    CREATE INDEX IF NOT EXISTS ix_seal_app_status ON document_seal_approvals(status, created_at);
+
+    CREATE TABLE IF NOT EXISTS closing_forensic_dossiers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      dossier_no TEXT NOT NULL UNIQUE,
+      track TEXT NOT NULL DEFAULT 'Secondary Mortgage',
+      title TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'In Progress',
+      mortgage_case_id INTEGER,
+      bank_id INTEGER,
+      advisor_id INTEGER,
+      advisor_name TEXT,
+      community TEXT,
+      building_or_project TEXT,
+      unit_no TEXT,
+      client_name TEXT NOT NULL,
+      client_phone TEXT,
+      client_email TEXT,
+      client_passport_eid TEXT,
+      property_price_aed REAL DEFAULT 0,
+      loan_amount_aed REAL DEFAULT 0,
+      dld_fee_aed REAL DEFAULT 0,
+      dsa_commission_aed REAL DEFAULT 0,
+      vat_aed REAL DEFAULT 0,
+      payment_mode TEXT DEFAULT 'Bank Manager Cheque',
+      bank_fol_ref TEXT,
+      noc_ref TEXT,
+      trustee_date TEXT,
+      stages_json TEXT,
+      notes TEXT,
+      created_by INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_cfd_track ON closing_forensic_dossiers(track, status);
+
+    CREATE TABLE IF NOT EXISTS closing_cheque_ledger (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      dossier_id INTEGER NOT NULL,
+      cheque_no TEXT,
+      bank_name TEXT,
+      payee_name TEXT,
+      payer_name TEXT,
+      purpose TEXT NOT NULL DEFAULT 'Bank Disbursal Cheque',
+      payment_method TEXT NOT NULL DEFAULT 'Manager Cheque',
+      amount_aed REAL NOT NULL DEFAULT 0,
+      cheque_date TEXT,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      cleared_date TEXT,
+      notes TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_ccl_dossier ON closing_cheque_ledger(dossier_id, cheque_date);
+
+    CREATE TABLE IF NOT EXISTS forensic_field_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      report_no TEXT NOT NULL UNIQUE,
+      report_type TEXT NOT NULL DEFAULT 'Bank / Client Meeting',
+      submitted_by_user_id INTEGER NOT NULL,
+      submitted_by_name TEXT,
+      employee_id INTEGER,
+      field_session_id INTEGER,
+      mortgage_case_id INTEGER,
+      visit_date TEXT NOT NULL,
+      community TEXT,
+      building_or_project TEXT,
+      gps_lat TEXT,
+      gps_lng TEXT,
+      gps_accuracy_m REAL,
+      gps_address_label TEXT,
+      verification_status TEXT NOT NULL DEFAULT 'Pending Verification',
+      verified_by_user_id INTEGER,
+      verified_by_name TEXT,
+      verified_at TEXT,
+      verification_notes TEXT,
+      met_person_name TEXT,
+      met_person_role TEXT,
+      met_person_phone TEXT,
+      met_person_email TEXT,
+      loan_amount_aed REAL DEFAULT 0,
+      outcome TEXT NOT NULL DEFAULT 'Follow-Up Pending',
+      next_action_date TEXT,
+      photos_json TEXT,
+      forensic_notes TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_ffr_submitter ON forensic_field_reports(submitted_by_user_id, visit_date);
+
+    CREATE TABLE IF NOT EXISTS owner_commission_expenses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entry_no TEXT NOT NULL UNIQUE,
+      entry_type TEXT NOT NULL DEFAULT 'DSA Commission',
+      advisor_id INTEGER,
+      employee_id INTEGER,
+      advisor_name TEXT NOT NULL,
+      deal_ref TEXT,
+      bank_name TEXT,
+      track TEXT DEFAULT 'Residential Mortgage',
+      gross_amount_aed REAL DEFAULT 0,
+      split_pct REAL DEFAULT 50,
+      net_amount_aed REAL NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      payment_mode TEXT NOT NULL DEFAULT 'Corporate Bank Transfer',
+      payment_reference TEXT,
+      entry_date TEXT NOT NULL,
+      settled_date TEXT,
+      expense_category TEXT,
+      is_third_party INTEGER NOT NULL DEFAULT 0,
+      partner_agency_name TEXT,
+      partner_iban TEXT,
+      notes TEXT,
+      created_by INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_oce_advisor ON owner_commission_expenses(entry_type, status, advisor_name);
+    `,
+  },
+  {
+    id: '006_case_logins_rates_desk_academy_ai',
+    sql: `
+    CREATE TABLE IF NOT EXISTS case_logins (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ref_id TEXT NOT NULL UNIQUE,
+      created_by_user_id INTEGER NOT NULL,
+      created_by_name TEXT NOT NULL,
+      created_by_role TEXT NOT NULL,
+      team_manager_user_id INTEGER,
+      operations_manager_id INTEGER,
+      created_date_dubai TEXT NOT NULL,
+      source_lead_id INTEGER,
+      lead_channel TEXT NOT NULL DEFAULT 'Direct',
+      partner_ref TEXT,
+      pipeline_stage TEXT NOT NULL DEFAULT '04_COLLECT_PAPERS',
+      corporate_stage TEXT NOT NULL DEFAULT 'CASE_LOGIN_OPENED',
+      property_details_json TEXT NOT NULL DEFAULT '{}',
+      main_applicant_json TEXT NOT NULL,
+      co_borrower_json TEXT,
+      stage_history_json TEXT NOT NULL DEFAULT '[]',
+      information_sheet_json TEXT,
+      ops_handoff_json TEXT,
+      bank_logins_json TEXT NOT NULL DEFAULT '[]',
+      bank_mail_thread_json TEXT NOT NULL DEFAULT '[]',
+      bank_doc_requests_json TEXT NOT NULL DEFAULT '[]',
+      handoff_alerts_json TEXT NOT NULL DEFAULT '[]',
+      portal_temp_password_hash TEXT NOT NULL,
+      portal_password_hash TEXT,
+      portal_enabled INTEGER NOT NULL DEFAULT 1,
+      portal_activated INTEGER NOT NULL DEFAULT 0,
+      portal_activated_at TEXT,
+      portal_last_login_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_case_logins_creator ON case_logins(created_by_user_id, created_date_dubai);
+    CREATE INDEX IF NOT EXISTS ix_case_logins_stage ON case_logins(pipeline_stage, created_date_dubai);
+    CREATE INDEX IF NOT EXISTS ix_case_logins_tm ON case_logins(team_manager_user_id);
+
+    CREATE TABLE IF NOT EXISTS case_login_documents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      case_login_id INTEGER NOT NULL,
+      doc_key TEXT,
+      owner_role TEXT NOT NULL,
+      category TEXT NOT NULL,
+      doc_name TEXT NOT NULL,
+      mandatory INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'pending',
+      file_name TEXT,
+      file_size_bytes INTEGER,
+      mime_type TEXT,
+      storage_path TEXT,
+      uploaded_by TEXT,
+      uploaded_at TEXT,
+      notes TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_cl_docs_case ON case_login_documents(case_login_id, owner_role);
+
+    CREATE TABLE IF NOT EXISTS case_login_notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      case_login_id INTEGER NOT NULL,
+      author_type TEXT NOT NULL,
+      author_user_id INTEGER,
+      author_name TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_cl_notes_case ON case_login_notes(case_login_id, id);
+
+    CREATE TABLE IF NOT EXISTS advisor_desk_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      user_id INTEGER NOT NULL,
+      title TEXT NOT NULL DEFAULT '',
+      purpose TEXT NOT NULL DEFAULT '',
+      stage TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Open',
+      contact_name TEXT NOT NULL DEFAULT '',
+      contact_phone TEXT NOT NULL DEFAULT '',
+      contact_email TEXT NOT NULL DEFAULT '',
+      community TEXT NOT NULL DEFAULT '',
+      project TEXT NOT NULL DEFAULT '',
+      bank_name TEXT NOT NULL DEFAULT '',
+      property_value_aed REAL,
+      loan_amount_aed REAL,
+      ltv_pct REAL,
+      scheduled_at TEXT,
+      context TEXT NOT NULL DEFAULT '',
+      outcome TEXT NOT NULL DEFAULT '',
+      next_step TEXT NOT NULL DEFAULT '',
+      next_step_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_ade_user ON advisor_desk_entries(user_id, kind, deleted_at);
+    CREATE INDEX IF NOT EXISTS ix_ade_created ON advisor_desk_entries(created_at);
+
+    CREATE TABLE IF NOT EXISTS eibor_snapshots (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      snapshot_id TEXT NOT NULL UNIQUE,
+      as_of_date TEXT NOT NULL,
+      overnight REAL,
+      one_week REAL,
+      one_month REAL,
+      three_month REAL NOT NULL,
+      six_month REAL,
+      one_year REAL,
+      source TEXT NOT NULL DEFAULT 'CBUAE',
+      raw_json TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_eibor_date ON eibor_snapshots(as_of_date, id);
+
+    CREATE TABLE IF NOT EXISTS rate_drafts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      draft_code TEXT NOT NULL UNIQUE,
+      bank_code TEXT NOT NULL,
+      loan_profile TEXT NOT NULL,
+      proposed_rate_pct REAL NOT NULL,
+      proposed_revert_margin_pct REAL,
+      source TEXT NOT NULL DEFAULT 'Sheet Sync',
+      status TEXT NOT NULL DEFAULT 'Pending Owner Approval',
+      submitted_by INTEGER,
+      decided_by INTEGER,
+      decided_at TEXT,
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_rate_drafts_status ON rate_drafts(status, bank_code);
+
+    CREATE TABLE IF NOT EXISTS academy_progress (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      course_id TEXT NOT NULL,
+      lesson_id TEXT NOT NULL,
+      quiz_score INTEGER,
+      completed_at TEXT NOT NULL,
+      UNIQUE (user_id, lesson_id)
+    );
+    CREATE INDEX IF NOT EXISTS ix_academy_user ON academy_progress(user_id, course_id);
+
+    CREATE TABLE IF NOT EXISTS ai_provider_routes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      label TEXT NOT NULL,
+      provider_key TEXT NOT NULL,
+      base_url TEXT NOT NULL DEFAULT '',
+      api_key_enc TEXT NOT NULL DEFAULT '',
+      model_id TEXT NOT NULL,
+      lanes_json TEXT NOT NULL DEFAULT '["general"]',
+      tier TEXT NOT NULL DEFAULT 'free',
+      priority INTEGER NOT NULL DEFAULT 100,
+      zero_retention INTEGER NOT NULL DEFAULT 0,
+      rpm_limit INTEGER NOT NULL DEFAULT 30,
+      rpd_limit INTEGER NOT NULL DEFAULT 1000,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      cooldown_until TEXT,
+      last_error TEXT,
+      last_ok_at TEXT,
+      req_today INTEGER NOT NULL DEFAULT 0,
+      tokens_today INTEGER NOT NULL DEFAULT 0,
+      stats_date TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_ai_routes_enabled ON ai_provider_routes(enabled, priority);
+
+    CREATE TABLE IF NOT EXISTS ai_conversations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      title TEXT NOT NULL DEFAULT 'New chat',
+      mode TEXT NOT NULL DEFAULT 'general',
+      pinned INTEGER NOT NULL DEFAULT 0,
+      confidential INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_ai_conv_user ON ai_conversations(user_id, updated_at);
+
+    CREATE TABLE IF NOT EXISTS ai_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      conversation_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      model_used TEXT,
+      provider_used TEXT,
+      tokens INTEGER NOT NULL DEFAULT 0,
+      pii_redacted INTEGER NOT NULL DEFAULT 0,
+      attachments_json TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_ai_msg_conv ON ai_messages(conversation_id, id);
+    CREATE INDEX IF NOT EXISTS ix_ai_msg_user ON ai_messages(user_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS ai_usage_daily (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      usage_date TEXT NOT NULL,
+      req_count INTEGER NOT NULL DEFAULT 0,
+      token_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, usage_date)
+    );
+
+    CREATE TABLE IF NOT EXISTS sip_extensions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL UNIQUE,
+      extension_no TEXT NOT NULL UNIQUE,
+      sip_username TEXT NOT NULL,
+      sip_password_enc TEXT NOT NULL DEFAULT '',
+      display_name TEXT,
+      allow_direct_dial INTEGER NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sip_vault_call_tokens (
+      token_hash TEXT PRIMARY KEY,
+      vault_lead_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      target_phone_enc TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      consumed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_sip_vct_user ON sip_vault_call_tokens(user_id, expires_at);
+
+    CREATE TABLE IF NOT EXISTS sip_ws_sessions (
+      jti TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      extension_no TEXT NOT NULL,
+      sip_username TEXT NOT NULL,
+      session_hash TEXT,
+      issued_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_sip_ws_user ON sip_ws_sessions(user_id, expires_at);
+    CREATE INDEX IF NOT EXISTS ix_sip_ws_sess ON sip_ws_sessions(session_hash);
+    `,
+  },
+  {
+    id: '007_ecs_multitask_state',
+    sql: `
+    CREATE TABLE IF NOT EXISTS app_rate_limits (
+      key TEXT PRIMARY KEY,
+      hits INTEGER NOT NULL DEFAULT 0,
+      window_start INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_rate_limits_exp ON app_rate_limits(expires_at);
+
+    CREATE TABLE IF NOT EXISTS live_ack_tokens (
+      user_id INTEGER NOT NULL,
+      event_id TEXT NOT NULL,
+      device_token TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, event_id)
+    );
+    CREATE INDEX IF NOT EXISTS ix_live_ack_exp ON live_ack_tokens(expires_at);
+
+    CREATE TABLE IF NOT EXISTS scheduled_runs (
+      job TEXT NOT NULL,
+      run_date TEXT NOT NULL,
+      ran_at TEXT NOT NULL,
+      PRIMARY KEY (job, run_date)
+    );
+    `,
+  },
+]
+
+/** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */
+export const translateDdlForPg = (sql: string) =>
+  sql
+    .replace(/INTEGER PRIMARY KEY AUTOINCREMENT/g, 'BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY')
+    .replace(/\bINTEGER\b/g, 'BIGINT')
+    .replace(/\bREAL\b/g, 'DOUBLE PRECISION')
+
+export const ddl = (sql: string, pg = isPg) => (pg ? translateDdlForPg(sql) : sql)
+
+const PG_COMPAT = `CREATE OR REPLACE FUNCTION round(double precision, integer) RETURNS double precision LANGUAGE sql IMMUTABLE AS 'SELECT round($1::numeric, $2)::double precision'`
+
+const colType = (f: FieldDef): string => {
+  switch (f.type) {
+    case 'int':
+    case 'ref':
+    case 'bool':
+    case 'money':
+      return isPg ? 'BIGINT' : 'INTEGER'
+    case 'number':
+    case 'percent':
+      return isPg ? 'DOUBLE PRECISION' : 'REAL'
+    default:
+      return 'TEXT'
+  }
+}
+
+const storedFields = (def: EntityDef) => def.fields.filter(f => !f.virtual)
+
+const entitySchemaSignature = () => {
+  const raw = ENTITY_LIST.map(def => {
+    const flds = storedFields(def)
+      .map(
+        f =>
+          `${f.name}:${colType(f)}:${f.unique ? 'u' : ''}:${f.type === 'ref' || f.name === def.statusField || f.search || (f.type === 'date' && f.list) ? 'i' : ''}`,
+      )
+      .join(',')
+    return `${def.key}(${flds})`
+  }).join(';')
+  return 'entity_ddl_' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16)
+}
+
+function ensureAuditLogImmutability() {
+  if (isPg) {
+    db.exec(`
+      CREATE OR REPLACE FUNCTION bw_audit_log_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'audit_log is immutable';
+      END $$;
+      DROP TRIGGER IF EXISTS tr_audit_log_immutable ON audit_log;
+      CREATE TRIGGER tr_audit_log_immutable BEFORE UPDATE OR DELETE ON audit_log FOR EACH ROW EXECUTE FUNCTION bw_audit_log_immutable();
+    `)
+    return
+  }
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS tr_audit_log_no_update
+      BEFORE UPDATE ON audit_log
+      BEGIN SELECT RAISE(ABORT, 'audit_log is immutable'); END;
+    CREATE TRIGGER IF NOT EXISTS tr_audit_log_no_delete
+      BEFORE DELETE ON audit_log
+      BEGIN SELECT RAISE(ABORT, 'audit_log is immutable'); END;
+  `)
+}
+
+export function syncSchema() {
+  if (isPg) db.exec(PG_COMPAT)
+  db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL)`)
+  const done = new Set(q.all<{ id: string }>('SELECT id FROM schema_migrations').map(r => r.id))
+  for (const m of MIGRATIONS) {
+    if (done.has(m.id)) continue
+    tx(() => {
+      db.exec(ddl(m.sql))
+      q.run('INSERT INTO schema_migrations(id, applied_at) VALUES (?, ?)', m.id, nowIso())
+    })
+  }
+  tx(() => ensureAuditLogImmutability())
+  const sig = entitySchemaSignature()
+  if (isPg && done.has(sig) && tableExists('users') && tableExists('banks') && tableExists('mortgage_cases')) {
+    tx(() => ensureRuntimeColumns())
+    return
+  }
+  tx(() => {
+    if (isPg) {
+      const existingCols = new Map<string, Set<string>>()
+      for (const r of q.all<{ table_name: string; column_name: string }>(
+        `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()`,
+      )) {
+        let s = existingCols.get(r.table_name)
+        if (!s) {
+          s = new Set()
+          existingCols.set(r.table_name, s)
+        }
+        s.add(r.column_name)
+      }
+      const stmts: string[] = []
+      for (const def of ENTITY_LIST) {
+        const t = def.key
+        const fields = storedFields(def)
+        const have = existingCols.get(t)
+        if (!have) {
+          const cols = fields.map(f => `${qi(f.name)} ${colType(f)}`)
+          stmts.push(`CREATE TABLE ${qi(t)} (
+            id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+            ${cols.join(',\n            ')}${cols.length ? ',' : ''}
+            custom TEXT,
+            version BIGINT NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by BIGINT, updated_by BIGINT, deleted_at TEXT
+          )`)
+        } else {
+          for (const f of fields) {
+            if (!have.has(f.name)) stmts.push(`ALTER TABLE ${qi(t)} ADD COLUMN ${qi(f.name)} ${colType(f)}`)
+          }
+        }
+        for (const f of fields) {
+          if (f.unique) {
+            const nonEmpty = colType(f) === 'TEXT' ? ` AND ${qi(f.name)} <> ''` : ''
+            stmts.push(
+              `CREATE UNIQUE INDEX IF NOT EXISTS ${qi(`ux_${t}_${f.name}`)} ON ${qi(t)}(${qi(f.name)}) WHERE deleted_at IS NULL AND ${qi(f.name)} IS NOT NULL${nonEmpty}`,
+            )
+          } else if (f.type === 'ref' || f.name === def.statusField || f.search || (f.type === 'date' && f.list)) {
+            stmts.push(`CREATE INDEX IF NOT EXISTS ${qi(`ix_${t}_${f.name}`)} ON ${qi(t)}(${qi(f.name)})`)
+          }
+        }
+        stmts.push(`CREATE INDEX IF NOT EXISTS ${qi(`ix_${t}_deleted`)} ON ${qi(t)}(deleted_at)`)
+      }
+      stmts.push(`CREATE INDEX IF NOT EXISTS ix_attachments_link ON attachments(link_entity, link_id)`)
+      stmts.push(`CREATE INDEX IF NOT EXISTS ix_activities_link ON activities(link_entity, link_id)`)
+      stmts.push(`CREATE INDEX IF NOT EXISTS ix_tasks_link ON tasks(link_entity, link_id)`)
+      stmts.push(`CREATE INDEX IF NOT EXISTS ix_api_keys_hash ON api_keys(key_hash)`)
+      stmts.push(`CREATE INDEX IF NOT EXISTS ix_comp_exc_link ON compliance_exceptions(link_entity, link_id)`)
+      if (stmts.length) db.exec(stmts.join(';\n'))
+      q.run(
+        'INSERT INTO schema_migrations(id, applied_at) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET applied_at = excluded.applied_at',
+        sig,
+        nowIso(),
+      )
+      return
+    }
+    for (const def of ENTITY_LIST) syncEntity(def)
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_attachments_link ON attachments(link_entity, link_id)`)
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_activities_link ON activities(link_entity, link_id)`)
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_tasks_link ON tasks(link_entity, link_id)`)
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_api_keys_hash ON api_keys(key_hash)`)
+    if (tableExists('compliance_exceptions')) {
+      db.exec(`CREATE INDEX IF NOT EXISTS ix_comp_exc_link ON compliance_exceptions(link_entity, link_id)`)
+    }
+    q.run(
+      'INSERT INTO schema_migrations(id, applied_at) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET applied_at = excluded.applied_at',
+      sig,
+      nowIso(),
+    )
+  })
+  tx(() => ensureRuntimeColumns())
+}
+
+function ensureColumn(table: string, column: string, sqlDef: string) {
+  if (!tableExists(table)) return
+  const have = new Set(columnsOf(table).map(c => c.name))
+  if (!have.has(column)) {
+    db.exec(ddl(`ALTER TABLE ${qi(table)} ADD COLUMN ${qi(column)} ${sqlDef}`))
+  }
+}
+
+function ensureRuntimeColumns() {
+  ensureColumn('sessions', 'device_id', 'TEXT')
+  ensureColumn('sessions', 'pw_fingerprint', 'TEXT')
+  ensureColumn('users', 'role_grant_sig', 'TEXT')
+  ensureColumn('users', 'role_granted_by', 'INTEGER')
+  ensureColumn('users', 'last_totp_step', 'INTEGER')
+}
+
+function syncEntity(def: EntityDef) {
+  const t = def.key
+  const exists = tableExists(t)
+  const fields = storedFields(def)
+  if (!exists) {
+    const cols = fields.map(f => `${qi(f.name)} ${colType(f)}`)
+    db.exec(`CREATE TABLE ${qi(t)} (
+      id ${isPg ? 'BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT'},
+      ${cols.join(',\n      ')}${cols.length ? ',' : ''}
+      custom TEXT,
+      version ${isPg ? 'BIGINT' : 'INTEGER'} NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by ${isPg ? 'BIGINT' : 'INTEGER'}, updated_by ${isPg ? 'BIGINT' : 'INTEGER'}, deleted_at TEXT
+    )`)
+  } else {
+    const have = new Set(columnsOf(t).map(c => c.name))
+    for (const f of fields) {
+      if (!have.has(f.name)) db.exec(`ALTER TABLE ${qi(t)} ADD COLUMN ${qi(f.name)} ${colType(f)}`)
+    }
+  }
+  for (const f of fields) {
+    if (f.unique) {
+      const nonEmpty = colType(f) === 'TEXT' ? ` AND ${qi(f.name)} <> ''` : ''
+      db.exec(
+        `CREATE UNIQUE INDEX IF NOT EXISTS ${qi(`ux_${t}_${f.name}`)} ON ${qi(t)}(${qi(f.name)}) WHERE deleted_at IS NULL AND ${qi(f.name)} IS NOT NULL${nonEmpty}`,
+      )
+    } else if (f.type === 'ref' || f.name === def.statusField || f.search || (f.type === 'date' && f.list)) {
+      db.exec(`CREATE INDEX IF NOT EXISTS ${qi(`ix_${t}_${f.name}`)} ON ${qi(t)}(${qi(f.name)})`)
+    }
+  }
+  db.exec(`CREATE INDEX IF NOT EXISTS ${qi(`ix_${t}_deleted`)} ON ${qi(t)}(deleted_at)`)
+}

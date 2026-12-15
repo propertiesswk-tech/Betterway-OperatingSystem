@@ -1,0 +1,375 @@
+import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+import { ENTITIES, ENTITY_LIST, MODULE_DEFS, validateMeta } from '../src/shared/entities'
+import { BW_STAFF_ACCOUNTS, getCaseLoginScope, isOwnerBwUser, resolveBwRole } from '../src/shared/bw-staff-access'
+import { openDatabase, q, runInDb } from '../src/server/db'
+import { syncSchema } from '../src/server/schema'
+import { seedReference } from '../src/server/seed'
+import {
+  createSession,
+  hashPassword,
+  loadUser,
+  passwordFingerprint,
+  revokeOtherSessions,
+  sessionHash,
+  userFromToken,
+  verifyPassword,
+} from '../src/server/auth'
+import {
+  assertCaseLoginAccess,
+  assertFastTrackAccess,
+  createOwnerApproval,
+  createRecord,
+  decideDualOwnerApproval,
+  filterCaseLoginsForActor,
+  filterFastTrackForActor,
+  getDef,
+  requestDeleteOrExecute,
+  SYSTEM_CTX,
+} from '../src/server/engine'
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-dual-owner-'))
+const dbPath = path.join(tmpDir, 'betterway-test.db')
+const testDb = openDatabase(dbPath)
+
+try {
+  await runInDb(testDb, async () => {
+    // 1. Entity DSL integrity & zero brokerage leakage
+    const metaErrors = validateMeta()
+    assert.deepEqual(metaErrors, [], `validateMeta() must return 0 errors, got: ${metaErrors.join('; ')}`)
+    assert.ok(MODULE_DEFS.length >= 12, 'MODULE_DEFS must define mortgage platform modules')
+    assert.ok(ENTITY_LIST.length >= 50, `Expected >=50 mortgage-native entities, got ${ENTITY_LIST.length}`)
+
+    const FORBIDDEN_REAL_ESTATE_KEYS = [
+      'mandates',
+      'leases',
+      'rent_schedules',
+      'pdc_cheques',
+      'portal_listings',
+      'handovers',
+      'snagging_items',
+      'escrow_accounts',
+      'offplan_assignments',
+      'ejari',
+      'trakheesi',
+    ]
+    for (const badKey of FORBIDDEN_REAL_ESTATE_KEYS) {
+      assert.equal(ENTITIES[badKey], undefined, `Forbidden real-estate brokerage entity key found: ${badKey}`)
+    }
+
+    const REQUIRED_MORTGAGE_KEYS = [
+      'banks',
+      'bank_products',
+      'apl_projects',
+      'mortgage_cases',
+      'bank_submissions',
+      'mortgage_proposals',
+      'client_mandates',
+      'bank_consultations',
+      'case_valuations',
+      'fol_records',
+      'developer_nocs',
+      'dld_mortgage_filings',
+      'manager_cheques',
+      'rate_reset_schedules',
+      'deal_withdrawals',
+      'partner_agencies',
+      'partner_referrals',
+      'partner_payouts',
+      'invoices',
+      'agent_commissions',
+      'commission_payments',
+      'custom_invoices',
+      'expenses',
+      'payout_requests',
+      'employees',
+      'attendance',
+      'leave_requests',
+      'immigration_cases',
+      'payslips',
+      'employee_warnings',
+      'field_sessions',
+      'daily_reports',
+      'kyc_checks',
+      'aml_reports',
+      'compliance_cases',
+      'agent_authorisations',
+      'tasks',
+      'projects',
+      'workflow_runs',
+      'universal_approvals',
+      'recycle_bin_requests',
+      'master_change_requests',
+      'esign_requests',
+      'digital_cards',
+      'doc_templates',
+      'generated_docs',
+      'website_offers',
+      'website_banners',
+      'social_campaigns',
+      'case_study_scenarios',
+    ]
+    for (const key of REQUIRED_MORTGAGE_KEYS) {
+      assert.ok(ENTITIES[key], `Missing required mortgage entity key: ${key}`)
+    }
+
+    // 2. Schema sync & production-clean reference seed (idempotent)
+    syncSchema()
+    syncSchema()
+    await seedReference()
+    await seedReference()
+
+    assert.equal(q.val<number>(`SELECT COUNT(*) FROM banks WHERE deleted_at IS NULL`), 24, 'Must seed exactly 24 UAE partner banks')
+    assert.equal(q.val<number>(`SELECT COUNT(*) FROM communities WHERE deleted_at IS NULL`), 60, 'Must seed exactly 60 UAE communities')
+    assert.equal(q.val<number>(`SELECT COUNT(*) FROM doc_templates WHERE deleted_at IS NULL`), 40, 'Must seed exactly 40 mortgage doc templates')
+    assert.equal(q.val<number>(`SELECT COUNT(*) FROM users WHERE deleted_at IS NULL`), 9, 'Must seed exactly 9 staff accounts')
+    assert.equal(q.val<number>(`SELECT COUNT(*) FROM roles WHERE deleted_at IS NULL`), 7, 'Must seed exactly 7 Betterway roles')
+    assert.equal(q.val<number>(`SELECT COUNT(*) FROM mortgage_cases WHERE deleted_at IS NULL`), 0, 'Production seed must have 0 mock mortgage cases')
+    assert.equal(q.val<number>(`SELECT COUNT(*) FROM leads WHERE deleted_at IS NULL`), 0, 'Production seed must have 0 mock leads')
+
+    const userByEmail = (email: string) => {
+      const row = q.get<{ id: number }>(`SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, email.toLowerCase())
+      assert.ok(row, `Seeded user missing: ${email}`)
+      const loaded = loadUser(row.id)
+      assert.ok(loaded, `loadUser failed for: ${email}`)
+      return loaded
+    }
+
+    const warda = userByEmail('warda@betterwaymortgages.com')
+    const shabib = userByEmail('shabib@betterwaymortgages.com')
+    const admin = userByEmail('admin@betterwaymortgages.com')
+    const daniel = userByEmail('daniel@betterwaymortgages.com')
+    const elton = userByEmail('elton@betterwaymortgages.com')
+    const asif = userByEmail('asif@betterwaymortgages.com')
+    const reshma = userByEmail('reshma@betterwaymortgages.com')
+
+    assert.equal(isOwnerBwUser(warda), true)
+    assert.equal(isOwnerBwUser(shabib), true)
+    assert.equal(isOwnerBwUser(admin), false)
+    assert.equal(resolveBwRole(daniel), 'TEAM_MANAGER')
+    assert.equal(resolveBwRole(elton), 'OPERATIONS_MANAGER')
+    assert.equal(getCaseLoginScope(asif), 'CREATOR_ONLY')
+
+    // 3. Review Focus #4: 2-of-2 Dual-Owner approval for delete_bin_requests & payout_requests; 1-of-2 for standard approvals
+    const nonOwnerApprovalErr = (() => {
+      const app = createOwnerApproval({
+        approvalKind: 'WEBSITE_PUBLISH',
+        referenceTable: 'website_offers',
+        referenceId: 'OFF-1',
+        title: 'Publish mortgage offer',
+        summary: 'Test 1-of-2 offer publish',
+        requestedBy: admin.id,
+      })
+      assert.throws(
+        () => decideDualOwnerApproval(app.id, admin, 'APPROVED', 'Admin trying to approve'),
+        (e: any) => e?.status === 403,
+        'Non-owner must receive 403 when attempting Owner approval',
+      )
+      return app
+    })()
+
+    const stdApproved = decideDualOwnerApproval(nonOwnerApprovalErr.id, warda, 'APPROVED', 'Warda publishes offer')
+    assert.equal(stdApproved.status, 'APPROVED', 'Standard WEBSITE_PUBLISH approval must finalize on 1-of-2 Owner approval')
+
+    const delApproval = createOwnerApproval({
+      approvalKind: 'DELETE_PURGE',
+      referenceTable: 'delete_bin_requests',
+      referenceId: 'BIN-001',
+      title: 'Purge obsolete lead',
+      summary: 'Duplicate client lead purge',
+      requestedBy: admin.id,
+    })
+    assert.equal(delApproval.status, 'PENDING')
+    assert.equal(Number(delApproval.requires_dual_owner), 1)
+
+    const delStep1 = decideDualOwnerApproval(delApproval.id, warda, 'APPROVED', 'Owner 1 sign-off')
+    assert.equal(delStep1.status, 'OWNER_1_APPROVED', 'First Owner sign-off on delete_bin_requests must stay OWNER_1_APPROVED')
+
+    assert.throws(
+      () => decideDualOwnerApproval(delApproval.id, warda, 'APPROVED', 'Same owner retry'),
+      (e: any) => e?.status === 409,
+      'Same Owner approving 2-of-2 request twice must throw 409',
+    )
+
+    const delStep2 = decideDualOwnerApproval(delApproval.id, shabib, 'APPROVED', 'Owner 2 sign-off')
+    assert.equal(delStep2.status, 'APPROVED', 'Second distinct Co-Owner must finalize delete_bin_requests to APPROVED')
+
+    const payoutApproval = createOwnerApproval({
+      approvalKind: 'PAYOUT_RELEASE',
+      referenceTable: 'payout_requests',
+      referenceId: 'PAY-001',
+      title: 'Release Partner Payout',
+      summary: 'AED 15,000 partner payout',
+      amountAed: 15000,
+      requestedBy: admin.id,
+    })
+    const payStep1 = decideDualOwnerApproval(payoutApproval.id, shabib, 'APPROVED', 'Shabib 1st sign-off')
+    assert.equal(payStep1.status, 'OWNER_1_APPROVED', 'First Owner sign-off on payout_requests must stay OWNER_1_APPROVED')
+    assert.throws(
+      () => decideDualOwnerApproval(payoutApproval.id, shabib, 'APPROVED', 'Duplicate Shabib'),
+      (e: any) => e?.status === 409,
+      'Same Owner approving payout_requests twice must throw 409',
+    )
+    const payStep2 = decideDualOwnerApproval(payoutApproval.id, warda, 'APPROVED', 'Warda 2nd sign-off')
+    assert.equal(payStep2.status, 'APPROVED', 'Second distinct Co-Owner must finalize payout_requests to APPROVED')
+
+    // Also verify non-owner deletion queues into recycle_bin_requests + 2-of-2 owner_approvals
+    const createdLead = createRecord(
+      getDef('leads'),
+      { company: 'Delete Queue Client', phone: '+971501112233', status: 'New' },
+      SYSTEM_CTX,
+    )
+    const queued = requestDeleteOrExecute(getDef('leads'), createdLead.id, { user: admin }, 'Duplicate test lead created in error')
+    assert.equal(queued.pending_owner_approval, true)
+    assert.ok(queued.bin_request_id, 'Non-owner deletion must queue a recycle_bin_requests item')
+    assert.ok(queued.approval_id, 'Non-owner deletion must create a 2-of-2 owner_approvals gate')
+    const leadStillAlive = q.get(`SELECT deleted_at FROM leads WHERE id = ?`, createdLead.id)
+    assert.equal(leadStillAlive?.deleted_at, null, 'Lead must NOT be deleted before 2-of-2 Owner sign-off')
+
+    // 4. Privacy Fast-Track OWNER_PRIVATE_LOCK isolation
+    const now = new Date().toISOString()
+    const privateJobId = q.insert(
+      `INSERT INTO privacy_fast_track_jobs (ref_code, created_by_owner_id, private_to_owner_id, client_name, property_label, deal_type, deal_value_aed, expected_cash_aed, urgency, stage_12, status, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      'FT-2026-PRIVATE',
+      warda.id,
+      warda.id,
+      'Private VIP Client',
+      'Palm Jumeirah Signature Villa',
+      'Residential Mortgage',
+      20000000,
+      150000,
+      'VIP_PRIVATE',
+      '05_SUBMIT',
+      'Active',
+      warda.id,
+      now,
+      now,
+    )
+    const sharedJobId = q.insert(
+      `INSERT INTO privacy_fast_track_jobs (ref_code, created_by_owner_id, private_to_owner_id, client_name, property_label, deal_type, deal_value_aed, expected_cash_aed, urgency, stage_12, status, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      'FT-2026-SHARED',
+      warda.id,
+      null,
+      'Shared Executive Client',
+      'Emirates Hills Villa',
+      'Equity Release',
+      15000000,
+      120000,
+      'CONFIDENTIAL',
+      '06_PRE_APPROVAL',
+      'Active',
+      warda.id,
+      now,
+      now,
+    )
+    const privateJob = q.get(`SELECT * FROM privacy_fast_track_jobs WHERE id = ?`, privateJobId)!
+    const sharedJob = q.get(`SELECT * FROM privacy_fast_track_jobs WHERE id = ?`, sharedJobId)!
+
+    assertFastTrackAccess(privateJob, warda)
+    assert.throws(
+      () => assertFastTrackAccess(privateJob, shabib),
+      (e: any) => e?.status === 403 && /OWNER_PRIVATE_LOCK/.test(String(e?.message)),
+      'Shabib must get 403 OWNER_PRIVATE_LOCK when accessing Warda private fast-track job',
+    )
+    assert.throws(
+      () => assertFastTrackAccess(privateJob, admin),
+      (e: any) => e?.status === 403,
+      'Non-owners must be blocked from fast-track jobs',
+    )
+    assertFastTrackAccess(sharedJob, warda)
+    assertFastTrackAccess(sharedJob, shabib)
+    assert.equal(filterFastTrackForActor([privateJob, sharedJob], shabib).length, 1)
+    assert.equal(filterFastTrackForActor([privateJob, sharedJob], warda).length, 2)
+
+    // 5. case_logins row-level scoping (non-overridable by /admin/roles)
+    const caseLoginId = q.insert(
+      `INSERT INTO case_logins (ref_id, created_by_user_id, created_by_name, created_by_role, team_manager_user_id, operations_manager_id, created_date_dubai, lead_channel, pipeline_stage, property_details_json, main_applicant_json, co_borrower_json, stage_history_json, portal_temp_password_hash, portal_enabled, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      'BW-LGN-2026-0001',
+      asif.id,
+      asif.name,
+      'ADVISOR',
+      daniel.id,
+      elton.id,
+      '2026-12-15',
+      'Direct',
+      '04_COLLECT_PAPERS',
+      '{}',
+      JSON.stringify({ fullName: 'Client A', workEmail: 'client.a@corp.ae' }),
+      JSON.stringify({ fullName: 'Co-Borrower A', workEmail: 'co.a@corp.ae' }),
+      '[]',
+      hashPassword('TempPass123!'),
+      1,
+      now,
+      now,
+    )
+    const caseLoginRow = q.get(`SELECT * FROM case_logins WHERE id = ?`, caseLoginId)!
+
+    assertCaseLoginAccess(caseLoginRow, asif)
+    assertCaseLoginAccess(caseLoginRow, warda)
+    assertCaseLoginAccess(caseLoginRow, shabib)
+    assertCaseLoginAccess(caseLoginRow, elton)
+    assertCaseLoginAccess(caseLoginRow, daniel)
+    assert.throws(
+      () => assertCaseLoginAccess(caseLoginRow, reshma),
+      (e: any) => e?.status === 403,
+      'Reshma (ADVISOR) must be blocked (403) from Asif case login',
+    )
+    assert.equal(filterCaseLoginsForActor([caseLoginRow], reshma).length, 0)
+
+    // Attempt to relax Reshma's DB role permissions via /admin/roles tampering -> must STILL be blocked!
+    q.run(`UPDATE roles SET permissions = '"*"' WHERE id = ?`, reshma.role_id)
+    const reloadedReshma = loadUser(reshma.id)!
+    assert.equal(resolveBwRole(reloadedReshma), 'ADVISOR')
+    assert.throws(
+      () => assertCaseLoginAccess(caseLoginRow, reloadedReshma),
+      (e: any) => e?.status === 403,
+      'DB /admin/roles tampering must NEVER relax case_logins isolation for ADVISOR',
+    )
+
+    // 6. Legacy Next.js v3 scrypt password hash compatibility + pv fingerprint invalidation
+    const plainPw = 'LegacyStaffPass!2026'
+    const legacySalt = crypto.randomBytes(16).toString('hex')
+    const legacyDigest = crypto.scryptSync(plainPw, legacySalt, 32).toString('hex')
+    const legacyHash = `${legacySalt}:${legacyDigest}`
+
+    assert.equal(verifyPassword(plainPw, legacyHash), true, 'verifyPassword must accept legacy Next.js v3 scrypt format')
+    assert.equal(verifyPassword('WrongPass!2026', legacyHash), false)
+
+    const swkosHash = hashPassword(plainPw)
+    assert.ok(swkosHash.startsWith('scrypt$'), 'hashPassword must emit SWKOS scrypt$ format')
+    assert.equal(verifyPassword(plainPw, swkosHash), true)
+
+    // Store legacy hash on Asif and open session -> userFromToken succeeds
+    q.run(`UPDATE users SET password_hash = ? WHERE id = ?`, legacyHash, asif.id)
+    const sess1 = createSession(asif.id, '127.0.0.1', 'test-agent')
+    const validSess1 = userFromToken(sess1.token)
+    assert.ok(validSess1 && validSess1.user.id === asif.id, 'Session created with legacy hash must validate')
+
+    // Change password hash -> prior session MUST be invalidated immediately via pv mismatch
+    const newHash = hashPassword('RotatedStrongPass!2026')
+    assert.notEqual(passwordFingerprint(legacyHash), passwordFingerprint(newHash))
+    q.run(`UPDATE users SET password_hash = ? WHERE id = ?`, newHash, asif.id)
+    assert.equal(userFromToken(sess1.token), null, 'Password change must invalidate prior sessions via pv mismatch')
+
+    // New sessions work and revokeOtherSessions keeps only the specified session
+    const sess2 = createSession(asif.id, '127.0.0.1', 'device-1')
+    const sess3 = createSession(asif.id, '127.0.0.1', 'device-2')
+    assert.ok(userFromToken(sess2.token))
+    assert.ok(userFromToken(sess3.token))
+    revokeOtherSessions(asif.id, sessionHash(sess2.token))
+    assert.ok(userFromToken(sess2.token), 'Current session must remain valid after revokeOtherSessions')
+    assert.equal(userFromToken(sess3.token), null, 'Other sessions must be revoked by revokeOtherSessions')
+  })
+} finally {
+  testDb.close()
+  fs.rmSync(tmpDir, { recursive: true, force: true })
+}
+
+console.log('PASS: Task 3 dual-owner-isolation verified (entity DSL, 24 banks, 60 communities, 40 templates, 9 staff, 2-of-2 quorum, OWNER_PRIVATE_LOCK, case_logins scope, legacy scrypt + pv).')

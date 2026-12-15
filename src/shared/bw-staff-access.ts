@@ -296,7 +296,7 @@ export const BW_OWNER_EMAILS: ReadonlySet<string> = new Set(
 )
 
 export interface BwAccessUser {
-  id?: string | null
+  id?: string | number | null
   empCode?: string | null
   emp_code?: string | null
   emp_no?: string | null
