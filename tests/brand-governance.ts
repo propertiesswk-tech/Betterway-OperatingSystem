@@ -123,6 +123,12 @@ assert.equal(canAccessClientVault(rogueOwnerClaim), false, 'Rogue email claiming
 assert.equal(canAccessAdminLogic(rogueOwnerClaim), false, 'Rogue email claiming OWNER must be denied Admin Logic')
 assert.equal(canAccessMasterLog(rogueOwnerClaim), false, 'Rogue email claiming OWNER must be denied Master Log')
 
+for (const missingEmailOwner of [{ role: 'OWNER' }, { email: '', role: 'OWNER' }, { email: null, role: 'OWNER' }] as const) {
+  assert.equal(isOwnerBwUser(missingEmailOwner), false, 'Missing/empty email claiming OWNER must be denied by isOwnerBwUser')
+  assert.equal(resolveBwRole(missingEmailOwner), null, 'Missing/empty email claiming OWNER must fail closed in resolveBwRole')
+  assert.equal(getCaseLoginScope(missingEmailOwner), 'CREATOR_ONLY', 'Missing/empty email claiming OWNER must never receive OWNER_ALL_COMPANY')
+}
+
 assert.equal(getCaseLoginScope(warda), 'OWNER_ALL_COMPANY')
 assert.equal(getCaseLoginScope(shabib), 'OWNER_ALL_COMPANY')
 assert.equal(getCaseLoginScope(elton), 'OPERATIONS_TEAM_DESK')
