@@ -32,6 +32,7 @@ import {
   type Perms,
   type SessionUser,
 } from './auth'
+import { generatePermanentRef, normalizePermanentRef } from '../shared/permanent-ref'
 
 export type { Perms, SessionUser }
 
@@ -110,6 +111,159 @@ registerEntityHooks('users', {
     }
   },
 })
+
+function collectExistingPermanentRefs(): Set<string> {
+  const refs = new Set<string>()
+  const queries = [
+    `SELECT lead_no AS ref FROM leads WHERE lead_no IS NOT NULL`,
+    `SELECT permanent_ref AS ref FROM leads WHERE permanent_ref IS NOT NULL`,
+    `SELECT ref_id AS ref FROM case_logins WHERE ref_id IS NOT NULL`,
+    `SELECT permanent_ref AS ref FROM case_logins WHERE permanent_ref IS NOT NULL`,
+    `SELECT case_no AS ref FROM mortgage_cases WHERE case_no IS NOT NULL`,
+    `SELECT permanent_ref AS ref FROM mortgage_cases WHERE permanent_ref IS NOT NULL`,
+    `SELECT permanent_ref AS ref FROM cold_calls WHERE permanent_ref IS NOT NULL`,
+  ]
+  for (const sql of queries) {
+    try {
+      for (const row of q.all<{ ref: string | null }>(sql)) {
+        if (row.ref) refs.add(String(row.ref).trim().toUpperCase())
+      }
+    } catch {
+      /* table may not exist yet during early boot */
+    }
+  }
+  return refs
+}
+
+// Canonical Permanent Reference Number (BW-REF-YYYY-XXXXXX) lifecycle hooks
+registerEntityHooks('leads', {
+  beforeSave({ rec, isNew }) {
+    const explicit = normalizePermanentRef(rec.permanent_ref) || normalizePermanentRef(rec.lead_no)
+    if (explicit) {
+      rec.permanent_ref = explicit
+      if (isNew || !rec.lead_no) rec.lead_no = explicit
+    } else if (isNew && !rec.lead_no) {
+      const minted = generatePermanentRef(undefined, collectExistingPermanentRefs(), 'BW-REF')
+      rec.lead_no = minted
+      rec.permanent_ref = minted
+    } else if (rec.lead_no && !rec.permanent_ref) {
+      rec.permanent_ref = String(rec.lead_no).trim().toUpperCase()
+    }
+  },
+})
+
+registerEntityHooks('mortgage_cases', {
+  beforeSave({ rec, isNew }) {
+    let ref = normalizePermanentRef(rec.permanent_ref) || normalizePermanentRef(rec.case_no)
+    if (!ref && rec.lead_id) {
+      try {
+        const lead = q.get<{ permanent_ref: string | null; lead_no: string | null }>(
+          `SELECT permanent_ref, lead_no FROM leads WHERE id = ? AND deleted_at IS NULL`,
+          Number(rec.lead_id),
+        )
+        ref = normalizePermanentRef(lead?.permanent_ref) || normalizePermanentRef(lead?.lead_no)
+      } catch {
+        /* ignore */
+      }
+    }
+    if (ref) {
+      rec.permanent_ref = ref
+      if (isNew || !rec.case_no) rec.case_no = ref
+    } else if (isNew && !rec.case_no) {
+      const minted = generatePermanentRef(undefined, collectExistingPermanentRefs(), 'BW-REF')
+      rec.case_no = minted
+      rec.permanent_ref = minted
+    } else if (rec.case_no && !rec.permanent_ref) {
+      rec.permanent_ref = String(rec.case_no).trim().toUpperCase()
+    }
+    if (Number(rec.property_value_aed) > 0 && Number(rec.loan_amount_aed) > 0 && !rec.ltv_pct) {
+      rec.ltv_pct = Math.round((Number(rec.loan_amount_aed) / Number(rec.property_value_aed)) * 10000) / 100
+    }
+  },
+})
+
+registerEntityHooks('mortgage_proposals', {
+  beforeSave({ rec }) {
+    let ref = normalizePermanentRef(rec.lead_ref)
+    if (!ref && rec.mortgage_case_id) {
+      try {
+        const mc = q.get<{ permanent_ref: string | null; case_no: string | null }>(
+          `SELECT permanent_ref, case_no FROM mortgage_cases WHERE id = ? AND deleted_at IS NULL`,
+          Number(rec.mortgage_case_id),
+        )
+        ref = normalizePermanentRef(mc?.permanent_ref) || normalizePermanentRef(mc?.case_no)
+      } catch {
+        /* ignore */
+      }
+    }
+    if (!ref && rec.lead_id) {
+      try {
+        const lead = q.get<{ permanent_ref: string | null; lead_no: string | null }>(
+          `SELECT permanent_ref, lead_no FROM leads WHERE id = ? AND deleted_at IS NULL`,
+          Number(rec.lead_id),
+        )
+        ref = normalizePermanentRef(lead?.permanent_ref) || normalizePermanentRef(lead?.lead_no)
+      } catch {
+        /* ignore */
+      }
+    }
+    if (ref) {
+      rec.lead_ref = ref
+      if (!rec.lead_id) {
+        try {
+          const matchedLeadId = q.val<number>(
+            `SELECT id FROM leads WHERE (upper(lead_no) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL LIMIT 1`,
+            ref,
+            ref,
+          )
+          if (matchedLeadId) rec.lead_id = matchedLeadId
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  },
+})
+
+const DOWNSTREAM_REF_ENTITIES = [
+  'bank_submissions',
+  'client_mandates',
+  'case_valuations',
+  'fol_records',
+  'developer_nocs',
+  'dld_mortgage_filings',
+  'manager_cheques',
+  'rate_reset_schedules',
+  'deal_withdrawals',
+  'agent_commissions',
+  'invoices',
+  'receipts',
+  'custom_invoices',
+] as const
+
+for (const entityKey of DOWNSTREAM_REF_ENTITIES) {
+  registerEntityHooks(entityKey, {
+    beforeSave({ rec }) {
+      const normalized = normalizePermanentRef(rec.permanent_ref)
+      if (normalized) {
+        rec.permanent_ref = normalized
+        return
+      }
+      if (rec.mortgage_case_id) {
+        try {
+          const mc = q.get<{ permanent_ref: string | null; case_no: string | null }>(
+            `SELECT permanent_ref, case_no FROM mortgage_cases WHERE id = ? AND deleted_at IS NULL`,
+            Number(rec.mortgage_case_id),
+          )
+          const inherited = normalizePermanentRef(mc?.permanent_ref) || normalizePermanentRef(mc?.case_no) || mc?.case_no || null
+          if (inherited) rec.permanent_ref = inherited
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+  })
+}
 
 export function hooksFor(key: string): Hooks {
   const base = hookRegistry.get(key) ?? {}

@@ -148,6 +148,7 @@ export const finance: EntityDef[] = [
     ],
     fields: [
       T('invoice_no', 'Document no.', { readonly: true, list: true, search: true, section: 'Document' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       S('invoice_type', 'Billing Category', ['BANK_DSA', 'ADVISORY_FEE', 'PARTNER_BILL', 'CREDIT_NOTE'], {
         required: true,
         default: 'BANK_DSA',
@@ -313,6 +314,7 @@ export const finance: EntityDef[] = [
     children: [{ key: 'allocations', label: 'Allocated to invoices', entity: 'receipt_allocations', fk: 'receipt_id' }],
     fields: [
       T('receipt_no', 'Receipt no.', { readonly: true, list: true, search: true, section: 'Receipt' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       R('party_id', 'Payer', 'parties', { required: true, list: true }),
       D('receipt_date', 'Date', { required: true, default: 'today', list: true }),
       S('method', 'Method', PAY_METHODS, { default: 'Bank transfer', list: true }),
@@ -485,6 +487,7 @@ export const finance: EntityDef[] = [
     noDelete: true,
     fields: [
       T('commission_no', 'Commission No.', { readonly: true, list: true, search: true, section: 'Commission' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       R('advisor_id', 'Advisor', 'users', { required: true, list: true }),
       T('advisor_name', 'Advisor Name', { readonly: true, list: true }),
       R('employee_id', 'Employee Record', 'employees'),
@@ -567,6 +570,7 @@ export const finance: EntityDef[] = [
     numbering: { field: 'invoice_no', pattern: 'BW-INV-{YY}{seq:5}' },
     fields: [
       T('invoice_no', 'Invoice no.', { readonly: true, list: true, search: true, section: 'Invoice' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       S('doc_type', 'Document', ['Tax Invoice', 'Bank DSA Tax Invoice', 'Proforma Invoice', 'Credit Note'], {
         default: 'Bank DSA Tax Invoice',
         list: true,

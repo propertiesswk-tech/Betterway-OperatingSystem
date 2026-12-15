@@ -60,6 +60,8 @@ import { omniAiRoutes } from './routes/omni-ai'
 import { utilitiesRoutes } from './routes/utilities'
 import { websiteRoutes } from './routes/website'
 import { mobileV1Routes } from './routes/mobile-v1'
+import { coldCallingRoutes } from './routes/cold-calling'
+import { permanentRefRoutes } from './routes/permanent-ref'
 
 export const COOKIE = 'bw_sid'
 export const DEMO_PREFIX = 'demo.'
@@ -659,6 +661,8 @@ export async function buildApp(
   await app.register(utilitiesRoutes)
   await app.register(websiteRoutes)
   await app.register(mobileV1Routes)
+  await app.register(coldCallingRoutes)
+  await app.register(permanentRefRoutes)
 
   for (const plugin of extraRoutes) {
     await app.register(plugin)

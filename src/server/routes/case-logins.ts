@@ -59,6 +59,8 @@ const createCaseLoginSchema = z.object({
     })
     .nullish(),
   sourceLeadId: z.coerce.number().int().positive().nullish(),
+  preferredRefId: z.string().trim().max(40).optional(),
+  permanentRef: z.string().trim().max(40).optional(),
   leadChannel: z.string().trim().max(60).optional(),
   partnerRef: z.string().trim().max(40).optional(),
   pipelineStage: z.string().trim().max(40).optional(),
@@ -172,6 +174,8 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
       actorName: actor.name,
       actorRole: actor.bw_role ?? actor.role_name,
       sourceLeadId: parsed.sourceLeadId ?? null,
+      preferredRefId: parsed.preferredRefId ?? null,
+      permanentRef: parsed.permanentRef ?? null,
       leadChannel: parsed.leadChannel || 'Direct Advisor Login',
       partnerRef: parsed.partnerRef,
       pipelineStage: (parsed.pipelineStage as StageCode) || '04_COLLECT_PAPERS',

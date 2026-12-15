@@ -62,6 +62,8 @@ const proposalOptionSchema = z.object({
 
 const proposalRequestSchema = z.object({
   clientName: z.string().trim().min(2).max(120).optional(),
+  leadRef: z.string().trim().max(40).optional(),
+  permanentRef: z.string().trim().max(40).optional(),
   mortgageCaseId: z.coerce.number().int().positive().optional(),
   leadId: z.coerce.number().int().positive().optional(),
   partyId: z.coerce.number().int().positive().optional(),
@@ -239,6 +241,7 @@ export const mortgageDeskRoutes: FastifyPluginAsync = async app => {
       savedRecord = createRecord(
         getDef('mortgage_proposals'),
         {
+          lead_ref: parsed.leadRef || parsed.permanentRef || null,
           mortgage_case_id: parsed.mortgageCaseId ?? null,
           lead_id: parsed.leadId ?? null,
           party_id: parsed.partyId ?? null,
@@ -269,6 +272,7 @@ export const mortgageDeskRoutes: FastifyPluginAsync = async app => {
       ok: true,
       id: savedRecord?.id ?? null,
       proposalNo: savedRecord?.proposal_no ?? null,
+      leadRef: savedRecord?.lead_ref ?? parsed.leadRef ?? parsed.permanentRef ?? null,
       savedRecord,
       input: proposalInput,
       proposal,

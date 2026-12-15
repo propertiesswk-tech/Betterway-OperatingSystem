@@ -377,7 +377,7 @@ try {
       assert.equal(okAppRes.statusCode, 201)
       const okApp = okAppRes.json()
       assert.equal(okApp.ok, true)
-      assert.match(okApp.refId, /^BW-LGN-2026-[A-Z0-9]{6,}$/)
+      assert.match(okApp.refId, /^BW-(?:REF|LGN)-2026-[A-Z0-9]{6,}$/)
       assert.ok(okApp.caseLoginId)
       appRefId = okApp.refId
       appCaseId = String(okApp.caseLoginId)

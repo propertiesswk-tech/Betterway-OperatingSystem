@@ -125,7 +125,7 @@ export function PortalPage() {
         {msg && <NoticePanel tone="success" title="Confirmed" message={msg} />}
 
         {!application ? (
-          <SectionCard title="Track Your UAE Mortgage Application" subtitle="Sign in using your Betterway Portal Reference ID (BW-LGN-2026-*) and portal password">
+          <SectionCard title="Track Your UAE Mortgage Application" subtitle="Sign in using your Betterway Permanent Reference ID (BW-REF-2026-* or BW-LGN-2026-*) and portal password">
             <form onSubmit={authenticate} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -135,7 +135,7 @@ export function PortalPage() {
                     required
                     value={refId}
                     onChange={(e) => setRefId(e.target.value)}
-                    placeholder="BW-LGN-2026-0001"
+                    placeholder="BW-REF-2026-XXXXXX"
                     className="w-full h-10 px-3 rounded-xl text-sm font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                   />
                 </div>

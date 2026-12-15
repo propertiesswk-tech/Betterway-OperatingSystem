@@ -114,8 +114,17 @@ export const clientPortalRoutes: FastifyPluginAsync = async app => {
     }
 
     const query = (req.query ?? {}) as Record<string, unknown>
-    if (query.refId && String(query.refId).trim().toUpperCase() !== sess.refId.toUpperCase()) {
-      throw forbidden('Access denied to another client application')
+    if (query.refId) {
+      const reqRef = String(query.refId).trim().toUpperCase()
+      const rowCheck = getCaseLoginByIdOrRef(sess.caseLoginId)
+      const allowedRefs = new Set([
+        sess.refId.toUpperCase(),
+        String(rowCheck?.ref_id || '').toUpperCase(),
+        String(rowCheck?.permanent_ref || '').toUpperCase(),
+      ])
+      if (!allowedRefs.has(reqRef)) {
+        throw forbidden('Access denied to another client application')
+      }
     }
     if (query.caseId && String(query.caseId).trim() !== sess.caseLoginId) {
       throw forbidden('Access denied to another client application')

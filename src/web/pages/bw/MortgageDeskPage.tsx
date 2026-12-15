@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
+  ArrowUpRight,
   Building2,
   Calculator,
   CheckCircle2,
@@ -53,8 +55,12 @@ type ProposalOutcomeView =
 export function MortgageDeskPage() {
   const toast = useToast();
   const { prefs } = useUiCustomization();
+  const [searchParams] = useSearchParams();
   const [tab, setTab] = useState<'eligibility' | 'proposal' | 'dbr' | 'rates' | 'valuations'>('eligibility');
 
+  const [permanentRef, setPermanentRef] = useState(() => (searchParams.get('ref') || '').trim().toUpperCase());
+  const [linkedLeadId, setLinkedLeadId] = useState<number | undefined>(undefined);
+  const [linkedCaseId, setLinkedCaseId] = useState<number | undefined>(undefined);
   const [clientName, setClientName] = useState('Tariq Al Hashimi');
   const [residency, setResidency] = useState<'expat_resident' | 'uae_national' | 'non_resident'>('expat_resident');
   const [employment, setEmployment] = useState<'salaried' | 'self_employed'>('salaried');
@@ -80,6 +86,7 @@ export function MortgageDeskPage() {
   } | null>(null);
   const [proposalRes, setProposalRes] = useState<{
     proposalNo?: string;
+    leadRef?: string | null;
     proposal?: { outcomes?: ProposalOutcomeView[]; ltvCapPct?: number };
   } | null>(null);
   const [dbrRes, setDbrRes] = useState<{
@@ -108,6 +115,30 @@ export function MortgageDeskPage() {
   const [blindMode, setBlindMode] = useState<boolean>(prefs.blindModeDefault);
   const [busy, setBusy] = useState(false);
   const [newCardLimits, setNewCardLimits] = useState('20000');
+
+  useEffect(() => {
+    const urlRef = (searchParams.get('ref') || '').trim().toUpperCase();
+    if (!urlRef) return;
+    setPermanentRef(urlRef);
+    apiGet<{
+      found?: boolean;
+      lead?: { id?: number; company?: string; property_value_aed?: number; est_value?: number; monthly_income_aed?: number };
+      mortgageCase?: { id?: number; client_name?: string; property_value_aed?: number };
+    }>(`/api/v1/permanent-ref/${encodeURIComponent(urlRef)}`)
+      .then((res) => {
+        if (!res?.found) return;
+        if (res.lead?.id) setLinkedLeadId(res.lead.id);
+        if (res.mortgageCase?.id) setLinkedCaseId(res.mortgageCase.id);
+        const cname = res.lead?.company || res.mortgageCase?.client_name;
+        if (cname) setClientName(cname);
+        const pVal = res.lead?.property_value_aed || res.mortgageCase?.property_value_aed;
+        if (pVal && Number(pVal) > 0) setPropertyValue(String(Math.round(Number(pVal))));
+        if (res.lead?.monthly_income_aed && Number(res.lead.monthly_income_aed) > 0) {
+          setMonthlyIncome(String(Math.round(Number(res.lead.monthly_income_aed))));
+        }
+      })
+      .catch(() => {});
+  }, [searchParams]);
 
   useEffect(() => {
     Promise.all([
@@ -185,6 +216,9 @@ export function MortgageDeskPage() {
 
     return {
       clientName: clientName.trim() || 'Mortgage Desk Client',
+      leadRef: permanentRef.trim().toUpperCase() || undefined,
+      leadId: linkedLeadId,
+      mortgageCaseId: linkedCaseId,
       blindBankMode: blindMode,
       save: true,
       propertyValueAed: Number(propertyValue) || 2500000,
@@ -268,7 +302,7 @@ export function MortgageDeskPage() {
         {
           title: `3-Bank Mortgage Proposal — ${clientName}`,
           content: `Client: ${clientName}\nProperty Value: ${fmtMoney(Number(propertyValue) || 0)}\nTransaction: ${txType}\n\n${lines}`,
-          referenceCode: proposalRes?.proposalNo || 'BW-PROP',
+          referenceCode: permanentRef || proposalRes?.leadRef || proposalRes?.proposalNo || 'BW-PROP',
         },
         'Betterway-3Bank-Proposal.pdf',
       );
@@ -373,7 +407,28 @@ export function MortgageDeskPage() {
       />
 
       {(tab === 'eligibility' || tab === 'proposal' || tab === 'dbr') && (
-        <SectionCard title="Borrower & Property Profile" subtitle="Synchronized inputs across Eligibility, 3-Bank Proposal & DBR calculators">
+        <SectionCard
+          title="Borrower & Property Profile"
+          subtitle="Synchronized inputs across Eligibility, 3-Bank Proposal & DBR calculators"
+          actions={
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <input
+                value={permanentRef}
+                onChange={(e) => setPermanentRef(e.target.value.toUpperCase())}
+                placeholder="Permanent Ref # (BW-REF-…)"
+                aria-label="Permanent Ref #"
+                className="h-8 w-44 px-2.5 rounded-lg font-mono text-[11px] bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+              />
+              {permanentRef && (
+                <Link to={`/coordinator?ref=${encodeURIComponent(permanentRef)}`}>
+                  <ActionButton variant="primary" size="sm" icon={<ArrowUpRight className="w-3 h-3" />}>
+                    Case Login
+                  </ActionButton>
+                </Link>
+              )}
+            </div>
+          }
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <div>
               <label className="block font-semibold mb-1">Client Full Name</label>

@@ -1359,6 +1359,30 @@ function ensureRuntimeColumns() {
   ensureColumn('users', 'role_granted_by', 'INTEGER')
   ensureColumn('users', 'last_totp_step', 'INTEGER')
   ensureColumn('crm_vault_leads', 'phone_last4', "TEXT NOT NULL DEFAULT ''")
+  ensureColumn('case_logins', 'permanent_ref', 'TEXT')
+  if (tableExists('case_logins')) {
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_case_logins_perm_ref ON case_logins(permanent_ref)`)
+  }
+  if (tableExists('cold_calls')) {
+    ensureColumn('cold_calls', 'full_name', 'TEXT')
+    ensureColumn('cold_calls', 'email', 'TEXT')
+    ensureColumn('cold_calls', 'company', 'TEXT')
+    ensureColumn('cold_calls', 'nationality', 'TEXT')
+    ensureColumn('cold_calls', 'monthly_salary_aed', 'INTEGER')
+    ensureColumn('cold_calls', 'property_interest', 'TEXT')
+    ensureColumn('cold_calls', 'loan_amount_aed', 'INTEGER')
+    ensureColumn('cold_calls', 'attempt_count', 'INTEGER')
+    ensureColumn('cold_calls', 'particular_remarks', 'TEXT')
+    ensureColumn('cold_calls', 'callback_at', 'TEXT')
+    ensureColumn('cold_calls', 'callback_condition', 'TEXT')
+    ensureColumn('cold_calls', 'callback_notes', 'TEXT')
+    ensureColumn('cold_calls', 'assigned_to', 'INTEGER')
+    ensureColumn('cold_calls', 'converted_lead_id', 'INTEGER')
+    ensureColumn('cold_calls', 'permanent_ref', 'TEXT')
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_perm_ref ON cold_calls(permanent_ref)`)
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_callback ON cold_calls(callback_at)`)
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_list ON cold_calls(list_name)`)
+  }
 }
 
 function syncEntity(def: EntityDef) {

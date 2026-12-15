@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronUp, ClipboardCheck, Plus, RefreshCw, Users } from 'lucide-react';
 import { PIPELINE_STAGES } from '@shared/mortgage/workflow';
 import { getCaseLoginScope } from '@shared/bw-staff-access';
@@ -48,10 +49,13 @@ interface CaseLoginItem {
 export function CoordinatorPage() {
   const { user } = useMeta();
   const toast = useToast();
+  const [searchParams] = useSearchParams();
   const [rows, setRows] = useState<CaseLoginItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
+  const [preferredRefId, setPreferredRefId] = useState(() => (searchParams.get('ref') || '').trim().toUpperCase());
+  const [sourceLeadId, setSourceLeadId] = useState<number | null>(null);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('+971 50 555 0199');
   const [email, setEmail] = useState('');
@@ -82,11 +86,46 @@ export function CoordinatorPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    const urlRef = (searchParams.get('ref') || '').trim().toUpperCase();
+    if (!urlRef) return;
+    setPreferredRefId(urlRef);
+    apiGet<{
+      found?: boolean;
+      lead?: {
+        id?: number;
+        company?: string;
+        phone?: string;
+        email?: string;
+        target_community?: string;
+        property_value_aed?: number;
+        est_value?: number;
+      };
+    }>(`/api/v1/permanent-ref/${encodeURIComponent(urlRef)}`)
+      .then((res) => {
+        if (!res?.found || !res.lead) return;
+        if (res.lead.id) setSourceLeadId(res.lead.id);
+        if (res.lead.company) setFullName(res.lead.company);
+        if (res.lead.phone) setPhone(res.lead.phone);
+        if (res.lead.email) setEmail(res.lead.email);
+        if (res.lead.target_community) setCommunity(res.lead.target_community);
+        if (res.lead.property_value_aed && Number(res.lead.property_value_aed) > 0) {
+          setPropertyValueAed(String(Math.round(Number(res.lead.property_value_aed))));
+        }
+        if (res.lead.est_value && Number(res.lead.est_value) > 0) {
+          setRequestedLoanAed(String(Math.round(Number(res.lead.est_value))));
+        }
+      })
+      .catch(() => {});
+  }, [searchParams]);
+
   async function createLogin(e: React.FormEvent) {
     e.preventDefault();
     if (!fullName.trim()) return;
     try {
       const res = await apiPost<{ ok?: boolean; caseLogin?: CaseLoginItem; tempPassword?: string }>('/api/v1/case-logins', {
+        preferredRefId: preferredRefId.trim().toUpperCase() || undefined,
+        sourceLeadId: sourceLeadId ?? undefined,
         propertyDetails: {
           emirate: 'Dubai',
           community: community.trim() || 'Dubai',
@@ -116,6 +155,8 @@ export function CoordinatorPage() {
       });
       setFullName('');
       setCoName('');
+      setPreferredRefId('');
+      setSourceLeadId(null);
       setCreatedNotice(
         `Created ${res?.caseLogin?.refId || 'Case Login'}${res?.tempPassword ? ` • Portal Temp Password: ${res.tempPassword}` : ''}`,
       );
@@ -226,6 +267,13 @@ export function CoordinatorPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
+              <input
+                value={preferredRefId}
+                onChange={(e) => setPreferredRefId(e.target.value.toUpperCase())}
+                placeholder="Permanent Ref # (BW-REF-…)"
+                aria-label="Permanent Ref #"
+                className="h-9 w-48 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+              />
               <input
                 value={community}
                 onChange={(e) => setCommunity(e.target.value)}

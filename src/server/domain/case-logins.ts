@@ -17,6 +17,7 @@ import {
   generateTempPassword,
   parseFiniteNumber,
 } from '../lib/website-security'
+import { extractPermanentRef, normalizePermanentRef } from '../../shared/permanent-ref'
 
 const VALID_STAGES = new Set<string>(PIPELINE_STAGES.map(s => s.code))
 
@@ -165,6 +166,7 @@ export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
       getDef('leads'),
       {
         lead_no: refCode,
+        permanent_ref: refCode,
         company: contactName,
         phone: contactPhone,
         email: contactEmail || null,
@@ -234,6 +236,8 @@ export interface CreateCaseLoginParams {
   actorRole: string
   teamManagerUserId?: number | null
   sourceLeadId?: number | null
+  preferredRefId?: string | null
+  permanentRef?: string | null
   leadChannel?: string
   partnerRef?: string
   pipelineStage?: StageCode
@@ -298,7 +302,31 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
   const portalTempPasswordHash = providedPw ? portalPasswordHash! : hashPassword(oneTimeTemp!)
 
   const result = tx(() => {
-    const refId = generatePermanentRef('BW-LGN', year, existingCaseLoginRefsSet())
+    const existingRefs = existingCaseLoginRefsSet()
+    let resolvedRef = normalizePermanentRef(params.preferredRefId) || normalizePermanentRef(params.permanentRef)
+    let resolvedLeadId = params.sourceLeadId ?? null
+
+    if (!resolvedRef && resolvedLeadId) {
+      const srcLead = q.get<{ lead_no: string | null; permanent_ref: string | null }>(
+        `SELECT lead_no, permanent_ref FROM leads WHERE id = ? AND deleted_at IS NULL`,
+        resolvedLeadId,
+      )
+      resolvedRef = normalizePermanentRef(srcLead?.permanent_ref) || normalizePermanentRef(srcLead?.lead_no)
+    } else if (resolvedRef && !resolvedLeadId) {
+      const matchedLead = q.get<{ id: number }>(
+        `SELECT id FROM leads WHERE (upper(lead_no) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL LIMIT 1`,
+        resolvedRef,
+        resolvedRef,
+      )
+      if (matchedLead) resolvedLeadId = matchedLead.id
+    }
+
+    const allUsedRefs = new Set<string>([...existingRefs, ...existingLeadRefsSet()])
+    const refId =
+      resolvedRef && !existingRefs.has(resolvedRef.toUpperCase())
+        ? resolvedRef.toUpperCase()
+        : generatePermanentRef('BW-REF', year, allUsedRefs)
+
     const stageHistory = [
       {
         stage,
@@ -325,7 +353,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
 
     const id = q.insert(
       `INSERT INTO case_logins(
-         ref_id, created_by_user_id, created_by_name, created_by_role,
+         ref_id, permanent_ref, created_by_user_id, created_by_name, created_by_role,
          team_manager_user_id, operations_manager_id, created_date_dubai,
          source_lead_id, lead_channel, partner_ref, pipeline_stage, corporate_stage,
          property_details_json, main_applicant_json, co_borrower_json, stage_history_json,
@@ -333,7 +361,8 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
          bank_doc_requests_json, handoff_alerts_json,
          portal_temp_password_hash, portal_password_hash, portal_enabled, portal_activated, portal_activated_at,
          created_at, updated_at
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      refId,
       refId,
       params.actorUserId,
       params.actorName,
@@ -341,7 +370,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       params.teamManagerUserId ?? tm?.id ?? null,
       ops?.id ?? null,
       dubaiDate,
-      params.sourceLeadId ?? null,
+      resolvedLeadId,
       clampString(params.leadChannel ?? 'Direct', 60) || 'Direct',
       clampString(params.partnerRef ?? '', 40).toUpperCase() || null,
       stage,
@@ -415,12 +444,68 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       )
     }
 
-    if (params.sourceLeadId) {
+    if (resolvedLeadId) {
       q.run(
-        `UPDATE leads SET status = 'Case Logged In', updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+        `UPDATE leads SET status = 'Case Logged In', permanent_ref = COALESCE(permanent_ref, ?), updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+        refId,
         nowStr,
-        params.sourceLeadId,
+        resolvedLeadId,
       )
+    }
+
+    // Keep 12-Step Mortgage Pipeline (`mortgage_cases`) synced with exact permanent ref
+    try {
+      const existingMc = q.get<{ id: number }>(
+        `SELECT id FROM mortgage_cases WHERE (upper(case_no) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL LIMIT 1`,
+        refId,
+        refId,
+      )
+      if (!existingMc) {
+        const resVal = String(params.mainApplicant?.residency || '').toLowerCase()
+        const normResidency = resVal.includes('national')
+          ? 'uae_national'
+          : resVal.includes('non')
+            ? 'non_resident'
+            : 'expat_resident'
+        const empVal = String(params.mainApplicant?.employmentType || '').toLowerCase()
+        const normEmp = empVal.includes('low')
+          ? 'self_employed_low_doc'
+          : empVal.includes('self')
+            ? 'self_employed_full'
+            : 'salaried'
+        const validPropTypes = new Set(['Apartment', 'Villa', 'Townhouse', 'Commercial', 'Land'])
+        const propType = validPropTypes.has(propertyDetails.propertyType) ? propertyDetails.propertyType : 'Apartment'
+        createRecord(
+          getDef('mortgage_cases'),
+          {
+            case_no: refId,
+            permanent_ref: refId,
+            lead_id: resolvedLeadId,
+            client_name: clampString(params.mainApplicant?.fullName, 120) || 'Borrower',
+            co_borrower_name: coBorrower ? clampString(coBorrower.fullName, 120) : null,
+            has_co_borrower: Boolean(coBorrower),
+            advisor_id: params.actorUserId,
+            team_manager_id: params.teamManagerUserId ?? tm?.id ?? null,
+            ops_manager_id: ops?.id ?? null,
+            property_type: propType,
+            residency: normResidency,
+            employment_profile: normEmp,
+            is_first_home: propertyDetails.isFirstHome,
+            is_off_plan: propertyDetails.isOffPlan,
+            property_value_aed: propertyDetails.propertyValueAed,
+            loan_amount_aed: propertyDetails.requestedLoanAed,
+            ltv_pct: propertyDetails.ltvPct,
+            assessed_income_aed: parseFiniteNumber(params.mainApplicant?.monthlyIncomeAed, { fallback: 0, min: 0, max: 50_000_000 }),
+            tenor_years: propertyDetails.tenureYears,
+            stage,
+            bank_status: 'Prepared',
+            notes: `Synced with Case Login ${refId}`,
+          },
+          SYSTEM_CTX,
+        )
+      }
+    } catch {
+      /* non-fatal pipeline sync */
     }
 
     const row = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, id)!
@@ -455,10 +540,12 @@ export function getCaseLoginByIdOrRef(idOrRef: string | number): Record<string, 
   if (/^\d+$/.test(clean)) {
     return q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ? AND deleted_at IS NULL`, Number(clean)) ?? null
   }
+  const upper = clean.toUpperCase()
   return (
     q.get<Record<string, any>>(
-      `SELECT * FROM case_logins WHERE upper(ref_id) = ? AND deleted_at IS NULL`,
-      clean.toUpperCase(),
+      `SELECT * FROM case_logins WHERE (upper(ref_id) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL`,
+      upper,
+      upper,
     ) ?? null
   )
 }
@@ -500,6 +587,7 @@ export function sanitizeCaseLoginForClient(
   return {
     id: String(row.id),
     refId: row.ref_id,
+    permanentRef: row.permanent_ref || row.ref_id,
     createdDateDubai: row.created_date_dubai,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -551,6 +639,7 @@ export function sanitizeCaseLoginForStaff(
   return {
     id: String(row.id),
     refId: row.ref_id,
+    permanentRef: row.permanent_ref || row.ref_id,
     createdByUserId: row.created_by_user_id,
     createdByName: row.created_by_name,
     createdByRole: row.created_by_role,
@@ -710,11 +799,12 @@ export function ingestBankMailWebhook(input: {
   analysis: ReturnType<typeof analyzeBankMailDeterministic>
 } {
   const refFromText =
-    input.caseRefId?.trim().toUpperCase() ||
-    /\b(BW-LGN-\d{4}-[A-Z0-9]{4,12})\b/i.exec(`${input.subject} ${input.body}`)?.[1]?.toUpperCase()
+    extractPermanentRef(input.caseRefId) ||
+    extractPermanentRef(`${input.subject} ${input.body}`) ||
+    (input.caseRefId ? input.caseRefId.trim().toUpperCase() : null)
 
   if (!refFromText) {
-    throw bad('Could not match case reference (BW-LGN-YYYY-XXXXXX) in webhook payload.')
+    throw bad('Could not match permanent case reference (BW-REF-YYYY-XXXXXX or BW-LGN-YYYY-XXXXXX) in webhook payload.')
   }
 
   return tx(() => {
@@ -837,6 +927,21 @@ export function ingestBankMailWebhook(input: {
       now,
       row.id,
     )
+
+    if (nextPipelineStage !== row.pipeline_stage) {
+      try {
+        q.run(
+          `UPDATE mortgage_cases SET stage = ?, bank_status = COALESCE(?, bank_status), updated_at = ? WHERE (upper(case_no) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL`,
+          nextPipelineStage,
+          analysis.targetBankStatus ?? null,
+          now,
+          String(row.ref_id).toUpperCase(),
+          String(row.permanent_ref || row.ref_id).toUpperCase(),
+        )
+      } catch {
+        /* ignore */
+      }
+    }
 
     notifyByEmail(
       'daniel@betterwaymortgages.com',
@@ -971,6 +1076,20 @@ export function updateCaseLoginStaff(
       now,
       caseId,
     )
+
+    if (stage !== row.pipeline_stage) {
+      try {
+        q.run(
+          `UPDATE mortgage_cases SET stage = ?, updated_at = ? WHERE (upper(case_no) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL`,
+          stage,
+          now,
+          String(row.ref_id).toUpperCase(),
+          String(row.permanent_ref || row.ref_id).toUpperCase(),
+        )
+      } catch {
+        /* ignore */
+      }
+    }
 
     audit(
       { user: actor },

@@ -15,6 +15,7 @@ export const disbursal: EntityDef[] = [
     noDelete: true,
     fields: [
       T('fol_no', 'FOL Ref.', { readonly: true, list: true, search: true, section: 'FOL Details' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       R('mortgage_case_id', 'Mortgage Case', 'mortgage_cases', { required: true, list: true }),
       R('bank_submission_id', 'Bank Submission', 'bank_submissions', { list: true }),
       R('bank_id', 'Lending Bank', 'banks', { required: true, list: true }),
@@ -52,6 +53,7 @@ export const disbursal: EntityDef[] = [
     noDelete: true,
     fields: [
       T('noc_no', 'NOC Request No.', { readonly: true, list: true, search: true, section: 'Developer NOC' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       R('mortgage_case_id', 'Mortgage Case', 'mortgage_cases', { required: true, list: true }),
       R('developer_id', 'Developer', 'developers', { required: true, list: true }),
       R('apl_project_id', 'Project', 'apl_projects', { list: true }),
@@ -90,6 +92,7 @@ export const disbursal: EntityDef[] = [
       'Track DLD Trustee appointments, Mortgage Registration (0.25% + AED 290), Oqood mortgage filings, Title Deed transfer (4%), and Liability releases.',
     fields: [
       T('filing_no', 'Filing No.', { readonly: true, list: true, search: true, section: 'DLD Filing' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       S(
         'filing_type',
         'Filing Type',
@@ -137,6 +140,7 @@ export const disbursal: EntityDef[] = [
     noDelete: true,
     fields: [
       T('cheque_no', 'Ledger Ref.', { readonly: true, list: true, search: true, section: 'Cheque Details' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       R('mortgage_case_id', 'Mortgage Case', 'mortgage_cases', { required: true, list: true }),
       R('bank_id', 'Issuing Bank', 'banks', { list: true }),
       S(
@@ -181,6 +185,7 @@ export const disbursal: EntityDef[] = [
     statusField: 'status',
     fields: [
       T('schedule_no', 'Watch No.', { readonly: true, list: true, search: true, section: 'Rate-Reset Schedule' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       R('mortgage_case_id', 'Mortgage Case', 'mortgage_cases', { required: true, list: true }),
       R('party_id', 'Client', 'parties', { list: true }),
       R('bank_id', 'Current Bank', 'banks', { list: true }),
@@ -218,6 +223,7 @@ export const disbursal: EntityDef[] = [
       'Manage mortgage case withdrawals, declined cases, valuation fee refunds, or bank DSA clawbacks with Co-Owner sign-off.',
     fields: [
       T('withdrawal_no', 'Withdrawal No.', { readonly: true, list: true, search: true, section: 'Withdrawal & Parties' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       R('mortgage_case_id', 'Mortgage Case', 'mortgage_cases', { required: true, list: true }),
       R('party_id', 'Client', 'parties', { required: true, list: true }),
       R('bank_id', 'Lending Bank', 'banks', { list: true }),

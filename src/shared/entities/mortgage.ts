@@ -48,12 +48,13 @@ export const mortgage: EntityDef[] = [
     icon: 'Landmark',
     title: ['case_no', 'client_name'],
     titleSep: ' – ',
-    numbering: { field: 'case_no', pattern: 'BW-LGN-{YYYY}-{seq:6}' },
+    numbering: { field: 'case_no', pattern: 'BW-REF-{YYYY}-{seq:6}' },
     panel: true,
     statusField: 'stage',
     kanban: { field: 'stage' },
     fields: [
       T('case_no', 'Permanent Ref #', { readonly: true, list: true, search: true, section: 'Case Identity' }),
+      T('permanent_ref', 'Linked Permanent Ref #', { list: false, search: true }),
       R('lead_id', 'Originating Lead', 'leads', { list: true }),
       R('party_id', 'Client', 'parties', { list: true }),
       T('client_name', 'Main Applicant', { required: true, list: true, search: true }),
@@ -107,6 +108,7 @@ export const mortgage: EntityDef[] = [
     statusField: 'status',
     fields: [
       T('submission_no', 'Submission Ref.', { readonly: true, list: true, search: true, section: 'Bank Submission' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       R('mortgage_case_id', 'Mortgage Case', 'mortgage_cases', { required: true, list: true }),
       R('bank_id', 'Lending Bank', 'banks', { required: true, list: true }),
       T('bank_name', 'Bank Name', { required: true, list: true, search: true }),
@@ -140,6 +142,7 @@ export const mortgage: EntityDef[] = [
     print: 'proposal',
     fields: [
       T('proposal_no', 'Proposal No.', { readonly: true, list: true, search: true, section: 'Proposal' }),
+      T('lead_ref', 'Permanent Ref #', { list: true, search: true }),
       R('mortgage_case_id', 'Mortgage Case', 'mortgage_cases', { list: true }),
       R('lead_id', 'Lead', 'leads'),
       R('party_id', 'Client', 'parties', { list: true }),
@@ -179,6 +182,7 @@ export const mortgage: EntityDef[] = [
     noDelete: true,
     fields: [
       T('mandate_no', 'Mandate No.', { readonly: true, list: true, search: true, section: 'Client Mandate' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       R('mortgage_case_id', 'Mortgage Case', 'mortgage_cases', { required: true, list: true }),
       R('party_id', 'Client', 'parties', { list: true }),
       T('client_name', 'Main Applicant', { required: true, list: true, search: true }),
@@ -245,6 +249,7 @@ export const mortgage: EntityDef[] = [
     statusField: 'status',
     fields: [
       T('valuation_no', 'Valuation No.', { readonly: true, list: true, search: true, section: 'Valuation' }),
+      T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
       R('mortgage_case_id', 'Mortgage Case', 'mortgage_cases', { required: true, list: true }),
       R('bank_submission_id', 'Bank Submission', 'bank_submissions', { list: true }),
       R('bank_id', 'Lending Bank', 'banks', { required: true, list: true }),

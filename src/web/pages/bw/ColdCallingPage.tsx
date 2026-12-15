@@ -1,114 +1,916 @@
-import React, { useEffect, useState } from 'react';
-import { PhoneCall } from 'lucide-react';
-import { apiGet, apiPost } from '../../lib/api';
-import { fmtPhone } from '../../lib/format';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Calculator,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardCheck,
+  MessageCircle,
+  PhoneCall,
+  PhoneOutgoing,
+  Plus,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Trash2,
+  Upload,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/api';
+import { fmtMoney } from '../../lib/format';
 import { startOutboundCall } from '../../lib/pbxLive';
 import { useToast } from '../../lib/toast';
-import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { PageHeader, SectionCard } from '../../ui/kit';
+import { MetricTile, StatusPill } from '../../components/os/UiKit';
+import { AnimatedTabRail, CorporateActionButton, SpotlightSurface } from '../../components/motion/CorporatePrimitives21';
+
+type ColdCallStatus =
+  | 'new'
+  | 'called'
+  | 'no_answer'
+  | 'callback'
+  | 'follow_up'
+  | 'interested'
+  | 'not_interested'
+  | 'dnc'
+  | 'converted';
+
+interface ColdCallRow {
+  id: number;
+  list_name: string;
+  full_name: string;
+  phone: string;
+  email: string;
+  company: string;
+  nationality: string;
+  monthly_salary_aed: number;
+  property_interest: string;
+  loan_amount_aed: number;
+  status: ColdCallStatus;
+  attempt_count: number;
+  particular_remarks: string;
+  callback_at: string | null;
+  callback_condition: string;
+  callback_notes: string;
+  last_called_at: string | null;
+  assigned_to: number | null;
+  assigned_to_name: string | null;
+  converted_lead_id: number | null;
+  permanent_ref: string | null;
+  is_overdue: boolean;
+  is_today_followup: boolean;
+}
+
+interface ColdCallResponse {
+  ok: boolean;
+  todayDubai: string;
+  summary: {
+    total: number;
+    overdueCallbacks: number;
+    todayFollowUps: number;
+    interested: number;
+    converted: number;
+    newCount: number;
+    followUpTotal: number;
+  };
+  listNames: string[];
+  rows: ColdCallRow[];
+}
+
+const STATUS_OPTIONS: Array<{ value: ColdCallStatus; label: string }> = [
+  { value: 'new', label: 'New' },
+  { value: 'called', label: 'Called' },
+  { value: 'no_answer', label: 'No Answer' },
+  { value: 'callback', label: 'Callback Scheduled' },
+  { value: 'follow_up', label: 'Follow-Up Required' },
+  { value: 'interested', label: 'Interested' },
+  { value: 'not_interested', label: 'Not Interested' },
+  { value: 'dnc', label: 'DNC / Do Not Call' },
+  { value: 'converted', label: 'Converted (BW-REF)' },
+];
+
+const STATUS_LABELS: Record<ColdCallStatus, string> = Object.fromEntries(
+  STATUS_OPTIONS.map((o) => [o.value, o.label]),
+) as Record<ColdCallStatus, string>;
+
+const inputCls =
+  'h-9 w-full rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-[var(--bwos-surface-2,#F6F4EF)] px-3 text-xs font-medium text-[var(--bwos-ink,#070E1A)] outline-none focus:border-[#0E6954]';
+
+function statusTone(status: ColdCallStatus): 'ongoing' | 'followup' | 'alert' | 'emerald' | 'gold' | 'slate' {
+  if (status === 'converted') return 'ongoing';
+  if (status === 'interested') return 'emerald';
+  if (status === 'callback' || status === 'follow_up' || status === 'no_answer') return 'followup';
+  if (status === 'dnc' || status === 'not_interested') return 'alert';
+  return 'slate';
+}
+
+function rowHighlightClass(row: ColdCallRow): string {
+  if (row.status === 'converted') return 'bw-row-ongoing';
+  if (row.is_overdue || row.status === 'dnc' || row.status === 'not_interested') return 'bw-row-alert-red';
+  if (row.status === 'callback' || row.status === 'follow_up' || Boolean(row.callback_at)) return 'bw-row-followup';
+  return '';
+}
+
+function waTemplateUrl(row: ColdCallRow): string {
+  const digits = row.phone.replace(/\D/g, '');
+  const text = `Hello ${row.full_name || 'there'}, this is Betterway Mortgages DIFC. Following up regarding UAE mortgage pre-approval & live 2026 bank rates (0% broker fee). Would you have 3 minutes to review your best 3-bank options?`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+function fmtCallback(iso: string | null): string {
+  if (!iso) return '—';
+  return iso.replace('T', ' ').slice(0, 16);
+}
 
 export function ColdCallingPage() {
   const toast = useToast();
-  const [vaultLeads, setVaultLeads] = useState<Array<{ id: number; vaultRef: string; clientName: string; phone: string; status: string; communityArea?: string }>>([]);
-  const [crmLeads, setCrmLeads] = useState<Array<Record<string, unknown>>>([]);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const isFollowUpsRoute = location.pathname.includes('/followups');
+  const [viewMode, setViewMode] = useState<'all' | 'followups' | 'overdue' | 'converted'>(
+    isFollowUpsRoute ? 'followups' : 'all',
+  );
 
   useEffect(() => {
-    Promise.all([
-      apiGet<{ leads?: typeof vaultLeads }>('/api/crm-vault/leads').catch(() => null),
-      apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/e/leads?limit=50').catch(() => null),
-    ]).then(([v, l]) => {
-      if (v?.leads) setVaultLeads(v.leads);
-      if (l?.rows) setCrmLeads(l.rows);
-    });
-  }, []);
+    setViewMode(isFollowUpsRoute ? 'followups' : 'all');
+  }, [isFollowUpsRoute]);
 
-  async function logVaultDisposition(vaultId: number, status: string) {
+  const [data, setData] = useState<ColdCallResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  // Filters
+  const [listFilter, setListFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [searchQ, setSearchQ] = useState('');
+
+  // Inline remarks cache
+  const [remarkDrafts, setRemarkDrafts] = useState<Record<number, string>>({});
+
+  // Quick-add form
+  const [newPhone, setNewPhone] = useState('+971 5');
+  const [newName, setNewName] = useState('');
+  const [newCompany, setNewCompany] = useState('');
+  const [newSalary, setNewSalary] = useState('');
+  const [newInterest, setNewInterest] = useState('');
+  const [newList, setNewList] = useState('Dubai Outbound');
+  const [newRemarks, setNewRemarks] = useState('');
+
+  // Bulk Paste / CSV Modal
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkListName, setBulkListName] = useState('Dubai Outbound Batch');
+  const [bulkText, setBulkText] = useState('');
+
+  // Schedule Callback Modal
+  const [schedRow, setSchedRow] = useState<ColdCallRow | null>(null);
+  const [schedDate, setSchedDate] = useState('');
+  const [schedTime, setSchedTime] = useState('11:00');
+  const [schedCondition, setSchedCondition] = useState('');
+  const [schedNotes, setSchedNotes] = useState('');
+
+  // Recently Converted Banner
+  const [convertedBanner, setConvertedBanner] = useState<{
+    permanentRef: string;
+    leadId: number;
+    fullName: string;
+    phone: string;
+  } | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      await apiPost(`/api/crm-vault/leads/${vaultId}/log`, {
-        channel: 'Call',
-        status,
-        summary: `Cold calling queue disposition: ${status}`,
+      const qs = new URLSearchParams();
+      qs.set('view', viewMode);
+      if (listFilter !== 'ALL') qs.set('listName', listFilter);
+      if (statusFilter !== 'all') qs.set('status', statusFilter);
+      if (searchQ.trim()) qs.set('q', searchQ.trim());
+      const res = await apiGet<ColdCallResponse>(`/api/v1/cold-calling?${qs.toString()}`);
+      setData(res);
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [viewMode, listFilter, statusFilter, searchQ, toast]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const parsedBulkPreviewCount = useMemo(() => {
+    if (!bulkText.trim()) return 0;
+    return bulkText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && (l.match(/\d/g) || []).length >= 7).length;
+  }, [bulkText]);
+
+  function handleModeSwitch(next: 'all' | 'followups' | 'overdue' | 'converted') {
+    setViewMode(next);
+    if (next === 'followups' && !location.pathname.includes('/followups')) {
+      navigate('/cold-calling/followups', { replace: true });
+    } else if (next !== 'followups' && location.pathname.includes('/followups')) {
+      navigate('/cold-calling', { replace: true });
+    }
+  }
+
+  async function handleQuickAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newPhone.trim() || newPhone.replace(/\D/g, '').length < 7) {
+      toast.warn('Enter a valid UAE or international mobile number');
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiPost('/api/v1/cold-calling', {
+        phone: newPhone.trim(),
+        full_name: newName.trim() || 'Prospect',
+        company: newCompany.trim(),
+        monthly_salary_aed: Number(newSalary) || 0,
+        property_interest: newInterest.trim(),
+        list_name: newList.trim() || 'Dubai Outbound',
+        particular_remarks: newRemarks.trim(),
+        status: viewMode === 'followups' ? 'follow_up' : 'new',
       });
-      toast.success(`Vault call logged: ${status}`);
+      toast.success('Prospect added to Cold Calling sheet');
+      setNewPhone('+971 5');
+      setNewName('');
+      setNewCompany('');
+      setNewSalary('');
+      setNewInterest('');
+      setNewRemarks('');
+      await load();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleBulkImport() {
+    if (!bulkText.trim()) {
+      toast.warn('Paste phone numbers or upload a CSV file first');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await apiPost<{ imported: number; skippedDuplicates: number; total: number }>('/api/v1/cold-calling/bulk', {
+        listName: bulkListName.trim() || 'Dubai Outbound Batch',
+        rawText: bulkText,
+      });
+      toast.success(
+        `Imported ${res.imported} prospects${res.skippedDuplicates > 0 ? ` (${res.skippedDuplicates} duplicates skipped)` : ''}`,
+      );
+      setBulkText('');
+      setBulkOpen(false);
+      await load();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleCsvFilePick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setBulkText(String(reader.result || ''));
+      if (!bulkListName || bulkListName === 'Dubai Outbound Batch') {
+        setBulkListName(file.name.replace(/\.[^.]+$/, ''));
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  async function handlePatch(id: number, patch: Record<string, unknown>, okMsg?: string) {
+    try {
+      await apiPatch(`/api/v1/cold-calling/${id}`, patch);
+      if (okMsg) toast.success(okMsg);
+      await load();
     } catch (err) {
       toast.error(err);
     }
   }
 
-  async function logCrmTouch(lead: Record<string, unknown>, outcome: string) {
+  async function handleLogCall(row: ColdCallRow) {
     try {
-      await apiPost('/api/advisor-desk/entries', {
-        kind: 'contact',
-        contact_name: String(lead.name || lead.company || 'Prospect'),
-        contact_phone: String(lead.phone || ''),
-        context: `Cold Calling disposition: ${outcome}`,
-        status: 'Open',
-      });
-      toast.success(`CRM lead touch logged: ${outcome}`);
+      await apiPost(`/api/v1/cold-calling/${row.id}/log-call`, {});
+      toast.success(`Logged call #${row.attempt_count + 1} for ${row.full_name}`);
+      await load();
     } catch (err) {
       toast.error(err);
     }
   }
+
+  function openScheduleModal(row: ColdCallRow) {
+    setSchedRow(row);
+    const defaultDate = row.callback_at ? row.callback_at.slice(0, 10) : data?.todayDubai || new Date().toISOString().slice(0, 10);
+    const defaultTime = row.callback_at && row.callback_at.length >= 16 ? row.callback_at.slice(11, 16) : '11:00';
+    setSchedDate(defaultDate);
+    setSchedTime(defaultTime);
+    setSchedCondition(row.callback_condition || 'Call back with 3-bank rate sheet');
+    setSchedNotes(row.callback_notes || '');
+  }
+
+  async function submitScheduleModal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!schedRow || !schedDate) return;
+    setBusy(true);
+    try {
+      const iso = `${schedDate}T${schedTime || '11:00'}:00`;
+      await apiPatch(`/api/v1/cold-calling/${schedRow.id}`, {
+        status: 'callback',
+        callback_at: iso,
+        callback_condition: schedCondition.trim(),
+        callback_notes: schedNotes.trim(),
+      });
+      toast.success(`Callback scheduled for ${schedRow.full_name} (${schedDate} ${schedTime})`);
+      setSchedRow(null);
+      await load();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleConvertToLead(row: ColdCallRow) {
+    setBusy(true);
+    try {
+      const res = await apiPost<{ permanentRef: string; leadId: number; alreadyConverted?: boolean }>(
+        `/api/v1/cold-calling/${row.id}/convert`,
+        {},
+      );
+      setConvertedBanner({
+        permanentRef: res.permanentRef,
+        leadId: res.leadId,
+        fullName: row.full_name,
+        phone: row.phone,
+      });
+      toast.success(`Converted ${row.full_name} → Permanent Ref ${res.permanentRef}`);
+      await load();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDelete(row: ColdCallRow) {
+    if (!window.confirm(`Remove ${row.full_name} (${row.phone}) from Cold Calling sheet?`)) return;
+    try {
+      await apiDelete(`/api/v1/cold-calling/${row.id}`);
+      toast.success('Cold call entry removed');
+      await load();
+    } catch (err) {
+      toast.error(err);
+    }
+  }
+
+  const summary = data?.summary ?? {
+    total: 0,
+    overdueCallbacks: 0,
+    todayFollowUps: 0,
+    interested: 0,
+    converted: 0,
+    newCount: 0,
+    followUpTotal: 0,
+  };
+  const rows = data?.rows ?? [];
+  const listNames = data?.listNames ?? [];
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Outbound Refinance Desk" title="Cold Calling Queue" subtitle="Structured UAE mortgage refinance & first-home outreach across Vault & CRM queues." />
-
-      {vaultLeads.length > 0 && (
-        <SectionCard title={`Protected Vault Call Queue (${vaultLeads.length})`}>
-          <div className="space-y-2 text-xs">
-            {vaultLeads.map((v) => (
-              <div key={v.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="font-bold">
-                    <span className="font-mono text-[#0E6954] mr-2">{v.vaultRef}</span>
-                    {v.clientName}
-                  </div>
-                  <div className="text-[11px] font-mono opacity-75">
-                    {v.phone} {v.communityArea ? `• ${v.communityArea}` : ''}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={v.status} />
-                  <ActionButton variant="secondary" size="sm" onClick={() => logVaultDisposition(v.id, 'Interested')}>
-                    Log Interested
-                  </ActionButton>
-                </div>
-              </div>
-            ))}
+      <PageHeader
+        eyebrow="Outbound Refinance & Acquisition Desk"
+        title={viewMode === 'followups' ? 'Cold Calling · Follow-Ups Queue' : 'Cold Calling Dialing Sheet'}
+        subtitle="Bulk paste/CSV import, inline remarks, SIP & WhatsApp quick-dial, scheduled callbacks & 1-click Permanent BW-REF Lead conversion."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <CorporateActionButton
+              variant="obsidian"
+              size="sm"
+              icon={<Upload className="w-3.5 h-3.5" />}
+              onClick={() => setBulkOpen(true)}
+            >
+              Bulk Paste / CSV Import
+            </CorporateActionButton>
+            <CorporateActionButton
+              variant="secondary"
+              size="sm"
+              icon={<RefreshCw className="w-3.5 h-3.5" />}
+              onClick={() => void load()}
+            >
+              Refresh
+            </CorporateActionButton>
           </div>
-        </SectionCard>
+        }
+      />
+
+      {/* Sovereign KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <SpotlightSurface className="rounded-[18px]">
+          <MetricTile label="Total Dial List" value={summary.total} hint={`${summary.newCount} untouched · ${listNames.length} batches`} tone="navy" />
+        </SpotlightSurface>
+        <SpotlightSurface className="rounded-[18px]">
+          <MetricTile
+            label="Overdue Callbacks"
+            value={
+              <span className="inline-flex items-center gap-2">
+                {summary.overdueCallbacks}
+                {summary.overdueCallbacks > 0 && (
+                  <span className="size-2.5 rounded-full bg-rose-600 animate-pulse" aria-label="Overdue alert" />
+                )}
+              </span>
+            }
+            hint="Immediate red-alert follow-up"
+            tone="red"
+          />
+        </SpotlightSurface>
+        <SpotlightSurface className="rounded-[18px]">
+          <MetricTile label="Today Follow-Ups" value={summary.todayFollowUps} hint={`${summary.followUpTotal} total scheduled`} tone="gold" />
+        </SpotlightSurface>
+        <SpotlightSurface className="rounded-[18px]">
+          <MetricTile label="Converted to BW-REF" value={summary.converted} hint={`${summary.interested} warm interested`} tone="emerald" />
+        </SpotlightSurface>
+      </div>
+
+      {/* Mode Switcher + Filters */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <AnimatedTabRail
+          layoutIdPrefix="cold-call-mode"
+          value={viewMode}
+          onChange={handleModeSwitch}
+          tabs={[
+            { id: 'all', label: 'Dialing Sheet', count: summary.total },
+            { id: 'followups', label: 'Follow-Ups Queue', count: summary.followUpTotal },
+            { id: 'overdue', label: 'Overdue Alerts', count: summary.overdueCallbacks },
+            { id: 'converted', label: 'Converted (BW-REF)', count: summary.converted },
+          ]}
+        />
+
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <select
+            value={listFilter}
+            onChange={(e) => setListFilter(e.target.value)}
+            aria-label="Filter by calling list batch"
+            className="h-9 px-3 rounded-xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+          >
+            <option value="ALL">All Batches ({listNames.length})</option>
+            {listNames.map((ln) => (
+              <option key={ln} value={ln}>
+                {ln}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter by call status"
+            className="h-9 px-3 rounded-xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+          >
+            <option value="all">All Statuses</option>
+            {STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-55" />
+            <input
+              type="search"
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              placeholder="Search phone, name, remarks, BW-REF…"
+              className="h-9 pl-8 pr-3 w-56 max-w-full rounded-xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Sovereign Emerald Permanent Ref Conversion Banner */}
+      {convertedBanner && (
+        <div
+          data-testid="cold-call-converted-banner"
+          className="bw-glossy-black p-4 sm:p-5 rounded-2xl border border-[#D7B158]/50 flex flex-wrap items-center justify-between gap-4"
+        >
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#6EE7B7]">
+              <Sparkles className="w-3.5 h-3.5" /> Lead Converted · Permanent Reference Minted
+            </div>
+            <div className="text-sm sm:text-base font-extrabold text-white flex flex-wrap items-center gap-2">
+              <span>{convertedBanner.fullName}</span>
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#D7B158] text-[#070E1A] font-mono text-xs font-extrabold">
+                {convertedBanner.permanentRef}
+              </span>
+            </div>
+            <div className="text-xs text-slate-300">
+              Carry this exact permanent reference seamlessly into CRM, 3-Bank Proposal & Case Login:
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to={`/crm?ref=${encodeURIComponent(convertedBanner.permanentRef)}`}>
+              <CorporateActionButton variant="secondary" size="sm" icon={<ArrowUpRight className="w-3.5 h-3.5" />}>
+                Leads CRM
+              </CorporateActionButton>
+            </Link>
+            <Link to={`/mortgage-desk?ref=${encodeURIComponent(convertedBanner.permanentRef)}`}>
+              <CorporateActionButton variant="gold" size="sm" icon={<Calculator className="w-3.5 h-3.5" />}>
+                Eligibility & 3-Bank Proposal
+              </CorporateActionButton>
+            </Link>
+            <Link to={`/coordinator?ref=${encodeURIComponent(convertedBanner.permanentRef)}`}>
+              <CorporateActionButton variant="primary" size="sm" icon={<ClipboardCheck className="w-3.5 h-3.5" />}>
+                Case Login Workbench
+              </CorporateActionButton>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setConvertedBanner(null)}
+              aria-label="Dismiss conversion banner"
+              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
       )}
 
-      <SectionCard title={`Open CRM Leads (${crmLeads.length})`}>
-        <div className="space-y-2 text-xs">
-          {crmLeads.map((l, i) => (
-            <div key={String(l.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
+      {/* Quick-Add Inline Bar */}
+      <SectionCard title="Quick-Add Outbound Prospect" subtitle="Single number entry with automatic UAE phone formatting & duplicate guard">
+        <form onSubmit={handleQuickAdd} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 text-xs">
+          <input
+            required
+            value={newPhone}
+            onChange={(e) => setNewPhone(e.target.value)}
+            placeholder="Phone (+971 50…)"
+            className={`${inputCls} font-mono`}
+          />
+          <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Prospect Name" className={inputCls} />
+          <input value={newCompany} onChange={(e) => setNewCompany(e.target.value)} placeholder="Company / Employer" className={inputCls} />
+          <input
+            type="number"
+            value={newSalary}
+            onChange={(e) => setNewSalary(e.target.value)}
+            placeholder="Salary AED/mo"
+            className={`${inputCls} font-mono`}
+          />
+          <input value={newInterest} onChange={(e) => setNewInterest(e.target.value)} placeholder="Property / Community" className={inputCls} />
+          <input value={newRemarks} onChange={(e) => setNewRemarks(e.target.value)} placeholder="Particular remarks…" className={inputCls} />
+          <CorporateActionButton type="submit" variant="primary" size="md" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
+            Add Prospect
+          </CorporateActionButton>
+        </form>
+      </SectionCard>
+
+      {/* Main Dialing / Follow-Ups Table */}
+      <SectionCard
+        title={
+          <span className="inline-flex items-center gap-2">
+            <PhoneCall className="w-4 h-4 text-[#0E6954]" />
+            {viewMode === 'followups'
+              ? `Scheduled Follow-Ups (${rows.length})`
+              : viewMode === 'overdue'
+                ? `Overdue Callbacks (${rows.length})`
+                : viewMode === 'converted'
+                  ? `Converted Leads (${rows.length})`
+                  : `Outbound Dialing Sheet (${rows.length})`}
+          </span>
+        }
+        subtitle="Edit particular remarks inline (auto-saves on Enter or blur). Red rows = overdue callback; Amber = scheduled follow-up; Emerald = converted BW-REF."
+        noPad
+      >
+        {loading ? (
+          <div className="p-8 text-center text-xs opacity-70">Loading cold calling desk…</div>
+        ) : rows.length === 0 ? (
+          <div className="p-10 text-center space-y-2 text-xs">
+            <div className="font-bold text-sm">No prospects in this view yet</div>
+            <p className="opacity-70">Use Quick-Add above or click Bulk Paste / CSV Import to load a calling batch.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs min-w-[920px]">
+              <thead>
+                <tr className="border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface-2,#F6F4EF)] text-[10.5px] uppercase tracking-wider opacity-80">
+                  <th className="py-2.5 px-3">Prospect & Batch</th>
+                  <th className="py-2.5 px-3">Phone & Quick Dial</th>
+                  <th className="py-2.5 px-3 w-[28%]">Particular Remarks (Inline)</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3">Callback / Follow-Up</th>
+                  <th className="py-2.5 px-3 text-right">Actions & Convert</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]">
+                {rows.map((row) => {
+                  const draftRemark = remarkDrafts[row.id] ?? row.particular_remarks;
+                  return (
+                    <tr key={row.id} className={`${rowHighlightClass(row)} transition-colors`}>
+                      <td className="py-3 px-3 align-top">
+                        <div className="font-bold text-[13px]">{row.full_name}</div>
+                        <div className="text-[11px] opacity-75 flex flex-wrap gap-x-2">
+                          <span>{row.list_name}</span>
+                          {row.company && <span>• {row.company}</span>}
+                          {row.monthly_salary_aed > 0 && <span className="font-mono">• {fmtMoney(row.monthly_salary_aed)}/mo</span>}
+                        </div>
+                        {row.property_interest && (
+                          <div className="text-[10.5px] text-[#0E6954] dark:text-[#8ADBC4] mt-0.5">{row.property_interest}</div>
+                        )}
+                        {row.permanent_ref && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <Link
+                              to={`/crm?ref=${encodeURIComponent(row.permanent_ref)}`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#070E1A] text-[#D7B158] font-mono text-[10px] font-bold hover:brightness-110"
+                            >
+                              {row.permanent_ref} <ArrowUpRight className="w-2.5 h-2.5" />
+                            </Link>
+                            <Link
+                              to={`/mortgage-desk?ref=${encodeURIComponent(row.permanent_ref)}`}
+                              className="text-[10px] font-bold underline text-[#0E6954] dark:text-[#8ADBC4]"
+                            >
+                              Proposal
+                            </Link>
+                            <Link
+                              to={`/coordinator?ref=${encodeURIComponent(row.permanent_ref)}`}
+                              className="text-[10px] font-bold underline text-[#0E6954] dark:text-[#8ADBC4]"
+                            >
+                              Case Login
+                            </Link>
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-3 align-top">
+                        <div className="font-mono font-bold text-[12px]">{row.phone}</div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              startOutboundCall({ phone: row.phone, contactName: row.full_name });
+                              void handleLogCall(row);
+                            }}
+                            title="Dial via Betterway SIP PBX and increment call count"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0E6954] text-white text-[10.5px] font-bold cursor-pointer hover:brightness-110"
+                          >
+                            <PhoneOutgoing className="w-3 h-3" /> SIP Dial
+                          </button>
+                          <a
+                            href={`tel:${row.phone.replace(/\s+/g, '')}`}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--bwos-border,rgba(7,14,26,0.16))] text-[10.5px] font-semibold hover:border-[#0E6954]"
+                          >
+                            tel:
+                          </a>
+                          <a
+                            href={waTemplateUrl(row)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600/12 text-emerald-700 dark:text-emerald-300 border border-emerald-600/25 text-[10.5px] font-bold"
+                          >
+                            <MessageCircle className="w-3 h-3" /> WA
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => void handleLogCall(row)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.15))] text-[10.5px] font-mono font-bold cursor-pointer hover:border-[#D7B158]"
+                          >
+                            +1 ({row.attempt_count})
+                          </button>
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-3 align-top">
+                        <input
+                          value={draftRemark}
+                          onChange={(e) => setRemarkDrafts((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                          onBlur={() => {
+                            if (draftRemark !== row.particular_remarks) {
+                              void handlePatch(row.id, { particular_remarks: draftRemark }, 'Remarks saved');
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              (e.currentTarget as HTMLInputElement).blur();
+                            }
+                          }}
+                          placeholder="Type particular remarks (Enter/blur saves)…"
+                          className="w-full h-8 px-2.5 rounded-lg text-xs bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))] focus:border-[#0E6954] outline-none"
+                        />
+                      </td>
+
+                      <td className="py-3 px-3 align-top space-y-1.5">
+                        <div>
+                          <StatusPill label={STATUS_LABELS[row.status] || row.status} tone={statusTone(row.status)} />
+                        </div>
+                        <select
+                          value={row.status}
+                          disabled={row.status === 'converted'}
+                          onChange={(e) => void handlePatch(row.id, { status: e.target.value }, 'Status updated')}
+                          aria-label={`Status for ${row.full_name}`}
+                          className="h-7 px-2 rounded-lg text-[11px] bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                        >
+                          {STATUS_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+
+                      <td className="py-3 px-3 align-top space-y-1">
+                        {row.callback_at ? (
+                          <div className="space-y-0.5">
+                            <div className="inline-flex items-center gap-1 font-mono text-[11px] font-bold">
+                              {row.is_overdue && <AlertTriangle className="w-3.5 h-3.5 text-rose-600 animate-pulse" />}
+                              <span>{fmtCallback(row.callback_at)}</span>
+                            </div>
+                            {row.callback_condition && <div className="text-[10.5px] opacity-80">{row.callback_condition}</div>}
+                          </div>
+                        ) : (
+                          <span className="opacity-55 text-[11px]">Not scheduled</span>
+                        )}
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => openScheduleModal(row)}
+                            className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#0E6954] dark:text-[#D7B158] hover:underline cursor-pointer"
+                          >
+                            <CalendarClock className="w-3 h-3" /> {row.callback_at ? 'Reschedule' : 'Schedule Callback'}
+                          </button>
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-3 align-top text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {row.status === 'converted' && row.permanent_ref ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0E6954] dark:text-[#6EE7B7]">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Converted
+                            </span>
+                          ) : (
+                            <CorporateActionButton
+                              variant="primary"
+                              size="sm"
+                              disabled={busy}
+                              icon={<UserPlus className="w-3 h-3" />}
+                              onClick={() => void handleConvertToLead(row)}
+                            >
+                              Convert to Lead
+                            </CorporateActionButton>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(row)}
+                            aria-label={`Delete ${row.full_name}`}
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
+
+      {/* Bulk Paste / CSV Import Modal */}
+      {bulkOpen && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+          <div className="w-full max-w-xl rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.16))] shadow-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="font-bold">{String(l.name || l.company || l.client_name || 'Prospect')}</div>
-                <div className="text-[11px] opacity-75">
-                  {fmtPhone(l.phone)} • {String(l.source || 'Outbound')}
-                </div>
+                <h3 className="text-base font-extrabold">Bulk Paste / CSV Import</h3>
+                <p className="text-xs opacity-75">
+                  Paste one prospect per line (<code>phone, name, salary, remarks</code>) or upload a CSV file. Duplicates are auto-skipped.
+                </p>
               </div>
-              <div className="flex items-center gap-2">
-                <StatusBadge status={l.status || 'New'} />
-                {Boolean(l.phone) && (
-                  <ActionButton
-                    variant="primary"
-                    size="sm"
-                    icon={<PhoneCall className="w-3 h-3" />}
-                    onClick={() => startOutboundCall({ phone: String(l.phone), contactName: String(l.name || l.company || ''), leadId: String(l.id || '') })}
-                  >
-                    Dial
-                  </ActionButton>
-                )}
-                <ActionButton variant="secondary" size="sm" onClick={() => logCrmTouch(l, 'Interested')}>
-                  Log Interested
-                </ActionButton>
+              <button type="button" onClick={() => setBulkOpen(false)} className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">Batch / List Name</label>
+                <input
+                  value={bulkListName}
+                  onChange={(e) => setBulkListName(e.target.value)}
+                  placeholder="e.g. Dubai Marina Q2 Refinance"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Or Load CSV File</label>
+                <input type="file" accept=".csv,.txt" onChange={handleCsvFilePick} className="text-xs w-full pt-1.5" />
               </div>
             </div>
-          ))}
+
+            <div className="space-y-1 text-xs">
+              <div className="flex items-center justify-between">
+                <label className="font-semibold">Prospects Paste Area</label>
+                <span className="font-mono text-[11px] text-[#0E6954] font-bold">
+                  {parsedBulkPreviewCount} valid phone lines detected
+                </span>
+              </div>
+              <textarea
+                rows={7}
+                value={bulkText}
+                onChange={(e) => setBulkText(e.target.value)}
+                placeholder={'+971 50 123 4567, Layla Al Mansoori, 45000, Dubai Hills villa buyout\n0559876543, Omar Siddiqui, 32000, First home ready apartment'}
+                className="w-full rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.16))] bg-[var(--bwos-surface-2,#F6F4EF)] p-3 font-mono text-xs outline-none focus:border-[#0E6954]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <CorporateActionButton variant="secondary" size="sm" onClick={() => setBulkOpen(false)}>
+                Cancel
+              </CorporateActionButton>
+              <CorporateActionButton
+                variant="primary"
+                size="sm"
+                loading={busy}
+                icon={<Upload className="w-3.5 h-3.5" />}
+                onClick={() => void handleBulkImport()}
+              >
+                Import {parsedBulkPreviewCount || ''} Prospects
+              </CorporateActionButton>
+            </div>
+          </div>
         </div>
-      </SectionCard>
+      )}
+
+      {/* Schedule Callback Modal */}
+      {schedRow && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+          <form
+            onSubmit={submitScheduleModal}
+            className="w-full max-w-md rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.16))] shadow-2xl p-5 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-extrabold">Schedule Callback</h3>
+                <p className="opacity-75">
+                  {schedRow.full_name} · <span className="font-mono">{schedRow.phone}</span>
+                </p>
+              </div>
+              <button type="button" onClick={() => setSchedRow(null)} className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">Callback Date</label>
+                <input type="date" required value={schedDate} onChange={(e) => setSchedDate(e.target.value)} className={inputCls} />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Dubai Time</label>
+                <input type="time" required value={schedTime} onChange={(e) => setSchedTime(e.target.value)} className={inputCls} />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Callback Condition / Trigger</label>
+              <input
+                value={schedCondition}
+                onChange={(e) => setSchedCondition(e.target.value)}
+                placeholder="e.g. After salary credit / After viewing MOU"
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Callback Notes</label>
+              <textarea
+                rows={3}
+                value={schedNotes}
+                onChange={(e) => setSchedNotes(e.target.value)}
+                placeholder="Key rates or documents to discuss on follow-up…"
+                className="w-full rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.16))] bg-[var(--bwos-surface-2,#F6F4EF)] p-2.5 text-xs outline-none focus:border-[#0E6954]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <CorporateActionButton variant="secondary" size="sm" onClick={() => setSchedRow(null)}>
+                Cancel
+              </CorporateActionButton>
+              <CorporateActionButton type="submit" variant="primary" size="sm" loading={busy} icon={<CalendarClock className="w-3.5 h-3.5" />}>
+                Save Callback
+              </CorporateActionButton>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
