@@ -2,18 +2,19 @@ import type { FastifyPluginAsync } from 'fastify'
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx'
 import sanitizeHtml from 'sanitize-html'
 import { q } from '../db'
-import { createRecord, getDef } from '../engine'
+import { createRecord, filterCaseLoginsForActor, getDef } from '../engine'
 import {
   DEFAULT_LETTERHEAD_PRESETS,
   DOCUMENT_STUDIO_CATEGORIES,
   DOCUMENT_STUDIO_TEMPLATES,
+  type LetterheadAddressPreset,
 } from '../../shared/mortgage/document-studio-templates'
 import { BW_COMPANY_NAME, corporateFooterDetails } from '../../shared/corporate-footer'
-import { canAccessDocumentTemplates } from '../../shared/bw-staff-access'
+import { canAccessDocumentTemplates, isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { renderHtmlPdf, type DocumentCustomization } from '../lib/pdf-chromium'
 import { publicSettings } from '../settings'
-import { bad, forbidden, notFound, safeJson, todayStr } from '../util'
-import { body, idOf, reqCtx } from './helpers'
+import { bad, forbidden, notFound, nowIso, safeJson, todayStr } from '../util'
+import { body, idOf, logAudit, reqCtx } from './helpers'
 
 function fillTemplateText(template: string, fields: Record<string, string | number | undefined>): string {
   let out = String(template || '')
@@ -116,16 +117,39 @@ export const studioRoutes: FastifyPluginAsync = async app => {
   app.get('/api/studio', async req => {
     if (!canAccessDocumentTemplates(req.user)) throw forbidden('Document Studio requires active staff access')
     const dbTemplates = q.all<any>(
-      `SELECT id, code, title, category, category_id, stage_tag, audience, kind, orientation, letterhead, active, content
+      `SELECT id, code, title, category, category_id, stage_tag, audience, kind, orientation, letterhead, active, is_system, content
        FROM doc_templates WHERE deleted_at IS NULL AND COALESCE(active, 1) = 1 ORDER BY code ASC`,
     )
-    const templates =
-      dbTemplates.length >= 40
-        ? dbTemplates.map(t => ({ ...t, body_template: t.content }))
-        : DOCUMENT_STUDIO_TEMPLATES.map(t => ({
-            ...t,
-            body_template: t.body_template,
-          }))
+    const builtInCodes = new Set(DOCUMENT_STUDIO_TEMPLATES.map(t => t.code.toUpperCase()))
+    const customDbTemplates = dbTemplates
+      .filter(t => !builtInCodes.has(String(t.code || '').toUpperCase()))
+      .map(t => ({
+        id: `custom-${t.id}`,
+        dbId: t.id,
+        code: String(t.code || `BW-CUST-${t.id}`),
+        title: String(t.title || 'Custom Template'),
+        category: String(t.category || 'Company Ops, DSA & Finance'),
+        categoryId: String(t.category_id || 'company_ops_dsa'),
+        stageTag: String(t.stage_tag || 'Custom Template'),
+        audience: String(t.audience || 'Client'),
+        status: 'Active',
+        isCustom: true,
+        body_template: String(t.content || ''),
+      }))
+    const templates = [
+      ...DOCUMENT_STUDIO_TEMPLATES.map(t => ({
+        ...t,
+        isCustom: false,
+        body_template: t.body_template,
+      })),
+      ...customDbTemplates,
+    ]
+    const lhRow = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, 'studio_letterhead_config')
+    const savedLh = safeJson<{
+      presets?: LetterheadAddressPreset[]
+      defaultPreset?: string
+      visualStyle?: string
+    }>(lhRow?.value, {})
     const recentDocs = q.all(
       `SELECT id, doc_no, title, category, status, doc_date, created_at FROM generated_docs WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 40`,
     )
@@ -134,9 +158,181 @@ export const studioRoutes: FastifyPluginAsync = async app => {
       count: templates.length,
       templates,
       categories: DOCUMENT_STUDIO_CATEGORIES,
-      letterheadPresets: DEFAULT_LETTERHEAD_PRESETS,
+      letterheadPresets: Array.isArray(savedLh.presets) && savedLh.presets.length === 4 ? savedLh.presets : DEFAULT_LETTERHEAD_PRESETS,
+      letterheadConfig: {
+        defaultPreset: savedLh.defaultPreset || 'executive-difc',
+        visualStyle: savedLh.visualStyle || 'emerald-gold',
+        presets: Array.isArray(savedLh.presets) && savedLh.presets.length === 4 ? savedLh.presets : DEFAULT_LETTERHEAD_PRESETS,
+      },
       recentDocs,
     }
+  })
+
+  app.get('/api/office/letterhead', async req => {
+    if (req.user?.party_id) throw forbidden('Staff access required')
+    const lhRow = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, 'studio_letterhead_config')
+    const saved = safeJson<{
+      presets?: LetterheadAddressPreset[]
+      defaultPreset?: string
+      visualStyle?: string
+    }>(lhRow?.value, {})
+    return {
+      ok: true,
+      defaultPreset: saved.defaultPreset || 'executive-difc',
+      visualStyle: saved.visualStyle || 'emerald-gold',
+      presets: Array.isArray(saved.presets) && saved.presets.length === 4 ? saved.presets : DEFAULT_LETTERHEAD_PRESETS,
+    }
+  })
+
+  app.put('/api/office/letterhead', async req => {
+    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Document Studio clearance required')
+    const b = body<{
+      defaultPreset?: string
+      visualStyle?: string
+      presets?: LetterheadAddressPreset[]
+    }>(req)
+    const allowedPresets = new Set(['executive-difc', 'sovereign-minimal', 'banking-formal', 'arabic-bilingual'])
+    const allowedStyles = new Set(['emerald-gold', 'midnight-navy', 'clean-alabaster'])
+    const existingRow = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, 'studio_letterhead_config')
+    const prev = safeJson<{ presets?: LetterheadAddressPreset[]; defaultPreset?: string; visualStyle?: string }>(existingRow?.value, {})
+    const nextConfig = {
+      defaultPreset: b.defaultPreset && allowedPresets.has(b.defaultPreset) ? b.defaultPreset : prev.defaultPreset || 'executive-difc',
+      visualStyle: b.visualStyle && allowedStyles.has(b.visualStyle) ? b.visualStyle : prev.visualStyle || 'emerald-gold',
+      presets:
+        Array.isArray(b.presets) && b.presets.length === 4
+          ? b.presets.map((p, i) => ({
+              id: String(p.id || DEFAULT_LETTERHEAD_PRESETS[i]?.id || `preset-${i + 1}`).slice(0, 40),
+              label: String(p.label || DEFAULT_LETTERHEAD_PRESETS[i]?.label || `Preset ${i + 1}`).slice(0, 80),
+              address: String(p.address || '').slice(0, 240),
+              phone: String(p.phone || '').slice(0, 40),
+            }))
+          : prev.presets && prev.presets.length === 4
+            ? prev.presets
+            : DEFAULT_LETTERHEAD_PRESETS,
+    }
+    q.run(
+      `INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      'studio_letterhead_config',
+      JSON.stringify(nextConfig),
+    )
+    logAudit(reqCtx(req), 'settings', 0, 'studio_letterhead_update', { defaultPreset: nextConfig.defaultPreset, visualStyle: nextConfig.visualStyle })
+    return { ok: true, ...nextConfig }
+  })
+
+  app.post('/api/studio/templates', async (req, reply) => {
+    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Document Studio clearance required')
+    const b = body<{
+      code?: string
+      title?: string
+      category?: string
+      categoryId?: string
+      stageTag?: string
+      audience?: string
+      body_template?: string
+      content?: string
+    }>(req)
+    const title = String(b.title ?? '').trim()
+    const content = String(b.body_template ?? b.content ?? '').trim()
+    if (!title || !content) throw bad('Template title and body text are required')
+    const code = String(b.code || `BW-CUSTOM-${Date.now().toString().slice(-5)}`)
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]+/g, '-')
+      .slice(0, 40)
+    const rec = createRecord(
+      getDef('doc_templates'),
+      {
+        code,
+        title: title.slice(0, 180),
+        category: String(b.category || 'Company Ops, DSA & Finance'),
+        category_id: String(b.categoryId || 'company_ops_dsa'),
+        stage_tag: String(b.stageTag || 'Custom Template').slice(0, 60),
+        audience: String(b.audience || 'Client').slice(0, 40),
+        kind: 'Document',
+        orientation: 'Portrait',
+        letterhead: true,
+        active: true,
+        is_system: false,
+        content,
+      },
+      reqCtx(req),
+    )
+    reply.code(201)
+    return {
+      ok: true,
+      template: {
+        id: `custom-${rec.id}`,
+        dbId: rec.id,
+        code: rec.code,
+        title: rec.title,
+        category: rec.category,
+        categoryId: rec.category_id || 'company_ops_dsa',
+        stageTag: rec.stage_tag || 'Custom Template',
+        audience: rec.audience || 'Client',
+        status: 'Active',
+        isCustom: true,
+        body_template: rec.content,
+      },
+    }
+  })
+
+  app.get('/api/studio/autofill-sources', async req => {
+    if (req.user?.party_id) throw forbidden('Staff access required')
+    const actor = req.user!
+    const rawLogins = q.all<Record<string, any>>(
+      `SELECT * FROM case_logins WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 100`,
+    )
+    const scopedLogins = filterCaseLoginsForActor(rawLogins, actor).map(cl => {
+      const main = safeJson<Record<string, any>>(cl.main_applicant_json, {})
+      const co = safeJson<Record<string, any>>(cl.co_borrower_json, {})
+      const prop = safeJson<Record<string, any>>(cl.property_details_json, {})
+      return {
+        kind: 'case_login' as const,
+        id: cl.id,
+        ref: String(cl.permanent_ref || cl.ref_id || `BW-REF-${new Date().getFullYear()}-${String(cl.id).padStart(6, '0')}`),
+        clientName: String(main.fullName || ''),
+        coBorrowerName: String(co.fullName || ''),
+        email: String(main.workEmail || main.email || ''),
+        phone: String(main.phone || ''),
+        property: [prop.community, prop.projectOrBuilding, prop.emirate].filter(Boolean).join(' — '),
+        propertyValueAed: Number(prop.propertyValueAed || 0),
+        loanAmountAed: Number(prop.requestedLoanAed || 0),
+        bankName: Array.isArray(prop.preferredBanks) && prop.preferredBanks[0] ? String(prop.preferredBanks[0]) : 'Emirates NBD',
+        advisorName: String(cl.created_by_name || actor.name),
+        stage: String(cl.pipeline_stage || 'CASE_LOGIN'),
+      }
+    })
+
+    const role = resolveBwRole(actor)
+    const isLeadership = isOwnerBwUser(actor) || role === 'OFFICE_ADMIN' || role === 'OPERATIONS_MANAGER' || role === 'TEAM_MANAGER'
+    const rawLeads = isLeadership
+      ? q.all<Record<string, any>>(
+          `SELECT id, lead_no, permanent_ref, company, contact_name, email, phone, target_community, property_value_aed, status
+           FROM leads WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 60`,
+        )
+      : q.all<Record<string, any>>(
+          `SELECT id, lead_no, permanent_ref, company, contact_name, email, phone, target_community, property_value_aed, status
+           FROM leads WHERE deleted_at IS NULL AND (owner_id = ? OR created_by = ?) ORDER BY id DESC LIMIT 60`,
+          actor.id,
+          actor.id,
+        )
+    const leads = rawLeads.map(l => ({
+      kind: 'lead' as const,
+      id: l.id,
+      ref: String(l.permanent_ref || l.lead_no || `BW-REF-${new Date().getFullYear()}-${String(l.id).padStart(6, '0')}`),
+      clientName: String(l.contact_name || l.company || ''),
+      coBorrowerName: '',
+      email: String(l.email || ''),
+      phone: String(l.phone || ''),
+      property: String(l.target_community || 'Dubai, UAE'),
+      propertyValueAed: Math.round(Number(l.property_value_aed || 0) / 100),
+      loanAmountAed: Math.round((Number(l.property_value_aed || 0) / 100) * 0.8),
+      bankName: 'Emirates NBD',
+      advisorName: actor.name,
+      stage: String(l.status || 'New'),
+    }))
+
+    return { ok: true, caseLogins: scopedLogins, leads }
   })
 
   app.post('/api/studio/generate', async (req, reply) => {

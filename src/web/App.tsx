@@ -92,6 +92,8 @@ const MarketPage = lazy(() => import('./pages/bw/MarketPage').then((m) => ({ def
 const SidebarPage = lazy(() => import('./pages/bw/SidebarPage').then((m) => ({ default: m.SidebarPage })));
 const WithdrawalsPage = lazy(() => import('./pages/bw/WithdrawalsPage').then((m) => ({ default: m.WithdrawalsPage })));
 const DocumentToolsPage = lazy(() => import('./pages/bw/DocumentToolsPage').then((m) => ({ default: m.DocumentToolsPage })));
+const ReceptionQrPosterPage = lazy(() => import('./pages/bw/ReceptionQrPosterPage').then((m) => ({ default: m.ReceptionQrPosterPage })));
+const QrApprovePage = lazy(() => import('./pages/bw/QrApprovePage').then((m) => ({ default: m.QrApprovePage })));
 
 class AppErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -216,6 +218,8 @@ export function App() {
           <Route path="/partner-portal" element={<PartnerPortalPage />} />
           <Route path="/kiosk" element={<ReceptionQrPage kioskMode />} />
           <Route path="/reception-qr" element={<ReceptionQrPage />} />
+          <Route path="/reception-qr/poster" element={<ReceptionQrPosterPage />} />
+          <Route path="/qr-approve" element={<WrappedShellRoute><QrApprovePage /></WrappedShellRoute>} />
           <Route path="/card/:slug" element={<PublicDigitalCardPage />} />
           <Route path="/get-app" element={<PublicAppDownloadPage />} />
           <Route path="/app" element={<PublicAppDownloadPage />} />

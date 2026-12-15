@@ -25,7 +25,7 @@ export function QrCodeScanLogin({ onAuthenticated }: QrCodeScanLoginProps) {
       if (!sessionCode) throw new Error('Unable to generate QR handshake token.');
 
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://os.betterwaymortgages.ae';
-      const payloadUrl = `${origin}/profile?qrApprove=${encodeURIComponent(sessionCode)}`;
+      const payloadUrl = `${origin}/qr-approve?token=${encodeURIComponent(sessionCode)}`;
       const dataUrl = await QRCode.toDataURL(payloadUrl, {
         width: 212,
         margin: 2,

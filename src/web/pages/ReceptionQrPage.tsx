@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { ArrowLeft, CheckCircle2, QrCode, RefreshCw } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Printer, QrCode, RefreshCw } from 'lucide-react';
 import { BwLogo } from '../components/BwBrand';
 import { apiGet, apiPost } from '../lib/api';
 import { extractErrorMessage } from '../lib/http-messages';
@@ -14,6 +14,7 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
   const { authenticated } = useMeta();
   const [tokenData, setTokenData] = useState<{ token?: string; ttlSeconds?: number } | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [portalQrUrl, setPortalQrUrl] = useState<string>('');
   const [clock, setClock] = useState(() => fmtDubaiClock());
   const [punchResult, setPunchResult] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -40,6 +41,15 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
   }, []);
 
   useEffect(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://os.betterwaymortgages.ae';
+    QRCode.toDataURL(`${origin}/portal`, {
+      width: 180,
+      margin: 1,
+      color: { dark: '#0E6954', light: '#FFFFFF' },
+    })
+      .then(setPortalQrUrl)
+      .catch(() => undefined);
+
     refreshToken();
     const id = window.setInterval(refreshToken, 18000);
     const clk = window.setInterval(() => setClock(fmtDubaiClock()), 1000);
@@ -70,16 +80,23 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
 
   return (
     <div className="min-h-screen bg-[var(--bwos-bg,#F1EFE9)] text-[var(--bwos-ink,#070E1A)] p-4 sm:p-8 flex flex-col items-center justify-center">
-      <div className="w-full max-w-2xl space-y-5">
-        <div className="flex items-center justify-between">
+      <div className="w-full max-w-3xl space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <BwLogo variant="master" style={{ height: 30 }} />
-          {authenticated && (
-            <Link to="/home">
-              <ActionButton variant="secondary" size="sm" icon={<ArrowLeft className="w-3.5 h-3.5" />}>
-                Back to OS
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/reception-qr/poster">
+              <ActionButton variant="gold" size="sm" icon={<Printer className="w-3.5 h-3.5" />}>
+                Duplex A4 Wall Poster
               </ActionButton>
             </Link>
-          )}
+            {authenticated && (
+              <Link to="/home">
+                <ActionButton variant="secondary" size="sm" icon={<ArrowLeft className="w-3.5 h-3.5" />}>
+                  Back to OS
+                </ActionButton>
+              </Link>
+            )}
+          </div>
         </div>
 
         <SectionCard
@@ -106,9 +123,9 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
             </div>
 
             <div className="flex-1 space-y-3 w-full">
-              <div className="text-sm font-bold">Instant Staff & Visitor Check-In</div>
+              <div className="text-sm font-bold">Instant Staff &amp; Visitor Check-In</div>
               <p className="text-xs text-[var(--bwos-muted,#516075)]">
-                Scan the single-use HMAC reception token from Betterway ONE or punch directly with the active window token.
+                Scan the single-use HMAC reception token from Betterway ONE or punch directly with the active window token. Print the Front &amp; Back Duplex A4 Wall Poster for permanent reception mounting.
               </p>
               {err && <NoticePanel tone="warn" title="Kiosk Status" message={err} />}
               {punchResult && <NoticePanel tone="success" title="Attendance Recorded" message={punchResult} />}
@@ -124,6 +141,18 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
                   Check In
                 </ActionButton>
               </form>
+
+              {portalQrUrl && (
+                <div className="pt-2 border-t border-[var(--bwos-border,rgba(7,14,26,0.1))] flex items-center gap-3 text-xs">
+                  <img src={portalQrUrl} alt="Client Portal QR" className="w-12 h-12 rounded-lg border border-black/10 bg-white p-1" />
+                  <div>
+                    <div className="font-bold">Walk-In Client Portal QR</div>
+                    <div className="text-[11px] text-[var(--bwos-muted,#516075)]">
+                      Clients can scan to open <span className="font-mono">/portal</span> or download from the Duplex A4 Wall Poster.
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </SectionCard>

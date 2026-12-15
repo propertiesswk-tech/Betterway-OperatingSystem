@@ -108,10 +108,58 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
     return buf
   })
 
+  app.get('/api/utilities/backup-status', async req => {
+    const user = req.user!
+    if (user.party_id) throw forbidden('Portal users cannot inspect company backups')
+    const res = await buildMasterBackupWorkbook(user)
+    const lastRow = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, 'last_daily_backup_meta')
+    let lastBackup: Record<string, unknown> | null = null
+    try {
+      lastBackup = lastRow?.value ? JSON.parse(lastRow.value) : null
+    } catch {
+      lastBackup = null
+    }
+    return {
+      ok: true,
+      filename: res.filename,
+      generatedAtDubai: res.generatedAtDubai,
+      sheetCount: res.sheetCount,
+      totalRows: res.totalRows,
+      counts: res.counts,
+      sha256: res.sha256,
+      lastBackup,
+      downloadUrl: '/api/utilities/master-backup-excel',
+    }
+  })
+
+  app.post('/api/utilities/daily-backup', async req => {
+    const user = req.user!
+    if (user.party_id) throw forbidden('Portal users cannot trigger backups')
+    const role = resolveBwRole(user)
+    const allowed = isOwnerBwUser(user) || role === 'OFFICE_ADMIN' || role === 'OPERATIONS_MANAGER'
+    if (!allowed) throw forbidden('Triggering daily backup requires Owner, Office Admin, or Operations Manager clearance')
+    const res = await buildMasterBackupWorkbook(user)
+    const meta = {
+      triggeredBy: user.name,
+      triggeredAt: nowIso(),
+      generatedAtDubai: res.generatedAtDubai,
+      filename: res.filename,
+      sheetCount: res.sheetCount,
+      totalRows: res.totalRows,
+      sha256: res.sha256,
+    }
+    q.run(
+      `INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      'last_daily_backup_meta',
+      JSON.stringify(meta),
+    )
+    return { ok: true, backup: meta, counts: res.counts }
+  })
+
   // Word Studio (personal / team rich-text documents)
   app.get('/api/utilities/word', async req => {
     const docs = q.all(
-      `SELECT id, title, rtl, include_letterhead, updated_at, created_at FROM word_documents WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 100`,
+      `SELECT id, title, html_content, rtl, include_letterhead, updated_at, created_at FROM word_documents WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 100`,
       req.user!.id,
     )
     return { ok: true, documents: docs }

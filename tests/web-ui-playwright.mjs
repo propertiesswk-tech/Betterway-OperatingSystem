@@ -292,7 +292,26 @@ try {
   ])
   assert.equal(genRes.status(), 201, 'Studio template generation POST must return HTTP 201')
   await page.waitForSelector('[role="dialog"]', { timeout: 8000 })
+  await page.click('[aria-label="Close Studio"]')
   assertNoForbiddenText(await page.locator('body').innerText(), '/studio')
+
+  // 10b. Wave 3 Studios: /word-studio, /document-tools, /utilities, /digital-cards, /invoice-designer, /expenses, /reception-qr/poster
+  const wave3Checks = [
+    { path: '/word-studio', expectText: 'Betterway Word Studio' },
+    { path: '/document-tools', expectText: 'Merge PDFs' },
+    { path: '/utilities', expectText: '17-Sheet Master Workbook' },
+    { path: '/utilities?tab=brochure', expectText: '24-Bank APL Catalog' },
+    { path: '/digital-cards', expectText: 'Digital Business Cards' },
+    { path: '/invoice-designer', expectText: 'Bilingual Tax Invoice Studio' },
+    { path: '/expenses', expectText: 'Expenses & Petty Cash Cashbook' },
+    { path: '/reception-qr/poster', expectText: '1193921' },
+  ]
+  for (const w of wave3Checks) {
+    await page.goto(`${baseUrl}${w.path}`, { waitUntil: 'networkidle' })
+    const txt = await page.locator('body').innerText()
+    assert.ok(txt.includes(w.expectText), `${w.path} must include "${w.expectText}"`)
+    assertNoForbiddenText(txt, w.path)
+  }
 
   // 11. /inside (standalone app outside OS shell + Vault & Chat tabs)
   await page.goto(`${baseUrl}/inside`, { waitUntil: 'networkidle' })
@@ -312,7 +331,26 @@ try {
 
   // 13. Small phone viewport (360x740) zero horizontal overflow verification across core screens
   await page.setViewportSize({ width: 360, height: 740 })
-  for (const mobPath of ['/owner', '/home', '/advisor-desk', '/mortgage-desk', '/pipeline', '/calculators', '/coordinator', '/client-vault', '/inside', '/get-app']) {
+  for (const mobPath of [
+    '/owner',
+    '/home',
+    '/advisor-desk',
+    '/mortgage-desk',
+    '/pipeline',
+    '/calculators',
+    '/coordinator',
+    '/client-vault',
+    '/studio',
+    '/word-studio',
+    '/document-tools',
+    '/utilities',
+    '/digital-cards',
+    '/invoice-designer',
+    '/expenses',
+    '/reception-qr/poster',
+    '/inside',
+    '/get-app',
+  ]) {
     await page.goto(`${baseUrl}${mobPath}`, { waitUntil: 'networkidle' })
     const dims = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,

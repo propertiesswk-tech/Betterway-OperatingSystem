@@ -308,21 +308,40 @@ export const authRoutes: FastifyPluginAsync = async app => {
     return { ok: true, code, expiresAt: exp }
   })
 
-  app.post('/api/auth/qr-session/approve', async req => {
+  const approveQrCode = (req: any, code: string) => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
-    const b = body<{ code?: string }>(req)
-    const code = String(b.code ?? '').trim()
-    if (!code) throw bad('QR session code is required')
-    const row = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, `qr_login:${code}`)
+    const clean = String(code ?? '').trim()
+    if (!clean) throw bad('QR session code is required')
+    const row = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, `qr_login:${clean}`)
     const data = safeJson<{ status?: string; expiresAt?: string }>(row?.value, {})
     if (!row || !data.expiresAt || new Date(data.expiresAt) < new Date()) throw bad('QR session expired')
     q.run(
       `UPDATE settings SET value = ? WHERE key = ?`,
       JSON.stringify({ status: 'APPROVED', userId: user.id, expiresAt: data.expiresAt }),
-      `qr_login:${code}`,
+      `qr_login:${clean}`,
     )
-    return { ok: true }
+    return { ok: true, approvedBy: user.name, email: user.email }
+  }
+
+  app.post('/api/auth/qr-session/approve', async req => {
+    const b = body<{ code?: string; token?: string }>(req)
+    return approveQrCode(req, String(b.code ?? b.token ?? ''))
+  })
+
+  app.post('/api/auth/qr-session/:token/approve', async req => {
+    const token = String((req.params as { token: string }).token ?? '')
+    return approveQrCode(req, token)
+  })
+
+  app.get('/api/auth/qr-session/:code/info', async req => {
+    const code = String((req.params as { code: string }).code ?? '').trim()
+    const row = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, `qr_login:${code}`)
+    const data = safeJson<{ status?: string; expiresAt?: string }>(row?.value, {})
+    if (!row || !data.expiresAt || new Date(data.expiresAt) < new Date()) {
+      return { ok: false, status: 'EXPIRED' }
+    }
+    return { ok: true, status: data.status || 'PENDING', expiresAt: data.expiresAt }
   })
 
   app.get('/api/auth/qr-session/:code', async (req, reply) => {
