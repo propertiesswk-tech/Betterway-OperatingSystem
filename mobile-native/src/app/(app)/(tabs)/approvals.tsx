@@ -2,30 +2,60 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 
+import type { IconName } from '@/components/icon';
 import { Badge, Card, Chip, EmptyState, ErrorBanner, IconBubble, Row, ScreenHeader, Skeleton, Txt } from '@/components/ui';
-import { APPROVAL_KIND, isOpen, waitingOnCoOwner } from '@/lib/approvals';
-import { useAuth } from '@/lib/auth';
 import { aed, humanize, timeAgo } from '@/lib/format';
 import { Brand, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
-import type { Approval } from '@/lib/types';
+
+export interface OwnerDecisionItem {
+  kind: 'owner_approval' | 'seal' | 'withdrawal' | 'delete' | 'master_log' | 'payout';
+  id: number | string;
+  approval_id?: number | null;
+  kind_label: string;
+  approval_mode: '1_OF_2' | '2_OF_2';
+  status: string;
+  title: string;
+  detail: string;
+  requested_by: string | null;
+  requested_at: string | null;
+  amount_aed: number | null;
+  open_link?: string;
+}
+
+const KIND_ICON: Record<string, IconName> = {
+  owner_approval: 'approvals',
+  seal: 'doc',
+  withdrawal: 'warning',
+  delete: 'trash',
+  master_log: 'note',
+  payout: 'money',
+};
+
+function isDecisionPending(d: OwnerDecisionItem): boolean {
+  return !/^(approved|rejected|restored)/i.test(String(d.status || ''));
+}
 
 type Filter = 'open' | 'done';
 
 export default function Approvals() {
   const t = useTheme();
-  const { user } = useAuth();
   const [filter, setFilter] = useState<Filter>('open');
-  const { data, error, loading, refreshing, refresh, reload } = useApi<{ approvals: Approval[] }>('/approvals', { pollMs: 30_000 });
-  const all = data?.approvals ?? [];
-  const open = all.filter(isOpen);
-  const list = filter === 'open' ? open : all.filter((a) => !isOpen(a));
+  const { data, error, loading, refreshing, refresh, reload } = useApi<{
+    ok?: boolean;
+    count?: number;
+    decisions: OwnerDecisionItem[];
+  }>('/api/decisions', { pollMs: 30_000 });
+
+  const all = data?.decisions ?? [];
+  const open = all.filter(isDecisionPending);
+  const list = filter === 'open' ? open : all.filter((a) => !isDecisionPending(a));
 
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: t.bg }}
       data={loading && !data ? [] : list}
-      keyExtractor={(a) => a.id}
+      keyExtractor={(a) => `${a.kind}:${String(a.id)}`}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.primary} />}
       ListHeaderComponent={
         <View>
@@ -44,42 +74,65 @@ export default function Approvals() {
       ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
       ListEmptyComponent={
         loading ? undefined : (
-          <EmptyState icon="approvals" title={filter === 'open' ? 'Nothing waiting on you' : 'No decisions yet'} body={filter === 'open' ? 'Payouts, seals, leave and deletes that need an owner appear here.' : undefined} />
+          <EmptyState
+            icon="approvals"
+            title={filter === 'open' ? 'Nothing waiting on you' : 'No decided items in queue'}
+            body={
+              filter === 'open'
+                ? 'Payouts, corporate seals, master log changes, withdrawals and 2-of-2 deletions appear here.'
+                : undefined
+            }
+          />
         )
       }
       renderItem={({ item: a }) => {
-        const kind = APPROVAL_KIND[a.approval_kind] ?? { label: humanize(a.approval_kind), icon: 'note' as const };
-        const waiting = waitingOnCoOwner(a, user?.id);
+        const iconName: IconName = KIND_ICON[a.kind] ?? 'approvals';
+        const needsSecondOwner = /owner.?1.?approved|second owner/i.test(String(a.status || ''));
         return (
           <View style={{ paddingHorizontal: space.xl }}>
-            <Card onPress={() => router.push({ pathname: '/approval/[id]', params: { id: a.id } })}>
+            <Card
+              onPress={() =>
+                router.push({ pathname: '/approval/[id]', params: { id: String(a.id), kind: a.kind } })
+              }>
               <Row style={{ alignItems: 'flex-start' }}>
-                <IconBubble name={kind.icon} color={a.approval_kind === 'DELETE_PURGE' ? t.danger : Brand.gold} size={40} />
+                <IconBubble name={iconName} color={a.kind === 'delete' ? t.danger : Brand.gold} size={40} />
                 <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                   <Row style={{ gap: 6, flexWrap: 'wrap' }}>
                     <Txt variant="label" tone="faint">
-                      {kind.label}
+                      {a.kind_label || humanize(a.kind)}
                     </Txt>
-                    {a.approval_mode === '2_OF_2' ? <Badge label="2 owners" tone="gold" /> : null}
+                    {a.approval_mode === '2_OF_2' ? <Badge label="2-of-2 Dual Owner" tone="gold" /> : null}
                   </Row>
                   <Txt variant="bodyStrong" numberOfLines={2}>
                     {a.title}
                   </Txt>
-                  {a.summary ? (
+                  {a.detail ? (
                     <Txt variant="caption" tone="muted" numberOfLines={2}>
-                      {a.summary}
+                      {a.detail}
                     </Txt>
                   ) : null}
                   <Row style={{ gap: 8, marginTop: 4, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Row style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                      {Number(a.amount_aed) > 0 ? <Txt variant="bodyStrong" tone="accent" numberOfLines={1} style={{ flexShrink: 0 }}>{aed(a.amount_aed, false)}</Txt> : null}
-                      <Txt variant="caption" tone="faint">
-                        {timeAgo(a.created_at)}
-                      </Txt>
+                      {Number(a.amount_aed) > 0 ? (
+                        <Txt variant="bodyStrong" tone="accent" numberOfLines={1} style={{ flexShrink: 0 }}>
+                          {aed(Number(a.amount_aed), false)}
+                        </Txt>
+                      ) : null}
+                      {a.requested_at ? (
+                        <Txt variant="caption" tone="faint">
+                          {timeAgo(a.requested_at)}
+                        </Txt>
+                      ) : null}
                     </Row>
                     <Badge
-                      label={waiting ? 'Waiting co-owner' : a.status === 'OWNER_1_APPROVED' ? 'Needs 2nd owner' : humanize(a.status)}
-                      tone={a.status === 'APPROVED' ? 'success' : a.status === 'REJECTED' ? 'danger' : waiting ? 'neutral' : 'warning'}
+                      label={needsSecondOwner ? 'Needs 2nd owner' : humanize(a.status)}
+                      tone={
+                        /approved/i.test(a.status) && !needsSecondOwner
+                          ? 'success'
+                          : /rejected/i.test(a.status)
+                            ? 'danger'
+                            : 'warning'
+                      }
                     />
                   </Row>
                 </View>

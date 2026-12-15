@@ -8,13 +8,13 @@ import { api } from '@/lib/api';
 import { space, useTheme } from '@/lib/theme';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
 
-// Mirrors ENQUIRY_CHANNELS in src/shared/mortgage/workflow.ts.
-const SOURCES = ['WhatsApp', 'Phone Call', 'Referral', 'Website', 'Walk-in (Oud Metha)', 'Bayut', 'Property Finder', 'Social Media', 'Brokerage Partner Relay'];
+// Matches LEAD_SOURCES in src/shared/entities/crm.ts.
+const SOURCES = ['WhatsApp', 'Inbound Call', 'Referral', 'betterwaymortgages.ae', 'Walk-in', 'Partner Agency Referral', 'Developer Referral', 'Google Ads', 'Meta Ads', 'Cold Call'];
 const PROFILES = [
   ['salaried', 'Salaried'],
   ['self_employed_full', 'Self-employed'],
   ['self_employed_low_doc', 'Low-doc'],
-  ['non_resident', 'Non-resident'],
+  ['non_resident_salaried', 'Non-resident'],
 ] as const;
 
 export default function NewLead() {
@@ -38,16 +38,19 @@ export default function NewLead() {
     }
     setBusy(true);
     try {
-      await api('/crm/leads', {
+      await api('/api/e/leads', {
+        method: 'POST',
         body: {
-          contactName: name.trim(),
-          contactPhone: phone.trim(),
-          sourceChannel: source,
-          borrowerProfile: profile,
-          propertyPriceAed: num(price),
-          monthlyIncomeAed: num(income),
+          company: name.trim(),
+          contact_name: name.trim(),
+          phone: phone.trim(),
+          source,
+          residency: profile === 'non_resident_salaried' ? 'non_resident' : 'expat_resident',
+          employment_type: profile,
+          property_value_aed: num(price),
+          monthly_income_aed: num(income),
+          marketing_consent: 'Opted in',
           notes: notes.trim(),
-          sourcePage: 'betterway-mobile-app',
         },
       });
       success();

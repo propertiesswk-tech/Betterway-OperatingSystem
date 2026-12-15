@@ -273,12 +273,12 @@ export async function registerDeviceForPushNotifications(): Promise<{
 
   if (expoPushToken) {
     registeredExpoToken = expoPushToken;
-    await api('/notifications/device-token', {
+    await api('/api/push/subscribe', {
+      method: 'POST',
       body: {
-        action: 'register',
+        channel: 'fcm',
         token: expoPushToken,
-        platform: Platform.OS === 'android' ? 'android' : 'ios',
-        deviceName: Device.modelName || `${Platform.OS.toUpperCase()} Phone`,
+        device_id: Device.modelName || `${Platform.OS.toUpperCase()} Phone`,
       },
     }).catch(() => {});
     return { granted: true, expoPushToken, statusLabel: 'Live Push + Sound + Badges Active' };
@@ -301,7 +301,7 @@ export async function unregisterDevicePushToken(): Promise<void> {
   if (!registeredExpoToken) return;
   const tok = registeredExpoToken;
   registeredExpoToken = null;
-  await api('/notifications/device-token', {
+  await api('/api/push/subscribe', {
     method: 'DELETE',
     body: { token: tok },
   }).catch(() => {});
@@ -430,5 +430,4 @@ export async function sendInstantTestNotification(): Promise<void> {
         ? { channelId: 'urgent-alerts' }
         : null,
   });
-  await api('/notifications/device-token', { body: { action: 'send_test' } }).catch(() => {});
 }

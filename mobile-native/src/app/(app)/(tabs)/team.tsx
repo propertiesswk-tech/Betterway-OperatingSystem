@@ -3,12 +3,11 @@ import { FlatList, RefreshControl, View } from 'react-native';
 
 import { Avatar, Badge, Card, ErrorBanner, ProgressBar, Row, ScreenHeader, Skeleton, Txt } from '@/components/ui';
 import { space, useTheme } from '@/lib/theme';
-import { useApi } from '@/lib/use-api';
-import type { DashboardOverview } from '@/lib/types';
+import { useDashboardOverview } from '@/lib/use-dashboard';
 
 export default function Team() {
   const t = useTheme();
-  const { data, error, loading, refreshing, refresh, reload } = useApi<DashboardOverview>('/dashboard/overview', { pollMs: 60_000 });
+  const { data, error, loading, refreshing, refresh, reload } = useDashboardOverview(60_000);
   const team = [...(data?.teamTaskSummary ?? [])].sort((a, b) => Number(b.checkedInToday) - Number(a.checkedInToday) || b.criticalCount - a.criticalCount);
   const inOffice = team.filter((m) => m.checkedInToday).length;
 

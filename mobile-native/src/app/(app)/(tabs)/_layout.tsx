@@ -5,7 +5,7 @@ import { isSupervisor, useAuth } from '@/lib/auth';
 import { useLive } from '@/lib/live';
 import { useOwnerConfig } from '@/lib/owner-config';
 import { useTheme } from '@/lib/theme';
-import type { DashboardOverview } from '@/lib/types';
+import { useDashboardOverview } from '@/lib/use-dashboard';
 import { useApi } from '@/lib/use-api';
 
 /**
@@ -25,7 +25,7 @@ export default function TabsLayout() {
   const showTeam = supervisor && !isNavHidden(['app:employees', 'app:team', '/os/employees', '/os/team']);
   // Team chat, WhatsApp and calls live in standalone Betterway Inside (`mobile-inside/`).
   const showInbox = false;
-  const { data } = useApi<DashboardOverview>('/dashboard/overview', { pollMs: 60_000 });
+  const { data } = useDashboardOverview(60_000);
   const pending = data?.kpis.pendingApprovalsCount ?? 0;
   const chatSummary = useApi<{ totalUnread?: number }>(showInbox ? '/chat?summary=1' : null, { pollMs: 6_000 });
   const chatUnread = chatSummary.data?.totalUnread ?? 0;

@@ -8,8 +8,7 @@ import { Avatar, Button, Card, Divider, ListRow, tap, Txt, warn } from '@/compon
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { space, useTheme } from '@/lib/theme';
-import { useApi } from '@/lib/use-api';
-import type { DashboardOverview } from '@/lib/types';
+import { useDashboardOverview } from '@/lib/use-dashboard';
 
 /**
  * Pick people for a call. Without `callId`: start a new group call (video or voice).
@@ -21,7 +20,7 @@ export default function CallPeople() {
   const { user } = useAuth();
   const { callId, video, exclude } = useLocalSearchParams<{ callId?: string; video?: string; exclude?: string }>();
   const skip = new Set([user?.id, ...(exclude ? exclude.split(',') : [])]);
-  const team = (useApi<DashboardOverview>('/dashboard/overview').data?.teamTaskSummary ?? []).filter((m) => !skip.has(m.userId));
+  const team = (useDashboardOverview().data?.teamTaskSummary ?? []).filter((m) => !skip.has(m.userId));
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const adding = !!callId;

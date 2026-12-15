@@ -196,6 +196,14 @@ export default function AdvisorDeskScreen() {
             />
           )}
         </>
+      ) : all.error && !all.data ? (
+        <ErrorBanner message={all.error.message} onRetry={all.reload} />
+      ) : caseEntries.length === 0 ? (
+        <EmptyState
+          icon="pipeline"
+          title="No mortgage cases on your board"
+          body="Tap New Case or Bank Login above to log your first deal onto the 12-stage UAE pipeline board."
+        />
       ) : (
         PIPELINE_STAGES.map((stage) => {
           const items = caseEntries.filter((e) => e.stage === stage.code);

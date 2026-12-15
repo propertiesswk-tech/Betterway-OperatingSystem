@@ -479,7 +479,7 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       updateRequired,
       needsUpdate: updateRequired,
       forceUpdate,
-      downloadUrl: `${baseUrl}/api/app/download`,
+      downloadUrl: `${baseUrl}/api/public/app/apk`,
       releaseNotes: 'Betterway OS V5.0 — Live CBUAE EIBOR, Eligibility Desk, Case Logins & Dual-Owner Governance',
     }
   })

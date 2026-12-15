@@ -5,7 +5,8 @@ import { RefreshControl, ScrollView, SectionList, View } from 'react-native';
 import { useAuth, isSupervisor } from '@/lib/auth';
 import { useTheme, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
-import type { DashboardOverview, Task } from '@/lib/types';
+import { useDashboardOverview } from '@/lib/use-dashboard';
+import type { Task } from '@/lib/types';
 import { todayDubai } from '@/lib/format';
 import { TaskRow } from './task-row';
 import { Button, Card, Chip, Divider, EmptyState, ErrorBanner, ScreenHeader, Segmented, Skeleton, Txt } from './ui';
@@ -23,7 +24,7 @@ export function TasksView({ initialScope = 'mine', showHeader = true }: { initia
   const { data, error, loading, refreshing, refresh, reload, mutate } = useApi<{ tasks: Task[] }>(
     `/tasks?scope=${scope === 'team' ? 'all' : 'mine'}`,
   );
-  const people = useApi<DashboardOverview>('/dashboard/overview').data?.teamTaskSummary ?? [];
+  const people = useDashboardOverview().data?.teamTaskSummary ?? [];
   const nameOf = (id: string) => people.find((p) => p.userId === id)?.name.split(' ')[0];
 
   const sections = useMemo(() => {

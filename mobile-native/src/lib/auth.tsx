@@ -6,8 +6,8 @@ import { api, ApiError, hydratePreferredServerUrl, setAuthToken, setUnauthorized
 import { unregisterVoipToken } from './calls/native-ring';
 import { unregisterDevicePushToken } from './notifications-engine';
 import { secure } from './secure';
-import { clearApiCache } from './use-api';
 import type { Capabilities, SessionUser } from './types';
+import { clearApiCache } from './use-api';
 
 const K_TOKEN = 'bw.token';
 const K_USER = 'bw.user';
@@ -45,7 +45,79 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
-type MePayload = { authenticated: boolean; user: SessionUser | null; capabilities: Capabilities | null; token?: string };
+interface RawServerUser {
+  id?: string | number;
+  empCode?: string;
+  emp_code?: string;
+  name?: string;
+  full_name?: string;
+  email?: string;
+  phone?: string;
+  role?: string;
+  bw_role?: string;
+  role_name?: string;
+  designation?: string;
+  department?: string;
+  avatarUrl?: string | null;
+  avatar_url?: string | null;
+  portraitUrl?: string | null;
+  initials?: string;
+  isOwner?: boolean;
+  mustChangePassword?: boolean;
+  must_change_password?: boolean | number;
+}
+
+type MePayload = {
+  ok?: boolean;
+  authenticated?: boolean;
+  user?: RawServerUser | null;
+  capabilities?: Capabilities | null;
+  mustChangePassword?: boolean;
+  token?: string;
+};
+
+function computeInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'BW';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
+}
+
+/** Normalizes Betterway OS v5 Fastify `/api/v1/auth/me` & `/api/v1/auth/login` user payloads. */
+function normalizeSessionUser(raw: RawServerUser, me?: { mustChangePassword?: boolean }): SessionUser {
+  const role = String(raw.role || raw.bw_role || raw.role_name || 'ADVISOR').trim().toUpperCase();
+  const isOwner = Boolean(raw.isOwner || role === 'OWNER');
+  const name = String(raw.name || raw.full_name || raw.email || 'Betterway Staff').trim();
+  const avatar = raw.avatarUrl ?? raw.avatar_url ?? null;
+  return {
+    id: String(raw.id ?? ''),
+    empCode: String(raw.empCode ?? raw.emp_code ?? ''),
+    name,
+    email: String(raw.email ?? '').trim().toLowerCase(),
+    phone: String(raw.phone ?? ''),
+    role,
+    designation: String(raw.designation ?? ''),
+    department: String(raw.department ?? ''),
+    avatarUrl: avatar,
+    portraitUrl: raw.portraitUrl ?? avatar,
+    initials: raw.initials || computeInitials(name),
+    isOwner,
+    mustChangePassword: Boolean(me?.mustChangePassword ?? raw.mustChangePassword ?? raw.must_change_password),
+  };
+}
+
+function resolveCapabilities(user: SessionUser, rawCaps?: Capabilities | null): Capabilities {
+  if (rawCaps) return rawCaps;
+  const leadership =
+    user.isOwner ||
+    user.role === 'OFFICE_ADMIN' ||
+    user.role === 'TEAM_MANAGER' ||
+    user.role === 'OPERATIONS_MANAGER';
+  return {
+    pipelineScope: leadership ? 'ALL' : 'OWN',
+    canViewFieldGpsAll: leadership,
+  };
+}
 
 /** The server hands out a fresh token once ours is 6 hours old; keep it so daily use never hits the 24h expiry. */
 async function adoptRefreshedToken(me: MePayload): Promise<void> {
@@ -87,19 +159,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('signedOut');
   }, []);
 
-  const loginRequest = useCallback(async (email: string, password: string) => {
-    const res = await api<{ user: SessionUser; token?: string }>('/auth/login', { body: { email, password } });
-    if (!res.token) throw new ApiError('Server does not support the mobile app yet. Update Betterway OS.', 500);
-    setAuthToken(res.token);
-    await secure.set(K_TOKEN, res.token);
-    const me = await api<{ user: SessionUser; capabilities: Capabilities }>('/auth/me');
-    await secure.set(K_USER, JSON.stringify(me.user));
-    if (me.capabilities) await secure.set(K_CAPS, JSON.stringify(me.capabilities)).catch(() => undefined);
-    setUser(me.user);
-    setCapabilities(me.capabilities);
-    setLocked(false);
-    setStatus('signedIn');
+  const applyMePayload = useCallback(async (me: MePayload): Promise<boolean> => {
+    if (!(me.ok || me.authenticated) || !me.user) return false;
+    await adoptRefreshedToken(me);
+    const normalized = normalizeSessionUser(me.user, me);
+    const caps = resolveCapabilities(normalized, me.capabilities);
+    await secure.set(K_USER, JSON.stringify(normalized)).catch(() => undefined);
+    await secure.set(K_CAPS, JSON.stringify(caps)).catch(() => undefined);
+    setUser(normalized);
+    setCapabilities(caps);
+    return true;
   }, []);
+
+  const loginRequest = useCallback(
+    async (email: string, password: string) => {
+      const res = await api<MePayload & { token?: string }>('/auth/login', { body: { email, password } });
+      if (!res.token) throw new ApiError('Server does not support the mobile app yet. Update Betterway OS.', 500);
+      setAuthToken(res.token);
+      await secure.set(K_TOKEN, res.token);
+      const me = await api<MePayload>('/auth/me');
+      const ok = await applyMePayload(me);
+      if (!ok && res.user) {
+        await applyMePayload({ ok: true, user: res.user, mustChangePassword: res.mustChangePassword });
+      }
+      setLocked(false);
+      setStatus('signedIn');
+    },
+    [applyMePayload],
+  );
 
   const signInWithBiometrics = useCallback(async () => {
     try {
@@ -132,18 +219,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setBioEnabled(hasCreds);
 
       const token = await secure.get(K_TOKEN).catch(() => null);
-      const cachedUser = safeJsonParse<SessionUser>(await secure.get(K_USER).catch(() => null));
+      const cachedRaw = safeJsonParse<RawServerUser>(await secure.get(K_USER).catch(() => null));
+      const cachedUser = cachedRaw ? normalizeSessionUser(cachedRaw) : null;
       const cachedCaps = safeJsonParse<Capabilities>(await secure.get(K_CAPS).catch(() => null));
       if (token) {
         setAuthToken(token);
         try {
           const me = await api<MePayload>('/auth/me');
-          if (me.authenticated && me.user) {
-            await adoptRefreshedToken(me);
-            await secure.set(K_USER, JSON.stringify(me.user)).catch(() => undefined);
-            if (me.capabilities) await secure.set(K_CAPS, JSON.stringify(me.capabilities)).catch(() => undefined);
-            setUser(me.user);
-            setCapabilities(me.capabilities);
+          if (await applyMePayload(me)) {
             if (hasCreds) setLocked(true);
             setStatus('signedIn');
             return;
@@ -152,7 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (err instanceof ApiError && err.status === 0 && cachedUser) {
             // Offline: open with the cached profile & capabilities; screens show cached data and retry.
             setUser(cachedUser);
-            setCapabilities(cachedCaps);
+            setCapabilities(resolveCapabilities(cachedUser, cachedCaps));
             if (hasCreds) setLocked(true);
             setStatus('signedIn');
             return;
@@ -171,7 +254,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus('signedOut');
     })();
     return () => setUnauthorizedHandler(null);
-  }, [clearSession, signInWithBiometrics]);
+  }, [applyMePayload, clearSession, signInWithBiometrics]);
 
   // Back in the foreground: re-check the session (role changes, password resets) and pick up a refreshed token.
   const lastMeCheck = useRef(0);
@@ -182,13 +265,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       lastMeCheck.current = Date.now();
       try {
         const me = await api<MePayload>('/auth/me');
-        if (me.authenticated && me.user) {
-          await adoptRefreshedToken(me);
-          setUser(me.user);
-          setCapabilities(me.capabilities);
-          await secure.set(K_USER, JSON.stringify(me.user)).catch(() => undefined);
-          if (me.capabilities) await secure.set(K_CAPS, JSON.stringify(me.capabilities)).catch(() => undefined);
-        } else {
+        if (!(await applyMePayload(me))) {
           await clearSession(); // signed out elsewhere (password changed, account switched off)
         }
       } catch {
@@ -204,7 +281,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearInterval(timer);
       sub.remove();
     };
-  }, [status, clearSession]);
+  }, [status, applyMePayload, clearSession]);
 
   // Re-lock after 5 minutes in the background when biometrics are on.
   useEffect(() => {
@@ -249,18 +326,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const changePassword = useCallback(
     async (currentPassword: string, newPassword: string) => {
-      await api('/auth/change-password', {
+      const res = await api<{ ok?: boolean; token?: string }>('/auth/change-password', {
         method: 'POST',
         body: { currentPassword, newPassword },
       });
+      // Backend revokes prior sessions immediately on password change — adopt the fresh token BEFORE calling /auth/me.
+      if (res?.token) {
+        setAuthToken(res.token);
+        await secure.set(K_TOKEN, res.token).catch(() => undefined);
+      }
       const me = await api<MePayload>('/auth/me');
-      if (me.authenticated && me.user) {
-        await adoptRefreshedToken(me);
-        await secure.set(K_USER, JSON.stringify(me.user)).catch(() => undefined);
-        if (me.capabilities) await secure.set(K_CAPS, JSON.stringify(me.capabilities)).catch(() => undefined);
-        setUser(me.user);
-        setCapabilities(me.capabilities);
-      } else if (user) {
+      const applied = await applyMePayload(me);
+      if (!applied && user) {
         const nextUser = { ...user, mustChangePassword: false };
         await secure.set(K_USER, JSON.stringify(nextUser)).catch(() => undefined);
         setUser(nextUser);
@@ -269,7 +346,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await secure.set(K_CREDS, JSON.stringify({ email: user.email, password: newPassword }), true).catch(() => undefined);
       }
     },
-    [bioEnabled, user],
+    [applyMePayload, bioEnabled, user],
   );
 
   const value = useMemo<AuthState>(
@@ -294,25 +371,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signInWithBiometrics,
       signOut: async () => {
-        // Detach this phone's notification and call-ring tokens while the session is still valid; once the
-        // token is cleared these requests would be refused and the phone would keep getting this person's alerts.
         await Promise.allSettled([unregisterDevicePushToken(), unregisterVoipToken()]);
         await api('/auth/logout', { body: {} }).catch(() => {});
-        // Explicit sign-out must also purge biometric-stored credentials so shared/reassigned devices cannot auto-relogin.
         await secure.del(K_CREDS).catch(() => {});
         await secure.del(K_CREDS_FLAG).catch(() => {});
         setBioEnabled(false);
         await clearSession();
       },
       unlock: async () => {
-        const res = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Betterway' });
+        const res = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Betterway OS' });
         if (res.success) setLocked(false);
       },
       setBiometricEnabled,
       confirmWithBiometrics,
       changePassword,
     }),
-    [status, user, capabilities, locked, bioLabel, bioEnabled, loginRequest, signInWithBiometrics, clearSession, setBiometricEnabled, confirmWithBiometrics, changePassword],
+    [
+      status,
+      user,
+      capabilities,
+      locked,
+      bioLabel,
+      bioEnabled,
+      loginRequest,
+      signInWithBiometrics,
+      clearSession,
+      setBiometricEnabled,
+      confirmWithBiometrics,
+      changePassword,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -325,4 +412,4 @@ export function useAuth(): AuthState {
 }
 
 const SUPERVISOR_ROLES = new Set(['OWNER', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'OFFICE_ADMIN', 'SALES_MANAGER']);
-export const isSupervisor = (u: SessionUser | null) => !!u && SUPERVISOR_ROLES.has(u.role);
+export const isSupervisor = (u: SessionUser | null) => !!u && (u.isOwner || SUPERVISOR_ROLES.has(String(u.role).toUpperCase()));

@@ -30,8 +30,8 @@ export default function Pipeline() {
     } else if (params.view === 'leads') setView('leads');
   }
 
-  const cases = useApi<{ cases: MortgageCase[] }>(view === 'cases' ? '/pipeline/cases' : null, { pollMs: 90_000 });
-  const leads = useApi<{ leads: Lead[]; todayCount: number }>(view === 'leads' ? '/crm/leads' : null, { pollMs: 90_000 });
+  const cases = useApi<{ cases: MortgageCase[] }>(view === 'cases' ? '/cases' : null, { pollMs: 90_000 });
+  const leads = useApi<{ leads: Lead[]; todayCount?: number }>(view === 'leads' ? '/leads' : null, { pollMs: 90_000 });
   const active = view === 'cases' ? cases : leads;
 
   const needle = q.trim().toLowerCase();

@@ -10,7 +10,8 @@ import { useLive, useLiveConnected } from '@/lib/live';
 import { timeAgo } from '@/lib/format';
 import { Brand, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
-import type { ChannelSummary, DashboardOverview } from '@/lib/types';
+import { useDashboardOverview } from '@/lib/use-dashboard';
+import type { ChannelSummary } from '@/lib/types';
 
 export default function Inbox() {
   const t = useTheme();
@@ -25,7 +26,7 @@ export default function Inbox() {
       summary.reload();
     }, [summary]),
   );
-  const team = useApi<DashboardOverview>('/dashboard/overview').data?.teamTaskSummary ?? [];
+  const team = useDashboardOverview().data?.teamTaskSummary ?? [];
   const latest = summary.data?.channels ?? {};
   const owners = /shabib|warda/i;
 

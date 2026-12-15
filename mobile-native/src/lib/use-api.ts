@@ -78,7 +78,7 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number; areas?: 
         return;
       }
 
-      // Deduplicate concurrent silent loads for the same path (e.g., Home & TabsLayout polling /dashboard/overview)
+      // Deduplicate concurrent silent loads for the same path (e.g., Home & TabsLayout polling /dashboard)
       const shared = inflightSilent.get(path);
       if (shared) {
         try {

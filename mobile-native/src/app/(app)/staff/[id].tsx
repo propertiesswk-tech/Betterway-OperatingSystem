@@ -6,21 +6,20 @@ import { Avatar, Badge, Button, Card, Divider, EmptyState, Row, SectionHeader, T
 import { useAuth } from '@/lib/auth';
 import { dmChannel } from '@/lib/channels';
 import { space, useTheme } from '@/lib/theme';
-import { useApi } from '@/lib/use-api';
-import type { DashboardOverview, Task } from '@/lib/types';
+import { useDashboardOverview } from '@/lib/use-dashboard';
+import type { Task } from '@/lib/types';
 
 export default function StaffDetail() {
   const t = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
-  const { data, mutate } = useApi<DashboardOverview>('/dashboard/overview');
+  const { data, updateTaskLocal } = useDashboardOverview();
   const m = data?.teamTaskSummary.find((x) => x.userId === id);
   if (!m || !data) return <EmptyState icon="team" title="Loading…" />;
 
   const tasks = data.teamTasks.filter((x) => x.assigned_to === id);
   const open = tasks.filter((x) => x.status !== 'Done');
-  const onChange = (next: Task) =>
-    mutate((prev) => prev && { ...prev, teamTasks: prev.teamTasks.map((x) => (x.id === next.id ? next : x)), myTasks: prev.myTasks.map((x) => (x.id === next.id ? next : x)) });
+  const onChange = (next: Task) => updateTaskLocal(next);
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, paddingBottom: 80 }}>

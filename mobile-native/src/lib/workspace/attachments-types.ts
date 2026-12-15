@@ -144,14 +144,14 @@ export function normalizeAttachmentUrl(att: AttachmentItem): string {
   if (att.dataUrl && SAFE_INLINE_DATA_URL_RE.test(att.dataUrl)) {
     return att.dataUrl;
   }
-  if (att.downloadUrl && att.downloadUrl.startsWith('/api/v1/attachments?')) {
+  if (att.downloadUrl && att.downloadUrl.startsWith('/api/files/')) {
     return att.downloadUrl;
   }
-  return `/api/v1/attachments?scope=${encodeURIComponent(att.scope)}&entityId=${encodeURIComponent(att.entityId)}&id=${encodeURIComponent(att.id)}&download=1`;
+  return `/api/files/${encodeURIComponent(att.id)}`;
 }
 
 /**
- * Uploads one or more File objects to `/api/v1/attachments` for a given scope + entityId.
+ * Uploads one or more File objects to `/api/files/upload` for a given entity + record_id.
  * Falls back gracefully to client-side metadata (with inline dataUrl for small files) if offline.
  */
 export async function uploadFilesToScope(
@@ -160,27 +160,40 @@ export async function uploadFilesToScope(
   entityId: string,
 ): Promise<AttachmentItem[]> {
   if (!files || files.length === 0) return [];
-  const formData = new FormData();
-  formData.append('scope', scope);
-  formData.append('entityId', entityId);
+  const uploaded: AttachmentItem[] = [];
   for (const f of files) {
-    formData.append('files', f, f.name);
+    const formData = new FormData();
+    formData.append('entity', scope || 'attachments');
+    if (entityId) formData.append('record_id', entityId);
+    formData.append('category', scope || 'General');
+    formData.append('file', f, f.name);
+    const res = await fetch('/api/files/upload', {
+      method: 'POST',
+      body: formData,
+    });
+    if (!res.ok) {
+      const out = await res.json().catch(() => ({}));
+      throw new Error(out.error || 'File upload failed');
+    }
+    const out = (await res.json()) as { id?: number | string; filename?: string; mimeType?: string; sizeBytes?: number };
+    const id = String(out.id ?? '');
+    uploaded.push({
+      id,
+      scope,
+      entityId,
+      name: out.filename || f.name,
+      mimeType: out.mimeType || f.type || 'application/octet-stream',
+      sizeBytes: Number(out.sizeBytes ?? f.size ?? 0),
+      downloadUrl: id ? `/api/files/${encodeURIComponent(id)}` : undefined,
+      uploadedAt: new Date().toISOString(),
+    });
   }
-  const res = await fetch('/api/v1/attachments', {
-    method: 'POST',
-    body: formData,
-  });
-  if (!res.ok) {
-    const out = await res.json().catch(() => ({}));
-    throw new Error(out.error || 'File upload failed');
-  }
-  const out = (await res.json()) as { attachments?: AttachmentItem[] };
-  return out.attachments ?? [];
+  return uploaded;
 }
 
 /**
  * Converts selected Files into instant local AttachmentItem objects (with Data URLs for files <= 2MB)
- * for local-state tables/forms that also optionally sync to `/api/v1/attachments`.
+ * for local-state tables/forms that also optionally sync to `/api/files/upload`.
  */
 export async function filesToLocalAttachments(
   files: File[],

@@ -223,7 +223,7 @@ export interface UploadedAttachment {
 
 /**
  * Upload one or more files of any safe format (PDF, images, Office docs, audio, video, ZIP, etc.)
- * to `/api/v1/attachments` using the authenticated Bearer session.
+ * to `/api/files/upload` using the authenticated Bearer session.
  */
 export async function uploadAttachments(
   scope: string,
@@ -231,10 +231,14 @@ export async function uploadAttachments(
   files: PickedMobileFile[],
 ): Promise<UploadedAttachment[]> {
   if (!files.length) return [];
-  const form = new FormData();
-  form.append('scope', scope);
-  form.append('entityId', entityId);
+  const uploaded: UploadedAttachment[] = [];
+  const candidates = getApiBaseUrlCandidates();
+
   for (const f of files) {
+    const form = new FormData();
+    form.append('entity', scope || 'attachments');
+    if (entityId) form.append('record_id', entityId);
+    form.append('category', scope || 'General');
     if (Platform.OS === 'web' && f.file) {
       form.append('file', f.file, f.name);
     } else {
@@ -244,46 +248,65 @@ export async function uploadAttachments(
         type: f.mimeType || 'application/octet-stream',
       } as unknown as Blob);
     }
-  }
 
-  const candidates = getApiBaseUrlCandidates();
-  let res: Response | null = null;
-  for (let i = 0; i < candidates.length; i += 1) {
-    const base = candidates[i]!;
-    try {
-      const attempt = await fetchWithTimeout(
-        `${base}/api/v1/attachments`,
-        {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            ...nativeClientHeaders(),
-            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+    let res: Response | null = null;
+    for (let i = 0; i < candidates.length; i += 1) {
+      const base = candidates[i]!;
+      try {
+        const attempt = await fetchWithTimeout(
+          `${base}/api/files/upload`,
+          {
+            method: 'POST',
+            headers: {
+              Accept: 'application/json',
+              ...nativeClientHeaders(),
+              ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+            },
+            body: form,
           },
-          body: form,
-        },
-        undefined,
-        30_000,
-      );
-      if (attempt.status >= 502 && attempt.status <= 526 && i < candidates.length - 1) {
-        continue;
+          undefined,
+          30_000,
+        );
+        if (attempt.status >= 502 && attempt.status <= 526 && i < candidates.length - 1) {
+          continue;
+        }
+        res = attempt;
+        if (base !== getActiveApiBaseUrl()) setActiveApiBaseUrl(base);
+        break;
+      } catch {
+        /* try next candidate */
       }
-      res = attempt;
-      if (base !== getActiveApiBaseUrl()) setActiveApiBaseUrl(base);
-      break;
-    } catch {
-      /* try next candidate */
     }
+
+    if (!res) {
+      throw new ApiError('Could not upload files. Check your internet connection.', 0);
+    }
+
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      id?: number | string;
+      filename?: string;
+      mimeType?: string;
+      sizeBytes?: number;
+      error?: string;
+    };
+    if (!res.ok) {
+      if (res.status === 401 && authToken) onUnauthorized?.();
+      throw new ApiError(httpErrorText(res.status, data?.error), res.status);
+    }
+
+    const fileId = String(data.id ?? '');
+    uploaded.push({
+      id: fileId,
+      name: data.filename || f.name || 'attachment',
+      mimeType: data.mimeType || f.mimeType || 'application/octet-stream',
+      sizeBytes: Number(data.sizeBytes ?? f.size ?? 0),
+      scope,
+      entityId,
+      downloadUrl: fileId ? `/api/files/${encodeURIComponent(fileId)}` : null,
+      uploadedAt: new Date().toISOString(),
+    });
   }
 
-  if (!res) {
-    throw new ApiError('Could not upload files. Check your internet connection.', 0);
-  }
-
-  const data = (await res.json().catch(() => ({}))) as { attachments?: UploadedAttachment[]; error?: string };
-  if (!res.ok) {
-    if (res.status === 401 && authToken) onUnauthorized?.();
-    throw new ApiError(httpErrorText(res.status, data?.error), res.status);
-  }
-  return data.attachments ?? [];
+  return uploaded;
 }

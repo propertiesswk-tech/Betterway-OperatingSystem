@@ -3,36 +3,56 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Badge, Button, Card, Field, Row, success, Txt, warn } from '@/components/ui';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
+import { Badge, Button, Card, ErrorBanner, Field, Row, Skeleton, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
-import { APPROVAL_KIND, isOpen, waitingOnCoOwner } from '@/lib/approvals';
 import { useAuth } from '@/lib/auth';
 import { aed, humanize, timeAgo } from '@/lib/format';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
-import type { Approval } from '@/lib/types';
-import { KeyboardScroll } from '@/components/keyboard-scroll';
+
+import type { OwnerDecisionItem } from '../(tabs)/approvals';
 
 export default function ApprovalSheet() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, biometricLabel, confirmWithBiometrics } = useAuth();
-  const { data, reload } = useApi<{ approvals: Approval[] }>('/approvals');
-  const a = data?.approvals.find((x) => x.id === id);
+  const { id, kind: kindParam } = useLocalSearchParams<{ id: string; kind?: string }>();
+  const { biometricLabel, confirmWithBiometrics } = useAuth();
+  const { data, error, loading, reload } = useApi<{ decisions: OwnerDecisionItem[] }>('/api/decisions');
+  const a =
+    data?.decisions.find((x) => String(x.id) === String(id) && (!kindParam || x.kind === kindParam)) ??
+    data?.decisions.find((x) => String(x.id) === String(id));
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<'APPROVED' | 'REJECTED' | null>(null);
 
-  if (!a) {
+  if (error && !data) {
     return (
       <View style={{ flex: 1, padding: space.xl, backgroundColor: t.bg }}>
-        <Txt tone="muted">Loading approval…</Txt>
+        <ErrorBanner message={error.message} onRetry={reload} />
       </View>
     );
   }
 
-  const kind = APPROVAL_KIND[a.approval_kind]?.label ?? humanize(a.approval_kind);
-  const canDecide = isOpen(a) && !waitingOnCoOwner(a, user?.id);
+  if (loading && !data) {
+    return (
+      <View style={{ flex: 1, padding: space.xl, backgroundColor: t.bg }}>
+        <Skeleton height={220} />
+      </View>
+    );
+  }
+
+  if (!a) {
+    return (
+      <View style={{ flex: 1, padding: space.xl, gap: space.md, backgroundColor: t.bg }}>
+        <Txt variant="h2">Decision already processed</Txt>
+        <Txt tone="muted">This approval request is no longer pending in the Co-Owner queue.</Txt>
+        <Button title="Back to approvals" kind="secondary" onPress={() => router.back()} />
+      </View>
+    );
+  }
+
+  const isSecondOwnerStep = /owner.?1.?approved|second owner/i.test(String(a.status || ''));
+  const canDecide = !/^(approved|rejected|restored)/i.test(String(a.status || '')) || isSecondOwnerStep;
 
   const confirmDialog = (title: string, message: string) =>
     new Promise<boolean>((resolve) => {
@@ -48,7 +68,6 @@ export default function ApprovalSheet() {
       Alert.alert('Add a reason', 'Tell the team why this is rejected so they can fix it.');
       return;
     }
-    // Money and destructive actions need owner biometric confirmation, or an explicit modal confirm on non-biometric devices.
     const ok = biometricLabel
       ? await confirmWithBiometrics(`${decision === 'APPROVED' ? 'Approve' : 'Reject'}: ${a.title}`)
       : await confirmDialog(
@@ -58,7 +77,10 @@ export default function ApprovalSheet() {
     if (!ok) return;
     setBusy(decision);
     try {
-      await api(`/approvals/${a.id}/decide`, { body: { decision, note: note.trim() } });
+      await api(`/api/decisions/${encodeURIComponent(String(a.id))}/decide`, {
+        method: 'POST',
+        body: { decision, note: note.trim(), kind: a.kind },
+      });
       success();
       reload();
       router.back();
@@ -73,18 +95,25 @@ export default function ApprovalSheet() {
   return (
     <KeyboardScroll
       style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xl, gap: space.lg }}
+      contentContainerStyle={{
+        padding: space.xl,
+        paddingTop: space.xxl,
+        paddingBottom: Math.max(insets.bottom, space.xl) + space.xl,
+        gap: space.lg,
+      }}
       keyboardShouldPersistTaps="handled">
       <View style={{ gap: space.xs }}>
         <Row style={{ gap: 6, flexWrap: 'wrap' }}>
           <Txt variant="label" tone="faint">
-            {kind}
+            {a.kind_label || humanize(a.kind)}
           </Txt>
           {a.approval_mode === '2_OF_2' ? <Badge label="Both owners must approve" tone="gold" /> : null}
         </Row>
         <Txt variant="title">{a.title}</Txt>
         <Txt variant="caption" tone="faint">
-          Requested {timeAgo(a.created_at)}
+          {[a.requested_by ? `Requested by ${a.requested_by}` : '', a.requested_at ? timeAgo(a.requested_at) : '']
+            .filter(Boolean)
+            .join(' · ')}
         </Txt>
       </View>
 
@@ -94,43 +123,61 @@ export default function ApprovalSheet() {
             Amount
           </Txt>
           <Txt variant="display" tone="accent" style={{ marginTop: 4 }}>
-            {aed(a.amount_aed, false)}
+            {aed(Number(a.amount_aed), false)}
           </Txt>
         </Card>
       ) : null}
 
-      {a.summary ? (
+      {a.detail ? (
         <Card>
-          <Txt>{a.summary}</Txt>
+          <Txt>{a.detail}</Txt>
         </Card>
       ) : null}
 
-      {a.status === 'OWNER_1_APPROVED' ? (
+      {isSecondOwnerStep ? (
         <Card>
-          <Txt variant="bodyStrong">First owner approved</Txt>
+          <Txt variant="bodyStrong">First owner approved (2-of-2 Dual-Owner)</Txt>
           <Txt variant="caption" tone="muted">
-            {waitingOnCoOwner(a, user?.id) ? 'You approved this. Waiting for your co-owner.' : 'Your approval completes it.'}
-            {a.approver_1_note ? `  “${a.approver_1_note}”` : ''}
+            Second Co-Owner sign-off completes this request.
           </Txt>
         </Card>
       ) : null}
 
       {canDecide ? (
         <>
-          <Field label="Note to team (required to reject)" value={note} onChangeText={setNote} placeholder="Optional for approval" multiline maxLength={1000} />
+          <Field
+            label="Note to team (required to reject)"
+            value={note}
+            onChangeText={setNote}
+            placeholder="Optional for approval"
+            multiline
+            maxLength={1000}
+          />
           <Row style={{ gap: space.md }}>
-            <Button title="Reject" kind="secondary" style={{ flex: 1 }} loading={busy === 'REJECTED'} disabled={!!busy} onPress={() => decide('REJECTED')} />
-            <Button title="Approve" icon="faceid" style={{ flex: 1.4 }} loading={busy === 'APPROVED'} disabled={!!busy} onPress={() => decide('APPROVED')} />
+            <Button
+              title="Reject"
+              kind="secondary"
+              style={{ flex: 1 }}
+              loading={busy === 'REJECTED'}
+              disabled={!!busy}
+              onPress={() => void decide('REJECTED')}
+            />
+            <Button
+              title="Approve"
+              icon="faceid"
+              style={{ flex: 1.4 }}
+              loading={busy === 'APPROVED'}
+              disabled={!!busy}
+              onPress={() => void decide('APPROVED')}
+            />
           </Row>
         </>
       ) : (
-        <Badge label={humanize(a.status)} tone={a.status === 'APPROVED' ? 'success' : a.status === 'REJECTED' ? 'danger' : 'neutral'} />
+        <Badge
+          label={humanize(a.status)}
+          tone={/approved/i.test(a.status) ? 'success' : /rejected/i.test(a.status) ? 'danger' : 'neutral'}
+        />
       )}
-      {a.rejection_note ? (
-        <Txt variant="caption" tone="danger">
-          Reason: {a.rejection_note}
-        </Txt>
-      ) : null}
     </KeyboardScroll>
   );
 }

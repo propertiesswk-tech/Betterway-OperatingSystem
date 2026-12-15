@@ -252,6 +252,65 @@ for (const fullPath of mobileTextFiles) {
   }
 }
 
+// 10b. v5 Fastify runtime API contract parity & zero retired endpoint calls in mobile-native/src/
+const RETIRED_ENDPOINT_PATTERNS: readonly { name: string; re: RegExp }[] = [
+  { name: '/dashboard/overview', re: /\/dashboard\/overview/ },
+  { name: 'API call to /approvals', re: /(?:useApi|api)\s*(?:<[^>]*>)?\s*\(\s*['"`]\/approvals(?:\/|\b)/ },
+  { name: '/notifications/device-token', re: /\/notifications\/device-token/ },
+  { name: '/crm/leads', re: /\/crm\/leads/ },
+  { name: '/api/v1/attachments', re: /\/api\/v1\/attachments/ },
+  { name: '/api/app/download', re: /\/api\/app\/download/ },
+]
+
+const mobileSrcTextFiles = collectMobileTextFiles(path.join(MOBILE_DIR, 'src'))
+for (const fullPath of mobileSrcTextFiles) {
+  const rel = path.relative(ROOT, fullPath).replace(/\\/g, '/')
+  const content = readText(fullPath)
+  for (const { name, re } of RETIRED_ENDPOINT_PATTERNS) {
+    assert.ok(!re.test(content), `Retired endpoint "${name}" found in ${rel}`)
+  }
+}
+
+// Verify positive v5 Fastify runtime contracts
+const authSrc = readText(path.join(MOBILE_DIR, 'src/lib/auth.tsx'))
+assert.match(authSrc, /me\.ok\s*\|\|\s*me\.authenticated/, 'auth.tsx must accept v5 { ok: true, user } from /auth/me')
+assert.match(authSrc, /bw_role/, 'auth.tsx must normalize bw_role / role_name from v5 /auth/me')
+assert.match(authSrc, /if \(res\?\.token\)[\s\S]{0,180}setAuthToken\(res\.token\)[\s\S]{0,180}secure\.set\(K_TOKEN,\s*res\.token\)/, 'changePassword must persist fresh token before calling /auth/me')
+
+const approvalsTabSrc = readText(path.join(MOBILE_DIR, 'src/app/(app)/(tabs)/approvals.tsx'))
+assert.match(approvalsTabSrc, /\/api\/decisions/, 'approvals tab must fetch GET /api/decisions')
+const approvalDetailSrc = readText(path.join(MOBILE_DIR, 'src/app/(app)/approval/[id].tsx'))
+assert.match(approvalDetailSrc, /\/api\/decisions/, 'approval sheet must fetch GET /api/decisions')
+assert.match(approvalDetailSrc, /\/api\/decisions\/\$\{encodeURIComponent\(String\(a\.id\)\)\}\/decide/, 'approval sheet must post to /api/decisions/:id/decide')
+assert.match(approvalDetailSrc, /kind:\s*a\.kind/, 'approval sheet must pass kind in decide payload')
+
+const dashHookSrc = readText(path.join(MOBILE_DIR, 'src/lib/use-dashboard.ts'))
+assert.match(dashHookSrc, /['"]\/dashboard['"]/, 'use-dashboard must query /api/v1/dashboard')
+assert.match(dashHookSrc, /['"]\/api\/owner\/home['"]/, 'use-dashboard must query /api/owner/home for owners')
+
+assert.match(apiSrc, /\/api\/files\/upload/, 'api.ts uploadAttachments must post to /api/files/upload')
+const notifSrc = readText(path.join(MOBILE_DIR, 'src/lib/notifications-engine.ts'))
+assert.match(notifSrc, /\/api\/push\/subscribe/, 'notifications-engine.ts must register/unregister at /api/push/subscribe')
+
+const newLeadSrc = readText(path.join(MOBILE_DIR, 'src/app/(app)/new-lead.tsx'))
+assert.match(newLeadSrc, /\/api\/e\/leads/, 'new-lead.tsx must post to /api/e/leads')
+
+const calcSrc = readText(path.join(MOBILE_DIR, 'src/app/(app)/calculator.tsx'))
+assert.match(calcSrc, /liveRates\?\.eibor\s*\?\?\s*liveRates\?\.snapshot\?\.eibor/, 'calculator.tsx must read top-level eibor from /api/v1/rates/live')
+
+const academyIdxSrc = readText(path.join(MOBILE_DIR, 'src/app/(app)/academy/index.tsx'))
+assert.match(academyIdxSrc, /\(p\.quiz_score\s*\?\?\s*0\)\s*>=\s*80/, 'academy/index.tsx must enforce 80% quiz pass mark')
+
+const updateSrc = readText(path.join(MOBILE_DIR, 'src/lib/update.ts'))
+assert.match(updateSrc, /\/api\/public\/app\/apk/, 'update.ts fallback URL must point to /api/public/app/apk')
+assert.match(updateSrc, /isTrustedApiBaseUrl/, 'update.ts must validate update download URLs against trusted hosts')
+assert.match(readText(path.join(ROOT, 'src/server/routes/website-compat.ts')), /\/api\/public\/app\/apk/, 'website-compat.ts update-status downloadUrl must point to /api/public/app/apk')
+
+const deskDetailSrc = readText(path.join(MOBILE_DIR, 'src/app/(app)/desk/[id].tsx'))
+assert.match(deskDetailSrc, /loadError/, 'desk/[id].tsx must surface fetch error state via ErrorBanner')
+const advisorDeskSrc = readText(path.join(MOBILE_DIR, 'src/app/(app)/advisor-desk.tsx'))
+assert.match(advisorDeskSrc, /all\.error/, 'advisor-desk.tsx must render ErrorBanner when board fetch fails')
+
 // 11. TypeScript syntax, internal import resolution, and static asset integrity across mobile-native/src
 const mobileSrcDir = path.join(MOBILE_DIR, 'src')
 const tsFiles = collectMobileTextFiles(mobileSrcDir).filter(f => /\.tsx?$/.test(f))

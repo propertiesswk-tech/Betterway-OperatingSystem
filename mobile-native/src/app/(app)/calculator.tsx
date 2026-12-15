@@ -11,16 +11,19 @@ import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 const num = (s: string) => Number(s.replace(/[^\d.]/g, '')) || 0;
 
+interface EiborSnapshot {
+  asOfDate: string;
+  baseRatePct: number;
+  oneMonth: number;
+  threeMonth: number;
+  sixMonth: number;
+}
+
 interface LiveRatesMobileResponse {
+  eibor?: EiborSnapshot;
   snapshot?: {
     version: number;
-    eibor: {
-      asOfDate: string;
-      baseRatePct: number;
-      oneMonth: number;
-      threeMonth: number;
-      sixMonth: number;
-    };
+    eibor: EiborSnapshot;
   };
   banks?: {
     code: string;
@@ -71,7 +74,7 @@ export default function Calculator() {
     return { ltv, loan, emi, dbr, cash: dubaiCashToClose(p, loan) };
   }, [price, rate, years, income, emis, cards, residency]);
 
-  const eibor = liveRates?.snapshot?.eibor;
+  const eibor = liveRates?.eibor ?? liveRates?.snapshot?.eibor;
 
   const share = () => {
     const eiborLine = eibor ? `\nCBUAE 3M EIBOR: ${eibor.threeMonth.toFixed(4)}% (${eibor.asOfDate})` : '';

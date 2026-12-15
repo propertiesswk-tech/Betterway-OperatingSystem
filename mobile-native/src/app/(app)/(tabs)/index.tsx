@@ -28,6 +28,7 @@ import { useAuth } from '@/lib/auth';
 import { aed, eventTime, firstName, greeting, humanize, timeAgo } from '@/lib/format';
 import { mapWebHrefToNativeRoute } from '@/lib/notifications-engine';
 import { Brand, radius, space, useTheme } from '@/lib/theme';
+import { useDashboardOverview } from '@/lib/use-dashboard';
 import { useApi } from '@/lib/use-api';
 import { syncAlarmNotifications } from '@/lib/office';
 import { ADMIN_ROLES, type OfficeNote } from '@/lib/shared/office';
@@ -36,19 +37,12 @@ import type { DashboardOverview, Task } from '@/lib/types';
 export default function Home() {
   const t = useTheme();
   const { user } = useAuth();
-  const { data, error, loading, refreshing, refresh, reload, mutate } = useApi<DashboardOverview>('/dashboard/overview', { pollMs: 60_000 });
+  const { data, error, loading, refreshing, refresh, reload, updateTaskLocal, unreadNotifications } = useDashboardOverview(60_000);
   const owner = !!user?.isOwner;
 
-  const updateTask = (next: Task) =>
-    mutate((prev) =>
-      prev && {
-        ...prev,
-        myTasks: prev.myTasks.map((x) => (x.id === next.id ? next : x)),
-        teamTasks: prev.teamTasks.map((x) => (x.id === next.id ? next : x)),
-      },
-    );
+  const updateTask = (next: Task) => updateTaskLocal(next);
 
-  const unread = data?.criticalAlerts.filter((n) => !n.is_read).length ?? 0;
+  const unread = unreadNotifications || (data?.criticalAlerts.filter((n) => !n.is_read).length ?? 0);
   const checkedIn = !!data?.teamTaskSummary.find((m) => m.userId === user?.id)?.checkedInToday;
   const pending = data?.kpis.pendingApprovalsCount ?? 0;
   const suggestions: Suggestion[] = owner

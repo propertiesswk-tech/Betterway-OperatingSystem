@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 
-import { Button, Chip, Field, Skeleton, Txt } from '@/components/ui';
+import { Button, Chip, ErrorBanner, Field, Skeleton, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { UAE_BANKS } from '@/lib/shared/banks';
 import { MORTGAGE_TYPES, PIPELINE_STAGES } from '@/lib/shared/workflow';
@@ -85,16 +85,20 @@ export default function DeskEntryScreen() {
   const [kind, setKind] = useState<DeskKind>(kindParam ?? 'case');
   const [form, setForm] = useState<FormState>({ status: 'Open', stage: kindParam === 'case' || !kindParam ? '01_ENQUIRY' : '' });
   const [loaded, setLoaded] = useState(isNew);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (isNew) return;
+    let active = true;
+    setLoadError(null);
     api<{ entries: AdvisorDeskEntry[] }>('/api/advisor-desk/entries')
       .then(({ entries }) => {
+        if (!active) return;
         const row = entries.find((e) => String(e.id) === String(id));
         if (!row) {
-          Alert.alert('Entry not found', 'This Advisor Desk record may have been removed.');
-          router.back();
+          setLoadError('This Advisor Desk entry could not be found.');
           return;
         }
         setKind(row.kind);
@@ -107,13 +111,25 @@ export default function DeskEntryScreen() {
         setForm(next);
         setLoaded(true);
       })
-      .catch((e) => Alert.alert('Could not open entry', (e as Error).message));
-  }, [id, isNew]);
+      .catch((e) => {
+        if (active) setLoadError((e as Error).message || 'Could not load Advisor Desk entry.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, isNew, retryCount]);
 
   const statuses = meta.data?.statuses ?? ['Open', 'In Progress', 'Pending Bank', 'Completed', 'Cancelled'];
   const stages = meta.data?.stages ?? PIPELINE_STAGES;
   const mortgageTypes = meta.data?.mortgageTypes ?? MORTGAGE_TYPES;
 
+  if (loadError) {
+    return (
+      <View style={{ flex: 1, padding: space.xl, backgroundColor: t.bg }}>
+        <ErrorBanner message={loadError} onRetry={() => setRetryCount((c) => c + 1)} />
+      </View>
+    );
+  }
   if (!loaded) return <Skeleton height={300} style={{ margin: space.xl }} />;
 
   const val = (k: string) => form[k] ?? '';

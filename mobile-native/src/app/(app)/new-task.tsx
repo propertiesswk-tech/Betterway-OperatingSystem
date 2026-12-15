@@ -10,8 +10,8 @@ import { api, uploadAttachments, type PickedMobileFile } from '@/lib/api';
 import { isSupervisor, useAuth } from '@/lib/auth';
 import { todayDubai } from '@/lib/format';
 import { radius, space, useTheme } from '@/lib/theme';
-import { useApi } from '@/lib/use-api';
-import type { DashboardOverview, TaskPriority } from '@/lib/types';
+import { useDashboardOverview } from '@/lib/use-dashboard';
+import type { TaskPriority } from '@/lib/types';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 const PRIORITIES: TaskPriority[] = ['Critical', 'High', 'Normal', 'Low'];
@@ -35,7 +35,7 @@ export default function NewTask() {
   const { assignee, caseId, caseLabel } = useLocalSearchParams<{ assignee?: string; caseId?: string; caseLabel?: string }>();
   const { user } = useAuth();
   const canAssign = isSupervisor(user);
-  const team = useApi<DashboardOverview>('/dashboard/overview').data?.teamTaskSummary ?? [];
+  const team = useDashboardOverview().data?.teamTaskSummary ?? [];
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('Normal');

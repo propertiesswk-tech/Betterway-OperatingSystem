@@ -64,8 +64,10 @@ export default function MortgageAcademyScreen() {
   const academy = useApi<AcademyPayload>('/api/academy');
   const d = academy.data;
 
-  const doneSet = new Set((d?.progress ?? []).map((p) => p.course_id));
-  const doneLessonSet = new Set((d?.progress ?? []).map((p) => p.lesson_id));
+  // Only count quiz/module records that meet the 80% CBUAE certification pass mark.
+  const passedProgress = (d?.progress ?? []).filter((p) => (p.quiz_score ?? 0) >= 80);
+  const doneSet = new Set(passedProgress.map((p) => p.course_id));
+  const doneLessonSet = new Set(passedProgress.map((p) => p.lesson_id));
   const totalCourses = d?.courses.length ?? 0;
   const completedCourses = (d?.courses ?? []).filter((c) => doneSet.has(c.id) || doneLessonSet.has(`quiz:${c.id}`)).length;
   const pct = totalCourses > 0 ? Math.round((completedCourses / totalCourses) * 100) : 0;
