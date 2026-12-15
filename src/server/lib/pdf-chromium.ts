@@ -185,9 +185,21 @@ async function renderFallbackPdfLib(opts: {
   const companyName = (cust?.letterhead?.companyName ?? '').trim() || details.name || BW_COMPANY_NAME
 
   let y = height - 48
+  if (show.watermark !== false) {
+    page.drawText('BETTERWAY MORTGAGE BROKER L.L.C', {
+      x: 90,
+      y: height / 2,
+      size: 20,
+      font: fontBold,
+      color: rgb(0.92, 0.94, 0.93),
+    })
+  }
   if (show.header !== false) {
     page.drawRectangle({ x: 0, y: height - 12, width, height: 12, color: rgb(0.055, 0.412, 0.329) })
     page.drawRectangle({ x: 0, y: height - 15, width, height: 3, color: rgb(0.843, 0.694, 0.345) })
+    if (show.headerLogo !== false) {
+      page.drawText('BW', { x: 40, y: y + 14, size: 9, font: fontBold, color: rgb(0.843, 0.694, 0.345) })
+    }
     page.drawText(companyName, { x: 40, y, size: 13, font: fontBold, color: rgb(0.027, 0.055, 0.102) })
     y -= 16
     if (show.headerAddress !== false) {
@@ -228,9 +240,22 @@ async function renderFallbackPdfLib(opts: {
     .filter(Boolean)
 
   for (const line of lines.slice(0, 42)) {
-    if (y < 76) break
+    if (y < 92) break
     page.drawText(line.slice(0, 105), { x: 40, y, size: 9.5, font: fontRegular, color: rgb(0.043, 0.075, 0.125) })
     y -= 13
+  }
+
+  if (show.signature) {
+    page.drawText(`Authorised Signatory — ${companyName}`, { x: 40, y: 60, size: 8.5, font: fontBold, color: rgb(0.027, 0.055, 0.102) })
+  }
+  if (show.seal) {
+    page.drawText(`[CORPORATE SEAL: DET ${details.detLicence} | DUL ${details.dulNumber}]`, {
+      x: width - 250,
+      y: 60,
+      size: 8,
+      font: fontBold,
+      color: rgb(0.055, 0.412, 0.329),
+    })
   }
 
   if (show.footer !== false) {

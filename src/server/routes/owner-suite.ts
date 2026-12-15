@@ -2,18 +2,72 @@ import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
 import {
   assertFastTrackAccess,
-  audit,
   createOwnerApproval,
+  createRecord,
   decideDualOwnerApproval,
+  deleteRecord,
   filterFastTrackForActor,
+  getDef,
   nextSeq,
+  updateRecord,
 } from '../engine'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
 import { getSetting, setSettings } from '../settings'
 import { bad, forbidden, notFound, nowIso, todayStr } from '../util'
-import { extractProxyClientIp } from '../app'
 import { listPendingOwnerDecisions } from './owner-home'
 import { body, idOf, logAudit, reqCtx } from './helpers'
+
+function syncPairedOwnerApproval(
+  refTable: string,
+  refId: number,
+  user: any,
+  decision: 'APPROVED' | 'REJECTED',
+  note: string,
+) {
+  const paired = q.get<{ id: number }>(
+    `SELECT id FROM owner_approvals WHERE reference_table = ? AND reference_id = ? AND status IN ('PENDING','OWNER_1_APPROVED') LIMIT 1`,
+    refTable,
+    String(refId),
+  )
+  if (paired) {
+    return decideDualOwnerApproval(paired.id, user, decision, note)
+  }
+  return null
+}
+
+function applyMasterChangeRequest(row: any, decision: 'APPROVED' | 'REJECTED', req: any, note: string) {
+  const approved = decision === 'APPROVED'
+  if (approved) {
+    const def = getDef(row.entity)
+    let payload: any = {}
+    try {
+      payload = JSON.parse(row.payload_json || '{}')
+    } catch {
+      payload = {}
+    }
+    const after = payload.after ?? payload
+    const ctx = { ...reqCtx(req), auditReason: `Master Log #${row.id} approved` }
+    if (row.action === 'create') {
+      createRecord(def, after, ctx)
+    } else if (row.action === 'update' && row.record_id) {
+      updateRecord(def, Number(row.record_id), after, ctx)
+    } else if ((row.action === 'deactivate' || row.action === 'delete') && row.record_id) {
+      deleteRecord(def, Number(row.record_id), ctx)
+    }
+  }
+  const status = approved ? 'Approved' : 'Rejected'
+  q.run(
+    `UPDATE master_change_requests SET status = ?, decided_by = ?, decided_by_name = ?, decision_note = ?, decided_at = ?, updated_at = ? WHERE id = ?`,
+    status,
+    req.user!.id,
+    req.user!.name,
+    note,
+    nowIso(),
+    nowIso(),
+    row.id,
+  )
+  return status
+}
 
 export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
   const handleListDecisions = async (req: any) => {
@@ -31,44 +85,77 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
     const b = body<{ decision?: 'APPROVED' | 'REJECTED'; note?: string; kind?: string }>(req)
     const decision = b.decision === 'REJECTED' ? 'REJECTED' : b.decision === 'APPROVED' ? 'APPROVED' : null
     if (!decision) throw bad('decision must be APPROVED or REJECTED')
+    const note = b.note || ''
 
     if (!b.kind || b.kind === 'owner_approval') {
-      const updated = decideDualOwnerApproval(id, req.user!, decision, b.note || '')
+      const updated = decideDualOwnerApproval(id, req.user!, decision, note)
+      if (updated.reference_table === 'document_seal_approvals' && updated.reference_id && (updated.status === 'APPROVED' || updated.status === 'REJECTED')) {
+        const sealStatus = updated.status === 'APPROVED' ? 'Approved' : 'Rejected'
+        q.run(
+          `UPDATE document_seal_approvals SET status = ?, decided_by_user_id = ?, decided_by_name = ?, decision_note = ?, decided_at = ? WHERE id = ?`,
+          sealStatus,
+          req.user!.id,
+          req.user!.name,
+          note,
+          nowIso(),
+          Number(updated.reference_id),
+        )
+      }
       return { ok: true, approval: updated }
     }
 
     if (b.kind === 'seal') {
+      const seal = q.get(`SELECT id FROM document_seal_approvals WHERE id = ?`, id)
+      if (!seal) throw notFound('Seal approval request not found')
       const status = decision === 'APPROVED' ? 'Approved' : 'Rejected'
       q.run(
         `UPDATE document_seal_approvals SET status = ?, decided_by_user_id = ?, decided_by_name = ?, decision_note = ?, decided_at = ? WHERE id = ?`,
         status,
         req.user!.id,
         req.user!.name,
-        b.note || '',
+        note,
         nowIso(),
         id,
       )
+      const approval = syncPairedOwnerApproval('document_seal_approvals', id, req.user!, decision, note)
       logAudit(reqCtx(req), 'document_seal_approvals', id, status.toLowerCase())
-      return { ok: true, status }
+      return { ok: true, status, approval }
     }
 
     if (b.kind === 'master_log') {
-      const status = decision === 'APPROVED' ? 'Approved' : 'Rejected'
+      const row = q.get<any>(`SELECT * FROM master_change_requests WHERE id = ? AND deleted_at IS NULL`, id)
+      if (!row) throw notFound('Master Log change request not found')
+      const status = applyMasterChangeRequest(row, decision, req, note)
+      const approval = syncPairedOwnerApproval('master_change_requests', id, req.user!, decision, note)
+      logAudit(reqCtx(req), 'master_change_requests', id, status.toLowerCase())
+      return { ok: true, status, approval }
+    }
+
+    if (b.kind === 'delete') {
+      const bin = q.get<{ approval_id: number | null }>(`SELECT approval_id FROM recycle_bin_requests WHERE id = ? AND deleted_at IS NULL`, id)
+      if (!bin || !bin.approval_id) throw notFound('Delete bin approval request not found')
+      const approval = decideDualOwnerApproval(Number(bin.approval_id), req.user!, decision, note)
+      return { ok: true, approval, status: approval.status }
+    }
+
+    if (b.kind === 'withdrawal') {
+      const w = q.get(`SELECT id FROM deal_withdrawals WHERE id = ? AND deleted_at IS NULL`, id)
+      if (!w) throw notFound('Withdrawal request not found')
+      const nextStatus = decision === 'REJECTED' ? 'Rejected' : 'Approved by Owner'
       q.run(
-        `UPDATE master_change_requests SET status = ?, decided_by = ?, decided_by_name = ?, decision_note = ?, decided_at = ?, updated_at = ? WHERE id = ?`,
-        status,
+        `UPDATE deal_withdrawals SET status = ?, owner_approved_by = ?, owner_approved_at = ?, updated_at = ? WHERE id = ?`,
+        nextStatus,
         req.user!.id,
-        req.user!.name,
-        b.note || '',
         nowIso(),
         nowIso(),
         id,
       )
-      logAudit(reqCtx(req), 'master_change_requests', id, status.toLowerCase())
-      return { ok: true, status }
+      const approval = syncPairedOwnerApproval('deal_withdrawals', id, req.user!, decision, note)
+      logAudit(reqCtx(req), 'deal_withdrawals', id, nextStatus.toLowerCase())
+      return { ok: true, status: nextStatus, approval }
     }
 
-    const updated = decideDualOwnerApproval(id, req.user!, decision, b.note || '')
+    const updated = decideDualOwnerApproval(id, req.user!, decision, note)
     return { ok: true, approval: updated }
   }
 
@@ -95,7 +182,6 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
     }
   })
 
-  // Isolated Fast-Track Owner Deals (Partner A private_to_owner_id isolation)
   app.get('/api/privacy-fast-track', async req => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Fast-Track Workspace is restricted to Co-Owners')
     const rows = q.all<any>(`SELECT * FROM privacy_fast_track_jobs WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 500`)
@@ -215,7 +301,7 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
       b.include_signature === false ? 0 : 1,
       now,
     )
-    createOwnerApproval({
+    const approval = createOwnerApproval({
       approvalKind: 'DOCUMENT_SEAL',
       referenceTable: 'document_seal_approvals',
       referenceId: String(id),
@@ -224,23 +310,26 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
       requestedBy: user.id,
     })
     reply.code(201)
-    return { ok: true, id }
+    return { ok: true, id, approvalId: approval.id }
   })
 
   app.post('/api/seal-approvals/:id/decide', async req => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners can approve or reject seal requests')
     const id = idOf((req.params as { id: string }).id)
     const b = body<{ status?: 'Approved' | 'Rejected'; note?: string }>(req)
-    const status = b.status === 'Rejected' ? 'Rejected' : 'Approved'
+    const isReject = b.status === 'Rejected'
+    const status = isReject ? 'Rejected' : 'Approved'
+    const note = b.note || ''
     q.run(
       `UPDATE document_seal_approvals SET status = ?, decided_by_user_id = ?, decided_by_name = ?, decision_note = ?, decided_at = ? WHERE id = ?`,
       status,
       req.user!.id,
       req.user!.name,
-      b.note || '',
+      note,
       nowIso(),
       id,
     )
+    syncPairedOwnerApproval('document_seal_approvals', id, req.user!, isReject ? 'REJECTED' : 'APPROVED', note)
     return { ok: true, status }
   })
 
@@ -284,9 +373,11 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
   app.post('/api/owner-suite/closing-dossiers/:id/cheques', async (req, reply) => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may log closing cheques')
     const dossierId = idOf((req.params as { id: string }).id)
+    const dossier = q.get(`SELECT id FROM closing_forensic_dossiers WHERE id = ? AND deleted_at IS NULL`, dossierId)
+    if (!dossier) throw notFound('Closing dossier not found')
     const b = body<Record<string, any>>(req)
     const id = q.insert(
-      `INSERT INTO closing_cheque_ledger(dossier_id, cheque_no, bank_name, payee_name, payer_name, purpose, amount_aed, cheque_date, status, created_by, created_at, updated_at)
+      `INSERT INTO closing_cheque_ledger(dossier_id, cheque_no, bank_name, payee_name, payer_name, purpose, payment_method, amount_aed, cheque_date, status, notes, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       dossierId,
       b.cheque_no || '',
@@ -294,11 +385,11 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
       b.payee_name || '',
       b.payer_name || '',
       b.purpose || 'Bank Disbursal Cheque',
+      b.payment_method || 'Manager Cheque',
       Number(b.amount_aed || 0),
       b.cheque_date || todayStr(),
-      b.status || 'Prepared',
-      req.user!.id,
-      nowIso(),
+      b.status || 'Pending',
+      b.notes || '',
       nowIso(),
     )
     reply.code(201)

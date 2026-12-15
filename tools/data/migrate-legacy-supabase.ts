@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import type Database from 'better-sqlite3'
-import { mainDb, openDatabase, openPg, q, runInDb, tx } from '../../src/server/db'
+import { isPg, mainDb, openDatabase, openPg, PgDatabase, q, runInDb, tx } from '../../src/server/db'
 import { syncSchema } from '../../src/server/schema'
 import { seedReference } from '../../src/server/seed'
 import { nowIso, toCents, todayStr } from '../../src/server/util'
@@ -80,20 +80,20 @@ function mapLegacyRoleName(legacyRole: unknown): string {
   const up = String(legacyRole ?? '').trim().toUpperCase()
   switch (up) {
     case 'OWNER':
-      return 'Owner'
-    case 'TEAM_MANAGER':
-      return 'Team Manager'
-    case 'OPERATIONS_MANAGER':
-      return 'Operations Manager'
-    case 'HR_MANAGER':
-      return 'HR Manager'
-    case 'IT_MARKETING':
-      return 'IT & Marketing'
     case 'OFFICE_ADMIN':
-      return 'Office Admin'
+    case 'TEAM_MANAGER':
+    case 'OPERATIONS_MANAGER':
+    case 'HR_MANAGER':
+    case 'IT_MARKETING':
+    case 'ADVISOR':
+      return up
     default:
-      return 'Mortgage Advisor'
+      return 'ADVISOR'
   }
+}
+
+export function engineSequenceKey(entityKey: string, renderedTemplatePrefix: string, pgMode = isPg): string {
+  return `${entityKey}|${renderedTemplatePrefix}${pgMode ? '{seq}' : '\u0000'}`
 }
 
 function advanceSequence(key: string, minNextMinusOne: number, record: Record<string, number>) {
@@ -583,16 +583,15 @@ export async function migrateLegacySupabase(
         )
       }
 
-      // 11. Advance sequences past max legacy numbers so new records NEVER collide
+      // 11. Advance sequences past max legacy numbers so new records NEVER collide (PG uses '{seq}', SQLite uses '\u0000')
+      const targetIsPg = target instanceof PgDatabase || isPg || Boolean((target as any)?.schema)
       advanceSequence('case_logins_2026', maxCaseLogin2026Num, sequencesAdvanced)
       advanceSequence('case_logins', maxCaseLogin2026Num, sequencesAdvanced)
       advanceSequence('leads', maxLeadRefNum, sequencesAdvanced)
       advanceSequence('mortgage_cases', maxCaseNum, sequencesAdvanced)
       const yy = todayStr().slice(2, 4)
-      advanceSequence(`leads|BW-LD-${yy}\u0000`, maxLeadRefNum, sequencesAdvanced)
-      advanceSequence(`leads|BW-LD-${yy}{seq}`, maxLeadRefNum, sequencesAdvanced)
-      advanceSequence(`mortgage_cases|BW-LGN-2026-\u0000`, maxCaseLogin2026Num, sequencesAdvanced)
-      advanceSequence(`mortgage_cases|BW-LGN-2026-{seq}`, maxCaseLogin2026Num, sequencesAdvanced)
+      advanceSequence(engineSequenceKey('leads', `BW-LD-${yy}`, targetIsPg), maxLeadRefNum, sequencesAdvanced)
+      advanceSequence(engineSequenceKey('mortgage_cases', 'BW-LGN-2026-', targetIsPg), maxCaseLogin2026Num, sequencesAdvanced)
     })
   })
 

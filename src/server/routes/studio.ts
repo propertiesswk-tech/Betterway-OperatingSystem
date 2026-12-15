@@ -12,8 +12,7 @@ import { BW_COMPANY_NAME, corporateFooterDetails } from '../../shared/corporate-
 import { canAccessDocumentTemplates } from '../../shared/bw-staff-access'
 import { renderHtmlPdf, type DocumentCustomization } from '../lib/pdf-chromium'
 import { publicSettings } from '../settings'
-import { bad, forbidden, notFound, nowIso, todayStr } from '../util'
-import { extractProxyClientIp } from '../app'
+import { bad, forbidden, notFound, safeJson, todayStr } from '../util'
 import { body, idOf, reqCtx } from './helpers'
 
 function fillTemplateText(template: string, fields: Record<string, string | number | undefined>): string {
@@ -27,40 +26,88 @@ function fillTemplateText(template: string, fields: Record<string, string | numb
   return out
 }
 
-function cleanDocumentHtml(raw: string): string {
+export function cleanDocumentHtml(raw: string): string {
   return sanitizeHtml(String(raw || ''), {
-    allowedTags: sanitizeHtml.defaults.allowedTags.concat(['h1', 'h2', 'h3', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'img']),
+    allowedTags: sanitizeHtml.defaults.allowedTags.concat(['h1', 'h2', 'h3', 'section', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'img']),
     allowedAttributes: {
-      '*': ['style', 'class'],
+      '*': ['style', 'class', 'data-section'],
       a: ['href', 'target', 'rel'],
       img: ['src', 'alt', 'width', 'height'],
     },
   })
 }
 
-function buildPrintableHtml(title: string, bodyContent: string, customization?: DocumentCustomization): string {
+export function applySectionCustomization(rawBody: string, customization?: DocumentCustomization): string {
+  let out = String(rawBody || '')
+  const hidden = new Set((customization?.hiddenSections ?? []).map(s => String(s).trim()).filter(Boolean))
+  const overrides = customization?.sectionOverrides ?? {}
+
+  for (const [secKey, replacement] of Object.entries(overrides)) {
+    const esc = secKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    out = out.replace(
+      new RegExp(`(<section[^>]*data-section="${esc}"[^>]*>)[\\s\\S]*?(<\\/section>)`, 'gi'),
+      `$1${replacement}$2`,
+    )
+    out = out.replace(
+      new RegExp(`(\\[${esc}\\])[\\s\\S]*?(?=\\n\\[|$)`, 'gi'),
+      `$1\n${replacement}`,
+    )
+  }
+
+  for (const secKey of hidden) {
+    const esc = secKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    out = out.replace(new RegExp(`<section[^>]*data-section="${esc}"[^>]*>[\\s\\S]*?<\\/section>`, 'gi'), '')
+    out = out.replace(new RegExp(`\\[${esc}\\][\\s\\S]*?(?=\\n\\[|$)`, 'gi'), '')
+  }
+
+  return out.trim()
+}
+
+export function buildPrintableHtml(title: string, bodyContent: string, customization?: DocumentCustomization): string {
   const show = customization?.show ?? {}
   const details = corporateFooterDetails(publicSettings())
   const ov = customization?.letterhead
   const name = (ov?.companyName ?? '').trim() || details.name || BW_COMPANY_NAME
-  const safeBody = cleanDocumentHtml(bodyContent).replace(/\n/g, '<br/>')
+  const customizedBody = applySectionCustomization(bodyContent, customization)
+  const safeBody = cleanDocumentHtml(customizedBody).replace(/\n/g, '<br/>')
+
+  const logoHtml =
+    show.headerLogo === false
+      ? ''
+      : `<div style="display:inline-block;padding:4px 10px;border:1px solid #D7B158;background:#070E1A;color:#D7B158;font-weight:700;font-size:11px;letter-spacing:1.2px;margin-bottom:6px">BETTERWAY</div>`
 
   const headerHtml =
     show.header === false
       ? ''
       : `<div style="border-bottom:2px solid #C69F42;padding-bottom:10px;margin-bottom:16px">
+           ${logoHtml}
            <div style="font-size:18px;font-weight:700;color:#0A1424">${name}</div>
            ${show.headerAddress === false ? '' : `<div style="font-size:11px;color:#516075">${ov?.addressLine1 || details.addressLine1}, ${ov?.addressLine2 ?? details.addressLine2}</div>`}
            ${show.headerContact === false ? '' : `<div style="font-size:11px;color:#0E6954">${ov?.phone || details.phone} | ${ov?.email || details.email} | ${ov?.website || details.primaryWebsite}</div>`}
          </div>`
 
+  const watermarkHtml =
+    show.watermark === false
+      ? ''
+      : `<div style="position:fixed;top:42%;left:18%;transform:rotate(-28deg);font-size:32px;font-weight:700;color:rgba(14,105,84,0.06);pointer-events:none;z-index:0">BETTERWAY MORTGAGE BROKER L.L.C</div>`
+
+  const sealAndSigHtml =
+    show.seal || show.signature
+      ? `<div style="display:flex;justify-content:space-between;margin-top:28px;padding-top:12px;border-top:1px solid #DEDAD0">
+           ${show.signature ? `<div><div style="font-size:10px;color:#516075;text-transform:uppercase">Authorised Signatory</div><div style="margin-top:22px;border-top:1px solid #0A1424;width:170px;font-size:10px;color:#0A1424">${name}</div></div>` : '<div></div>'}
+           ${show.seal ? `<div style="border:2px solid #0E6954;padding:8px 14px;border-radius:6px;text-align:center"><div style="font-size:10px;font-weight:700;color:#0E6954">CORPORATE SEAL</div><div style="font-size:9px;color:#516075">DET ${details.detLicence} · DUL ${details.dulNumber}</div></div>` : ''}
+         </div>`
+      : ''
+
   return `<!doctype html>
 <html>
   <head><meta charset="utf-8"><title>${title.replace(/</g, '&lt;')}</title></head>
   <body style="font-family:'IBM Plex Sans',Arial,sans-serif;color:#0B1320;line-height:1.5;font-size:12px">
+    ${watermarkHtml}
     ${headerHtml}
     <h1 style="font-size:16px;color:#0E6954;margin:0 0 12px 0">${title.replace(/</g, '&lt;')}</h1>
-    <div>${safeBody}</div>
+    <div style="position:relative;z-index:1">${safeBody}</div>
+    ${sealAndSigHtml}
   </body>
 </html>`
 }
@@ -166,13 +213,27 @@ export const studioRoutes: FastifyPluginAsync = async app => {
     const id = idOf((req.params as { id: string }).id)
     const doc = q.get<any>(`SELECT * FROM generated_docs WHERE id = ? AND deleted_at IS NULL`, id)
     if (!doc) throw notFound('Generated document not found')
-    const html = buildPrintableHtml(doc.title, doc.content || doc.title)
+
+    const rawCust = (req.query as any)?.customization ? safeJson<DocumentCustomization>(String((req.query as any).customization), {}) : {}
+    const customization: DocumentCustomization = {
+      ...rawCust,
+      show: {
+        header: doc.letterhead !== 0,
+        seal: Boolean(doc.include_seal),
+        signature: Boolean(doc.include_signature),
+        pageNumbers: doc.page_numbers !== 0,
+        ...(rawCust.show ?? {}),
+      },
+    }
+
+    const html = buildPrintableHtml(doc.title, doc.content || doc.title, customization)
     const pdfBuf = await renderHtmlPdf(html, {
       title: doc.title,
       referenceCode: doc.doc_no,
       landscape: doc.orientation === 'Landscape',
-      pageNumbers: Boolean(doc.page_numbers),
+      pageNumbers: customization.show?.pageNumbers,
       footerText: doc.footer_text || undefined,
+      customization,
     })
     reply
       .header('content-type', 'application/pdf')
@@ -186,6 +247,7 @@ export const studioRoutes: FastifyPluginAsync = async app => {
     const title = String(b.title || 'Betterway Mortgage Document').trim()
     const details = corporateFooterDetails(publicSettings())
     const showHeader = b.customization?.show?.header !== false
+    const customizedText = applySectionCustomization(String(b.content || ''), b.customization)
 
     const paragraphs: Paragraph[] = []
     if (showHeader) {
@@ -205,7 +267,7 @@ export const studioRoutes: FastifyPluginAsync = async app => {
       )
     }
     paragraphs.push(new Paragraph({ text: title, heading: HeadingLevel.HEADING_1 }))
-    for (const line of String(b.content || '').split(/\r?\n/)) {
+    for (const line of customizedText.split(/\r?\n/)) {
       paragraphs.push(new Paragraph({ children: [new TextRun({ text: line, size: 22 })] }))
     }
     if (b.customization?.show?.footer !== false) {
@@ -237,13 +299,16 @@ export const studioRoutes: FastifyPluginAsync = async app => {
     const doc = q.get<any>(`SELECT * FROM generated_docs WHERE id = ? AND deleted_at IS NULL`, id)
     if (!doc) throw notFound('Generated document not found')
     const details = corporateFooterDetails(publicSettings())
-    const paragraphs: Paragraph[] = [
-      new Paragraph({ children: [new TextRun({ text: details.name, bold: true, size: 26 })] }),
+    const paragraphs: Paragraph[] = []
+    if (doc.letterhead !== 0) {
+      paragraphs.push(new Paragraph({ children: [new TextRun({ text: details.name, bold: true, size: 26 })] }))
+    }
+    paragraphs.push(
       new Paragraph({ text: doc.title, heading: HeadingLevel.HEADING_1 }),
       ...String(doc.content || '')
         .split(/\r?\n/)
         .map(line => new Paragraph({ children: [new TextRun({ text: line, size: 22 })] })),
-    ]
+    )
     const buf = await Packer.toBuffer(new Document({ sections: [{ children: paragraphs }] }))
     reply
       .header('content-type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')

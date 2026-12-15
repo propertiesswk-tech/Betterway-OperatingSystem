@@ -7,7 +7,6 @@ import {
   listRecords,
   maskedFieldsFor,
   maskRecs,
-  patchRecord,
   requestDeleteOrExecute,
   updateRecord,
   type Ctx,
@@ -96,7 +95,7 @@ export const crudRoutes: FastifyPluginAsync = async app => {
     return toCsv(headers, data)
   })
 
-  app.post('/api/e/:entity/import.csv', async req => {
+  app.post('/api/e/:entity/import.csv', async (req, reply) => {
     const { entity } = req.params as { entity: string }
     const def = getDef(entity)
     need(req, def.module, 'create')
@@ -118,6 +117,35 @@ export const crudRoutes: FastifyPluginAsync = async app => {
     if (!fieldByHeader.size) throw bad('No matching entity columns found in CSV header')
 
     const ctx = reqCtx(req)
+    if (MASTER_GATED_ENTITIES.has(entity) && !isOwnerBwUser(req.user)) {
+      const changeRequestIds: number[] = []
+      const now = nowIso()
+      for (const row of parsed.slice(1)) {
+        const input: Record<string, any> = {}
+        for (const [idx, fname] of fieldByHeader.entries()) {
+          if (row[idx] !== undefined && row[idx] !== '') input[fname] = row[idx]
+        }
+        if (!Object.keys(input).length) continue
+        const changeId = q.insert(
+          `INSERT INTO master_change_requests(entity, action, record_label, payload_json, reason, requested_by, requested_by_name, requested_by_email, status, requested_at, created_at, updated_at)
+           VALUES (?, 'create', ?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?)`,
+          entity,
+          String(input.name || input.code || entity).slice(0, 120),
+          JSON.stringify({ after: input }),
+          'CSV Master Registry import proposal',
+          req.user!.id,
+          req.user!.name,
+          req.user!.email,
+          now,
+          now,
+          now,
+        )
+        changeRequestIds.push(changeId)
+      }
+      reply.code(202)
+      return { ok: true, pendingOwnerApproval: true, changeRequestIds }
+    }
+
     const createdIds: number[] = []
     for (const row of parsed.slice(1)) {
       const input: Record<string, any> = {}
@@ -131,7 +159,7 @@ export const crudRoutes: FastifyPluginAsync = async app => {
     return { ok: true, imported: createdIds.length, ids: createdIds }
   })
 
-  app.post('/api/e/:entity/bulk', async req => {
+  app.post('/api/e/:entity/bulk', async (req, reply) => {
     const { entity } = req.params as { entity: string }
     const def = getDef(entity)
     const b = body<{ ids?: unknown[]; action?: string; patch?: Record<string, any>; reason?: string }>(req)
@@ -148,7 +176,34 @@ export const crudRoutes: FastifyPluginAsync = async app => {
     need(req, def.module, 'edit')
     const patch = b.patch ?? {}
     if (!Object.keys(patch).length) throw bad('No update fields specified')
-    const updated = ids.map(id => patchRecord(def, id, patch, ctx))
+
+    if (MASTER_GATED_ENTITIES.has(entity) && !isOwnerBwUser(req.user)) {
+      const changeRequestIds: number[] = []
+      const now = nowIso()
+      for (const id of ids) {
+        const before = getRecord(def, id, ctx)
+        const changeId = q.insert(
+          `INSERT INTO master_change_requests(entity, action, record_id, record_label, payload_json, reason, requested_by, requested_by_name, requested_by_email, status, requested_at, created_at, updated_at)
+           VALUES (?, 'update', ?, ?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?)`,
+          entity,
+          id,
+          String(before.name || before.code || `#${id}`).slice(0, 120),
+          JSON.stringify({ before, after: patch }),
+          String(b.reason || 'Bulk Master Registry update proposal').slice(0, 300),
+          req.user!.id,
+          req.user!.name,
+          req.user!.email,
+          now,
+          now,
+          now,
+        )
+        changeRequestIds.push(changeId)
+      }
+      reply.code(202)
+      return { ok: true, pendingOwnerApproval: true, changeRequestIds }
+    }
+
+    const updated = ids.map(id => updateRecord(def, id, patch, ctx))
     return { ok: true, count: updated.length, rows: updated }
   })
 
@@ -245,7 +300,7 @@ export const crudRoutes: FastifyPluginAsync = async app => {
       return { ok: true, pendingOwnerApproval: true, changeRequestId: changeId }
     }
 
-    return req.method === 'PATCH' ? patchRecord(def, id, input, ctx) : updateRecord(def, id, input, ctx)
+    return updateRecord(def, id, input, ctx)
   }
 
   app.put('/api/e/:entity/:id', handleUpdate)

@@ -75,22 +75,22 @@ export const pbxRoutes: FastifyPluginAsync = async app => {
   app.post('/api/v1/calls', async (req, reply) => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
-    const b = body<{ title?: string; callee_user_id?: number; kind?: string }>(req)
+    const b = body<{ entity?: string; record_id?: number; title?: string; callee_user_id?: number; kind?: string }>(req)
     const room = `bw-room-${crypto.randomBytes(6).toString('hex')}`
+    const livekitUrl = String(getSetting('livekit_url') || process.env.LIVEKIT_URL || '')
     const now = nowIso()
     const id = q.insert(
-      `INSERT INTO video_calls(room_name, title, created_by, callee_user_id, kind, status, started_at, created_at)
-       VALUES (?, ?, ?, ?, ?, 'active', ?, ?)`,
+      `INSERT INTO video_calls(entity, record_id, room, url, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      String(b.entity || 'general').slice(0, 60),
+      Number(b.record_id || 0),
       room,
-      String(b.title ?? 'Mortgage Desk Call').slice(0, 140),
+      livekitUrl,
       user.id,
-      b.callee_user_id ? Number(b.callee_user_id) : null,
-      b.kind === 'audio' ? 'audio' : 'video',
-      now,
       now,
     )
     reply.code(201)
-    return { ok: true, id, roomName: room, url: getSetting('livekit_url') || '' }
+    return { ok: true, id, roomName: room, url: livekitUrl }
   })
 
   app.post('/api/v1/calls/voip-token', async req => {

@@ -4,7 +4,7 @@ import { q } from '../db'
 import { audit, createRecord, getDef } from '../engine'
 import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { calcAdvisorTools } from '../../shared/mortgage/uae-calculators'
-import { bad, forbidden, fromCents, nowIso, todayStr, toCents } from '../util'
+import { bad, forbidden, fromCents, nowIso, todayStr } from '../util'
 import { extractProxyClientIp } from '../app'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
 
@@ -107,13 +107,13 @@ export const commissionsRoutes: FastifyPluginAsync = async app => {
         bank_id: b.bank_id ? Number(b.bank_id) : undefined,
         partner_agency_id: b.partner_agency_id ? Number(b.partner_agency_id) : undefined,
         source_type: b.source_type || 'Bank DSA',
-        loan_amount_aed: toCents(parsed.loanAmountAed),
+        loan_amount_aed: parsed.loanAmountAed,
         bank_dsa_pct: parsed.bankDsaPct,
-        gross_commission: toCents(split.grossBankDsaAed),
-        third_party_share: toCents(split.thirdPartyPayoutAed),
-        company_net_pool: toCents(split.companyNetPoolAed),
-        company_share: toCents(split.houseNetAed),
-        advisor_share: toCents(split.advisorPayoutAed),
+        gross_commission: split.grossBankDsaAed,
+        third_party_share: split.thirdPartyPayoutAed,
+        company_net_pool: split.companyNetPoolAed,
+        company_share: split.houseNetAed,
+        advisor_share: split.advisorPayoutAed,
         advisor_split_pct: parsed.advisorSplitPct,
         transaction_date: b.transaction_date || todayStr(),
         status: 'Pending',

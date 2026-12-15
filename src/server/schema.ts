@@ -517,6 +517,7 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       vault_ref TEXT NOT NULL UNIQUE,
       lead_category TEXT NOT NULL DEFAULT 'Mortgage Borrower',
+      phone_last4 TEXT NOT NULL DEFAULT '',
       client_name_enc TEXT NOT NULL DEFAULT '',
       phone_enc TEXT NOT NULL DEFAULT '',
       phone_hash TEXT NOT NULL DEFAULT '',
@@ -1357,6 +1358,7 @@ function ensureRuntimeColumns() {
   ensureColumn('users', 'role_grant_sig', 'TEXT')
   ensureColumn('users', 'role_granted_by', 'INTEGER')
   ensureColumn('users', 'last_totp_step', 'INTEGER')
+  ensureColumn('crm_vault_leads', 'phone_last4', "TEXT NOT NULL DEFAULT ''")
 }
 
 function syncEntity(def: EntityDef) {

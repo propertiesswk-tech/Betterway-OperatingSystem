@@ -27,7 +27,7 @@ const { nextSeq } = await import('../src/server/engine')
 const { setLocalStorageRootForTests } = await import('../src/server/integrations/storage')
 const { buildApp } = await import('../src/server/app')
 const { scrubPiiForLlm } = await import('../src/server/lib/pii-shield')
-const { migrateLegacySupabase } = await import('../tools/data/migrate-legacy-supabase')
+const { engineSequenceKey, migrateLegacySupabase } = await import('../tools/data/migrate-legacy-supabase')
 
 setLocalStorageRootForTests(uploadsDir)
 
@@ -250,6 +250,11 @@ try {
   ).run('USR-07', 'BW-007', 'asif', 'Asif Khan', 'asif@betterwaymortgages.com', '+971502222222', legacyAdvisorHash, 'ADVISOR', 'Mortgage Advisor', 'Advisory', 'AK', 5000000, 12000, now, now)
 
   legacyDb.prepare(
+    `INSERT INTO users (id, emp_code, slug, name, email, phone, password_hash, role, designation, department, initials, monthly_target_aed, basic_salary_aed, active, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+  ).run('USR-99', 'BW-099', 'mike', 'Mike External', 'mike@example-broker.ae', '+971502229999', legacyAdvisorHash, 'Advisor', 'Mortgage Advisor', 'Advisory', 'ME', 2000000, 10000, now, now)
+
+  legacyDb.prepare(
     `INSERT INTO contacts (id, code, full_name, party_type, phone, email, nationality, residency_status, emirates_id_masked, passport_masked, assigned_advisor_id, status, created_at, updated_at)
      VALUES (?, ?, ?, 'Borrower', ?, ?, 'UAE', 'expat_resident', '784-****-***1234-1', 'PP***901', 'USR-07', 'Active', ?, ?)`,
   ).run('CON-001', 'CNT-001', 'Tariq Al Hashimi', '+971503334444', 'tariq@example.ae', now, now)
@@ -345,6 +350,17 @@ try {
 
     const migratedUser = q.get<{ password_hash: string }>(`SELECT password_hash FROM users WHERE lower(email) = 'asif@betterwaymortgages.com'`)
     assert.equal(migratedUser?.password_hash, legacyAdvisorHash, 'Legacy scrypt password hash must be preserved verbatim')
+
+    const nonCanon = q.get<{ role_id: number | null; role_name: string | null }>(
+      `SELECT u.role_id, r.name AS role_name FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE lower(u.email) = 'mike@example-broker.ae'`,
+    )
+    assert.ok(nonCanon?.role_id, 'Non-canonical migrated staff must receive a non-null seeded role_id')
+    assert.equal(nonCanon?.role_name, 'ADVISOR', 'Non-canonical migrated staff role must map cleanly to exact seeded ADVISOR role')
+
+    const pgSeqKey = engineSequenceKey('leads', 'BW-LD-26', true)
+    assert.equal(pgSeqKey, 'leads|BW-LD-26{seq}', 'PostgreSQL sequence key must match engine.ts {seq} marker')
+    assert.equal(pgSeqKey.includes('\u0000'), false, 'PostgreSQL sequence key must never contain NUL 0x00 bytes')
+    assert.equal(engineSequenceKey('leads', 'BW-LD-26', false), 'leads|BW-LD-26\u0000', 'SQLite sequence key preserves NUL delimiter')
 
     // Sequences must advance past max legacy BW-LGN-2026-0042 (42) and BW-REF-2026-0118 (118)
     const nextCaseLoginSeq = nextSeq('case_logins_2026')

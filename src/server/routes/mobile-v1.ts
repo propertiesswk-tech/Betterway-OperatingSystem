@@ -1,12 +1,11 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
-import { createRecord, filterCaseLoginsForActor, getDef } from '../engine'
+import { can, createRecord, filterCaseLoginsForActor, getDef, listRecords } from '../engine'
 import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
-import { isOwnerBwUser } from '../../shared/bw-staff-access'
+import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { bad, forbidden, nowIso, todayStr } from '../util'
-import { extractProxyClientIp } from '../app'
-import { body, reqCtx } from './helpers'
+import { body, need, reqCtx } from './helpers'
 
 export const mobileV1Routes: FastifyPluginAsync = async app => {
   app.get('/api/v1/bootstrap', async req => {
@@ -28,38 +27,50 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
 
   app.get('/api/v1/dashboard', async req => {
     const user = req.user!
+    if (user.party_id) throw forbidden('Staff mobile companion is for Betterway staff only')
     const today = todayStr()
-    const myCases = isOwnerBwUser(user)
-      ? q.all(`SELECT id, case_no, client_name, stage, loan_amount_aed FROM mortgage_cases WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 30`)
-      : q.all(`SELECT id, case_no, client_name, stage, loan_amount_aed FROM mortgage_cases WHERE deleted_at IS NULL AND advisor_id = ? ORDER BY id DESC LIMIT 30`, user.id)
+    const casesRes = can(user, 'mortgage', 'view')
+      ? listRecords(getDef('mortgage_cases'), { pageSize: 30 }, reqCtx(req))
+      : { rows: [] }
     const rawLogins = q.all<any>(`SELECT * FROM case_logins WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 30`)
     const myLogins = filterCaseLoginsForActor(rawLogins, user)
     return {
       ok: true,
       today,
-      cases: myCases,
+      cases: casesRes.rows,
       caseLoginsCount: myLogins.length,
     }
   })
 
   app.get('/api/v1/cases', async req => {
     const user = req.user!
-    const rows = isOwnerBwUser(user)
-      ? q.all(`SELECT * FROM mortgage_cases WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 100`)
-      : q.all(`SELECT * FROM mortgage_cases WHERE deleted_at IS NULL AND advisor_id = ? ORDER BY id DESC LIMIT 100`, user.id)
-    return { ok: true, cases: rows }
+    if (user.party_id) throw forbidden('Staff only')
+    need(req, 'mortgage', 'view')
+    const role = resolveBwRole(user)
+    const isLeadership = isOwnerBwUser(user) || role === 'OFFICE_ADMIN' || role === 'TEAM_MANAGER' || role === 'OPERATIONS_MANAGER'
+    const res = listRecords(getDef('mortgage_cases'), { pageSize: 100 }, reqCtx(req))
+    const cases = isLeadership
+      ? res.rows
+      : res.rows.filter(c => Number(c.advisor_id) === Number(user.id) || Number(c.created_by) === Number(user.id))
+    return { ok: true, cases }
   })
 
   app.get('/api/v1/leads', async req => {
     const user = req.user!
-    const rows = isOwnerBwUser(user)
-      ? q.all(`SELECT * FROM leads WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 100`)
-      : q.all(`SELECT * FROM leads WHERE deleted_at IS NULL AND (owner_id IS NULL OR owner_id = ?) ORDER BY id DESC LIMIT 100`, user.id)
-    return { ok: true, leads: rows }
+    if (user.party_id) throw forbidden('Staff only')
+    need(req, 'crm', 'view')
+    const role = resolveBwRole(user)
+    const isLeadership = isOwnerBwUser(user) || role === 'OFFICE_ADMIN' || role === 'TEAM_MANAGER' || role === 'OPERATIONS_MANAGER'
+    const res = listRecords(getDef('leads'), { pageSize: 100 }, reqCtx(req))
+    const leads = isLeadership
+      ? res.rows
+      : res.rows.filter(l => Number(l.owner_id) === Number(user.id) || Number(l.created_by) === Number(user.id))
+    return { ok: true, leads }
   })
 
   app.get('/api/v1/tasks', async req => {
     const user = req.user!
+    if (user.party_id) throw forbidden('Staff only')
     const tasks = q.all(
       `SELECT * FROM tasks WHERE deleted_at IS NULL AND (assignee_id = ? OR created_by = ?) ORDER BY COALESCE(due_date,'9999-12-31') ASC LIMIT 100`,
       user.id,
@@ -70,6 +81,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
 
   app.post('/api/v1/attendance/checkin', async (req, reply) => {
     const user = req.user!
+    if (user.party_id) throw forbidden('Staff only')
     const b = body<{ checkin_mode?: string; lat?: number; lng?: number; notes?: string }>(req)
     const empRow = q.get<{ id: number }>(`SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL`, user.id)
     if (!empRow) throw bad('Employee profile not linked to this account')
@@ -91,6 +103,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
 
   app.post('/api/v1/offline-sync', async req => {
     const user = req.user!
+    if (user.party_id) throw forbidden('Staff only')
     const b = body<{ items?: Array<{ idempotencyKey: string; actionType: string; payload: Record<string, any>; queuedAt?: string }> }>(req)
     const items = Array.isArray(b.items) ? b.items.slice(0, 100) : []
     const results: Array<{ idempotencyKey: string; status: string }> = []

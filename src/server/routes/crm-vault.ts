@@ -1,10 +1,10 @@
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
-import { MASK } from '../engine'
+import { MASK, nextSeq } from '../engine'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
 import { decryptSecret, encryptSecret, hmacWithAppSecret } from '../settings'
-import { bad, forbidden, notFound, nowIso } from '../util'
+import { bad, forbidden, notFound, nowIso, todayStr } from '../util'
 import { body, idOf } from './helpers'
 
 function maskPhone(raw: string): string {
@@ -38,6 +38,7 @@ export const crmVaultRoutes: FastifyPluginAsync = async app => {
       const canUnmask = owner && (req.query as any)?.unmask === '1'
       return {
         id: r.id,
+        vaultRef: r.vault_ref,
         clientName: owner ? name : `Vault Client #${r.id}`,
         phone: canUnmask ? phone : maskPhone(phone),
         email: canUnmask ? email : email ? maskEmail(email) : '',
@@ -69,12 +70,14 @@ export const crmVaultRoutes: FastifyPluginAsync = async app => {
     const email = String(b.email ?? '').trim()
     const digits = phone.replace(/\D/g, '')
     const now = nowIso()
+    const vaultRef = `VLT-${todayStr().slice(2, 4)}${String(nextSeq('crm_vault_leads')).padStart(5, '0')}`
     const id = q.insert(
       `INSERT INTO crm_vault_leads(
-         phone_last4, client_name_enc, phone_enc, phone_hash, email_enc, email_hash,
+         vault_ref, phone_last4, client_name_enc, phone_enc, phone_hash, email_enc, email_hash,
          private_details_enc, community_area, mortgage_purpose, loan_band, source, advisor_brief,
          share_mode, status, assigned_user_id, created_by, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'In Vault', ?, ?, ?, ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'In Vault', ?, ?, ?, ?)`,
+      vaultRef,
       digits.slice(-4),
       encryptSecret(name),
       encryptSecret(phone),
@@ -94,7 +97,7 @@ export const crmVaultRoutes: FastifyPluginAsync = async app => {
       now,
     )
     reply.code(201)
-    return { ok: true, id, phoneLast4: digits.slice(-4) }
+    return { ok: true, id, vaultRef, phoneLast4: digits.slice(-4) }
   })
 
   app.post('/api/crm-vault/leads/:id/assign', async req => {

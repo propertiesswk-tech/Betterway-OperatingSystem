@@ -1,8 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
-import { audit, getDef } from '../engine'
+import { getDef } from '../engine'
 import { bad, forbidden, nowIso } from '../util'
-import { extractProxyClientIp } from '../app'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
 
 export const panelRoutes: FastifyPluginAsync = async app => {
@@ -18,13 +17,11 @@ export const panelRoutes: FastifyPluginAsync = async app => {
       entity,
       id,
     )
-    const tags = q.all<{ tag: string }>(
-      `SELECT tag FROM record_tags WHERE entity = ? AND record_id = ? ORDER BY tag`,
-      entity,
-      id,
-    ).map(r => r.tag)
+    const tags = q
+      .all<{ tag: string }>(`SELECT tag FROM record_tags WHERE entity = ? AND record_id = ? ORDER BY tag`, entity, id)
+      .map(r => r.tag)
     const links = q.all(
-      `SELECT * FROM record_links WHERE (from_entity = ? AND from_id = ?) OR (to_entity = ? AND to_id = ?) ORDER BY id DESC LIMIT 100`,
+      `SELECT * FROM record_links WHERE (entity = ? AND record_id = ?) OR (to_entity = ? AND to_id = ?) ORDER BY id DESC LIMIT 100`,
       entity,
       id,
       entity,
@@ -53,17 +50,16 @@ export const panelRoutes: FastifyPluginAsync = async app => {
     const def = getDef(entity)
     need(req, def.module, 'view')
     const id = idOf(rawId)
-    const b = body<{ body?: string; is_internal?: boolean }>(req)
+    const b = body<{ body?: string }>(req)
     const text = String(b.body ?? '').trim()
     if (!text) throw bad('Comment text is required')
     const now = nowIso()
     const cid = q.insert(
-      `INSERT INTO comments(entity, record_id, user_id, body, is_internal, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO comments(entity, record_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)`,
       entity,
       id,
       req.user!.id,
       text.slice(0, 4000),
-      b.is_internal === false ? 0 : 1,
       now,
     )
     logAudit(reqCtx(req), entity, id, 'comment')
@@ -94,10 +90,11 @@ export const panelRoutes: FastifyPluginAsync = async app => {
     const tag = String(body<{ tag?: string }>(req).tag ?? '').trim().slice(0, 40)
     if (!tag) throw bad('Tag is required')
     q.run(
-      `INSERT INTO record_tags(entity, record_id, tag, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(entity, record_id, tag) DO NOTHING`,
+      `INSERT INTO record_tags(entity, record_id, tag, created_by, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(entity, record_id, tag) DO NOTHING`,
       entity,
       id,
       tag,
+      req.user!.id,
       nowIso(),
     )
     return { ok: true, tag }
@@ -116,20 +113,23 @@ export const panelRoutes: FastifyPluginAsync = async app => {
     const def = getDef(entity)
     need(req, def.module, 'edit')
     const id = idOf(rawId)
-    const b = body<{ to_entity?: string; to_id?: unknown; relation?: string }>(req)
+    const b = body<{ to_entity?: string; to_id?: unknown; relation?: string; note?: string }>(req)
     const toEntity = String(b.to_entity ?? '').trim()
     getDef(toEntity)
     const toId = idOf(b.to_id)
+    const note = String(b.note ?? b.relation ?? 'related').slice(0, 200)
+    const now = nowIso()
     const lid = q.insert(
-      `INSERT INTO record_links(from_entity, from_id, to_entity, to_id, relation, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO record_links(entity, record_id, to_entity, to_id, note, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(entity, record_id, to_entity, to_id) DO UPDATE SET note = excluded.note`,
       entity,
       id,
       toEntity,
       toId,
-      String(b.relation || 'related').slice(0, 40),
+      note,
       req.user!.id,
-      nowIso(),
+      now,
     )
     reply.code(201)
     return { ok: true, id: lid }

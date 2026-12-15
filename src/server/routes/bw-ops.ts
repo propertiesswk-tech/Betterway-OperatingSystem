@@ -73,10 +73,11 @@ export const bwOpsRoutes: FastifyPluginAsync = async app => {
     need(req, 'cases', 'view')
     const snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
     const topCommunities = q.all(
-      `SELECT id, code, name, emirate, avg_sqft_aed, gross_yield_pct FROM communities WHERE deleted_at IS NULL ORDER BY avg_sqft_aed DESC LIMIT 12`,
+      `SELECT id, code, name, emirate, avg_price_sqft, gross_yield_pct FROM communities WHERE deleted_at IS NULL ORDER BY COALESCE(avg_price_sqft, 0) DESC LIMIT 12`,
     )
     const partnerBanks = q.all(
-      `SELECT id, code, name, islamic_window, min_salaried_income_aed, dsa_rate_pct FROM banks WHERE deleted_at IS NULL AND active = 1 ORDER BY name ASC LIMIT 24`,
+      `SELECT id, code, name, short_name, bank_type, dsa_rate_pct, indicative_fixed_3y, max_ltv_resident
+       FROM banks WHERE deleted_at IS NULL AND active = 1 ORDER BY name ASC LIMIT 24`,
     )
     return {
       ok: true,

@@ -76,8 +76,8 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
     const rows = isOwnerBwUser(user)
-      ? q.all(`SELECT id, phone_last4, community_area, mortgage_purpose, loan_band, status, assigned_user_id FROM crm_vault_leads WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 100`)
-      : q.all(`SELECT id, phone_last4, community_area, mortgage_purpose, loan_band, status, assigned_user_id FROM crm_vault_leads WHERE deleted_at IS NULL AND assigned_user_id = ? ORDER BY id DESC LIMIT 100`, user.id)
+      ? q.all(`SELECT id, vault_ref, phone_last4, community_area, mortgage_purpose, loan_band, status, assigned_user_id FROM crm_vault_leads WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 100`)
+      : q.all(`SELECT id, vault_ref, phone_last4, community_area, mortgage_purpose, loan_band, status, assigned_user_id FROM crm_vault_leads WHERE deleted_at IS NULL AND assigned_user_id = ? ORDER BY id DESC LIMIT 100`, user.id)
     return { ok: true, leads: rows }
   })
 

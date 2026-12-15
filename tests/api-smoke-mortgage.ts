@@ -12,7 +12,8 @@ const dbPath = path.join(tmpDir, 'betterway-smoke.db')
 const uploadsDir = path.join(tmpDir, 'uploads')
 fs.mkdirSync(uploadsDir, { recursive: true })
 
-const { openDatabase, runInDb } = await import('../src/server/db')
+const { openDatabase, q, runInDb } = await import('../src/server/db')
+const { createSession } = await import('../src/server/auth')
 const { syncSchema } = await import('../src/server/schema')
 const { seedReference } = await import('../src/server/seed')
 const { setLocalStorageRootForTests } = await import('../src/server/integrations/storage')
@@ -21,6 +22,7 @@ const { validateMeta } = await import('../src/shared/entities')
 const { BW_COMPANY_ADDRESS, BW_COMPANY_PHONE } = await import('../src/shared/corporate-footer')
 const { DEFAULT_LETTERHEAD_PRESETS } = await import('../src/shared/mortgage/document-studio-templates')
 const { isTrustedProxyPeer } = await import('../src/server/lib/website-security')
+const { dispatchPushWithLiveDedup } = await import('../src/server/routes/push')
 
 setLocalStorageRootForTests(uploadsDir)
 const testDb = openDatabase(dbPath)
@@ -63,10 +65,29 @@ try {
     }
 
     const owner = await loginAs('warda@betterwaymortgages.com')
+    const officeAdmin = await loginAs('admin@betterwaymortgages.com')
+    const hrManager = await loginAs('rahaba@betterwaymortgages.com')
+    const itUser = await loginAs('nusrik@betterwaymortgages.com')
     const advisor = await loginAs('asif@betterwaymortgages.com')
 
     const ownerHeaders = { cookie: owner.cookie, 'x-bw-client': 'web' }
+    const officeAdminHeaders = { cookie: officeAdmin.cookie, 'x-bw-client': 'web' }
+    const hrHeaders = { cookie: hrManager.cookie, 'x-bw-client': 'web' }
+    const itHeaders = { cookie: itUser.cookie, 'x-bw-client': 'web' }
     const advisorHeaders = { cookie: advisor.cookie, 'x-bw-client': 'web' }
+
+    // Create an external Client Portal session (party_id = 1) to verify portal RBAC fail-closed guards
+    const portalNow = new Date().toISOString()
+    const portalUserId = q.insert(
+      `INSERT INTO users(name, email, role_id, designation, active, must_change_password, party_id, created_at, updated_at)
+       VALUES (?, ?, NULL, 'Client', 1, 0, 1, ?, ?)`,
+      'Portal Client',
+      'portal.client@example.ae',
+      portalNow,
+      portalNow,
+    )
+    const portalSess = createSession(portalUserId)
+    const portalHeaders = { cookie: `${COOKIE}=${portalSess.token}`, 'x-bw-client': 'web' }
 
     // 1. /api/meta
     const metaRes = await app.inject({ method: 'GET', url: '/api/meta', headers: ownerHeaders })
@@ -267,6 +288,355 @@ try {
     const aiJson = JSON.parse(aiRes.body)
     assert.ok(aiJson.piiRedactions >= 2, 'Omni AI must redact EID & IBAN via PDPL PII shield')
     assert.equal(String(aiJson.sanitizedPrompt).includes('784-1990-1234567-1'), false)
+
+    // 14. Fix Round 1: Commission AED precision (zero 100x inflation)
+    const commCreate = await app.inject({
+      method: 'POST',
+      url: '/api/commissions',
+      headers: ownerHeaders,
+      payload: {
+        mortgage_case_id: createdCase.id,
+        advisor_id: advisor.body.user.id,
+        loanAmountAed: 2000000,
+        bankDsaPct: 0.85,
+        thirdPartySplitPct: 20,
+        advisorSplitPct: 50,
+      },
+    })
+    assert.equal(commCreate.statusCode, 201, `POST /api/commissions failed: ${commCreate.body}`)
+    const commList = await app.inject({ method: 'GET', url: '/api/commissions', headers: ownerHeaders })
+    assert.equal(commList.statusCode, 200, `GET /api/commissions failed: ${commList.body}`)
+    const commListJson = JSON.parse(commList.body)
+    const createdComm = (commListJson.commissions ?? []).find((c: any) => Number(c.mortgage_case_id) === Number(createdCase.id))
+    assert.ok(createdComm, 'Created commission must be returned by GET /api/commissions')
+    assert.equal(createdComm.loanAmountAed, 2000000, 'Loan AED must not be inflated 100x')
+    assert.equal(createdComm.grossCommissionAed, 17000, 'Gross Bank DSA must equal exact AED 17,000')
+    assert.equal(createdComm.thirdPartyShareAed, 3400, 'Third-party share must equal exact AED 3,400')
+    assert.equal(createdComm.companyNetPoolAed, 13600, 'Company net pool must equal exact AED 13,600')
+    assert.equal(createdComm.advisorShareAed, 6800, 'Advisor share must equal exact AED 6,800')
+    assert.equal(createdComm.companyShareAed, 6800, 'Company share must equal exact AED 6,800')
+
+    // 15. Fix Round 1: CRUD PATCH / bulk RBAC row isolation, readonly field guard & Master Log gate
+    const advPatchForeign = await app.inject({
+      method: 'PATCH',
+      url: `/api/e/mortgage_cases/${createdCase.id}`,
+      headers: advisorHeaders,
+      payload: { stage: '08_FOL' },
+    })
+    assert.ok(
+      advPatchForeign.statusCode === 403 || advPatchForeign.statusCode === 404,
+      `Advisor PATCH on another owner case must fail with 403/404, got ${advPatchForeign.statusCode}`,
+    )
+
+    const advBulkForeign = await app.inject({
+      method: 'POST',
+      url: '/api/e/mortgage_cases/bulk',
+      headers: advisorHeaders,
+      payload: { ids: [createdCase.id], action: 'update', patch: { stage: '08_FOL' } },
+    })
+    assert.ok(
+      advBulkForeign.statusCode === 403 || advBulkForeign.statusCode === 404,
+      `Advisor bulk update on another case must fail with 403/404, got ${advBulkForeign.statusCode}`,
+    )
+
+    const advCreateCase = await app.inject({
+      method: 'POST',
+      url: '/api/e/mortgage_cases',
+      headers: advisorHeaders,
+      payload: {
+        client_name: 'Advisor Own Borrower',
+        borrower_phone: '+971504443322',
+        borrower_email: 'adv.borrower@example.ae',
+        property_value_aed: 1800000,
+        loan_amount_aed: 1440000,
+        stage: '04_COLLECT_PAPERS',
+      },
+    })
+    assert.equal(advCreateCase.statusCode, 201, `Advisor POST /api/e/mortgage_cases failed: ${advCreateCase.body}`)
+    const advCase = JSON.parse(advCreateCase.body)
+
+    const advPatchOwn = await app.inject({
+      method: 'PATCH',
+      url: `/api/e/mortgage_cases/${advCase.id}`,
+      headers: advisorHeaders,
+      payload: { case_no: 'HACKED-999', stage: '05_SUBMIT' },
+    })
+    assert.equal(advPatchOwn.statusCode, 200, `Advisor PATCH own case failed: ${advPatchOwn.body}`)
+    const advPatchedJson = JSON.parse(advPatchOwn.body)
+    assert.equal(advPatchedJson.stage, '05_SUBMIT')
+    assert.equal(advPatchedJson.case_no, advCase.case_no, 'Readonly field case_no must ignore PATCH tamper')
+
+    const masterCsv = await app.inject({
+      method: 'POST',
+      url: '/api/e/banks/import.csv',
+      headers: officeAdminHeaders,
+      payload: { csv: 'code,slug,name,short_name,bank_type\nTESTBNK,test-bank-pjsc,Test Bank PJSC,TESTBNK,Conventional' },
+    })
+    assert.equal(masterCsv.statusCode, 202, `Non-owner master import.csv must return 202 approval gate: ${masterCsv.body}`)
+    const masterCsvJson = JSON.parse(masterCsv.body)
+    assert.equal(masterCsvJson.pendingOwnerApproval, true)
+    const changeReqId = Number(masterCsvJson.changeRequestIds?.[0])
+    assert.ok(changeReqId > 0, 'Master CSV gate must return changeRequestId')
+
+    // 16. Fix Round 1: Executive Decisions master_log + seal sync
+    const decideMaster = await app.inject({
+      method: 'POST',
+      url: `/api/decisions/${changeReqId}/decide`,
+      headers: ownerHeaders,
+      payload: { kind: 'master_log', decision: 'APPROVED', note: 'Approved test bank' },
+    })
+    assert.equal(decideMaster.statusCode, 200, `POST /api/decisions master_log decide failed: ${decideMaster.body}`)
+    assert.ok(
+      q.val<number>(`SELECT id FROM banks WHERE code = 'TESTBNK' AND deleted_at IS NULL`),
+      'Approving master_log decision must materialize approved bank record',
+    )
+
+    const sealCreate = await app.inject({
+      method: 'POST',
+      url: '/api/seal-approvals',
+      headers: advisorHeaders,
+      payload: { document_title: 'Seal Verification Mandate', reason: 'Closing issuance' },
+    })
+    assert.equal(sealCreate.statusCode, 201, `POST /api/seal-approvals failed: ${sealCreate.body}`)
+    const sealJson = JSON.parse(sealCreate.body)
+    const decideSeal = await app.inject({
+      method: 'POST',
+      url: `/api/decisions/${sealJson.id}/decide`,
+      headers: ownerHeaders,
+      payload: { kind: 'seal', decision: 'APPROVED', note: 'Seal granted' },
+    })
+    assert.equal(decideSeal.statusCode, 200, `POST /api/decisions seal decide failed: ${decideSeal.body}`)
+    assert.equal(
+      q.val<string>(`SELECT status FROM owner_approvals WHERE id = ?`, sealJson.approvalId),
+      'APPROVED',
+      'Deciding seal must synchronize paired owner_approvals row so no stale decision remains',
+    )
+    const decAfter = JSON.parse((await app.inject({ method: 'GET', url: '/api/decisions', headers: ownerHeaders })).body)
+    assert.equal(
+      (decAfter.decisions ?? []).some((d: any) => (d.kind === 'seal' && d.id === sealJson.id) || (d.kind === 'master_log' && d.id === changeReqId)),
+      false,
+      'Decided seal and master_log items must disappear from pending /api/decisions',
+    )
+
+    // 17. Fix Round 1: CRM Vault + Inside Vault + Master Backup & Search & Mobile RBAC
+    const vaultCreate = await app.inject({
+      method: 'POST',
+      url: '/api/crm-vault/leads',
+      headers: ownerHeaders,
+      payload: {
+        client_name: 'Vault VIP',
+        phone: '+971507778899',
+        assigned_user_id: advisor.body.user.id,
+        community_area: 'Palm Jumeirah',
+      },
+    })
+    assert.equal(vaultCreate.statusCode, 201, `POST /api/crm-vault/leads failed: ${vaultCreate.body}`)
+    const vaultJson = JSON.parse(vaultCreate.body)
+    assert.ok(String(vaultJson.vaultRef).startsWith('VLT-'), `vaultRef must match VLT- prefix, got ${vaultJson.vaultRef}`)
+    assert.equal(vaultJson.phoneLast4, '8899')
+
+    const matchingLeadCreate = await app.inject({
+      method: 'POST',
+      url: '/api/e/leads',
+      headers: ownerHeaders,
+      payload: {
+        company: 'Public Copy',
+        contact_name: 'Public Copy',
+        phone: '+971507778899',
+        owner_id: advisor.body.user.id,
+        status: 'New',
+      },
+    })
+    assert.equal(matchingLeadCreate.statusCode, 201, `POST /api/e/leads failed: ${matchingLeadCreate.body}`)
+
+    const insideVault = await app.inject({ method: 'GET', url: '/api/inside/vault', headers: advisorHeaders })
+    assert.equal(insideVault.statusCode, 200, `GET /api/inside/vault failed: ${insideVault.body}`)
+    const insideVaultJson = JSON.parse(insideVault.body)
+    assert.ok(
+      (insideVaultJson.leads ?? []).some((l: any) => l.phone_last4 === '8899' && l.vault_ref === vaultJson.vaultRef),
+      'Advisor must see assigned vault lead ref & phone_last4 via /api/inside/vault',
+    )
+
+    const backupHr = await app.inject({ method: 'GET', url: '/api/utilities/master-backup-excel', headers: hrHeaders })
+    assert.equal(backupHr.statusCode, 403, 'HR_MANAGER must receive 403 on company master-backup-excel')
+    const backupIt = await app.inject({ method: 'GET', url: '/api/utilities/master-backup-excel', headers: itHeaders })
+    assert.equal(backupIt.statusCode, 403, 'IT_MARKETING must receive 403 on company master-backup-excel')
+    const backupPortal = await app.inject({ method: 'GET', url: '/api/utilities/master-backup-excel', headers: portalHeaders })
+    assert.equal(backupPortal.statusCode, 403, 'Portal user must receive 403 on company master-backup-excel')
+
+    const backupAdv = await app.inject({ method: 'GET', url: '/api/utilities/master-backup-excel', headers: advisorHeaders })
+    assert.equal(backupAdv.statusCode, 200, `Advisor scoped master-backup-excel failed: ${backupAdv.body}`)
+    const advWb = new ExcelJS.Workbook()
+    await advWb.xlsx.load(backupAdv.rawPayload as unknown as ArrayBuffer)
+    const leadsSheet = advWb.getWorksheet('03_Daily_Leads_CRM')
+    assert.ok(leadsSheet, '03_Daily_Leads_CRM sheet must exist in backup workbook')
+    let foundPlaintextVaultPhone = false
+    let foundVaultRedactedRow = false
+    leadsSheet!.eachRow(row => {
+      row.eachCell(cell => {
+        const text = String(cell.value ?? '')
+        if (text.includes('507778899')) foundPlaintextVaultPhone = true
+        if (text.includes('Vault Protected Lead #')) foundVaultRedactedRow = true
+      })
+    })
+    assert.equal(foundVaultRedactedRow, true, 'Assigned matching lead must render as Vault Protected Lead # in Advisor backup')
+    assert.equal(foundPlaintextVaultPhone, false, 'Vault lead plaintext phone must be masked in Advisor backup workbook')
+
+    const searchPortal = await app.inject({ method: 'POST', url: '/api/utilities/search', headers: portalHeaders, payload: { q: 'Nadia' } })
+    assert.equal(searchPortal.statusCode, 403, 'Portal user must receive 403 on /api/utilities/search')
+    const searchHr = await app.inject({ method: 'POST', url: '/api/utilities/search', headers: hrHeaders, payload: { q: 'Nadia' } })
+    assert.equal(searchHr.statusCode, 200)
+    const searchHrJson = JSON.parse(searchHr.body)
+    assert.deepEqual(searchHrJson.cases, [], 'HR_MANAGER search must return zero mortgage cases')
+    assert.deepEqual(searchHrJson.leads, [], 'HR_MANAGER search must return zero CRM leads')
+
+    const searchAdv = await app.inject({ method: 'POST', url: '/api/utilities/search', headers: advisorHeaders, payload: { q: 'Nadia' } })
+    assert.equal(searchAdv.statusCode, 200)
+    assert.equal(
+      (JSON.parse(searchAdv.body).cases ?? []).some((c: any) => Number(c.id) === Number(createdCase.id)),
+      false,
+      'Advisor search must not leak another advisor/owner mortgage case',
+    )
+
+    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/cases', headers: portalHeaders })).statusCode, 403)
+    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/leads', headers: portalHeaders })).statusCode, 403)
+    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/cases', headers: hrHeaders })).statusCode, 403)
+    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/leads', headers: hrHeaders })).statusCode, 403)
+    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/cases', headers: itHeaders })).statusCode, 403)
+    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/leads', headers: itHeaders })).statusCode, 403)
+    const v1CasesAdv = await app.inject({ method: 'GET', url: '/api/v1/cases', headers: advisorHeaders })
+    assert.equal(v1CasesAdv.statusCode, 200)
+    assert.equal(
+      (JSON.parse(v1CasesAdv.body).cases ?? []).some((c: any) => Number(c.id) === Number(createdCase.id)),
+      false,
+      'Mobile /api/v1/cases must scope advisor to own cases only',
+    )
+
+    // 18. Fix Round 1: Panel, Video Calls, Market Pulse & Closing Cheques SQL alignments
+    const panelComment = await app.inject({
+      method: 'POST',
+      url: `/api/panel/mortgage_cases/${createdCase.id}/comments`,
+      headers: ownerHeaders,
+      payload: { body: 'Bank valuation ordered cleanly' },
+    })
+    assert.equal(panelComment.statusCode, 201, `POST panel comment failed: ${panelComment.body}`)
+
+    const panelLink = await app.inject({
+      method: 'POST',
+      url: `/api/panel/mortgage_cases/${createdCase.id}/links`,
+      headers: ownerHeaders,
+      payload: { to_entity: 'mortgage_cases', to_id: advCase.id, relation: 'related' },
+    })
+    assert.equal(panelLink.statusCode, 201, `POST panel link failed: ${panelLink.body}`)
+
+    const callRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/calls',
+      headers: ownerHeaders,
+      payload: { entity: 'mortgage_cases', record_id: createdCase.id },
+    })
+    assert.equal(callRes.statusCode, 201, `POST /api/v1/calls failed: ${callRes.body}`)
+
+    const pulseRes = await app.inject({ method: 'GET', url: '/api/bw-ops/market-pulse', headers: ownerHeaders })
+    assert.equal(pulseRes.statusCode, 200, `GET /api/bw-ops/market-pulse failed: ${pulseRes.body}`)
+    const pulseJson = JSON.parse(pulseRes.body)
+    assert.ok(Array.isArray(pulseJson.communities) && Array.isArray(pulseJson.banks))
+
+    const dossierCreate = await app.inject({
+      method: 'POST',
+      url: '/api/owner-suite/closing-dossiers',
+      headers: ownerHeaders,
+      payload: { title: 'Dubai Hills Closing Dossier', client_name: 'Nadia Al Suwaidi' },
+    })
+    assert.equal(dossierCreate.statusCode, 201, `POST closing-dossiers failed: ${dossierCreate.body}`)
+    const dossierId = JSON.parse(dossierCreate.body).id
+    const chequeCreate = await app.inject({
+      method: 'POST',
+      url: `/api/owner-suite/closing-dossiers/${dossierId}/cheques`,
+      headers: ownerHeaders,
+      payload: { cheque_no: 'CHQ-101', amount_aed: 500000, purpose: 'Seller Manager Cheque' },
+    })
+    assert.equal(chequeCreate.statusCode, 201, `POST closing cheque failed: ${chequeCreate.body}`)
+
+    // 19. Fix Round 1: Admin settings hygiene, 409 duplicate user, Studio customization PDF & Push graceful noop
+    await app.inject({ method: 'POST', url: '/api/auth/forgot-password', payload: { email: 'asif@betterwaymortgages.com' } })
+    await app.inject({ method: 'POST', url: '/api/auth/qr-session' })
+    const adminSettings = await app.inject({ method: 'GET', url: '/api/admin/settings', headers: ownerHeaders })
+    assert.equal(adminSettings.statusCode, 200)
+    const settingKeys = Object.keys(JSON.parse(adminSettings.body).settings ?? {})
+    assert.equal(
+      settingKeys.some(k => k.startsWith('pw_reset:') || k.startsWith('qr_login:')),
+      false,
+      'GET /api/admin/settings must never leak pw_reset: or qr_login: ephemeral tokens',
+    )
+
+    const dupUserRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/users',
+      headers: ownerHeaders,
+      payload: { name: 'Duplicate Staff', email: 'asif@betterwaymortgages.com', password: 'StrongPassword2026!' },
+    })
+    assert.equal(dupUserRes.statusCode, 409, `Duplicate staff email must return 409, got ${dupUserRes.statusCode}`)
+
+    const studioGen = await app.inject({
+      method: 'POST',
+      url: '/api/studio/generate',
+      headers: ownerHeaders,
+      payload: {
+        title: 'Customized Engagement Mandate',
+        bodyText: '[Intro]\nVisible clause\n[SecretFee]\nHidden clause',
+        includeSeal: true,
+        includeSignature: true,
+      },
+    })
+    assert.equal(studioGen.statusCode, 201, `POST /api/studio/generate failed: ${studioGen.body}`)
+    const studioDocId = JSON.parse(studioGen.body).document.id
+    const custQuery = encodeURIComponent(JSON.stringify({ hiddenSections: ['SecretFee'], sectionOverrides: { Intro: 'Updated intro clause' } }))
+    const studioDocPdf = await app.inject({
+      method: 'GET',
+      url: `/api/studio/docs/${studioDocId}/pdf?customization=${custQuery}`,
+      headers: ownerHeaders,
+    })
+    assert.equal(studioDocPdf.statusCode, 200, `GET /api/studio/docs/:id/pdf failed: ${studioDocPdf.body}`)
+    assert.equal(studioDocPdf.rawPayload.slice(0, 5).toString('utf8'), '%PDF-', 'Customized studio doc PDF must start with %PDF-')
+
+    const pushSub = await app.inject({
+      method: 'POST',
+      url: '/api/push/subscribe',
+      headers: advisorHeaders,
+      payload: { endpoint: 'https://push.example.com/sub-1', keys: { p256dh: 'p256', auth: 'auth' } },
+    })
+    assert.equal(pushSub.statusCode, 201, `POST /api/push/subscribe failed: ${pushSub.body}`)
+
+    const pushRes = await dispatchPushWithLiveDedup(advisor.body.user.id, {
+      title: 'Deal Update',
+      body: 'Bank valuation cleared',
+      url: '/cases',
+      tag: 'case',
+      liveKey: 'evt-push-test-1',
+      channel: 'web_push',
+    })
+    assert.equal(pushRes.configured, false, 'Unconfigured push transport must report configured: false gracefully')
+    assert.equal(pushRes.delivered, 0)
+    assert.equal(pushRes.targets, 1)
+
+    const liveAckRes = await app.inject({
+      method: 'POST',
+      url: '/api/inside/live-ack',
+      headers: advisorHeaders,
+      payload: { eventId: 'evt-push-test-1' },
+    })
+    assert.equal(liveAckRes.statusCode, 200)
+    const pushDedup = await dispatchPushWithLiveDedup(advisor.body.user.id, {
+      title: 'Deal Update',
+      body: 'Bank valuation cleared',
+      url: '/cases',
+      tag: 'case',
+      liveKey: 'evt-push-test-1',
+      channel: 'web_push',
+    })
+    assert.equal(pushDedup.skipped, true)
+    assert.equal(pushDedup.reason, 'live_ack_deduplicated')
 
     await app.close()
   })

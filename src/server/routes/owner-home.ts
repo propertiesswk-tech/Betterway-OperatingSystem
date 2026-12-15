@@ -7,6 +7,7 @@ import { daysBetween, forbidden, fromCents, todayStr } from '../util'
 export interface OwnerDecisionItem {
   kind: 'owner_approval' | 'seal' | 'withdrawal' | 'delete' | 'master_log' | 'payout'
   id: number
+  approval_id: number | null
   kind_label: string
   approval_mode: '1_OF_2' | '2_OF_2'
   status: string
@@ -63,30 +64,19 @@ export function getUaeEinvoicingReadiness(today = todayStr()) {
 
 export function listPendingOwnerDecisions(): OwnerDecisionItem[] {
   const items: OwnerDecisionItem[] = []
-
-  for (const r of safeAll<any>(
-    'owner_approvals',
-    `SELECT * FROM owner_approvals WHERE status IN ('PENDING', 'OWNER_1_APPROVED') ORDER BY id ASC`,
-  )) {
-    items.push({
-      kind: 'owner_approval',
-      id: r.id,
-      kind_label: r.requires_dual_owner ? 'Dual-Owner 2-of-2' : 'Owner Sign-Off (1-of-2)',
-      approval_mode: r.requires_dual_owner ? '2_OF_2' : '1_OF_2',
-      status: r.status,
-      title: r.title,
-      detail: r.summary || '',
-      requested_by: r.requested_by_name ?? null,
-      requested_at: r.created_at ?? null,
-      amount_aed: r.amount_aed != null ? Number(r.amount_aed) : null,
-      open_link: '/decisions',
-    })
-  }
+  const representedApprovals = new Set<number>()
 
   for (const r of safeAll<any>('document_seal_approvals', `SELECT * FROM document_seal_approvals WHERE status = 'Pending' ORDER BY id ASC`)) {
+    const paired = safeAll<{ id: number }>(
+      'owner_approvals',
+      `SELECT id FROM owner_approvals WHERE reference_table = 'document_seal_approvals' AND reference_id = ? AND status IN ('PENDING','OWNER_1_APPROVED') LIMIT 1`,
+      String(r.id),
+    )[0]
+    if (paired?.id) representedApprovals.add(Number(paired.id))
     items.push({
       kind: 'seal',
       id: r.id,
+      approval_id: paired?.id ?? null,
       kind_label: 'Corporate Seal & Signature',
       approval_mode: '1_OF_2',
       status: r.status,
@@ -103,9 +93,11 @@ export function listPendingOwnerDecisions(): OwnerDecisionItem[] {
     'recycle_bin_requests',
     `SELECT * FROM recycle_bin_requests WHERE status IN ('Pending Owner Approval', 'Pending First Owner', 'Pending Second Owner') AND deleted_at IS NULL ORDER BY id ASC`,
   )) {
+    if (r.approval_id) representedApprovals.add(Number(r.approval_id))
     items.push({
       kind: 'delete',
       id: r.id,
+      approval_id: r.approval_id ? Number(r.approval_id) : null,
       kind_label: 'Delete Bin (2-of-2)',
       approval_mode: '2_OF_2',
       status: r.status,
@@ -122,9 +114,16 @@ export function listPendingOwnerDecisions(): OwnerDecisionItem[] {
     'master_change_requests',
     `SELECT * FROM master_change_requests WHERE status = 'Pending' AND deleted_at IS NULL ORDER BY id ASC`,
   )) {
+    const paired = safeAll<{ id: number }>(
+      'owner_approvals',
+      `SELECT id FROM owner_approvals WHERE reference_table = 'master_change_requests' AND reference_id = ? AND status IN ('PENDING','OWNER_1_APPROVED') LIMIT 1`,
+      String(r.id),
+    )[0]
+    if (paired?.id) representedApprovals.add(Number(paired.id))
     items.push({
       kind: 'master_log',
       id: r.id,
+      approval_id: paired?.id ?? null,
       kind_label: 'Master Log Change',
       approval_mode: '1_OF_2',
       status: r.status,
@@ -142,9 +141,16 @@ export function listPendingOwnerDecisions(): OwnerDecisionItem[] {
     `SELECT w.*, p.name AS client_name FROM deal_withdrawals w LEFT JOIN parties p ON p.id = w.party_id
      WHERE w.deleted_at IS NULL AND w.status = 'Pending Owner Approval' ORDER BY w.id ASC`,
   )) {
+    const paired = safeAll<{ id: number }>(
+      'owner_approvals',
+      `SELECT id FROM owner_approvals WHERE reference_table = 'deal_withdrawals' AND reference_id = ? AND status IN ('PENDING','OWNER_1_APPROVED') LIMIT 1`,
+      String(r.id),
+    )[0]
+    if (paired?.id) representedApprovals.add(Number(paired.id))
     items.push({
       kind: 'withdrawal',
       id: r.id,
+      approval_id: paired?.id ?? null,
       kind_label: 'Case Withdrawal / Clawback',
       approval_mode: '1_OF_2',
       status: r.status,
@@ -154,6 +160,27 @@ export function listPendingOwnerDecisions(): OwnerDecisionItem[] {
       requested_at: r.created_at ?? null,
       amount_aed: r.refundable_amount_to_client != null ? fromCents(r.refundable_amount_to_client) : null,
       open_link: '/withdrawals',
+    })
+  }
+
+  for (const r of safeAll<any>(
+    'owner_approvals',
+    `SELECT * FROM owner_approvals WHERE status IN ('PENDING', 'OWNER_1_APPROVED') ORDER BY id ASC`,
+  )) {
+    if (representedApprovals.has(Number(r.id))) continue
+    items.push({
+      kind: 'owner_approval',
+      id: r.id,
+      approval_id: r.id,
+      kind_label: r.requires_dual_owner ? 'Dual-Owner 2-of-2' : 'Owner Sign-Off (1-of-2)',
+      approval_mode: r.requires_dual_owner ? '2_OF_2' : '1_OF_2',
+      status: r.status,
+      title: r.title,
+      detail: r.summary || '',
+      requested_by: r.requested_by_name ?? null,
+      requested_at: r.created_at ?? null,
+      amount_aed: r.amount_aed != null ? Number(r.amount_aed) : null,
+      open_link: '/decisions',
     })
   }
 

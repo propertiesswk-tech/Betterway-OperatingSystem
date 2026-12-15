@@ -6,7 +6,10 @@ import { buildProposalWorkbook } from '../domain/proposal-workbook'
 import { bankOptionDefaults, DEFAULT_FEES, type ProposalInput } from '../../shared/mortgage/proposal-sheet'
 import { scrubPiiForLlm } from '../lib/pii-shield'
 import { renderHtmlPdf } from '../lib/pdf-chromium'
-import { bad, notFound, nowIso } from '../util'
+import { can } from '../engine'
+import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import { cleanDocumentHtml } from './studio'
+import { bad, forbidden, notFound, nowIso } from '../util'
 import { body, idOf } from './helpers'
 
 const proposalExcelSchema = z.object({
@@ -38,7 +41,19 @@ const proposalExcelSchema = z.object({
 
 export const utilitiesRoutes: FastifyPluginAsync = async app => {
   app.get('/api/utilities/master-backup-excel', async (req, reply) => {
-    const res = await buildMasterBackupWorkbook(req.user!)
+    const user = req.user!
+    if (user.party_id) throw forbidden('Portal users cannot export company backups')
+    const role = resolveBwRole(user)
+    const allowed =
+      isOwnerBwUser(user) ||
+      role === 'OFFICE_ADMIN' ||
+      role === 'OPERATIONS_MANAGER' ||
+      role === 'TEAM_MANAGER' ||
+      role === 'ADVISOR'
+    if (!allowed) {
+      throw forbidden('Master backup download requires Owner, Management, or Advisor clearance')
+    }
+    const res = await buildMasterBackupWorkbook(user)
     reply
       .header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .header('content-disposition', `attachment; filename="${res.filename}"`)
@@ -153,7 +168,8 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
     const id = idOf((req.params as { id: string }).id)
     const doc = q.get<any>(`SELECT * FROM word_documents WHERE id = ? AND user_id = ? AND deleted_at IS NULL`, id, req.user!.id)
     if (!doc) throw notFound('Word document not found')
-    const pdf = await renderHtmlPdf(doc.html_content || doc.title, {
+    const safeHtml = cleanDocumentHtml(doc.html_content || doc.title)
+    const pdf = await renderHtmlPdf(safeHtml, {
       title: doc.title,
       customization: { show: { header: Boolean(doc.include_letterhead) } },
     })
@@ -178,18 +194,52 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
   })
 
   app.post('/api/utilities/search', async req => {
+    const user = req.user!
+    if (user.party_id) throw forbidden('Global internal search is for Betterway staff only')
+    const role = resolveBwRole(user)
+    const isAdvisor = !isOwnerBwUser(user) && role === 'ADVISOR'
+
     const b = body<{ q?: string }>(req)
     const term = `%${String(b.q ?? '').trim()}%`
-    const cases = q.all(
-      `SELECT id, case_no, client_name, stage FROM mortgage_cases WHERE deleted_at IS NULL AND (lower(client_name) LIKE lower(?) OR lower(case_no) LIKE lower(?)) LIMIT 20`,
-      term,
-      term,
-    )
-    const leads = q.all(
-      `SELECT id, lead_no, company, status FROM leads WHERE deleted_at IS NULL AND (lower(company) LIKE lower(?) OR lower(lead_no) LIKE lower(?)) LIMIT 20`,
-      term,
-      term,
-    )
+
+    const cases = can(user, 'mortgage', 'view')
+      ? isAdvisor
+        ? q.all(
+            `SELECT id, case_no, client_name, stage FROM mortgage_cases
+             WHERE deleted_at IS NULL AND (advisor_id = ? OR created_by = ?)
+               AND (lower(client_name) LIKE lower(?) OR lower(case_no) LIKE lower(?)) LIMIT 20`,
+            user.id,
+            user.id,
+            term,
+            term,
+          )
+        : q.all(
+            `SELECT id, case_no, client_name, stage FROM mortgage_cases
+             WHERE deleted_at IS NULL AND (lower(client_name) LIKE lower(?) OR lower(case_no) LIKE lower(?)) LIMIT 20`,
+            term,
+            term,
+          )
+      : []
+
+    const leads = can(user, 'crm', 'view')
+      ? isAdvisor
+        ? q.all(
+            `SELECT id, lead_no, company, status FROM leads
+             WHERE deleted_at IS NULL AND (owner_id = ? OR created_by = ?)
+               AND (lower(company) LIKE lower(?) OR lower(lead_no) LIKE lower(?)) LIMIT 20`,
+            user.id,
+            user.id,
+            term,
+            term,
+          )
+        : q.all(
+            `SELECT id, lead_no, company, status FROM leads
+             WHERE deleted_at IS NULL AND (lower(company) LIKE lower(?) OR lower(lead_no) LIKE lower(?)) LIMIT 20`,
+            term,
+            term,
+          )
+      : []
+
     return { ok: true, cases, leads }
   })
 

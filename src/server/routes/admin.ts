@@ -7,8 +7,8 @@ import { CONNECTOR_SECTIONS } from '../integrations/connectors'
 import { safeFetch } from '../lib/net-guard'
 import { buildMasterBackupWorkbook } from '../domain/master-workbook'
 import { MASK } from '../engine'
-import { loadSettings, publicSettings, SECRET_SETTINGS, setSettings } from '../settings'
-import { bad, forbidden, nowIso } from '../util'
+import { loadSettings, publicSettings, SECRET_SETTINGS, SETTING_DEFAULTS, setSettings } from '../settings'
+import { bad, conflict, forbidden, nowIso } from '../util'
 import { extractProxyClientIp } from '../app'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
 
@@ -18,11 +18,9 @@ export const adminRoutes: FastifyPluginAsync = async app => {
     const raw = loadSettings()
     const masked: Record<string, any> = {}
     for (const [k, v] of Object.entries(raw)) {
-      if (SECRET_SETTINGS.has(k)) {
-        masked[k] = v ? MASK : ''
-      } else {
-        masked[k] = v
-      }
+      if (k.startsWith('pw_reset:') || k.startsWith('qr_login:')) continue
+      if (!(k in SETTING_DEFAULTS)) continue
+      masked[k] = SECRET_SETTINGS.has(k) ? (v ? MASK : '') : v
     }
     return { ok: true, settings: masked, secretKeys: [...SECRET_SETTINGS] }
   })
@@ -132,6 +130,8 @@ export const adminRoutes: FastifyPluginAsync = async app => {
     const email = String(b.email ?? '').trim().toLowerCase()
     const pw = String(b.password ?? '')
     if (!name || !email || !pw) throw bad('Name, email, and initial password are required')
+    const dup = q.get<{ id: number }>(`SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, email)
+    if (dup) throw conflict('An account with this email already exists')
     validatePasswordStrength(pw)
     const now = nowIso()
     const id = q.insert(
