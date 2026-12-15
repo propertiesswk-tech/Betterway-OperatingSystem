@@ -159,30 +159,21 @@ function departmentCodeForStaff(department: string): string {
   return 'ADVISORY'
 }
 
-function initialPasswordForStaff(email: string): { password: string; mustChange: boolean } {
+function initialPasswordForStaff(email: string): { password: string; mustChange: boolean; generated: boolean } {
   const e = email.trim().toLowerCase()
   const a = config.accounts
-  if (e === a.ownerEmail) return { password: a.ownerPassword, mustChange: a.ownerPasswordGenerated }
-  if (e === a.owner2Email) return { password: a.owner2Password, mustChange: a.owner2PasswordGenerated }
-  if (e === a.adminEmail) return { password: a.adminPassword, mustChange: a.adminPasswordGenerated }
-  if (e === a.teamManagerEmail) return { password: a.teamManagerPassword, mustChange: a.teamManagerPasswordGenerated }
-  if (e === a.opsManagerEmail) return { password: a.opsManagerPassword, mustChange: a.opsManagerPasswordGenerated }
-  if (e === a.hrEmail) return { password: a.hrPassword, mustChange: a.hrPasswordGenerated }
-  if (e === a.itMarketingEmail) return { password: a.itMarketingPassword, mustChange: a.itMarketingPasswordGenerated }
-  return { password: a.advisorPassword, mustChange: config.isProd }
+  if (e === a.ownerEmail) return { password: a.ownerPassword, mustChange: a.ownerPasswordGenerated, generated: a.ownerPasswordGenerated }
+  if (e === a.owner2Email) return { password: a.owner2Password, mustChange: a.owner2PasswordGenerated, generated: a.owner2PasswordGenerated }
+  if (e === a.adminEmail) return { password: a.adminPassword, mustChange: a.adminPasswordGenerated, generated: a.adminPasswordGenerated }
+  if (e === a.teamManagerEmail) return { password: a.teamManagerPassword, mustChange: a.teamManagerPasswordGenerated, generated: a.teamManagerPasswordGenerated }
+  if (e === a.opsManagerEmail) return { password: a.opsManagerPassword, mustChange: a.opsManagerPasswordGenerated, generated: a.opsManagerPasswordGenerated }
+  if (e === a.hrEmail) return { password: a.hrPassword, mustChange: a.hrPasswordGenerated, generated: a.hrPasswordGenerated }
+  if (e === a.itMarketingEmail) return { password: a.itMarketingPassword, mustChange: a.itMarketingPasswordGenerated, generated: a.itMarketingPasswordGenerated }
+  return { password: a.advisorPassword, mustChange: a.advisorPasswordGenerated, generated: a.advisorPasswordGenerated }
 }
 
 function ensureByKey(table: string, keyCol: string, keyVal: string | number, payload: Record<string, any>, entityKey = table): number {
   const existing = q.get<{ id: number }>(`SELECT id FROM ${table} WHERE ${keyCol} = ? AND deleted_at IS NULL`, keyVal)
-  if (existing) return existing.id
-  return createRecord(getDef(entityKey), payload, SYSTEM_CTX).id
-}
-
-function ensureByEmail(table: string, email: string, payload: Record<string, any>, entityKey = table): number {
-  const existing = q.get<{ id: number }>(
-    `SELECT id FROM ${table} WHERE lower(email) = ? AND deleted_at IS NULL`,
-    email.trim().toLowerCase(),
-  )
   if (existing) return existing.id
   return createRecord(getDef(entityKey), payload, SYSTEM_CTX).id
 }
@@ -216,7 +207,7 @@ export function syncBwStaffRoster(): void {
     const entityId = ensureByKey('legal_entities', 'code', 'BW', {
       code: 'BW',
       name: BW_COMPANY_NAME,
-      name_ar: 'بيترواي للوساطة العقارية والرهن العقاري ذ.م.م',
+      name_ar: 'بيترواي لوساطة الرهن العقاري ذ.م.م',
       trade_license: BW_DET_LICENCE,
       dul_number: BW_DUL_NUMBER,
       address: BW_COMPANY_ADDRESS,
@@ -272,22 +263,38 @@ export function syncBwStaffRoster(): void {
     for (const staff of BW_STAFF_ACCOUNTS) {
       const deptId = deptIds[departmentCodeForStaff(staff.department)] ?? deptIds.ADVISORY
       const roleId = roleIds[staff.role]
-      const { password, mustChange } = initialPasswordForStaff(staff.email)
+      const { password, mustChange, generated } = initialPasswordForStaff(staff.email)
 
-      const userId = ensureByEmail('users', staff.email, {
-        emp_code: staff.empCode,
-        name: staff.name,
-        email: staff.email,
-        role_id: roleId,
-        branch_id: branchId,
-        department_id: deptId,
-        work_capacity_points: 40,
-        phone: staff.phone,
-        designation: staff.designation,
-        password,
-        active: true,
-        must_change_password: mustChange,
-      })
+      const existingUser = q.get<{ id: number }>(
+        `SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL`,
+        staff.email.trim().toLowerCase(),
+      )
+      let userId: number
+      if (existingUser) {
+        userId = existingUser.id
+      } else {
+        userId = createRecord(
+          getDef('users'),
+          {
+            emp_code: staff.empCode,
+            name: staff.name,
+            email: staff.email,
+            role_id: roleId,
+            branch_id: branchId,
+            department_id: deptId,
+            work_capacity_points: 40,
+            phone: staff.phone,
+            designation: staff.designation,
+            password,
+            active: true,
+            must_change_password: mustChange,
+          },
+          SYSTEM_CTX,
+        ).id
+        if (config.isProd && generated) {
+          console.log(`[Betterway Seed] One-time initial password for ${staff.email}: ${password}`)
+        }
+      }
 
       const existingEmp = q.get<{ id: number }>(
         `SELECT id FROM employees WHERE (user_id = ? OR lower(email) = ?) AND deleted_at IS NULL`,
@@ -304,6 +311,7 @@ export function syncBwStaffRoster(): void {
         createRecord(
           getDef('employees'),
           {
+            emp_no: staff.empCode,
             name: staff.name,
             user_id: userId,
             department_id: deptId,

@@ -1059,6 +1059,11 @@ export function getRecord(
     if (def.key === 'mortgage_cases' && row.advisor_id !== uid && row.created_by !== uid) {
       throw notFound()
     }
+    if (def.key === 'agent_commissions') {
+      const empId = q.val<number>(`SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL LIMIT 1`, uid)
+      const ownsCommission = row.advisor_id === uid || (empId != null && row.employee_id === empId)
+      if (!ownsCommission) throw notFound()
+    }
   }
   const rec = rowToApi(def, row)
   attachLabels(def, [rec])

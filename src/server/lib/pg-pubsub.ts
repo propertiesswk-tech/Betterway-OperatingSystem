@@ -170,43 +170,35 @@ export function checkDbRateLimit(key: string, maxHits: number, windowSec: number
   const nextExpiry = nowMs + windowMs
   const nowStr = nowIso()
 
-  const row = tx(() => {
-    const existing = q.get<{ hits: number; expires_at: number }>(
-      `SELECT hits, expires_at FROM app_rate_limits WHERE key = ?`,
-      cleanKey,
-    )
-    if (!existing || Number(existing.expires_at) <= nowMs) {
-      q.run(
-        `INSERT INTO app_rate_limits(key, hits, window_start, expires_at, updated_at)
-         VALUES (?, 1, ?, ?, ?)
-         ON CONFLICT(key) DO UPDATE SET
-           hits = 1,
-           window_start = excluded.window_start,
-           expires_at = excluded.expires_at,
-           updated_at = excluded.updated_at`,
-        cleanKey,
-        nowMs,
-        nextExpiry,
-        nowStr,
-      )
-      return { hits: 1, expires_at: nextExpiry }
-    }
-    const nextHits = Number(existing.hits) + 1
-    q.run(
-      `UPDATE app_rate_limits SET hits = ?, updated_at = ? WHERE key = ?`,
-      nextHits,
-      nowStr,
-      cleanKey,
-    )
-    return { hits: nextHits, expires_at: Number(existing.expires_at) }
-  })
+  const row = q.get<{ hits: number; expires_at: number }>(
+    `INSERT INTO app_rate_limits (key, hits, window_start, expires_at, updated_at)
+     VALUES (?, 1, ?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET
+       hits = CASE WHEN app_rate_limits.expires_at <= ? THEN 1 ELSE app_rate_limits.hits + 1 END,
+       window_start = CASE WHEN app_rate_limits.expires_at <= ? THEN ? ELSE app_rate_limits.window_start END,
+       expires_at = CASE WHEN app_rate_limits.expires_at <= ? THEN ? ELSE app_rate_limits.expires_at END,
+       updated_at = ?
+     RETURNING hits, expires_at`,
+    cleanKey,
+    nowMs,
+    nextExpiry,
+    nowStr,
+    nowMs,
+    nowMs,
+    nowMs,
+    nowMs,
+    nextExpiry,
+    nowStr,
+  )
 
-  const allowed = row.hits <= cap
-  const remaining = Math.max(0, cap - Math.min(row.hits, cap))
+  const hits = Number(row?.hits ?? 1)
+  const expiresAt = Number(row?.expires_at ?? nextExpiry)
+  const allowed = hits <= cap
+  const remaining = Math.max(0, cap - Math.min(hits, cap))
   return {
     allowed,
     remaining,
-    resetAt: new Date(row.expires_at).toISOString(),
+    resetAt: new Date(expiresAt).toISOString(),
   }
 }
 

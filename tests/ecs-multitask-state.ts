@@ -35,18 +35,31 @@ try {
   assert.equal(hit6.allowed, false, 'Hit #6 across Task B must be blocked by shared DB rate limit')
   assert.equal(hit6.remaining, 0)
 
-  // Window expiry reset check (0 sec / past expiry)
+  // Window expiry rollover check (expired window must reset hits to 1 and renew expires_at)
   const shortKey = 'intake:window-reset'
-  const r1 = runInDb(taskADb, () => checkDbRateLimit(shortKey, 1, 1))
+  const r1 = runInDb(taskADb, () => checkDbRateLimit(shortKey, 3, 10))
   assert.equal(r1.allowed, true)
-  const r2 = runInDb(taskBDb, () => checkDbRateLimit(shortKey, 1, 1))
-  assert.equal(r2.allowed, false)
-  // Force window expiry in DB and confirm next hit is allowed again
+  assert.equal(r1.remaining, 2)
+  const r2 = runInDb(taskBDb, () => checkDbRateLimit(shortKey, 3, 10))
+  assert.equal(r2.allowed, true)
+  assert.equal(r2.remaining, 1)
+  const r3 = runInDb(taskADb, () => checkDbRateLimit(shortKey, 3, 10))
+  assert.equal(r3.allowed, true)
+  assert.equal(r3.remaining, 0)
+  const rBlocked = runInDb(taskBDb, () => checkDbRateLimit(shortKey, 3, 10))
+  assert.equal(rBlocked.allowed, false)
+
+  // Force window expiry in DB and confirm next hit resets hits to 1 atomically via ON CONFLICT DO UPDATE
   runInDb(taskADb, () => {
     taskADb.prepare(`UPDATE app_rate_limits SET expires_at = ? WHERE key = ?`).run(Date.now() - 1000, shortKey)
   })
-  const r3 = runInDb(taskBDb, () => checkDbRateLimit(shortKey, 1, 60))
-  assert.equal(r3.allowed, true, 'Expired rate-limit window must reset cleanly')
+  const rReset = runInDb(taskBDb, () => checkDbRateLimit(shortKey, 3, 60))
+  assert.equal(rReset.allowed, true, 'Expired rate-limit window must allow request')
+  assert.equal(rReset.remaining, 2, 'Expired rate-limit window must reset hits to 1 (remaining = maxHits - 1)')
+  const resetRow = runInDb(taskADb, () =>
+    taskADb.prepare(`SELECT hits FROM app_rate_limits WHERE key = ?`).get(shortKey) as { hits: number } | undefined,
+  )
+  assert.equal(Number(resetRow?.hits), 1, 'Expired window rollover must reset persisted DB hits count to 1')
 
   // 2. DB-backed multi-task FCM live-ack deduplication (live_ack_tokens)
   assert.equal(
@@ -103,6 +116,21 @@ try {
     await assert.rejects(() => storage.putObject(badPath, sampleBytes, 'application/pdf'), /invalid|traversal/i)
     await assert.rejects(() => storage.getObject(badPath), /invalid|traversal/i)
     await assert.rejects(() => storage.deleteObject(badPath), /invalid|traversal/i)
+  }
+
+  // getSignedUrl must return null under local driver even if SUPABASE_URL/KEY exist in env
+  const prevSbUrl = process.env.SUPABASE_URL
+  const prevSbKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  try {
+    process.env.SUPABASE_URL = 'https://example.supabase.co'
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'dummy-key'
+    const signedLocal = await storage.getSignedUrl(relPath)
+    assert.equal(signedLocal, null, 'getSignedUrl with hint=auto must honor local driver instead of hitting Supabase')
+  } finally {
+    if (prevSbUrl === undefined) delete process.env.SUPABASE_URL
+    else process.env.SUPABASE_URL = prevSbUrl
+    if (prevSbKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevSbKey
   }
 
   await storage.deleteObject(relPath)

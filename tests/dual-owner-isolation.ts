@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { ENTITIES, ENTITY_LIST, MODULE_DEFS, validateMeta } from '../src/shared/entities'
 import { BW_STAFF_ACCOUNTS, getCaseLoginScope, isOwnerBwUser, resolveBwRole } from '../src/shared/bw-staff-access'
+import { resolveAccountsConfig } from '../src/server/config'
 import { openDatabase, q, runInDb } from '../src/server/db'
 import { syncSchema } from '../src/server/schema'
 import { seedReference } from '../src/server/seed'
@@ -28,6 +31,7 @@ import {
   filterCaseLoginsForActor,
   filterFastTrackForActor,
   getDef,
+  getRecord,
   requestDeleteOrExecute,
   SYSTEM_CTX,
 } from '../src/server/engine'
@@ -130,6 +134,88 @@ try {
     assert.equal(q.val<number>(`SELECT COUNT(*) FROM roles WHERE deleted_at IS NULL`), 7, 'Must seed exactly 7 Betterway roles')
     assert.equal(q.val<number>(`SELECT COUNT(*) FROM mortgage_cases WHERE deleted_at IS NULL`), 0, 'Production seed must have 0 mock mortgage cases')
     assert.equal(q.val<number>(`SELECT COUNT(*) FROM leads WHERE deleted_at IS NULL`), 0, 'Production seed must have 0 mock leads')
+
+    const legalEntity = q.get<{ name_ar: string }>(`SELECT name_ar FROM legal_entities WHERE code = 'BW' AND deleted_at IS NULL`)
+    assert.equal(legalEntity?.name_ar, 'بيترواي لوساطة الرهن العقاري ذ.م.م', 'Arabic legal name must be strictly Mortgage Broker')
+    const seededEmpNos = q
+      .all<{ email: string; emp_no: string }>(`SELECT lower(email) AS email, emp_no FROM employees WHERE deleted_at IS NULL`)
+      .map(r => [r.email, r.emp_no])
+    const empNoByEmail = new Map(seededEmpNos as Array<[string, string]>)
+    for (const staff of BW_STAFF_ACCOUNTS) {
+      assert.equal(empNoByEmail.get(staff.email.toLowerCase()), staff.empCode, `Employee emp_no mismatch for ${staff.email}`)
+    }
+
+    // 2b. BW_DEFAULT_STAFF_PASSWORD precedence, advisorPasswordGenerated & prod one-time seed logging
+    const prodShared = resolveAccountsConfig({
+      NODE_ENV: 'production',
+      BW_DEFAULT_STAFF_PASSWORD: 'BetterwaySharedProd2026!',
+      OWNER_PASSWORD: 'OwnerExplicitPass2026!',
+    })
+    assert.equal(prodShared.ownerPassword, 'OwnerExplicitPass2026!')
+    assert.equal(prodShared.ownerPasswordGenerated, false)
+    assert.equal(prodShared.owner2Password, 'BetterwaySharedProd2026!')
+    assert.equal(prodShared.owner2PasswordGenerated, false)
+    assert.equal(prodShared.advisorPassword, 'BetterwaySharedProd2026!')
+    assert.equal(prodShared.advisorPasswordGenerated, false)
+
+    const prodExplicitAdvisor = resolveAccountsConfig({
+      NODE_ENV: 'production',
+      ADVISOR_PASSWORD: 'AdvisorOnlyPass2026!',
+    })
+    assert.equal(prodExplicitAdvisor.advisorPassword, 'AdvisorOnlyPass2026!')
+    assert.equal(prodExplicitAdvisor.advisorPasswordGenerated, false)
+    assert.equal(prodExplicitAdvisor.ownerPasswordGenerated, true)
+
+    const prodNoPw = resolveAccountsConfig({ NODE_ENV: 'production', BW_DEFAULT_STAFF_PASSWORD: 'short' })
+    assert.equal(prodNoPw.ownerPasswordGenerated, true)
+    assert.equal(prodNoPw.advisorPasswordGenerated, true)
+    assert.notEqual(prodNoPw.advisorPassword, 'short', 'Short BW_DEFAULT_STAFF_PASSWORD (<12 chars) must be rejected')
+
+    const prodSeedScriptPath = path.join(tmpDir, 'prod-seed-check.mts')
+    fs.writeFileSync(
+      prodSeedScriptPath,
+      [
+        `import { openDatabase, runInDb, q } from ${JSON.stringify(pathToFileURL(path.resolve('src/server/db.ts')).href)}`,
+        `import { syncSchema } from ${JSON.stringify(pathToFileURL(path.resolve('src/server/schema.ts')).href)}`,
+        `import { seedReference } from ${JSON.stringify(pathToFileURL(path.resolve('src/server/seed.ts')).href)}`,
+        `async function main() {`,
+        `  const db = openDatabase(process.env.TEST_PROD_DB!)`,
+        `  await runInDb(db, async () => {`,
+        `    syncSchema()`,
+        `    await seedReference()`,
+        `    const flags = q.all('SELECT lower(email) AS email, must_change_password FROM users ORDER BY email')`,
+        `    console.log('FLAGS:' + JSON.stringify(flags))`,
+        `  })`,
+        `  db.close()`,
+        `}`,
+        `main().catch(err => { console.error(err); process.exit(1) })`,
+      ].join('\n'),
+    )
+
+    const prodDb1 = path.join(tmpDir, 'prod-seed-random.db')
+    const boot1 = execFileSync(process.execPath, [...process.execArgv, prodSeedScriptPath], {
+      env: { ...process.env, NODE_ENV: 'production', TEST_PROD_DB: prodDb1, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: '', ADVISOR_PASSWORD: '' },
+      encoding: 'utf8',
+    })
+    assert.ok(boot1.includes('[Betterway Seed] One-time initial password for warda@betterwaymortgages.com:'), 'First prod boot must print generated password once')
+    assert.ok(boot1.includes('[Betterway Seed] One-time initial password for asif@betterwaymortgages.com:'), 'First prod boot must print generated advisor password once')
+    const flags1 = JSON.parse(boot1.split('FLAGS:')[1]!.trim()) as Array<{ email: string; must_change_password: number }>
+    assert.ok(flags1.every(f => Number(f.must_change_password) === 1), 'Random prod accounts must force password change on first login')
+
+    const boot2 = execFileSync(process.execPath, [...process.execArgv, prodSeedScriptPath], {
+      env: { ...process.env, NODE_ENV: 'production', TEST_PROD_DB: prodDb1, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: '', ADVISOR_PASSWORD: '' },
+      encoding: 'utf8',
+    })
+    assert.equal(boot2.includes('[Betterway Seed] One-time initial password'), false, 'Subsequent boots must never re-print one-time passwords')
+
+    const prodDb2 = path.join(tmpDir, 'prod-seed-shared.db')
+    const bootShared = execFileSync(process.execPath, [...process.execArgv, prodSeedScriptPath], {
+      env: { ...process.env, NODE_ENV: 'production', TEST_PROD_DB: prodDb2, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: 'BetterwaySharedProd2026!', ADVISOR_PASSWORD: '' },
+      encoding: 'utf8',
+    })
+    assert.equal(bootShared.includes('[Betterway Seed] One-time initial password'), false, 'Explicit BW_DEFAULT_STAFF_PASSWORD must not trigger random password logs')
+    const flagsShared = JSON.parse(bootShared.split('FLAGS:')[1]!.trim()) as Array<{ email: string; must_change_password: number }>
+    assert.ok(flagsShared.every(f => Number(f.must_change_password) === 0), 'BW_DEFAULT_STAFF_PASSWORD accounts must have must_change_password=0')
 
     const userByEmail = (email: string) => {
       const row = q.get<{ id: number }>(`SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, email.toLowerCase())
@@ -331,6 +417,72 @@ try {
       () => assertCaseLoginAccess(caseLoginRow, reloadedReshma),
       (e: any) => e?.status === 403,
       'DB /admin/roles tampering must NEVER relax case_logins isolation for ADVISOR',
+    )
+
+    // 5b. Advisor getRecord isolation on agent_commissions
+    const partyRec = createRecord(
+      getDef('parties'),
+      { name: 'Commission Test Client', kind: 'Borrower', phone: '+971500000123' },
+      SYSTEM_CTX,
+    )
+    const caseRec = createRecord(
+      getDef('mortgage_cases'),
+      {
+        client_name: 'Commission Test Client',
+        party_id: partyRec.id,
+        advisor_id: asif.id,
+        property_value_aed: 2000000,
+        loan_amount_aed: 1600000,
+      },
+      SYSTEM_CTX,
+    )
+    const asifEmpId = q.val<number>(`SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL`, asif.id)!
+    const commRec = createRecord(
+      getDef('agent_commissions'),
+      {
+        advisor_id: asif.id,
+        advisor_name: asif.name,
+        employee_id: asifEmpId,
+        mortgage_case_id: caseRec.id,
+        loan_amount_aed: 1600000,
+        gross_commission: 13600,
+        advisor_share: 6800,
+      },
+      SYSTEM_CTX,
+    )
+    // 5b. Advisor getRecord isolation on mortgage_cases and agent_commissions (even if DB role permissions tampered)
+    const asifSeenCase = getRecord(getDef('mortgage_cases'), caseRec.id, { user: asif })
+    assert.equal(asifSeenCase.id, caseRec.id, 'Advisor must be able to read own mortgage_case via getRecord')
+    assert.throws(
+      () => getRecord(getDef('mortgage_cases'), caseRec.id, { user: reshma }),
+      (e: any) => e?.status === 404,
+      'Advisor must get 404 when calling getRecord on another advisor mortgage_case',
+    )
+    assert.throws(
+      () => getRecord(getDef('mortgage_cases'), caseRec.id, { user: reloadedReshma }),
+      (e: any) => e?.status === 404,
+      'Tampered DB role must still get 404 on another advisor mortgage_case',
+    )
+
+    const asifWithFinance = {
+      ...asif,
+      permissions: { ...(typeof asif.permissions === 'object' ? asif.permissions : {}), finance: ['view'] },
+    }
+    const reshmaWithFinance = {
+      ...reshma,
+      permissions: { ...(typeof reshma.permissions === 'object' ? reshma.permissions : {}), finance: ['view'] },
+    }
+    const asifSeenComm = getRecord(getDef('agent_commissions'), commRec.id, { user: asifWithFinance })
+    assert.equal(asifSeenComm.id, commRec.id, 'Advisor must be able to read own commission record via getRecord when permitted')
+    assert.throws(
+      () => getRecord(getDef('agent_commissions'), commRec.id, { user: reloadedReshma }),
+      (e: any) => e?.status === 403,
+      'Tampered DB * role for ADVISOR must still be rejected (403) at module gate on finance',
+    )
+    assert.throws(
+      () => getRecord(getDef('agent_commissions'), commRec.id, { user: reshmaWithFinance }),
+      (e: any) => e?.status === 404,
+      'Advisor with finance view permission must STILL get 404 when calling getRecord on another advisor agent_commissions row',
     )
 
     // 6. Legacy Next.js v3 scrypt password hash compatibility + pv fingerprint invalidation

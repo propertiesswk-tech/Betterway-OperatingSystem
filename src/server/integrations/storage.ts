@@ -416,7 +416,7 @@ export const storage = {
       return buildS3PresignedGetUrl(c, cleanKey, ttl)
     }
 
-    if (hint === 'supabase' || (hint === 'auto' && supabaseConfigured())) {
+    if (hint === 'supabase' || (hint === 'auto' && activeStorageDriver() === 'supabase' && supabaseConfigured())) {
       const sb = supabaseSettings()
       const { data, error } = await supabaseAdmin()
         .storage.from(sb.bucket)

@@ -11,25 +11,68 @@ if (process.env.REQUIRE_DATABASE_URL === 'true' && !process.env.DATABASE_URL) {
   throw new Error('DATABASE_URL is required on this host but is not set. Refusing to start on a local database file.')
 }
 
-/** In production the well-known default passwords are never used: without an explicit env value a random one is generated once at first start. */
-const production = (env.NODE_ENV ?? 'development') === 'production'
-const initialPassword = (value: string | undefined, fallback: string) => {
-  const clean = value?.trim()
-  return clean
-    ? { password: clean, generated: false }
-    : production
+/** In production well-known defaults are never used: explicit env var, BW_DEFAULT_STAFF_PASSWORD (12+ chars), or random one-time password at first seed. */
+export function resolveAccountsConfig(sourceEnv: Record<string, string | undefined>) {
+  const isProdEnv = (sourceEnv.NODE_ENV ?? 'development') === 'production'
+  const rawDefaultStaffPw = sourceEnv.BW_DEFAULT_STAFF_PASSWORD?.trim() ?? ''
+  const sharedStaffPassword = rawDefaultStaffPw.length >= 12 ? rawDefaultStaffPw : undefined
+  if (rawDefaultStaffPw && rawDefaultStaffPw.length < 12) {
+    console.warn('[Betterway Config] Ignoring BW_DEFAULT_STAFF_PASSWORD shorter than 12 characters.')
+  }
+
+  const initialPassword = (value: string | undefined, fallback: string) => {
+    const clean = value?.trim()
+    if (clean) return { password: clean, generated: false }
+    if (sharedStaffPassword) return { password: sharedStaffPassword, generated: false }
+    return isProdEnv
       ? { password: crypto.randomBytes(12).toString('base64url') + 'aA1', generated: true }
       : { password: fallback, generated: false }
+  }
+
+  const ownerInit = initialPassword(sourceEnv.OWNER_PASSWORD, 'Warda@betterway2026')
+  const owner2Init = initialPassword(sourceEnv.OWNER2_PASSWORD, 'Shabib@betterway2026')
+  const adminInit = initialPassword(sourceEnv.ADMIN_PASSWORD, 'Admin@betterway2026')
+  const teamManagerInit = initialPassword(sourceEnv.TEAM_MANAGER_PASSWORD, 'Daniel@betterway2026')
+  const opsManagerInit = initialPassword(sourceEnv.OPS_MANAGER_PASSWORD, 'Elton@betterway2026')
+  const hrInit = initialPassword(sourceEnv.HR_PASSWORD, 'Rahaba@betterway2026')
+  const itMarketingInit = initialPassword(sourceEnv.IT_MARKETING_PASSWORD, 'Nusrik@betterway2026')
+  const advisorInit = initialPassword(sourceEnv.ADVISOR_PASSWORD, 'Advisor@betterway2026')
+
+  return {
+    ownerEmail: (sourceEnv.OWNER_EMAIL ?? 'warda@betterwaymortgages.com').toLowerCase(),
+    ownerName: sourceEnv.OWNER_NAME ?? 'Warda Kapadia',
+    ownerPassword: ownerInit.password,
+    ownerPasswordGenerated: ownerInit.generated,
+    owner2Email: (sourceEnv.OWNER2_EMAIL ?? 'shabib@betterwaymortgages.com').toLowerCase(),
+    owner2Name: sourceEnv.OWNER2_NAME ?? 'Shabib Siraj',
+    owner2Password: owner2Init.password,
+    owner2PasswordGenerated: owner2Init.generated,
+    adminEmail: (sourceEnv.ADMIN_EMAIL ?? 'admin@betterwaymortgages.com').toLowerCase(),
+    adminName: sourceEnv.ADMIN_NAME ?? 'Office Admin',
+    adminPassword: adminInit.password,
+    adminPasswordGenerated: adminInit.generated,
+    teamManagerEmail: (sourceEnv.TEAM_MANAGER_EMAIL ?? 'daniel@betterwaymortgages.com').toLowerCase(),
+    teamManagerName: sourceEnv.TEAM_MANAGER_NAME ?? 'Daniel Xavier',
+    teamManagerPassword: teamManagerInit.password,
+    teamManagerPasswordGenerated: teamManagerInit.generated,
+    opsManagerEmail: (sourceEnv.OPS_MANAGER_EMAIL ?? 'elton@betterwaymortgages.com').toLowerCase(),
+    opsManagerName: sourceEnv.OPS_MANAGER_NAME ?? 'Elton Frank',
+    opsManagerPassword: opsManagerInit.password,
+    opsManagerPasswordGenerated: opsManagerInit.generated,
+    hrEmail: (sourceEnv.HR_EMAIL ?? 'rahaba@betterwaymortgages.com').toLowerCase(),
+    hrName: sourceEnv.HR_NAME ?? 'Rahaba Azeez',
+    hrPassword: hrInit.password,
+    hrPasswordGenerated: hrInit.generated,
+    itMarketingEmail: (sourceEnv.IT_MARKETING_EMAIL ?? 'nusrik@betterwaymortgages.com').toLowerCase(),
+    itMarketingName: sourceEnv.IT_MARKETING_NAME ?? 'Muhammad Nusrik',
+    itMarketingPassword: itMarketingInit.password,
+    itMarketingPasswordGenerated: itMarketingInit.generated,
+    advisorPassword: advisorInit.password,
+    advisorPasswordGenerated: advisorInit.generated,
+  }
 }
 
-const ownerInit = initialPassword(env.OWNER_PASSWORD, 'Warda@betterway2026')
-const owner2Init = initialPassword(env.OWNER2_PASSWORD, 'Shabib@betterway2026')
-const adminInit = initialPassword(env.ADMIN_PASSWORD, 'Admin@betterway2026')
-const teamManagerInit = initialPassword(env.TEAM_MANAGER_PASSWORD, 'Daniel@betterway2026')
-const opsManagerInit = initialPassword(env.OPS_MANAGER_PASSWORD, 'Elton@betterway2026')
-const hrInit = initialPassword(env.HR_PASSWORD, 'Rahaba@betterway2026')
-const itMarketingInit = initialPassword(env.IT_MARKETING_PASSWORD, 'Nusrik@betterway2026')
-const advisorInit = initialPassword(env.ADVISOR_PASSWORD, 'Advisor@betterway2026')
+const resolvedAccounts = resolveAccountsConfig(env)
 
 const resolvedPublicUrl = (env.PUBLIC_URL ?? 'https://os.betterwaymortgages.ae').trim() || 'https://os.betterwaymortgages.ae'
 const resolvedWebsiteUrl = (env.WEBSITE_URL ?? 'https://betterwaymortgages.ae').trim() || 'https://betterwaymortgages.ae'
@@ -80,37 +123,7 @@ export const config = {
     email: (env.DEMO_EMAIL ?? 'demo@betterwaymortgages.com').toLowerCase(),
     password: env.DEMO_PASSWORD ?? 'Demo@BW2026',
   },
-  accounts: {
-    ownerEmail: (env.OWNER_EMAIL ?? 'warda@betterwaymortgages.com').toLowerCase(),
-    ownerName: env.OWNER_NAME ?? 'Warda Kapadia',
-    ownerPassword: ownerInit.password,
-    ownerPasswordGenerated: ownerInit.generated,
-    owner2Email: (env.OWNER2_EMAIL ?? 'shabib@betterwaymortgages.com').toLowerCase(),
-    owner2Name: env.OWNER2_NAME ?? 'Shabib Siraj',
-    owner2Password: owner2Init.password,
-    owner2PasswordGenerated: owner2Init.generated,
-    adminEmail: (env.ADMIN_EMAIL ?? 'admin@betterwaymortgages.com').toLowerCase(),
-    adminName: env.ADMIN_NAME ?? 'Office Admin',
-    adminPassword: adminInit.password,
-    adminPasswordGenerated: adminInit.generated,
-    teamManagerEmail: (env.TEAM_MANAGER_EMAIL ?? 'daniel@betterwaymortgages.com').toLowerCase(),
-    teamManagerName: env.TEAM_MANAGER_NAME ?? 'Daniel Xavier',
-    teamManagerPassword: teamManagerInit.password,
-    teamManagerPasswordGenerated: teamManagerInit.generated,
-    opsManagerEmail: (env.OPS_MANAGER_EMAIL ?? 'elton@betterwaymortgages.com').toLowerCase(),
-    opsManagerName: env.OPS_MANAGER_NAME ?? 'Elton Frank',
-    opsManagerPassword: opsManagerInit.password,
-    opsManagerPasswordGenerated: opsManagerInit.generated,
-    hrEmail: (env.HR_EMAIL ?? 'rahaba@betterwaymortgages.com').toLowerCase(),
-    hrName: env.HR_NAME ?? 'Rahaba Azeez',
-    hrPassword: hrInit.password,
-    hrPasswordGenerated: hrInit.generated,
-    itMarketingEmail: (env.IT_MARKETING_EMAIL ?? 'nusrik@betterwaymortgages.com').toLowerCase(),
-    itMarketingName: env.IT_MARKETING_NAME ?? 'Muhammad Nusrik',
-    itMarketingPassword: itMarketingInit.password,
-    itMarketingPasswordGenerated: itMarketingInit.generated,
-    advisorPassword: advisorInit.password,
-  },
+  accounts: resolvedAccounts,
   smtp: {
     host: env.SMTP_HOST ?? '',
     port: Number(env.SMTP_PORT ?? 587),
