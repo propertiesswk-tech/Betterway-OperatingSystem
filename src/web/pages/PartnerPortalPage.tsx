@@ -7,24 +7,32 @@ import { fmtMoney } from '../lib/format';
 import { ActionButton, CorporateFooterBar, SectionCard, StatusBadge, TabsBar } from '../ui/kit';
 import { NoticePanel } from '../components/NoticePanel';
 
+interface PartnerSession {
+  partner?: Record<string, unknown>;
+  referrals?: Array<Record<string, unknown>>;
+  payouts?: Array<Record<string, unknown>>;
+}
+
 export function PartnerPortalPage() {
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [agency, setAgency] = useState('');
-  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [agencyName, setAgencyName] = useState('');
+  const [contactName, setContactName] = useState('');
   const [phone, setPhone] = useState('');
-  const [session, setSession] = useState<{ partner?: Record<string, unknown>; referrals?: Array<Record<string, unknown>> } | null>(null);
+  const [reraOrn, setReraOrn] = useState('');
+  const [session, setSession] = useState<PartnerSession | null>(null);
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
-  const [propertyValue, setPropertyValue] = useState('2000000');
+  const [propertyPriceAed, setPropertyPriceAed] = useState('2000000');
+  const [propertyCommunity, setPropertyCommunity] = useState('Dubai Creek Harbour');
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    apiGet<{ ok?: boolean; partner?: Record<string, unknown>; referrals?: Array<Record<string, unknown>> }>('/api/v1/partner-portal/me')
+    apiGet<{ ok?: boolean; authenticated?: boolean } & PartnerSession>('/api/v1/partner-portal/me')
       .then((res) => {
-        if (res?.ok && res?.partner) setSession(res);
+        if (res?.authenticated && res?.partner) setSession(res);
       })
       .catch(() => undefined);
   }, []);
@@ -34,17 +42,25 @@ export function PartnerPortalPage() {
     setErr(null);
     try {
       if (tab === 'register') {
-        const res = await apiPost<{ ok?: boolean; partner?: Record<string, unknown>; partner_code?: string }>(
+        const res = await apiPost<{ ok?: boolean; partnerCode?: string }>(
           '/api/v1/partner-portal/register',
-          { name, agency_name: agency, email, phone },
+          {
+            contactName,
+            agencyName,
+            email,
+            phone,
+            reraOrn,
+            password,
+            agreement: true,
+          },
           { skipAuth: true },
         );
-        setMsg(`Partner registration submitted. Your partner reference: ${res?.partner_code || 'Pending confirmation'}`);
+        setMsg(`Partner registration submitted. Reference: ${res?.partnerCode || 'Pending Betterway Management review'}`);
         setTab('login');
       } else {
-        const res = await apiPost<{ ok?: boolean; partner?: Record<string, unknown>; referrals?: Array<Record<string, unknown>> }>(
+        const res = await apiPost<{ ok?: boolean; authenticated?: boolean } & PartnerSession>(
           '/api/v1/partner-portal/auth',
-          { email, partner_code: code },
+          { email: email.trim(), password },
           { skipAuth: true },
         );
         setSession(res);
@@ -59,16 +75,16 @@ export function PartnerPortalPage() {
     setErr(null);
     try {
       await apiPost('/api/v1/partner-portal/referrals', {
-        client_name: clientName,
-        client_phone: clientPhone,
-        property_value_aed: Number(propertyValue) || 0,
+        clientName: clientName.trim(),
+        clientPhone: clientPhone.trim(),
+        propertyPriceAed: Number(propertyPriceAed) || 0,
+        propertyCommunity: propertyCommunity.trim(),
+        clientConsent: true,
       });
       setClientName('');
       setClientPhone('');
       setMsg('Buyer referral registered with Betterway Mortgages & timestamped for commission protection.');
-      const fresh = await apiGet<{ ok?: boolean; partner?: Record<string, unknown>; referrals?: Array<Record<string, unknown>> }>(
-        '/api/v1/partner-portal/me',
-      );
+      const fresh = await apiGet<PartnerSession>('/api/v1/partner-portal/me');
       setSession(fresh);
     } catch (error) {
       setErr(extractErrorMessage(error));
@@ -103,19 +119,26 @@ export function PartnerPortalPage() {
             </div>
             <form onSubmit={submitAuth} className="space-y-4">
               {tab === 'register' && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <input
                     required
-                    placeholder="Agent Full Name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Contact Full Name"
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
                     className="h-10 px-3 rounded-xl text-sm bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                   />
                   <input
                     required
-                    placeholder="Real Estate Brokerage Name"
-                    value={agency}
-                    onChange={(e) => setAgency(e.target.value)}
+                    placeholder="Real Estate Agency Name"
+                    value={agencyName}
+                    onChange={(e) => setAgencyName(e.target.value)}
+                    className="h-10 px-3 rounded-xl text-sm bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                  <input
+                    required
+                    placeholder="RERA ORN"
+                    value={reraOrn}
+                    onChange={(e) => setReraOrn(e.target.value)}
                     className="h-10 px-3 rounded-xl text-sm bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                   />
                   <input
@@ -136,15 +159,14 @@ export function PartnerPortalPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   className="h-10 px-3 rounded-xl text-sm bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
-                {tab === 'login' && (
-                  <input
-                    required
-                    placeholder="Partner Reference Code"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    className="h-10 px-3 rounded-xl text-sm font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-                  />
-                )}
+                <input
+                  type="password"
+                  required
+                  placeholder="Partner Password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="h-10 px-3 rounded-xl text-sm bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                />
               </div>
               <ActionButton type="submit" variant="primary" icon={tab === 'register' ? <UserPlus className="w-4 h-4" /> : undefined}>
                 {tab === 'register' ? 'Submit Partner Registration' : 'Access Referral Ledger'}
@@ -153,8 +175,8 @@ export function PartnerPortalPage() {
           </SectionCard>
         ) : (
           <div className="space-y-4">
-            <SectionCard title={`Welcome, ${String(session.partner?.name || 'Partner')}`} subtitle="Submit protected mortgage referrals">
-              <form onSubmit={submitReferral} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <SectionCard title={`Welcome, ${String(session.partner?.contactName || session.partner?.agencyName || 'Partner')}`} subtitle="Submit protected mortgage referrals with borrower PDPL consent">
+              <form onSubmit={submitReferral} className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                 <input
                   required
                   placeholder="Buyer Name"
@@ -171,9 +193,15 @@ export function PartnerPortalPage() {
                 />
                 <input
                   type="number"
-                  placeholder="Property Value (AED)"
-                  value={propertyValue}
-                  onChange={(e) => setPropertyValue(e.target.value)}
+                  placeholder="Property Price (AED)"
+                  value={propertyPriceAed}
+                  onChange={(e) => setPropertyPriceAed(e.target.value)}
+                  className="h-10 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                />
+                <input
+                  placeholder="Community"
+                  value={propertyCommunity}
+                  onChange={(e) => setPropertyCommunity(e.target.value)}
                   className="h-10 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
                 <ActionButton type="submit" variant="primary" icon={<Send className="w-3.5 h-3.5" />}>
@@ -182,19 +210,35 @@ export function PartnerPortalPage() {
               </form>
             </SectionCard>
 
-            <SectionCard title="Registered Referrals">
-              <div className="space-y-2">
-                {(session.referrals || []).map((r, i) => (
-                  <div key={String(r.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between text-xs">
-                    <div>
-                      <div className="font-bold">{String(r.client_name || 'Buyer')}</div>
-                      <div className="text-[11px] opacity-70">{fmtMoney(r.property_value_aed || r.loan_amount_aed)}</div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <SectionCard title={`Registered Referrals (${session.referrals?.length || 0})`}>
+                <div className="space-y-2">
+                  {(session.referrals || []).map((r, i) => (
+                    <div key={String(r.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between text-xs">
+                      <div>
+                        <div className="font-bold">{String(r.clientName || r.client_name || 'Buyer')}</div>
+                        <div className="text-[11px] opacity-70">{fmtMoney(r.propertyPriceAed || r.property_price_aed || 0)}</div>
+                      </div>
+                      <StatusBadge status={r.status || 'NEW'} />
                     </div>
-                    <StatusBadge status={r.stage || r.status || 'NEW'} />
-                  </div>
-                ))}
-              </div>
-            </SectionCard>
+                  ))}
+                </div>
+              </SectionCard>
+
+              <SectionCard title={`Commission Payouts (${session.payouts?.length || 0})`}>
+                <div className="space-y-2">
+                  {(session.payouts || []).map((p, i) => (
+                    <div key={String(p.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between text-xs">
+                      <div>
+                        <div className="font-bold">{fmtMoney(p.amountAed || p.amount_aed || 0)}</div>
+                        <div className="text-[11px] opacity-70">{String(p.caseRefId || p.case_ref_id || 'Referral Payout')}</div>
+                      </div>
+                      <StatusBadge status={p.status || 'PENDING'} />
+                    </div>
+                  ))}
+                </div>
+              </SectionCard>
+            </div>
           </div>
         )}
 

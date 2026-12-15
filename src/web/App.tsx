@@ -33,9 +33,12 @@ const EntityRecordPage = lazy(() => import('./pages/EntityPages').then((m) => ({
 const CustomListsPage = lazy(() => import('./pages/CustomListsPage').then((m) => ({ default: m.CustomListsPage })));
 const SectionsPage = lazy(() => import('./pages/SectionsPage').then((m) => ({ default: m.SectionsPage })));
 const AdminUsersPage = lazy(() => import('./pages/AdminPages').then((m) => ({ default: m.AdminUsersPage })));
+const AdminRolesPage = lazy(() => import('./pages/AdminPages').then((m) => ({ default: m.AdminRolesPage })));
 const AdminSettingsPage = lazy(() => import('./pages/AdminPages').then((m) => ({ default: m.AdminSettingsPage })));
 const AdminAuditPage = lazy(() => import('./pages/AdminPages').then((m) => ({ default: m.AdminAuditPage })));
 const AdminBackupPage = lazy(() => import('./pages/AdminPages').then((m) => ({ default: m.AdminBackupPage })));
+const BankImportPage = lazy(() => import('./pages/FinanceExtras').then((m) => ({ default: m.BankImportPage })));
+const YearEndPage = lazy(() => import('./pages/FinanceExtras').then((m) => ({ default: m.YearEndPage })));
 const IntegrationsPage = lazy(() => import('./pages/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })));
 const StudioPage = lazy(() => import('./pages/StudioPage').then((m) => ({ default: m.StudioPage })));
 const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
@@ -154,13 +157,29 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
 function OwnerRoute({ children }: { children: React.ReactNode }) {
   const { user } = useMeta();
-  if (!isOwnerBwUser(user)) return <Navigate to="/home" replace />;
+  if (!isOwnerBwUser(user)) {
+    return (
+      <NoticePanel
+        mode="no-access"
+        title="Co-Owner Governance Clearance Required"
+        message="This executive desk is restricted exclusively to Betterway Managing Partners / Co-Owners."
+      />
+    );
+  }
   return <>{children}</>;
 }
 
 function AdminRoute({ children }: { children: React.ReactNode }) {
   const { user } = useMeta();
-  if (!canAccessAdminLogic(user) && !isOwnerBwUser(user)) return <Navigate to="/home" replace />;
+  if (!canAccessAdminLogic(user) && !isOwnerBwUser(user)) {
+    return (
+      <NoticePanel
+        mode="no-access"
+        title="Administration Access Required"
+        message="This governance area requires Office Admin, Operations, or Co-Owner clearance."
+      />
+    );
+  }
   return <>{children}</>;
 }
 
@@ -233,30 +252,39 @@ export function App() {
           <Route path="/coordinator" element={<WrappedShellRoute><CoordinatorPage /></WrappedShellRoute>} />
           <Route path="/pipeline" element={<WrappedShellRoute><PipelinePage /></WrappedShellRoute>} />
           <Route path="/sales" element={<WrappedShellRoute><SalesDisbursalPage /></WrappedShellRoute>} />
+          <Route path="/sales-disbursal" element={<WrappedShellRoute><SalesDisbursalPage /></WrappedShellRoute>} />
           <Route path="/calculators" element={<WrappedShellRoute><CalculatorsPage /></WrappedShellRoute>} />
           <Route path="/demo" element={<WrappedShellRoute><DemoScenariosPage /></WrappedShellRoute>} />
+          <Route path="/demo-scenarios" element={<WrappedShellRoute><DemoScenariosPage /></WrappedShellRoute>} />
           <Route path="/academy" element={<WrappedShellRoute><AcademyPage /></WrappedShellRoute>} />
+          <Route path="/ai-training" element={<WrappedShellRoute><AcademyPage /></WrappedShellRoute>} />
           <Route path="/partners" element={<WrappedShellRoute><PartnerAgentsPage /></WrappedShellRoute>} />
           <Route path="/digital-cards" element={<WrappedShellRoute><DigitalCardsPage /></WrappedShellRoute>} />
           <Route path="/field-duty" element={<WrappedShellRoute><FieldDutyPage /></WrappedShellRoute>} />
           <Route path="/field-live" element={<WrappedShellRoute><FieldLiveMapPage /></WrappedShellRoute>} />
           <Route path="/cold-calling" element={<WrappedShellRoute><ColdCallingPage /></WrappedShellRoute>} />
+          <Route path="/crm" element={<WrappedShellRoute><CrmHubPage /></WrappedShellRoute>} />
           <Route path="/crm-hub" element={<WrappedShellRoute><CrmHubPage /></WrappedShellRoute>} />
           <Route path="/crm-vault" element={<WrappedShellRoute><CrmVaultPage /></WrappedShellRoute>} />
           <Route path="/client-vault" element={<WrappedShellRoute><ClientVaultPage /></WrappedShellRoute>} />
           <Route path="/my-deals" element={<WrappedShellRoute><MyAssignedDealsPage /></WrappedShellRoute>} />
           <Route path="/command" element={<WrappedShellRoute><CommandCenterPage /></WrappedShellRoute>} />
+          <Route path="/command-center" element={<WrappedShellRoute><CommandCenterPage /></WrappedShellRoute>} />
           <Route path="/master-log" element={<WrappedShellRoute><MasterLogPage /></WrappedShellRoute>} />
           <Route path="/expenses" element={<WrappedShellRoute><ExpensesPage /></WrappedShellRoute>} />
           <Route path="/commissions" element={<WrappedShellRoute><CommissionsPage /></WrappedShellRoute>} />
           <Route path="/invoice-designer" element={<WrappedShellRoute><InvoiceDesignerPage /></WrappedShellRoute>} />
+          <Route path="/finance/bank-import" element={<WrappedShellRoute><BankImportPage /></WrappedShellRoute>} />
+          <Route path="/finance/year-end" element={<WrappedShellRoute><YearEndPage /></WrappedShellRoute>} />
           <Route path="/compliance" element={<WrappedShellRoute><CompliancePage /></WrappedShellRoute>} />
           <Route path="/team" element={<WrappedShellRoute><TeamPage /></WrappedShellRoute>} />
+          <Route path="/hr/wps" element={<WrappedShellRoute><TeamPage /></WrappedShellRoute>} />
           <Route path="/warnings" element={<WrappedShellRoute><WarningsPage /></WrappedShellRoute>} />
           <Route path="/my-work" element={<WrappedShellRoute><MyWorkPage /></WrappedShellRoute>} />
           <Route path="/automations" element={<WrappedShellRoute><AutomationsPage /></WrappedShellRoute>} />
           <Route path="/website" element={<WrappedShellRoute><WebsiteStudioPage /></WrappedShellRoute>} />
           <Route path="/utilities" element={<WrappedShellRoute><UtilitiesHubPage /></WrappedShellRoute>} />
+          <Route path="/utilities/word" element={<WrappedShellRoute><WordStudioPage /></WrappedShellRoute>} />
           <Route path="/word" element={<WrappedShellRoute><WordStudioPage /></WrappedShellRoute>} />
           <Route path="/translator" element={<WrappedShellRoute><TranslatorPage /></WrappedShellRoute>} />
           <Route path="/search" element={<WrappedShellRoute><UnifiedSearchPage /></WrappedShellRoute>} />
@@ -267,6 +295,7 @@ export function App() {
           <Route path="/sidebar" element={<WrappedShellRoute><SidebarPage /></WrappedShellRoute>} />
 
           <Route path="/studio" element={<WrappedShellRoute><StudioPage /></WrappedShellRoute>} />
+          <Route path="/studio/:id" element={<WrappedShellRoute><StudioPage /></WrappedShellRoute>} />
           <Route path="/reports" element={<WrappedShellRoute><ReportsPage /></WrappedShellRoute>} />
           <Route path="/calendar" element={<WrappedShellRoute><CalendarPage /></WrappedShellRoute>} />
           <Route path="/documents" element={<WrappedShellRoute><DocumentsPage /></WrappedShellRoute>} />
@@ -277,14 +306,18 @@ export function App() {
           <Route path="/email" element={<WrappedShellRoute><EmailPage /></WrappedShellRoute>} />
           <Route path="/chat" element={<WrappedShellRoute><ChatPage /></WrappedShellRoute>} />
           <Route path="/lists" element={<WrappedShellRoute><CustomListsPage /></WrappedShellRoute>} />
+          <Route path="/lists/:key" element={<WrappedShellRoute><CustomListsPage /></WrappedShellRoute>} />
           <Route path="/sections" element={<WrappedShellRoute><SectionsPage /></WrappedShellRoute>} />
           <Route path="/integrations" element={<WrappedShellRoute><IntegrationsPage /></WrappedShellRoute>} />
 
           {/* Admin Governance Routes */}
           <Route path="/admin/users" element={<WrappedShellRoute><AdminRoute><AdminUsersPage /></AdminRoute></WrappedShellRoute>} />
+          <Route path="/admin/roles" element={<WrappedShellRoute><AdminRoute><AdminRolesPage /></AdminRoute></WrappedShellRoute>} />
           <Route path="/admin/settings" element={<WrappedShellRoute><AdminRoute><AdminSettingsPage /></AdminRoute></WrappedShellRoute>} />
           <Route path="/admin/audit" element={<WrappedShellRoute><AdminRoute><AdminAuditPage /></AdminRoute></WrappedShellRoute>} />
           <Route path="/admin/backup" element={<WrappedShellRoute><AdminRoute><AdminBackupPage /></AdminRoute></WrappedShellRoute>} />
+          <Route path="/admin/integrations" element={<WrappedShellRoute><AdminRoute><IntegrationsPage /></AdminRoute></WrappedShellRoute>} />
+          <Route path="/admin/sections" element={<WrappedShellRoute><AdminRoute><SectionsPage /></AdminRoute></WrappedShellRoute>} />
 
           {/* Generic Dynamic Entity Ledger Routes */}
           <Route path="/e/:entity" element={<WrappedShellRoute><EntityListPage /></WrappedShellRoute>} />
@@ -292,7 +325,7 @@ export function App() {
           <Route path="/e/:entity/:id/edit" element={<WrappedShellRoute><EntityFormPage /></WrappedShellRoute>} />
           <Route path="/e/:entity/:id" element={<WrappedShellRoute><EntityRecordPage /></WrappedShellRoute>} />
 
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<WrappedShellRoute><NoticePanel mode="not-found" /></WrappedShellRoute>} />
         </Routes>
       </Suspense>
     </AppErrorBoundary>

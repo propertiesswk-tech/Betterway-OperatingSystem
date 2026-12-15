@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AUTH_EXPIRED_EVENT, apiGet, apiPost, clearToken, getToken, setToken } from './api';
+import { ApiHttpError, extractErrorMessage } from './http-messages';
 import { BwRole, BW_ROLE_PERMISSIONS, isOwnerBwUser, resolveBwRole } from '@shared/bw-staff-access';
 import { useUiCustomization, UiPreferences } from './uiCustomization';
 
@@ -10,8 +11,9 @@ export interface WebUser {
   role: string;
   bw_role?: string;
   phone?: string;
+  designation?: string;
   title?: string;
-  photo?: string;
+  avatar_url?: string | null;
   active?: boolean | number;
   department?: string;
   desk?: string;
@@ -63,6 +65,7 @@ export interface MetaContextValue {
   mustChangePassword: boolean;
   totpEnabled: boolean;
   demo: boolean;
+  sessionError: string | null;
   permissions: Record<string, boolean>;
   modules: string[];
   entities: Record<string, WebEntityDef>;
@@ -83,6 +86,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [totpEnabled, setTotpEnabled] = useState(false);
   const [demo, setDemo] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<Record<string, boolean>>({});
   const [modules, setModules] = useState<string[]>([]);
   const [entities, setEntities] = useState<Record<string, WebEntityDef>>({});
@@ -103,11 +107,13 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
     const token = getToken();
     if (!token) {
       clearSessionState();
+      setSessionError(null);
       setLoading(false);
       return;
     }
 
     try {
+      setSessionError(null);
       const me = await apiGet<{
         ok: boolean;
         user: WebUser;
@@ -147,7 +153,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       }>('/api/meta');
 
       if (meta) {
-        if (meta.user) setUser(meta.user);
+        if (meta.user) setUser((prev) => ({ ...(prev || {}), ...meta.user! }));
         if (Array.isArray(meta.permissions)) {
           const map: Record<string, boolean> = {};
           meta.permissions.forEach((p) => {
@@ -162,9 +168,14 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
         setPipelineStages(Array.isArray(meta.pipelineStages) ? meta.pipelineStages : []);
         setSettings(meta.settings || me.settings || {});
       }
-    } catch {
-      clearToken();
-      clearSessionState();
+    } catch (err) {
+      if (err instanceof ApiHttpError && err.status === 401) {
+        clearToken();
+        clearSessionState();
+        setSessionError(null);
+      } else {
+        setSessionError(extractErrorMessage(err, 'Unable to reach Betterway OS gateway. Your session is preserved.'));
+      }
     } finally {
       setLoading(false);
     }
@@ -201,6 +212,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
     }
     clearToken();
     clearSessionState();
+    setSessionError(null);
   }, [clearSessionState]);
 
   const bwRole = useMemo<BwRole | null>(() => {
@@ -237,6 +249,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       mustChangePassword,
       totpEnabled,
       demo,
+      sessionError,
       permissions,
       modules,
       entities,
@@ -255,6 +268,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       mustChangePassword,
       totpEnabled,
       demo,
+      sessionError,
       permissions,
       modules,
       entities,

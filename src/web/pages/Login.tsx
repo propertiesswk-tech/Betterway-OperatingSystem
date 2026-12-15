@@ -205,7 +205,7 @@ export function Login() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@betterwaymortgages.ae"
+                  placeholder="name@betterwaymortgages.com"
                   className="w-full h-10 pl-9 pr-3 rounded-xl text-sm bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
               </div>
@@ -272,7 +272,7 @@ export function Login() {
                 <button
                   type="button"
                   onClick={() => {
-                    setEmail('warda.kapadia@betterwaymortgages.ae');
+                    setEmail('warda@betterwaymortgages.com');
                     setPassword('Betterway!2026');
                   }}
                   className="font-semibold text-[#0E6954] dark:text-[#D7B158] hover:underline cursor-pointer"

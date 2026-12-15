@@ -69,7 +69,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={apiValue}>
       {children}
-      <div className="bwos-toast-stack" role="status" aria-live="polite">
+      <div className="toast-stack" role="status" aria-live="polite">
         {items.map((item) => {
           const Icon =
             item.kind === 'success'
@@ -80,7 +80,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   ? AlertTriangle
                   : Info;
           return (
-            <div key={item.id} className={`bwos-toast bwos-toast-${item.kind}`}>
+            <div key={item.id} className={`toast ${item.kind === 'error' ? 'error' : item.kind}`}>
               <Icon className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
                 {item.title && <div className="font-semibold text-xs leading-tight mb-0.5">{item.title}</div>}

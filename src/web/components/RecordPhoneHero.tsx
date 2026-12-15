@@ -9,11 +9,13 @@ export function RecordPhoneHero({
   phone,
   name,
   leadId,
-  caseId,
+  partyId,
+  caseId: _caseId,
 }: {
   phone?: string | null;
   name?: string;
   leadId?: string;
+  partyId?: string;
   caseId?: string;
 }) {
   const toast = useToast();
@@ -22,7 +24,7 @@ export function RecordPhoneHero({
   const waHref = digits ? `https://wa.me/${digits}` : undefined;
 
   async function handleCall() {
-    const res = await startOutboundCall({ phone: phone!, contactName: name, leadId, caseId });
+    const res = await startOutboundCall({ phone: phone!, contactName: name, leadId, partyId });
     if (res.ok) toast.info(`Dialing ${fmtPhone(phone)} (${res.mode.toUpperCase()})`);
     else toast.warn(res.message || 'Unable to launch call');
   }

@@ -28,7 +28,8 @@ import { CommandPalette } from './CommandPalette';
 import { CustomiseUiDrawer } from './CustomiseUiDrawer';
 import { GuideOverlay } from './GuideOverlay';
 import { MobileTabBar } from './MobileTabBar';
-import { CorporateFooterBar } from '../ui/kit';
+import { NoticePanel } from './NoticePanel';
+import { ActionButton, CorporateFooterBar } from '../ui/kit';
 import { useMeta } from '../lib/meta';
 import { useUiCustomization } from '../lib/uiCustomization';
 import { useT } from '../lib/i18n';
@@ -49,7 +50,7 @@ const WORKFLOW_STEPS = [
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { user, isOwner, logout, bwRole } = useMeta();
+  const { user, isOwner, logout, bwRole, sessionError, refreshMeta } = useMeta();
   const { prefs, toggleTheme, updatePrefs, setDrawerOpen } = useUiCustomization();
   const { lang, toggleLang } = useT();
   const { pathname } = useLocation();
@@ -62,7 +63,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [layoutTick, setLayoutTick] = useState(0);
   const [pendingDecisions, setPendingDecisions] = useState(0);
-  const [dealPulse, setDealPulse] = useState<{ ongoing: number; lost: number }>({ ongoing: 0, lost: 0 });
+  const [dealPulse, setDealPulse] = useState<{ totalCases: number; activeLogins: number }>({
+    totalCases: 0,
+    activeLogins: 0,
+  });
   const [clock, setClock] = useState(() => fmtDubaiClock());
 
   const navPopupRef = useRef<HTMLDivElement>(null);
@@ -119,14 +123,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
           })
           .catch(() => undefined);
       }
-      apiGet<{ ok?: boolean; stats?: { ongoingCases?: number; lostCases?: number }; kpis?: { activeCases?: number; lostCases?: number } }>(
+      apiGet<{ ok?: boolean; totalCases?: number; activeCaseLogins?: number }>(
         '/api/bw-ops/dashboard',
       )
         .then((res) => {
           if (!active) return;
           setDealPulse({
-            ongoing: res?.stats?.ongoingCases ?? res?.kpis?.activeCases ?? 0,
-            lost: res?.stats?.lostCases ?? res?.kpis?.lostCases ?? 0,
+            totalCases: res?.totalCases ?? 0,
+            activeLogins: res?.activeCaseLogins ?? 0,
           });
         })
         .catch(() => undefined);
@@ -155,11 +159,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="bwos-shell min-h-screen w-full overflow-x-hidden bg-[var(--bwos-bg,#F1EFE9)] text-[var(--bwos-ink,#070E1A)] flex flex-col">
+    <div className="bwos-app min-h-screen w-full overflow-x-hidden bg-[var(--bw-bg,#f1efe9)] text-[var(--bw-ink,#0b1320)] flex flex-col">
       <LogoAmbientBackground opacity={prefs.theme === 'dark' ? 0.05 : 0.035} />
 
       {/* 58px Top Sovereign Bar */}
-      <header className="bwos-topbar sticky top-0 z-40 h-[58px] w-full bg-[var(--bwos-surface,#FFFFFF)]/95 backdrop-blur-md border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] px-2.5 sm:px-4 flex items-center justify-between gap-2 shadow-2xs">
+      <header className="bwos-top justify-between">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
           <button
             type="button"
@@ -180,7 +184,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {prefs.sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
           </button>
 
-          <Link to={isOwner ? '/owner' : '/home'} className="flex items-center gap-2 shrink-0">
+          <Link to={isOwner ? '/owner' : '/home'} className="bwos-top-brand">
             <BwLogo variant="nav" style={{ height: 24 }} tone={prefs.theme === 'dark' ? 'dark' : 'light'} />
           </Link>
 
@@ -205,11 +209,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <div className="flex items-center gap-2 text-[11px]">
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-semibold">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      Ongoing: {dealPulse.ongoing}
+                      Cases: {dealPulse.totalCases}
                     </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/12 text-rose-700 dark:text-rose-300 font-semibold">
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
-                      Lost: {dealPulse.lost}
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 text-amber-800 dark:text-[#D7B158] font-semibold">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#D7B158]" />
+                      Active Logins: {dealPulse.activeLogins}
                     </span>
                   </div>
                 </div>
@@ -357,7 +361,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               className="flex items-center gap-2 pl-1 pr-1.5 py-1 rounded-full hover:bg-[var(--bwos-surface-2,#EAE6DC)] cursor-pointer"
               aria-label="Account Menu"
             >
-              <StaffPhoto name={user?.name} email={user?.email} photo={user?.photo} size={28} />
+              <StaffPhoto name={user?.name} email={user?.email} photo={user?.avatar_url ?? undefined} size={28} />
               <span className="hidden lg:inline text-xs font-semibold max-w-28 truncate">
                 {user?.name?.split(' ')[0] || 'Account'}
               </span>
@@ -405,7 +409,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Body Layout */}
-      <div className="relative z-10 flex flex-1 min-w-0">
+      <div className="bwos-body relative z-10 flex !flex-row flex-1 min-w-0">
         {/* Desktop Sidebar */}
         <aside
           className={`hidden md:flex flex-col shrink-0 border-r border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface,#FFFFFF)]/85 transition-all duration-200 ${
@@ -531,8 +535,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Main Scroll Area */}
-        <main className="flex-1 min-w-0 px-3 py-4 sm:px-5 sm:py-5 md:px-6 pb-24 md:pb-8 flex flex-col">
-          {showStepper && (
+        <div className="bwos-main-col">
+          <main className="bwos-main flex-1 min-w-0 flex flex-col">
+            {sessionError && (
+              <div className="mb-4">
+                <NoticePanel
+                  tone="warn"
+                  title="Connection hiccup — session preserved"
+                  message={sessionError}
+                  action={
+                    <ActionButton size="sm" variant="secondary" onClick={() => void refreshMeta()}>
+                      Reconnect
+                    </ActionButton>
+                  }
+                />
+              </div>
+            )}
+            {showStepper && (
             <div className="mb-4 overflow-x-auto pb-1">
               <div className="inline-flex min-w-full items-center gap-1.5 p-2 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.08))] text-xs">
                 {WORKFLOW_STEPS.map((st, idx) => {
@@ -557,9 +576,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-          <div className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto">{children}</div>
-          <CorporateFooterBar />
-        </main>
+            <div className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto">{children}</div>
+            <CorporateFooterBar />
+          </main>
+        </div>
       </div>
 
       <MobileTabBar onOpenMenu={() => setMobileMenuOpen(true)} />

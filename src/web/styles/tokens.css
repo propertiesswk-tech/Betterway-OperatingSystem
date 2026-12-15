@@ -242,6 +242,17 @@
   --color-border: var(--border);
   --color-muted-foreground: var(--muted-foreground);
   --color-ring: var(--ring);
+
+  /* --bwos-* aliases bound to --bw-* tokens */
+  --bwos-bg: var(--bw-bg);
+  --bwos-surface: var(--bw-card);
+  --bwos-surface-2: var(--bw-soft);
+  --bwos-ink: var(--bw-ink);
+  --bwos-muted: var(--bw-muted);
+  --bwos-border: var(--bw-line);
+  --bwos-emerald: var(--bw-primary);
+  --bwos-gold: var(--bw-gold);
+  --bwos-navy: var(--bw-panel);
 }
 
 [data-theme='dark'],
@@ -353,6 +364,17 @@ html.dark,
   --accent: var(--bw-hover);
   --accent-foreground: var(--bw-ink);
   --destructive: var(--bw-danger);
+
+  /* Dark --bwos-* aliases bound to --bw-* tokens */
+  --bwos-bg: var(--bw-bg);
+  --bwos-surface: var(--bw-card);
+  --bwos-surface-2: var(--bw-soft);
+  --bwos-ink: var(--bw-ink);
+  --bwos-muted: var(--bw-muted);
+  --bwos-border: var(--bw-line);
+  --bwos-emerald: var(--bw-primary);
+  --bwos-gold: var(--bw-gold);
+  --bwos-navy: var(--bw-panel);
   --destructive-foreground: #ffffff;
   --border: var(--bw-line);
   --input: var(--bw-line-strong);

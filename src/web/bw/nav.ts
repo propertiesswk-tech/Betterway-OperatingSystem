@@ -415,7 +415,7 @@ export const BW_NAV: BwNavItem[] = [
     description: '40 Sovereign templates with View/Hide/Edit & Chromium PDF/DOCX export.',
     accent: 'gold',
     badge: '40',
-    canShow: (u) => Boolean(!u || canAccessDocumentTemplates(u) || true),
+    canShow: (u) => Boolean(u && canAccessDocumentTemplates(u)),
   },
   {
     id: 'documents',
@@ -566,7 +566,7 @@ export const BW_NAV: BwNavItem[] = [
     icon: QrCode,
     description: 'DIFC Park Avenue reception QR check-in display & staff attendance punch.',
     accent: 'emerald',
-    canShow: (u) => Boolean(!u || canPrintReceptionQr(u) || true),
+    canShow: (u) => Boolean(u && canPrintReceptionQr(u)),
   },
   {
     id: 'digital-cards',

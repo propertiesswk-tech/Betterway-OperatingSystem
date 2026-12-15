@@ -1,22 +1,18 @@
 import { apiGet, apiPost } from './api';
 
 export interface OwnerDecisionItem {
-  id: string;
-  kind: 'OWNER_APPROVAL' | 'SEAL' | 'DELETE' | 'MASTER_LOG' | 'WITHDRAWAL' | 'PRIVACY' | string;
-  title: string;
-  subtitle?: string;
-  description?: string;
-  requestedBy?: string;
-  requestedAt?: string;
+  kind: 'owner_approval' | 'seal' | 'withdrawal' | 'delete' | 'master_log' | 'payout';
+  id: number;
+  approval_id: number | null;
+  kind_label: string;
+  approval_mode: '1_OF_2' | '2_OF_2';
   status: string;
-  urgency?: 'HIGH' | 'MEDIUM' | 'LOW' | string;
-  entityType?: string;
-  entityId?: string;
-  amountAed?: number | null;
-  wardaDecision?: string | null;
-  shabibDecision?: string | null;
-  requiresDualQuorum?: boolean;
-  meta?: Record<string, unknown>;
+  title: string;
+  detail: string;
+  requested_by: string | null;
+  requested_at: string | null;
+  amount_aed: number | null;
+  open_link: string;
 }
 
 export interface DecisionsListResponse {
@@ -38,13 +34,13 @@ export async function fetchPendingDecisions(): Promise<DecisionsListResponse> {
 }
 
 export async function submitOwnerDecision(
-  id: string,
+  id: number | string,
   kind: string,
   decision: 'APPROVED' | 'REJECTED',
   note?: string,
 ): Promise<{ ok: boolean; status?: string; approval?: Record<string, unknown> }> {
   const res = await apiPost<{ ok: boolean; status?: string; approval?: Record<string, unknown> }>(
-    `/api/decisions/${encodeURIComponent(id)}/decide`,
+    `/api/decisions/${encodeURIComponent(String(id))}/decide`,
     { kind, decision, note: note || '' },
   );
   emitDecisionsChanged();

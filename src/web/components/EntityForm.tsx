@@ -5,11 +5,10 @@ import { apiGet, apiPatch, apiPost } from '../lib/api';
 import { extractErrorMessage, extractFieldErrors } from '../lib/http-messages';
 import { useMeta, type WebEntityField } from '../lib/meta';
 import { useToast } from '../lib/toast';
-import { ActionButton, PageHeader, SectionCard, SkeletonRows } from '../ui/kit';
+import { ActionButton, ErrorBox, FieldError, PageHeader, SectionCard, SkeletonRows } from '../ui/kit';
 import { CustomSelect } from './CustomSelect';
 import { RefSelect } from './RefSelect';
 import { FormAttachmentField } from './FormAttachmentField';
-import { NoticePanel } from './NoticePanel';
 
 export function EntityForm({ entity, id }: { entity: string; id?: string }) {
   const isEdit = Boolean(id && id !== 'new');
@@ -102,7 +101,7 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
         }
       />
 
-      {topError && <NoticePanel tone="error" title="Could not save record" message={topError} />}
+      {topError && <ErrorBox title="Could not save record" message={topError} />}
 
       <SectionCard>
         {loading ? (
@@ -180,7 +179,7 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
                         />
                       )}
 
-                      {errMsg && <p className="text-[11px] text-rose-600 font-medium mt-1">{errMsg}</p>}
+                      <FieldError message={errMsg} />
                       {f.help && !errMsg && <p className="text-[11px] text-[var(--bwos-muted,#5E6B7B)] mt-1">{f.help}</p>}
                     </div>
                   );

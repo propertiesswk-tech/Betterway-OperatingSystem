@@ -5,15 +5,28 @@ import { fmtCompactMoney } from '../lib/format';
 import { ActionButton, PageHeader, SectionCard, StatTile } from '../ui/kit';
 
 export function ReportsPage() {
-  const [summary, setSummary] = useState<Record<string, unknown> | null>(null);
+  const [dash, setDash] = useState<{
+    totalCases?: number;
+    activeCaseLogins?: number;
+    pendingFol?: number;
+    pendingNoc?: number;
+    stages?: Record<string, { count: number; loanVolumeAed: number }>;
+  } | null>(null);
+  const [fin, setFin] = useState<{
+    pnl?: { revenuePreVatAed?: number; netProfitAed?: number };
+    cashflow?: { collectedAed?: number };
+  } | null>(null);
 
   useEffect(() => {
-    apiGet<Record<string, unknown>>('/api/bw-ops/dashboard')
-      .then(setSummary)
-      .catch(() => undefined);
+    apiGet<typeof dash>('/api/bw-ops/dashboard').then(setDash).catch(() => undefined);
+    apiGet<typeof fin>('/api/finance/statements').then(setFin).catch(() => undefined);
   }, []);
 
-  const kpis = (summary?.kpis as Record<string, number> | undefined) || {};
+  const totalPipelineVolume = Object.values(dash?.stages || {}).reduce(
+    (sum, s) => sum + Number(s?.loanVolumeAed || 0),
+    0,
+  );
+  const disbursedVolume = dash?.stages?.['10_DISBURSAL']?.loanVolumeAed || 0;
 
   return (
     <div className="space-y-5">
@@ -33,10 +46,11 @@ export function ReportsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatTile label="Active Pipeline Value" value={fmtCompactMoney(kpis.pipelineVolumeAed ?? 0)} tone="emerald" icon={<BarChart3 className="w-4 h-4" />} />
-        <StatTile label="Disbursed YTD" value={fmtCompactMoney(kpis.disbursedVolumeAed ?? 0)} tone="gold" />
-        <StatTile label="Collected Brokerage Fees" value={fmtCompactMoney(kpis.collectedMonthAed ?? 0)} tone="navy" />
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <StatTile label="Active Pipeline Volume" value={fmtCompactMoney(totalPipelineVolume)} tone="emerald" icon={<BarChart3 className="w-4 h-4" />} />
+        <StatTile label="Disbursed Loan Volume" value={fmtCompactMoney(disbursedVolume)} tone="gold" />
+        <StatTile label="Active Cases / Logins" value={`${dash?.totalCases ?? 0} / ${dash?.activeCaseLogins ?? 0}`} tone="navy" />
+        <StatTile label="Collected Revenue" value={fmtCompactMoney(fin?.cashflow?.collectedAed ?? fin?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" />
       </div>
 
       <SectionCard title="One-Click CSV Exports">

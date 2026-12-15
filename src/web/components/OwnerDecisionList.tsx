@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { CheckCircle2, ShieldCheck, XCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, ExternalLink, ShieldCheck, XCircle } from 'lucide-react';
 import { fmtMoney, fmtRelativeTime } from '../lib/format';
 import { type OwnerDecisionItem, submitOwnerDecision } from '../lib/ownerDecisions';
 import { useToast } from '../lib/toast';
@@ -15,13 +16,15 @@ export function OwnerDecisionList({
   compact?: boolean;
 }) {
   const toast = useToast();
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   async function handleDecide(item: OwnerDecisionItem, decision: 'APPROVED' | 'REJECTED') {
-    setBusyId(`${item.id}:${decision}`);
+    const key = `${item.kind}-${item.id}`;
+    setBusyKey(`${key}:${decision}`);
     try {
-      const res = await submitOwnerDecision(item.id, item.kind, decision, notes[item.id]);
+      const targetId = item.approval_id ?? item.id;
+      const res = await submitOwnerDecision(targetId, item.kind, decision, notes[key]);
       const isPartial = res?.status === 'AWAITING_SECOND_OWNER';
       toast.success(
         isPartial
@@ -32,7 +35,7 @@ export function OwnerDecisionList({
     } catch (err) {
       toast.error(err, 'Could not record owner decision');
     } finally {
-      setBusyId(null);
+      setBusyKey(null);
     }
   }
 
@@ -49,72 +52,68 @@ export function OwnerDecisionList({
   return (
     <div className="space-y-3" data-testid="owner-decision-list">
       {decisions.map((d) => {
-        const wardaState = d.wardaDecision || (d.meta?.warda_decision as string | undefined) || 'PENDING';
-        const shabibState = d.shabibDecision || (d.meta?.shabib_decision as string | undefined) || 'PENDING';
+        const key = `${d.kind}-${d.id}`;
         return (
           <div
-            key={`${d.kind}-${d.id}`}
+            key={key}
             className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface,#FFFFFF)] p-4 flex flex-col gap-3 shadow-xs"
           >
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <span className="px-2 py-0.5 rounded-md bg-[#070E1A] text-[#D7B158] text-[10px] font-bold uppercase tracking-wider">
-                    {d.kind.replace(/_/g, ' ')}
+                    {d.kind_label || d.kind.replace(/_/g, ' ')}
                   </span>
                   <StatusBadge status={d.status} />
-                  {d.requiresDualQuorum !== false && (
+                  {d.approval_mode === '2_OF_2' && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#D7B158]/15 text-[#8F6B17] dark:text-[#D7B158] border border-[#D7B158]/35">
                       <ShieldCheck className="w-3 h-3" />
-                      2-of-2 Quorum
+                      2-of-2 Dual Quorum
                     </span>
                   )}
                 </div>
                 <div className="text-sm font-bold text-[var(--bwos-ink,#070E1A)]">{d.title}</div>
-                {(d.subtitle || d.description) && (
-                  <p className="text-xs text-[var(--bwos-muted,#5E6B7B)] mt-0.5">{d.subtitle || d.description}</p>
+                {d.detail && (
+                  <p className="text-xs text-[var(--bwos-muted,#516075)] mt-0.5">{d.detail}</p>
                 )}
               </div>
 
               <div className="text-left sm:text-right shrink-0">
-                {typeof d.amountAed === 'number' && (
+                {typeof d.amount_aed === 'number' && (
                   <div className="text-sm font-bold font-mono text-[#0E6954] dark:text-emerald-300">
-                    {fmtMoney(d.amountAed)}
+                    {fmtMoney(d.amount_aed)}
                   </div>
                 )}
-                <div className="text-[11px] text-[var(--bwos-muted,#5E6B7B)]">
-                  {d.requestedBy ? `By ${d.requestedBy}` : 'Staff Request'}{' '}
-                  {d.requestedAt ? `• ${fmtRelativeTime(d.requestedAt)}` : ''}
+                <div className="text-[11px] text-[var(--bwos-muted,#516075)]">
+                  {d.requested_by ? `By ${d.requested_by}` : 'Staff Request'}{' '}
+                  {d.requested_at ? `• ${fmtRelativeTime(d.requested_at)}` : ''}
                 </div>
               </div>
             </div>
-
-            {!compact && (
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--bwos-muted,#5E6B7B)]">
-                <span className="px-2 py-0.5 rounded-md bg-[var(--bwos-surface-2,#F6F4EF)]">
-                  Warda Kapadia: <strong className="text-[var(--bwos-ink,#070E1A)]">{wardaState}</strong>
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-[var(--bwos-surface-2,#F6F4EF)]">
-                  Shabib Siraj: <strong className="text-[var(--bwos-ink,#070E1A)]">{shabibState}</strong>
-                </span>
-              </div>
-            )}
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
               {!compact && (
                 <input
                   type="text"
-                  value={notes[d.id] || ''}
-                  onChange={(e) => setNotes((prev) => ({ ...prev, [d.id]: e.target.value }))}
+                  value={notes[key] || ''}
+                  onChange={(e) => setNotes((prev) => ({ ...prev, [key]: e.target.value }))}
                   placeholder="Optional owner governance note…"
                   className="flex-1 h-9 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))] text-[var(--bwos-ink,#070E1A)]"
                 />
               )}
               <div className="flex items-center gap-2 justify-end shrink-0">
+                {d.open_link && (
+                  <Link
+                    to={d.open_link}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#0E6954] dark:text-[#D7B158] hover:underline"
+                  >
+                    Inspect <ExternalLink className="w-3 h-3" />
+                  </Link>
+                )}
                 <ActionButton
                   variant="danger"
                   size="sm"
-                  loading={busyId === `${d.id}:REJECTED`}
+                  loading={busyKey === `${key}:REJECTED`}
                   icon={<XCircle className="w-3.5 h-3.5" />}
                   onClick={() => handleDecide(d, 'REJECTED')}
                 >
@@ -123,7 +122,7 @@ export function OwnerDecisionList({
                 <ActionButton
                   variant="primary"
                   size="sm"
-                  loading={busyId === `${d.id}:APPROVED`}
+                  loading={busyKey === `${key}:APPROVED`}
                   icon={<CheckCircle2 className="w-3.5 h-3.5" />}
                   onClick={() => handleDecide(d, 'APPROVED')}
                 >

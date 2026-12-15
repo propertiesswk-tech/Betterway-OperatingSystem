@@ -1,37 +1,26 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Play, Sparkles } from 'lucide-react';
-import { fmtMoney } from '../../lib/format';
-import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
-
-const DEMO_16 = [
-  { id: '1', title: 'Expat First Home — Dubai Hills Villa', profile: 'RESIDENT', price: 4200000, salary: 65000, bank: 'Emirates NBD', ltv: 80 },
-  { id: '2', title: 'UAE National First Home — Nad Al Sheba', profile: 'UAE_NATIONAL', price: 4800000, salary: 58000, bank: 'ADCB', ltv: 85 },
-  { id: '3', title: 'Luxury Villa >5M — Palm Jumeirah', profile: 'RESIDENT', price: 11500000, salary: 145000, bank: 'FAB', ltv: 70 },
-  { id: '4', title: 'Non-Resident UK Investor — Marina Gate', profile: 'NON_RESIDENT', price: 2900000, salary: 72000, bank: 'HSBC', ltv: 50 },
-  { id: '5', title: 'Self-Employed SME Owner — Business Bay', profile: 'SELF_EMPLOYED', price: 3200000, salary: 80000, bank: 'Mashreq', ltv: 75 },
-  { id: '6', title: 'Islamic Ijara Buyout — Arabian Ranches', profile: 'ISLAMIC', price: 5400000, salary: 70000, bank: 'DIB', ltv: 60 },
-  { id: '7', title: 'Second Investment Unit — JVC 2BR', profile: 'INVESTMENT', price: 1750000, salary: 35000, bank: 'RAKBank', ltv: 60 },
-  { id: '8', title: 'Off-Plan 50% Handover — Creek Harbour', profile: 'OFF_PLAN', price: 2600000, salary: 42000, bank: 'ADIB', ltv: 50 },
-  { id: '9', title: 'Credit Card DBR Cleanup Case', profile: 'DBR_REPAIR', price: 2100000, salary: 32000, bank: 'CBD', ltv: 80 },
-  { id: '10', title: 'Joint Husband-Wife Income — Town Square', profile: 'JOINT', price: 2800000, salary: 46000, bank: 'Emirates Islamic', ltv: 80 },
-  { id: '11', title: 'Golden Visa Equity Release — Downtown', profile: 'EQUITY_RELEASE', price: 6200000, salary: 95000, bank: 'Standard Chartered', ltv: 60 },
-  { id: '12', title: 'Rental Income Co-Borrower — JLT', profile: 'RENTAL', price: 1950000, salary: 28000, bank: 'SIB', ltv: 75 },
-  { id: '13', title: 'Commercial Office DIFC Gate Village', profile: 'COMMERCIAL', price: 7500000, salary: 130000, bank: 'NBF', ltv: 60 },
-  { id: '14', title: 'Non-Resident GCC National — Saadiyat', profile: 'NON_RESIDENT', price: 5100000, salary: 90000, bank: 'FAB', ltv: 60 },
-  { id: '15', title: 'Refinance + Rate Reduction Switch', profile: 'BUYOUT', price: 3400000, salary: 52000, bank: 'ADCB', ltv: 75 },
-  { id: '16', title: 'Distressed Cash-Buyer Bridge Takeout', profile: 'TAKEOUT', price: 3800000, salary: 64000, bank: 'Emirates NBD', ltv: 80 },
-];
+import { DEMO_MORTGAGE_SCENARIOS, getDemoScenarioStats, type DemoMortgageScenario } from '@shared/mortgage/demo-scenarios-catalog';
+import { fmtCompactMoney, fmtMoney, fmtPct } from '../../lib/format';
+import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge, TabsBar } from '../../ui/kit';
 
 export function DemoScenariosPage() {
-  const [active, setActive] = useState(DEMO_16[0]);
+  const [filter, setFilter] = useState<'ALL' | 'WIN' | 'IN_PROGRESS_RESCUE' | 'LOSS'>('ALL');
+  const [active, setActive] = useState<DemoMortgageScenario>(DEMO_MORTGAGE_SCENARIOS[0]!);
+  const stats = useMemo(() => getDemoScenarioStats(), []);
+
+  const list = useMemo(() => {
+    if (filter === 'ALL') return DEMO_MORTGAGE_SCENARIOS;
+    return DEMO_MORTGAGE_SCENARIOS.filter((s) => s.outcome === filter);
+  }, [filter]);
 
   return (
     <div className="space-y-5">
       <PageHeader
         eyebrow="Advisor Simulation Pack"
         title="16 UAE Mortgage Demo Scenarios"
-        subtitle="Walk through real Dubai & Abu Dhabi underwriting scenarios during client consultations or staff training."
+        subtitle="Real Dubai & Abu Dhabi underwriting scenarios across salaried, SME, non-resident, buyout rescues & cancellation lessons."
         actions={
           <Link to="/mortgage-desk">
             <ActionButton variant="primary" size="sm" icon={<ArrowRight className="w-3.5 h-3.5" />}>
@@ -41,9 +30,27 @@ export function DemoScenariosPage() {
         }
       />
 
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StatTile label="Catalog Scenarios" value={stats.totalScenarios} hint={`${stats.winsCount} Wins • ${stats.rescuesCount} Rescues • ${stats.lossesCount} Losses`} tone="navy" />
+        <StatTile label="Won Disbursal Volume" value={fmtCompactMoney(stats.totalWonVolumeAed)} tone="emerald" />
+        <StatTile label="Active Rescue Pipeline" value={fmtCompactMoney(stats.activePipelineVolumeAed)} tone="amber" />
+        <StatTile label="Bank Commission Realized" value={fmtCompactMoney(stats.totalCommissionAed)} tone="gold" />
+      </div>
+
+      <TabsBar
+        value={filter}
+        onChange={setFilter}
+        tabs={[
+          { id: 'ALL', label: 'All Scenarios', count: DEMO_MORTGAGE_SCENARIOS.length },
+          { id: 'WIN', label: 'Wins', count: stats.winsCount },
+          { id: 'IN_PROGRESS_RESCUE', label: 'In-Progress Rescues', count: stats.rescuesCount },
+          { id: 'LOSS', label: 'Loss Lessons', count: stats.lossesCount },
+        ]}
+      />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {DEMO_16.map((s) => (
+          {list.map((s) => (
             <button
               key={s.id}
               type="button"
@@ -54,13 +61,13 @@ export function DemoScenariosPage() {
                   : 'border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface,#FFFFFF)]'
               }`}
             >
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] font-mono font-bold text-[#0E6954]">SCENARIO #{s.id}</span>
-                <StatusBadge status="ACTIVE" label={`${s.ltv}% LTV`} />
+              <div className="flex items-center justify-between mb-1 gap-2">
+                <span className="text-[10px] font-mono font-bold text-[#0E6954]">{s.refCode}</span>
+                <StatusBadge status={s.outcome === 'WIN' ? 'APPROVED' : s.outcome === 'LOSS' ? 'REJECTED' : 'PENDING'} label={s.outcomeBadge} />
               </div>
               <div className="text-xs font-bold">{s.title}</div>
-              <div className="text-[11px] text-[var(--bwos-muted,#5E6B7B)] mt-1">
-                {fmtMoney(s.price)} • Recommended: {s.bank}
+              <div className="text-[11px] text-[var(--bwos-muted,#516075)] mt-1">
+                {fmtMoney(s.loanAmountAed)} @ {fmtPct(s.ratePct)} • {s.bankName}
               </div>
             </button>
           ))}
@@ -70,31 +77,35 @@ export function DemoScenariosPage() {
           title={
             <span className="inline-flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#D7B158]" />
-              Scenario #{active.id} Brief
+              {active.refCode} Dossier Brief
             </span>
           }
-          subtitle={active.title}
+          subtitle={`${active.borrowerName}${active.coBorrowerName ? ` + ${active.coBorrowerName}` : ''} • ${active.community}`}
         >
-          <div className="space-y-3 text-xs">
-            <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between">
-              <span>Property Value</span>
-              <strong className="font-mono">{fmtMoney(active.price)}</strong>
+          <div className="space-y-2.5 text-xs">
+            <div className="p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between">
+              <span>Property / Loan ({active.ltvPct}%)</span>
+              <strong className="font-mono">{fmtMoney(active.propertyValueAed)} / {fmtMoney(active.loanAmountAed)}</strong>
             </div>
-            <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between">
-              <span>Monthly Income</span>
-              <strong className="font-mono">{fmtMoney(active.salary)}</strong>
+            <div className="p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between">
+              <span>DBR Improvement</span>
+              <strong className="font-mono">{fmtPct(active.dbrBeforePct)} → {fmtPct(active.dbrAfterPct)}</strong>
             </div>
-            <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between">
-              <span>Target Financing ({active.ltv}%)</span>
-              <strong className="font-mono text-[#0E6954]">{fmtMoney(active.price * (active.ltv / 100))}</strong>
+            <div className="p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between">
+              <span>Bank & Product</span>
+              <strong>{active.bankName} ({active.productRateLabel})</strong>
             </div>
-            <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between">
-              <span>Primary UAE Lender Fit</span>
-              <strong>{active.bank}</strong>
+            <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1.5">
+              <div className="font-bold text-[#0E6954]">What Happened</div>
+              <p className="leading-relaxed opacity-85">{active.whatHappened}</p>
+              <div className="font-bold text-[#0E6954] pt-1">How Betterway Handled It</div>
+              <p className="leading-relaxed opacity-85">{active.howBetterwayHandledIt}</p>
+              <div className="font-bold text-[#8F6B17] dark:text-[#D7B158] pt-1">CBUAE Rule / Key Lesson</div>
+              <p className="leading-relaxed opacity-85">{active.keyLesson} ({active.cbuaeRuleApplied})</p>
             </div>
             <Link to="/mortgage-desk" className="block pt-2">
               <ActionButton variant="primary" size="md" className="w-full" icon={<Play className="w-3.5 h-3.5" />}>
-                Run in Mortgage Desk
+                Simulate in Mortgage Desk
               </ActionButton>
             </Link>
           </div>

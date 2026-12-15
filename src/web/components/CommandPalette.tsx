@@ -46,21 +46,37 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     }
     const timer = window.setTimeout(async () => {
       try {
-        const res = await apiPost<{ ok?: boolean; results?: Array<Record<string, unknown>> }>('/api/utilities/search', {
-          query: query.trim(),
-          limit: 6,
+        const res = await apiPost<{
+          ok?: boolean;
+          cases?: Array<Record<string, unknown>>;
+          leads?: Array<Record<string, unknown>>;
+        }>('/api/utilities/search', {
+          q: query.trim(),
         });
-        if (Array.isArray(res?.results)) {
-          setRemoteHits(
-            res.results.slice(0, 6).map((r, idx) => ({
-              id: String(r.id || idx),
-              entity: String(r.entity || r.type || 'record'),
-              label: String(r.title || r.name || r.client_name || r.label || 'Record'),
-              subtitle: r.subtitle ? String(r.subtitle) : r.phone ? String(r.phone) : undefined,
-              path: r.path ? String(r.path) : r.entity && r.id ? `/e/${r.entity}/${r.id}` : '/search',
-            })),
-          );
+        const hits: SearchHit[] = [];
+        if (Array.isArray(res?.cases)) {
+          for (const c of res.cases.slice(0, 5)) {
+            hits.push({
+              id: `case-${String(c.id)}`,
+              entity: 'mortgage_cases',
+              label: String(c.case_number || c.client_name || c.title || `Case #${c.id}`),
+              subtitle: c.stage ? `${String(c.stage)} • ${String(c.bank_name || '')}` : undefined,
+              path: `/e/mortgage_cases/${String(c.id)}`,
+            });
+          }
         }
+        if (Array.isArray(res?.leads)) {
+          for (const l of res.leads.slice(0, 5)) {
+            hits.push({
+              id: `lead-${String(l.id)}`,
+              entity: 'leads',
+              label: String(l.name || l.client_name || `Lead #${l.id}`),
+              subtitle: l.phone ? String(l.phone) : l.community ? String(l.community) : undefined,
+              path: `/e/leads/${String(l.id)}`,
+            });
+          }
+        }
+        setRemoteHits(hits);
       } catch {
         // ignore search errors while typing
       }

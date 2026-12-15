@@ -115,6 +115,52 @@ export function CustomiseUiDrawer() {
             </div>
           </div>
 
+          <div>
+            <div className="font-semibold mb-2 text-[var(--bwos-ink,#070E1A)]">Typography Scale</div>
+            <div className="grid grid-cols-2 gap-2">
+              {(['normal', 'large'] as const).map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => updatePrefs({ fontScale: sz })}
+                  className={`p-2.5 rounded-xl border capitalize cursor-pointer ${
+                    prefs.fontScale === sz
+                      ? 'border-[#0E6954] bg-[#0E6954]/8 font-bold'
+                      : 'border-[var(--bwos-border,rgba(7,14,26,0.12))]'
+                  }`}
+                >
+                  {sz}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="font-semibold mb-2 text-[var(--bwos-ink,#070E1A)]">DIFC Accent Preset</div>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: 'sovereign-difc', label: 'DIFC Gold' },
+                  { id: 'emerald-clean', label: 'Emerald' },
+                  { id: 'midnight-executive', label: 'Midnight' },
+                ] as const
+              ).map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => updatePrefs({ accentPreset: preset.id })}
+                  className={`p-2 rounded-xl border text-[11px] cursor-pointer ${
+                    prefs.accentPreset === preset.id
+                      ? 'border-[#0E6954] bg-[#0E6954]/8 font-bold'
+                      : 'border-[var(--bwos-border,rgba(7,14,26,0.12))]'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="space-y-2.5">
             <label className="flex items-center justify-between p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer">
               <span>Show Dubai Clock in Top Bar</span>
@@ -131,6 +177,24 @@ export function CustomiseUiDrawer() {
                 type="checkbox"
                 checked={prefs.showWorkflowRibbon}
                 onChange={(e) => updatePrefs({ showWorkflowRibbon: e.target.checked })}
+                className="accent-[#0E6954]"
+              />
+            </label>
+            <label className="flex items-center justify-between p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer">
+              <span>Uppercase Module Headings</span>
+              <input
+                type="checkbox"
+                checked={prefs.uppercaseHeadings}
+                onChange={(e) => updatePrefs({ uppercaseHeadings: e.target.checked })}
+                className="accent-[#0E6954]"
+              />
+            </label>
+            <label className="flex items-center justify-between p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer">
+              <span>Hide Ambient Logo Watermark</span>
+              <input
+                type="checkbox"
+                checked={prefs.hideWatermark}
+                onChange={(e) => updatePrefs({ hideWatermark: e.target.checked })}
                 className="accent-[#0E6954]"
               />
             </label>

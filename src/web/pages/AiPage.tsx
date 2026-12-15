@@ -1,25 +1,32 @@
 import React, { useEffect, useState } from 'react';
-import { Send, Sparkles } from 'lucide-react';
+import { Send, Shield, Sparkles } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../ui/kit';
 
 export function AiPage() {
   const toast = useToast();
-  const [status, setStatus] = useState<Record<string, unknown> | null>(null);
+  const [status, setStatus] = useState<{ provider?: string; piiShieldActive?: boolean } | null>(null);
+  const [conversationId, setConversationId] = useState<number | undefined>(undefined);
+  const [lastRedactions, setLastRedactions] = useState<number | null>(null);
   const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>([
     {
       role: 'assistant',
       content:
-        'Welcome to Betterway AI. Ask about CBUAE LTV/DBR rules, credit card limit impact, Islamic Murabaha/Ijara structuring, or DLD fees.',
+        'Welcome to Betterway AI. Ask about CBUAE LTV/DBR rules, credit card limit impact, Islamic Murabaha/Ijara structuring, or DLD fees. UAE PDPL PII Shield is active.',
     },
   ]);
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    apiGet<Record<string, unknown>>('/api/ai/status')
+    apiGet<{ provider?: string; piiShieldActive?: boolean }>('/api/ai/status')
       .then(setStatus)
+      .catch(() => undefined);
+    apiGet<{ conversations?: Array<{ id: number; title?: string }> }>('/api/ai/conversations')
+      .then((res) => {
+        if (res?.conversations?.[0]?.id) setConversationId(res.conversations[0].id);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -31,12 +38,20 @@ export function AiPage() {
     setPrompt('');
     setBusy(true);
     try {
-      const res = await apiPost<{ reply?: string; message?: string; text?: string }>('/api/ai/chat', {
+      const res = await apiPost<{
+        reply?: string;
+        conversationId?: number;
+        piiRedactions?: number;
+        providerUsed?: string;
+      }>('/api/ai/chat', {
         message: text,
+        conversationId,
       });
+      if (res?.conversationId) setConversationId(res.conversationId);
+      if (typeof res?.piiRedactions === 'number') setLastRedactions(res.piiRedactions);
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', content: res?.reply || res?.message || res?.text || 'Response generated.' },
+        { role: 'assistant', content: res?.reply || 'Response generated.' },
       ]);
     } catch (err) {
       toast.error(err);
@@ -50,8 +65,16 @@ export function AiPage() {
       <PageHeader
         eyebrow="Sovereign Intelligence"
         title="Betterway AI Copilot"
-        subtitle="UAE mortgage underwriting guide, CBUAE policy advisor & proposal explainer."
-        badge={<StatusBadge status="ACTIVE" label={String(status?.provider || 'CBUAE Local Engine')} />}
+        subtitle="UAE mortgage underwriting guide, CBUAE policy advisor & PDPL Decree-Law 45/2021 PII Shield."
+        badge={
+          <div className="flex items-center gap-2">
+            <StatusBadge status="ACTIVE" label={status?.provider || 'CBUAE Local Engine'} />
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+              <Shield className="w-3 h-3" />
+              PDPL Shield{lastRedactions !== null ? ` (${lastRedactions} redacted)` : ' Active'}
+            </span>
+          </div>
+        }
       />
 
       <SectionCard noPad>

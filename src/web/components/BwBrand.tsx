@@ -32,6 +32,7 @@ export function BwLogo({
       className={className}
       style={{
         display: 'block',
+        width: 'auto',
         flexShrink: 0,
         objectFit: 'contain',
         userSelect: 'none',
@@ -69,6 +70,7 @@ export function BwEmblem({
       draggable={false}
       className={/\bhidden\b/.test(className) ? className : `block ${className}`}
       style={{
+        width: 'auto',
         flexShrink: 0,
         objectFit: 'contain',
         userSelect: 'none',

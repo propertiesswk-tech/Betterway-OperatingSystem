@@ -11,8 +11,8 @@ export function MasterLogPage() {
 
   async function load() {
     try {
-      const res = await apiGet<{ items?: Array<Record<string, unknown>>; rows?: Array<Record<string, unknown>> }>('/api/bw-ops/master-log');
-      setRows(res?.items || res?.rows || []);
+      const res = await apiGet<{ requests?: Array<Record<string, unknown>> }>('/api/bw-ops/master-log');
+      setRows(Array.isArray(res?.requests) ? res.requests : []);
     } catch {
       // ignore
     }
@@ -34,21 +34,29 @@ export function MasterLogPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Immutable Governance" title="Master Log Ledger" subtitle="High-sensitivity financial & deal state changes requiring Co-Owner clearance." />
-      <SectionCard title={`Master Log Entries (${rows.length})`} actions={<Database className="w-4 h-4 text-[#0E6954]" />}>
+      <PageHeader eyebrow="Immutable Governance" title="Master Log Ledger" subtitle="High-sensitivity financial & registry state changes requiring Co-Owner clearance." />
+      <SectionCard title={`Master Log Requests (${rows.length})`} actions={<Database className="w-4 h-4 text-[#0E6954]" />}>
         <div className="space-y-2 text-xs">
           {rows.map((r, i) => (
             <div key={String(r.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="font-bold">{String(r.action || r.title || 'Change Request')}</div>
-                <div className="text-[11px] opacity-75">{String(r.actor_email || '')} • {fmtDateTime(r.created_at)}</div>
+                <div className="font-bold">
+                  {String(r.entity || 'Record')} • {String(r.action || 'update').toUpperCase()}
+                </div>
+                <div className="text-[11px] opacity-75">
+                  {String(r.requested_by_name || r.summary || 'Staff Proposal')} • {fmtDateTime(r.created_at)}
+                </div>
               </div>
               <div className="flex items-center gap-2">
-                <StatusBadge status={r.status || 'PENDING'} />
-                {Boolean(r.id && r.status === 'PENDING') && (
+                <StatusBadge status={r.status || 'Pending'} />
+                {Boolean(r.id && String(r.status || '').toUpperCase().includes('PENDING')) && (
                   <>
-                    <ActionButton variant="primary" size="sm" icon={<CheckCircle2 className="w-3 h-3" />} onClick={() => decide(String(r.id), 'APPROVED')}>Approve</ActionButton>
-                    <ActionButton variant="danger" size="sm" icon={<XCircle className="w-3 h-3" />} onClick={() => decide(String(r.id), 'REJECTED')}>Reject</ActionButton>
+                    <ActionButton variant="primary" size="sm" icon={<CheckCircle2 className="w-3 h-3" />} onClick={() => decide(String(r.id), 'APPROVED')}>
+                      Approve
+                    </ActionButton>
+                    <ActionButton variant="danger" size="sm" icon={<XCircle className="w-3 h-3" />} onClick={() => decide(String(r.id), 'REJECTED')}>
+                      Reject
+                    </ActionButton>
                   </>
                 )}
               </div>

@@ -35,12 +35,12 @@ export function subscribePbxState(fn: (s: PbxSessionState) => void): () => void 
 
 export async function probePbxGateway(): Promise<{ ready: boolean; mode: 'webrtc' | 'sip' | 'tel'; info?: Record<string, unknown> }> {
   try {
-    const res = await apiGet<Record<string, unknown>>('/api/pbx/webrtc-key');
-    const ready = Boolean(res?.configured || res?.wsUrl || res?.livekitUrl);
-    const mode = res?.livekitUrl ? 'webrtc' : res?.wsUrl ? 'sip' : 'tel';
+    const res = await apiGet<{ ok?: boolean; configured?: boolean; webrtcKey?: string | null }>('/api/pbx/webrtc-key');
+    const ready = Boolean(res?.configured);
+    const mode = res?.configured ? 'webrtc' : 'tel';
     state = { ...state, gatewayMode: mode };
     notify();
-    return { ready, mode, info: res };
+    return { ready, mode, info: res as Record<string, unknown> };
   } catch {
     state = { ...state, gatewayMode: 'tel' };
     notify();
@@ -51,8 +51,8 @@ export async function probePbxGateway(): Promise<{ ready: boolean; mode: 'webrtc
 export async function startOutboundCall(params: {
   phone: string;
   contactName?: string;
-  leadId?: string;
-  caseId?: string;
+  leadId?: string | number;
+  partyId?: string | number;
 }): Promise<{ ok: boolean; callId?: string; mode: string; message?: string }> {
   const cleanPhone = params.phone.trim();
   if (!cleanPhone) {
@@ -70,25 +70,20 @@ export async function startOutboundCall(params: {
   notify();
 
   try {
-    const res = await apiPost<{ ok?: boolean; id?: string; callId?: string; mode?: string; message?: string }>(
-      '/api/v1/calls',
-      {
-        phone: cleanPhone,
-        contact_name: params.contactName,
-        lead_id: params.leadId,
-        case_id: params.caseId,
-        direction: 'OUTBOUND',
-      },
-    );
+    const res = await apiPost<{ ok?: boolean; id?: number; callId?: string; status?: string }>('/api/pbx/call', {
+      to: cleanPhone,
+      contact_name: params.contactName,
+      lead_id: params.leadId ? Number(params.leadId) : undefined,
+      party_id: params.partyId ? Number(params.partyId) : undefined,
+    });
     state = {
       ...state,
       status: 'active',
-      activeCallId: res.callId || res.id || `call-${Date.now()}`,
+      activeCallId: res.callId || String(res.id || `call-${Date.now()}`),
     };
     notify();
-    return { ok: true, callId: state.activeCallId, mode: res.mode || state.gatewayMode, message: res.message };
+    return { ok: true, callId: state.activeCallId, mode: state.gatewayMode, message: res.status };
   } catch {
-    // Graceful fallback: open tel: dialer on mobile/desktop without failing call log intent
     state = { ...state, status: 'ringing', activeCallId: `local-${Date.now()}` };
     notify();
     if (typeof window !== 'undefined' && /^[\d+\-\s()]+$/.test(cleanPhone)) {

@@ -15,6 +15,8 @@ const FORBIDDEN_TEXT_PATTERNS = [
   /al\s*saqr/i,
   /\b51517\b/,
   /\bejari\b/i,
+  /\bform\s+a\b/i,
+  /\btrakheesi\b/i,
 ]
 
 function resolveBrowserExecutable() {
@@ -118,7 +120,7 @@ try {
     pageErrors.push(err.message)
   })
   page.on('response', res => {
-    if (res.status() >= 400) failedUrls.push(`${res.status()} ${res.url()}`)
+    if (res.url().startsWith(baseUrl) && res.status() >= 400) failedUrls.push(`${res.status()} ${res.url()}`)
     if (res.status() >= 500) server500s.push(`${res.status()} ${res.url()}`)
   })
 
@@ -146,7 +148,7 @@ try {
   assert.ok(ownerText.includes('Today') || ownerText.includes('Staff'), '/owner must render Today KPIs')
   assertNoForbiddenText(ownerText, '/owner')
 
-  // 3. Navigate to /home (all 6 Mortgage Launcher categories)
+  // 3. Navigate to /home + verify Dark Mode (#070e1a) & Arabic RTL toggle
   await page.goto(`${baseUrl}/home`, { waitUntil: 'networkidle' })
   const homeText = await page.locator('body').innerText()
   assert.ok(homeText.includes('Mortgage Workflow'), '/home must include Mortgage Workflow launcher category')
@@ -157,21 +159,48 @@ try {
   assert.ok(homeText.includes('Tools, AI & Settings'), '/home must include Tools, AI & Settings category')
   assertNoForbiddenText(homeText, '/home')
 
-  // 4. /advisor-desk
+  await page.click('[aria-label="Toggle Light or Dark Theme"]')
+  const darkCheck = await page.evaluate(() => ({
+    theme: document.documentElement.getAttribute('data-theme'),
+    bg: getComputedStyle(document.querySelector('.bwos-app') || document.body).backgroundColor,
+  }))
+  assert.equal(darkCheck.theme, 'dark', 'Dark mode toggle must set data-theme="dark"')
+  assert.equal(darkCheck.bg, 'rgb(7, 14, 26)', `Dark mode computed bg must be rgb(7, 14, 26), got ${darkCheck.bg}`)
+  await page.click('[aria-label="Toggle Light or Dark Theme"]')
+
+  await page.click('[aria-label="Toggle Language"]')
+  const dirAfter = await page.evaluate(() => document.documentElement.dir)
+  assert.equal(dirAfter, 'rtl', 'Language toggle must switch documentElement.dir to rtl')
+  await page.click('[aria-label="Toggle Language"]')
+
+  // 4. /advisor-desk + interactive log mutation -> 200
   await page.goto(`${baseUrl}/advisor-desk`, { waitUntil: 'networkidle' })
   const advText = await page.locator('body').innerText()
   assert.ok(advText.includes('Advisor Desk'), '/advisor-desk must render Advisor Desk')
-  assertNoForbiddenText(advText, '/advisor-desk')
+  await page.fill('input[placeholder="Borrower Full Name"]', 'Zayed Al Nahyan')
+  const [advPostRes] = await Promise.all([
+    page.waitForResponse(r => r.url().includes('/api/advisor-desk/entries') && r.request().method() === 'POST'),
+    page.click('button[type="submit"]'),
+  ])
+  assert.equal(advPostRes.status(), 200, 'Advisor Desk log entry POST must return HTTP 200')
+  await page.waitForFunction(() => document.body.innerText.includes('Zayed Al Nahyan'), { timeout: 8000 })
+  assertNoForbiddenText(await page.locator('body').innerText(), '/advisor-desk')
 
-  // 5. /mortgage-desk (runs CBUAE eligibility + 3-bank proposal)
+  // 5. /mortgage-desk (runs CBUAE eligibility + 3-bank proposal with non-zero EMI)
   await page.goto(`${baseUrl}/mortgage-desk`, { waitUntil: 'networkidle' })
   const mdText = await page.locator('body').innerText()
   assert.ok(mdText.includes('CBUAE') || mdText.includes('Eligibility'), '/mortgage-desk must render CBUAE Eligibility Engine')
   await page.click('[data-testid="run-eligibility-btn"]')
   await page.waitForSelector('[data-testid="eligibility-results"]', { timeout: 10000 })
   await page.click('[data-testid="tab-proposal"]')
-  await page.click('[data-testid="generate-proposal-btn"]')
+  const [propPostRes] = await Promise.all([
+    page.waitForResponse(r => r.url().includes('/api/mortgage-desk/proposal') && r.request().method() === 'POST'),
+    page.click('[data-testid="generate-proposal-btn"]'),
+  ])
+  assert.equal(propPostRes.status(), 200, '3-Bank Proposal POST must return HTTP 200')
   await page.waitForSelector('[data-testid="proposal-results"]', { timeout: 10000 })
+  const firstEmiText = await page.locator('[data-testid="proposal-emi"]').first().innerText()
+  assert.ok(/[1-9]/.test(firstEmiText), `3-Bank Proposal must display non-zero EMI, got: ${firstEmiText}`)
   assertNoForbiddenText(await page.locator('body').innerText(), '/mortgage-desk')
 
   // 6. /pipeline (all 12 mortgage stages)
@@ -186,11 +215,17 @@ try {
   assert.ok(coordText.includes('Case Logins') || coordText.includes('Coordinator'), '/coordinator must render Case Logins workbench')
   assertNoForbiddenText(coordText, '/coordinator')
 
-  // 8. /calculators
+  // 8. /calculators + interactive switching across calculators
   await page.goto(`${baseUrl}/calculators`, { waitUntil: 'networkidle' })
   const calcText = await page.locator('body').innerText()
   assert.ok(calcText.includes('Calculators') || calcText.includes('EMI'), '/calculators must render UAE Mortgage Calculators')
-  assertNoForbiddenText(calcText, '/calculators')
+  await page.click('[data-testid="calc-btn-cbuae"]')
+  await page.waitForFunction(() => document.body.innerText.includes('CBUAE Max Loan by DBR'), { timeout: 5000 })
+  await page.click('[data-testid="calc-btn-buyout"]')
+  await page.waitForFunction(() => document.body.innerText.includes('Early Settlement Fee'), { timeout: 5000 })
+  await page.click('[data-testid="calc-btn-fx"]')
+  await page.waitForFunction(() => document.body.innerText.includes('US Dollar (USD)'), { timeout: 5000 })
+  assertNoForbiddenText(await page.locator('body').innerText(), '/calculators')
 
   // 9. /academy
   await page.goto(`${baseUrl}/academy`, { waitUntil: 'networkidle' })
@@ -198,18 +233,26 @@ try {
   assert.ok(acadText.includes('Betterway') && acadText.includes('Academy'), '/academy must render Betterway Academy')
   assertNoForbiddenText(acadText, '/academy')
 
-  // 10. /studio (40 templates)
+  // 10. /studio (40 templates + live generation)
   await page.goto(`${baseUrl}/studio`, { waitUntil: 'networkidle' })
   await page.waitForSelector('[data-testid="studio-template-count"]', { timeout: 10000 })
   const tplCountText = await page.locator('[data-testid="studio-template-count"]').innerText()
   assert.ok(tplCountText.includes('40'), `/studio must display 40 templates, got: ${tplCountText}`)
+  const [genRes] = await Promise.all([
+    page.waitForResponse(r => r.url().includes('/api/studio/generate') && r.request().method() === 'POST'),
+    page.click('button:has-text("Generate & Preview Packet")'),
+  ])
+  assert.equal(genRes.status(), 201, 'Studio template generation POST must return HTTP 201')
+  await page.waitForSelector('[role="dialog"]', { timeout: 8000 })
   assertNoForbiddenText(await page.locator('body').innerText(), '/studio')
 
-  // 11. /inside (standalone app outside OS shell)
+  // 11. /inside (standalone app outside OS shell + Vault & Chat tabs)
   await page.goto(`${baseUrl}/inside`, { waitUntil: 'networkidle' })
   const insideText = await page.locator('body').innerText()
   assert.ok(insideText.includes('Betterway Inside'), '/inside must render Betterway Inside standalone app')
-  assertNoForbiddenText(insideText, '/inside')
+  await page.click('button:has-text("Team Chat")')
+  await page.waitForFunction(() => document.body.innerText.includes('Team Channels'), { timeout: 5000 })
+  assertNoForbiddenText(await page.locator('body').innerText(), '/inside')
 
   // 12. /get-app, /get-inside, /privacy
   for (const pubPath of ['/get-app', '/get-inside', '/privacy']) {
@@ -236,6 +279,7 @@ try {
 
   assert.deepEqual(pageErrors, [], `Unhandled page errors: ${pageErrors.join(' | ')}`)
   assert.deepEqual(consoleErrors, [], `Browser console errors: ${consoleErrors.join(' | ')}`)
+  assert.deepEqual(failedUrls, [], `HTTP 4xx/5xx responses: ${failedUrls.join(' | ')}`)
   assert.deepEqual(server500s, [], `Server 5xx responses: ${server500s.join(' | ')}`)
 
   console.log('PASS: Playwright Desktop (1440x900) & Small-Phone (360x740) E2E suite verified cleanly!')

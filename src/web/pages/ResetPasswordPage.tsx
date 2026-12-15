@@ -20,7 +20,7 @@ export function ResetPasswordPage() {
     setBusy(true);
     setErr(null);
     try {
-      await apiPost('/api/auth/reset-password', { token: token.trim(), password }, { skipAuth: true });
+      await apiPost('/api/auth/reset-password', { token: token.trim(), newPassword: password }, { skipAuth: true });
       navigate('/login');
     } catch (error) {
       setErr(extractErrorMessage(error));

@@ -32,7 +32,7 @@ export function SovereignWelcomeBanner({
       />
       <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="flex items-start sm:items-center gap-4">
-          <StaffPhoto name={user?.name} email={user?.email} photo={user?.photo} size={56} />
+          <StaffPhoto name={user?.name} email={user?.email} photo={user?.avatar_url ?? undefined} size={56} />
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D7B158]/15 border border-[#D7B158]/35 text-[#D7B158] text-[10px] font-semibold uppercase tracking-[0.14em] mb-1.5">
               <Sparkles className="w-3 h-3" />

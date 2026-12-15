@@ -10,12 +10,9 @@ export function AutomationsPage() {
   const [runs, setRuns] = useState<Array<Record<string, unknown>>>([]);
 
   async function load() {
-    const [r, rn] = await Promise.all([
-      apiGet<{ automations?: Array<Record<string, unknown>>; rows?: Array<Record<string, unknown>> }>('/api/automations').catch(() => null),
-      apiGet<{ runs?: Array<Record<string, unknown>> }>('/api/automations/runs').catch(() => null),
-    ]);
-    setRules(r?.automations || r?.rows || []);
-    setRuns(rn?.runs || []);
+    const res = await apiGet<{ rules?: Array<Record<string, unknown>>; runs?: Array<Record<string, unknown>> }>('/api/automations').catch(() => null);
+    setRules(Array.isArray(res?.rules) ? res.rules : []);
+    setRuns(Array.isArray(res?.runs) ? res.runs : []);
   }
 
   useEffect(() => {
@@ -24,7 +21,7 @@ export function AutomationsPage() {
 
   async function toggle(rule: Record<string, unknown>) {
     try {
-      await apiPatch(`/api/automations/${encodeURIComponent(String(rule.id))}`, { enabled: !rule.enabled });
+      await apiPatch(`/api/automations/${encodeURIComponent(String(rule.id))}`, { active: !Boolean(rule.active) });
       toast.success('Automation rule updated');
       load();
     } catch (err) {
@@ -42,13 +39,13 @@ export function AutomationsPage() {
               <div key={String(r.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-2">
                 <div>
                   <div className="font-bold">{String(r.name || r.title || 'Trigger')}</div>
-                  <div className="text-[11px] opacity-75">{String(r.trigger || '')}</div>
+                  <div className="text-[11px] opacity-75">{String(r.trigger_event || r.trigger || '')}</div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <StatusBadge status={r.enabled ? 'ACTIVE' : 'INACTIVE'} />
+                  <StatusBadge status={r.active ? 'ACTIVE' : 'INACTIVE'} />
                   {Boolean(r.id) && (
                     <ActionButton variant="secondary" size="sm" onClick={() => toggle(r)}>
-                      {r.enabled ? 'Pause' : 'Enable'}
+                      {r.active ? 'Pause' : 'Enable'}
                     </ActionButton>
                   )}
                 </div>
@@ -60,7 +57,7 @@ export function AutomationsPage() {
           <div className="space-y-2 text-xs">
             {runs.map((run, i) => (
               <div key={String(run.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between">
-                <span>{String(run.rule_name || 'Execution')}</span>
+                <span>{String(run.rule_name || `Run #${run.id || i + 1}`)}</span>
                 <StatusBadge status={run.status || 'COMPLETED'} />
               </div>
             ))}

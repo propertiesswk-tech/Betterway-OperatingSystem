@@ -1,8 +1,6 @@
 const prefetched = new Set<string>();
 
 const ROUTE_WARM_IMPORTS: Array<{ prefix: string; load: () => Promise<unknown> }> = [
-  { prefix: '/owner', load: () => import('../pages/OwnerHome') },
-  { prefix: '/decisions', load: () => import('../pages/DecisionsPage') },
   { prefix: '/advisor-desk', load: () => import('../pages/bw/AdvisorDeskPage') },
   { prefix: '/mortgage-desk', load: () => import('../pages/bw/MortgageDeskPage') },
   { prefix: '/coordinator', load: () => import('../pages/bw/CoordinatorPage') },

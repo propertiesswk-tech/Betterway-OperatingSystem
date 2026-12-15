@@ -29,8 +29,8 @@ export function PageHeader({
   badge?: React.ReactNode;
 }) {
   return (
-    <header className="bwos-page-header mb-5 pb-4 border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-      <div className="min-w-0">
+    <header className="bwos-module-head">
+      <div className="min-w-0 flex-1">
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--bwos-muted,#5E6B7B)] mb-1.5">
             {breadcrumbs.map((b, idx) => (
@@ -48,12 +48,12 @@ export function PageHeader({
           </nav>
         )}
         {eyebrow && (
-          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--bwos-emerald,#0E6954)] mb-1">
+          <div className="bwos-eyebrow">
             {eyebrow}
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-[var(--bwos-ink,#070E1A)] leading-tight">
+          <h1 className="bwos-module-title">
             {title}
           </h1>
           {badge}
@@ -333,6 +333,42 @@ export function ModalDialog({
         )}
       </div>
     </div>
+  );
+}
+
+export function ErrorBox({
+  title = 'Unable to complete action',
+  message,
+  onRetry,
+}: {
+  title?: string;
+  message: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[var(--bwos-ink,#070E1A)]"
+    >
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-rose-700 dark:text-rose-300">{title}</div>
+        <div className="text-xs text-[var(--bwos-muted,#516075)] mt-0.5 break-words">{message}</div>
+      </div>
+      {onRetry && (
+        <ActionButton variant="secondary" size="sm" onClick={onRetry}>
+          Retry
+        </ActionButton>
+      )}
+    </div>
+  );
+}
+
+export function FieldError({ message }: { message?: string | null }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="text-[11px] text-rose-600 dark:text-rose-400 font-medium mt-1">
+      {message}
+    </p>
   );
 }
 

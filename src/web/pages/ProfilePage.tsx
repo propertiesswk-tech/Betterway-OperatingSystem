@@ -7,20 +7,31 @@ import { useToast } from '../lib/toast';
 import { StaffPhoto } from '../components/ui/staff-photo';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../ui/kit';
 
+interface SessionRow {
+  id: string;
+  current?: boolean;
+  ip?: string | null;
+  userAgent?: string | null;
+  deviceId?: string | null;
+  createdAt?: string | null;
+  lastSeen?: string | null;
+}
+
 export function ProfilePage() {
   const { user, bwRole, totpEnabled, refreshMeta } = useMeta();
   const toast = useToast();
 
-  const [sessions, setSessions] = useState<Array<Record<string, unknown>>>([]);
+  const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [totpSecret, setTotpSecret] = useState<{ secret?: string; otpauthUrl?: string } | null>(null);
   const [totpCode, setTotpCode] = useState('');
+  const [disablePassword, setDisablePassword] = useState('');
 
   async function loadSessions() {
     try {
-      const res = await apiGet<{ sessions?: Array<Record<string, unknown>> }>('/api/auth/sessions');
-      setSessions(res?.sessions || []);
+      const res = await apiGet<{ sessions?: SessionRow[] }>('/api/auth/sessions');
+      setSessions(Array.isArray(res?.sessions) ? res.sessions : []);
     } catch {
       // ignore
     }
@@ -53,8 +64,15 @@ export function ProfilePage() {
 
   async function enableTotp(e: React.FormEvent) {
     e.preventDefault();
+    if (!totpSecret?.secret) {
+      toast.error('Start 2FA setup first to obtain your secret key');
+      return;
+    }
     try {
-      await apiPost('/api/auth/totp/enable', { code: totpCode.trim() });
+      await apiPost('/api/auth/totp/enable', {
+        secret: totpSecret.secret,
+        code: totpCode.trim(),
+      });
       setTotpSecret(null);
       setTotpCode('');
       toast.success('2FA Authenticator enabled');
@@ -64,9 +82,11 @@ export function ProfilePage() {
     }
   }
 
-  async function disableTotp() {
+  async function disableTotp(e: React.FormEvent) {
+    e.preventDefault();
     try {
-      await apiPost('/api/auth/totp/disable', { code: totpCode.trim() || undefined });
+      await apiPost('/api/auth/totp/disable', { password: disablePassword });
+      setDisablePassword('');
       toast.success('2FA disabled');
       refreshMeta();
     } catch (err) {
@@ -75,9 +95,14 @@ export function ProfilePage() {
   }
 
   async function revokeOtherSessions() {
-    await apiPost('/api/auth/revoke-others', {}).catch(() => undefined);
-    toast.success('Other sessions revoked');
-    loadSessions();
+    try {
+      const others = sessions.filter((s) => !s.current && s.id);
+      await Promise.all(others.map((s) => apiDelete(`/api/auth/sessions/${encodeURIComponent(String(s.id))}`)));
+      toast.success(others.length ? `Revoked ${others.length} other session(s)` : 'No other sessions active');
+      loadSessions();
+    } catch (err) {
+      toast.error(err);
+    }
   }
 
   return (
@@ -87,10 +112,10 @@ export function ProfilePage() {
       <SectionCard>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <StaffPhoto name={user?.name} email={user?.email} size={64} />
+            <StaffPhoto name={user?.name} email={user?.email} photo={user?.avatar_url ?? undefined} size={64} />
             <div>
               <div className="text-lg font-bold">{user?.name}</div>
-              <div className="text-xs text-[var(--bwos-muted,#5E6B7B)]">{user?.email}</div>
+              <div className="text-xs text-[var(--bwos-muted,#516075)]">{user?.email}</div>
               <div className="text-xs font-semibold text-[#0E6954] mt-0.5">{bwRole || user?.role}</div>
             </div>
           </div>
@@ -126,15 +151,23 @@ export function ProfilePage() {
 
         <SectionCard title="Two-Factor Authentication (TOTP)">
           {totpEnabled ? (
-            <div className="space-y-3 text-xs">
+            <form onSubmit={disableTotp} className="space-y-3 text-xs">
               <div className="flex items-center gap-2 text-emerald-700 font-semibold">
                 <ShieldCheck className="w-4 h-4" />
                 Authenticator 2FA is active on your account.
               </div>
-              <ActionButton variant="danger" size="sm" onClick={disableTotp}>
+              <input
+                type="password"
+                required
+                value={disablePassword}
+                onChange={(e) => setDisablePassword(e.target.value)}
+                placeholder="Confirm password to disable 2FA"
+                className="w-full h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+              />
+              <ActionButton type="submit" variant="danger" size="sm">
                 Disable 2FA
               </ActionButton>
-            </div>
+            </form>
           ) : totpSecret ? (
             <form onSubmit={enableTotp} className="space-y-3 text-xs">
               <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] font-mono break-all">
@@ -169,20 +202,31 @@ export function ProfilePage() {
         }
       >
         <div className="space-y-2 text-xs">
-          {sessions.map((s, i) => (
-            <div key={String(s.prefix || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-[#0E6954]" />
-                <div>
-                  <div className="font-semibold">{String(s.user_agent || s.client || 'Browser Session')}</div>
-                  <div className="text-[11px] opacity-70">{fmtDateTime(s.created_at)}</div>
+          {sessions.map((s) => (
+            <div key={s.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Smartphone className="w-4 h-4 text-[#0E6954] shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-semibold truncate">
+                    {s.userAgent || 'Browser Session'}{' '}
+                    {s.current && (
+                      <span className="ml-1.5 px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px]">
+                        Current
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] opacity-70">
+                    {s.ip ? `${s.ip} • ` : ''}
+                    Started {fmtDateTime(s.createdAt)}
+                  </div>
                 </div>
               </div>
-              {Boolean(s.prefix) && (
+              {!s.current && (
                 <button
                   type="button"
-                  onClick={() => apiDelete(`/api/auth/sessions/${encodeURIComponent(String(s.prefix))}`).then(loadSessions)}
+                  onClick={() => apiDelete(`/api/auth/sessions/${encodeURIComponent(String(s.id))}`).then(loadSessions)}
                   className="text-rose-600 p-1 cursor-pointer"
+                  aria-label="Revoke session"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

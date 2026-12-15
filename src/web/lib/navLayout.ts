@@ -77,12 +77,15 @@ export function toggleHiddenApp(appId: string): NavLayoutConfig {
 
 export async function syncNavLayoutFromServer(): Promise<NavLayoutConfig> {
   try {
-    const res = await apiGet<{ ok?: boolean; layout?: Partial<NavLayoutConfig> }>('/api/layout');
+    const res = await apiGet<{
+      ok?: boolean;
+      layout?: { hidden_sections?: string[]; hidden_items?: string[] };
+    }>('/api/layout');
     if (res?.layout) {
+      const cur = readNavLayout();
       const merged: NavLayoutConfig = {
-        ...DEFAULT_LAYOUT,
-        ...readNavLayout(),
-        ...res.layout,
+        ...cur,
+        collapsedSections: Array.isArray(res.layout.hidden_sections) ? res.layout.hidden_sections : cur.collapsedSections,
       };
       writeNavLayout(merged);
       return merged;
@@ -96,8 +99,13 @@ export async function syncNavLayoutFromServer(): Promise<NavLayoutConfig> {
 export async function saveNavLayoutToServer(layout: NavLayoutConfig): Promise<void> {
   writeNavLayout(layout);
   try {
-    await apiPut('/api/layout', { layout });
+    await apiPut('/api/layout', {
+      hidden_sections: layout.collapsedSections,
+      hidden_items: [],
+      renamed: {},
+      custom_sections: [],
+    });
   } catch {
-    // keep local layout even if offline
+    // non-owners keep local layout cleanly
   }
 }

@@ -5,22 +5,38 @@ import { fmtDateTime, fmtMoney } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, EmptyState, PageHeader, SectionCard, StatTile, StatusBadge } from '../../ui/kit';
 
+interface DeskTodayResponse {
+  todayDubai?: string;
+  counts?: {
+    case: number;
+    bank_login: number;
+    valuation: number;
+    noc: number;
+    contact: number;
+    total: number;
+  };
+  totalLoanVolumeAed?: number;
+  entries?: Array<Record<string, unknown>>;
+}
+
 export function AdvisorDeskPage() {
   const toast = useToast();
-  const [todayStats, setTodayStats] = useState<Record<string, unknown>>({});
+  const [todayStats, setTodayStats] = useState<DeskTodayResponse>({});
   const [entries, setEntries] = useState<Array<Record<string, unknown>>>([]);
-  const [clientName, setClientName] = useState('');
-  const [channel, setChannel] = useState('CALL');
+  const [kind, setKind] = useState<'case' | 'bank_login' | 'valuation' | 'noc' | 'contact'>('contact');
+  const [contactName, setContactName] = useState('');
+  const [title, setTitle] = useState('');
+  const [bankName, setBankName] = useState('Emirates NBD');
   const [loanAed, setLoanAed] = useState('1800000');
-  const [notes, setNotes] = useState('');
+  const [context, setContext] = useState('');
 
   const load = useCallback(async () => {
     const [t, e] = await Promise.all([
-      apiGet<Record<string, unknown>>('/api/advisor-desk/today').catch(() => null),
-      apiGet<{ entries?: Array<Record<string, unknown>>; rows?: Array<Record<string, unknown>> }>('/api/advisor-desk/entries').catch(() => null),
+      apiGet<DeskTodayResponse>('/api/advisor-desk/today').catch(() => null),
+      apiGet<{ entries?: Array<Record<string, unknown>> }>('/api/advisor-desk/entries').catch(() => null),
     ]);
-    setTodayStats(t || {});
-    setEntries(e?.entries || e?.rows || []);
+    if (t) setTodayStats(t);
+    setEntries(Array.isArray(e?.entries) ? e.entries : []);
   }, []);
 
   useEffect(() => {
@@ -29,17 +45,20 @@ export function AdvisorDeskPage() {
 
   async function logTouch(e: React.FormEvent) {
     e.preventDefault();
-    if (!clientName.trim()) return;
+    if (!contactName.trim() && !title.trim()) return;
     try {
       await apiPost('/api/advisor-desk/entries', {
-        client_name: clientName.trim(),
-        channel,
+        kind,
+        title: title.trim() || `${contactName.trim()} — ${kind.replace(/_/g, ' ')}`,
+        contact_name: contactName.trim(),
+        bank_name: bankName,
         loan_amount_aed: Number(loanAed) || 0,
-        notes: notes.trim(),
-        status: 'FOLLOW_UP',
+        context: context.trim(),
+        status: 'Open',
       });
-      setClientName('');
-      setNotes('');
+      setContactName('');
+      setTitle('');
+      setContext('');
       toast.success('Advisor Desk activity logged');
       load();
     } catch (err) {
@@ -61,7 +80,7 @@ export function AdvisorDeskPage() {
       <PageHeader
         eyebrow="Origination Activity"
         title="Advisor Desk"
-        subtitle="Daily borrower calls, pre-qualification touchpoints, developer walk-ins & follow-up log."
+        subtitle="Daily borrower calls, case logins, valuations, NOC checkpoints & follow-up log."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh
@@ -70,31 +89,38 @@ export function AdvisorDeskPage() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatTile label="Today's Touches" value={Number(todayStats.touchesToday ?? entries.length)} tone="emerald" icon={<Headset className="w-4 h-4" />} />
-        <StatTile label="Calls Completed" value={Number(todayStats.callsToday ?? 0)} tone="navy" icon={<PhoneCall className="w-4 h-4" />} />
-        <StatTile label="Follow-Ups Open" value={Number(todayStats.followUpsDue ?? 0)} tone="amber" />
-        <StatTile label="Qualified Today" value={Number(todayStats.qualifiedToday ?? 0)} tone="gold" />
+        <StatTile label="Today's Desk Entries" value={todayStats.counts?.total ?? 0} tone="emerald" icon={<Headset className="w-4 h-4" />} />
+        <StatTile label="Contacts & Calls" value={todayStats.counts?.contact ?? 0} tone="navy" icon={<PhoneCall className="w-4 h-4" />} />
+        <StatTile label="Cases & Bank Logins" value={(todayStats.counts?.case ?? 0) + (todayStats.counts?.bank_login ?? 0)} tone="amber" />
+        <StatTile label="Today Loan Volume" value={fmtMoney(todayStats.totalLoanVolumeAed ?? 0)} tone="gold" />
       </div>
 
-      <SectionCard title="Log New Advisor Touchpoint">
+      <SectionCard title="Log New Advisor Desk Entry">
         <form onSubmit={logTouch} className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+          <select
+            value={kind}
+            onChange={(e) => setKind(e.target.value as typeof kind)}
+            className="sm:col-span-2 h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+          >
+            <option value="contact">Client Contact</option>
+            <option value="case">New Case</option>
+            <option value="bank_login">Bank Login</option>
+            <option value="valuation">Valuation</option>
+            <option value="noc">NOC / Trustee</option>
+          </select>
           <input
             required
-            value={clientName}
-            onChange={(e) => setClientName(e.target.value)}
+            value={contactName}
+            onChange={(e) => setContactName(e.target.value)}
             placeholder="Borrower Full Name"
             className="sm:col-span-3 h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
-          <select
-            value={channel}
-            onChange={(e) => setChannel(e.target.value)}
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Summary Title (optional)"
             className="sm:col-span-2 h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-          >
-            <option value="CALL">Phone Call</option>
-            <option value="WHATSAPP">WhatsApp</option>
-            <option value="MEETING">DIFC / Site Meeting</option>
-            <option value="EMAIL">Email Proposal</option>
-          </select>
+          />
           <input
             type="number"
             value={loanAed}
@@ -103,14 +129,14 @@ export function AdvisorDeskPage() {
             className="sm:col-span-2 h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
           <input
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            value={context}
+            onChange={(e) => setContext(e.target.value)}
             placeholder="Discussion notes & next step…"
-            className="sm:col-span-3 h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+            className="sm:col-span-2 h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-1">
             <ActionButton type="submit" variant="primary" size="md" className="w-full" icon={<Plus className="w-4 h-4" />}>
-              Log Touch
+              Log
             </ActionButton>
           </div>
         </form>
@@ -128,17 +154,17 @@ export function AdvisorDeskPage() {
               >
                 <div className="min-w-0">
                   <div className="font-bold">
-                    {String(entry.client_name || 'Borrower')}{' '}
-                    <span className="font-normal text-[11px] opacity-70">• {String(entry.channel || 'CALL')}</span>
+                    {String(entry.contact_name || entry.title || 'Borrower')}{' '}
+                    <span className="font-normal text-[11px] opacity-70">• {String(entry.kind || 'contact').toUpperCase()}</span>
                   </div>
-                  {Boolean(entry.notes) && <div className="text-[11px] opacity-80 mt-0.5">{String(entry.notes)}</div>}
+                  {Boolean(entry.context) && <div className="text-[11px] opacity-80 mt-0.5">{String(entry.context)}</div>}
                   <div className="text-[10px] opacity-60 mt-0.5">{fmtDateTime(entry.created_at)}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   {Number(entry.loan_amount_aed) > 0 && (
                     <span className="font-mono font-semibold text-[#0E6954]">{fmtMoney(entry.loan_amount_aed)}</span>
                   )}
-                  <StatusBadge status={entry.status || 'FOLLOW_UP'} />
+                  <StatusBadge status={entry.status || 'Open'} />
                   {Boolean(entry.id) && (
                     <button
                       type="button"

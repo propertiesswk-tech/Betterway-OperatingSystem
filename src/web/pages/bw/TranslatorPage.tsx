@@ -13,12 +13,12 @@ export function TranslatorPage() {
   async function translate(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const res = await apiPost<{ translated?: string; text?: string }>('/api/utilities/translate', {
+      const res = await apiPost<{ translatedText?: string; piiRedactions?: number }>('/api/utilities/translate', {
         text: source,
         targetLang: direction === 'en-ar' ? 'ar' : 'en',
       });
-      setOutput(res?.translated || res?.text || output);
-      toast.success('Translation ready');
+      if (res?.translatedText) setOutput(res.translatedText);
+      toast.success(`PDPL-safe translation ready (${res?.piiRedactions ?? 0} PII redacted)`);
     } catch (err) {
       toast.error(err);
     }
@@ -26,7 +26,7 @@ export function TranslatorPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Bilingual Brokerage" title="English ↔ Arabic Mortgage Translator" subtitle="UAE legal, DLD, CBUAE & Islamic Murabaha terminology helper." />
+      <PageHeader eyebrow="Bilingual Brokerage" title="English ↔ Arabic Mortgage Translator" subtitle="PDPL-shielded UAE legal, DLD, CBUAE & Islamic Murabaha terminology helper." />
       <SectionCard title="Translate Advisory Text" actions={<Languages className="w-4 h-4 text-[#0E6954]" />}>
         <form onSubmit={translate} className="space-y-3 text-xs">
           <div className="flex gap-2">

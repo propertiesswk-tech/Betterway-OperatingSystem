@@ -1,33 +1,53 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { Eye, FileDown, FileText, Search, Sparkles } from 'lucide-react';
 import { apiGet, apiPost, downloadAuthPostFile } from '../lib/api';
 import { useToast } from '../lib/toast';
-import { FilePreviewGate } from '../components/FilePreviewGate';
+import { FilePreviewGate, type PreviewCustomization } from '../components/FilePreviewGate';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../ui/kit';
 
 interface StudioTemplate {
   id: string;
+  code: string;
   title: string;
   category: string;
-  description?: string;
-  fields?: Array<{ key: string; label: string; defaultValue?: string }>;
+  categoryId?: string;
+  stageTag?: string;
+  audience?: string;
+  body_template: string;
+}
+
+function fillFields(raw: string, fields: Record<string, string>): string {
+  let out = raw || '';
+  for (const [k, v] of Object.entries(fields)) {
+    if (!v.trim()) continue;
+    const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`\\[${esc}\\]`, 'g'), v.trim());
+    out = out.replace(new RegExp(`\\{\\{\\s*${esc}\\s*\\}\\}`, 'g'), v.trim());
+  }
+  return out;
 }
 
 export function StudioPage() {
   const toast = useToast();
+  const { id: routeTemplateId } = useParams<{ id?: string }>();
   const [templates, setTemplates] = useState<StudioTemplate[]>([]);
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('ALL');
   const [selected, setSelected] = useState<StudioTemplate | null>(null);
-  const [vars, setVars] = useState<Record<string, string>>({
-    client_name: 'Amina Al Mansoori',
-    property_address: 'Dubai Creek Harbour — Residence 2404',
-    loan_amount_aed: '2,400,000',
-    bank_name: 'Emirates NBD',
-    advisor_name: 'Daniel Xavier',
+  const [fields, setFields] = useState<Record<string, string>>({
+    Client_Name: 'Amina Al Mansoori',
+    Property_Address: 'Dubai Creek Harbour — Residence 2404',
+    Loan_Amount_AED: '2,400,000',
+    Bank_Name: 'Emirates NBD',
+    Advisor_Name: 'Daniel Xavier',
   });
+  const [bodyText, setBodyText] = useState('');
   const [previewHtml, setPreviewHtml] = useState('');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [customization, setCustomization] = useState<PreviewCustomization>({
+    show: { header: true, watermark: true, seal: true, signature: true, pageNumbers: true },
+  });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -35,10 +55,23 @@ export function StudioPage() {
       .then((res) => {
         const list = Array.isArray(res?.templates) ? res.templates : [];
         setTemplates(list);
-        if (list[0]) setSelected(list[0]);
+        const match = routeTemplateId
+          ? list.find((t) => t.id === routeTemplateId || t.code === routeTemplateId)
+          : undefined;
+        const first = match || list[0] || null;
+        if (first) {
+          setSelected(first);
+          setBodyText(fillFields(first.body_template || '', fields));
+        }
       })
       .catch(() => undefined);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeTemplateId]);
+
+  function selectTemplate(tpl: StudioTemplate) {
+    setSelected(tpl);
+    setBodyText(fillFields(tpl.body_template || '', fields));
+  }
 
   const categories = useMemo(() => {
     const set = new Set<string>(['ALL']);
@@ -50,7 +83,7 @@ export function StudioPage() {
     return templates.filter((t) => {
       if (category !== 'ALL' && t.category !== category) return false;
       if (q.trim()) {
-        const hay = `${t.title} ${t.category} ${t.description || ''}`.toLowerCase();
+        const hay = `${t.title} ${t.code} ${t.category} ${t.stageTag || ''}`.toLowerCase();
         if (!hay.includes(q.trim().toLowerCase())) return false;
       }
       return true;
@@ -60,12 +93,23 @@ export function StudioPage() {
   async function generatePreview(tpl: StudioTemplate) {
     setBusy(true);
     try {
-      const res = await apiPost<{ ok?: boolean; html?: string; document?: { html?: string } }>('/api/studio/generate', {
-        templateId: tpl.id,
-        variables: vars,
-      });
-      setPreviewHtml(res?.html || res?.document?.html || `<h2>${tpl.title}</h2><p>Prepared for ${vars.client_name}</p>`);
+      const filled = bodyText.trim() || fillFields(tpl.body_template || tpl.title, fields);
+      const res = await apiPost<{ ok?: boolean; document?: { id?: number; title?: string; content?: string } }>(
+        '/api/studio/generate',
+        {
+          templateCode: tpl.code || tpl.id,
+          title: tpl.title,
+          fields,
+          bodyText: filled,
+          includeSeal: customization.show?.seal ?? true,
+          includeSignature: customization.show?.signature ?? true,
+        },
+      );
+      const content = res?.document?.content || filled;
+      setBodyText(content);
+      setPreviewHtml(`<h2>${tpl.title}</h2><p style="white-space:pre-line">${content.replace(/</g, '&lt;')}</p>`);
       setPreviewOpen(true);
+      toast.success('Sovereign packet generated & saved');
     } catch (err) {
       toast.error(err);
     } finally {
@@ -77,10 +121,11 @@ export function StudioPage() {
     if (!selected) return;
     setBusy(true);
     try {
+      const content = bodyText.trim() || fillFields(selected.body_template || selected.title, fields);
       await downloadAuthPostFile(
         '/api/studio/render-pdf',
-        { templateId: selected.id, title: selected.title, html: previewHtml, variables: vars },
-        `${selected.id}.pdf`,
+        { title: selected.title, content, referenceCode: selected.code, customization },
+        `${selected.code || selected.id}.pdf`,
       );
       toast.success('Sovereign PDF generated');
     } catch (err) {
@@ -94,10 +139,11 @@ export function StudioPage() {
     if (!selected) return;
     setBusy(true);
     try {
+      const content = bodyText.trim() || fillFields(selected.body_template || selected.title, fields);
       await downloadAuthPostFile(
         '/api/studio/render-docx',
-        { templateId: selected.id, title: selected.title, html: previewHtml, variables: vars },
-        `${selected.id}.docx`,
+        { title: selected.title, content, customization },
+        `${selected.code || selected.id}.docx`,
       );
       toast.success('Editable DOCX generated');
     } catch (err) {
@@ -127,7 +173,7 @@ export function StudioPage() {
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-52 max-w-sm">
-          <Search className="w-4 h-4 text-[var(--bwos-muted,#5E6B7B)] absolute left-3 top-3" />
+          <Search className="w-4 h-4 text-[var(--bwos-muted,#516075)] absolute left-3 top-3" />
           <input
             type="search"
             value={q}
@@ -162,7 +208,7 @@ export function StudioPage() {
               <button
                 key={tpl.id}
                 type="button"
-                onClick={() => setSelected(tpl)}
+                onClick={() => selectTemplate(tpl)}
                 className={`text-left p-4 rounded-2xl border transition-all cursor-pointer ${
                   active
                     ? 'border-[#0E6954] bg-[#0E6954]/8 shadow-sm'
@@ -171,12 +217,10 @@ export function StudioPage() {
               >
                 <div className="flex items-start justify-between gap-2 mb-1">
                   <FileText className="w-4 h-4 text-[#0E6954] shrink-0 mt-0.5" />
-                  <StatusBadge status="ACTIVE" label={tpl.category} />
+                  <StatusBadge status="ACTIVE" label={tpl.stageTag || tpl.category} />
                 </div>
                 <div className="text-sm font-bold text-[var(--bwos-ink,#070E1A)]">{tpl.title}</div>
-                {tpl.description && (
-                  <p className="text-[11px] text-[var(--bwos-muted,#5E6B7B)] mt-1 line-clamp-2">{tpl.description}</p>
-                )}
+                <div className="text-[11px] font-mono text-[var(--bwos-muted,#516075)] mt-1">{tpl.code} • {tpl.audience || 'Client'}</div>
               </button>
             );
           })}
@@ -184,21 +228,34 @@ export function StudioPage() {
 
         <SectionCard
           title={selected ? selected.title : 'Select a Template'}
-          subtitle="Fill borrower variables & inspect View/Hide preview before PDF/DOCX export"
+          subtitle="Edit clauses, toggle letterhead/seal/watermark & render Sovereign PDF or DOCX"
         >
           {selected && (
             <div className="space-y-3 text-xs">
-              {Object.entries(vars).map(([k, v]) => (
+              {Object.entries(fields).map(([k, v]) => (
                 <div key={k}>
-                  <label className="block font-semibold capitalize mb-1">{k.replace(/_/g, ' ')}</label>
+                  <label className="block font-semibold mb-1">{k.replace(/_/g, ' ')}</label>
                   <input
                     type="text"
                     value={v}
-                    onChange={(e) => setVars((prev) => ({ ...prev, [k]: e.target.value }))}
+                    onChange={(e) => {
+                      const next = { ...fields, [k]: e.target.value };
+                      setFields(next);
+                      setBodyText(fillFields(selected.body_template || '', next));
+                    }}
                     className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                   />
                 </div>
               ))}
+              <div>
+                <label className="block font-semibold mb-1">Document Clauses (Editable)</label>
+                <textarea
+                  rows={5}
+                  value={bodyText}
+                  onChange={(e) => setBodyText(e.target.value)}
+                  className="w-full p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))] text-xs font-mono"
+                />
+              </div>
               <div className="pt-2 flex flex-col gap-2">
                 <ActionButton
                   variant="primary"
@@ -206,19 +263,17 @@ export function StudioPage() {
                   icon={<Eye className="w-4 h-4" />}
                   onClick={() => generatePreview(selected)}
                 >
-                  Preview & Customize Packet
-                </ActionButton>
-                <ActionButton
-                  variant="gold"
-                  loading={busy}
-                  icon={<FileDown className="w-4 h-4" />}
-                  onClick={async () => {
-                    await generatePreview(selected);
-                  }}
-                >
                   <Sparkles className="w-3.5 h-3.5" />
-                  Render Sovereign PDF / DOCX
+                  Generate & Preview Packet
                 </ActionButton>
+                <div className="grid grid-cols-2 gap-2">
+                  <ActionButton variant="gold" loading={busy} icon={<FileDown className="w-4 h-4" />} onClick={downloadPdf}>
+                    Render PDF
+                  </ActionButton>
+                  <ActionButton variant="secondary" loading={busy} icon={<FileDown className="w-4 h-4" />} onClick={downloadDocx}>
+                    Render DOCX
+                  </ActionButton>
+                </div>
               </div>
             </div>
           )}
@@ -230,6 +285,8 @@ export function StudioPage() {
         onClose={() => setPreviewOpen(false)}
         title={selected?.title || 'Document Preview'}
         htmlContent={previewHtml}
+        customization={customization}
+        onChangeCustomization={setCustomization}
         onDownloadPdf={downloadPdf}
         onDownloadDocx={downloadDocx}
         downloading={busy}

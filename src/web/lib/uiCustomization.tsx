@@ -12,6 +12,8 @@ export interface UiPreferences {
   showWorkflowRibbon: boolean;
   blindModeDefault: boolean;
   fontScale: 'normal' | 'large';
+  uppercaseHeadings: boolean;
+  hideWatermark: boolean;
   hiddenCards: string[];
   accentPreset: 'sovereign-difc' | 'emerald-clean' | 'midnight-executive';
 }
@@ -26,6 +28,8 @@ export const DEFAULT_UI_PREFS: UiPreferences = {
   showWorkflowRibbon: true,
   blindModeDefault: false,
   fontScale: 'normal',
+  uppercaseHeadings: false,
+  hideWatermark: false,
   hiddenCards: [],
   accentPreset: 'sovereign-difc',
 };
@@ -45,6 +49,16 @@ function loadStoredPrefs(): UiPreferences {
   }
 }
 
+function hasCustomOverrides(prefs: UiPreferences): boolean {
+  return (
+    prefs.density !== DEFAULT_UI_PREFS.density ||
+    prefs.fontScale !== DEFAULT_UI_PREFS.fontScale ||
+    prefs.uppercaseHeadings !== DEFAULT_UI_PREFS.uppercaseHeadings ||
+    prefs.hideWatermark !== DEFAULT_UI_PREFS.hideWatermark ||
+    prefs.accentPreset !== DEFAULT_UI_PREFS.accentPreset
+  );
+}
+
 export function applyThemeToDocument(theme: ThemeMode, prefs?: UiPreferences): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -58,6 +72,17 @@ export function applyThemeToDocument(theme: ThemeMode, prefs?: UiPreferences): v
     root.setAttribute('data-density', prefs.density);
     root.setAttribute('data-font-scale', prefs.fontScale);
     root.setAttribute('data-accent', prefs.accentPreset);
+    if (hasCustomOverrides(prefs)) {
+      root.dataset.uiCustomized = '1';
+      root.style.setProperty('--bwos-ui-font-size', prefs.fontScale === 'large' ? '16px' : '15px');
+      root.dataset.uiUppercaseHeadings = prefs.uppercaseHeadings ? '1' : '0';
+      root.dataset.uiWatermark = prefs.hideWatermark ? '0' : '1';
+    } else {
+      delete root.dataset.uiCustomized;
+      root.style.removeProperty('--bwos-ui-font-size');
+      delete root.dataset.uiUppercaseHeadings;
+      delete root.dataset.uiWatermark;
+    }
   }
 }
 

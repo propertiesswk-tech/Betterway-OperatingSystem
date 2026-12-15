@@ -1,29 +1,29 @@
 import React, { useEffect, useState } from 'react';
-import { FileText, Receipt } from 'lucide-react';
-import { apiGet, apiPost } from '../lib/api';
+import { Download, FileSpreadsheet, FileText, Landmark, Receipt } from 'lucide-react';
+import { apiGet, apiPost, downloadAuthPostFile } from '../lib/api';
 import { fmtMoney } from '../lib/format';
 import { useToast } from '../lib/toast';
-import { ActionButton, PageHeader, SectionCard, StatTile } from '../ui/kit';
+import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge } from '../ui/kit';
 
 export function FinanceExtras() {
   const toast = useToast();
-  const [vat, setVat] = useState<Record<string, unknown> | null>(null);
-  const [pint, setPint] = useState<Record<string, unknown> | null>(null);
+  const [vat, setVat] = useState<{ boxes?: Record<string, number>; trn?: string } | null>(null);
+  const [pint, setPint] = useState<{ readiness?: Record<string, unknown>; invoices?: Array<{ id: number; invoice_no: string; total: number; status: string }> } | null>(null);
 
   useEffect(() => {
     Promise.all([
-      apiGet<Record<string, unknown>>('/api/finance/vat201').catch(() => null),
-      apiGet<Record<string, unknown>>('/api/finance/pint-ae').catch(() => null),
+      apiGet<typeof vat>('/api/finance/vat201').catch(() => null),
+      apiGet<typeof pint>('/api/finance/pint-ae').catch(() => null),
     ]).then(([v, p]) => {
-      setVat(v);
-      setPint(p);
+      if (v) setVat(v);
+      if (p) setPint(p);
     });
   }, []);
 
-  async function generateXml() {
+  async function downloadInvoiceXml(invoiceId: number, invoiceNo: string) {
     try {
-      await apiPost('/api/finance/pint-ae/preview/xml', {});
-      toast.success('UAE PINT-AE XML validated');
+      await downloadAuthPostFile(`/api/finance/pint-ae/${invoiceId}/xml`, {}, `${invoiceNo}.xml`);
+      toast.success(`PINT-AE XML generated for ${invoiceNo}`);
     } catch (err) {
       toast.error(err);
     }
@@ -34,24 +34,99 @@ export function FinanceExtras() {
       <PageHeader
         eyebrow="FTA & PINT-AE"
         title="UAE VAT-201 & E-Invoicing Readiness"
-        actions={
-          <ActionButton variant="primary" size="sm" icon={<FileText className="w-3.5 h-3.5" />} onClick={generateXml}>
-            Validate Sample PINT-AE XML
-          </ActionButton>
-        }
+        subtitle={vat?.trn ? `Corporate TRN: ${vat.trn}` : 'UAE Federal Tax Authority VAT-201 & MoF PINT-AE B2B readiness'}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatTile label="Output Tax (5% UAE VAT)" value={fmtMoney(vat?.outputTaxAed ?? 0)} tone="emerald" icon={<Receipt className="w-4 h-4" />} />
-        <StatTile label="Recoverable Input VAT" value={fmtMoney(vat?.inputTaxAed ?? 0)} tone="navy" />
-        <StatTile label="Net VAT Payable" value={fmtMoney(vat?.netPayableAed ?? 0)} tone="gold" />
+        <StatTile label="Output Tax (5% UAE VAT)" value={fmtMoney(vat?.boxes?.box1_outputVat5PctAed ?? 0)} tone="emerald" icon={<Receipt className="w-4 h-4" />} />
+        <StatTile label="Recoverable Input VAT" value={fmtMoney(vat?.boxes?.box9_recoverableInputVatAed ?? 0)} tone="navy" />
+        <StatTile label="Net VAT Payable" value={fmtMoney(vat?.boxes?.box14_netVatPayableAed ?? 0)} tone="gold" />
       </div>
 
-      <SectionCard title="Peppol PINT-AE E-Invoicing Status">
-        <pre className="text-xs font-mono bg-[var(--bwos-surface-2,#F6F4EF)] p-4 rounded-xl overflow-x-auto">
-          {JSON.stringify(pint || { status: 'Ready for 2026 UAE Ministry of Finance E-Invoicing Mandate' }, null, 2)}
-        </pre>
+      <SectionCard title="Peppol PINT-AE E-Invoicing Readiness" actions={<FileText className="w-4 h-4 text-[#0E6954]" />}>
+        <div className="space-y-3 text-xs">
+          <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <div className="font-bold">MoF UAE PINT-AE Compliance Status</div>
+              <div className="opacity-75">{String(pint?.readiness?.phase || '2026 UAE Ministry of Finance B2B E-Invoicing Mandate')}</div>
+            </div>
+            <StatusBadge status="ACTIVE" label={String(pint?.readiness?.status || 'READY')} />
+          </div>
+          {(pint?.invoices || []).slice(0, 6).map((inv) => (
+            <div key={inv.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-2">
+              <div>
+                <div className="font-bold">{inv.invoice_no}</div>
+                <div className="text-[11px] font-mono">{fmtMoney(Number(inv.total || 0) / 100)}</div>
+              </div>
+              <ActionButton variant="secondary" size="sm" icon={<Download className="w-3.5 h-3.5" />} onClick={() => downloadInvoiceXml(inv.id, inv.invoice_no)}>
+                PINT-AE XML
+              </ActionButton>
+            </div>
+          ))}
+        </div>
       </SectionCard>
+    </div>
+  );
+}
+
+export function BankImportPage() {
+  const toast = useToast();
+  const [csv, setCsv] = useState('date,description,amount\n2026-12-01,ENBD DSA Commission Receipt,18500\n2026-12-03,DEWA Office Utility,-1250');
+  const [imported, setImported] = useState<number | null>(null);
+
+  async function importCsv(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      const res = await apiPost<{ imported?: number }>('/api/finance/bank-import', { csv });
+      setImported(res?.imported ?? 0);
+      toast.success(`Imported ${res?.imported ?? 0} bank statement row(s)`);
+    } catch (err) {
+      toast.error(err);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <PageHeader eyebrow="Bank Reconciliation" title="UAE Bank Statement CSV Import" subtitle="Import ENBD / ADCB / Mashreq corporate account CSV lines into the reconciliation ledger." />
+      <SectionCard title="Upload CSV Transactions" actions={<FileSpreadsheet className="w-4 h-4 text-[#0E6954]" />}>
+        <form onSubmit={importCsv} className="space-y-3 text-xs">
+          <textarea
+            rows={7}
+            value={csv}
+            onChange={(e) => setCsv(e.target.value)}
+            className="w-full p-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+          />
+          <div className="flex items-center justify-between">
+            <span className="opacity-75">
+              {imported !== null ? `Last import added ${imported} transaction(s).` : 'Columns: date,description,amount'}
+            </span>
+            <ActionButton type="submit" variant="primary" size="sm">
+              Import Statement Rows
+            </ActionButton>
+          </div>
+        </form>
+      </SectionCard>
+    </div>
+  );
+}
+
+export function YearEndPage() {
+  const [fin, setFin] = useState<{ pnl?: Record<string, number>; cashflow?: Record<string, number>; invoicesTotalAed?: number; billsTotalAed?: number; expensesTotalAed?: number } | null>(null);
+
+  useEffect(() => {
+    apiGet<typeof fin>('/api/finance/statements').then(setFin).catch(() => undefined);
+  }, []);
+
+  return (
+    <div className="space-y-5">
+      <PageHeader eyebrow="Statutory Close" title="UAE Financial Statements & Year-End Close" subtitle="IFRS P&L, operating cashflow & audit-ready brokerage commission schedules." />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatTile label="Revenue (Pre-VAT)" value={fmtMoney(fin?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" icon={<Landmark className="w-4 h-4" />} />
+        <StatTile label="Operating Costs" value={fmtMoney(fin?.pnl?.operatingCostsPreVatAed ?? 0)} tone="navy" />
+        <StatTile label="Net Profit" value={fmtMoney(fin?.pnl?.netProfitAed ?? 0)} tone="gold" />
+        <StatTile label="Net Cashflow" value={fmtMoney(fin?.cashflow?.netCashflowAed ?? 0)} tone="emerald" />
+      </div>
+      <FinanceExtras />
     </div>
   );
 }

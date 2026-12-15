@@ -1,39 +1,62 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Download, ListChecks, Plus, Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost, downloadAuthFile } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { ActionButton, EmptyState, PageHeader, SectionCard } from '../ui/kit';
 
-interface CustomListDef {
+interface CustomFieldDef {
   key: string;
-  title: string;
+  label: string;
+  type: 'text' | 'number' | 'date' | 'status' | 'yes_no';
+  required?: boolean;
+}
+
+interface CustomListDef {
+  id: number;
+  key: string;
+  name: string;
   description?: string;
-  columns?: string[];
+  fields: CustomFieldDef[];
 }
 
 export function CustomListsPage() {
   const toast = useToast();
+  const navigate = useNavigate();
+  const { key: paramKey } = useParams<{ key?: string }>();
+
   const [lists, setLists] = useState<CustomListDef[]>([]);
-  const [selectedKey, setSelectedKey] = useState<string>('');
-  const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
-  const [newListTitle, setNewListTitle] = useState('');
-  const [newRowLabel, setNewRowLabel] = useState('');
+  const [selectedKey, setSelectedKey] = useState<string>(paramKey || '');
+  const [activeList, setActiveList] = useState<CustomListDef | null>(null);
+  const [rows, setRows] = useState<Array<{ id: number; data: Record<string, unknown>; created_by_name?: string }>>([]);
+  const [newListName, setNewListName] = useState('');
+  const [rowDraft, setRowDraft] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (paramKey) setSelectedKey(paramKey);
+  }, [paramKey]);
 
   const loadLists = useCallback(async () => {
     try {
       const res = await apiGet<{ lists?: CustomListDef[] }>('/api/lists');
       const items = Array.isArray(res?.lists) ? res.lists : [];
       setLists(items);
-      if (items[0] && !selectedKey) setSelectedKey(items[0].key);
+      if (items[0] && !selectedKey && !paramKey) {
+        setSelectedKey(items[0].key);
+      }
     } catch {
       // ignore
     }
-  }, [selectedKey]);
+  }, [paramKey, selectedKey]);
 
-  const loadRows = useCallback(async (key: string) => {
-    if (!key) return;
+  const loadRows = useCallback(async (listKey: string) => {
+    if (!listKey) return;
     try {
-      const res = await apiGet<{ rows?: Array<Record<string, unknown>> }>(`/api/lists/${encodeURIComponent(key)}`);
+      const res = await apiGet<{
+        list?: CustomListDef;
+        rows?: Array<{ id: number; data: Record<string, unknown>; created_by_name?: string }>;
+      }>(`/api/lists/${encodeURIComponent(listKey)}`);
+      setActiveList(res?.list || null);
       setRows(Array.isArray(res?.rows) ? res.rows : []);
     } catch {
       setRows([]);
@@ -50,13 +73,24 @@ export function CustomListsPage() {
 
   async function createList(e: React.FormEvent) {
     e.preventDefault();
-    if (!newListTitle.trim()) return;
+    if (!newListName.trim()) return;
     try {
-      const key = newListTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
-      await apiPost('/api/lists', { key, title: newListTitle.trim(), columns: ['Item', 'Owner', 'Notes'] });
-      setNewListTitle('');
+      const created = await apiPost<CustomListDef>('/api/lists', {
+        name: newListName.trim(),
+        description: 'Betterway custom brokerage tracker',
+        visible_to: 'all',
+        fields: [
+          { key: 'item', label: 'Item / Contact', type: 'text', required: true },
+          { key: 'owner', label: 'Owner / Bank', type: 'text', required: false },
+          { key: 'notes', label: 'Notes', type: 'text', required: false },
+        ],
+      });
+      setNewListName('');
       toast.success('Custom list created');
-      setSelectedKey(key);
+      if (created?.key) {
+        setSelectedKey(created.key);
+        navigate(`/lists/${encodeURIComponent(created.key)}`);
+      }
       loadLists();
     } catch (err) {
       toast.error(err);
@@ -65,27 +99,36 @@ export function CustomListsPage() {
 
   async function addRow(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedKey || !newRowLabel.trim()) return;
+    if (!selectedKey) return;
     try {
       await apiPost(`/api/lists/${encodeURIComponent(selectedKey)}/rows`, {
-        data: { Item: newRowLabel.trim(), Status: 'ACTIVE' },
+        data: rowDraft,
       });
-      setNewRowLabel('');
+      setRowDraft({});
+      toast.success('Row added');
       loadRows(selectedKey);
     } catch (err) {
       toast.error(err);
     }
   }
 
-  async function removeRow(id: string) {
+  async function removeRow(id: number) {
     if (!selectedKey) return;
     try {
-      await apiDelete(`/api/lists/${encodeURIComponent(selectedKey)}/rows/${encodeURIComponent(id)}`);
+      await apiDelete(`/api/lists/${encodeURIComponent(selectedKey)}/rows/${encodeURIComponent(String(id))}`);
       loadRows(selectedKey);
     } catch (err) {
       toast.error(err);
     }
   }
+
+  const columns: CustomFieldDef[] =
+    activeList?.fields && activeList.fields.length > 0
+      ? activeList.fields
+      : [
+          { key: 'item', label: 'Item', type: 'text' },
+          { key: 'notes', label: 'Notes', type: 'text' },
+        ];
 
   return (
     <div className="space-y-5">
@@ -112,8 +155,8 @@ export function CustomListsPage() {
           <form onSubmit={createList} className="flex gap-2 mb-3">
             <input
               type="text"
-              value={newListTitle}
-              onChange={(e) => setNewListTitle(e.target.value)}
+              value={newListName}
+              onChange={(e) => setNewListName(e.target.value)}
               placeholder="New list title…"
               className="flex-1 h-9 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]"
             />
@@ -126,54 +169,84 @@ export function CustomListsPage() {
               <button
                 key={l.key}
                 type="button"
-                onClick={() => setSelectedKey(l.key)}
+                onClick={() => {
+                  setSelectedKey(l.key);
+                  navigate(`/lists/${encodeURIComponent(l.key)}`);
+                }}
                 className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
                   selectedKey === l.key
                     ? 'bg-[#0E6954] text-white'
                     : 'bg-[var(--bwos-surface-2,#F6F4EF)] hover:bg-black/5'
                 }`}
               >
-                {l.title}
+                {l.name}
               </button>
             ))}
           </div>
         </SectionCard>
 
-        <SectionCard title={selectedKey ? `Rows — ${selectedKey}` : 'Select a List'} className="lg:col-span-2">
+        <SectionCard title={activeList ? activeList.name : selectedKey ? `List — ${selectedKey}` : 'Select a List'} className="lg:col-span-2">
           {!selectedKey ? (
             <EmptyState icon={<ListChecks className="w-5 h-5" />} title="Create or select a custom list" />
           ) : (
-            <div className="space-y-3">
-              <form onSubmit={addRow} className="flex gap-2">
-                <input
-                  type="text"
-                  value={newRowLabel}
-                  onChange={(e) => setNewRowLabel(e.target.value)}
-                  placeholder="Add list entry…"
-                  className="flex-1 h-9 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]"
-                />
+            <div className="space-y-4">
+              <form onSubmit={addRow} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                {columns.slice(0, 3).map((col) => (
+                  <input
+                    key={col.key}
+                    type={col.type === 'number' ? 'number' : col.type === 'date' ? 'date' : 'text'}
+                    required={col.required}
+                    value={rowDraft[col.key] || ''}
+                    onChange={(e) => setRowDraft((prev) => ({ ...prev, [col.key]: e.target.value }))}
+                    placeholder={col.label}
+                    className="h-9 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]"
+                  />
+                ))}
                 <ActionButton type="submit" variant="primary" size="sm">
                   Add Row
                 </ActionButton>
               </form>
-              <div className="space-y-2">
-                {rows.map((r, idx) => (
-                  <div
-                    key={String(r.id || idx)}
-                    className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between text-xs"
-                  >
-                    <span className="truncate">{JSON.stringify(r.data || r)}</span>
-                    {Boolean(r.id) && (
-                      <button
-                        type="button"
-                        onClick={() => removeRow(String(r.id))}
-                        className="text-rose-600 p-1 hover:bg-rose-500/10 rounded cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-muted,#516075)]">
+                      {columns.map((col) => (
+                        <th key={col.key} className="py-2 pr-3 font-semibold">
+                          {col.label}
+                        </th>
+                      ))}
+                      <th className="py-2 pr-3 font-semibold">Added By</th>
+                      <th className="py-2 text-right font-semibold">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
+                    {rows.map((r) => (
+                      <tr key={r.id}>
+                        {columns.map((col) => (
+                          <td key={col.key} className="py-2.5 pr-3">
+                            {col.type === 'yes_no'
+                              ? r.data?.[col.key]
+                                ? 'Yes'
+                                : 'No'
+                              : String(r.data?.[col.key] ?? '—')}
+                          </td>
+                        ))}
+                        <td className="py-2.5 pr-3 opacity-75">{r.created_by_name || 'Staff'}</td>
+                        <td className="py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => removeRow(r.id)}
+                            className="text-rose-600 p-1 hover:bg-rose-500/10 rounded cursor-pointer"
+                            aria-label="Delete row"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}

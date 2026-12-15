@@ -4,10 +4,12 @@ import { fetchPendingDecisions, PENDING_DECISIONS_EVENT, type OwnerDecisionItem 
 import { OwnerDecisionList } from '../components/OwnerDecisionList';
 import { ActionButton, PageHeader, SectionCard, SkeletonRows, TabsBar } from '../ui/kit';
 
+type DecisionFilter = 'ALL' | 'owner_approval' | 'seal' | 'delete' | 'master_log' | 'withdrawal';
+
 export function DecisionsPage() {
   const [decisions, setDecisions] = useState<OwnerDecisionItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'ALL' | 'OWNER_APPROVAL' | 'SEAL' | 'DELETE' | 'MASTER_LOG' | 'WITHDRAWAL'>('ALL');
+  const [filter, setFilter] = useState<DecisionFilter>('ALL');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,11 +52,11 @@ export function DecisionsPage() {
         onChange={setFilter}
         tabs={[
           { id: 'ALL', label: 'All Pending', count: decisions.length },
-          { id: 'OWNER_APPROVAL', label: 'Approvals', count: decisions.filter((d) => d.kind === 'OWNER_APPROVAL').length },
-          { id: 'SEAL', label: 'Company Seals', count: decisions.filter((d) => d.kind === 'SEAL').length },
-          { id: 'DELETE', label: 'Recycle Bin', count: decisions.filter((d) => d.kind === 'DELETE').length },
-          { id: 'MASTER_LOG', label: 'Master Log', count: decisions.filter((d) => d.kind === 'MASTER_LOG').length },
-          { id: 'WITHDRAWAL', label: 'Withdrawals', count: decisions.filter((d) => d.kind === 'WITHDRAWAL').length },
+          { id: 'owner_approval', label: 'Approvals', count: decisions.filter((d) => d.kind === 'owner_approval').length },
+          { id: 'seal', label: 'Company Seals', count: decisions.filter((d) => d.kind === 'seal').length },
+          { id: 'delete', label: 'Recycle Bin', count: decisions.filter((d) => d.kind === 'delete').length },
+          { id: 'master_log', label: 'Master Log', count: decisions.filter((d) => d.kind === 'master_log').length },
+          { id: 'withdrawal', label: 'Withdrawals', count: decisions.filter((d) => d.kind === 'withdrawal').length },
         ]}
       />
 
