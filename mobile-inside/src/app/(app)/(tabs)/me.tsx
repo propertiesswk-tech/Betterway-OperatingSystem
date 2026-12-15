@@ -1,0 +1,209 @@
+import Constants from 'expo-constants';
+import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, AppState, Linking, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
+
+import { BwLive } from '../../../../modules/bw-live';
+import { Icon } from '@/components/icon';
+import { Avatar, Card, Header, ListRow, Pill, Screen, SectionTitle, Txt } from '@/components/ui';
+import { UpdateBanner } from '@/components/update-notice';
+import { useAuth } from '@/lib/auth';
+import { getActiveApiBaseUrl } from '@/lib/config';
+import { useLiveConnected } from '@/lib/live';
+import { deliveryHealth, registerForPush, type DeliveryHealth } from '@/lib/push';
+import { Brand, space, useTheme } from '@/lib/theme';
+
+/** Displays "Version 1.2.1 (build 5)" so staff and IT can verify the installed Betterway Inside build. */
+function appVersionText(): string {
+  const cfg = Constants.expoConfig;
+  const version = cfg?.version ?? '1.2.1';
+  const build = Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 5;
+  return `Version ${version}${build ? ` (build ${build})` : ''}`;
+}
+
+export default function Me() {
+  const t = useTheme();
+  const { boot, signOut, biometricLabel, biometricEnabled, setBiometricEnabled } = useAuth();
+  const live = useLiveConnected();
+  if (!boot) return null;
+  const { user, line, eibor } = boot;
+
+  return (
+    <Screen>
+      <Header title="You" />
+      <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
+        <UpdateBanner />
+        <View style={{ alignItems: 'center', padding: space.xl, gap: space.sm }}>
+          <Avatar name={user.name} size={84} tone={Brand.midnight} />
+          <Txt variant="title">{user.name}</Txt>
+          <Txt variant="muted">{user.role}</Txt>
+        </View>
+
+        <SectionTitle>My line & live status</SectionTitle>
+        <Card style={{ marginHorizontal: space.lg, gap: space.md }}>
+          <Row label="Live connection" ok={live} text={live ? 'Connected to Betterway OS' : 'Reconnecting…'} />
+          <Row
+            label="Cloud PBX"
+            ok={line.pbx_configured && Boolean(line.extension)}
+            text={line.extension ? `Ext ${line.extension.number}` : line.pbx_configured ? 'No extension yet' : 'Ready'}
+          />
+          <Row label="SMS gateway" ok={line.sms_enabled} text={line.sms_enabled ? 'Available' : 'Unavailable'} />
+          {eibor?.threeMonth ? (
+            <Row label="3M EIBOR" ok text={`${Number(eibor.threeMonth).toFixed(2)}%`} />
+          ) : null}
+        </Card>
+
+        {Platform.OS === 'android' && BwLive.available ? <InstantAlerts userId={user.id} /> : null}
+
+        <SectionTitle>Learn</SectionTitle>
+        <Card style={{ marginHorizontal: space.lg, padding: 0, overflow: 'hidden' }}>
+          <ListRow
+            title="Betterway Mortgage Academy"
+            subtitle="CBUAE DBR/LTV rules, UAE bank underwriting & certification"
+            left={<Icon name="book" size={24} color={t.brand} />}
+            onPress={() => router.push('/academy')}
+          />
+        </Card>
+
+        <SectionTitle>Security</SectionTitle>
+        <Card style={{ marginHorizontal: space.lg, gap: space.md }}>
+          {biometricLabel ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View style={{ flex: 1 }}>
+                <Txt variant="label">Lock with {biometricLabel}</Txt>
+                <Txt variant="small">Require {biometricLabel} after 5 minutes in background</Txt>
+              </View>
+              <Switch value={biometricEnabled} onValueChange={(v) => void setBiometricEnabled(v)} />
+            </View>
+          ) : (
+            <Txt variant="muted">Enable Face ID or fingerprint on this device to lock Betterway Inside.</Txt>
+          )}
+        </Card>
+
+        <SectionTitle>Account</SectionTitle>
+        <Card style={{ marginHorizontal: space.lg, padding: 0, overflow: 'hidden' }}>
+          <ListRow
+            title="Open Betterway OS"
+            subtitle="Full web Mortgage Desk, Pipeline & Owner Suite"
+            left={<Icon name="globe" size={22} color={t.brand} />}
+            onPress={() => void Linking.openURL(getActiveApiBaseUrl())}
+          />
+          <ListRow
+            title="Privacy policy"
+            subtitle="Betterway Mortgage Broker L.L.C (DET 1193921)"
+            left={<Icon name="shield" size={22} color={Brand.gold} />}
+            onPress={() => void Linking.openURL(`${getActiveApiBaseUrl()}/privacy`)}
+          />
+          <ListRow
+            title="Sign out"
+            left={<Icon name="logout" size={22} color={t.danger} />}
+            onPress={() =>
+              Alert.alert('Sign out of Betterway Inside?', undefined, [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+              ])
+            }
+          />
+        </Card>
+        <Txt variant="small" style={{ textAlign: 'center', marginTop: space.xl }}>
+          Betterway Inside · {user.email}
+        </Txt>
+        <Txt variant="small" style={{ textAlign: 'center', marginTop: space.xs }}>
+          {appVersionText()}
+        </Txt>
+      </ScrollView>
+    </Screen>
+  );
+}
+
+function InstantAlerts({ userId }: { userId: number }) {
+  const [h, setH] = useState<DeliveryHealth | null>(null);
+  const check = useCallback(() => {
+    void deliveryHealth().then(setH);
+  }, []);
+  useEffect(() => {
+    check();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
+    return () => sub.remove();
+  }, [check]);
+  if (!h) return null;
+  return (
+    <>
+      <SectionTitle>Instant alerts</SectionTitle>
+      <Card style={{ marginHorizontal: space.lg, gap: space.md }}>
+        <FixRow
+          label="Notifications"
+          ok={h.notifications}
+          okText="On"
+          fixText="Turn on"
+          onFix={() =>
+            void registerForPush(userId).then((allowed) => {
+              if (!allowed) BwLive.openNotificationSettings();
+              check();
+            })
+          }
+        />
+        <FixRow
+          label="Works when app is closed"
+          ok={h.background && h.liveRunning}
+          okText="Yes"
+          fixText="Allow"
+          onFix={() => (h.liveRunning ? BwLive.openBatterySettings() : void registerForPush(userId).then(check))}
+        />
+        <FixRow
+          label="Full-screen calls"
+          ok={h.fullScreenCalls}
+          okText="On"
+          fixText="Allow"
+          onFix={() => BwLive.openFullScreenSettings()}
+        />
+        <Txt variant="small">
+          With all three enabled, team calls ring over the lock screen and messages arrive instantly even when Betterway Inside is closed.
+        </Txt>
+      </Card>
+    </>
+  );
+}
+
+function FixRow({ label, ok, okText, fixText, onFix }: { label: string; ok: boolean; okText: string; fixText: string; onFix: () => void }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+      <Txt variant="label" style={{ flex: 1 }}>
+        {label}
+      </Txt>
+      {ok ? (
+        <Pill label={okText} tone={t.success} />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${fixText}: ${label}`}
+          onPress={onFix}
+          hitSlop={8}
+          style={({ pressed }) => ({
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            borderRadius: 999,
+            backgroundColor: pressed ? Brand.emeraldDeep : t.brand,
+          })}
+        >
+          <Txt variant="label" color={t.onBrand}>
+            {fixText}
+          </Txt>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function Row({ label, ok, text }: { label: string; ok: boolean; text: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+      <Txt variant="label" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
+        {label}
+      </Txt>
+      <Pill label={text} tone={ok ? t.success : t.textMuted} />
+    </View>
+  );
+}

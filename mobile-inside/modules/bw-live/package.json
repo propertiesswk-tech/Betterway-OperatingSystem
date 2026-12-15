@@ -1,0 +1,7 @@
+{
+  "name": "bw-live",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "description": "Betterway Inside always-on Android foreground SSE service, full-screen incoming calls, and FLAG_SECURE vault protection."
+}

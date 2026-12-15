@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Betterway Inside</string>
-    <string name="inside_start_url">https://os.betterwaymortgages.ae/inside</string>
-    <string name="inside_version_name">1.0.0</string>
-    <string name="channel_messages_name">Betterway Inside Messages</string>
-    <string name="channel_messages_desc">Internal staff chats, Lead Vault shares, and Cloud PBX alerts</string>
-</resources>
