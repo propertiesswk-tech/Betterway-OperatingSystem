@@ -1,8 +1,41 @@
 import type { FastifyRequest } from 'fastify'
+import { q } from '../db'
 import { config } from '../config'
-import { can, type Filter, type ListParams } from '../engine'
+import { ENTITIES } from '../../shared/entities'
+import { audit, can, getDef, type Ctx, type Filter, type ListParams } from '../engine'
 import type { Action } from '../../shared/types'
-import { bad, forbidden, HttpError } from '../util'
+import { bad, forbidden, HttpError, nowIso } from '../util'
+
+export function reqCtx(req: FastifyRequest): Ctx {
+  return req.ctx ?? { user: req.user ?? null }
+}
+
+export function logAudit(
+  ctx: Ctx,
+  entityName: string,
+  recordId: number,
+  action: string,
+  details: unknown = {},
+  label = '',
+): void {
+  if (entityName in ENTITIES) {
+    audit(ctx, getDef(entityName), recordId, action, details, label)
+    return
+  }
+  q.run(
+    `INSERT INTO audit_log(at, user_id, user_name, entity, record_id, record_label, action, changes, ip)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    nowIso(),
+    ctx.user?.id ?? null,
+    ctx.user?.name ?? 'System',
+    entityName,
+    recordId,
+    label,
+    action,
+    JSON.stringify(details ?? {}),
+    ctx.ip ?? null,
+  )
+}
 
 export function need(req: FastifyRequest, module: string, action: Action = 'view', opts: { portal?: boolean } = {}) {
   if (req.user?.party_id && !opts.portal) throw forbidden('This area is for company staff')

@@ -127,6 +127,7 @@ export function websiteRelayedClientIp(headers: Record<string, any> | undefined)
 export function isTrustedProxyPeer(addr: string | undefined): boolean {
   if (!addr) return false
   const clean = addr.trim().replace(/^::ffff:/i, '')
+  if (!net.isIP(clean)) return false
   return clean === '127.0.0.1' || clean === '::1' || isPrivateIp(clean)
 }
 

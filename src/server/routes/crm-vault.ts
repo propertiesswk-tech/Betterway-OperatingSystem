@@ -1,0 +1,206 @@
+import crypto from 'node:crypto'
+import type { FastifyPluginAsync } from 'fastify'
+import { q } from '../db'
+import { MASK } from '../engine'
+import { isOwnerBwUser } from '../../shared/bw-staff-access'
+import { decryptSecret, encryptSecret, hmacWithAppSecret } from '../settings'
+import { bad, forbidden, notFound, nowIso } from '../util'
+import { body, idOf } from './helpers'
+
+function maskPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '')
+  if (digits.length < 4) return MASK
+  return `+971 *** *** ${digits.slice(-4)}`
+}
+
+function maskEmail(raw: string): string {
+  const parts = raw.split('@')
+  if (parts.length !== 2) return MASK
+  return `${parts[0]!.slice(0, 2)}***@${parts[1]}`
+}
+
+export const crmVaultRoutes: FastifyPluginAsync = async app => {
+  app.get('/api/crm-vault/leads', async req => {
+    const user = req.user!
+    if (user.party_id) throw forbidden('Staff only')
+    const owner = isOwnerBwUser(user)
+    const rows = owner
+      ? q.all<any>(`SELECT * FROM crm_vault_leads WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 500`)
+      : q.all<any>(
+          `SELECT * FROM crm_vault_leads WHERE deleted_at IS NULL AND assigned_user_id = ? ORDER BY id DESC LIMIT 500`,
+          user.id,
+        )
+
+    const leads = rows.map(r => {
+      const name = decryptSecret(r.client_name_enc)
+      const phone = decryptSecret(r.phone_enc)
+      const email = decryptSecret(r.email_enc)
+      const canUnmask = owner && (req.query as any)?.unmask === '1'
+      return {
+        id: r.id,
+        clientName: owner ? name : `Vault Client #${r.id}`,
+        phone: canUnmask ? phone : maskPhone(phone),
+        email: canUnmask ? email : email ? maskEmail(email) : '',
+        phoneLast4: r.phone_last4,
+        communityArea: r.community_area,
+        mortgagePurpose: r.mortgage_purpose,
+        loanBand: r.loan_band,
+        source: r.source,
+        advisorBrief: r.advisor_brief,
+        shareMode: r.share_mode,
+        status: r.status,
+        assignedUserId: r.assigned_user_id,
+        assignedAt: r.assigned_at,
+        agentNotes: r.agent_notes,
+        lastContactedAt: r.last_contacted_at,
+        createdAt: r.created_at,
+      }
+    })
+
+    return { ok: true, isOwner: owner, leads }
+  })
+
+  app.post('/api/crm-vault/leads', async (req, reply) => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners can load records into the CRM Privacy Vault')
+    const b = body<Record<string, any>>(req)
+    const name = String(b.client_name ?? b.name ?? '').trim()
+    const phone = String(b.phone ?? '').trim()
+    if (!name || !phone) throw bad('client_name and phone are required')
+    const email = String(b.email ?? '').trim()
+    const digits = phone.replace(/\D/g, '')
+    const now = nowIso()
+    const id = q.insert(
+      `INSERT INTO crm_vault_leads(
+         phone_last4, client_name_enc, phone_enc, phone_hash, email_enc, email_hash,
+         private_details_enc, community_area, mortgage_purpose, loan_band, source, advisor_brief,
+         share_mode, status, assigned_user_id, created_by, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'In Vault', ?, ?, ?, ?)`,
+      digits.slice(-4),
+      encryptSecret(name),
+      encryptSecret(phone),
+      hmacWithAppSecret(`vault_phone:${digits}`),
+      email ? encryptSecret(email) : '',
+      email ? hmacWithAppSecret(`vault_email:${email.toLowerCase()}`) : '',
+      b.private_details ? encryptSecret(String(b.private_details)) : '',
+      b.community_area || '',
+      b.mortgage_purpose || 'Residential Purchase',
+      b.loan_band || '',
+      b.source || 'Owner Vault',
+      b.advisor_brief || '',
+      b.share_mode || 'masked',
+      b.assigned_user_id ? Number(b.assigned_user_id) : null,
+      req.user!.id,
+      now,
+      now,
+    )
+    reply.code(201)
+    return { ok: true, id, phoneLast4: digits.slice(-4) }
+  })
+
+  app.post('/api/crm-vault/leads/:id/assign', async req => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners can assign vault leads')
+    const id = idOf((req.params as { id: string }).id)
+    const b = body<{ user_id?: number; advisor_brief?: string }>(req)
+    const targetUserId = b.user_id ? Number(b.user_id) : null
+    const now = nowIso()
+    q.run(
+      `UPDATE crm_vault_leads
+       SET assigned_user_id = ?, assigned_by_user_id = ?, assigned_at = ?, advisor_brief = COALESCE(?, advisor_brief), status = COALESCE(?, status), updated_at = ?
+       WHERE id = ? AND deleted_at IS NULL`,
+      targetUserId,
+      req.user!.id,
+      now,
+      b.advisor_brief ?? null,
+      targetUserId ? 'Assigned' : 'In Vault',
+      now,
+      id,
+    )
+    q.insert(
+      `INSERT INTO crm_vault_logs(vault_lead_id, user_id, user_name, channel, status, summary, created_at)
+       VALUES (?, ?, ?, 'ASSIGN', 'Assigned', ?, ?)`,
+      id,
+      req.user!.id,
+      req.user!.name,
+      `Assigned to user #${targetUserId ?? 'unassigned'}`,
+      now,
+    )
+    return { ok: true }
+  })
+
+  app.post('/api/crm-vault/leads/:id/reveal', async req => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may unmask CRM Vault numbers')
+    const id = idOf((req.params as { id: string }).id)
+    const b = body<{ reason?: string }>(req)
+    const reason = String(b.reason ?? '').trim()
+    if (reason.length < 4) throw bad('Provide an audit reason before unmasking vault PII')
+    const row = q.get<any>(`SELECT * FROM crm_vault_leads WHERE id = ? AND deleted_at IS NULL`, id)
+    if (!row) throw notFound('Vault lead not found')
+
+    q.insert(
+      `INSERT INTO crm_vault_logs(vault_lead_id, user_id, user_name, channel, status, summary, created_at)
+       VALUES (?, ?, ?, 'UNMASK', 'Revealed', ?, ?)`,
+      id,
+      req.user!.id,
+      req.user!.name,
+      `Owner reveal: ${reason.slice(0, 200)}`,
+      nowIso(),
+    )
+    return {
+      ok: true,
+      id,
+      clientName: decryptSecret(row.client_name_enc),
+      phone: decryptSecret(row.phone_enc),
+      email: decryptSecret(row.email_enc),
+      privateDetails: decryptSecret(row.private_details_enc),
+    }
+  })
+
+  app.post('/api/crm-vault/leads/:id/log', async (req, reply) => {
+    const id = idOf((req.params as { id: string }).id)
+    const row = q.get<{ assigned_user_id: number | null }>(`SELECT assigned_user_id FROM crm_vault_leads WHERE id = ? AND deleted_at IS NULL`, id)
+    if (!row) throw notFound('Vault lead not found')
+    if (!isOwnerBwUser(req.user) && Number(row.assigned_user_id) !== Number(req.user!.id)) {
+      throw forbidden('Vault lead not assigned to you')
+    }
+    const b = body<{ channel?: string; status?: string; summary?: string }>(req)
+    const now = nowIso()
+    const logId = q.insert(
+      `INSERT INTO crm_vault_logs(vault_lead_id, user_id, user_name, channel, status, summary, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      req.user!.id,
+      req.user!.name,
+      b.channel || 'Call',
+      b.status || 'Logged',
+      String(b.summary ?? '').slice(0, 1000),
+      now,
+    )
+    q.run(`UPDATE crm_vault_leads SET last_contacted_at = ?, updated_at = ? WHERE id = ?`, now, now, id)
+    reply.code(201)
+    return { ok: true, id: logId }
+  })
+
+  app.post('/api/crm-vault/leads/:id/remark', async (req, reply) => {
+    const id = idOf((req.params as { id: string }).id)
+    const row = q.get<{ assigned_user_id: number | null }>(`SELECT assigned_user_id FROM crm_vault_leads WHERE id = ? AND deleted_at IS NULL`, id)
+    if (!row) throw notFound('Vault lead not found')
+    if (!isOwnerBwUser(req.user) && Number(row.assigned_user_id) !== Number(req.user!.id)) {
+      throw forbidden('Vault lead not assigned to you')
+    }
+    const b = body<{ outcome?: string; body?: string; next_follow_up_at?: string }>(req)
+    const now = nowIso()
+    const rid = q.insert(
+      `INSERT INTO crm_vault_remarks(vault_lead_id, user_id, user_name, outcome, body, next_follow_up_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      req.user!.id,
+      req.user!.name,
+      b.outcome || 'Follow-Up',
+      String(b.body ?? '').slice(0, 2000),
+      b.next_follow_up_at || null,
+      now,
+    )
+    reply.code(201)
+    return { ok: true, id: rid, token: crypto.randomUUID() }
+  })
+}

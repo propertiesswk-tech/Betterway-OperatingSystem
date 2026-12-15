@@ -1,0 +1,302 @@
+import crypto from 'node:crypto'
+import type { FastifyPluginAsync } from 'fastify'
+import { inDemo, q } from '../db'
+import { audit, createRecord, getDef } from '../engine'
+import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import { calculateUaeEosbGratuity, generateMohreWpsSif } from '../../shared/mortgage/statutory'
+import { pgPubSub } from '../lib/pg-pubsub'
+import { hmacWithAppSecret } from '../settings'
+import { bad, forbidden, fromCents, nowIso, todayStr } from '../util'
+import { extractProxyClientIp } from '../app'
+import { body, idOf, logAudit, need, reqCtx } from './helpers'
+
+const OUD_METHA_LAT = 25.2397
+const OUD_METHA_LNG = 55.3119
+const OFFICE_RADIUS_M = 250
+
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371e3
+  const toRad = (d: number) => (d * Math.PI) / 180
+  const dLat = toRad(lat2 - lat1)
+  const dLon = toRad(lon2 - lon1)
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2)
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
+}
+
+const fieldScope = () => `field-gps:${inDemo() ? 'demo' : 'prod'}`
+
+export const fieldGpsRoutes: FastifyPluginAsync = async app => {
+  app.get('/api/field-gps/sessions', async req => {
+    const user = req.user!
+    const role = resolveBwRole(user)
+    const canSeeAll = isOwnerBwUser(user) || role === 'OPERATIONS_MANAGER' || role === 'TEAM_MANAGER' || role === 'HR_MANAGER'
+    const rows = canSeeAll
+      ? q.all(`SELECT * FROM field_sessions WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 200`)
+      : q.all(`SELECT * FROM field_sessions WHERE deleted_at IS NULL AND user_id = ? ORDER BY id DESC LIMIT 100`, user.id)
+    return { ok: true, sessions: rows }
+  })
+
+  app.post('/api/field-gps/start', async (req, reply) => {
+    const user = req.user!
+    const b = body<{ assigned_location?: string; purpose?: string; destination?: string; lat?: number; lng?: number; accuracy_m?: number }>(req)
+    const location = String(b.assigned_location || b.destination || b.purpose || 'Bank / Client Meeting').trim()
+    const lat = Number(b.lat ?? OUD_METHA_LAT)
+    const lng = Number(b.lng ?? OUD_METHA_LNG)
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw bad('Valid GPS coordinates are required')
+
+    const empRow = q.get<{ id: number }>(`SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL`, user.id)
+    const employeeId = empRow?.id ?? q.val<number>(`SELECT id FROM employees WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 1`) ?? 1
+    const now = nowIso()
+    const endIso = new Date(Date.now() + 8 * 3600_000).toISOString()
+
+    const rec = createRecord(
+      getDef('field_sessions'),
+      {
+        employee_id: employeeId,
+        user_id: user.id,
+        duty_date: todayStr(),
+        scheduled_start: now,
+        scheduled_end: endIso,
+        started_at: now,
+        status: 'Active (On Duty)',
+        assigned_location: location,
+        last_location_at: now,
+        last_lat: String(lat),
+        last_lng: String(lng),
+        gps_accuracy_m: Number(b.accuracy_m ?? 20),
+        notes: b.purpose || '',
+      },
+      reqCtx(req),
+    )
+    void pgPubSub.publish(fieldScope(), { type: 'start', sessionId: rec.id, userId: user.id, userName: user.name, lat, lng, location })
+    reply.code(201)
+    return { ok: true, id: rec.id, session: rec }
+  })
+
+  app.post('/api/field-gps/:id/ping', async req => {
+    const id = idOf((req.params as { id: string }).id)
+    const b = body<{ lat?: number; lng?: number; accuracy_m?: number }>(req)
+    const lat = Number(b.lat)
+    const lng = Number(b.lng)
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw bad('Valid lat and lng required')
+    const now = nowIso()
+    q.run(
+      `UPDATE field_sessions SET last_lat = ?, last_lng = ?, gps_accuracy_m = ?, last_location_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      String(lat),
+      String(lng),
+      Number(b.accuracy_m ?? 20),
+      now,
+      now,
+      id,
+      req.user!.id,
+    )
+    void pgPubSub.publish(fieldScope(), { type: 'ping', sessionId: id, userId: req.user!.id, lat, lng, at: now })
+    return { ok: true }
+  })
+
+  app.post('/api/field-gps/:id/complete', async req => {
+    const id = idOf((req.params as { id: string }).id)
+    const b = body<{ outcome_notes?: string }>(req)
+    const now = nowIso()
+    q.run(
+      `UPDATE field_sessions SET status = 'Completed (Off Duty)', notes = COALESCE(?, notes), ended_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      b.outcome_notes ? String(b.outcome_notes) : null,
+      now,
+      now,
+      id,
+      req.user!.id,
+    )
+    void pgPubSub.publish(fieldScope(), { type: 'complete', sessionId: id, userId: req.user!.id, at: now })
+    return { ok: true, status: 'Completed (Off Duty)' }
+  })
+
+  app.post('/api/field-gps/:id/sos', async req => {
+    const id = idOf((req.params as { id: string }).id)
+    const b = body<{ reason?: string }>(req)
+    const now = nowIso()
+    q.run(
+      `UPDATE field_sessions SET status = 'SOS Emergency Active', sos_triggered = 1, sos_reason = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      String(b.reason ?? 'Emergency SOS activated'),
+      now,
+      id,
+      req.user!.id,
+    )
+    void pgPubSub.publish(fieldScope(), { type: 'sos', sessionId: id, userId: req.user!.id, userName: req.user!.name, at: now })
+    return { ok: true, status: 'SOS Emergency Active' }
+  })
+
+  app.get('/api/field-gps/stream', async (req, reply) => {
+    const user = req.user!
+    const role = resolveBwRole(user)
+    if (!isOwnerBwUser(user) && role !== 'OPERATIONS_MANAGER' && role !== 'TEAM_MANAGER' && role !== 'HR_MANAGER') {
+      throw forbidden('Live GPS dispatch monitor is restricted to Management')
+    }
+    reply.hijack()
+    reply.raw.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+    })
+    reply.raw.write(`event: ready\ndata: ${JSON.stringify({ ok: true, at: nowIso() })}\n\n`)
+    const unsub = pgPubSub.subscribe(fieldScope(), ev => {
+      reply.raw.write(`event: gps\ndata: ${JSON.stringify(ev)}\n\n`)
+    })
+    const hb = setInterval(() => {
+      reply.raw.write(`: keepalive ${Date.now()}\n\n`)
+    }, 25_000)
+    hb.unref()
+    req.raw.on('close', () => {
+      clearInterval(hb)
+      unsub()
+    })
+  })
+
+  app.get('/api/reception-qr/token', async req => {
+    const role = resolveBwRole(req.user!)
+    if (!isOwnerBwUser(req.user) && role !== 'OFFICE_ADMIN' && role !== 'HR_MANAGER' && role !== 'OPERATIONS_MANAGER') {
+      throw forbidden('Reception kiosk QR display is restricted to Office Admin / HR / Owners')
+    }
+    const bucket = Math.floor(Date.now() / 20_000)
+    const nonce = crypto.randomBytes(8).toString('hex')
+    const sig = hmacWithAppSecret(`rec_qr:${bucket}:${nonce}`).slice(0, 24)
+    return { ok: true, token: `${bucket}.${nonce}.${sig}`, ttlSeconds: 20 }
+  })
+
+  app.post('/api/reception-qr/punch', async req => {
+    const user = req.user!
+    const b = body<{ token?: string; lat?: number; lng?: number; kind?: 'IN' | 'OUT' }>(req)
+    const parts = String(b.token ?? '').trim().split('.')
+    if (parts.length !== 3) throw bad('Invalid QR token format')
+    const [bucketStr, nonce, sig] = parts
+    const bucket = Number(bucketStr)
+    const currentBucket = Math.floor(Date.now() / 20_000)
+    if (!Number.isInteger(bucket) || Math.abs(currentBucket - bucket) > 1) throw bad('Reception QR code expired — scan current code')
+    const expected = hmacWithAppSecret(`rec_qr:${bucket}:${nonce}`).slice(0, 24)
+    if (sig !== expected) throw bad('Invalid reception QR signature')
+
+    if (b.lat !== undefined && b.lng !== undefined) {
+      const dist = haversineMeters(Number(b.lat), Number(b.lng), OUD_METHA_LAT, OUD_METHA_LNG)
+      if (dist > OFFICE_RADIUS_M) throw bad(`Outside Oud Metha HQ geofence (${dist}m away; max ${OFFICE_RADIUS_M}m)`)
+    }
+
+    const nonceHash = crypto.createHash('sha256').update(String(nonce)).digest('hex')
+    const used = q.get<{ nonce_hash: string }>(`SELECT nonce_hash FROM qr_used_nonces WHERE nonce_hash = ?`, nonceHash)
+    if (used) throw bad('QR nonce already redeemed')
+    const now = nowIso()
+    const exp = new Date(Date.now() + 120_000).toISOString()
+    q.run(
+      `INSERT INTO qr_used_nonces(nonce_hash, user_id, window_id, used_at, expires_at) VALUES (?, ?, ?, ?, ?)`,
+      nonceHash,
+      user.id,
+      bucket,
+      now,
+      exp,
+    )
+    logAudit(reqCtx(req), 'attendance', user.id, 'qr_punch', { kind: b.kind || 'IN' })
+    return { ok: true, kind: b.kind || 'IN', at: now }
+  })
+
+  app.get('/api/hr/wps', async req => {
+    need(req, 'hr', 'view')
+    const employees = q.all(
+      `SELECT id, emp_no, name, designation, bank_routing_code, bank_iban, mol_person_id, basic_salary, housing_allowance, transport_allowance, other_allowance, status
+       FROM employees WHERE deleted_at IS NULL AND COALESCE(status, 'Active') IN ('Active', 'Probation') ORDER BY id ASC`,
+    )
+    return { ok: true, employees }
+  })
+
+  app.get('/api/hr/wps/sif', async (req, reply) => {
+    need(req, 'hr', 'export')
+    const query = (req.query ?? {}) as { month?: string }
+    const periodYm = query.month || todayStr().slice(0, 7)
+    const rows = q.all<any>(
+      `SELECT id, emp_no, mol_person_id, bank_routing_code, bank_iban, basic_salary, housing_allowance, transport_allowance, other_allowance
+       FROM employees WHERE deleted_at IS NULL AND COALESCE(status, 'Active') IN ('Active', 'Probation')`,
+    )
+    const sif = generateMohreWpsSif(
+      'BW-1193921',
+      periodYm,
+      rows.map(r => ({
+        molId: String(r.mol_person_id || r.emp_no || r.id),
+        routingCode: String(r.bank_routing_code || '026100101'),
+        iban: String(r.bank_iban || 'AE000000000000000000000'),
+        fixedAed: fromCents(Number(r.basic_salary || 0)),
+        variableAed: fromCents(Number(r.housing_allowance || 0) + Number(r.transport_allowance || 0) + Number(r.other_allowance || 0)),
+      })),
+    )
+    reply
+      .header('content-type', 'text/plain; charset=utf-8')
+      .header('content-disposition', `attachment; filename="betterway-wps-${periodYm}.sif"`)
+    return sif
+  })
+
+  app.post('/api/hr/eosb', async req => {
+    need(req, 'hr', 'view')
+    const b = body<{ basicSalaryAed?: number; yearsOfService?: number }>(req)
+    const gratuityAed = calculateUaeEosbGratuity(Number(b.basicSalaryAed || 0), Number(b.yearsOfService || 0))
+    return { ok: true, gratuityAed }
+  })
+
+  app.get('/api/warnings', async req => {
+    const role = resolveBwRole(req.user!)
+    const canSeeAll = isOwnerBwUser(req.user) || role === 'HR_MANAGER' || role === 'OFFICE_ADMIN'
+    const rows = canSeeAll
+      ? q.all(`SELECT * FROM employee_warnings WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 200`)
+      : q.all(`SELECT * FROM employee_warnings WHERE deleted_at IS NULL AND created_by = ? ORDER BY id DESC LIMIT 100`, req.user!.id)
+    return { ok: true, warnings: rows }
+  })
+
+  app.post('/api/warnings', async (req, reply) => {
+    const role = resolveBwRole(req.user!)
+    if (!isOwnerBwUser(req.user) && role !== 'HR_MANAGER' && role !== 'OPERATIONS_MANAGER' && role !== 'OFFICE_ADMIN') {
+      throw forbidden('Only HR / Operations / Owners can issue staff warnings')
+    }
+    const b = body<Record<string, any>>(req)
+    const rec = createRecord(
+      getDef('employee_warnings'),
+      {
+        ...b,
+        issued_by_name: req.user!.name,
+        issue_date: b.issue_date || todayStr(),
+      },
+      reqCtx(req),
+    )
+    reply.code(201)
+    return { ok: true, warning: rec }
+  })
+
+  app.get('/api/team', async req => {
+    if (req.user?.party_id) throw forbidden('Staff only')
+    const members = q.all(
+      `SELECT id, emp_code, name, email, designation, department_id, phone, active FROM users WHERE deleted_at IS NULL AND active = 1 ORDER BY id ASC`,
+    )
+    return { ok: true, members }
+  })
+
+  app.get('/api/digital-cards', async req => {
+    const cards = q.all(`SELECT * FROM digital_cards WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 100`)
+    return { ok: true, cards }
+  })
+
+  app.post('/api/digital-cards', async (req, reply) => {
+    need(req, 'hr', 'create')
+    const b = body<Record<string, any>>(req)
+    const rec = createRecord(
+      getDef('digital_cards'),
+      {
+        slug: b.slug || b.card_slug || `bw-${req.user!.id}-${Date.now()}`,
+        user_id: Number(b.user_id || req.user!.id),
+        full_name: b.full_name || req.user!.name,
+        designation: b.designation || 'Mortgage Advisor',
+        email: b.email || req.user!.email,
+        phone: b.phone || '+971 55 155 4680',
+        active: true,
+      },
+      reqCtx(req),
+    )
+    reply.code(201)
+    return { ok: true, card: rec }
+  })
+}

@@ -1,6 +1,9 @@
+import fs from 'node:fs'
 import net from 'node:net'
+import path from 'node:path'
 import Fastify, { type FastifyInstance, type FastifyPluginAsync, type FastifyReply, type FastifyRequest } from 'fastify'
 import cookie from '@fastify/cookie'
+import fastifyStatic from '@fastify/static'
 import helmet from '@fastify/helmet'
 import multipart from '@fastify/multipart'
 import rateLimit from '@fastify/rate-limit'
@@ -8,7 +11,8 @@ import type Database from 'better-sqlite3'
 import { ZodError } from 'zod'
 import { config } from './config'
 import { bindDb, currentDb, enterDb, inDemo, mainDb as globalMainDb } from './db'
-import { userFromApiKey, userFromToken, type SessionUser } from './auth'
+import { consumeStreamTicketWithMeta, isDemoStreamTicket, userFromApiKey, userFromToken, type SessionUser } from './auth'
+import type { Ctx } from './engine'
 import { friendlyValidation } from './lib/friendly-errors'
 import { isPrivateIp } from './lib/net-guard'
 import {
@@ -27,6 +31,35 @@ import { ratesRoutes } from './routes/rates'
 import { caseLoginRoutes } from './routes/case-logins'
 import { mortgageDeskRoutes } from './routes/mortgage-desk'
 import { advisorDeskRoutes } from './routes/advisor-desk'
+import { authRoutes } from './routes/auth'
+import { metaRoutes } from './routes/meta'
+import { crudRoutes } from './routes/crud'
+import { panelRoutes } from './routes/panel'
+import { fileRoutes } from './routes/files'
+import { syncRoutes } from './routes/sync'
+import { layoutRoutes } from './routes/layout'
+import { adminRoutes } from './routes/admin'
+import { appDownloadRoutes } from './routes/app-download'
+import { ownerHomeRoutes } from './routes/owner-home'
+import { ownerSuiteRoutes } from './routes/owner-suite'
+import { bwOpsRoutes } from './routes/bw-ops'
+import { homeBoardRoutes } from './routes/home-board'
+import { workRoutes } from './routes/work'
+import { crmVaultRoutes } from './routes/crm-vault'
+import { financeRoutes } from './routes/finance'
+import { commissionsRoutes } from './routes/commissions'
+import { complianceRoutes } from './routes/compliance'
+import { fieldGpsRoutes } from './routes/field-gps'
+import { chatRoutes } from './routes/chat'
+import { insideAppRoutes } from './routes/inside-app'
+import { pbxRoutes } from './routes/pbx'
+import { pushRoutes } from './routes/push'
+import { studioRoutes } from './routes/studio'
+import { academyRoutes } from './routes/academy'
+import { omniAiRoutes } from './routes/omni-ai'
+import { utilitiesRoutes } from './routes/utilities'
+import { websiteRoutes } from './routes/website'
+import { mobileV1Routes } from './routes/mobile-v1'
 
 export const COOKIE = 'bw_sid'
 export const DEMO_PREFIX = 'demo.'
@@ -35,6 +68,7 @@ declare module 'fastify' {
   interface FastifyRequest {
     rawBody?: string
     user: SessionUser | null
+    ctx: Ctx
     sessionHash?: string
     sessionDeviceId?: string
     isDemoSession?: boolean
@@ -175,7 +209,13 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/api/auth/login',
   '/api/v1/auth/login',
   '/api/auth/logout',
+  '/api/v1/auth/logout',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
   '/api/auth/branding',
+  '/api/auth/qr-session',
+  '/api/inside/update-status',
+  '/api/push/vapid-public-key',
   '/api/v1/mobile/update-status',
   '/api/v1/attendance/hikvision',
   '/api/v1/rates/cron-sync',
@@ -193,9 +233,17 @@ const PUBLIC_PREFIX_PATHS = [
   '/api/demo/',
 ]
 
+const SSE_STREAM_PATHS = new Set([
+  '/api/chat/stream',
+  '/api/inside/stream',
+  '/api/field-gps/stream',
+  '/api/notifications/stream',
+])
+
 function isPublicApiPath(pathname: string): boolean {
   if (!pathname.startsWith('/api')) return true
   if (PUBLIC_EXACT_PATHS.has(pathname)) return true
+  if (pathname.startsWith('/api/auth/qr-session/') && pathname !== '/api/auth/qr-session/approve') return true
   return PUBLIC_PREFIX_PATHS.some(prefix => pathname.startsWith(prefix))
 }
 
@@ -366,6 +414,7 @@ export async function buildApp(
 
   app.addHook('onRequest', (req: FastifyRequest, reply: FastifyReply, done) => {
     req.user = null
+    req.ctx = { user: null }
     req.isDemoSession = false
     req.isApiKey = false
     req._demoDb = null
@@ -437,6 +486,11 @@ export async function buildApp(
     const bearerTok = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : ''
     const rawSessionTok = cookieTok || headerTok || (bearerTok.startsWith('bw_') ? '' : bearerTok)
 
+    const rawQueryTicket =
+      SSE_STREAM_PATHS.has(pathOnly) && req.query && typeof (req.query as any).ticket === 'string'
+        ? String((req.query as any).ticket).trim()
+        : ''
+
     const finishInDb = (targetDb: Database.Database | undefined, tokenToVerify: string, isDemo: boolean) => {
       enterDb(targetDb, () => {
         if (bearerTok.startsWith('bw_')) {
@@ -455,11 +509,21 @@ export async function buildApp(
             req.isDemoSession = isDemo
           }
         }
+        if (!req.user && rawQueryTicket) {
+          const meta = consumeStreamTicketWithMeta(rawQueryTicket)
+          if (meta) {
+            req.user = meta.user
+            req.sessionHash = meta.sessionHash ?? undefined
+            req.sessionDeviceId = meta.deviceId ?? undefined
+            req.isDemoSession = isDemo
+          }
+        }
+        req.ctx = { user: req.user, ip: extractProxyClientIp(req) ?? undefined }
         done()
       })
     }
 
-    if (rawSessionTok.startsWith(DEMO_PREFIX)) {
+    if (rawSessionTok.startsWith(DEMO_PREFIX) || (!rawSessionTok && rawQueryTicket && isDemoStreamTicket(rawQueryTicket))) {
       if (isProdEnv()) {
         reply.code(403).send({ error: 'Demo sessions are disabled in production', code: 'DEMO_DISABLED' })
         return
@@ -471,7 +535,8 @@ export async function buildApp(
       }
       req._demoDb = demoDb
       req.isDemoSession = true
-      finishInDb(demoDb, rawSessionTok.slice(DEMO_PREFIX.length), true)
+      const demoTok = rawSessionTok.startsWith(DEMO_PREFIX) ? rawSessionTok.slice(DEMO_PREFIX.length) : ''
+      finishInDb(demoDb, demoTok, true)
       return
     }
 
@@ -487,7 +552,7 @@ export async function buildApp(
 
   app.addHook('preHandler', async (req: FastifyRequest, reply: FastifyReply) => {
     if (req.isDemoSession && req._demoDb) {
-      if (!inDemo()) bindDb(req._demoDb)
+      if (!inDemo() || currentDb() !== req._demoDb) bindDb(req._demoDb)
       if (!inDemo() || currentDb() !== req._demoDb) {
         throw new HttpError(500, 'Workspace isolation check failed')
       }
@@ -564,9 +629,94 @@ export async function buildApp(
   await app.register(caseLoginRoutes)
   await app.register(mortgageDeskRoutes)
   await app.register(advisorDeskRoutes)
+  await app.register(authRoutes)
+  await app.register(metaRoutes)
+  await app.register(crudRoutes)
+  await app.register(panelRoutes)
+  await app.register(fileRoutes)
+  await app.register(syncRoutes)
+  await app.register(layoutRoutes)
+  await app.register(adminRoutes)
+  await app.register(appDownloadRoutes)
+  await app.register(ownerHomeRoutes)
+  await app.register(ownerSuiteRoutes)
+  await app.register(bwOpsRoutes)
+  await app.register(homeBoardRoutes)
+  await app.register(workRoutes)
+  await app.register(crmVaultRoutes)
+  await app.register(financeRoutes)
+  await app.register(commissionsRoutes)
+  await app.register(complianceRoutes)
+  await app.register(fieldGpsRoutes)
+  await app.register(chatRoutes)
+  await app.register(insideAppRoutes)
+  await app.register(pbxRoutes)
+  await app.register(pushRoutes)
+  await app.register(studioRoutes)
+  await app.register(academyRoutes)
+  await app.register(omniAiRoutes)
+  await app.register(utilitiesRoutes)
+  await app.register(websiteRoutes)
+  await app.register(mobileV1Routes)
 
   for (const plugin of extraRoutes) {
     await app.register(plugin)
+  }
+
+  // Serve static Privacy Policy + built SPA (dist/web) + /inside manifest meta injection
+  const distWebDir = path.resolve(process.cwd(), 'dist', 'web')
+  const publicDir = path.resolve(process.cwd(), 'public')
+  const staticRoot = fs.existsSync(distWebDir) ? distWebDir : fs.existsSync(publicDir) ? publicDir : null
+
+  app.get('/privacy', async (_req, reply) => {
+    for (const cand of [path.join(distWebDir, 'privacy.html'), path.join(publicDir, 'privacy.html')]) {
+      if (fs.existsSync(cand)) {
+        reply.header('content-type', 'text/html; charset=utf-8')
+        return fs.readFileSync(cand, 'utf8')
+      }
+    }
+    return reply.code(404).send('Privacy policy not found')
+  })
+
+  if (staticRoot) {
+    await app.register(fastifyStatic, {
+      root: staticRoot,
+      prefix: '/',
+      wildcard: false,
+      index: false,
+    })
+
+    const sendInsideHtml = (reply: FastifyReply) => {
+      const indexFile = path.join(staticRoot, 'index.html')
+      if (!fs.existsSync(indexFile)) {
+        return reply.code(404).send({ error: 'Frontend bundle not built' })
+      }
+      let html = fs.readFileSync(indexFile, 'utf8')
+      html = html
+        .replace(/href="\/manifest\.webmanifest"/gi, 'href="/inside-manifest.webmanifest"')
+        .replace(/<title>[^<]*<\/title>/i, '<title>Betterway Inside</title>')
+        .replace(
+          '</head>',
+          '<meta name="apple-mobile-web-app-title" content="Betterway Inside" /></head>',
+        )
+      reply.header('content-type', 'text/html; charset=utf-8')
+      return html
+    }
+
+    app.get('/inside', async (_req, reply) => sendInsideHtml(reply))
+    app.get('/inside/*', async (_req, reply) => sendInsideHtml(reply))
+
+    app.setNotFoundHandler(async (req, reply) => {
+      if (req.url.startsWith('/api')) {
+        return reply.code(404).send({ error: 'API endpoint not found' })
+      }
+      const indexFile = path.join(staticRoot, 'index.html')
+      if (fs.existsSync(indexFile)) {
+        reply.header('content-type', 'text/html; charset=utf-8')
+        return fs.readFileSync(indexFile, 'utf8')
+      }
+      return reply.code(404).send({ error: 'Not found' })
+    })
   }
 
   return app

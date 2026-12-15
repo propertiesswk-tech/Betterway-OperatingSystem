@@ -3,7 +3,7 @@ import { q, inDemo } from './db'
 import { config } from './config'
 import { nowIso, safeJson, bad, HttpError } from './util'
 import { decryptSecret, getSetting, hmacWithAppSecret } from './settings'
-import { pgPubSub } from './lib/pg-pubsub'
+import { pgPubSub, recordLiveAck } from './lib/pg-pubsub'
 import {
   BW_ROLE_PERMISSIONS,
   BW_STAFF_ACCOUNTS,
@@ -144,10 +144,6 @@ export function destroySession(token: string) {
 }
 
 export function destroySessionByHash(hash: string) {
-  const demo = inDemo()
-  for (const [k, v] of streamTickets) {
-    if (v.isDemo === demo && v.sessionHash === hash) streamTickets.delete(k)
-  }
   try {
     q.run(`UPDATE sip_ws_sessions SET revoked_at = ? WHERE session_hash = ? AND revoked_at IS NULL`, nowIso(), hash)
   } catch {
@@ -161,12 +157,6 @@ export function destroySessionByHash(hash: string) {
 }
 
 export function revokeOtherSessions(userId: number, exceptHash?: string): number {
-  const demo = inDemo()
-  for (const [k, v] of streamTickets) {
-    if (v.isDemo === demo && v.userId === userId && (!exceptHash || v.sessionHash !== exceptHash)) {
-      streamTickets.delete(k)
-    }
-  }
   try {
     q.run(
       `UPDATE sip_ws_sessions SET revoked_at = ? WHERE user_id = ? AND COALESCE(session_hash, '') <> ? AND revoked_at IS NULL`,
@@ -185,22 +175,58 @@ export function revokeOtherSessions(userId: number, exceptHash?: string): number
 export const destroyUserSessions = revokeOtherSessions
 
 const STREAM_TICKET_TTL_MS = 30_000
-interface StreamTicketEntry {
-  userId: number
-  deviceId: string | null
-  sessionHash: string | null
-  isDemo: boolean
-  expiresAt: number
+interface StreamTicketPayload {
+  v: 1
+  jti: string
+  uid: number
+  did: string | null
+  sh: string | null
+  demo: boolean
+  exp: number
 }
-const streamTickets = new Map<string, StreamTicketEntry>()
+
+function parseStreamTicket(ticket: string | undefined): StreamTicketPayload | null {
+  if (!ticket || typeof ticket !== 'string') return null
+  const clean = ticket.trim()
+  const parts = clean.split('.')
+  if (parts.length !== 2) return null
+  const [b64, sig] = parts
+  if (!b64 || !sig) return null
+  const expected = hmacWithAppSecret('sse:' + b64)
+  const a = Buffer.from(sig, 'utf8')
+  const b = Buffer.from(expected, 'utf8')
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null
+  try {
+    const raw = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8')) as Partial<StreamTicketPayload>
+    if (
+      raw.v !== 1 ||
+      typeof raw.jti !== 'string' ||
+      raw.jti.length < 16 ||
+      typeof raw.uid !== 'number' ||
+      !Number.isInteger(raw.uid) ||
+      raw.uid <= 0 ||
+      typeof raw.demo !== 'boolean' ||
+      typeof raw.exp !== 'number'
+    ) {
+      return null
+    }
+    return {
+      v: 1,
+      jti: raw.jti,
+      uid: raw.uid,
+      did: typeof raw.did === 'string' && raw.did ? raw.did.slice(0, 80) : null,
+      sh: typeof raw.sh === 'string' && raw.sh ? raw.sh : null,
+      demo: raw.demo,
+      exp: raw.exp,
+    }
+  } catch {
+    return null
+  }
+}
 
 export function destroyDeviceSessions(deviceId: string): number {
   const clean = String(deviceId || '').trim().slice(0, 80)
   if (!clean) return 0
-  const demo = inDemo()
-  for (const [k, v] of streamTickets) {
-    if (v.isDemo === demo && v.deviceId === clean) streamTickets.delete(k)
-  }
   try {
     q.run(
       `UPDATE sip_ws_sessions SET revoked_at = ?
@@ -226,28 +252,23 @@ export function issueStreamTicket(
 ): { ticket: string; expires_in_s: number } {
   const u = loadUser(userId)
   if (!u || u.party_id) throw new HttpError(403, 'Staff only')
-  const now = Date.now()
-  for (const [k, v] of streamTickets) {
-    if (v.expiresAt <= now) streamTickets.delete(k)
+  const payload: StreamTicketPayload = {
+    v: 1,
+    jti: crypto.randomBytes(16).toString('hex'),
+    uid: userId,
+    did: deviceId ? String(deviceId).trim().slice(0, 80) : null,
+    sh: sessHash ? String(sessHash).trim() : null,
+    demo: inDemo(),
+    exp: Date.now() + STREAM_TICKET_TTL_MS,
   }
-  if (streamTickets.size > 10_000) streamTickets.clear()
-  const ticket = crypto.randomBytes(32).toString('base64url')
-  streamTickets.set(sha(ticket), {
-    userId,
-    deviceId: deviceId ? String(deviceId).trim().slice(0, 80) : null,
-    sessionHash: sessHash ? String(sessHash).trim() : null,
-    isDemo: inDemo(),
-    expiresAt: now + STREAM_TICKET_TTL_MS,
-  })
+  const b64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
+  const ticket = `${b64}.${hmacWithAppSecret('sse:' + b64)}`
   return { ticket, expires_in_s: Math.floor(STREAM_TICKET_TTL_MS / 1000) }
 }
 
 export function isDemoStreamTicket(ticket: string | undefined): boolean {
-  if (!ticket || typeof ticket !== 'string') return false
-  const clean = ticket.trim()
-  if (!clean) return false
-  const entry = streamTickets.get(sha(clean))
-  return !!entry && entry.expiresAt > Date.now() && entry.isDemo
+  const entry = parseStreamTicket(ticket)
+  return !!entry && entry.exp > Date.now() && entry.demo
 }
 
 function isDeviceSessionAuthorized(userId: number, deviceId: string): boolean {
@@ -266,31 +287,29 @@ export function consumeStreamTicketWithMeta(ticket: string | undefined): {
   sessionHash: string | null
   deviceId: string | null
 } | null {
-  if (!ticket || typeof ticket !== 'string') return null
-  const clean = ticket.trim()
-  if (!clean) return null
-  const h = sha(clean)
-  const entry = streamTickets.get(h)
+  const entry = parseStreamTicket(ticket)
   if (!entry) return null
-  streamTickets.delete(h)
-  if (Date.now() > entry.expiresAt) return null
-  if (entry.isDemo !== inDemo()) return null
-  if (entry.sessionHash) {
+  if (Date.now() > entry.exp) return null
+  if (entry.demo !== inDemo()) return null
+  if (entry.sh) {
     const sess = q.get<{ expires_at: string; pw_fingerprint: string | null }>(
       `SELECT expires_at, pw_fingerprint FROM sessions WHERE id = ? AND user_id = ?`,
-      entry.sessionHash,
-      entry.userId,
+      entry.sh,
+      entry.uid,
     )
     if (!sess || new Date(sess.expires_at) < new Date()) return null
-    const pwRow = q.get<{ password_hash: string | null }>(`SELECT password_hash FROM users WHERE id = ?`, entry.userId)
+    const pwRow = q.get<{ password_hash: string | null }>(`SELECT password_hash FROM users WHERE id = ?`, entry.uid)
     if (pwRow?.password_hash && (!sess.pw_fingerprint || sess.pw_fingerprint !== passwordFingerprint(pwRow.password_hash))) {
       return null
     }
   }
-  if (entry.deviceId && !isDeviceSessionAuthorized(entry.userId, entry.deviceId)) return null
-  const user = loadUser(entry.userId)
+  if (entry.did && !isDeviceSessionAuthorized(entry.uid, entry.did)) return null
+  const user = loadUser(entry.uid)
   if (!user || user.party_id) return null
-  return { user, sessionHash: entry.sessionHash, deviceId: entry.deviceId }
+  // Atomically enforce single-use across all ECS tasks via live_ack_tokens
+  const fresh = recordLiveAck(entry.uid, `sse:${entry.jti}`, entry.sh || entry.did || 'sse', 60)
+  if (!fresh) return null
+  return { user, sessionHash: entry.sh, deviceId: entry.did }
 }
 
 export function consumeStreamTicket(ticket: string | undefined): SessionUser | null {

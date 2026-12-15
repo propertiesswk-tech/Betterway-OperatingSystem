@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
 import { q, tx } from '../db'
 import { can, createRecord, getDef, SYSTEM_CTX } from '../engine'
+import { resolveBwRole } from '../../shared/bw-staff-access'
 import { bad, forbidden, nowIso, nowLocal } from '../util'
 import { extractProxyClientIp } from '../app'
 import { assertCookieCsrfIfBrowser } from './helpers'
@@ -97,7 +98,8 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
       return reply.code(401).send({ error: 'Hikvision HMAC signature or authorized HR/Operations session required' })
     } else {
       assertCookieCsrfIfBrowser(req)
-      if (!req.user.isOwner && !can(req.user, 'hr', 'create')) {
+      const role = resolveBwRole(req.user)
+      if (!req.user.isOwner && role !== 'OFFICE_ADMIN' && role !== 'HR_MANAGER' && role !== 'OPERATIONS_MANAGER') {
         throw forbidden('HR or Operations authorization required for manual biometric punch recording')
       }
     }

@@ -7,6 +7,7 @@
  */
 
 import { BUILTIN_KYC_TEMPLATES } from './kyc-templates';
+import { BW_COMPANY_ADDRESS, BW_COMPANY_PHONE } from '../corporate-footer';
 
 export type DocumentStudioCategoryId =
   | 'lead_enquiry'
@@ -39,9 +40,9 @@ export interface LetterheadAddressPreset {
 export const DEFAULT_LETTERHEAD_PRESETS: LetterheadAddressPreset[] = [
   {
     id: 'oud-metha-hq',
-    label: 'Oud Metha HQ (Al Nasr Plaza)',
-    address: 'Office 504, Al Nasr Plaza, Oud Metha · P.O. Box 119392, Dubai, UAE',
-    phone: '+971 4 334 8800',
+    label: 'Umm Hurair 2 HQ (Oud Metha)',
+    address: BW_COMPANY_ADDRESS,
+    phone: BW_COMPANY_PHONE,
   },
   {
     id: 'difc-desk',

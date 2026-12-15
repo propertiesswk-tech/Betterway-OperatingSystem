@@ -1,0 +1,205 @@
+import type { FastifyPluginAsync } from 'fastify'
+import { q, tableExists } from '../db'
+import { isOwnerBwUser } from '../../shared/bw-staff-access'
+import { getDef } from '../engine'
+import { daysBetween, forbidden, fromCents, todayStr } from '../util'
+
+export interface OwnerDecisionItem {
+  kind: 'owner_approval' | 'seal' | 'withdrawal' | 'delete' | 'master_log' | 'payout'
+  id: number
+  kind_label: string
+  approval_mode: '1_OF_2' | '2_OF_2'
+  status: string
+  title: string
+  detail: string
+  requested_by: string | null
+  requested_at: string | null
+  amount_aed: number | null
+  open_link: string
+}
+
+const safeAll = <T = any>(table: string, sql: string, ...args: unknown[]): T[] => {
+  try {
+    return tableExists(table) ? q.all<T>(sql, ...args) : []
+  } catch {
+    return []
+  }
+}
+
+const safeVal = (sql: string, ...args: unknown[]): number => {
+  try {
+    return Number(q.val<number>(sql, ...args) ?? 0)
+  } catch {
+    return 0
+  }
+}
+
+const entityLabel = (key: string) => {
+  try {
+    return getDef(key).label
+  } catch {
+    return String(key).replace(/_/g, ' ')
+  }
+}
+
+export function getUaeEinvoicingReadiness(today = todayStr()) {
+  const phase1Deadline = '2026-07-01'
+  const mandatoryDeadline = '2027-01-01'
+  const daysToPhase1 = daysBetween(today, phase1Deadline)
+  const daysToMandatory = daysBetween(today, mandatoryDeadline)
+  return {
+    standard: 'UAE MoF PINT AE (Peppol)',
+    phase1Deadline,
+    mandatoryDeadline,
+    daysToPhase1,
+    daysToMandatory,
+    level: daysToPhase1 < 0 ? 'overdue' : daysToPhase1 <= 120 ? 'warn' : 'info',
+    message:
+      daysToPhase1 <= 0
+        ? `UAE MoF Phase 1 B2B e-invoicing readiness check active (mandatory go-live ${mandatoryDeadline})`
+        : `${daysToPhase1} days until UAE MoF PINT AE Phase 1 deadline (${phase1Deadline})`,
+  }
+}
+
+export function listPendingOwnerDecisions(): OwnerDecisionItem[] {
+  const items: OwnerDecisionItem[] = []
+
+  for (const r of safeAll<any>(
+    'owner_approvals',
+    `SELECT * FROM owner_approvals WHERE status IN ('PENDING', 'OWNER_1_APPROVED') ORDER BY id ASC`,
+  )) {
+    items.push({
+      kind: 'owner_approval',
+      id: r.id,
+      kind_label: r.requires_dual_owner ? 'Dual-Owner 2-of-2' : 'Owner Sign-Off (1-of-2)',
+      approval_mode: r.requires_dual_owner ? '2_OF_2' : '1_OF_2',
+      status: r.status,
+      title: r.title,
+      detail: r.summary || '',
+      requested_by: r.requested_by_name ?? null,
+      requested_at: r.created_at ?? null,
+      amount_aed: r.amount_aed != null ? Number(r.amount_aed) : null,
+      open_link: '/decisions',
+    })
+  }
+
+  for (const r of safeAll<any>('document_seal_approvals', `SELECT * FROM document_seal_approvals WHERE status = 'Pending' ORDER BY id ASC`)) {
+    items.push({
+      kind: 'seal',
+      id: r.id,
+      kind_label: 'Corporate Seal & Signature',
+      approval_mode: '1_OF_2',
+      status: r.status,
+      title: r.document_title || 'Mortgage Document',
+      detail: [r.recipient_name && `Client: ${r.recipient_name}`, r.reason].filter(Boolean).join(' · '),
+      requested_by: r.requester_name ?? null,
+      requested_at: r.created_at ?? null,
+      amount_aed: null,
+      open_link: '/owner-suite#seals',
+    })
+  }
+
+  for (const r of safeAll<any>(
+    'recycle_bin_requests',
+    `SELECT * FROM recycle_bin_requests WHERE status IN ('Pending Owner Approval', 'Pending First Owner', 'Pending Second Owner') AND deleted_at IS NULL ORDER BY id ASC`,
+  )) {
+    items.push({
+      kind: 'delete',
+      id: r.id,
+      kind_label: 'Delete Bin (2-of-2)',
+      approval_mode: '2_OF_2',
+      status: r.status,
+      title: `Delete ${r.record_label || `${r.entity_key} #${r.record_id}`}`,
+      detail: r.reason ? `Reason: ${r.reason}` : '',
+      requested_by: r.requested_by_name ?? null,
+      requested_at: r.requested_at ?? r.created_at ?? null,
+      amount_aed: null,
+      open_link: '/recycle-bin',
+    })
+  }
+
+  for (const r of safeAll<any>(
+    'master_change_requests',
+    `SELECT * FROM master_change_requests WHERE status = 'Pending' AND deleted_at IS NULL ORDER BY id ASC`,
+  )) {
+    items.push({
+      kind: 'master_log',
+      id: r.id,
+      kind_label: 'Master Log Change',
+      approval_mode: '1_OF_2',
+      status: r.status,
+      title: `${r.action === 'create' ? 'Add' : r.action === 'delete' ? 'Remove' : 'Update'} ${entityLabel(r.entity)}: ${r.record_label || ''}`,
+      detail: r.reason || '',
+      requested_by: r.requested_by_name ?? null,
+      requested_at: r.requested_at ?? r.created_at ?? null,
+      amount_aed: null,
+      open_link: '/master-log',
+    })
+  }
+
+  for (const r of safeAll<any>(
+    'deal_withdrawals',
+    `SELECT w.*, p.name AS client_name FROM deal_withdrawals w LEFT JOIN parties p ON p.id = w.party_id
+     WHERE w.deleted_at IS NULL AND w.status = 'Pending Owner Approval' ORDER BY w.id ASC`,
+  )) {
+    items.push({
+      kind: 'withdrawal',
+      id: r.id,
+      kind_label: 'Case Withdrawal / Clawback',
+      approval_mode: '1_OF_2',
+      status: r.status,
+      title: `${r.withdrawal_no || `WDR-${r.id}`}${r.client_name ? ` · ${r.client_name}` : ''}`,
+      detail: r.situation_and_reason || '',
+      requested_by: null,
+      requested_at: r.created_at ?? null,
+      amount_aed: r.refundable_amount_to_client != null ? fromCents(r.refundable_amount_to_client) : null,
+      open_link: '/withdrawals',
+    })
+  }
+
+  return items
+}
+
+export const ownerHomeRoutes: FastifyPluginAsync = async app => {
+  app.get('/api/owner/home', async req => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Owner Home is restricted to Betterway Co-Owners')
+
+    const today = todayStr()
+    const monthStart = `${today.slice(0, 7)}-01`
+    const decisions = listPendingOwnerDecisions()
+
+    const counts = {
+      total: decisions.length,
+      ownerApprovals: decisions.filter(d => d.kind === 'owner_approval').length,
+      seals: decisions.filter(d => d.kind === 'seal').length,
+      deletes: decisions.filter(d => d.kind === 'delete').length,
+      masterLog: decisions.filter(d => d.kind === 'master_log').length,
+      withdrawals: decisions.filter(d => d.kind === 'withdrawal').length,
+    }
+
+    const eInvoicingAlert = getUaeEinvoicingReadiness(today)
+
+    return {
+      ok: true,
+      pendingDecisions: decisions.length,
+      counts,
+      decisions,
+      eInvoicingAlert,
+      today: {
+        date: today,
+        staffTotal: safeVal(`SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND COALESCE(status, 'Active') IN ('Active', 'Probation')`),
+        staffCheckedIn: safeVal(`SELECT COUNT(DISTINCT employee_id) FROM attendance WHERE att_date = ? AND deleted_at IS NULL`, today),
+        newLeadsToday: safeVal(`SELECT COUNT(*) FROM leads WHERE substr(created_at, 1, 10) = ? AND deleted_at IS NULL`, today),
+        openMortgageCases: safeVal(`SELECT COUNT(*) FROM mortgage_cases WHERE deleted_at IS NULL AND COALESCE(stage, '') NOT IN ('12_CLIENT_CARE', 'Closed', 'Withdrawn')`),
+        activeCaseLogins: safeVal(`SELECT COUNT(*) FROM case_logins WHERE deleted_at IS NULL`),
+        disbursedVolumeAed: fromCents(
+          safeVal(`SELECT COALESCE(SUM(loan_amount_aed), 0) FROM mortgage_cases WHERE deleted_at IS NULL AND stage IN ('10_DISBURSAL', '11_COMMISSION', '12_CLIENT_CARE')`),
+        ),
+        collectedMonthAed: fromCents(
+          safeVal(`SELECT COALESCE(SUM(amount), 0) FROM receipts WHERE deleted_at IS NULL AND status = 'Posted' AND substr(COALESCE(receipt_date, created_at), 1, 10) >= ?`, monthStart),
+        ),
+        overdueTasks: safeVal(`SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND COALESCE(status, '') <> 'Done' AND due_date IS NOT NULL AND due_date < ?`, today),
+      },
+    }
+  })
+}
