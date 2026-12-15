@@ -15,6 +15,7 @@ import {
   getCaseLoginScope,
   getOwnerSuiteTitle,
   isOwnerBwUser,
+  resolveBwRole,
 } from '../src/shared/bw-staff-access'
 import {
   BW_BRAND_COLORS,
@@ -48,7 +49,7 @@ const FORBIDDEN_PATTERNS: readonly RegExp[] = [
   /\bform\s*a\b/i,
   /\btrakheesi\b/i,
   /public\/brand\/(?:sovereign|kit)\b/i,
-  /\b(?:haseeb|fareed|shahid|saifullah|sanket|sanketh|meenakshi|areeba|hamza)\b/i,
+  /\b(?:haseeb|talha|fareed|shahid|umar|saifullah|sanket|sanketh|meenakshi|samarth|areeba|hamza)\b/i,
 ]
 
 function readText(rel: string): string {
@@ -112,6 +113,15 @@ assert.equal(isOwnerBwUser(shabib), true)
 assert.equal(isOwnerBwUser(admin), false)
 assert.equal(isOwnerBwUser({ email: asif.email, role: 'OWNER' }), false, 'Non-owner email cannot spoof OWNER')
 assert.equal(isOwnerBwUser({ ...warda, party_id: 42 }), false, 'Portal users can never be OWNER')
+
+// Regression: non-owner email claiming OWNER role must fail closed across BOTH isOwnerBwUser and resolveBwRole
+const rogueOwnerClaim = { email: 'rogue@betterwaymortgages.com', role: 'OWNER' }
+assert.equal(isOwnerBwUser(rogueOwnerClaim), false, 'Rogue email claiming OWNER must be denied by isOwnerBwUser')
+assert.equal(resolveBwRole(rogueOwnerClaim), null, 'Rogue email claiming OWNER must fail closed in resolveBwRole')
+assert.equal(getCaseLoginScope(rogueOwnerClaim), 'CREATOR_ONLY', 'Rogue email claiming OWNER must never receive OWNER_ALL_COMPANY')
+assert.equal(canAccessClientVault(rogueOwnerClaim), false, 'Rogue email claiming OWNER must be denied Client Vault')
+assert.equal(canAccessAdminLogic(rogueOwnerClaim), false, 'Rogue email claiming OWNER must be denied Admin Logic')
+assert.equal(canAccessMasterLog(rogueOwnerClaim), false, 'Rogue email claiming OWNER must be denied Master Log')
 
 assert.equal(getCaseLoginScope(warda), 'OWNER_ALL_COMPANY')
 assert.equal(getCaseLoginScope(shabib), 'OWNER_ALL_COMPANY')
@@ -201,6 +211,9 @@ assert.match(tokensCss, /--bw-gold:\s*#d7b158/i)
 assert.match(tokensCss, /--bw-bg:\s*#070e1a/i)
 assert.match(tokensCss, /--bw-card:\s*#0c1524/i)
 assert.match(tokensCss, /--bw-primary:\s*#179373/i)
+assert.match(tokensCss, /^\[data-theme='dark'\],/m, 'tokens.css dark block must support nested [data-theme="dark"] containers')
+assert.match(readText('src/web/styles/print.css'), /Champagne Gold Accent:\s*#D7B158/)
+assert.ok(!readText('src/server/settings.ts').includes("'meta_webhook_secret'"))
 
 // 5. Required Public Brand, Privacy, Manifest & SW Assets
 const requiredPublicFiles = [

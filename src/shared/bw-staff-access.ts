@@ -336,16 +336,16 @@ export function resolveBwRole(user: BwAccessUser | null | undefined): BwRole | n
   if (!user || user.party_id) return null
   const fixed = hardcodedBwAccountFor(user.email)
   if (fixed) return fixed.role
-  return parseRoleString(user.role_name || user.role)
+  const parsed = parseRoleString(user.role_name || user.role)
+  if (parsed === 'OWNER' && user.email && !BW_OWNER_EMAILS.has(user.email.trim().toLowerCase())) {
+    return null
+  }
+  return parsed
 }
 
 /** True strictly for the two Co-Owners (Warda Kapadia & Shabib Siraj). */
 export function isOwnerBwUser(user: BwAccessUser | null | undefined): boolean {
-  if (!user || user.party_id) return false
-  const fixed = hardcodedBwAccountFor(user.email)
-  if (fixed) return fixed.role === 'OWNER'
-  if (user.email) return BW_OWNER_EMAILS.has(user.email.trim().toLowerCase())
-  return parseRoleString(user.role_name || user.role) === 'OWNER'
+  return resolveBwRole(user) === 'OWNER'
 }
 
 /** Administration & Governance (Owner Home oversight, Settings, Roles, Standard Accounts, Delete Requests). */

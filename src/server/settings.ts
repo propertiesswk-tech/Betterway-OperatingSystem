@@ -245,7 +245,6 @@ export const SETTING_DEFAULTS: Record<string, any> = {
 export const SECRET_SETTINGS = new Set([
   'qr_token_secret',
   ...CONNECTOR_SECRET_KEYS,
-  'meta_webhook_secret',
   'meta_verify_token',
   'mail_accounts',
   'smtp_pass',

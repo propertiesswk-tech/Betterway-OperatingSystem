@@ -244,7 +244,7 @@
   --color-ring: var(--ring);
 }
 
-:root[data-theme='dark'],
+[data-theme='dark'],
 html.dark,
 .dark {
   --bw-bg: #070e1a;
