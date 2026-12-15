@@ -325,8 +325,8 @@ export function MortgageDeskPage() {
         mortgage_case_id: Number(valCaseId),
         bank_id: Number(valBankId),
         valuation_company: valCompany.trim(),
-        fee_aed: (Number(valFeeAed) || 0) * 100,
-        valued_amount_aed: (Number(valAppraisedAed) || 0) * 100,
+        fee_aed: Number(valFeeAed) || 0,
+        valued_amount_aed: Number(valAppraisedAed) || 0,
         status: 'Requested',
       });
       const vals = await apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/mortgage-desk/valuations');
@@ -943,7 +943,7 @@ export function MortgageDeskPage() {
                       <div className="font-bold">{String(v.valuation_no || `VAL-${v.id}`)} • {String(v.valuation_company || 'Panel Valuer')}</div>
                       <div className="text-[11px] opacity-75">Status: {String(v.status || 'Requested')}</div>
                     </div>
-                    <div className="font-mono font-bold text-[#0E6954]">{fmtMoney(Number(v.valued_amount_aed || 0) / 100)}</div>
+                    <div className="font-mono font-bold text-[#0E6954]">{fmtMoney(Number(v.valued_amount_aed || 0))}</div>
                   </div>
                 ))
               )}

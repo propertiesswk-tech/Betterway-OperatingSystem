@@ -107,7 +107,7 @@ export function PipelinePage() {
                           {String(d.client_name || d.case_number || d.title || 'Mortgage File')}
                         </Link>
                         <div className="text-[11px] font-mono text-[#0E6954] dark:text-[#D7B158]">
-                          {fmtMoney(Number(d.loan_amount_aed || 0) / 100 || 0)}
+                          {fmtMoney(Number(d.loan_amount_aed || 0) || 0)}
                         </div>
                         <select
                           value={st.code}
@@ -135,7 +135,7 @@ export function PipelinePage() {
               <div key={String(d.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between">
                 <div>
                   <div className="font-bold">{String(d.client_name || d.case_number || d.title || 'Deal')}</div>
-                  <div className="text-[11px] opacity-75">{fmtMoney(Number(d.loan_amount_aed || 0) / 100 || 0)}</div>
+                  <div className="text-[11px] opacity-75">{fmtMoney(Number(d.loan_amount_aed || 0) || 0)}</div>
                 </div>
                 <StatusBadge status={d.stage || '01_ENQUIRY'} />
               </div>

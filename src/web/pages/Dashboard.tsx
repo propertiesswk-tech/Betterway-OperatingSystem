@@ -164,7 +164,7 @@ export function Dashboard() {
                 >
                   <div className="min-w-0">
                     <div className="font-bold truncate">{String(d.client_name || d.case_number || d.title || 'Mortgage File')}</div>
-                    <div className="text-[11px] opacity-75">{fmtMoney(Number(d.loan_amount_aed || 0) / 100 || 0)}</div>
+                    <div className="text-[11px] opacity-75">{fmtMoney(Number(d.loan_amount_aed || 0) || 0)}</div>
                   </div>
                   <StatusBadge status={d.stage || d.status || '01_ENQUIRY'} />
                 </Link>

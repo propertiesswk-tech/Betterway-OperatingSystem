@@ -78,7 +78,7 @@ export function CustomListsPage() {
       const created = await apiPost<CustomListDef>('/api/lists', {
         name: newListName.trim(),
         description: 'Betterway custom brokerage tracker',
-        visible_to: 'all',
+        visible_to: 'staff',
         fields: [
           { key: 'item', label: 'Item / Contact', type: 'text', required: true },
           { key: 'owner', label: 'Owner / Bank', type: 'text', required: false },

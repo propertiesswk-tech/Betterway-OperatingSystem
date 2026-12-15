@@ -23,9 +23,9 @@ export function OwnerDecisionList({
     const key = `${item.kind}-${item.id}`;
     setBusyKey(`${key}:${decision}`);
     try {
-      const targetId = item.approval_id ?? item.id;
-      const res = await submitOwnerDecision(targetId, item.kind, decision, notes[key]);
-      const isPartial = res?.status === 'AWAITING_SECOND_OWNER';
+      const res = await submitOwnerDecision(item.id, item.kind, decision, notes[key]);
+      const isPartial =
+        res?.approval?.status === 'OWNER_1_APPROVED' || res?.status === 'Owner 1 Approved';
       toast.success(
         isPartial
           ? 'Co-Owner vote recorded (1/2). Waiting for second Co-Owner sign-off.'

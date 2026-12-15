@@ -20,7 +20,7 @@ type ClosingTabKey =
 const CLOSING_TABS: Array<{ id: ClosingTabKey; label: string; entity: string; titleField: string; amountField?: string; dateField?: string }> = [
   { id: 'mandates', label: 'Mandate & KFS', entity: 'client_mandates', titleField: 'mandate_no', amountField: 'requested_loan_aed', dateField: 'mandate_date' },
   { id: 'consultations', label: 'Bank Consultations', entity: 'bank_consultations', titleField: 'consultation_no', dateField: 'scheduled_at' },
-  { id: 'preapprovals', label: 'Pre-Approval Offers', entity: 'bank_submissions', titleField: 'submission_no', amountField: 'approved_amount_aed', dateField: 'aip_expiry_date' },
+  { id: 'preapprovals', label: 'Pre-Approval Offers', entity: 'bank_submissions', titleField: 'submission_no', amountField: 'loan_amount_aed', dateField: 'aip_expiry_date' },
   { id: 'form_f', label: 'Form F', entity: 'contracts', titleField: 'contract_no', amountField: 'property_price_aed', dateField: 'signed_date' },
   { id: 'nocs', label: 'Developer NOC', entity: 'developer_nocs', titleField: 'noc_no', amountField: 'soa_balance_aed', dateField: 'issued_date' },
   { id: 'dld', label: 'DLD Mortgage Reg', entity: 'dld_mortgage_filings', titleField: 'filing_no', amountField: 'fee_amount', dateField: 'due_date' },
@@ -61,7 +61,7 @@ export function SalesDisbursalPage() {
   }, [loadTab]);
 
   const disbursed = deals.filter((d) => ['10_DISBURSAL', '11_COMMISSION', '12_CLIENT_CARE'].includes(String(d.stage || '')));
-  const totalVol = disbursed.reduce((sum, d) => sum + Number(d.loan_amount_aed || 0) / 100, 0);
+  const totalVol = disbursed.reduce((sum, d) => sum + Number(d.loan_amount_aed || 0), 0);
 
   return (
     <div className="space-y-5">
@@ -106,7 +106,7 @@ export function SalesDisbursalPage() {
           ) : (
             records.map((r, i) => {
               const rawAmt = activeMeta.amountField ? Number(r[activeMeta.amountField] || 0) : 0;
-              const amtAed = rawAmt > 0 ? rawAmt / 100 : 0;
+              const amtAed = rawAmt > 0 ? rawAmt : 0;
               return (
                 <Link
                   key={String(r.id || i)}

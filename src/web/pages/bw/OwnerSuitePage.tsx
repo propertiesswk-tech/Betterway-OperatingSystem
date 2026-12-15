@@ -359,14 +359,14 @@ export function OwnerSuitePage() {
             <StatTile label="Revenue (Pre-VAT)" value={fmtMoney(finance?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" />
             <StatTile label="Operating Costs" value={fmtMoney(finance?.pnl?.operatingCostsPreVatAed ?? 0)} tone="navy" />
             <StatTile label="Net Cashflow" value={fmtMoney(finance?.cashflow?.netCashflowAed ?? 0)} tone="gold" />
-            <StatTile label="Net FTA VAT Due" value={fmtMoney(vat?.boxes?.netVatDueAed ?? 0)} tone="amber" />
+            <StatTile label="Net FTA VAT Due" value={fmtMoney(vat?.boxes?.box14_netVatPayableAed ?? 0)} tone="amber" />
           </div>
           <SectionCard title={`Recent Advisor Commissions (${commissions.length})`}>
             <div className="space-y-2 text-xs">
               {commissions.map((c, i) => (
                 <div key={String(c.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between">
                   <span className="font-bold">{String(c.commission_no || `COM-${c.id}`)}</span>
-                  <span className="font-mono">{fmtMoney(Number(c.commission_amount_aed || 0) / 100)}</span>
+                  <span className="font-mono">{fmtMoney(Number(c.commission_amount_aed || 0))}</span>
                 </div>
               ))}
             </div>
