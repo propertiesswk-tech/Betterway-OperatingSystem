@@ -1,9 +1,40 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Database, Download, Plus, RefreshCw, Save, ShieldCheck } from 'lucide-react';
-import { apiGet, apiPatch, apiPost, apiPut, downloadAuthFile, downloadAuthPostFile } from '../lib/api';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Building2,
+  CalendarDays,
+  Clock,
+  Database,
+  Download,
+  Landmark,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Scale,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+import {
+  BW_COMPANY_ADDRESS,
+  BW_COMPANY_EMAIL,
+  BW_COMPANY_NAME,
+  BW_COMPANY_PHONE,
+  BW_DET_LICENCE,
+  BW_DUL_NUMBER,
+} from '@shared/corporate-footer';
+import {
+  getDubaiTimeParts,
+  getDutyScheduleForDate,
+  isWithinDubaiDutyHours,
+  UAE_OFFICE_HOURS_DISPLAY,
+  UAE_PUBLIC_HOLIDAYS_REF,
+  UAE_STANDARD_SETTINGS,
+} from '@shared/uae-company-standards';
+import { apiGet, apiPut, downloadAuthFile, downloadAuthPostFile } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
 import { useToast } from '../lib/toast';
-import { ActionButton, PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../ui/kit';
+import { AnimatedTabRail, CorporateActionButton, SpotlightSurface } from '../components/motion/CorporatePrimitives21';
+import { StatusPill } from '../components/os/UiKit';
+import { ActionButton, PageHeader, SectionCard, SkeletonRows } from '../ui/kit';
 import { NoticePanel } from '../components/NoticePanel';
 import { RbacMatrixPanel } from '../components/admin/RbacMatrixPanel';
 import { OwnerStaffManager } from '../components/admin/OwnerStaffManager';
@@ -100,54 +131,683 @@ export function AdminRolesPage() {
   );
 }
 
+type UaeSettingsTab = 'identity' | 'duty' | 'hr' | 'tax_cbuae';
+
 export function AdminSettingsPage() {
   const toast = useToast();
-  const [settings, setSettings] = useState<Record<string, unknown>>({});
+  const [tab, setTab] = useState<UaeSettingsTab>('identity');
+  const [settings, setSettings] = useState<Record<string, unknown>>({ ...UAE_STANDARD_SETTINGS });
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const loadSettings = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiGet<{ settings?: Record<string, unknown> }>('/api/settings');
+      setSettings({ ...UAE_STANDARD_SETTINGS, ...(res?.settings || {}) });
+    } catch {
+      try {
+        const res = await apiGet<{ settings?: Record<string, unknown> }>('/api/admin/settings');
+        setSettings({ ...UAE_STANDARD_SETTINGS, ...(res?.settings || {}) });
+      } catch (err) {
+        toast.error(err);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
 
   useEffect(() => {
-    apiGet<{ settings?: Record<string, unknown> }>('/api/admin/settings')
-      .then((res) => setSettings(res?.settings || {}))
-      .catch(() => undefined);
-  }, []);
+    loadSettings();
+  }, [loadSettings]);
 
-  async function save() {
+  const strVal = (key: string, fallback = ''): string => {
+    const v = settings[key];
+    if (v === undefined || v === null || v === '') return fallback;
+    return typeof v === 'object' ? JSON.stringify(v) : String(v);
+  };
+
+  const boolVal = (key: string, fallback = false): boolean => {
+    const v = settings[key];
+    if (typeof v === 'boolean') return v;
+    if (typeof v === 'string') {
+      const c = v.trim().toLowerCase();
+      if (c === 'true' || c === '1') return true;
+      if (c === 'false' || c === '0') return false;
+    }
+    return fallback;
+  };
+
+  const setField = (key: string, value: string | boolean) => {
+    setSettings((prev) => ({ ...prev, [key]: value }));
+  };
+
+  async function saveAll() {
+    setSaving(true);
     try {
-      await apiPut('/api/admin/settings', settings);
-      toast.success('System settings saved');
+      const res = await apiPut<{ settings?: Record<string, unknown> }>('/api/settings', settings);
+      if (res?.settings) {
+        setSettings({ ...UAE_STANDARD_SETTINGS, ...res.settings });
+      }
+      toast.success('All UAE corporate & duty settings saved');
     } catch (err) {
       toast.error(err);
+    } finally {
+      setSaving(false);
     }
   }
 
+  async function restoreDefaults() {
+    setSaving(true);
+    try {
+      const defaultsPatch: Record<string, unknown> = {
+        ...UAE_STANDARD_SETTINGS,
+        company_name: BW_COMPANY_NAME,
+        company_trade_license: BW_DET_LICENCE,
+        company_dul: BW_DUL_NUMBER,
+        company_address: BW_COMPANY_ADDRESS,
+        company_phone: BW_COMPANY_PHONE,
+        company_email: BW_COMPANY_EMAIL,
+        company_website: 'betterwaymortgages.ae · os.betterwaymortgages.ae',
+        base_currency: 'AED',
+      };
+      const res = await apiPut<{ settings?: Record<string, unknown> }>('/api/settings', defaultsPatch);
+      setSettings((prev) => ({ ...prev, ...defaultsPatch, ...(res?.settings || {}) }));
+      toast.success('Standard UAE corporate defaults restored');
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const dubaiNow = useMemo(() => getDubaiTimeParts(new Date()), []);
+  const liveSchedule = useMemo(() => getDutyScheduleForDate(new Date(), settings), [settings]);
+  const withinDuty = useMemo(() => isWithinDubaiDutyHours(new Date(), settings), [settings]);
+
   return (
-    <div className="space-y-5">
+    <div data-testid="uae-company-settings" className="space-y-5">
       <PageHeader
-        eyebrow="System Control"
-        title="System Settings"
+        eyebrow="UAE Corporate Governance & System Control"
+        title="Standard UAE Company Systems & Settings"
+        subtitle="Federal Decree-Law No. 33 of 2021 (UAE Labour Law), FTA VAT 5% / PINT-AE, MOHRE WPS, CBUAE Mortgage Standards, PDPL Shield & Dubai GST Duty Timings."
         actions={
-          <ActionButton variant="primary" size="sm" icon={<Save className="w-3.5 h-3.5" />} onClick={save}>
-            Save Settings
-          </ActionButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <CorporateActionButton
+              variant="secondary"
+              size="sm"
+              loading={saving}
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={restoreDefaults}
+            >
+              Restore Standard UAE Defaults
+            </CorporateActionButton>
+            <CorporateActionButton
+              variant="primary"
+              size="sm"
+              loading={saving}
+              icon={<Save className="w-3.5 h-3.5" />}
+              onClick={saveAll}
+            >
+              Save All UAE Settings
+            </CorporateActionButton>
+          </div>
         }
       />
-      <SectionCard title="Brokerage & Governance Parameters">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          {Object.entries(settings).map(([k, v]) => (
-            <div key={k}>
-              <label className="block font-semibold mb-1">{k}</label>
-              <input
-                type="text"
-                value={typeof v === 'object' ? JSON.stringify(v) : String(v ?? '')}
-                onChange={(e) => setSettings((prev) => ({ ...prev, [k]: e.target.value }))}
-                className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              />
+
+      <AnimatedTabRail<UaeSettingsTab>
+        value={tab}
+        onChange={setTab}
+        layoutIdPrefix="uae-settings-tabs"
+        tabs={[
+          {
+            id: 'identity',
+            label: 'UAE Corporate Identity & Licensing',
+            icon: <Building2 className="w-3.5 h-3.5" />,
+            testId: 'settings-tab-identity',
+          },
+          {
+            id: 'duty',
+            label: 'UAE Duty Timings & Work Week',
+            icon: <Clock className="w-3.5 h-3.5" />,
+            testId: 'settings-tab-duty',
+          },
+          {
+            id: 'hr',
+            label: 'UAE Labour Law HR & Payroll',
+            icon: <Users className="w-3.5 h-3.5" />,
+            testId: 'settings-tab-hr',
+          },
+          {
+            id: 'tax_cbuae',
+            label: 'UAE Tax (VAT 5% / PINT-AE) & CBUAE',
+            icon: <Landmark className="w-3.5 h-3.5" />,
+            testId: 'settings-tab-tax',
+          },
+        ]}
+      />
+
+      {loading ? (
+        <SectionCard title="Loading UAE Corporate Settings">
+          <SkeletonRows rows={6} />
+        </SectionCard>
+      ) : (
+        <>
+          {/* TAB 1: UAE CORPORATE IDENTITY & LICENSING */}
+          {tab === 'identity' && (
+            <SectionCard
+              title="UAE Corporate Identity, Licensing & Regional Standards"
+              subtitle="Canonical Dubai Mainland brokerage parameters injected across PDFs, Tax Invoices, PINT-AE XML, and Client Portals."
+              actions={<StatusPill label="DET 1193921 · DUL CC5804" tone="gold" />}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                <div className="sm:col-span-2 lg:col-span-2">
+                  <label className="block font-semibold mb-1">Registered Company Name (EN)</label>
+                  <input
+                    type="text"
+                    value={strVal('company_name', BW_COMPANY_NAME)}
+                    onChange={(e) => setField('company_name', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Jurisdiction Country</label>
+                  <input
+                    type="text"
+                    value={strVal('company_country', UAE_STANDARD_SETTINGS.company_country)}
+                    onChange={(e) => setField('company_country', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Emirate</label>
+                  <select
+                    value={strVal('company_emirate', UAE_STANDARD_SETTINGS.company_emirate)}
+                    onChange={(e) => setField('company_emirate', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  >
+                    {['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Ras Al Khaimah', 'Fujairah', 'Umm Al Quwain'].map((em) => (
+                      <option key={em} value={em}>
+                        {em}, UAE
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">DET Trade Licence #</label>
+                  <input
+                    type="text"
+                    value={strVal('company_trade_license', BW_DET_LICENCE)}
+                    onChange={(e) => setField('company_trade_license', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Dubai Unified Licence (DUL)</label>
+                  <input
+                    type="text"
+                    value={strVal('company_dul', BW_DUL_NUMBER)}
+                    onChange={(e) => setField('company_dul', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">FTA 15-Digit VAT TRN</label>
+                  <input
+                    type="text"
+                    value={strVal('company_trn')}
+                    onChange={(e) => setField('company_trn', e.target.value)}
+                    placeholder="100XXXXXXXXXXXX"
+                    className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">MOHRE Establishment ID</label>
+                  <input
+                    type="text"
+                    value={strVal('establishment_card_no')}
+                    onChange={(e) => setField('establishment_card_no', e.target.value)}
+                    placeholder="MOHRE Establishment Card No."
+                    className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Corporate Domain</label>
+                  <input
+                    type="text"
+                    value={strVal('gws_domain', 'betterwaymortgages.ae')}
+                    onChange={(e) => setField('gws_domain', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Base Currency</label>
+                  <select
+                    value={strVal('company_currency', UAE_STANDARD_SETTINGS.company_currency)}
+                    onChange={(e) => {
+                      setField('company_currency', e.target.value);
+                      setField('base_currency', e.target.value);
+                    }}
+                    className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  >
+                    <option value="AED">AED — UAE Dirham</option>
+                    <option value="USD">USD — US Dollar</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Official Timezone</label>
+                  <select
+                    value={strVal('company_timezone', UAE_STANDARD_SETTINGS.company_timezone)}
+                    onChange={(e) => setField('company_timezone', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  >
+                    <option value="Asia/Dubai">Asia/Dubai (UTC+4 GST)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Standard Date Format</label>
+                  <select
+                    value={strVal('company_date_format', UAE_STANDARD_SETTINGS.company_date_format)}
+                    onChange={(e) => setField('company_date_format', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  >
+                    <option value="DD/MM/YYYY">DD/MM/YYYY (UAE Standard)</option>
+                    <option value="YYYY-MM-DD">YYYY-MM-DD (ISO-8601)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Fiscal Year</label>
+                  <input
+                    type="text"
+                    value={strVal('company_fiscal_year', UAE_STANDARD_SETTINGS.company_fiscal_year)}
+                    onChange={(e) => setField('company_fiscal_year', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">HQ Telephone</label>
+                  <input
+                    type="text"
+                    value={strVal('company_phone', BW_COMPANY_PHONE)}
+                    onChange={(e) => setField('company_phone', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Official Email</label>
+                  <input
+                    type="email"
+                    value={strVal('company_email', BW_COMPANY_EMAIL)}
+                    onChange={(e) => setField('company_email', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className="block font-semibold mb-1">Headquarters Street Address</label>
+                  <input
+                    type="text"
+                    value={strVal('company_address', BW_COMPANY_ADDRESS)}
+                    onChange={(e) => setField('company_address', e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+              </div>
+            </SectionCard>
+          )}
+
+          {/* TAB 2: UAE DUTY TIMINGS & WORK WEEK */}
+          {tab === 'duty' && (
+            <div className="space-y-4">
+              {/* Live Dubai Duty-Status Banner */}
+              <SpotlightSurface className="rounded-2xl bg-[#070E1A] text-white border border-[#D7B158]/45 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#D7B158]">
+                      Live Dubai GST Duty Status ({dubaiNow.weekday}, {dubaiNow.dateStr} · {dubaiNow.hhmm} GST)
+                    </div>
+                    <div className="text-base font-extrabold">
+                      {liveSchedule.label} — {liveSchedule.display}
+                    </div>
+                    <div className="text-xs text-white/75">
+                      Standard Office Schedule: {UAE_OFFICE_HOURS_DISPLAY}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusPill
+                      label={withinDuty ? 'HQ On Duty Now' : 'Off Duty Hours'}
+                      tone={withinDuty ? 'emerald' : 'gold'}
+                    />
+                    <StatusPill label={`Expected ${liveSchedule.expectedHours}h`} tone="navy" />
+                  </div>
+                </div>
+              </SpotlightSurface>
+
+              <SectionCard
+                title="Corporate Work Week & Shift Timings (Asia/Dubai)"
+                subtitle="Evaluated automatically across Hikvision Biometric Attendance, Reception QR check-ins, and Mobile Field Duty."
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  {/* Weekday Shift Card */}
+                  <div className="p-4 rounded-2xl bg-[var(--bwos-surface-2,#F6F4EF)] dark:bg-white/[0.04] border border-[var(--bwos-border,rgba(7,14,26,0.12))] space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-bold text-sm">Monday – Friday Weekday Shift</div>
+                      <StatusPill label="9 Hours" tone="emerald" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-semibold mb-1">Start Time (GST)</label>
+                        <input
+                          type="time"
+                          value={strVal('duty_mon_fri_start', UAE_STANDARD_SETTINGS.duty_mon_fri_start)}
+                          onChange={(e) => setField('duty_mon_fri_start', e.target.value)}
+                          className="w-full h-9 px-3 rounded-xl font-mono bg-white dark:bg-[#0C1524] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">End Time (GST)</label>
+                        <input
+                          type="time"
+                          value={strVal('duty_mon_fri_end', UAE_STANDARD_SETTINGS.duty_mon_fri_end)}
+                          onChange={(e) => setField('duty_mon_fri_end', e.target.value)}
+                          className="w-full h-9 px-3 rounded-xl font-mono bg-white dark:bg-[#0C1524] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Highlighted Saturday Duty Card (10:00 AM – 4:00 PM) */}
+                  <div
+                    data-testid="saturday-duty-card"
+                    className="p-4 rounded-2xl bg-[#EDF7F4] dark:bg-[#0E6954]/20 border-2 border-[#0E6954]/45 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-extrabold text-sm text-[#070E1A] dark:text-white">
+                        Saturday Duty Timing (10:00 AM – 4:00 PM)
+                      </div>
+                      <StatusPill label="10:00–16:00 · 6h" tone="gold" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-semibold mb-1">Saturday Start (GST)</label>
+                        <input
+                          type="time"
+                          value={strVal('duty_sat_start', UAE_STANDARD_SETTINGS.duty_sat_start)}
+                          onChange={(e) => setField('duty_sat_start', e.target.value)}
+                          className="w-full h-9 px-3 rounded-xl font-mono bg-white dark:bg-[#0C1524] border border-[#0E6954]/40"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Saturday End (GST)</label>
+                        <input
+                          type="time"
+                          value={strVal('duty_sat_end', UAE_STANDARD_SETTINGS.duty_sat_end)}
+                          onChange={(e) => setField('duty_sat_end', e.target.value)}
+                          className="w-full h-9 px-3 rounded-xl font-mono bg-white dark:bg-[#0C1524] border border-[#0E6954]/40"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4 text-xs">
+                  <div>
+                    <label className="block font-semibold mb-1">Corporate Work Week</label>
+                    <input
+                      type="text"
+                      value={strVal('company_work_week', UAE_STANDARD_SETTINGS.company_work_week)}
+                      onChange={(e) => setField('company_work_week', e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Late Grace Period (Minutes)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={120}
+                      value={strVal('duty_grace_minutes', UAE_STANDARD_SETTINGS.duty_grace_minutes)}
+                      onChange={(e) => setField('duty_grace_minutes', e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]">
+                    <div>
+                      <div className="font-bold">Sunday Weekly Off</div>
+                      <div className="text-[11px] opacity-70">Closed every Sunday</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={boolVal('duty_sun_off', true)}
+                      onChange={(e) => setField('duty_sun_off', e.target.checked ? 'true' : 'false')}
+                      className="w-4 h-4 accent-[#0E6954] cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]">
+                    <div>
+                      <div className="font-bold">Ramadan Reduced Hours (-2h)</div>
+                      <div className="text-[11px] opacity-70">UAE Labour Law Art. 17</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={boolVal('duty_ramadan_active', false)}
+                      onChange={(e) => setField('duty_ramadan_active', e.target.checked ? 'true' : 'false')}
+                      className="w-4 h-4 accent-[#0E6954] cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </SectionCard>
             </div>
-          ))}
-        </div>
-      </SectionCard>
+          )}
+
+          {/* TAB 3: UAE LABOUR LAW HR & PAYROLL */}
+          {tab === 'hr' && (
+            <div className="space-y-4">
+              <SectionCard
+                title="UAE Federal Decree-Law No. 33 of 2021 — HR & MOHRE WPS Policies"
+                subtitle="Statutory leave entitlements, probation, end-of-service gratuity (EOSB), and Wages Protection System (.SIF) routing."
+                actions={<StatusPill label="MOHRE Compliant" tone="emerald" />}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                  <div>
+                    <label className="block font-semibold mb-1">Annual Leave Entitlement (Calendar Days)</label>
+                    <input
+                      type="number"
+                      min={24}
+                      max={60}
+                      value={strVal('hr_annual_leave_days', UAE_STANDARD_SETTINGS.hr_annual_leave_days)}
+                      onChange={(e) => setField('hr_annual_leave_days', e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Probation Period Cap (Months)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={6}
+                      value={strVal('hr_probation_months', UAE_STANDARD_SETTINGS.hr_probation_months)}
+                      onChange={(e) => setField('hr_probation_months', e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Standard Notice Period (Days)</label>
+                    <input
+                      type="number"
+                      min={30}
+                      max={90}
+                      value={strVal('hr_notice_period_days', UAE_STANDARD_SETTINGS.hr_notice_period_days)}
+                      onChange={(e) => setField('hr_notice_period_days', e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <label className="block font-semibold mb-1">UAE Sick Leave Policy (Art. 31)</label>
+                    <input
+                      type="text"
+                      value={strVal('hr_sick_leave_policy', UAE_STANDARD_SETTINGS.hr_sick_leave_policy)}
+                      onChange={(e) => setField('hr_sick_leave_policy', e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <label className="block font-semibold mb-1">End-of-Service Gratuity / EOSB Formula (Art. 51)</label>
+                    <input
+                      type="text"
+                      value={strVal('hr_eosb_formula', UAE_STANDARD_SETTINGS.hr_eosb_formula)}
+                      onChange={(e) => setField('hr_eosb_formula', e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">MOHRE WPS Employer ID (13-Digit)</label>
+                    <input
+                      type="text"
+                      value={strVal('wps_employer_id')}
+                      onChange={(e) => setField('wps_employer_id', e.target.value)}
+                      placeholder="e.g. 0000011939210"
+                      className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold mb-1">WPS Corporate Bank Routing Code (9-Digit)</label>
+                    <input
+                      type="text"
+                      value={strVal('hr_wps_bank_routing', strVal('wps_bank_routing'))}
+                      onChange={(e) => {
+                        setField('hr_wps_bank_routing', e.target.value);
+                        setField('wps_bank_routing', e.target.value);
+                      }}
+                      placeholder="e.g. 026100101 (UAE Central Bank WPS Agent Routing)"
+                      className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                </div>
+              </SectionCard>
+
+              <SectionCard
+                title={`UAE Official Public Holidays Reference (${UAE_PUBLIC_HOLIDAYS_REF.length})`}
+                subtitle="Cabinet Resolution No. 27 of 2024 — Private & Public Sector Unified Holidays."
+                actions={<CalendarDays className="w-4 h-4 text-[#0E6954]" />}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  {UAE_PUBLIC_HOLIDAYS_REF.map((h) => (
+                    <div
+                      key={h.id}
+                      className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] dark:bg-white/[0.04] border border-[var(--bwos-border,rgba(7,14,26,0.1))] space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-bold">{h.name}</span>
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#0E6954]/12 text-[#0E6954]">
+                          {h.durationDays}
+                        </span>
+                      </div>
+                      <div className="font-mono text-[11px] font-semibold text-[#8A6518] dark:text-[#ecd9a2]">
+                        {h.timing}
+                      </div>
+                      <div className="text-[10px] opacity-70">{h.calendarType} · {h.authorityNote}</div>
+                    </div>
+                  ))}
+                </div>
+              </SectionCard>
+            </div>
+          )}
+
+          {/* TAB 4: UAE TAX (VAT 5% / PINT-AE) & CBUAE GOVERNANCE */}
+          {tab === 'tax_cbuae' && (
+            <div className="space-y-4">
+              <SectionCard
+                title="UAE Federal Tax Authority (VAT 5% / PINT-AE) & Corporate Tax"
+                subtitle="Standard-rated UAE brokerage commission VAT billing, FTA VAT 201 return schedule, and Peppol PINT-AE e-invoicing readiness."
+                actions={<StatusPill label="FTA VAT 5%" tone="gold" />}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                  <div>
+                    <label className="block font-semibold mb-1">Standard UAE VAT Rate (%)</label>
+                    <input
+                      type="text"
+                      value={strVal('company_vat_rate', UAE_STANDARD_SETTINGS.company_vat_rate)}
+                      onChange={(e) => setField('company_vat_rate', e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">FTA VAT Filing Schedule</label>
+                    <input
+                      type="text"
+                      value={strVal('company_vat_filing', UAE_STANDARD_SETTINGS.company_vat_filing)}
+                      onChange={(e) => setField('company_vat_filing', e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">UAE Corporate Tax TRN (9% Regime)</label>
+                    <input
+                      type="text"
+                      value={strVal('ct_trn')}
+                      onChange={(e) => setField('ct_trn', e.target.value)}
+                      placeholder="Corporate Tax Registration Number"
+                      className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]">
+                    <div>
+                      <div className="font-bold">UAE MoF PINT-AE E-Invoicing Readiness (Peppol BIS 3.0)</div>
+                      <div className="text-[11px] opacity-75">
+                        Embeds PINT-AE scheme metadata and XML export capability across issued bank DSA tax invoices.
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={boolVal('company_pint_ae_enabled', true)}
+                      onChange={(e) => {
+                        setField('company_pint_ae_enabled', e.target.checked ? 'true' : 'false');
+                        setField('einv_enabled', e.target.checked);
+                      }}
+                      className="w-4 h-4 accent-[#0E6954] cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </SectionCard>
+
+              <SectionCard
+                title="CBUAE Underwriting Ceilings, PDPL PII Shield & Co-Owner Governance"
+                subtitle="Institutional mortgage brokerage safeguards enforced natively across Betterway OS."
+                actions={<Scale className="w-4 h-4 text-[#0E6954]" />}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="p-4 rounded-2xl bg-[#070E1A] text-white border border-[#D7B158]/40 space-y-1">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#D7B158]">CBUAE Underwriting Rules</div>
+                    <div className="text-lg font-extrabold">50% Max DBR · 5% CC Rule</div>
+                    <div className="text-[11px] opacity-80">
+                      80%/85% LTV bands (&lt;=AED 5M), 5% credit card limit liability stress &amp; +2% stress test enforced.
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-[#EDF7F4] border border-[#C5E4DA] space-y-1">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#0E6954]">UAE Federal PDPL Shield</div>
+                    <div className="text-lg font-extrabold text-[#070E1A]">Decree-Law No. 45 / 2021</div>
+                    <div className="text-[11px] text-[#516075]">
+                      AES-256-GCM encrypted Client Vault, audited phone unmasking &amp; AI PII redaction active.
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#DEDAD0] space-y-1">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#8A6518]">2-of-2 Co-Owner Quorum</div>
+                    <div className="text-lg font-extrabold text-[#070E1A]">Dual Managing Partner Lock</div>
+                    <div className="text-[11px] text-[#516075]">
+                      Permanent deletions, company seal approvals, Master Log &amp; capital withdrawals require Co-Owner clearance.
+                    </div>
+                  </div>
+                </div>
+              </SectionCard>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
+
+export const SettingsPage = AdminSettingsPage;
 
 export function AdminAuditPage() {
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);

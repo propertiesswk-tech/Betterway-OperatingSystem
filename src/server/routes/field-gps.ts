@@ -4,8 +4,9 @@ import { inDemo, q } from '../db'
 import { audit, createRecord, getDef } from '../engine'
 import { BW_STAFF_ACCOUNTS, isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { calculateUaeEosbGratuity, generateMohreWpsSif } from '../../shared/mortgage/statutory'
+import { evaluateDubaiArrival, getDutyScheduleForDate, isWithinDubaiDutyHours } from '../../shared/uae-company-standards'
 import { pgPubSub } from '../lib/pg-pubsub'
-import { hmacWithAppSecret } from '../settings'
+import { hmacWithAppSecret, loadSettings } from '../settings'
 import { bad, forbidden, fromCents, nowIso, todayStr } from '../util'
 import { extractProxyClientIp } from '../app'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
@@ -184,8 +185,14 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
     const nonceHash = crypto.createHash('sha256').update(String(nonce)).digest('hex')
     const used = q.get<{ nonce_hash: string }>(`SELECT nonce_hash FROM qr_used_nonces WHERE nonce_hash = ?`, nonceHash)
     if (used) throw bad('QR nonce already redeemed')
+    const nowDate = new Date()
     const now = nowIso()
     const exp = new Date(Date.now() + 120_000).toISOString()
+    const dutySettings = loadSettings()
+    const schedule = getDutyScheduleForDate(nowDate, dutySettings)
+    const arrival = evaluateDubaiArrival(nowDate, dutySettings)
+    const withinHours = isWithinDubaiDutyHours(nowDate, dutySettings)
+    const kind = b.kind || 'IN'
     q.run(
       `INSERT INTO qr_used_nonces(nonce_hash, user_id, window_id, used_at, expires_at) VALUES (?, ?, ?, ?, ?)`,
       nonceHash,
@@ -194,8 +201,21 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
       now,
       exp,
     )
-    logAudit(reqCtx(req), 'attendance', user.id, 'qr_punch', { kind: b.kind || 'IN' })
-    return { ok: true, kind: b.kind || 'IN', at: now }
+    logAudit(reqCtx(req), 'attendance', user.id, 'qr_punch', {
+      kind,
+      shiftName: schedule.shiftName,
+      isWithinWorkHours: withinHours,
+      lateMinutes: kind === 'IN' ? arrival.lateMinutes : 0,
+    })
+    return {
+      ok: true,
+      kind,
+      at: now,
+      shiftName: schedule.shiftName,
+      dutyDisplay: schedule.display,
+      isWithinWorkHours: withinHours,
+      lateMinutes: kind === 'IN' ? arrival.lateMinutes : 0,
+    }
   })
 
   app.get('/api/hr/wps', async req => {

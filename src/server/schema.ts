@@ -1307,6 +1307,39 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
     CREATE INDEX IF NOT EXISTS ix_social_submissions_status ON social_submissions(status, id);
     `,
   },
+  {
+    id: '024_company_staff_vault',
+    sql: `
+    CREATE TABLE IF NOT EXISTS company_staff_vault_docs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      scope TEXT NOT NULL DEFAULT 'company',
+      staff_user_id INTEGER,
+      staff_name TEXT NOT NULL DEFAULT '',
+      doc_key TEXT NOT NULL,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'General',
+      doc_number TEXT NOT NULL DEFAULT '',
+      issuing_authority TEXT NOT NULL DEFAULT '',
+      issue_date TEXT,
+      expiry_date TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      file_url TEXT,
+      file_name TEXT,
+      file_mime TEXT,
+      file_size_bytes INTEGER NOT NULL DEFAULT 0,
+      notes TEXT NOT NULL DEFAULT '',
+      verified_by INTEGER,
+      verified_at TEXT,
+      uploaded_by INTEGER,
+      uploaded_by_name TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_csvd_scope_key ON company_staff_vault_docs(scope, staff_user_id, doc_key);
+    CREATE INDEX IF NOT EXISTS ix_csvd_expiry ON company_staff_vault_docs(expiry_date, status);
+    CREATE INDEX IF NOT EXISTS ix_csvd_staff ON company_staff_vault_docs(staff_user_id, id);
+    `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */

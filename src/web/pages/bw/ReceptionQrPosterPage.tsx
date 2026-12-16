@@ -5,7 +5,6 @@ import { ArrowLeft, Building2, CheckCircle2, Printer, ShieldCheck, Smartphone, W
 import {
   BW_COMPANY_ADDRESS,
   BW_COMPANY_EMAIL,
-  BW_COMPANY_HOURS,
   BW_COMPANY_NAME,
   BW_COMPANY_PHONE,
   BW_COMPANY_PRIMARY_WEBSITE,
@@ -13,6 +12,7 @@ import {
   BW_DUL_NUMBER,
   BW_FEE_POLICY,
 } from '@shared/corporate-footer';
+import { UAE_OFFICE_HOURS_DISPLAY } from '@shared/uae-company-standards';
 import { UAE_BANKS } from '@shared/mortgage/banks';
 import { ActionButton } from '../../ui/kit';
 
@@ -193,7 +193,7 @@ export function ReceptionQrPosterPage() {
                   <div className="font-bold text-[#070E1A] flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-[#0E6954]" /> Advisory Hours
                   </div>
-                  <div className="font-semibold">{BW_COMPANY_HOURS}</div>
+                  <div className="font-semibold">{UAE_OFFICE_HOURS_DISPLAY}</div>
                   <div className="text-[#516075]">{BW_COMPANY_PHONE}</div>
                 </div>
                 <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#DEDAD0] space-y-1">

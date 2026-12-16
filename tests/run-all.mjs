@@ -20,6 +20,7 @@ const SUITES = auditOnly
       'tests/batch-c-ai-and-rates.ts',
       'tests/batch-d-social-and-apps.ts',
       'tests/strict-rbac-enforcement.ts',
+      'tests/company-vault-and-uae-standards.ts',
       'tests/mobile-native-parity.ts',
       'tests/mobile-inside-parity.ts',
       'tests/infra-and-docs-hygiene.ts',

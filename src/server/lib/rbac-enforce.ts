@@ -376,7 +376,10 @@ export function resolveRequiredApiPermission(
     return ['finance.statements_view', 'governance.admin_console']
   }
 
-  // 14. HR, Team Dossiers, WPS, Reception QR, Field GPS & Digital Cards
+  // 14. HR, Team Dossiers, Company & Staff Vault, WPS, Reception QR, Field GPS & Digital Cards
+  if (matchPrefix(pathOnly, '/api/v1/company-vault')) {
+    return ['governance.company_staff_vault', 'governance.hr_360_dossiers', 'governance.admin_console']
+  }
   if (matchPrefix(pathOnly, '/api/team/dossiers')) {
     return 'governance.hr_360_dossiers'
   }
@@ -420,7 +423,7 @@ export function resolveRequiredApiPermission(
   ) {
     return 'governance.rbac_audit_manage'
   }
-  if (matchPrefix(pathOnly, '/api/admin')) {
+  if (matchPrefix(pathOnly, '/api/admin') || pathOnly === '/api/settings') {
     return 'governance.admin_console'
   }
 

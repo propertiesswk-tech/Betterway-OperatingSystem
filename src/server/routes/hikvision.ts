@@ -3,6 +3,8 @@ import type { FastifyPluginAsync } from 'fastify'
 import { q, tx } from '../db'
 import { can, createRecord, getDef, SYSTEM_CTX } from '../engine'
 import { resolveBwRole } from '../../shared/bw-staff-access'
+import { evaluateDubaiArrival, getDutyScheduleForDate, isWithinDubaiDutyHours } from '../../shared/uae-company-standards'
+import { loadSettings } from '../settings'
 import { bad, forbidden, nowIso, nowLocal } from '../util'
 import { extractProxyClientIp } from '../app'
 import { assertCookieCsrfIfBrowser } from './helpers'
@@ -110,6 +112,7 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
     }
 
     const clientIp = extractProxyClientIp(req) || String(req.ip || '127.0.0.1')
+    const dutySettings = loadSettings()
     const results = tx(() => {
       const processed: Array<Record<string, unknown>> = []
 
@@ -120,6 +123,9 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
         const workDate = dubaiDateString(evDate)
         const localStamp = nowLocal(evDate)
         const isoStamp = evDate.toISOString()
+        const dutySchedule = getDutyScheduleForDate(evDate, dutySettings)
+        const arrivalEval = evaluateDubaiArrival(evDate, dutySettings)
+        const isWithinWorkHours = isWithinDubaiDutyHours(evDate, dutySettings)
         const empCodeUpper = ev.employeeNoString.toUpperCase()
         const emailLookup = (ev.email || (ev.employeeNoString.includes('@') ? ev.employeeNoString : '')).trim().toLowerCase()
 
@@ -185,8 +191,7 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
         let attendanceId = attRow?.id as number | undefined
         if (eventKind === 'CHECK_IN') {
           if (!attRow) {
-            const hhmm = localStamp.slice(11, 16)
-            const isLate = hhmm > '09:30'
+            const isLate = arrivalEval.isLate
             const createdAtt = createRecord(
               getDef('attendance'),
               {
@@ -195,7 +200,7 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
                 check_in: localStamp,
                 status: isLate ? 'Late' : 'Present',
                 checkin_mode: 'Hikvision Biometric',
-                note: `Hikvision ${ev.deviceSerial} (${ev.employeeNoString})`,
+                note: `Hikvision ${ev.deviceSerial} (${ev.employeeNoString}) · ${dutySchedule.shiftName}`,
               },
               SYSTEM_CTX,
             )
@@ -219,7 +224,7 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
                 check_out: localStamp,
                 status: 'Present',
                 checkin_mode: 'Hikvision Biometric',
-                note: `Hikvision ${ev.deviceSerial} (${ev.employeeNoString})`,
+                note: `Hikvision ${ev.deviceSerial} (${ev.employeeNoString}) · ${dutySchedule.shiftName}`,
               },
               SYSTEM_CTX,
             )
@@ -227,11 +232,7 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
           }
         }
 
-        const hhmm = localStamp.slice(11, 16)
-        const lateMinutes =
-          eventKind === 'CHECK_IN' && hhmm > '09:30'
-            ? (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))) - (9 * 60 + 30)
-            : 0
+        const lateMinutes = eventKind === 'CHECK_IN' ? arrivalEval.lateMinutes : 0
 
         const evRec = createRecord(
           getDef('attendance_events'),
@@ -239,8 +240,8 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
             employee_id: emp.id,
             user_id: emp.user_id ?? null,
             work_date: workDate,
-            shift_name: 'Mon–Sat 09:25–18:30',
-            grace_minutes: 5,
+            shift_name: dutySchedule.shiftName,
+            grace_minutes: dutySchedule.graceMinutes,
             terminal_type: 'Hikvision Biometric',
             qr_token_ref: `${eventKind}:${ev.employeeNoString}:${evMs}`,
             check_in_at: eventKind === 'CHECK_OUT' ? attRow?.check_in ?? null : isoStamp,
@@ -252,7 +253,7 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
             notes:
               eventKind === 'DOOR_REENTRY'
                 ? `Suppressed door re-entry (<60s after prior punch) on ${ev.deviceSerial}`
-                : `Hikvision ${eventKind} (${ev.verifyMode || 'Face/Bio'})`,
+                : `Hikvision ${eventKind} (${ev.verifyMode || 'Face/Bio'}) · ${dutySchedule.display}`,
           },
           SYSTEM_CTX,
         )
@@ -265,6 +266,10 @@ export const hikvisionRoutes: FastifyPluginAsync = async app => {
           eventKind,
           workDate,
           localTime: localStamp,
+          shiftName: dutySchedule.shiftName,
+          dutyDisplay: dutySchedule.display,
+          is_within_work_hours: isWithinWorkHours,
+          lateMinutes,
           deviceSerial: ev.deviceSerial,
           attendanceId: attendanceId ?? null,
           attendanceEventId: evRec.id,

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { FileUp, FolderArchive } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { FileUp, FolderArchive, FolderLock } from 'lucide-react';
 import { apiGet, uploadFile } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
 import { useToast } from '../lib/toast';
@@ -41,11 +42,20 @@ export function DocumentsPage() {
         title="Documents & KYC Repository"
         subtitle="Emirates ID, Passports, Salary Certificates, Title Deeds & Bank Offer Letters."
         actions={
-          <label className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#0E6954] text-white text-xs font-semibold cursor-pointer">
-            <FileUp className="w-4 h-4" />
-            Upload Document
-            <input type="file" onChange={onUpload} className="sr-only" />
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/company-vault"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#070E1A] text-[#D7B158] border border-[#D7B158]/40 text-xs font-semibold"
+            >
+              <FolderLock className="w-4 h-4" />
+              Open Company &amp; Staff Vault →
+            </Link>
+            <label className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#0E6954] text-white text-xs font-semibold cursor-pointer">
+              <FileUp className="w-4 h-4" />
+              Upload Document
+              <input type="file" onChange={onUpload} className="sr-only" />
+            </label>
+          </div>
         }
       />
 

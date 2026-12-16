@@ -350,6 +350,8 @@ try {
     { path: '/demo-scenarios', expectText: '16 UAE Mortgage Demo Scenarios' },
     { path: '/social-media', expectText: 'Social Media Hub' },
     { path: '/mobile-apps', expectText: 'Current Latest Deployment Only' },
+    { path: '/company-vault', expectText: 'Company & Staff Document Vault' },
+    { path: '/admin/settings', expectText: 'Standard UAE Company Systems & Settings' },
   ]
   for (const w4 of wave4Checks) {
     await page.goto(`${baseUrl}${w4.path}`, { waitUntil: 'networkidle' })
@@ -357,6 +359,24 @@ try {
     assert.ok(txt.includes(w4.expectText), `${w4.path} must include "${w4.expectText}"`)
     assertNoForbiddenText(txt, w4.path)
   }
+
+  // Verify /admin/settings Duty Timings tab displays Saturday 10:00 AM – 4:00 PM
+  await page.goto(`${baseUrl}/admin/settings`, { waitUntil: 'networkidle' })
+  await page.waitForSelector('[data-testid="uae-company-settings"]', { timeout: 10000 })
+  await page.click('[data-testid="settings-tab-duty"]')
+  await page.waitForSelector('[data-testid="saturday-duty-card"]', { timeout: 5000 })
+  const dutyTabText = await page.locator('body').innerText()
+  assert.ok(dutyTabText.includes('10:00 AM') && dutyTabText.includes('4:00 PM'), '/admin/settings Duty tab must show Saturday 10:00 AM – 4:00 PM')
+  assertNoForbiddenText(dutyTabText, '/admin/settings (duty)')
+
+  // Verify /company-vault switches across Company, Staff & Expiry Radar tabs cleanly
+  await page.goto(`${baseUrl}/company-vault`, { waitUntil: 'networkidle' })
+  await page.waitForSelector('[data-testid="company-staff-vault-page"]', { timeout: 10000 })
+  await page.click('[data-testid="vault-tab-staff"]')
+  await page.waitForFunction(() => document.body.innerText.includes('Live Staff Roster'), { timeout: 5000 })
+  await page.click('[data-testid="vault-tab-radar"]')
+  await page.waitForFunction(() => document.body.innerText.includes('Unified Expiry Radar'), { timeout: 5000 })
+  assertNoForbiddenText(await page.locator('body').innerText(), '/company-vault (tabs)')
 
   // Verify /meetings instant room creation API returns 201
   await page.goto(`${baseUrl}/meetings`, { waitUntil: 'networkidle' })
@@ -411,6 +431,8 @@ try {
     '/reception-qr/poster',
     '/owner-suite',
     '/team',
+    '/company-vault',
+    '/admin/settings',
     '/admin/roles',
     '/meetings',
     '/social-media',

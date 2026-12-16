@@ -98,6 +98,7 @@ const ReceptionQrPosterPage = lazy(() => import('./pages/bw/ReceptionQrPosterPag
 const QrApprovePage = lazy(() => import('./pages/bw/QrApprovePage').then((m) => ({ default: m.QrApprovePage })));
 const MeetingsPage = lazy(() => import('./pages/bw/MeetingsPage').then((m) => ({ default: m.MeetingsPage })));
 const SocialMediaPage = lazy(() => import('./pages/bw/SocialMediaPage').then((m) => ({ default: m.SocialMediaPage })));
+const CompanyStaffVaultPage = lazy(() => import('./pages/bw/CompanyStaffVaultPage').then((m) => ({ default: m.CompanyStaffVaultPage })));
 
 class AppErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -327,6 +328,7 @@ export function App() {
           <Route path="/finance/year-end" element={<WrappedShellRoute><YearEndPage /></WrappedShellRoute>} />
           <Route path="/compliance" element={<WrappedShellRoute><CompliancePage /></WrappedShellRoute>} />
           <Route path="/team" element={<WrappedShellRoute><TeamPage /></WrappedShellRoute>} />
+          <Route path="/company-vault" element={<WrappedShellRoute><CompanyStaffVaultPage /></WrappedShellRoute>} />
           <Route path="/hr/wps" element={<WrappedShellRoute><TeamPage /></WrappedShellRoute>} />
           <Route path="/warnings" element={<WrappedShellRoute><WarningsPage /></WrappedShellRoute>} />
           <Route path="/my-work" element={<WrappedShellRoute><MyWorkPage /></WrappedShellRoute>} />

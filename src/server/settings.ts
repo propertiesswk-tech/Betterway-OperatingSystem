@@ -15,9 +15,11 @@ import {
   BW_DUL_NUMBER,
   corporateFooterDetails,
 } from '../shared/corporate-footer'
+import { UAE_STANDARD_SETTINGS } from '../shared/uae-company-standards'
 
 export const SETTING_DEFAULTS: Record<string, any> = {
   ...Object.fromEntries(CONNECTOR_FIELDS.map(f => [f.key, f.type === 'bool' ? false : ''])),
+  ...UAE_STANDARD_SETTINGS,
   lead_sla_minutes: 5,
   lead_pool_after_minutes: 30,
   company_name: BW_COMPANY_NAME,

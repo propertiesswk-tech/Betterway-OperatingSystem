@@ -559,6 +559,18 @@ export const BW_NAV: BwNavItem[] = [
     accent: 'navy',
   },
   {
+    id: 'company-vault',
+    label: 'Company & Staff Vault',
+    shortLabel: 'Company Vault',
+    path: '/company-vault',
+    category: 'money-compliance',
+    icon: FolderLock,
+    description: 'Dedicated UAE corporate licence vault (DET, DUL, VAT, MOHRE) & per-employee HR documents with Expiry Radar.',
+    accent: 'gold',
+    badge: 'Vault',
+    keywords: ['vault', 'company', 'staff', 'det', 'dul', 'passport', 'visa', 'emirates id', 'mohre', 'expiry'],
+  },
+  {
     id: 'field-duty',
     label: 'Field Duty',
     path: '/field-duty',
@@ -1127,6 +1139,7 @@ const SIDEBAR_FOLDER_DEFS: ReadonlyArray<{
       makeSidebarItem('sb-op-inside', 'Betterway Inside', '/inside', PhoneCall, 'executive-comms', { badge: 'Live' }),
       makeSidebarItem('sb-op-work-automations', 'Betterway Work & Automations', '/automations', Workflow, 'tools-settings'),
       makeSidebarItem('sb-op-team-hr', 'Team & HR 360°', '/team', Users, 'team-field'),
+      makeSidebarItem('sb-op-company-vault', 'Company & Staff Vault', '/company-vault', FolderLock, 'money-compliance', { badge: 'Vault' }),
       makeSidebarItem('sb-op-reception-qr', 'Reception QR & Poster', '/reception-qr', QrCode, 'team-field', {
         canShow: (u) => Boolean(u && canPrintReceptionQr(u)),
       }),

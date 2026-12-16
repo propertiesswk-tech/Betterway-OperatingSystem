@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { ArrowLeft, CheckCircle2, Printer, QrCode, RefreshCw } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, Printer, QrCode, RefreshCw } from 'lucide-react';
+import { getDutyScheduleForDate, UAE_OFFICE_HOURS_DISPLAY } from '@shared/uae-company-standards';
 import { BwLogo } from '../components/BwBrand';
 import { apiGet, apiPost } from '../lib/api';
 import { extractErrorMessage } from '../lib/http-messages';
@@ -19,6 +20,7 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
   const [punchResult, setPunchResult] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [manualCode, setManualCode] = useState('');
+  const dutyToday = getDutyScheduleForDate(new Date());
 
   const refreshToken = useCallback(async () => {
     setErr(null);
@@ -124,6 +126,15 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
 
             <div className="flex-1 space-y-3 w-full">
               <div className="text-sm font-bold">Instant Staff &amp; Visitor Check-In</div>
+              <div className="px-3 py-2 rounded-xl bg-[#EDF7F4] border border-[#C5E4DA] text-xs flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#0E6954]">
+                  <Clock className="w-3.5 h-3.5" />
+                  Office Duty Hours: {UAE_OFFICE_HOURS_DISPLAY}
+                </span>
+                <span className="font-mono text-[11px] font-bold text-[#070E1A]">
+                  Today ({dutyToday.dayOfWeek}): {dutyToday.display}
+                </span>
+              </div>
               <p className="text-xs text-[var(--bwos-muted,#516075)]">
                 Scan the single-use HMAC reception token from Betterway ONE or punch directly with the active window token. Print the Front &amp; Back Duplex A4 Wall Poster for permanent reception mounting.
               </p>

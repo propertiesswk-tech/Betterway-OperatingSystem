@@ -422,6 +422,13 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     description: 'Access administration settings, Master Log proposals, roles overview & change history.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN'],
   },
+  {
+    key: 'governance.company_staff_vault',
+    moduleId: 'owner_hr_governance',
+    label: 'Manage Company & Staff Document Vault',
+    description: 'Upload, verify, and track renewals for corporate licences and staff HR documents.',
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER', 'OPERATIONS_MANAGER'],
+  },
 
   // 7. Tools, Comms, CMS & Backups (11)
   {
@@ -697,7 +704,7 @@ export const MODULE_TO_RBAC_PERMS: Readonly<Record<string, readonly string[]>> =
   partners: ['pipeline.partners_admin'],
   finance: ['finance.statements_view', 'finance.vat_invoice_issue', 'finance.expenses_cashbook', 'finance.commissions_50_50', 'finance.bank_reconciliation'],
   compliance: ['finance.statements_view', 'governance.admin_console'],
-  hr: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb', 'governance.field_gps_monitor'],
+  hr: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb', 'governance.field_gps_monitor', 'governance.company_staff_vault'],
   documents: ['tools.document_studio_templates', 'tools.document_word_pdf_studio'],
   website: ['tools.website_cms_studio'],
   campaigns: ['tools.website_cms_studio', 'tools.social_media_manage'],
@@ -771,6 +778,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'sb-op-website-studio': 'tools.website_cms_studio',
   'sb-op-partner-agents': 'pipeline.partners_admin',
   'sb-op-company-records': ['finance.statements_view', 'governance.admin_console'],
+  'sb-op-company-vault': ['governance.company_staff_vault', 'governance.hr_360_dossiers', 'governance.admin_console'],
 
   // Accounts & Compliance
   'sb-ac-expenses': 'finance.expenses_cashbook',
@@ -842,6 +850,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'recycle-bin': ['governance.quorum_2of2', 'pipeline.fol_dld_manage'],
   withdrawals: 'governance.quorum_2of2',
   team: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'],
+  'company-vault': ['governance.company_staff_vault', 'governance.hr_360_dossiers', 'governance.admin_console'],
   'field-duty': ['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'],
   'field-live': 'governance.field_gps_monitor',
   'reception-qr': ['governance.hr_360_dossiers', 'governance.admin_console'],
@@ -938,6 +947,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
   { prefix: '/command', permission: ['governance.field_gps_monitor', 'cases.login_view_all'] },
 
   // HR, Team & Field
+  { prefix: '/company-vault', permission: ['governance.company_staff_vault', 'governance.hr_360_dossiers', 'governance.admin_console'] },
   { prefix: '/hr/wps', permission: 'governance.wps_payroll_eosb' },
   { prefix: '/team', permission: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'] },
   { prefix: '/warnings', permission: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'] },

@@ -10,6 +10,7 @@ import {
   CreditCard,
   Download,
   ExternalLink,
+  FolderLock,
   KeyRound,
   Laptop,
   Printer,
@@ -268,6 +269,15 @@ export function TeamPage() {
                 Print 360° HR Dossier
               </CorporateActionButton>
             )}
+            <Link to={active ? `/company-vault?tab=staff&staffId=${active.id}` : '/company-vault?tab=staff'}>
+              <CorporateActionButton
+                variant="obsidian"
+                size="sm"
+                icon={<FolderLock className="w-3.5 h-3.5" />}
+              >
+                Open Staff Document Vault →
+              </CorporateActionButton>
+            </Link>
             <CorporateActionButton
               variant="secondary"
               size="sm"

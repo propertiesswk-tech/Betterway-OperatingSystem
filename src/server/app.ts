@@ -66,6 +66,7 @@ import { permanentRefRoutes } from './routes/permanent-ref'
 import { meetingsRoutes } from './routes/meetings'
 import { googleWorkspaceRoutes } from './routes/google-workspace'
 import { socialMediaRoutes } from './routes/social-media'
+import { companyVaultRoutes } from './routes/company-vault'
 
 export const COOKIE = 'bw_sid'
 export const DEMO_PREFIX = 'demo.'
@@ -681,6 +682,7 @@ export async function buildApp(
   await app.register(meetingsRoutes)
   await app.register(googleWorkspaceRoutes)
   await app.register(socialMediaRoutes)
+  await app.register(companyVaultRoutes)
 
   for (const plugin of extraRoutes) {
     await app.register(plugin)

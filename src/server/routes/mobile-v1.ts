@@ -4,6 +4,8 @@ import { can, createRecord, filterCaseLoginsForActor, getDef, listRecords } from
 import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import { evaluateDubaiArrival, getDutyScheduleForDate } from '../../shared/uae-company-standards'
+import { loadSettings } from '../settings'
 import { bad, forbidden, nowIso, todayStr } from '../util'
 import { body, need, reqCtx } from './helpers'
 
@@ -85,6 +87,10 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const b = body<{ checkin_mode?: string; lat?: number; lng?: number; notes?: string }>(req)
     const empRow = q.get<{ id: number }>(`SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL`, user.id)
     if (!empRow) throw bad('Employee profile not linked to this account')
+    const nowDate = new Date()
+    const dutySettings = loadSettings()
+    const schedule = getDutyScheduleForDate(nowDate, dutySettings)
+    const arrival = evaluateDubaiArrival(nowDate, dutySettings)
     const rec = createRecord(
       getDef('attendance'),
       {
@@ -92,13 +98,13 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
         att_date: todayStr(),
         check_in: nowIso(),
         checkin_mode: b.checkin_mode || 'Office Reception QR',
-        status: 'Present',
-        notes: b.notes || '',
+        status: arrival.isLate ? 'Late' : 'Present',
+        note: b.notes || `${schedule.shiftName} (${schedule.display})`,
       },
       reqCtx(req),
     )
     reply.code(201)
-    return { ok: true, attendance: rec }
+    return { ok: true, attendance: rec, schedule, lateMinutes: arrival.lateMinutes }
   })
 
   app.post('/api/v1/offline-sync', async req => {

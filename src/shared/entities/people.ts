@@ -114,11 +114,16 @@ export const people: EntityDef[] = [
       R('employee_id', 'Employee', 'employees', { required: true, list: true }),
       R('user_id', 'User', 'users', { list: true }),
       D('work_date', 'Work date', { required: true, default: 'today', list: true }),
-      S('shift_name', 'Shift schedule', ['Mon–Sat 09:25–18:30', 'Client-Based Variable Hours', 'Field Bank Duty'], {
-        default: 'Mon–Sat 09:25–18:30',
-        list: true,
-      }),
-      I('grace_minutes', 'Grace period (min)', { default: 5 }),
+      S(
+        'shift_name',
+        'Shift schedule',
+        ['Mon–Fri 09:00–18:00 · Sat 10:00–16:00', 'Saturday 10:00–16:00', 'Client-Based Variable Hours', 'Field Bank Duty'],
+        {
+          default: 'Mon–Fri 09:00–18:00 · Sat 10:00–16:00',
+          list: true,
+        },
+      ),
+      I('grace_minutes', 'Grace period (min)', { default: 15 }),
       S('terminal_type', 'Check-in terminal', ['Office Reception QR', 'Hikvision Biometric', 'Live GPS Field Check-In', 'Manager Correction'], {
         default: 'Office Reception QR',
         list: true,

@@ -30,7 +30,7 @@ import { extractProxyClientIp } from '../app'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
 
 export const adminRoutes: FastifyPluginAsync = async app => {
-  app.get('/api/admin/settings', async req => {
+  const handleGetSettings = async (req: any) => {
     need(req, 'admin', 'view')
     const raw = loadSettings()
     const masked: Record<string, any> = {}
@@ -40,9 +40,9 @@ export const adminRoutes: FastifyPluginAsync = async app => {
       masked[k] = SECRET_SETTINGS.has(k) ? (v ? MASK : '') : v
     }
     return { ok: true, settings: masked, secretKeys: [...SECRET_SETTINGS] }
-  })
+  }
 
-  app.put('/api/admin/settings', async req => {
+  const handlePutSettings = async (req: any) => {
     need(req, 'admin', 'edit')
     const patch = body<Record<string, any>>(req)
     const cleanPatch: Record<string, any> = {}
@@ -53,7 +53,12 @@ export const adminRoutes: FastifyPluginAsync = async app => {
     setSettings(cleanPatch)
     logAudit(reqCtx(req), 'settings', 0, 'update', { keys: Object.keys(cleanPatch) })
     return { ok: true, settings: publicSettings() }
-  })
+  }
+
+  app.get('/api/admin/settings', handleGetSettings)
+  app.put('/api/admin/settings', handlePutSettings)
+  app.get('/api/settings', handleGetSettings)
+  app.put('/api/settings', handlePutSettings)
 
   app.get('/api/admin/roles', async req => {
     need(req, 'admin', 'view')
