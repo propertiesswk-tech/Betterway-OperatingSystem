@@ -348,6 +348,8 @@ try {
     { path: '/website-studio', expectText: '6-Tab Website CMS Studio' },
     { path: '/crm', expectText: 'CRM Hub & Permanent BW-REF Ledger' },
     { path: '/demo-scenarios', expectText: '16 UAE Mortgage Demo Scenarios' },
+    { path: '/social-media', expectText: 'Social Media Hub' },
+    { path: '/mobile-apps', expectText: 'Current Latest Deployment Only' },
   ]
   for (const w4 of wave4Checks) {
     await page.goto(`${baseUrl}${w4.path}`, { waitUntil: 'networkidle' })
@@ -411,6 +413,8 @@ try {
     '/team',
     '/admin/roles',
     '/meetings',
+    '/social-media',
+    '/mobile-apps',
     '/partner-agents',
     '/website-studio',
     '/crm',

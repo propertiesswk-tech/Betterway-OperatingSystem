@@ -30,9 +30,9 @@ permissions:
   contents: read
 
 env:
-  APP_VERSION: '1.2.1'
+  APP_VERSION: '1.2.2'
   # Android versionCode matching mobile-inside/app.json
-  APP_BUILD: '5'
+  APP_BUILD: '6'
 
 jobs:
   verify:

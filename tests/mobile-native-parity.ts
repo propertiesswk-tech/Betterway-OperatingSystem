@@ -89,8 +89,8 @@ const appJsonPath = path.join(MOBILE_DIR, 'app.json')
 assert.ok(fs.existsSync(appJsonPath), 'mobile-native/app.json must exist')
 const appJson = JSON.parse(readText(appJsonPath))
 assert.equal(appJson.expo.android.package, 'com.betterwaymortgages.os')
-assert.equal(appJson.expo.version, '4.2.0')
-assert.ok(appJson.expo.android.versionCode >= 50, `Expected versionCode >= 50, got ${appJson.expo.android.versionCode}`)
+assert.equal(appJson.expo.version, '4.2.1')
+assert.ok(appJson.expo.android.versionCode >= 51, `Expected versionCode >= 51, got ${appJson.expo.android.versionCode}`)
 assert.equal(appJson.expo.scheme, 'betterwayos')
 assert.equal(appJson.expo.userInterfaceStyle, 'light')
 assert.equal(appJson.expo.extra.apiBaseUrl, 'https://os.betterwaymortgages.ae')
@@ -112,7 +112,7 @@ assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'patches/expo-callkit-telecom+1.0.
 // 3. package.json identity & Expo 58 dependencies
 const pkgJson = JSON.parse(readText(path.join(MOBILE_DIR, 'package.json')))
 assert.equal(pkgJson.name, 'betterway-mortgages-mobile')
-assert.equal(pkgJson.version, '4.2.0')
+assert.equal(pkgJson.version, '4.2.1')
 for (const dep of [
   'expo',
   'react-native',
@@ -383,6 +383,9 @@ if (fs.existsSync(mobileTsc)) {
   execFileSync(mobileTsc, ['--noEmit'], { cwd: MOBILE_DIR, stdio: 'inherit', shell: process.platform === 'win32' })
 }
 
+assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'src/app/(app)/social-media.tsx')), 'mobile-native social-media.tsx must exist')
+assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'src/app/(app)/apps.tsx')), 'mobile-native apps.tsx must exist')
+
 console.log(
-  `PASS: mobile-native-parity verified (${mobileTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, 5 shared math modules byte-identical, com.betterwaymortgages.os v4.2.0 build 50, zero SWK/vercel leakage).`,
+  `PASS: mobile-native-parity verified (${mobileTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, 5 shared math modules byte-identical, com.betterwaymortgages.os v4.2.1 build 51, zero SWK/vercel leakage).`,
 )

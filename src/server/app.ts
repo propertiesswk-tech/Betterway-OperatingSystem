@@ -64,6 +64,7 @@ import { coldCallingRoutes } from './routes/cold-calling'
 import { permanentRefRoutes } from './routes/permanent-ref'
 import { meetingsRoutes } from './routes/meetings'
 import { googleWorkspaceRoutes } from './routes/google-workspace'
+import { socialMediaRoutes } from './routes/social-media'
 
 export const COOKIE = 'bw_sid'
 export const DEMO_PREFIX = 'demo.'
@@ -329,7 +330,7 @@ export async function buildApp(
   }
 
   const capturedBaseDb = explicitMainDb ?? currentDb()
-  const maxUploadMb = Math.max(25, config.maxUploadMb || 25)
+  const maxUploadMb = Math.max(50, config.maxUploadMb || 50)
   const quietLogs = (process.env.NODE_ENV === 'test' || !!process.env.VITEST) && process.env.BW_LOG !== '1'
 
   const app = Fastify({
@@ -670,6 +671,7 @@ export async function buildApp(
   await app.register(permanentRefRoutes)
   await app.register(meetingsRoutes)
   await app.register(googleWorkspaceRoutes)
+  await app.register(socialMediaRoutes)
 
   for (const plugin of extraRoutes) {
     await app.register(plugin)

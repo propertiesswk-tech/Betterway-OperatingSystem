@@ -94,8 +94,8 @@ const appJson = JSON.parse(readText(appJsonPath))
 assert.equal(appJson.expo.name, 'Betterway Inside')
 assert.equal(appJson.expo.slug, 'betterway-inside')
 assert.equal(appJson.expo.android.package, 'com.betterwaymortgages.inside')
-assert.equal(appJson.expo.version, '1.2.1')
-assert.ok(appJson.expo.android.versionCode >= 5, `Expected versionCode >= 5, got ${appJson.expo.android.versionCode}`)
+assert.equal(appJson.expo.version, '1.2.2')
+assert.ok(appJson.expo.android.versionCode >= 6, `Expected versionCode >= 6, got ${appJson.expo.android.versionCode}`)
 assert.equal(appJson.expo.scheme, 'betterwayinside')
 assert.equal(appJson.expo.userInterfaceStyle, 'light')
 assert.equal(appJson.expo.extra.apiBaseUrl, 'https://os.betterwaymortgages.ae')
@@ -112,7 +112,7 @@ assert.ok(fs.existsSync(path.join(INSIDE_DIR, 'plugins/with-release-signing.js')
 // 3. package.json Expo 58 & LiveKit dependencies
 const pkgJson = JSON.parse(readText(path.join(INSIDE_DIR, 'package.json')))
 assert.equal(pkgJson.name, 'betterway-inside-mobile')
-assert.equal(pkgJson.version, '1.2.1')
+assert.equal(pkgJson.version, '1.2.2')
 for (const dep of [
   'expo',
   'react-native',
@@ -418,6 +418,9 @@ if (fs.existsSync(insideTsc)) {
   execFileSync(insideTsc, ['--noEmit'], { cwd: INSIDE_DIR, stdio: 'inherit', shell: process.platform === 'win32' })
 }
 
+assert.ok(fs.existsSync(path.join(INSIDE_DIR, 'src/app/(app)/social-media.tsx')), 'mobile-inside social-media.tsx must exist')
+assert.ok(fs.existsSync(path.join(INSIDE_DIR, 'src/app/(app)/apps.tsx')), 'mobile-inside apps.tsx must exist')
+
 console.log(
-  `PASS: mobile-inside-parity verified (${allTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, 7 Kotlin BwLive files with FLAG_SECURE + SSE + live-ack, com.betterwaymortgages.inside v1.2.1 build 5, zero SWK/vercel/retired-endpoint leakage).`,
+  `PASS: mobile-inside-parity verified (${allTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, 7 Kotlin BwLive files with FLAG_SECURE + SSE + live-ack, com.betterwaymortgages.inside v1.2.2 build 6, zero SWK/vercel/retired-endpoint leakage).`,
 )

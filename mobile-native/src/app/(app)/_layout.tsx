@@ -38,6 +38,8 @@ export default function AppLayout() {
       <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       <Stack.Screen name="all-tasks" options={{ title: 'Team tasks' }} />
       <Stack.Screen name="utilities" options={{ title: 'Utilities' }} />
+      <Stack.Screen name="social-media" options={{ title: 'Social Media Hub' }} />
+      <Stack.Screen name="apps" options={{ title: 'Latest App Downloads' }} />
       <Stack.Screen name="advisor-desk" options={{ title: 'Advisor Desk' }} />
       <Stack.Screen name="desk/[id]" options={{ title: '' }} />
       <Stack.Screen name="academy/index" options={{ title: 'Mortgage Academy' }} />

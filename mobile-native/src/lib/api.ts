@@ -11,8 +11,8 @@ import {
 import { secure } from './secure';
 
 const K_API_BASE_URL = 'bw.apiBaseUrl';
-const DEFAULT_APP_BUILD = 50;
-const DEFAULT_APP_VERSION = '4.2.0';
+const DEFAULT_APP_BUILD = 51;
+const DEFAULT_APP_VERSION = '4.2.1';
 
 /** The build this install runs (Android versionCode). The server compares it with the latest release. */
 export function getAppBuildNumber(): number {

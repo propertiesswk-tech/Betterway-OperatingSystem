@@ -1,41 +1,98 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, PhoneCall, Smartphone } from 'lucide-react';
-import { ActionButton, PageHeader, SectionCard } from '../../ui/kit';
+import { ExternalLink, PhoneCall, RefreshCw } from 'lucide-react';
+import { apiGet } from '../../lib/api';
+import { CorporateActionButton } from '../../components/motion/CorporatePrimitives21';
+import { StatusPill } from '../../components/os/UiKit';
+import {
+  IosPwaQuickInstallCard,
+  LatestAppDeploymentCard,
+  type LatestReleaseManifest,
+} from '../../components/LatestAppDeploymentCard';
+import { PageHeader } from '../../ui/kit';
 
 export function MobileAppsPage() {
-  return (
-    <div className="space-y-5">
-      <PageHeader eyebrow="Companion Deployments" title="Betterway ONE & Betterway Inside Apps" subtitle="Distribute official mobile APKs, PWA launchers & live dialer workspaces to advisors." />
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <SectionCard title="Betterway ONE Mobile APK" actions={<Smartphone className="w-4 h-4 text-[#0E6954]" />}>
-          <p className="text-xs text-[var(--bwos-muted,#5E6B7B)] mb-4">
-            Native Android wrapper for field mortgage advisors with QR sign-in pairing, GPS check-in & push notifications.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <a href="/api/public/app/apk">
-              <ActionButton variant="primary" size="sm" icon={<Download className="w-3.5 h-3.5" />}>Download APK</ActionButton>
-            </a>
-            <Link to="/get-app">
-              <ActionButton variant="secondary" size="sm">Open Public Install Page</ActionButton>
-            </Link>
-          </div>
-        </SectionCard>
+  const [mobileRelease, setMobileRelease] = useState<LatestReleaseManifest | null>(null);
+  const [insideRelease, setInsideRelease] = useState<LatestReleaseManifest | null>(null);
+  const [loading, setLoading] = useState(true);
 
-        <SectionCard title="Betterway Inside Companion" actions={<PhoneCall className="w-4 h-4 text-[#D7B158]" />}>
-          <p className="text-xs text-[var(--bwos-muted,#5E6B7B)] mb-4">
-            Standalone live dialer, protected borrower vault & rapid EMI estimator at /inside.
-          </p>
-          <div className="flex flex-wrap gap-2">
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [m, i] = await Promise.all([
+        apiGet<LatestReleaseManifest>('/api/v1/public/mobile-release', { skipAuth: true }),
+        apiGet<LatestReleaseManifest>('/api/v1/public/inside-release', { skipAuth: true }),
+      ]);
+      setMobileRelease(m);
+      setInsideRelease(i);
+    } catch {
+      // keep fallback card metadata
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <div className="space-y-5 min-w-0">
+      <PageHeader
+        eyebrow="Latest-Only Companion Deployments"
+        title="Betterway OS & Betterway Inside Mobile Apps"
+        subtitle="Download strictly the single current latest corporate Android APK build or install the 3D iPhone / iPad Safari PWA."
+        badge={<StatusPill label="Current Latest Deployment Only" tone="emerald" />}
+        actions={
+          <CorporateActionButton
+            variant="secondary"
+            size="sm"
+            loading={loading}
+            onClick={() => void load()}
+            icon={<RefreshCw className="w-3.5 h-3.5" />}
+          >
+            Refresh Build Info
+          </CorporateActionButton>
+        }
+      />
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <LatestAppDeploymentCard
+          channel="mobile"
+          manifest={mobileRelease}
+          subtitle="Full native Betterway Mortgages OS companion for field advisors, CBUAE calculators, Social Media Hub, GPS check-in & owner approvals."
+          fallbackIcon="/brand/betterway-os-ios-icon-3d.png"
+          fallbackVersion="4.2.1"
+          fallbackBuild={51}
+          fallbackApkPath="/api/public/app/apk"
+          secondaryAction={
+            <Link to="/get-app">
+              <CorporateActionButton variant="ghost" size="md" icon={<ExternalLink className="w-3.5 h-3.5" />}>
+                Public Install Page
+              </CorporateActionButton>
+            </Link>
+          }
+        />
+
+        <LatestAppDeploymentCard
+          channel="inside"
+          manifest={insideRelease}
+          subtitle="Dedicated always-on advisor dialer, LiveKit HD team calls, FLAG_SECURE Client Vault, Social Media Hub & instant borrower alerts."
+          fallbackIcon="/brand/betterway-inside-ios-icon-3d.png"
+          fallbackVersion="1.2.2"
+          fallbackBuild={6}
+          fallbackApkPath="/api/public/inside/apk"
+          secondaryAction={
             <Link to="/inside">
-              <ActionButton variant="gold" size="sm" icon={<PhoneCall className="w-3.5 h-3.5" />}>Launch /inside</ActionButton>
+              <CorporateActionButton variant="gold" size="md" icon={<PhoneCall className="w-3.5 h-3.5" />}>
+                Launch /inside
+              </CorporateActionButton>
             </Link>
-            <Link to="/get-inside">
-              <ActionButton variant="secondary" size="sm">Inside Download Guide</ActionButton>
-            </Link>
-          </div>
-        </SectionCard>
+          }
+        />
       </div>
+
+      <IosPwaQuickInstallCard />
     </div>
   );
 }

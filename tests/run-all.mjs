@@ -18,6 +18,7 @@ const SUITES = auditOnly
       'tests/legacy-migration-auth.ts',
       'tests/api-smoke-mortgage.ts',
       'tests/batch-c-ai-and-rates.ts',
+      'tests/batch-d-social-and-apps.ts',
       'tests/mobile-native-parity.ts',
       'tests/mobile-inside-parity.ts',
       'tests/infra-and-docs-hygiene.ts',

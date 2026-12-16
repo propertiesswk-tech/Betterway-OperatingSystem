@@ -35,6 +35,7 @@ ENV NODE_ENV=production \
     PORT=8080 \
     HOST=0.0.0.0 \
     PG_SCHEMA=betterway \
+    BW_GITHUB_REPO=propertiesswk-tech/Betterway-OperatingSystem \
     CHROME_PATH=/usr/bin/chromium \
     PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 

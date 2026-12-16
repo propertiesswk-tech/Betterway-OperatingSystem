@@ -22,6 +22,22 @@ interface StoredReleaseInfo {
   commitSha?: string
   androidApkUrl?: string
   androidAabUrl?: string
+  apkSizeBytes?: number
+  apkFileName?: string
+}
+
+const GITHUB_CACHE_TTL_MS = 5 * 60 * 1000
+const githubReleaseCache = new Map<ReleaseChannel, { expiresAt: number; repo: string; info: StoredReleaseInfo | null }>()
+
+function resolveGithubReleaseRepo(): string {
+  const fromEnv = (process.env.BW_GITHUB_REPO || process.env.GITHUB_REPOSITORY || '').trim()
+  if (fromEnv) return fromEnv
+  try {
+    const row = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = 'release:github_repo'`)
+    return String(row?.value ?? '').trim()
+  } catch {
+    return ''
+  }
 }
 
 const CHANNEL_DEFAULTS: Record<
@@ -33,23 +49,29 @@ const CHANNEL_DEFAULTS: Record<
     defaultBuild: number
     settingKey: string
     tag: string
+    iconUrl: string
+    defaultNotes: string
   }
 > = {
   mobile: {
     appName: 'Betterway Mortgages OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.2.0',
-    defaultBuild: 50,
+    defaultVersion: '4.2.1',
+    defaultBuild: 51,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
+    iconUrl: '/brand/betterway-os-ios-icon-3d.png',
+    defaultNotes: 'Betterway OS v4.2.1 — 3D Corporate Icon, Social Media Hub & Latest App Deployments',
   },
   inside: {
     appName: 'Betterway Inside',
     packageId: 'com.betterwaymortgages.inside',
-    defaultVersion: '1.2.1',
-    defaultBuild: 5,
+    defaultVersion: '1.2.2',
+    defaultBuild: 6,
     settingKey: 'release:inside_latest',
     tag: 'inside-latest',
+    iconUrl: '/brand/betterway-inside-ios-icon-3d.png',
+    defaultNotes: 'Betterway Inside v1.2.2 — 3D Corporate Icon, LiveKit HD Calls, Social Media Hub & Client Vault',
   },
 }
 
@@ -77,6 +99,94 @@ function isAllowedReleaseUrl(candidate: string): boolean {
     )
   } catch {
     return false
+  }
+}
+
+function shouldSkipGithubFallback(): boolean {
+  return (
+    process.env.NODE_ENV === 'test' ||
+    Boolean(process.env.VITEST) ||
+    process.env.BW_DISABLE_GITHUB_RELEASE_LOOKUP === '1'
+  )
+}
+
+async function fetchLatestGithubRelease(channel: ReleaseChannel): Promise<StoredReleaseInfo | null> {
+  if (shouldSkipGithubFallback()) return null
+  const repo = resolveGithubReleaseRepo()
+  if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo)) return null
+
+  const now = Date.now()
+  const cached = githubReleaseCache.get(channel)
+  if (cached && cached.repo === repo && cached.expiresAt > now) {
+    return cached.info
+  }
+
+  const meta = CHANNEL_DEFAULTS[channel]
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 4000)
+  try {
+    const headers: Record<string, string> = {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'BetterwayOS-ReleaseResolver/5',
+    }
+    const token = (process.env.GITHUB_TOKEN || process.env.BW_GITHUB_TOKEN || '').trim()
+    if (token) headers.Authorization = `Bearer ${token}`
+
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(meta.tag)}`, {
+      headers,
+      signal: controller.signal,
+    })
+    if (!res.ok) {
+      githubReleaseCache.set(channel, { expiresAt: now + GITHUB_CACHE_TTL_MS, repo, info: null })
+      return null
+    }
+    const data = (await res.json().catch(() => null)) as Record<string, any> | null
+    if (!data || typeof data !== 'object') {
+      githubReleaseCache.set(channel, { expiresAt: now + GITHUB_CACHE_TTL_MS, repo, info: null })
+      return null
+    }
+
+    const assets = Array.isArray(data.assets) ? (data.assets as Array<Record<string, any>>) : []
+    const apkAsset = assets.find(a => typeof a?.name === 'string' && a.name.toLowerCase().endsWith('.apk'))
+    const aabAsset = assets.find(a => typeof a?.name === 'string' && a.name.toLowerCase().endsWith('.aab'))
+
+    const titleStr = String(data.name || `${meta.appName} (${meta.tag})`).trim()
+    const bodyStr = String(data.body || '').trim()
+    const apkName = typeof apkAsset?.name === 'string' ? apkAsset.name : ''
+    const versionMatch = /v?(\d+\.\d+\.\d+)/i.exec(`${apkName} ${titleStr} ${bodyStr}`)
+    const buildMatch = /build\s*#?\s*(\d+)/i.exec(`${titleStr} ${bodyStr}`)
+    const commitMatch = /(?:commit|sha)[:\s`]+([a-f0-9]{7,40})/i.exec(bodyStr)
+
+    const version = versionMatch?.[1] || meta.defaultVersion
+    const parsedBuild = buildMatch ? Number(buildMatch[1]) : meta.defaultBuild
+    const build = Number.isInteger(parsedBuild) && parsedBuild > 0 ? parsedBuild : meta.defaultBuild
+
+    const rawApkUrl = typeof apkAsset?.browser_download_url === 'string' ? apkAsset.browser_download_url.trim() : ''
+    const rawAabUrl = typeof aabAsset?.browser_download_url === 'string' ? aabAsset.browser_download_url.trim() : ''
+    const rawReleaseUrl = typeof data.html_url === 'string' ? data.html_url.trim() : ''
+    const rawCommit = commitMatch?.[1] || (typeof data.target_commitish === 'string' && /^[a-f0-9]{7,40}$/i.test(data.target_commitish) ? data.target_commitish : '')
+
+    const info: StoredReleaseInfo = {
+      version,
+      build,
+      tag: String(data.tag_name || meta.tag).trim().slice(0, 60),
+      title: titleStr.slice(0, 180),
+      notes: (bodyStr || meta.defaultNotes).slice(0, 1200),
+      publishedAt: String(data.published_at || data.created_at || '').trim().slice(0, 60),
+      commitSha: rawCommit ? rawCommit.slice(0, 40) : undefined,
+      releaseUrl: isAllowedReleaseUrl(rawReleaseUrl) ? rawReleaseUrl : undefined,
+      androidApkUrl: isAllowedReleaseUrl(rawApkUrl) ? rawApkUrl : undefined,
+      androidAabUrl: isAllowedReleaseUrl(rawAabUrl) ? rawAabUrl : undefined,
+      apkSizeBytes: typeof apkAsset?.size === 'number' && apkAsset.size > 0 ? Math.trunc(apkAsset.size) : undefined,
+      apkFileName: apkName ? apkName.slice(0, 180) : undefined,
+    }
+    githubReleaseCache.set(channel, { expiresAt: now + GITHUB_CACHE_TTL_MS, repo, info })
+    return info
+  } catch {
+    githubReleaseCache.set(channel, { expiresAt: now + 60_000, repo, info: null })
+    return null
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -109,37 +219,54 @@ function verifyReleaseWebhookOrOwner(req: FastifyRequest): { ok: true } | { ok: 
 }
 
 export const appDownloadRoutes: FastifyPluginAsync = async app => {
-  const buildManifest = (channel: ReleaseChannel) => {
-    const meta = CHANNEL_DEFAULTS[channel]
+  const resolveLatestRelease = async (channel: ReleaseChannel): Promise<StoredReleaseInfo | null> => {
     const stored = readStoredRelease(channel)
+    if (stored) return stored
+    return fetchLatestGithubRelease(channel)
+  }
+
+  const buildManifest = async (channel: ReleaseChannel) => {
+    const meta = CHANNEL_DEFAULTS[channel]
+    const resolved = await resolveLatestRelease(channel)
     const envVersion = (channel === 'inside' ? process.env.BW_INSIDE_VERSION : process.env.BW_APP_VERSION)?.trim()
     const envBuild = (channel === 'inside' ? process.env.BW_INSIDE_BUILD : process.env.BW_APP_BUILD)?.trim()
-    const version = (envVersion || stored?.version || meta.defaultVersion).trim()
-    const parsedBuild = Number(envBuild || stored?.build || meta.defaultBuild)
+    const version = (envVersion || resolved?.version || meta.defaultVersion).trim()
+    const parsedBuild = Number(envBuild || resolved?.build || meta.defaultBuild)
     const build = Number.isFinite(parsedBuild) && parsedBuild > 0 ? Math.trunc(parsedBuild) : meta.defaultBuild
     const base = safePublicBaseUrl()
     const envApk = (channel === 'inside' ? process.env.BW_INSIDE_APK_URL : process.env.BW_ANDROID_APK_URL)?.trim()
     const apkEndpoint = channel === 'inside' ? `${base}/api/public/inside/apk` : `${base}/api/public/app/apk`
+    const latestApkUrl = envApk || resolved?.androidApkUrl || apkEndpoint
+
+    const release: StoredReleaseInfo = resolved ?? {
+      version,
+      build,
+      tag: meta.tag,
+      title: `${meta.appName} v${version} (build ${build})`,
+      notes: meta.defaultNotes,
+      publishedAt: '',
+    }
+
     return {
       ok: true,
+      currentLatestOnly: true,
       appName: meta.appName,
       company: BW_COMPANY_NAME,
       website: BW_COMPANY_PRIMARY_WEBSITE,
       packageId: meta.packageId,
+      iconUrl: meta.iconUrl,
       version,
       build,
+      commitSha: release.commitSha ?? null,
+      apkSizeBytes: release.apkSizeBytes ?? null,
+      apkFileName: release.apkFileName ?? null,
+      publishedAt: release.publishedAt || null,
+      releaseUrl: release.releaseUrl ?? null,
       mandatoryUpdate: false,
       downloadUrl: channel === 'inside' ? `${base}/get-inside` : `${base}/get-app`,
       insideManifestUrl: `${base}/inside-manifest.webmanifest`,
-      androidApkUrl: envApk || stored?.androidApkUrl || apkEndpoint,
-      release: stored ?? {
-        version,
-        build,
-        tag: meta.tag,
-        title: `${meta.appName} v${version} (build ${build})`,
-        notes: 'Betterway OS v5 UAE Mortgage Advisory & Operations Suite',
-        publishedAt: '',
-      },
+      androidApkUrl: latestApkUrl,
+      release,
     }
   }
 
@@ -157,6 +284,8 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
     const rawApkUrl = typeof assets?.androidApk?.url === 'string' ? assets.androidApk.url.trim() : ''
     const rawAabUrl = typeof assets?.androidAab?.url === 'string' ? assets.androidAab.url.trim() : ''
     const rawReleaseUrl = typeof body.releaseUrl === 'string' ? body.releaseUrl.trim() : ''
+    const rawApkSize = Number(assets?.androidApk?.size ?? body.apkSizeBytes ?? 0)
+    const rawApkName = typeof assets?.androidApk?.name === 'string' ? assets.androidApk.name.trim() : ''
 
     const stored: StoredReleaseInfo = {
       version,
@@ -169,6 +298,8 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
       releaseUrl: isAllowedReleaseUrl(rawReleaseUrl) ? rawReleaseUrl : undefined,
       androidApkUrl: isAllowedReleaseUrl(rawApkUrl) ? rawApkUrl : undefined,
       androidAabUrl: isAllowedReleaseUrl(rawAabUrl) ? rawAabUrl : undefined,
+      apkSizeBytes: Number.isFinite(rawApkSize) && rawApkSize > 0 ? Math.trunc(rawApkSize) : undefined,
+      apkFileName: rawApkName ? rawApkName.slice(0, 180) : undefined,
     }
     q.run(
       `INSERT INTO settings(key, value, updated_at) VALUES (?, ?, ?)
@@ -177,7 +308,8 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
       JSON.stringify(stored),
       nowIso(),
     )
-    return { ok: true, packageId: meta.packageId, release: stored }
+    githubReleaseCache.delete(channel)
+    return { ok: true, currentLatestOnly: true, packageId: meta.packageId, iconUrl: meta.iconUrl, release: stored }
   }
 
   app.get('/api/public/app/info', async () => buildManifest('mobile'))
@@ -187,21 +319,24 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
   app.post('/api/v1/public/inside-release', handleReleaseWebhook('inside'))
 
   app.get('/api/inside/update-status', async () => {
-    const stored = readStoredRelease('inside')
+    const resolved = await resolveLatestRelease('inside')
     const base = safePublicBaseUrl()
-    const latestVersion = (process.env.BW_INSIDE_VERSION || '').trim() || stored?.version || '1.2.1'
-    const latestBuild = Number((process.env.BW_INSIDE_BUILD || '').trim() || stored?.build || 5)
+    const meta = CHANNEL_DEFAULTS.inside
+    const latestVersion = (process.env.BW_INSIDE_VERSION || '').trim() || resolved?.version || meta.defaultVersion
+    const latestBuild = Number((process.env.BW_INSIDE_BUILD || '').trim() || resolved?.build || meta.defaultBuild)
     return {
       ok: true,
-      packageId: 'com.betterwaymortgages.inside',
+      currentLatestOnly: true,
+      packageId: meta.packageId,
+      iconUrl: meta.iconUrl,
       latestVersion,
       latestBuild,
-      minSupportedVersion: '1.2.1',
+      minSupportedVersion: meta.defaultVersion,
       updateAvailable: false,
       forceReload: false,
       downloadUrl: `${base}/api/public/inside/apk`,
-      releaseUrl: stored?.releaseUrl || stored?.androidApkUrl || undefined,
-      releaseNotes: 'Betterway Inside v1.2.1 — LiveKit HD Calls, Client Vault FLAG_SECURE & Always-On Alerts',
+      releaseUrl: resolved?.releaseUrl || resolved?.androidApkUrl || undefined,
+      releaseNotes: resolved?.notes || meta.defaultNotes,
     }
   })
 
@@ -212,9 +347,16 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
     return svg
   })
 
+  app.get('/api/public/inside/qr.svg', async (_req, reply) => {
+    const base = safePublicBaseUrl()
+    const svg = await QRCode.toString(`${base}/get-inside`, { type: 'svg', margin: 1, width: 220 })
+    reply.header('content-type', 'image/svg+xml; charset=utf-8')
+    return svg
+  })
+
   app.get('/api/public/app/apk', async (_req, reply) => {
-    const stored = readStoredRelease('mobile')
-    const configured = process.env.BW_ANDROID_APK_URL || stored?.androidApkUrl
+    const resolved = await resolveLatestRelease('mobile')
+    const configured = process.env.BW_ANDROID_APK_URL || resolved?.androidApkUrl
     if (configured) return reply.redirect(configured)
     return reply.code(404).send({
       ok: false,
@@ -223,8 +365,8 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
   })
 
   app.get('/api/public/inside/apk', async (_req, reply) => {
-    const stored = readStoredRelease('inside')
-    const configured = process.env.BW_INSIDE_APK_URL || stored?.androidApkUrl
+    const resolved = await resolveLatestRelease('inside')
+    const configured = process.env.BW_INSIDE_APK_URL || resolved?.androidApkUrl
     if (configured) return reply.redirect(configured)
     return reply.code(404).send({
       ok: false,

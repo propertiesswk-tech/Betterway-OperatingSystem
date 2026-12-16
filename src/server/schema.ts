@@ -1241,6 +1241,72 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
     CREATE INDEX IF NOT EXISTS ix_lead_routing_active ON lead_routing_rules(active, priority);
     `,
   },
+  {
+    id: '023_social_media_hub',
+    sql: `
+    CREATE TABLE IF NOT EXISTS social_campaigns (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      caption TEXT NOT NULL DEFAULT '',
+      hashtags TEXT NOT NULL DEFAULT '',
+      platforms_json TEXT NOT NULL DEFAULT '[]',
+      media_url TEXT,
+      media_name TEXT,
+      media_mime TEXT,
+      due_date TEXT,
+      priority TEXT NOT NULL DEFAULT 'normal',
+      status TEXT NOT NULL DEFAULT 'active',
+      created_by INTEGER,
+      created_by_name TEXT,
+      custom TEXT,
+      version INTEGER NOT NULL DEFAULT 1,
+      updated_by INTEGER,
+      deleted_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_social_campaigns_status ON social_campaigns(status, id);
+
+    CREATE TABLE IF NOT EXISTS social_staff_posts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      campaign_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL DEFAULT '',
+      platform TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      post_url TEXT,
+      proof_file_url TEXT,
+      notes TEXT NOT NULL DEFAULT '',
+      posted_at TEXT,
+      updated_at TEXT NOT NULL,
+      UNIQUE(campaign_id, user_id, platform)
+    );
+    CREATE INDEX IF NOT EXISTS ix_social_posts_campaign ON social_staff_posts(campaign_id, status);
+    CREATE INDEX IF NOT EXISTS ix_social_posts_user ON social_staff_posts(user_id, campaign_id);
+
+    CREATE TABLE IF NOT EXISTS social_submissions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL,
+      content_type TEXT NOT NULL DEFAULT 'video',
+      target_platforms_json TEXT NOT NULL DEFAULT '[]',
+      caption_idea TEXT NOT NULL DEFAULT '',
+      media_url TEXT,
+      media_name TEXT,
+      media_mime TEXT,
+      media_size_bytes INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'submitted',
+      reviewer_notes TEXT NOT NULL DEFAULT '',
+      reviewed_by INTEGER,
+      reviewed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_social_submissions_user ON social_submissions(user_id, id);
+    CREATE INDEX IF NOT EXISTS ix_social_submissions_status ON social_submissions(status, id);
+    `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */
@@ -1435,6 +1501,16 @@ function ensureRuntimeColumns() {
     db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_perm_ref ON cold_calls(permanent_ref)`)
     db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_callback ON cold_calls(callback_at)`)
     db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_list ON cold_calls(list_name)`)
+  }
+  if (tableExists('social_campaigns')) {
+    ensureColumn('social_campaigns', 'hashtags', "TEXT NOT NULL DEFAULT ''")
+    ensureColumn('social_campaigns', 'platforms_json', "TEXT NOT NULL DEFAULT '[]'")
+    ensureColumn('social_campaigns', 'media_url', 'TEXT')
+    ensureColumn('social_campaigns', 'media_name', 'TEXT')
+    ensureColumn('social_campaigns', 'media_mime', 'TEXT')
+    ensureColumn('social_campaigns', 'due_date', 'TEXT')
+    ensureColumn('social_campaigns', 'priority', "TEXT NOT NULL DEFAULT 'normal'")
+    ensureColumn('social_campaigns', 'created_by_name', 'TEXT')
   }
 }
 

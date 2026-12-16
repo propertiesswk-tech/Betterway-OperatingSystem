@@ -63,6 +63,10 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
 
         <SectionHeader title="My day" />
         <Card padded={false}>
+          <ListRow left={<IconBubble name="globe" color={t.accent} />} title="Social Media Hub" subtitle="Post packs, submit videos & track compliance" onPress={() => router.push('/social-media')} />
+          <Divider inset={64} />
+          <ListRow left={<IconBubble name="download" color={t.primary} />} title="Latest App Downloads" subtitle="Current latest Betterway OS & Inside APKs" onPress={() => router.push('/apps')} />
+          <Divider inset={64} />
           <ListRow left={<IconBubble name="bolt" color={t.primary} />} title="Utilities" subtitle="Calculators, scan, letters, field duty, reports" onPress={() => router.push('/utilities')} />
           <Divider inset={64} />
           <ListRow left={<IconBubble name="qr" color={t.primary} />} title="Office check-in" subtitle="Scan the reception QR" onPress={() => router.push('/check-in')} />

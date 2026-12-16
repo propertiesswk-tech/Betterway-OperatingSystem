@@ -1,17 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Download, PhoneCall, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, PhoneCall, Smartphone } from 'lucide-react';
 import { BwLogo } from '../components/BwBrand';
+import {
+  IosPwaQuickInstallCard,
+  LatestAppDeploymentCard,
+  type LatestReleaseManifest,
+} from '../components/LatestAppDeploymentCard';
 import { apiGet } from '../lib/api';
-import { ActionButton, CorporateFooterBar, SectionCard } from '../ui/kit';
 import { useMeta } from '../lib/meta';
+import { ActionButton, CorporateFooterBar } from '../ui/kit';
+import { CorporateActionButton } from '../components/motion/CorporatePrimitives21';
 
 export function PublicInsideDownloadPage() {
   const { authenticated } = useMeta();
-  const [release, setRelease] = useState<Record<string, unknown> | null>(null);
+  const [release, setRelease] = useState<LatestReleaseManifest | null>(null);
 
   useEffect(() => {
-    apiGet<Record<string, unknown>>('/api/v1/public/inside-release')
+    apiGet<LatestReleaseManifest>('/api/v1/public/inside-release', { skipAuth: true })
       .then((res) => setRelease(res))
       .catch(() => undefined);
   }, []);
@@ -23,44 +29,46 @@ export function PublicInsideDownloadPage() {
           <div className="min-w-0 max-w-[200px] sm:max-w-none">
             <BwLogo variant="master" className="max-w-full w-auto" style={{ height: 28 }} />
           </div>
-          {authenticated ? (
-            <Link to="/inside">
-              <ActionButton variant="primary" size="sm" icon={<PhoneCall className="w-3.5 h-3.5" />}>
-                Launch Betterway Inside
+          <div className="flex items-center gap-2">
+            <Link to="/get-app">
+              <ActionButton variant="secondary" size="sm" icon={<Smartphone className="w-3.5 h-3.5" />}>
+                Betterway OS App
               </ActionButton>
             </Link>
-          ) : (
-            <Link to="/login">
-              <ActionButton variant="secondary" size="sm" icon={<ArrowLeft className="w-3.5 h-3.5" />}>
-                Sign In
-              </ActionButton>
-            </Link>
-          )}
-        </div>
-
-        <SectionCard title="Betterway Inside — Live Advisor Calling Companion" subtitle="Standalone low-latency borrower dialer, call vault & instant lead qualification desk">
-          <div className="space-y-4 text-xs sm:text-sm text-[var(--bwos-muted,#5E6B7B)]">
-            <p>
-              Betterway Inside runs both directly in your browser at <code className="px-1.5 py-0.5 rounded bg-black/5">/inside</code> and as a dedicated companion launcher for floor mortgage advisors and outbound coordinators.
-            </p>
-            <div className="flex flex-wrap gap-3">
+            {authenticated ? (
               <Link to="/inside">
-                <ActionButton variant="primary" size="lg" icon={<PhoneCall className="w-4 h-4" />}>
-                  Open Betterway Inside Web Desk
+                <ActionButton variant="primary" size="sm" icon={<PhoneCall className="w-3.5 h-3.5" />}>
+                  Launch Betterway Inside
                 </ActionButton>
               </Link>
-              <a href="/api/public/app/apk">
-                <ActionButton variant="secondary" size="lg" icon={<Download className="w-4 h-4" />}>
-                  Companion Android Build ({String(release?.version || 'v4.1.0')})
+            ) : (
+              <Link to="/login">
+                <ActionButton variant="primary" size="sm" icon={<ArrowLeft className="w-3.5 h-3.5" />}>
+                  Sign In
                 </ActionButton>
-              </a>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-[#0E6954] font-semibold">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Audited call dispositions synced directly with Advisor Desk & Client Vault</span>
-            </div>
+              </Link>
+            )}
           </div>
-        </SectionCard>
+        </div>
+
+        <LatestAppDeploymentCard
+          channel="inside"
+          manifest={release}
+          subtitle="Standalone live calling desk, LiveKit HD voice/video, FLAG_SECURE Client Vault, Social Media Hub & always-on borrower alerts."
+          fallbackIcon="/brand/betterway-inside-ios-icon-3d.png"
+          fallbackVersion="1.2.2"
+          fallbackBuild={6}
+          fallbackApkPath="/api/public/inside/apk"
+          secondaryAction={
+            <Link to="/inside">
+              <CorporateActionButton variant="gold" size="md" icon={<PhoneCall className="w-3.5 h-3.5" />}>
+                Open /inside Web Desk
+              </CorporateActionButton>
+            </Link>
+          }
+        />
+
+        <IosPwaQuickInstallCard />
 
         <CorporateFooterBar />
       </div>

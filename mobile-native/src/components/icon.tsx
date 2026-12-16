@@ -58,6 +58,7 @@ const ICONS = {
   eyeOff: ['eye.slash.fill', 'visibility_off'],
   search: ['magnifyingglass', 'search'],
   card: ['person.text.rectangle.fill', 'badge'],
+  download: ['arrow.down.circle.fill', 'download'],
 } satisfies Record<string, [SFSymbol, AndroidSymbol]>;
 
 export type IconName = keyof typeof ICONS;

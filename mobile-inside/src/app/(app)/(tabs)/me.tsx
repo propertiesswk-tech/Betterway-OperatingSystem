@@ -13,11 +13,11 @@ import { useLiveConnected } from '@/lib/live';
 import { deliveryHealth, registerForPush, type DeliveryHealth } from '@/lib/push';
 import { Brand, space, useTheme } from '@/lib/theme';
 
-/** Displays "Version 1.2.1 (build 5)" so staff and IT can verify the installed Betterway Inside build. */
+/** Displays "Version 1.2.2 (build 6)" so staff and IT can verify the installed Betterway Inside build. */
 function appVersionText(): string {
   const cfg = Constants.expoConfig;
-  const version = cfg?.version ?? '1.2.1';
-  const build = Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 5;
+  const version = cfg?.version ?? '1.2.2';
+  const build = Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 6;
   return `Version ${version}${build ? ` (build ${build})` : ''}`;
 }
 
@@ -55,8 +55,20 @@ export default function Me() {
 
         {Platform.OS === 'android' && BwLive.available ? <InstantAlerts userId={user.id} /> : null}
 
-        <SectionTitle>Learn</SectionTitle>
+        <SectionTitle>Learn & Grow</SectionTitle>
         <Card style={{ marginHorizontal: space.lg, padding: 0, overflow: 'hidden' }}>
+          <ListRow
+            title="Social Media Hub"
+            subtitle="Multi-platform post packs, submit videos & track compliance"
+            left={<Icon name="globe" size={24} color={Brand.gold} />}
+            onPress={() => router.push('/social-media')}
+          />
+          <ListRow
+            title="Latest App Downloads"
+            subtitle="Current latest Betterway Inside & Betterway OS APKs"
+            left={<Icon name="download" size={24} color={t.brand} />}
+            onPress={() => router.push('/apps')}
+          />
           <ListRow
             title="Betterway Mortgage Academy"
             subtitle="CBUAE DBR/LTV rules, UAE bank underwriting & certification"
