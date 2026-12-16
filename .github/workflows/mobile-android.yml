@@ -77,7 +77,9 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: |
+            17
+            21
           cache: gradle
           cache-dependency-path: |
             mobile-native/package-lock.json
@@ -133,6 +135,11 @@ jobs:
           else
             export BW_REQUIRE_RELEASE_SIGNING="false"
             echo "::warning::ANDROID_KEYSTORE_BASE64 not set (or non-main branch): signed with debug key for sideload QA only."
+          fi
+          # JDK 17 & 21 are already installed on the runner; strip optional foojay toolchain auto-downloader so Gradle never fails on Plugin Portal resolution
+          RN_GP_SETTINGS="../node_modules/@react-native/gradle-plugin/settings.gradle.kts"
+          if [ -f "$RN_GP_SETTINGS" ]; then
+            sed -i '/foojay-resolver-convention/d' "$RN_GP_SETTINGS"
           fi
           ./gradlew assembleRelease bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
           mkdir -p "$GITHUB_WORKSPACE/out"

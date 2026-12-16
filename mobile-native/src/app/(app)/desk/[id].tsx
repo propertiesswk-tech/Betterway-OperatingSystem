@@ -92,7 +92,6 @@ export default function DeskEntryScreen() {
   useEffect(() => {
     if (isNew) return;
     let active = true;
-    setLoadError(null);
     api<{ entries: AdvisorDeskEntry[] }>('/api/advisor-desk/entries')
       .then(({ entries }) => {
         if (!active) return;
@@ -101,6 +100,7 @@ export default function DeskEntryScreen() {
           setLoadError('This Advisor Desk entry could not be found.');
           return;
         }
+        setLoadError(null);
         setKind(row.kind);
         const next: FormState = {};
         for (const k of TEXT_FIELDS) next[k] = String(row[k] ?? '');
@@ -126,7 +126,7 @@ export default function DeskEntryScreen() {
   if (loadError) {
     return (
       <View style={{ flex: 1, padding: space.xl, backgroundColor: t.bg }}>
-        <ErrorBanner message={loadError} onRetry={() => setRetryCount((c) => c + 1)} />
+        <ErrorBanner message={loadError} onRetry={() => { setLoadError(null); setRetryCount((c) => c + 1); }} />
       </View>
     );
   }

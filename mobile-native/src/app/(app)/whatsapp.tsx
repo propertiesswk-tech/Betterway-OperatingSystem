@@ -3,7 +3,6 @@ import { useCallback } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 
 import { Avatar, Badge, EmptyState, ErrorBanner, ListRow, Skeleton } from '@/components/ui';
-import { timeAgo } from '@/lib/format';
 import { useLive } from '@/lib/live';
 import { space, useTheme } from '@/lib/theme';
 import type { ExternalThread } from '@/lib/types';

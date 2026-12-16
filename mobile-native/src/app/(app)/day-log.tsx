@@ -22,7 +22,7 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number][0];
 
-const NEEDS: Record<Kind, Array<'title' | 'contactName' | 'contactPhone' | 'company' | 'caseRef'>> = {
+const NEEDS: Record<Kind, ('title' | 'contactName' | 'contactPhone' | 'company' | 'caseRef')[]> = {
   BRIEFING: ['title'],
   PRESENTATION: ['title', 'company'],
   B2B_TIEUP: ['company', 'contactName', 'contactPhone'],
