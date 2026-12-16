@@ -4,6 +4,7 @@ import { createOwnerApproval, createRecord, getDef, listRecords, SYSTEM_CTX, typ
 import { bad, conflict, forbidden, fromCents, notFound, nowIso, toCents } from '../util'
 import { notifyByEmail, notifyOwners } from '../notify'
 import { resolveBwRole } from '../../shared/bw-staff-access'
+import { userHasRbacPermission } from '../lib/rbac-enforce'
 import { PIPELINE_STAGES, STAGE_ORDER_MAP } from '../../shared/mortgage/workflow'
 import { validateCorporateAccountChannel } from '../../shared/mortgage/statutory'
 import type { StageCode } from '../../shared/mortgage/types'
@@ -13,8 +14,8 @@ import { upsertWebsiteLead } from './case-logins'
 const STAGE_BY_CODE = new Map(PIPELINE_STAGES.map(s => [s.code, s]))
 
 export function canManagePartners(user: SessionUser | null | undefined): boolean {
-  const role = resolveBwRole(user)
-  return role === 'OWNER' || role === 'TEAM_MANAGER' || role === 'OPERATIONS_MANAGER' || role === 'OFFICE_ADMIN'
+  if (!user || user.party_id) return false
+  return userHasRbacPermission(user, 'pipeline.partners_admin')
 }
 
 export function canRecordPartnerPayouts(user: SessionUser | null | undefined): boolean {

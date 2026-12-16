@@ -36,7 +36,7 @@ import type { DashboardOverview, Task } from '@/lib/types';
 
 export default function Home() {
   const t = useTheme();
-  const { user } = useAuth();
+  const { user, hasPerm } = useAuth();
   const { data, error, loading, refreshing, refresh, reload, updateTaskLocal, unreadNotifications } = useDashboardOverview(60_000);
   const owner = !!user?.isOwner;
 
@@ -45,29 +45,60 @@ export default function Home() {
   const unread = unreadNotifications || (data?.criticalAlerts.filter((n) => !n.is_read).length ?? 0);
   const checkedIn = !!data?.teamTaskSummary.find((m) => m.userId === user?.id)?.checkedInToday;
   const pending = data?.kpis.pendingApprovalsCount ?? 0;
-  const suggestions: Suggestion[] = owner
+  const rawSuggestions: (Suggestion & { allowed?: boolean })[] = owner
     ? [
-        { icon: 'approvals', label: 'Approvals', badge: pending, onPress: () => router.navigate('/approvals') },
-        { icon: 'pipeline', label: 'Advisor Desk', onPress: () => router.push('/advisor-desk') },
-        { icon: 'team', label: 'Team', onPress: () => router.navigate('/team') },
-        { icon: 'calculator', label: 'Calculator', onPress: () => router.push('/calculator') },
-        { icon: 'doc', label: 'Academy', onPress: () => router.push('/academy') },
-        { icon: 'personAdd', label: 'Enquiry', onPress: () => router.push('/new-lead') },
-        { icon: 'plus', label: 'Task', onPress: () => router.push('/new-task') },
-        { icon: 'bolt', label: 'Utilities', onPress: () => router.push('/utilities') },
+        { icon: 'approvals', label: 'Approvals', badge: pending, onPress: () => router.navigate('/approvals'), allowed: true },
+        { icon: 'pipeline', label: 'Advisor Desk', onPress: () => router.push('/advisor-desk'), allowed: true },
+        { icon: 'team', label: 'Team', onPress: () => router.navigate('/team'), allowed: true },
+        { icon: 'calculator', label: 'Calculator', onPress: () => router.push('/calculator'), allowed: true },
+        { icon: 'doc', label: 'Academy', onPress: () => router.push('/academy'), allowed: true },
+        { icon: 'personAdd', label: 'Enquiry', onPress: () => router.push('/new-lead'), allowed: true },
+        { icon: 'plus', label: 'Task', onPress: () => router.push('/new-task'), allowed: true },
+        { icon: 'bolt', label: 'Utilities', onPress: () => router.push('/utilities'), allowed: true },
       ]
     : [
         checkedIn
-          ? { icon: 'clock', label: 'Close day', onPress: () => router.push('/day-close') }
-          : { icon: 'qr', label: 'Check in', onPress: () => router.push('/check-in') },
-        { icon: 'pipeline', label: 'Advisor Desk', onPress: () => router.push('/advisor-desk') },
-        { icon: 'personAdd', label: 'Enquiry', onPress: () => router.push('/new-lead') },
-        { icon: 'plus', label: 'Task', onPress: () => router.push('/new-task') },
-        { icon: 'calculator', label: 'Calculator', onPress: () => router.push('/calculator') },
-        { icon: 'doc', label: 'Academy', onPress: () => router.push('/academy') },
-        { icon: 'pin', label: 'Field duty', onPress: () => router.push('/field-duty') },
-        { icon: 'bolt', label: 'Utilities', onPress: () => router.push('/utilities') },
+          ? { icon: 'clock', label: 'Close day', onPress: () => router.push('/day-close'), allowed: true }
+          : { icon: 'qr', label: 'Check in', onPress: () => router.push('/check-in'), allowed: true },
+        {
+          icon: 'pipeline',
+          label: 'Advisor Desk',
+          onPress: () => router.push('/advisor-desk'),
+          allowed: hasPerm(['mortgage.eligibility_run', 'crm.cold_calling_desk']),
+        },
+        {
+          icon: 'personAdd',
+          label: 'Enquiry',
+          onPress: () => router.push('/new-lead'),
+          allowed: hasPerm('crm.leads_create_edit'),
+        },
+        { icon: 'plus', label: 'Task', onPress: () => router.push('/new-task'), allowed: true },
+        {
+          icon: 'calculator',
+          label: 'Calculator',
+          onPress: () => router.push('/calculator'),
+          allowed: hasPerm('mortgage.calculators_access'),
+        },
+        {
+          icon: 'doc',
+          label: 'Academy',
+          onPress: () => router.push('/academy'),
+          allowed: hasPerm('tools.academy_access'),
+        },
+        {
+          icon: 'pin',
+          label: 'Field duty',
+          onPress: () => router.push('/field-duty'),
+          allowed: hasPerm(['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk']),
+        },
+        {
+          icon: 'bolt',
+          label: 'Utilities',
+          onPress: () => router.push('/utilities'),
+          allowed: hasPerm(['tools.document_word_pdf_studio', 'mortgage.calculators_access']),
+        },
       ];
+  const suggestions: Suggestion[] = rawSuggestions.filter((item) => item.allowed !== false);
 
   const bellBg = unread > 0 ? (t.scheme === 'dark' ? '#3b1114' : '#fef2f2') : t.surfaceAlt;
   const bellBorder = unread > 0 ? '#dc2626' : t.border;
@@ -630,7 +661,7 @@ const styles = StyleSheet.create({
 /** Home board, notes & alarms and invoices (same records as the web OS). Keeps phone alarms in sync. */
 function OfficeDesk() {
   const t = useTheme();
-  const { user } = useAuth();
+  const { user, hasPerm } = useAuth();
   const { data } = useApi<{ rows: OfficeNote[] }>('/office/notes', { pollMs: 120_000 });
   useEffect(() => {
     if (data && user) void syncAlarmNotifications(data.rows, user.id).catch(() => {});
@@ -641,6 +672,9 @@ function OfficeDesk() {
   ).length;
   const alarms = open.filter((n) => n.kind === 'alarm').length;
   const admin = !!user && ADMIN_ROLES.has(user.role);
+  const canInvoices = hasPerm('finance.vat_invoice_issue');
+  const canCommissions = hasPerm('finance.commissions_50_50');
+  const canWarnings = hasPerm(['governance.hr_360_dossiers', 'governance.wps_payroll_eosb']);
   return (
     <View style={{ marginBottom: space.lg }}>
       <SectionHeader title="Office desk" />
@@ -660,26 +694,34 @@ function OfficeDesk() {
           }
           onPress={() => router.push('/office/notes')}
         />
-        {admin ? (
+        {canInvoices ? (
           <>
             <Divider inset={64} />
             <ListRow title="Invoices" subtitle="UAE VAT invoices with IBAN, SWIFT & IFSC · share as PDF" left={<IconBubble name="doc" color={t.info} />} onPress={() => router.push('/office/invoices')} />
           </>
         ) : null}
-        <Divider inset={64} />
-        <ListRow
-          title={admin ? 'Agent commissions' : 'My commissions'}
-          subtitle="Commission per deal, VAT, payment records and balance"
-          left={<IconBubble name="money" color={t.success} />}
-          onPress={() => router.push('/office/commissions')}
-        />
-        <Divider inset={64} />
-        <ListRow
-          title={user?.role === 'OWNER' ? 'Warning register' : 'My warnings'}
-          subtitle={user?.role === 'OWNER' ? 'Issue warnings and track acknowledgement' : 'Read and acknowledge warnings issued to you'}
-          left={<IconBubble name="flag" color={t.danger} />}
-          onPress={() => router.push('/office/warnings')}
-        />
+        {canCommissions ? (
+          <>
+            <Divider inset={64} />
+            <ListRow
+              title={admin ? 'Agent commissions' : 'My commissions'}
+              subtitle="Commission per deal, VAT, payment records and balance"
+              left={<IconBubble name="money" color={t.success} />}
+              onPress={() => router.push('/office/commissions')}
+            />
+          </>
+        ) : null}
+        {canWarnings ? (
+          <>
+            <Divider inset={64} />
+            <ListRow
+              title={user?.role === 'OWNER' ? 'Warning register' : 'My warnings'}
+              subtitle={user?.role === 'OWNER' ? 'Issue warnings and track acknowledgement' : 'Read and acknowledge warnings issued to you'}
+              left={<IconBubble name="flag" color={t.danger} />}
+              onPress={() => router.push('/office/warnings')}
+            />
+          </>
+        ) : null}
       </Card>
     </View>
   );

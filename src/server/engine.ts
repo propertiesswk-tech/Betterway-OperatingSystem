@@ -17,6 +17,7 @@ import {
   clamp,
 } from './util'
 import { getSetting } from './settings'
+import { hasExplicitOwnerOverrideForModule } from './lib/rbac-enforce'
 import {
   canAccessDocumentTemplates,
   canViewEmployeeRecords,
@@ -288,9 +289,18 @@ export function can(user: SessionUser | null, module: string, action: Action): b
   const p = user.permissions
   if (module === 'ai' && user.party_id) return false
   if (p === '*') return true
-  if (!p || typeof p !== 'object') return false
-  const m = p[module]
-  return Boolean(m && (m.includes('*') || m.includes(action)))
+  if (p && typeof p === 'object') {
+    const m = p[module]
+    if (m && (m.includes('*') || m.includes(action))) return true
+  }
+  if (
+    !user.party_id &&
+    (action === 'view' || action === 'create' || action === 'edit' || action === 'export') &&
+    hasExplicitOwnerOverrideForModule(user, module)
+  ) {
+    return true
+  }
+  return false
 }
 
 export function assertCan(ctx: Ctx, module: string, action: Action) {

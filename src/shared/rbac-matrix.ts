@@ -415,14 +415,28 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     ownerLocked: true,
     defaultRoles: ['OWNER'],
   },
+  {
+    key: 'governance.admin_console',
+    moduleId: 'owner_hr_governance',
+    label: 'View Admin Settings, Master Log & Audit Console',
+    description: 'Access administration settings, Master Log proposals, roles overview & change history.',
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN'],
+  },
 
-  // 7. Tools & Backups (4)
+  // 7. Tools, Comms, CMS & Backups (11)
   {
     key: 'tools.document_word_pdf_studio',
     moduleId: 'tools_backups',
-    label: 'Use Document, Word, PDF/OCR & APL Studios',
-    description: 'Generate 40 corporate templates, edit DOCX letters, merge PDFs & export APL.',
+    label: 'Use Word Studio, PDF/OCR Tools & Translator',
+    description: 'Edit DOCX memos, merge/OCR PDFs, run Arabic translation & utility hubs.',
     defaultRoles: ALL,
+  },
+  {
+    key: 'tools.document_studio_templates',
+    moduleId: 'tools_backups',
+    label: 'Operate 40-Template Corporate Document Studio',
+    description: 'Generate branded Betterway corporate letters, NOCs & letterhead packs.',
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER'],
   },
   {
     key: 'tools.website_cms_studio',
@@ -445,16 +459,64 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     description: 'Download full SHA-256 verified corporate ledger backup workbook.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN'],
   },
+  {
+    key: 'tools.social_media_hub',
+    moduleId: 'tools_backups',
+    label: 'Use Social Media Hub & Submit Videos / Reels',
+    description: 'View team post packs, mark platforms posted & submit reels for approval.',
+    defaultRoles: ALL,
+  },
+  {
+    key: 'tools.social_media_manage',
+    moduleId: 'tools_backups',
+    label: 'Create Social Campaigns & Review Team Submissions',
+    description: 'Publish multi-platform team campaigns, review reels & audit compliance matrix.',
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'OPERATIONS_MANAGER', 'IT_MARKETING'],
+  },
+  {
+    key: 'tools.ai_copilot',
+    moduleId: 'tools_backups',
+    label: 'Use Betterway AI Omni-Route Copilot',
+    description: 'Run PDPL-shielded UAE mortgage policy Q&A and underwriting structuring copilot.',
+    defaultRoles: ALL,
+  },
+  {
+    key: 'tools.academy_access',
+    moduleId: 'tools_backups',
+    label: 'Access Betterway Mortgage Academy',
+    description: 'Watch CBUAE masterclasses, download study decks & take certification quizzes.',
+    defaultRoles: ALL,
+  },
+  {
+    key: 'tools.mobile_app_downloads',
+    moduleId: 'tools_backups',
+    label: 'Access Mobile & Betterway Inside App Downloads',
+    description: 'View latest signed Android APK & iOS PWA install links for OS & Inside.',
+    defaultRoles: ALL,
+  },
+  {
+    key: 'tools.integrations_manage',
+    moduleId: 'tools_backups',
+    label: 'Configure Integrations, AI Keys, PBX & Google Workspace',
+    description: 'Manage encrypted AI provider keys, Google Workspace SSO, SMTP, WhatsApp & PBX.',
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'IT_MARKETING'],
+  },
 ] as const;
 
+export const RBAC_PERMISSION_MAP: Readonly<Record<string, RbacPermissionDef>> = Object.fromEntries(
+  RBAC_PERMISSIONS.map((p) => [p.key, p]),
+);
+
 export type RbacMatrixState = Record<BwRole, Record<string, boolean>>;
+export type RbacUserOverrideMap = Record<string, boolean>;
+export type RbacPermRequirement = string | readonly string[];
 
 export function buildDefaultRbacMatrix(): RbacMatrixState {
   const out = {} as RbacMatrixState;
   for (const r of RBAC_ROLES) {
     out[r.role] = {};
     for (const p of RBAC_PERMISSIONS) {
-      out[r.role][p.key] = p.defaultRoles.includes(r.role);
+      out[r.role][p.key] = r.role === 'OWNER' ? true : p.defaultRoles.includes(r.role);
     }
   }
   return out;
@@ -464,11 +526,15 @@ export function mergeRbacOverrides(overrides?: Record<string, Record<string, boo
   const base = buildDefaultRbacMatrix();
   if (!overrides || typeof overrides !== 'object') return base;
   for (const r of RBAC_ROLES) {
+    if (r.role === 'OWNER') {
+      for (const p of RBAC_PERMISSIONS) base.OWNER[p.key] = true;
+      continue;
+    }
     const roleOv = overrides[r.role];
     if (!roleOv || typeof roleOv !== 'object') continue;
     for (const p of RBAC_PERMISSIONS) {
-      if (r.role === 'OWNER' && p.ownerLocked) {
-        base.OWNER[p.key] = true;
+      if (p.ownerLocked) {
+        base[r.role][p.key] = false;
         continue;
       }
       if (typeof roleOv[p.key] === 'boolean') {
@@ -477,4 +543,515 @@ export function mergeRbacOverrides(overrides?: Record<string, Record<string, boo
     }
   }
   return base;
+}
+
+/**
+ * Resolves the live effective RBAC map for a single user:
+ * - OWNER always retains full sovereignty (all true).
+ * - Non-Owners start from role default, overlay role-level Owner overrides, then overlay per-user Owner overrides.
+ * - ownerLocked permissions are ALWAYS false for non-Owners.
+ */
+export function resolveEffectiveRbac(
+  role: BwRole | null | undefined,
+  roleOverrides?: Record<string, Record<string, boolean>> | null,
+  userOverrides?: RbacUserOverrideMap | null,
+): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  if (!role) {
+    for (const p of RBAC_PERMISSIONS) out[p.key] = false;
+    return out;
+  }
+  if (role === 'OWNER') {
+    for (const p of RBAC_PERMISSIONS) out[p.key] = true;
+    return out;
+  }
+  const merged = mergeRbacOverrides(roleOverrides);
+  const roleMap = merged[role] || {};
+  for (const p of RBAC_PERMISSIONS) {
+    if (p.ownerLocked) {
+      out[p.key] = false;
+      continue;
+    }
+    let allowed = Boolean(roleMap[p.key]);
+    if (userOverrides && typeof userOverrides[p.key] === 'boolean') {
+      allowed = userOverrides[p.key]!;
+    }
+    out[p.key] = allowed;
+  }
+  return out;
+}
+
+/**
+ * Fail-closed RBAC permission check.
+ * Supports either a single permission key or an array of alternative keys (anyOf).
+ */
+export function canAccessPermission(
+  effective: Record<string, boolean> | undefined | null,
+  permKey: RbacPermRequirement | undefined,
+  isOwner: boolean,
+): boolean {
+  if (isOwner) return true;
+  if (!permKey) return true;
+  if (!effective) return false;
+  if (Array.isArray(permKey)) {
+    if (permKey.length === 0) return true;
+    return permKey.some((k) => effective[k] === true);
+  }
+  return effective[permKey as string] === true;
+}
+
+export function getPermissionLabel(permKey: RbacPermRequirement | undefined): string {
+  if (!permKey) return 'Owner Access Policy';
+  const keys = Array.isArray(permKey) ? permKey : [permKey];
+  const labels = keys
+    .map((k) => RBAC_PERMISSION_MAP[k]?.label || k)
+    .filter(Boolean);
+  return labels.join(' or ');
+}
+
+/**
+ * Maps every entity ledger key (`/e/:entity` & `/api/e/:entity`) to its exact RBAC permission(s).
+ */
+export const ENTITY_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> = {
+  // CRM & Cold Calling
+  leads: ['crm.leads_create_edit', 'crm.leads_view_all'],
+  contacts: ['crm.leads_create_edit', 'crm.leads_view_all'],
+  parties: ['crm.leads_create_edit', 'crm.leads_view_all'],
+  opportunities: ['crm.leads_create_edit', 'crm.leads_view_all'],
+  cold_calls: 'crm.cold_calling_desk',
+  lead_routing_rules: 'crm.routing_rules_manage',
+
+  // Mortgage Workflow & Case Logins
+  mortgage_cases: ['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all'],
+  bank_submissions: ['cases.login_create', 'cases.login_view_all'],
+  mortgage_proposals: ['mortgage.proposal_generate', 'cases.login_view_all'],
+  client_mandates: ['mortgage.eligibility_run', 'pipeline.stage_advance'],
+  bank_consultations: ['mortgage.eligibility_run', 'pipeline.stage_advance'],
+  contracts: ['mortgage.eligibility_run', 'pipeline.stage_advance'],
+  rate_reset_schedules: ['mortgage.eligibility_run', 'pipeline.stage_advance'],
+  case_valuations: ['pipeline.valuation_manage', 'pipeline.stage_advance'],
+  developer_nocs: ['pipeline.fol_dld_manage', 'pipeline.stage_advance'],
+  dld_mortgage_filings: ['pipeline.fol_dld_manage', 'pipeline.stage_advance'],
+  fol_records: ['pipeline.fol_dld_manage', 'pipeline.stage_advance'],
+  manager_cheques: ['pipeline.fol_dld_manage', 'pipeline.stage_advance'],
+  deal_withdrawals: 'pipeline.withdrawals_request',
+
+  // Partner Real Estate Agencies
+  partner_agencies: 'pipeline.partners_admin',
+  partner_referrals: 'pipeline.partners_admin',
+  partner_payouts: 'pipeline.partners_admin',
+
+  // Finance, Accounting & Compliance
+  invoices: 'finance.vat_invoice_issue',
+  custom_invoices: 'finance.vat_invoice_issue',
+  receipts: 'finance.statements_view',
+  bills: 'finance.statements_view',
+  payments: 'finance.statements_view',
+  payout_requests: 'finance.statements_view',
+  expenses: 'finance.expenses_cashbook',
+  agent_commissions: 'finance.commissions_50_50',
+  commission_payments: 'finance.commissions_50_50',
+  kyc_checks: ['finance.statements_view', 'governance.admin_console'],
+  aml_reports: ['finance.statements_view', 'governance.admin_console'],
+  compliance_cases: ['finance.statements_view', 'governance.admin_console'],
+  corporate_governance_items: ['finance.statements_view', 'governance.admin_console'],
+
+  // HR & People
+  employees: 'governance.hr_360_dossiers',
+  attendance: 'governance.hr_360_dossiers',
+  leave_requests: 'governance.hr_360_dossiers',
+  immigration_cases: 'governance.hr_360_dossiers',
+  employee_warnings: 'governance.hr_360_dossiers',
+  payslips: 'governance.wps_payroll_eosb',
+
+  // Website & Social
+  website_offers: 'tools.website_cms_studio',
+  website_banners: 'tools.website_cms_studio',
+  campaigns: ['tools.website_cms_studio', 'tools.social_media_manage'],
+  social_campaigns: 'tools.social_media_manage',
+  case_study_scenarios: 'tools.website_cms_studio',
+
+  // Masters & Reference Banks
+  banks: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'mortgage.live_rates_edit', 'governance.admin_console'],
+  bank_products: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'mortgage.live_rates_edit', 'governance.admin_console'],
+  apl_projects: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'governance.admin_console'],
+  communities: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'governance.admin_console'],
+  developers: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'governance.admin_console'],
+
+  // Document Studio
+  doc_templates: 'tools.document_studio_templates',
+  generated_docs: 'tools.document_studio_templates',
+};
+
+/**
+ * Maps legacy engine module keys (`crm`, `finance`, `website`, `partners`, `hr`, etc.) to
+ * non-ownerLocked RBAC permission keys so Owner per-user/role overrides seamlessly unlock
+ * `can(user, module, action)` on backend CRUD & domain handlers.
+ */
+export const MODULE_TO_RBAC_PERMS: Readonly<Record<string, readonly string[]>> = {
+  crm: ['crm.leads_view_all', 'crm.leads_create_edit', 'crm.cold_calling_desk', 'crm.routing_rules_manage'],
+  mortgage: ['mortgage.eligibility_run', 'mortgage.proposal_generate', 'mortgage.policy_overrides', 'pipeline.stage_advance'],
+  proposals: ['mortgage.proposal_generate', 'mortgage.live_rates_edit'],
+  cases: ['cases.login_create', 'cases.login_view_all', 'cases.vault_verify_docs', 'cases.bank_mail_dispatch'],
+  disbursal: ['pipeline.stage_advance', 'pipeline.valuation_manage', 'pipeline.fol_dld_manage', 'pipeline.disbursal_close', 'pipeline.withdrawals_request'],
+  partners: ['pipeline.partners_admin'],
+  finance: ['finance.statements_view', 'finance.vat_invoice_issue', 'finance.expenses_cashbook', 'finance.commissions_50_50', 'finance.bank_reconciliation'],
+  compliance: ['finance.statements_view', 'governance.admin_console'],
+  hr: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb', 'governance.field_gps_monitor'],
+  documents: ['tools.document_studio_templates', 'tools.document_word_pdf_studio'],
+  website: ['tools.website_cms_studio'],
+  campaigns: ['tools.website_cms_studio', 'tools.social_media_manage'],
+  reports: ['finance.statements_view', 'pipeline.disbursal_close', 'cases.login_view_all'],
+  ai: ['tools.ai_copilot'],
+  admin: ['governance.admin_console', 'tools.master_backup_export'],
+  masters: ['mortgage.live_rates_edit', 'governance.admin_console'],
+};
+
+/**
+ * Maps EVERY Sidebar & App Launcher navigation item ID to its required RBAC permission(s).
+ * Items omitted here (`home`, `sb-pin-home`, `profile`, `my-work`, `customise-ui`, `search`, `portal`, `partner-portal`)
+ * are personal/public workspace essentials always available to authenticated staff.
+ */
+export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> = {
+  // Pinned sidebar items
+  'sb-pin-owner': 'governance.owner_suite',
+  'sb-pin-cold-calling': 'crm.cold_calling_desk',
+  'sb-pin-mortgage-desk': ['mortgage.eligibility_run', 'mortgage.proposal_generate'],
+  'sb-pin-deals-board': ['pipeline.stage_advance', 'cases.login_view_all'],
+  'sb-pin-case-logins': ['cases.login_create', 'cases.login_view_all'],
+  'sb-pin-inside': 'tools.meetings_pbx_inside',
+
+  // CRM & Leads
+  'sb-crm-cold-calling': 'crm.cold_calling_desk',
+  'sb-crm-followups': 'crm.cold_calling_desk',
+  'sb-crm-ledger': ['crm.leads_create_edit', 'crm.leads_view_all'],
+  'sb-crm-leads': ['crm.leads_create_edit', 'crm.leads_view_all'],
+  'sb-crm-contacts': ['crm.leads_create_edit', 'crm.leads_view_all'],
+  'sb-crm-client-vault': ['cases.crm_vault_assign', 'cases.vault_verify_docs'],
+  'sb-crm-my-deals': ['pipeline.stage_advance', 'cases.login_create'],
+  'sb-crm-whatsapp': ['crm.leads_create_edit', 'crm.cold_calling_desk'],
+  'sb-crm-email': ['crm.leads_create_edit', 'cases.bank_mail_dispatch'],
+  'sb-crm-opportunities': ['crm.leads_create_edit', 'crm.leads_view_all'],
+  'sb-crm-lead-routing': 'crm.routing_rules_manage',
+
+  // Mortgage Workflow
+  'sb-mw-advisor-desk': ['mortgage.eligibility_run', 'crm.cold_calling_desk'],
+  'sb-mw-pipeline': ['pipeline.stage_advance', 'cases.login_view_all'],
+  'sb-mw-mortgage-desk': ['mortgage.eligibility_run', 'mortgage.proposal_generate'],
+  'sb-mw-case-logins': ['cases.login_create', 'cases.login_view_all'],
+  'sb-mw-mandate-kfs': ['mortgage.eligibility_run', 'pipeline.stage_advance'],
+  'sb-mw-consultations': ['mortgage.eligibility_run', 'pipeline.stage_advance'],
+  'sb-mw-pre-approvals': ['mortgage.proposal_generate', 'cases.login_view_all'],
+  'sb-mw-form-f': ['mortgage.eligibility_run', 'pipeline.stage_advance'],
+  'sb-mw-valuations': ['pipeline.valuation_manage', 'pipeline.stage_advance'],
+  'sb-mw-noc': ['pipeline.fol_dld_manage', 'pipeline.stage_advance'],
+  'sb-mw-dld-transfer': ['pipeline.fol_dld_manage', 'pipeline.stage_advance'],
+  'sb-mw-fol': ['pipeline.fol_dld_manage', 'pipeline.stage_advance'],
+  'sb-mw-rate-reset': ['mortgage.eligibility_run', 'pipeline.stage_advance'],
+  'sb-mw-manager-cheques': ['pipeline.fol_dld_manage', 'pipeline.stage_advance'],
+  'sb-mw-partners': 'pipeline.partners_admin',
+  'sb-mw-refunds': 'pipeline.withdrawals_request',
+
+  // Operations & Owner
+  'sb-op-owner': 'governance.owner_suite',
+  'sb-op-decisions': 'governance.quorum_2of2',
+  'sb-op-owner-suite': 'governance.owner_suite',
+  'sb-op-dashboard': ['cases.login_view_all', 'pipeline.stage_advance', 'finance.statements_view', 'governance.hr_360_dossiers', 'tools.website_cms_studio'],
+  'sb-op-team-today': ['governance.field_gps_monitor', 'cases.login_view_all'],
+  'sb-op-delete-requests': ['governance.quorum_2of2', 'pipeline.fol_dld_manage'],
+  'sb-op-calendar': ['pipeline.stage_advance', 'cases.login_create', 'tools.meetings_pbx_inside'],
+  'sb-op-inside': 'tools.meetings_pbx_inside',
+  'sb-op-work-automations': ['governance.admin_console', 'crm.routing_rules_manage'],
+  'sb-op-team-hr': ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'],
+  'sb-op-reception-qr': ['governance.hr_360_dossiers', 'governance.admin_console'],
+  'sb-op-digital-cards': ['crm.leads_create_edit', 'governance.hr_360_dossiers', 'tools.website_cms_studio'],
+  'sb-op-meetings': 'tools.meetings_pbx_inside',
+  'sb-op-social-media': 'tools.social_media_hub',
+  'sb-op-field-visits': ['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'],
+  'sb-op-website-studio': 'tools.website_cms_studio',
+  'sb-op-partner-agents': 'pipeline.partners_admin',
+  'sb-op-company-records': ['finance.statements_view', 'governance.admin_console'],
+
+  // Accounts & Compliance
+  'sb-ac-expenses': 'finance.expenses_cashbook',
+  'sb-ac-invoices': 'finance.vat_invoice_issue',
+  'sb-ac-invoice-studio': 'finance.vat_invoice_issue',
+  'sb-ac-receipts': 'finance.statements_view',
+  'sb-ac-commissions': 'finance.commissions_50_50',
+  'sb-ac-bills': 'finance.statements_view',
+  'sb-ac-payments': 'finance.statements_view',
+  'sb-ac-bank-matching': 'finance.bank_reconciliation',
+  'sb-ac-pnl-vat': 'finance.vat201_consolidated',
+  'sb-ac-doc-studio': 'tools.document_studio_templates',
+  'sb-ac-files-esign': ['finance.statements_view', 'cases.vault_verify_docs', 'governance.hr_360_dossiers'],
+  'sb-ac-kyc-aml': ['finance.statements_view', 'governance.admin_console'],
+
+  // Tools & Settings
+  'sb-ts-utilities': ['tools.document_word_pdf_studio', 'tools.master_backup_export'],
+  'sb-ts-calculators': 'mortgage.calculators_access',
+  'sb-ts-academy': 'tools.academy_access',
+  'sb-ts-demo': 'mortgage.demo_scenarios_launch',
+  'sb-ts-word': 'tools.document_word_pdf_studio',
+  'sb-ts-pdf-ocr': 'tools.document_word_pdf_studio',
+  'sb-ts-translator': 'tools.document_word_pdf_studio',
+  'sb-ts-ai': 'tools.ai_copilot',
+  'sb-ts-mobile': 'tools.mobile_app_downloads',
+  'sb-ts-lists': ['crm.leads_create_edit', 'tools.document_word_pdf_studio'],
+  'sb-ts-company-settings': 'governance.admin_console',
+  'sb-ts-roles': 'governance.admin_console',
+  'sb-ts-integrations': 'tools.integrations_manage',
+  'sb-ts-backups': 'tools.master_backup_export',
+  'sb-ts-audit': 'governance.admin_console',
+  'sb-ts-sections': 'governance.admin_console',
+
+  // Launcher BW_NAV IDs
+  'advisor-desk': ['mortgage.eligibility_run', 'crm.cold_calling_desk'],
+  'mortgage-desk': ['mortgage.eligibility_run', 'mortgage.proposal_generate'],
+  coordinator: ['cases.login_create', 'cases.login_view_all'],
+  pipeline: ['pipeline.stage_advance', 'cases.login_view_all'],
+  sales: ['pipeline.disbursal_close', 'pipeline.stage_advance'],
+  calculators: 'mortgage.calculators_access',
+  demo: 'mortgage.demo_scenarios_launch',
+  academy: 'tools.academy_access',
+  deals: ['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all'],
+  leads: ['crm.leads_create_edit', 'crm.leads_view_all'],
+  contacts: ['crm.leads_create_edit', 'crm.leads_view_all'],
+  properties: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'governance.admin_console'],
+  'bank-products': ['mortgage.calculators_access', 'mortgage.eligibility_run', 'mortgage.live_rates_edit'],
+  owner: 'governance.owner_suite',
+  decisions: 'governance.quorum_2of2',
+  'owner-suite': 'governance.owner_suite',
+  dashboard: ['cases.login_view_all', 'pipeline.stage_advance', 'finance.statements_view', 'governance.hr_360_dossiers', 'tools.website_cms_studio'],
+  command: ['governance.field_gps_monitor', 'cases.login_view_all'],
+  market: ['mortgage.calculators_access', 'mortgage.eligibility_run'],
+  whatsapp: ['crm.leads_create_edit', 'crm.cold_calling_desk'],
+  email: ['crm.leads_create_edit', 'cases.bank_mail_dispatch'],
+  chat: 'tools.meetings_pbx_inside',
+  inside: 'tools.meetings_pbx_inside',
+  studio: 'tools.document_studio_templates',
+  documents: ['finance.statements_view', 'cases.vault_verify_docs', 'governance.hr_360_dossiers'],
+  'documents-tools': 'tools.document_word_pdf_studio',
+  commissions: 'finance.commissions_50_50',
+  expenses: 'finance.expenses_cashbook',
+  invoices: 'finance.vat_invoice_issue',
+  payments: 'finance.statements_view',
+  'invoice-designer': 'finance.vat_invoice_issue',
+  compliance: ['finance.statements_view', 'governance.admin_console'],
+  reports: ['finance.statements_view', 'pipeline.disbursal_close', 'cases.login_view_all'],
+  'master-log': 'governance.admin_console',
+  'recycle-bin': ['governance.quorum_2of2', 'pipeline.fol_dld_manage'],
+  withdrawals: 'governance.quorum_2of2',
+  team: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'],
+  'field-duty': ['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'],
+  'field-live': 'governance.field_gps_monitor',
+  'reception-qr': ['governance.hr_360_dossiers', 'governance.admin_console'],
+  'digital-cards': ['crm.leads_create_edit', 'governance.hr_360_dossiers', 'tools.website_cms_studio'],
+  warnings: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'],
+  calendar: ['pipeline.stage_advance', 'cases.login_create', 'tools.meetings_pbx_inside'],
+  website: 'tools.website_cms_studio',
+  partners: 'pipeline.partners_admin',
+  'crm-hub': ['crm.leads_create_edit', 'crm.leads_view_all'],
+  'crm-vault': ['cases.crm_vault_assign', 'crm.phone_unmask_direct'],
+  'my-deals': ['pipeline.stage_advance', 'cases.login_create'],
+  'cold-calling': 'crm.cold_calling_desk',
+  ai: 'tools.ai_copilot',
+  utilities: ['tools.document_word_pdf_studio', 'tools.master_backup_export'],
+  word: 'tools.document_word_pdf_studio',
+  translator: 'tools.document_word_pdf_studio',
+  automations: ['governance.admin_console', 'crm.routing_rules_manage'],
+  lists: ['crm.leads_create_edit', 'tools.document_word_pdf_studio'],
+  sections: 'governance.admin_console',
+  'mobile-apps': 'tools.mobile_app_downloads',
+  'social-media': 'tools.social_media_hub',
+  integrations: 'tools.integrations_manage',
+  'admin-users': 'governance.admin_console',
+  'admin-settings': 'governance.admin_console',
+  'admin-audit': 'governance.admin_console',
+  'admin-backup': 'tools.master_backup_export',
+
+  // Quick-Create items
+  'qc-eligibility': ['mortgage.eligibility_run', 'mortgage.proposal_generate'],
+  'qc-lead': 'crm.leads_create_edit',
+  'qc-deal': ['pipeline.stage_advance', 'cases.login_create'],
+  'qc-case-login': 'cases.login_create',
+  'qc-studio': 'tools.document_studio_templates',
+};
+
+/**
+ * Longest-prefix route permission catalog for live React Router `<RbacRouteGuard>`.
+ */
+export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: RbacPermRequirement }> = [
+  // Owner-locked executive desks
+  { prefix: '/owner-suite', permission: 'governance.owner_suite' },
+  { prefix: '/owner', permission: 'governance.owner_suite' },
+  { prefix: '/decisions', permission: 'governance.quorum_2of2' },
+  { prefix: '/withdrawals', permission: 'governance.quorum_2of2' },
+
+  // Admin governance routes
+  { prefix: '/admin/backup', permission: 'tools.master_backup_export' },
+  { prefix: '/admin/integrations', permission: 'tools.integrations_manage' },
+  { prefix: '/admin/roles', permission: 'governance.admin_console' },
+  { prefix: '/admin/users', permission: 'governance.admin_console' },
+  { prefix: '/admin/settings', permission: 'governance.admin_console' },
+  { prefix: '/admin/audit', permission: 'governance.admin_console' },
+  { prefix: '/admin/sections', permission: 'governance.admin_console' },
+  { prefix: '/roles', permission: 'governance.admin_console' },
+  { prefix: '/master-log', permission: 'governance.admin_console' },
+  { prefix: '/recycle-bin', permission: ['governance.quorum_2of2', 'pipeline.fol_dld_manage'] },
+  { prefix: '/sections', permission: 'governance.admin_console' },
+  { prefix: '/sidebar', permission: 'governance.admin_console' },
+
+  // CRM & Cold Calling
+  { prefix: '/cold-calling', permission: 'crm.cold_calling_desk' },
+  { prefix: '/crm-vault', permission: ['cases.crm_vault_assign', 'crm.phone_unmask_direct'] },
+  { prefix: '/client-vault', permission: ['cases.crm_vault_assign', 'cases.vault_verify_docs'] },
+  { prefix: '/crm-hub', permission: ['crm.leads_create_edit', 'crm.leads_view_all'] },
+  { prefix: '/crm', permission: ['crm.leads_create_edit', 'crm.leads_view_all'] },
+  { prefix: '/my-deals', permission: ['pipeline.stage_advance', 'cases.login_create'] },
+  { prefix: '/whatsapp', permission: ['crm.leads_create_edit', 'crm.cold_calling_desk'] },
+  { prefix: '/email', permission: ['crm.leads_create_edit', 'cases.bank_mail_dispatch'] },
+
+  // Mortgage Desk & Calculators
+  { prefix: '/advisor-desk', permission: ['mortgage.eligibility_run', 'crm.cold_calling_desk'] },
+  { prefix: '/mortgage-desk', permission: ['mortgage.eligibility_run', 'mortgage.proposal_generate'] },
+  { prefix: '/coordinator', permission: ['cases.login_create', 'cases.login_view_all'] },
+  { prefix: '/pipeline', permission: ['pipeline.stage_advance', 'cases.login_view_all'] },
+  { prefix: '/sales-disbursal', permission: ['pipeline.disbursal_close', 'pipeline.stage_advance'] },
+  { prefix: '/sales', permission: ['pipeline.disbursal_close', 'pipeline.stage_advance'] },
+  { prefix: '/calculators', permission: 'mortgage.calculators_access' },
+  { prefix: '/demo-scenarios', permission: 'mortgage.demo_scenarios_launch' },
+  { prefix: '/demo', permission: 'mortgage.demo_scenarios_launch' },
+  { prefix: '/market', permission: ['mortgage.calculators_access', 'mortgage.eligibility_run'] },
+  { prefix: '/partner-agents', permission: 'pipeline.partners_admin' },
+  { prefix: '/partners', permission: 'pipeline.partners_admin' },
+
+  // Finance, Accounting & Compliance
+  { prefix: '/finance/bank-import', permission: 'finance.bank_reconciliation' },
+  { prefix: '/finance/year-end', permission: 'finance.vat201_consolidated' },
+  { prefix: '/expenses', permission: 'finance.expenses_cashbook' },
+  { prefix: '/commissions', permission: 'finance.commissions_50_50' },
+  { prefix: '/invoice-designer', permission: 'finance.vat_invoice_issue' },
+  { prefix: '/compliance', permission: ['finance.statements_view', 'governance.admin_console'] },
+  { prefix: '/reports', permission: ['finance.statements_view', 'pipeline.disbursal_close', 'cases.login_view_all'] },
+  { prefix: '/dashboard', permission: ['cases.login_view_all', 'pipeline.stage_advance', 'finance.statements_view', 'governance.hr_360_dossiers', 'tools.website_cms_studio'] },
+  { prefix: '/command-center', permission: ['governance.field_gps_monitor', 'cases.login_view_all'] },
+  { prefix: '/command', permission: ['governance.field_gps_monitor', 'cases.login_view_all'] },
+
+  // HR, Team & Field
+  { prefix: '/hr/wps', permission: 'governance.wps_payroll_eosb' },
+  { prefix: '/team', permission: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'] },
+  { prefix: '/warnings', permission: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'] },
+  { prefix: '/field-live', permission: 'governance.field_gps_monitor' },
+  { prefix: '/field-duty', permission: ['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'] },
+  { prefix: '/reception-qr', permission: ['governance.hr_360_dossiers', 'governance.admin_console'] },
+  { prefix: '/digital-cards', permission: ['crm.leads_create_edit', 'governance.hr_360_dossiers', 'tools.website_cms_studio'] },
+  { prefix: '/calendar', permission: ['pipeline.stage_advance', 'cases.login_create', 'tools.meetings_pbx_inside'] },
+
+  // Tools, CMS, Social, AI, Academy, Comms
+  { prefix: '/studio', permission: 'tools.document_studio_templates' },
+  { prefix: '/documents-tools', permission: 'tools.document_word_pdf_studio' },
+  { prefix: '/document-tools', permission: 'tools.document_word_pdf_studio' },
+  { prefix: '/documents', permission: ['finance.statements_view', 'cases.vault_verify_docs', 'governance.hr_360_dossiers'] },
+  { prefix: '/utilities/word', permission: 'tools.document_word_pdf_studio' },
+  { prefix: '/word-studio', permission: 'tools.document_word_pdf_studio' },
+  { prefix: '/word', permission: 'tools.document_word_pdf_studio' },
+  { prefix: '/translator', permission: 'tools.document_word_pdf_studio' },
+  { prefix: '/utilities', permission: ['tools.document_word_pdf_studio', 'tools.master_backup_export'] },
+  { prefix: '/website-studio', permission: 'tools.website_cms_studio' },
+  { prefix: '/website', permission: 'tools.website_cms_studio' },
+  { prefix: '/social-media', permission: 'tools.social_media_hub' },
+  { prefix: '/meetings', permission: 'tools.meetings_pbx_inside' },
+  { prefix: '/chat', permission: 'tools.meetings_pbx_inside' },
+  { prefix: '/inside', permission: 'tools.meetings_pbx_inside' },
+  { prefix: '/ai-training', permission: 'tools.academy_access' },
+  { prefix: '/academy', permission: 'tools.academy_access' },
+  { prefix: '/ai', permission: 'tools.ai_copilot' },
+  { prefix: '/mobile-apps', permission: 'tools.mobile_app_downloads' },
+  { prefix: '/integrations', permission: 'tools.integrations_manage' },
+  { prefix: '/automations', permission: ['governance.admin_console', 'crm.routing_rules_manage'] },
+  { prefix: '/lists', permission: ['crm.leads_create_edit', 'tools.document_word_pdf_studio'] },
+];
+
+const ALWAYS_ALLOWED_PREFIXES = [
+  '/',
+  '/home',
+  '/profile',
+  '/my-work',
+  '/customise-ui',
+  '/search',
+  '/login',
+  '/forgot-password',
+  '/reset-password',
+  '/accept-invite',
+  '/privacy',
+  '/get-app',
+  '/app',
+  '/get-inside',
+  '/qr-approve',
+  '/portal',
+  '/partner-portal',
+  '/kiosk',
+  '/card',
+] as const;
+
+function matchesRoutePrefix(pathname: string, prefix: string): boolean {
+  if (prefix === '/') return pathname === '/';
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+/**
+ * Evaluates whether a route pathname is permitted under the user's live effective RBAC permissions.
+ * Uses longest-prefix matching across `ROUTE_PERMISSIONS` and entity-level matching on `/e/:entity`.
+ */
+export function canAccessRoutePath(
+  pathname: string,
+  effective: Record<string, boolean> | undefined | null,
+  isOwner: boolean,
+): { allowed: boolean; requiredPermission?: string; requiredLabel?: string } {
+  if (isOwner) return { allowed: true };
+  const clean = String(pathname || '/').split('?')[0]!.replace(/\/+$/, '') || '/';
+
+  for (const openPrefix of ALWAYS_ALLOWED_PREFIXES) {
+    if (matchesRoutePrefix(clean, openPrefix)) {
+      return { allowed: true };
+    }
+  }
+
+  // Dynamic entity routes: /e/:entity...
+  if (clean.startsWith('/e/')) {
+    const entityKey = clean.slice(3).split('/')[0] || '';
+    const entPerm = ENTITY_PERMISSIONS[entityKey];
+    if (entPerm) {
+      const ok = canAccessPermission(effective, entPerm, false);
+      if (!ok) {
+        const primary = Array.isArray(entPerm) ? entPerm[0] : (entPerm as string);
+        return {
+          allowed: false,
+          requiredPermission: primary,
+          requiredLabel: getPermissionLabel(entPerm),
+        };
+      }
+      return { allowed: true };
+    }
+  }
+
+  // Longest-prefix match across ROUTE_PERMISSIONS
+  let bestMatch: { prefix: string; permission: RbacPermRequirement } | null = null;
+  for (const entry of ROUTE_PERMISSIONS) {
+    if (matchesRoutePrefix(clean, entry.prefix)) {
+      if (!bestMatch || entry.prefix.length > bestMatch.prefix.length) {
+        bestMatch = entry;
+      }
+    }
+  }
+
+  if (!bestMatch) return { allowed: true };
+  const ok = canAccessPermission(effective, bestMatch.permission, false);
+  if (ok) return { allowed: true };
+  const primary = Array.isArray(bestMatch.permission) ? bestMatch.permission[0] : (bestMatch.permission as string);
+  return {
+    allowed: false,
+    requiredPermission: primary,
+    requiredLabel: getPermissionLabel(bestMatch.permission),
+  };
 }

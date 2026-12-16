@@ -1,14 +1,28 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
+import { getVisibleNavItems } from '../../bw/nav';
 import { apiPost } from '../../lib/api';
+import { useMeta } from '../../lib/meta';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 
 export function UnifiedSearchPage() {
+  const { user, rbacPermissions, hasPerm } = useMeta();
   const [query, setQuery] = useState('');
   const [cases, setCases] = useState<Array<{ id: number; case_no?: string; client_name?: string; stage?: string }>>([]);
   const [leads, setLeads] = useState<Array<{ id: number; lead_no?: string; company?: string; status?: string }>>([]);
   const [searched, setSearched] = useState(false);
+
+  const canSeeCases = hasPerm(['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all']);
+  const canSeeLeads = hasPerm(['crm.leads_create_edit', 'crm.leads_view_all']);
+
+  const matchingDesks = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return getVisibleNavItems(user, rbacPermissions)
+      .filter((item) => `${item.label} ${item.description} ${(item.keywords || []).join(' ')}`.toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [query, user, rbacPermissions]);
 
   async function runSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -16,14 +30,14 @@ export function UnifiedSearchPage() {
     const res = await apiPost<{ cases?: typeof cases; leads?: typeof leads }>('/api/utilities/search', {
       q: query.trim(),
     }).catch(() => ({ cases: [], leads: [] }));
-    setCases(Array.isArray(res?.cases) ? res.cases : []);
-    setLeads(Array.isArray(res?.leads) ? res.leads : []);
+    setCases(canSeeCases && Array.isArray(res?.cases) ? res.cases : []);
+    setLeads(canSeeLeads && Array.isArray(res?.leads) ? res.leads : []);
     setSearched(true);
   }
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Cross-Ledger Lookup" title="Unified Betterway Search" subtitle="Search mortgage cases, borrower leads & case reference numbers in one query." />
+      <PageHeader eyebrow="Cross-Ledger Lookup" title="Unified Betterway Search" subtitle="Search accessible mortgage desks, borrower cases & leads in one query." />
       <SectionCard>
         <form onSubmit={runSearch} className="flex gap-2 mb-4">
           <div className="relative flex-1">
@@ -31,7 +45,7 @@ export function UnifiedSearchPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search borrower name, company or case number…"
+              placeholder="Search borrower name, company, case number, or desk…"
               className="w-full h-10 pl-9 pr-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
             />
           </div>
@@ -41,10 +55,27 @@ export function UnifiedSearchPage() {
         </form>
         {searched && (
           <div className="space-y-4 text-xs">
-            {cases.length === 0 && leads.length === 0 ? (
-              <div className="py-6 text-center text-[var(--bwos-muted,#516075)]">No records matched &ldquo;{query}&rdquo;.</div>
+            {cases.length === 0 && leads.length === 0 && matchingDesks.length === 0 ? (
+              <div className="py-6 text-center text-[var(--bwos-muted,#516075)]">No accessible records matched &ldquo;{query}&rdquo;.</div>
             ) : (
               <>
+                {matchingDesks.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="font-bold uppercase tracking-wider text-[10px] text-[#0E6954]">Accessible Desks ({matchingDesks.length})</div>
+                    {matchingDesks.map((desk) => (
+                      <Link
+                        key={`d-${desk.id}`}
+                        to={desk.path}
+                        className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between items-center hover:border-[#0E6954] border border-transparent"
+                      >
+                        <div>
+                          <div className="font-bold">{desk.label}</div>
+                          <div className="text-[11px] opacity-75">{desk.description}</div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
                 {cases.length > 0 && (
                   <div className="space-y-2">
                     <div className="font-bold uppercase tracking-wider text-[10px] text-[#0E6954]">Mortgage Cases ({cases.length})</div>

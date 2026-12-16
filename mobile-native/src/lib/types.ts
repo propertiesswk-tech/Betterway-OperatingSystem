@@ -30,6 +30,7 @@ export interface SessionUser {
 export interface Capabilities {
   pipelineScope: 'ALL' | 'TEAM' | 'OWN' | 'NONE';
   canViewFieldGpsAll?: boolean;
+  rbacPermissions?: Record<string, boolean>;
   [k: string]: unknown;
 }
 

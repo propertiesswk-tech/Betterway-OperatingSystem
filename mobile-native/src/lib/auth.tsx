@@ -12,6 +12,7 @@ import { clearApiCache } from './use-api';
 const K_TOKEN = 'bw.token';
 const K_USER = 'bw.user';
 const K_CAPS = 'bw.capabilities';
+const K_RBAC = 'bw.rbac';
 const K_CREDS = 'bw.creds'; // biometric-gated email+password, opt-in
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 const K_CREDS_FLAG = 'bw.creds.flag'; // non-biometric marker so boot can check without a prompt
@@ -31,6 +32,8 @@ interface AuthState {
   status: Status;
   user: SessionUser | null;
   capabilities: Capabilities | null;
+  rbacPermissions: Record<string, boolean> | null;
+  hasPerm: (permKey: string | string[]) => boolean;
   locked: boolean;
   biometricLabel: string | null; // "Face ID" / "Fingerprint" when available
   biometricEnabled: boolean;
@@ -72,6 +75,7 @@ type MePayload = {
   authenticated?: boolean;
   user?: RawServerUser | null;
   capabilities?: Capabilities | null;
+  rbacPermissions?: Record<string, boolean> | null;
   mustChangePassword?: boolean;
   token?: string;
 };
@@ -142,6 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUser] = useState<SessionUser | null>(null);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
+  const [rbacPermissions, setRbacPermissions] = useState<Record<string, boolean> | null>(null);
   const [locked, setLocked] = useState(false);
   const [bioLabel, setBioLabel] = useState<string | null>(null);
   const [bioEnabled, setBioEnabled] = useState(false);
@@ -153,8 +158,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await secure.del(K_TOKEN);
     await secure.del(K_USER);
     await secure.del(K_CAPS);
+    await secure.del(K_RBAC);
     setUser(null);
     setCapabilities(null);
+    setRbacPermissions(null);
     setLocked(false);
     setStatus('signedOut');
   }, []);
@@ -164,10 +171,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await adoptRefreshedToken(me);
     const normalized = normalizeSessionUser(me.user, me);
     const caps = resolveCapabilities(normalized, me.capabilities);
+    const rbac =
+      me.rbacPermissions && typeof me.rbacPermissions === 'object' ? me.rbacPermissions : null;
     await secure.set(K_USER, JSON.stringify(normalized)).catch(() => undefined);
     await secure.set(K_CAPS, JSON.stringify(caps)).catch(() => undefined);
+    if (rbac) {
+      await secure.set(K_RBAC, JSON.stringify(rbac)).catch(() => undefined);
+    }
     setUser(normalized);
     setCapabilities(caps);
+    setRbacPermissions(rbac);
     return true;
   }, []);
 
@@ -222,6 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const cachedRaw = safeJsonParse<RawServerUser>(await secure.get(K_USER).catch(() => null));
       const cachedUser = cachedRaw ? normalizeSessionUser(cachedRaw) : null;
       const cachedCaps = safeJsonParse<Capabilities>(await secure.get(K_CAPS).catch(() => null));
+      const cachedRbac = safeJsonParse<Record<string, boolean>>(await secure.get(K_RBAC).catch(() => null));
       if (token) {
         setAuthToken(token);
         try {
@@ -236,6 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // Offline: open with the cached profile & capabilities; screens show cached data and retry.
             setUser(cachedUser);
             setCapabilities(resolveCapabilities(cachedUser, cachedCaps));
+            setRbacPermissions(cachedRbac);
             if (hasCreds) setLocked(true);
             setStatus('signedIn');
             return;
@@ -349,11 +364,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyMePayload, bioEnabled, user],
   );
 
+  const hasPerm = useCallback(
+    (permKey: string | string[]): boolean => {
+      if (!user) return false;
+      if (user.isOwner) return true;
+      if (!rbacPermissions) return true;
+      if (Array.isArray(permKey)) {
+        return permKey.some((k) => rbacPermissions[k] === true);
+      }
+      return rbacPermissions[permKey] === true;
+    },
+    [user, rbacPermissions],
+  );
+
   const value = useMemo<AuthState>(
     () => ({
       status,
       user,
       capabilities,
+      rbacPermissions,
+      hasPerm,
       locked,
       biometricLabel: bioLabel,
       biometricEnabled: bioEnabled,
@@ -390,6 +420,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       user,
       capabilities,
+      rbacPermissions,
+      hasPerm,
       locked,
       bioLabel,
       bioEnabled,

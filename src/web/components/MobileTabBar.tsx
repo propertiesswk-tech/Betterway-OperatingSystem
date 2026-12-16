@@ -6,15 +6,33 @@ import { useMeta } from '../lib/meta';
 
 export function MobileTabBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { pathname } = useLocation();
-  const { isOwner } = useMeta();
+  const { isOwner, hasPerm } = useMeta();
 
   const homePath = isOwner ? '/owner' : '/home';
   const tabs = [
-    { label: isOwner ? 'Owner' : 'Home', to: homePath, icon: Home, match: (p: string) => p === '/owner' || p === '/home' },
-    { label: 'Mortgage', to: '/mortgage-desk', icon: Landmark, match: (p: string) => p.startsWith('/mortgage-desk') },
-    { label: 'Logins', to: '/coordinator', icon: ClipboardCheck, match: (p: string) => p.startsWith('/coordinator') },
-    { label: 'Pipeline', to: '/pipeline', icon: Workflow, match: (p: string) => p.startsWith('/pipeline') },
-  ];
+    { label: isOwner ? 'Owner' : 'Home', to: homePath, icon: Home, match: (p: string) => p === '/owner' || p === '/home', allowed: true },
+    {
+      label: 'Mortgage',
+      to: '/mortgage-desk',
+      icon: Landmark,
+      match: (p: string) => p.startsWith('/mortgage-desk'),
+      allowed: hasPerm(['mortgage.eligibility_run', 'mortgage.proposal_generate']),
+    },
+    {
+      label: 'Logins',
+      to: '/coordinator',
+      icon: ClipboardCheck,
+      match: (p: string) => p.startsWith('/coordinator'),
+      allowed: hasPerm(['cases.login_create', 'cases.login_view_all']),
+    },
+    {
+      label: 'Pipeline',
+      to: '/pipeline',
+      icon: Workflow,
+      match: (p: string) => p.startsWith('/pipeline'),
+      allowed: hasPerm(['pipeline.stage_advance', 'cases.login_view_all']),
+    },
+  ].filter((t) => t.allowed);
 
   return (
     <nav aria-label="Mobile Navigation" className="bwos-tabbar md:hidden">

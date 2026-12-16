@@ -29,6 +29,7 @@ interface RawBootstrap {
     isOwner?: boolean;
   };
   isOwner?: boolean;
+  rbacPermissions?: Record<string, boolean>;
   unreadNotifications?: number;
   openTasks?: number;
   threads?: unknown[];
@@ -48,6 +49,7 @@ interface RawPbxWebrtc {
 interface AuthState {
   status: Status;
   boot: Bootstrap | null;
+  hasPerm: (permKey: string | string[]) => boolean;
   locked: boolean;
   mustChangePassword: boolean;
   biometricLabel: string | null;
@@ -78,12 +80,18 @@ function normalizeBootstrap(raw: RawBootstrap, pbx: RawPbxWebrtc | null): Bootst
   const u = raw.user;
   const bwRole = String(u?.bw_role ?? u?.role_name ?? u?.role ?? 'ADVISOR').toUpperCase();
   const isOwner = Boolean(raw.isOwner || u?.isOwner || bwRole === 'OWNER');
-  const advisorDesk =
+  const rbac = raw.rbacPermissions && typeof raw.rbacPermissions === 'object' ? raw.rbacPermissions : undefined;
+  const fallbackAdvisorDesk =
     isOwner ||
     bwRole === 'OFFICE_ADMIN' ||
     bwRole === 'ADVISOR' ||
     bwRole === 'TEAM_MANAGER' ||
     bwRole === 'OPERATIONS_MANAGER';
+  const advisorDesk =
+    isOwner ||
+    (rbac
+      ? rbac['mortgage.eligibility_run'] === true || rbac['crm.cold_calling_desk'] === true
+      : fallbackAdvisorDesk);
   const advisorDeskSupervisor = isOwner || bwRole === 'TEAM_MANAGER' || bwRole === 'OPERATIONS_MANAGER';
 
   return {
@@ -96,9 +104,10 @@ function normalizeBootstrap(raw: RawBootstrap, pbx: RawPbxWebrtc | null): Bootst
       designation: u?.designation,
     },
     isOwner,
+    rbacPermissions: rbac,
     permissions: {
-      can_assign_leads: isOwner,
-      can_create_leads: isOwner,
+      can_assign_leads: isOwner || Boolean(rbac?.['cases.crm_vault_assign']),
+      can_create_leads: isOwner || Boolean(rbac ? rbac['crm.leads_create_edit'] : false),
       advisor_desk: advisorDesk,
       advisor_desk_supervisor: advisorDeskSupervisor,
     },
@@ -268,10 +277,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadBoot],
   );
 
+  const hasPerm = useCallback(
+    (permKey: string | string[]): boolean => {
+      if (!boot) return false;
+      if (boot.isOwner) return true;
+      const map = boot.rbacPermissions;
+      if (!map) return true;
+      if (Array.isArray(permKey)) {
+        return permKey.some((k) => map[k] === true);
+      }
+      return map[permKey] === true;
+    },
+    [boot],
+  );
+
   const value = useMemo<AuthState>(
     () => ({
       status,
       boot,
+      hasPerm,
       locked,
       mustChangePassword,
       biometricLabel: bioLabel,
@@ -283,7 +307,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setBiometricEnabled,
       changePassword,
     }),
-    [status, boot, locked, mustChangePassword, bioLabel, bioEnabled, signIn, signOut, unlock, loadBoot, setBiometricEnabled, changePassword],
+    [status, boot, hasPerm, locked, mustChangePassword, bioLabel, bioEnabled, signIn, signOut, unlock, loadBoot, setBiometricEnabled, changePassword],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

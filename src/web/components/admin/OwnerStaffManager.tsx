@@ -1,25 +1,32 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  Check,
   CheckCircle2,
   Crown,
   Edit3,
   Eye,
   EyeOff,
   KeyRound,
+  Lock,
   Mail,
   Phone,
   Plus,
   RefreshCw,
+  RotateCcw,
   Save,
   Search,
   ShieldCheck,
+  Sliders,
   UserCheck,
   UserMinus,
   Users,
   X,
 } from 'lucide-react';
 import { BW_ALL_ROLES, BW_CORPORATE_DOMAIN, type BwRole } from '@shared/bw-staff-access';
-import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/api';
+import { RBAC_MODULES, RBAC_PERMISSIONS, resolveEffectiveRbac, type RbacUserOverrideMap } from '@shared/rbac-matrix';
+import { previewSidebarFoldersForRbac } from '../../bw/nav';
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '../../lib/api';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import { StaffPhoto } from '../ui/staff-photo';
@@ -128,6 +135,15 @@ export function OwnerStaffManager({
   const [showResetPw, setShowResetPw] = useState(false);
   const [savingPw, setSavingPw] = useState(false);
 
+  // Per-User Permissions Override Modal
+  const [permTarget, setPermTarget] = useState<StaffAccountRow | null>(null);
+  const [permRoleDefaults, setPermRoleDefaults] = useState<Record<string, boolean>>({});
+  const [permRoleOverrides, setPermRoleOverrides] = useState<Record<string, boolean>>({});
+  const [permDraft, setPermDraft] = useState<Record<string, boolean | null>>({});
+  const [permSearch, setPermSearch] = useState('');
+  const [loadingPerms, setLoadingPerms] = useState(false);
+  const [savingPerms, setSavingPerms] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -169,6 +185,71 @@ export function OwnerStaffManager({
     setEditTitle(row.title || row.designation || '');
     setEditPhone(row.phone || '');
     setEditActive(row.active);
+  }
+
+  async function openPermissionsModal(row: StaffAccountRow) {
+    setPermTarget(row);
+    setPermSearch('');
+    setLoadingPerms(true);
+    try {
+      const res = await apiGet<{
+        roleDefaults?: Record<string, boolean>;
+        roleOverrides?: Record<string, boolean>;
+        userOverrides?: RbacUserOverrideMap;
+      }>(`/api/admin/rbac/users/${row.id}`);
+      setPermRoleDefaults(res?.roleDefaults || {});
+      setPermRoleOverrides(res?.roleOverrides || {});
+      setPermDraft({ ...(res?.userOverrides || {}) });
+    } catch (err) {
+      toast.error(err);
+      setPermTarget(null);
+    } finally {
+      setLoadingPerms(false);
+    }
+  }
+
+  const permEffectivePreview = useMemo(() => {
+    if (!permTarget) return {};
+    const cleanOv: RbacUserOverrideMap = {};
+    for (const [k, v] of Object.entries(permDraft)) {
+      if (typeof v === 'boolean') cleanOv[k] = v;
+    }
+    return resolveEffectiveRbac(permTarget.role, { [permTarget.role]: permRoleOverrides }, cleanOv);
+  }, [permTarget, permDraft, permRoleOverrides]);
+
+  const permVisibleFolders = useMemo(
+    () => (permTarget ? previewSidebarFoldersForRbac(permTarget.role, permEffectivePreview) : []),
+    [permTarget, permEffectivePreview],
+  );
+
+  async function handleSaveStaffPerms() {
+    if (!permTarget) return;
+    setSavingPerms(true);
+    try {
+      await apiPut(`/api/admin/rbac/users/${permTarget.id}`, { overrides: permDraft });
+      toast.success(`Updated exact access permissions for ${permTarget.name}`);
+      setPermTarget(null);
+      onChanged?.();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setSavingPerms(false);
+    }
+  }
+
+  async function handleResetStaffPerms() {
+    if (!permTarget) return;
+    setSavingPerms(true);
+    try {
+      await apiPost(`/api/admin/rbac/users/${permTarget.id}/reset`, {});
+      toast.success(`Reset ${permTarget.name} to ${permTarget.role} defaults`);
+      setPermDraft({});
+      onChanged?.();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setSavingPerms(false);
+    }
   }
 
   async function handleCreateStaff(e: React.FormEvent) {
@@ -389,6 +470,17 @@ export function OwnerStaffManager({
                           >
                             Edit
                           </ActionButton>
+                          {row.role !== 'OWNER' && (
+                            <ActionButton
+                              variant="secondary"
+                              size="sm"
+                              icon={<Sliders className="w-3 h-3" />}
+                              onClick={() => void openPermissionsModal(row)}
+                              data-testid={`perms-staff-${row.id}`}
+                            >
+                              Permissions
+                            </ActionButton>
+                          )}
                           <ActionButton
                             variant="gold"
                             size="sm"
@@ -729,6 +821,169 @@ export function OwnerStaffManager({
                 </ActionButton>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Per-User RBAC Access Permissions Modal */}
+      {permTarget && (
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))] shadow-2xl p-5 space-y-4">
+            <div className="flex items-start justify-between border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] pb-3 gap-3">
+              <div>
+                <h3 className="text-sm font-bold flex items-center gap-2">
+                  <Sliders className="w-4 h-4 text-[#0E6954]" />
+                  Exact Access Policy — {permTarget.name} ({permTarget.role})
+                </h3>
+                <p className="text-[11px] font-mono text-[var(--bwos-muted,#516075)] mt-0.5">
+                  {permTarget.email} · {permVisibleFolders.reduce((s, f) => s + f.items.length, 0)} visible desks across{' '}
+                  {permVisibleFolders.length} folders
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  to={`/admin/roles?tab=staff&userId=${permTarget.id}`}
+                  onClick={() => setPermTarget(null)}
+                  className="text-[11px] font-semibold text-[#0E6954] hover:underline"
+                >
+                  Open Full Matrix →
+                </Link>
+                <button type="button" onClick={() => setPermTarget(null)} className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {loadingPerms ? (
+              <SkeletonRows rows={5} />
+            ) : (
+              <>
+                <div className="rounded-xl border border-[#0E6954]/25 bg-[#0E6954]/5 p-2.5 text-[11px] space-y-1">
+                  <div className="font-bold text-[#0E6954] dark:text-[#D7B158]">Visible Sidebar Preview</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {permVisibleFolders.map((f) => (
+                      <span
+                        key={f.id}
+                        className="px-2 py-0.5 rounded-lg bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]"
+                      >
+                        <strong>{f.title}</strong> ({f.items.length})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
+                  <input
+                    type="search"
+                    value={permSearch}
+                    onChange={(e) => setPermSearch(e.target.value)}
+                    placeholder="Search permissions…"
+                    className="w-full h-9 pl-8 pr-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                </div>
+
+                <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+                  {RBAC_MODULES.map((mod) => {
+                    const q = permSearch.trim().toLowerCase();
+                    const list = RBAC_PERMISSIONS.filter(
+                      (p) =>
+                        p.moduleId === mod.id &&
+                        (!q || `${p.label} ${p.description} ${p.key}`.toLowerCase().includes(q)),
+                    );
+                    if (!list.length) return null;
+                    return (
+                      <div key={mod.id} className="space-y-1.5">
+                        <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#0E6954]">{mod.title}</div>
+                        {list.map((perm) => {
+                          const ov = permDraft[perm.key];
+                          const state: 'inherit' | 'allow' | 'deny' =
+                            ov === true ? 'allow' : ov === false ? 'deny' : 'inherit';
+                          const roleVal =
+                            typeof permRoleOverrides[perm.key] === 'boolean'
+                              ? permRoleOverrides[perm.key]
+                              : Boolean(permRoleDefaults[perm.key]);
+                          return (
+                            <div
+                              key={perm.key}
+                              className="p-2 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]/75 flex flex-wrap items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="font-semibold">{perm.label}</div>
+                                <div className="text-[10.5px] opacity-70">{perm.description}</div>
+                              </div>
+                              {perm.ownerLocked ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/5 text-[10px] font-semibold opacity-70">
+                                  <Lock className="w-3 h-3" /> Owner Only
+                                </span>
+                              ) : (
+                                <div className="inline-flex rounded-lg border border-[var(--bwos-border,rgba(7,14,26,0.14))] overflow-hidden shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => setPermDraft((p) => ({ ...p, [perm.key]: null }))}
+                                    className={`px-2 py-1 text-[10px] font-bold cursor-pointer ${
+                                      state === 'inherit' ? 'bg-[#070E1A] text-white' : 'bg-[var(--bwos-surface,#FFFFFF)] opacity-75'
+                                    }`}
+                                  >
+                                    Inherit ({roleVal ? '✓' : '—'})
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPermDraft((p) => ({ ...p, [perm.key]: true }))}
+                                    className={`px-2 py-1 text-[10px] font-bold inline-flex items-center gap-0.5 border-x border-[var(--bwos-border,rgba(7,14,26,0.12))] cursor-pointer ${
+                                      state === 'allow' ? 'bg-[#0E6954] text-white' : 'bg-[var(--bwos-surface,#FFFFFF)] opacity-75'
+                                    }`}
+                                  >
+                                    <Check className="w-3 h-3" /> Allow
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPermDraft((p) => ({ ...p, [perm.key]: false }))}
+                                    className={`px-2 py-1 text-[10px] font-bold inline-flex items-center gap-0.5 cursor-pointer ${
+                                      state === 'deny' ? 'bg-rose-600 text-white' : 'bg-[var(--bwos-surface,#FFFFFF)] opacity-75'
+                                    }`}
+                                  >
+                                    <X className="w-3 h-3" /> Deny
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--bwos-border,rgba(7,14,26,0.1))]">
+                  <ActionButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    icon={<RotateCcw className="w-3.5 h-3.5" />}
+                    disabled={savingPerms}
+                    onClick={() => void handleResetStaffPerms()}
+                  >
+                    Reset to Role Default
+                  </ActionButton>
+                  <div className="flex items-center gap-2">
+                    <ActionButton type="button" variant="secondary" size="sm" onClick={() => setPermTarget(null)}>
+                      Cancel
+                    </ActionButton>
+                    <ActionButton
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      loading={savingPerms}
+                      icon={<Save className="w-3.5 h-3.5" />}
+                      onClick={() => void handleSaveStaffPerms()}
+                    >
+                      Save Staff Access
+                    </ActionButton>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -47,8 +47,8 @@ import { NAV_LAYOUT_EVENT } from '../lib/navLayout';
 import {
   findActiveSidebarFolder,
   findNav,
+  getQuickCreateItems,
   navSections,
-  QUICK_CREATE,
   type SidebarFolderId,
   type SidebarFolderSection,
 } from '../bw/nav';
@@ -90,7 +90,7 @@ function writeStoredFolders(next: FolderOpenMap): void {
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { user, isOwner, logout, bwRole, sessionError, refreshMeta } = useMeta();
+  const { user, isOwner, logout, bwRole, sessionError, refreshMeta, rbacPermissions, hasPerm } = useMeta();
   const { prefs, toggleTheme, updatePrefs, setDrawerOpen } = useUiCustomization();
   const {
     canEdit: canEditUi,
@@ -126,7 +126,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const userRef = useRef<HTMLDivElement>(null);
 
   const sections = useMemo(() => {
-    return navSections(user)
+    return navSections(user, rbacPermissions)
       .filter((folder) => !isFolderHidden(folder.id))
       .map((folder) => ({
         ...folder,
@@ -139,7 +139,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
           })),
       }))
       .filter((folder) => folder.items.length > 0);
-  }, [user, layoutTick, isFolderHidden, getFolderLabel, isNavItemHidden, getNavItemLabel]);
+  }, [user, rbacPermissions, layoutTick, isFolderHidden, getFolderLabel, isNavItemHidden, getNavItemLabel]);
+  const quickCreateItems = useMemo(
+    () => getQuickCreateItems(user, rbacPermissions),
+    [user, rbacPermissions],
+  );
+  const canViewDealPulse = hasPerm(['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all']);
   const activeNav = useMemo(() => findNav(pathname), [pathname]);
   const activeFolderId = useMemo(() => findActiveSidebarFolder(pathname, sections), [pathname, sections]);
 
@@ -290,15 +295,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
           })
           .catch(() => undefined);
       }
-      apiGet<{ ok?: boolean; totalCases?: number; activeCaseLogins?: number }>('/api/bw-ops/dashboard')
-        .then((res) => {
-          if (!active) return;
-          setDealPulse({
-            totalCases: res?.totalCases ?? 0,
-            activeLogins: res?.activeCaseLogins ?? 0,
-          });
-        })
-        .catch(() => undefined);
+      if (canViewDealPulse) {
+        apiGet<{ ok?: boolean; totalCases?: number; activeCaseLogins?: number }>('/api/bw-ops/dashboard')
+          .then((res) => {
+            if (!active) return;
+            setDealPulse({
+              totalCases: res?.totalCases ?? 0,
+              activeLogins: res?.activeCaseLogins ?? 0,
+            });
+          })
+          .catch(() => undefined);
+      }
     };
     loadCounts();
     window.addEventListener(PENDING_DECISIONS_EVENT, loadCounts);
@@ -306,7 +313,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       active = false;
       window.removeEventListener(PENDING_DECISIONS_EVENT, loadCounts);
     };
-  }, [isOwner]);
+  }, [isOwner, canViewDealPulse]);
 
   const showStepper =
     prefs.showWorkflowRibbon &&
@@ -514,40 +521,42 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </button>
 
           {/* Quick Create */}
-          <div className="relative" ref={qcRef}>
-            <button
-              type="button"
-              onClick={() => setQuickCreateOpen((v) => !v)}
-              className="h-8 px-2 sm:px-2.5 rounded-xl bg-[#0E6954] hover:bg-[#0b5645] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-              aria-label="Quick Create"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">New</span>
-            </button>
-            {quickCreateOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))] shadow-2xl p-2 z-50">
-                <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--bwos-muted,#5E6B7B)]">
-                  Quick Create
+          {quickCreateItems.length > 0 && (
+            <div className="relative" ref={qcRef}>
+              <button
+                type="button"
+                onClick={() => setQuickCreateOpen((v) => !v)}
+                className="h-8 px-2 sm:px-2.5 rounded-xl bg-[#0E6954] hover:bg-[#0b5645] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                aria-label="Quick Create"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">New</span>
+              </button>
+              {quickCreateOpen && (
+                <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))] shadow-2xl p-2 z-50">
+                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--bwos-muted,#5E6B7B)]">
+                    Quick Create
+                  </div>
+                  {quickCreateItems.map((q) => {
+                    const Icon = q.icon;
+                    return (
+                      <Link
+                        key={q.id}
+                        to={q.path}
+                        className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-[var(--bwos-surface-2,#F6F4EF)] transition-colors"
+                      >
+                        <Icon className="w-4 h-4 text-[#0E6954] dark:text-[#D7B158] mt-0.5 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold">{q.label}</div>
+                          <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)]">{q.subtitle}</div>
+                        </div>
+                      </Link>
+                    );
+                  })}
                 </div>
-                {QUICK_CREATE.map((q) => {
-                  const Icon = q.icon;
-                  return (
-                    <Link
-                      key={q.id}
-                      to={q.path}
-                      className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-[var(--bwos-surface-2,#F6F4EF)] transition-colors"
-                    >
-                      <Icon className="w-4 h-4 text-[#0E6954] dark:text-[#D7B158] mt-0.5 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold">{q.label}</div>
-                        <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)]">{q.subtitle}</div>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           <LiveNotifications />
 
@@ -759,7 +768,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </div>
               <div className="flex items-center justify-between px-0.5 text-[10px]">
                 <span className="font-semibold uppercase tracking-[0.12em] text-[var(--bwos-muted,#5E6B7B)]">
-                  6 Folders
+                  {sections.length} {sections.length === 1 ? 'Folder' : 'Folders'}
                 </span>
                 <button
                   type="button"

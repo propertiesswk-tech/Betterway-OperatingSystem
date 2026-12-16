@@ -17,13 +17,16 @@ import { prefetchRoute } from '../lib/prefetch';
 import { ActionButton, SectionCard } from '../ui/kit';
 
 export function Launcher() {
-  const { user } = useMeta();
+  const { user, rbacPermissions, hasPerm } = useMeta();
   const [search, setSearch] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [layoutTick, setLayoutTick] = useState(0);
 
   const layout = useMemo(() => readNavLayout(), [layoutTick]);
-  const categories = useMemo(() => launcherApps(user, showHidden), [user, showHidden, layoutTick]);
+  const categories = useMemo(
+    () => launcherApps(user, showHidden, rbacPermissions),
+    [user, showHidden, rbacPermissions, layoutTick],
+  );
 
   const filteredCategories = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -164,8 +167,8 @@ export function Launcher() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <HomeNotificationsCard />
-        <HomeExpenseSheet />
-        <MobileAppHomeCard />
+        {hasPerm('finance.expenses_cashbook') && <HomeExpenseSheet />}
+        {hasPerm('tools.mobile_app_downloads') && <MobileAppHomeCard />}
       </div>
     </CorporatePageTransition>
   );

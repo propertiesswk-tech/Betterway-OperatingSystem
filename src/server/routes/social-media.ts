@@ -5,6 +5,7 @@ import { q } from '../db'
 import { storage } from '../integrations/storage'
 import { notify } from '../notify'
 import { canAccessAdminLogic, isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import { userHasRbacPermission } from '../lib/rbac-enforce'
 import { bad, forbidden, notFound, nowIso, safeJson } from '../util'
 import { body, logAudit, reqCtx } from './helpers'
 
@@ -59,16 +60,10 @@ const ALLOWED_MIME_TO_EXT: Record<string, string> = {
 
 const SAFE_MEDIA_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,120}$/
 
-function canManageSocial(user: { role?: string | null; bw_role?: string | null; email?: string | null; party_id?: number | null } | null): boolean {
+function canManageSocial(user: { id?: number | string | null; role?: string | null; bw_role?: string | null; email?: string | null; party_id?: number | null; dbVerified?: boolean | null; active?: boolean | number | null } | null): boolean {
   if (!user || user.party_id) return false
-  const norm = {
-    role: user.role ?? undefined,
-    bw_role: user.bw_role ?? undefined,
-    email: user.email ?? undefined,
-  }
-  if (isOwnerBwUser(norm) || canAccessAdminLogic(norm)) return true
-  const bwRole = resolveBwRole(norm)
-  return bwRole === 'OWNER' || bwRole === 'OFFICE_ADMIN' || bwRole === 'OPERATIONS_MANAGER' || bwRole === 'IT_MARKETING'
+  if (isOwnerBwUser(user)) return true
+  return userHasRbacPermission(user, 'tools.social_media_manage')
 }
 
 function normalizePlatforms(raw: unknown, fallbackAll = false): SocialPlatform[] {

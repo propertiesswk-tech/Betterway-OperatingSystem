@@ -2,12 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
 import { apiGet } from '../lib/api';
+import { useMeta } from '../lib/meta';
 
 export function AlarmCenter() {
+  const { isOwner } = useMeta();
   const [alertText, setAlertText] = useState<string | null>(null);
   const [linkTo, setLinkTo] = useState<string>('/coordinator');
 
   useEffect(() => {
+    if (!isOwner) return;
     let active = true;
     apiGet<{ ok?: boolean; pendingDecisions?: number; today?: { overdueTasks?: number } }>('/api/owner/home')
       .then((res) => {
@@ -26,9 +29,9 @@ export function AlarmCenter() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isOwner]);
 
-  if (!alertText) return null;
+  if (!isOwner || !alertText) return null;
 
   return (
     <Link

@@ -23,7 +23,7 @@ export function SovereignWelcomeBanner({
 }: {
   onQuickSearch?: () => void;
 }) {
-  const { user, isOwner, bwRole } = useMeta();
+  const { user, isOwner, bwRole, hasPerm } = useMeta();
   const { config } = useUiCustomiser();
   const { banks: liveBanks } = useLiveMarketRates();
   const [clock, setClock] = useState(() => fmtDubaiClock());
@@ -33,6 +33,7 @@ export function SovereignWelcomeBanner({
     lenderCount: 24,
     templateCount: 40,
   });
+  const canViewCases = hasPerm(['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all']);
 
   useEffect(() => {
     const id = window.setInterval(() => setClock(fmtDubaiClock()), 1000);
@@ -40,6 +41,7 @@ export function SovereignWelcomeBanner({
   }, []);
 
   useEffect(() => {
+    if (!canViewCases) return;
     let active = true;
     apiGet<{ ok?: boolean; totalCases?: number; activeCaseLogins?: number }>('/api/bw-ops/dashboard')
       .then((res) => {
@@ -54,7 +56,7 @@ export function SovereignWelcomeBanner({
     return () => {
       active = false;
     };
-  }, []);
+  }, [canViewCases]);
 
   const hourDubai = Number(clock.time.slice(0, 2));
   const greeting = hourDubai < 12 ? 'Good morning' : hourDubai < 17 ? 'Good afternoon' : 'Good evening';
@@ -70,6 +72,7 @@ export function SovereignWelcomeBanner({
       to: '/pipeline',
       icon: Workflow,
       accent: 'text-[#ECD9A2]',
+      allowed: hasPerm(['pipeline.stage_advance', 'cases.login_view_all']),
     },
     {
       id: 'welcome-kpi-logins',
@@ -79,6 +82,7 @@ export function SovereignWelcomeBanner({
       to: '/coordinator',
       icon: ClipboardCheck,
       accent: 'text-emerald-300',
+      allowed: hasPerm(['cases.login_create', 'cases.login_view_all']),
     },
     {
       id: 'welcome-kpi-lenders',
@@ -88,6 +92,7 @@ export function SovereignWelcomeBanner({
       to: '/mortgage-desk',
       icon: Landmark,
       accent: 'text-[#D7B158]',
+      allowed: hasPerm(['mortgage.eligibility_run', 'mortgage.proposal_generate']),
     },
     {
       id: 'welcome-kpi-studio',
@@ -97,8 +102,9 @@ export function SovereignWelcomeBanner({
       to: '/studio',
       icon: FileText,
       accent: 'text-emerald-300',
+      allowed: hasPerm('tools.document_studio_templates'),
     },
-  ];
+  ].filter((k) => k.allowed);
 
   const defaultHeading = `${greeting}, ${firstName}`;
   const defaultSub = `${clock.weekday}, ${clock.date} • Dubai GST ${clock.time} • Betterway Mortgage Broker Est.`;
@@ -136,27 +142,33 @@ export function SovereignWelcomeBanner({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Link
-                to="/mortgage-desk"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0E6954] hover:bg-[#0b5645] text-white text-xs font-semibold border border-emerald-400/25 transition-colors"
-              >
-                <Landmark className="w-4 h-4" />
-                Mortgage Desk
-              </Link>
-              <Link
-                to="/coordinator"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 text-white text-xs font-semibold border border-white/15 transition-colors"
-              >
-                <ClipboardCheck className="w-4 h-4 text-[#D7B158]" />
-                Case Logins
-              </Link>
-              <Link
-                to="/calculators"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 text-white text-xs font-semibold border border-white/15 transition-colors"
-              >
-                <Calculator className="w-4 h-4 text-[#D7B158]" />
-                Calculators
-              </Link>
+              {hasPerm(['mortgage.eligibility_run', 'mortgage.proposal_generate']) && (
+                <Link
+                  to="/mortgage-desk"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0E6954] hover:bg-[#0b5645] text-white text-xs font-semibold border border-emerald-400/25 transition-colors"
+                >
+                  <Landmark className="w-4 h-4" />
+                  Mortgage Desk
+                </Link>
+              )}
+              {hasPerm(['cases.login_create', 'cases.login_view_all']) && (
+                <Link
+                  to="/coordinator"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 text-white text-xs font-semibold border border-white/15 transition-colors"
+                >
+                  <ClipboardCheck className="w-4 h-4 text-[#D7B158]" />
+                  Case Logins
+                </Link>
+              )}
+              {hasPerm('mortgage.calculators_access') && (
+                <Link
+                  to="/calculators"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 text-white text-xs font-semibold border border-white/15 transition-colors"
+                >
+                  <Calculator className="w-4 h-4 text-[#D7B158]" />
+                  Calculators
+                </Link>
+              )}
               {onQuickSearch && (
                 <button
                   type="button"
@@ -170,38 +182,40 @@ export function SovereignWelcomeBanner({
             </div>
           </div>
 
-          {/* 4 Live Sovereign KPI Tiles (Each Individually Hideable & Renameable) */}
-          <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-            {kpis.map((kpi) => {
-              const Icon = kpi.icon;
-              return (
-                <EditableUiBlock
-                  key={kpi.id}
-                  id={kpi.id}
-                  defaultTitle={kpi.label}
-                  defaultSubtitle={kpi.hint}
-                  className="min-w-0"
-                >
-                  {({ title: kpiTitle, subtitle: kpiHint }) => (
-                    <Link to={kpi.to} className="block min-w-0 h-full">
-                      <div className="bw-welcome-kpi p-3 sm:p-3.5 h-full flex flex-col justify-between gap-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-bold uppercase tracking-[0.11em] text-slate-300 truncate">
-                            {kpiTitle}
-                          </span>
-                          <Icon className={`w-3.5 h-3.5 shrink-0 ${kpi.accent}`} />
+          {/* Live Sovereign KPI Tiles (RBAC-filtered & Individually Hideable/Renameable) */}
+          {kpis.length > 0 && (
+            <div className={`relative z-10 grid grid-cols-2 ${kpis.length >= 4 ? 'lg:grid-cols-4' : kpis.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-2.5 sm:gap-3`}>
+              {kpis.map((kpi) => {
+                const Icon = kpi.icon;
+                return (
+                  <EditableUiBlock
+                    key={kpi.id}
+                    id={kpi.id}
+                    defaultTitle={kpi.label}
+                    defaultSubtitle={kpi.hint}
+                    className="min-w-0"
+                  >
+                    {({ title: kpiTitle, subtitle: kpiHint }) => (
+                      <Link to={kpi.to} className="block min-w-0 h-full">
+                        <div className="bw-welcome-kpi p-3 sm:p-3.5 h-full flex flex-col justify-between gap-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-[0.11em] text-slate-300 truncate">
+                              {kpiTitle}
+                            </span>
+                            <Icon className={`w-3.5 h-3.5 shrink-0 ${kpi.accent}`} />
+                          </div>
+                          <div className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+                            <AnimatedNumber value={kpi.value} />
+                          </div>
+                          <div className="text-[10.5px] text-slate-300/90 truncate">{kpiHint}</div>
                         </div>
-                        <div className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                          <AnimatedNumber value={kpi.value} />
-                        </div>
-                        <div className="text-[10.5px] text-slate-300/90 truncate">{kpiHint}</div>
-                      </div>
-                    </Link>
-                  )}
-                </EditableUiBlock>
-              );
-            })}
-          </div>
+                      </Link>
+                    )}
+                  </EditableUiBlock>
+                );
+              })}
+            </div>
+          )}
 
           {/* Live UAE Bank Rates & CBUAE EIBOR Marquee (Toggleable) */}
           {config.showEiborTicker && (

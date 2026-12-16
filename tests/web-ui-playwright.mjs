@@ -436,6 +436,85 @@ try {
     assertNoForbiddenText(await page.locator('body').innerText(), `${mobPath} (360px)`)
   }
 
+  // 14. Strict Owner-Controlled RBAC Restricted-Advisor E2E Check
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`${baseUrl}/admin/roles`, { waitUntil: 'networkidle' })
+  const revokeOk = await page.evaluate(async () => {
+    const res = await fetch('/api/admin/rbac-matrix', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-BW-Client': 'web' },
+      body: JSON.stringify({ overrides: { ADVISOR: { 'crm.cold_calling_desk': false } } }),
+    })
+    return res.ok
+  })
+  assert.equal(revokeOk, true, 'Owner must be able to revoke crm.cold_calling_desk for ADVISOR')
+
+  const advisorContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const advisorPage = await advisorContext.newPage()
+  advisorPage.on('console', msg => {
+    if (msg.type() === 'error') consoleErrors.push(`[advisor] ${msg.text()}`)
+  })
+  advisorPage.on('pageerror', err => {
+    pageErrors.push(`[advisor] ${err.message}`)
+  })
+  advisorPage.on('response', res => {
+    if (res.url().startsWith(baseUrl) && res.status() >= 400) failedUrls.push(`[advisor] ${res.status()} ${res.url()}`)
+    if (res.status() >= 500) server500s.push(`[advisor] ${res.status()} ${res.url()}`)
+  })
+
+  try {
+    await advisorPage.goto(`${baseUrl}/login`, { waitUntil: 'networkidle' })
+    await advisorPage.fill('input[type="email"]', 'advisor1@betterwaymortgages.ae')
+    await advisorPage.fill('input[type="password"]', staffPassword)
+    await advisorPage.click('button[type="submit"]')
+    await advisorPage.waitForURL(url => url.pathname === '/home', { timeout: 15000 })
+    await advisorPage.waitForLoadState('networkidle')
+
+    const advFolderIds = await advisorPage
+      .locator('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id]')
+      .evaluateAll(els => els.map(el => el.getAttribute('data-folder-id')))
+    assert.equal(
+      advFolderIds.includes('accounts_compliance'),
+      false,
+      `Restricted ADVISOR must NOT see Accounts & Compliance folder in sidebar, got: ${JSON.stringify(advFolderIds)}`,
+    )
+
+    // Expand all folders to verify Cold Calling and Owner Suite are absent across entire sidebar
+    const expandBtn = advisorPage.locator('aside[aria-label="Primary Workspace Sidebar"] button:has-text("Expand all")')
+    if (await expandBtn.isVisible()) await expandBtn.click()
+    await advisorPage.waitForTimeout(250)
+    const advSidebarText = await advisorPage.locator('aside[aria-label="Primary Workspace Sidebar"]').innerText()
+    assert.equal(advSidebarText.includes('Cold Calling'), false, 'Revoked Cold Calling must NOT appear in ADVISOR sidebar')
+    assert.equal(advSidebarText.includes('Owner Suite'), false, 'Owner Suite must NOT appear in ADVISOR sidebar')
+    assert.equal(advSidebarText.includes('Accounts & Compliance'), false, 'Accounts & Compliance must NOT appear in ADVISOR sidebar')
+
+    // Direct navigation to /owner-suite -> Access Restricted screen with 0 restricted data rendered
+    await advisorPage.goto(`${baseUrl}/owner-suite`, { waitUntil: 'networkidle' })
+    await advisorPage.waitForSelector('[data-testid="rbac-access-restricted"]', { timeout: 10000 })
+    const ownerSuiteBlocked = await advisorPage.locator('body').innerText()
+    assert.ok(ownerSuiteBlocked.includes('Access Restricted'), '/owner-suite must render Access Restricted for ADVISOR')
+    assert.equal(
+      ownerSuiteBlocked.includes('Day-by-Day Executive Operations Matrix'),
+      false,
+      '/owner-suite must render zero restricted executive data for ADVISOR',
+    )
+
+    // Direct navigation to /cold-calling -> Access Restricted screen with 0 cold calling data rendered
+    await advisorPage.goto(`${baseUrl}/cold-calling`, { waitUntil: 'networkidle' })
+    await advisorPage.waitForSelector('[data-testid="rbac-access-restricted"]', { timeout: 10000 })
+    const coldCallBlocked = await advisorPage.locator('body').innerText()
+    assert.ok(coldCallBlocked.includes('Access Restricted'), '/cold-calling must render Access Restricted when revoked by Owner')
+  } finally {
+    await advisorContext.close().catch(() => {})
+    await page.evaluate(async () => {
+      await fetch('/api/admin/rbac-matrix', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-BW-Client': 'web' },
+        body: JSON.stringify({ reset: true }),
+      })
+    })
+  }
+
   assert.deepEqual(pageErrors, [], `Unhandled page errors: ${pageErrors.join(' | ')}`)
   assert.deepEqual(consoleErrors, [], `Browser console errors: ${consoleErrors.join(' | ')}`)
   assert.deepEqual(failedUrls, [], `HTTP 4xx/5xx responses: ${failedUrls.join(' | ')}`)

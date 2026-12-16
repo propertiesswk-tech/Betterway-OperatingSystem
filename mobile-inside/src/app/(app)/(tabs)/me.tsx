@@ -23,10 +23,13 @@ function appVersionText(): string {
 
 export default function Me() {
   const t = useTheme();
-  const { boot, signOut, biometricLabel, biometricEnabled, setBiometricEnabled } = useAuth();
+  const { boot, hasPerm, signOut, biometricLabel, biometricEnabled, setBiometricEnabled } = useAuth();
   const live = useLiveConnected();
   if (!boot) return null;
   const { user, line, eibor } = boot;
+  const showSocial = hasPerm('tools.social_media_hub');
+  const showApps = hasPerm('tools.mobile_app_downloads');
+  const showAcademy = hasPerm('tools.academy_access');
 
   return (
     <Screen>
@@ -55,27 +58,37 @@ export default function Me() {
 
         {Platform.OS === 'android' && BwLive.available ? <InstantAlerts userId={user.id} /> : null}
 
-        <SectionTitle>Learn & Grow</SectionTitle>
-        <Card style={{ marginHorizontal: space.lg, padding: 0, overflow: 'hidden' }}>
-          <ListRow
-            title="Social Media Hub"
-            subtitle="Multi-platform post packs, submit videos & track compliance"
-            left={<Icon name="globe" size={24} color={Brand.gold} />}
-            onPress={() => router.push('/social-media')}
-          />
-          <ListRow
-            title="Latest App Downloads"
-            subtitle="Current latest Betterway Inside & Betterway OS APKs"
-            left={<Icon name="download" size={24} color={t.brand} />}
-            onPress={() => router.push('/apps')}
-          />
-          <ListRow
-            title="Betterway Mortgage Academy"
-            subtitle="CBUAE DBR/LTV rules, UAE bank underwriting & certification"
-            left={<Icon name="book" size={24} color={t.brand} />}
-            onPress={() => router.push('/academy')}
-          />
-        </Card>
+        {showSocial || showApps || showAcademy ? (
+          <>
+            <SectionTitle>Learn & Grow</SectionTitle>
+            <Card style={{ marginHorizontal: space.lg, padding: 0, overflow: 'hidden' }}>
+              {showSocial ? (
+                <ListRow
+                  title="Social Media Hub"
+                  subtitle="Multi-platform post packs, submit videos & track compliance"
+                  left={<Icon name="globe" size={24} color={Brand.gold} />}
+                  onPress={() => router.push('/social-media')}
+                />
+              ) : null}
+              {showApps ? (
+                <ListRow
+                  title="Latest App Downloads"
+                  subtitle="Current latest Betterway Inside & Betterway OS APKs"
+                  left={<Icon name="download" size={24} color={t.brand} />}
+                  onPress={() => router.push('/apps')}
+                />
+              ) : null}
+              {showAcademy ? (
+                <ListRow
+                  title="Betterway Mortgage Academy"
+                  subtitle="CBUAE DBR/LTV rules, UAE bank underwriting & certification"
+                  left={<Icon name="book" size={24} color={t.brand} />}
+                  onPress={() => router.push('/academy')}
+                />
+              ) : null}
+            </Card>
+          </>
+        ) : null}
 
         <SectionTitle>Security</SectionTitle>
         <Card style={{ marginHorizontal: space.lg, gap: space.md }}>

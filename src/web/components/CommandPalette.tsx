@@ -14,7 +14,7 @@ interface SearchHit {
 }
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { user } = useMeta();
+  const { user, rbacPermissions, hasPerm } = useMeta();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [remoteHits, setRemoteHits] = useState<SearchHit[]>([]);
@@ -54,7 +54,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           q: query.trim(),
         });
         const hits: SearchHit[] = [];
-        if (Array.isArray(res?.cases)) {
+        if (Array.isArray(res?.cases) && hasPerm(['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all'])) {
           for (const c of res.cases.slice(0, 5)) {
             hits.push({
               id: `case-${String(c.id)}`,
@@ -65,7 +65,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             });
           }
         }
-        if (Array.isArray(res?.leads)) {
+        if (Array.isArray(res?.leads) && hasPerm(['crm.leads_create_edit', 'crm.leads_view_all'])) {
           for (const l of res.leads.slice(0, 5)) {
             hits.push({
               id: `lead-${String(l.id)}`,
@@ -82,11 +82,11 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       }
     }, 220);
     return () => window.clearTimeout(timer);
-  }, [open, query]);
+  }, [open, query, hasPerm]);
 
   const navMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const visible = BW_NAV.filter((n) => canAccessNavItem(n, user));
+    const visible = BW_NAV.filter((n) => canAccessNavItem(n, user, rbacPermissions));
     if (!q) return visible.slice(0, 12);
     return visible
       .filter((n) => {
@@ -94,7 +94,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         return hay.includes(q);
       })
       .slice(0, 12);
-  }, [query, user]);
+  }, [query, user, rbacPermissions]);
 
   if (!open) return null;
 

@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { AUTH_EXPIRED_EVENT, apiGet, apiPost, clearToken, getToken, setToken } from './api';
 import { ApiHttpError, extractErrorMessage } from './http-messages';
 import { BwRole, BW_ROLE_PERMISSIONS, isOwnerBwUser, resolveBwRole } from '@shared/bw-staff-access';
+import { canAccessPermission, type RbacPermRequirement } from '@shared/rbac-matrix';
 import { useUiCustomization, UiPreferences } from './uiCustomization';
 
 export interface WebUser {
@@ -70,6 +71,7 @@ export interface MetaContextValue {
   demo: boolean;
   sessionError: string | null;
   permissions: Record<string, boolean>;
+  rbacPermissions: Record<string, boolean>;
   modules: string[];
   entities: Record<string, WebEntityDef>;
   pipelineStages: PipelineStageDef[];
@@ -78,6 +80,7 @@ export interface MetaContextValue {
   logout: () => Promise<void>;
   refreshMeta: () => Promise<void>;
   hasPermission: (perm: string) => boolean;
+  hasPerm: (permKey: RbacPermRequirement | undefined) => boolean;
 }
 
 const MetaContext = createContext<MetaContextValue | null>(null);
@@ -91,6 +94,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
   const [demo, setDemo] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<Record<string, boolean>>({});
+  const [rbacPermissions, setRbacPermissions] = useState<Record<string, boolean>>({});
   const [modules, setModules] = useState<string[]>([]);
   const [entities, setEntities] = useState<Record<string, WebEntityDef>>({});
   const [pipelineStages, setPipelineStages] = useState<PipelineStageDef[]>([]);
@@ -101,6 +105,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
     setMustChangePassword(false);
     setTotpEnabled(false);
     setPermissions({});
+    setRbacPermissions({});
     setModules([]);
     setEntities({});
     setPipelineStages([]);
@@ -125,6 +130,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       const me = await apiGet<{
         ok: boolean;
         user: WebUser;
+        rbacPermissions?: Record<string, boolean>;
         mustChangePassword?: boolean;
         totpEnabled?: boolean;
         uiPreferences?: Partial<UiPreferences>;
@@ -149,6 +155,9 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       }
 
       setUser(me.user);
+      if (me.rbacPermissions && typeof me.rbacPermissions === 'object') {
+        setRbacPermissions(me.rbacPermissions);
+      }
       setMustChangePassword(Boolean(me.mustChangePassword));
       setTotpEnabled(Boolean(me.totpEnabled));
       setDemo(Boolean(me.demo));
@@ -163,6 +172,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
         bw_role?: string;
         isOwner?: boolean;
         permissions?: Record<string, boolean> | string[];
+        rbacPermissions?: Record<string, boolean>;
         modules?: string[];
         entities?: Record<string, WebEntityDef>;
         pipelineStages?: PipelineStageDef[];
@@ -171,6 +181,9 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
 
       if (meta) {
         if (meta.user) setUser((prev) => ({ ...(prev || {}), ...meta.user! }));
+        if (meta.rbacPermissions && typeof meta.rbacPermissions === 'object') {
+          setRbacPermissions(meta.rbacPermissions);
+        }
         if (Array.isArray(meta.permissions)) {
           const map: Record<string, boolean> = {};
           meta.permissions.forEach((p) => {
@@ -248,6 +261,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
     (perm: string): boolean => {
       if (!user) return false;
       if (isOwner) return true;
+      if (perm in rbacPermissions) return rbacPermissions[perm] === true;
       if (permissions['*'] || permissions[perm]) return true;
       if (bwRole) {
         const list = BW_ROLE_PERMISSIONS[bwRole] as unknown as string[] | undefined;
@@ -255,7 +269,15 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       }
       return false;
     },
-    [user, isOwner, permissions, bwRole],
+    [user, isOwner, rbacPermissions, permissions, bwRole],
+  );
+
+  const hasPerm = useCallback(
+    (permKey: RbacPermRequirement | undefined): boolean => {
+      if (!user) return false;
+      return canAccessPermission(rbacPermissions, permKey, isOwner);
+    },
+    [user, rbacPermissions, isOwner],
   );
 
   const value = useMemo<MetaContextValue>(
@@ -270,6 +292,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       demo,
       sessionError,
       permissions,
+      rbacPermissions,
       modules,
       entities,
       pipelineStages,
@@ -278,6 +301,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       logout,
       refreshMeta,
       hasPermission,
+      hasPerm,
     }),
     [
       loading,
@@ -289,6 +313,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       demo,
       sessionError,
       permissions,
+      rbacPermissions,
       modules,
       entities,
       pipelineStages,
@@ -297,6 +322,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       logout,
       refreshMeta,
       hasPermission,
+      hasPerm,
     ],
   );
 

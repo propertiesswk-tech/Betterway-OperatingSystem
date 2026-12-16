@@ -1,7 +1,8 @@
 import React, { Component, Suspense, lazy } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { canAccessAdminLogic, isOwnerBwUser } from '@shared/bw-staff-access';
+import { canAccessRoutePath } from '@shared/rbac-matrix';
 import { BrandSplashScreen } from './components/BrandSplashScreen';
 import { NoticePanel } from './components/NoticePanel';
 import { Shell } from './components/Shell';
@@ -176,14 +177,46 @@ function OwnerRoute({ children }: { children: React.ReactNode }) {
 }
 
 function AdminRoute({ children }: { children: React.ReactNode }) {
-  const { user } = useMeta();
-  if (!canAccessAdminLogic(user) && !isOwnerBwUser(user)) {
+  const { user, isOwner, hasPerm } = useMeta();
+  if (!isOwner && !hasPerm('governance.admin_console') && !canAccessAdminLogic(user)) {
     return (
       <NoticePanel
         mode="no-access"
-        title="Administration Access Required"
-        message="This governance area requires Office Admin, Operations, or Co-Owner clearance."
+        title="Access Restricted by Owner Policy"
+        message="This governance area requires Co-Owner or Office Admin clearance."
       />
+    );
+  }
+  return <>{children}</>;
+}
+
+function RbacRouteGuard({ children }: { children: React.ReactNode }) {
+  const { rbacPermissions, isOwner, loading } = useMeta();
+  const location = useLocation();
+  if (loading) return <BrandSplashScreen message="Verifying Owner access policy…" />;
+  const verdict = canAccessRoutePath(location.pathname, rbacPermissions, isOwner);
+  if (!verdict.allowed) {
+    const homeHref = isOwner ? '/owner' : '/home';
+    return (
+      <div data-testid="rbac-access-restricted" className="max-w-2xl mx-auto py-8">
+        <NoticePanel
+          mode="no-access"
+          title="Access Restricted by Owner Policy"
+          message={
+            verdict.requiredLabel
+              ? `Your current access profile does not include "${verdict.requiredLabel}". Contact your Managing Partner / Co-Owner to request access to this desk.`
+              : 'This Betterway OS desk is restricted under your current Owner permission policy.'
+          }
+          action={
+            <Link
+              to={homeHref}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0E6954] hover:bg-[#0b5645] text-white text-xs font-semibold"
+            >
+              Go to My Home
+            </Link>
+          }
+        />
+      </div>
     );
   }
   return <>{children}</>;
@@ -198,7 +231,9 @@ function WrappedShellRoute({ children }: { children: React.ReactNode }) {
   return (
     <RequireAuth>
       <Shell>
-        <Suspense fallback={<BrandSplashScreen message="Opening Betterway Desk…" />}>{children}</Suspense>
+        <RbacRouteGuard>
+          <Suspense fallback={<BrandSplashScreen message="Opening Betterway Desk…" />}>{children}</Suspense>
+        </RbacRouteGuard>
       </Shell>
     </RequireAuth>
   );
@@ -235,7 +270,9 @@ export function App() {
             path="/inside/*"
             element={
               <RequireAuth>
-                <InsideApp />
+                <RbacRouteGuard>
+                  <InsideApp />
+                </RbacRouteGuard>
               </RequireAuth>
             }
           />

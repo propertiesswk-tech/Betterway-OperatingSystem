@@ -81,6 +81,12 @@ import {
   isOwnerBwUser,
   resolveBwRole,
 } from '@shared/bw-staff-access';
+import {
+  canAccessPermission,
+  NAV_ITEM_PERMISSIONS,
+  resolveEffectiveRbac,
+  type RbacPermRequirement,
+} from '@shared/rbac-matrix';
 import { V1_SIDEBAR_FOLDER_ORDER, type V1SidebarFolderId } from '@shared/v1-base-lock';
 import { readNavLayout, writeNavLayout, type NavLayoutConfig } from '../lib/navLayout';
 
@@ -113,6 +119,7 @@ export interface BwNavItem {
   ownerOnly?: boolean;
   adminOnly?: boolean;
   external?: boolean;
+  requiredPermission?: RbacPermRequirement;
   canShow?: (user: { role?: string; bw_role?: string; email?: string } | null, bwRole: BwRole | null) => boolean;
 }
 
@@ -123,6 +130,7 @@ export interface QuickCreateItem {
   path: string;
   icon: LucideIcon;
   accent: 'emerald' | 'gold' | 'navy';
+  requiredPermission?: RbacPermRequirement;
 }
 
 export const LAUNCHER_CATEGORIES: NavCategoryDef[] = [
@@ -907,21 +915,64 @@ export const APP_META: Record<string, { title: string; subtitle: string }> = Obj
 );
 
 export function canAccessNavItem(
-  item: BwNavItem,
+  item: Pick<BwNavItem, 'id' | 'ownerOnly' | 'requiredPermission' | 'canShow'>,
   user: { role?: string; bw_role?: string; email?: string } | null,
+  rbacPermissions?: Record<string, boolean> | null,
 ): boolean {
-  if (!item.canShow) return true;
-  const bwRole = user ? resolveBwRole(user) : null;
-  return item.canShow(user, bwRole);
+  if (!user) return false;
+  const owner = isOwnerBwUser(user);
+  // Owner Home vs Advisor Home toggle in Pinned sidebar
+  if (item.id === 'sb-pin-home') return !owner;
+  if (item.ownerOnly) return owner;
+  if (owner) return true;
+
+  const reqPerm = item.requiredPermission ?? NAV_ITEM_PERMISSIONS[item.id];
+  if (reqPerm) {
+    const effective =
+      rbacPermissions && Object.keys(rbacPermissions).length > 0
+        ? rbacPermissions
+        : resolveEffectiveRbac(resolveBwRole(user));
+    return canAccessPermission(effective, reqPerm, false);
+  }
+  if (item.canShow) {
+    return item.canShow(user, resolveBwRole(user));
+  }
+  return true;
+}
+
+export function getVisibleNavItems(
+  user: { role?: string; bw_role?: string; email?: string } | null,
+  rbacPermissions?: Record<string, boolean> | null,
+): BwNavItem[] {
+  return BW_NAV.filter((item) => canAccessNavItem(item, user, rbacPermissions));
+}
+
+export function getQuickCreateItems(
+  user: { role?: string; bw_role?: string; email?: string } | null,
+  rbacPermissions?: Record<string, boolean> | null,
+): QuickCreateItem[] {
+  return QUICK_CREATE.filter((q) => {
+    if (!user) return false;
+    const owner = isOwnerBwUser(user);
+    if (owner) return true;
+    const reqPerm = q.requiredPermission ?? NAV_ITEM_PERMISSIONS[q.id];
+    if (!reqPerm) return true;
+    const effective =
+      rbacPermissions && Object.keys(rbacPermissions).length > 0
+        ? rbacPermissions
+        : resolveEffectiveRbac(resolveBwRole(user));
+    return canAccessPermission(effective, reqPerm, false);
+  });
 }
 
 export function launcherApps(
   user: { role?: string; bw_role?: string; email?: string } | null,
   includeHidden = false,
+  rbacPermissions?: Record<string, boolean> | null,
 ): Array<NavCategoryDef & { items: BwNavItem[] }> {
   const layout = readNavLayout();
   const visible = BW_NAV.filter((item) => {
-    if (!canAccessNavItem(item, user)) return false;
+    if (!canAccessNavItem(item, user, rbacPermissions)) return false;
     if (!includeHidden && layout.hiddenIds.includes(item.id)) return false;
     return true;
   });
@@ -931,6 +982,8 @@ export function launcherApps(
     items: visible.filter((i) => i.category === cat.id),
   })).filter((cat) => cat.items.length > 0);
 }
+
+export const getLauncherCategories = launcherApps;
 
 export type SidebarFolderId = V1SidebarFolderId;
 
@@ -1155,11 +1208,12 @@ const ALL_SIDEBAR_ITEMS: BwNavItem[] = SIDEBAR_FOLDERS.flatMap((f) => f.items);
 
 export function navSections(
   user: { role?: string; bw_role?: string; email?: string } | null,
+  rbacPermissions?: Record<string, boolean> | null,
 ): SidebarFolderSection[] {
   const layout = readNavLayout();
   return SIDEBAR_FOLDERS.map((folder) => {
     const items = folder.items.filter((item) => {
-      if (!canAccessNavItem(item, user)) return false;
+      if (!canAccessNavItem(item, user, rbacPermissions)) return false;
       if (layout.hiddenIds.includes(item.id)) return false;
       return true;
     });
@@ -1168,6 +1222,39 @@ export function navSections(
       items,
     };
   }).filter((folder) => folder.items.length > 0);
+}
+
+export const getSidebarFolders = navSections;
+
+export function getPinnedItems(
+  user: { role?: string; bw_role?: string; email?: string } | null,
+  rbacPermissions?: Record<string, boolean> | null,
+): BwNavItem[] {
+  const pinnedFolder = navSections(user, rbacPermissions).find((f) => f.id === 'pinned');
+  return pinnedFolder?.items ?? [];
+}
+
+/**
+ * Pure preview helper for the Owner RBAC Governance UI — computes the exact visible sidebar
+ * folders & desk labels a given role + effective RBAC map will see.
+ */
+export function previewSidebarFoldersForRbac(
+  role: BwRole,
+  effectiveRbac: Record<string, boolean>,
+): Array<{ id: SidebarFolderId; title: string; items: Array<{ id: string; label: string; path: string }> }> {
+  const isOwner = role === 'OWNER';
+  return SIDEBAR_FOLDERS.map((folder) => {
+    const items = folder.items
+      .filter((item) => {
+        if (item.id === 'sb-pin-home') return !isOwner;
+        if (item.ownerOnly) return isOwner;
+        if (isOwner) return true;
+        const reqPerm = item.requiredPermission ?? NAV_ITEM_PERMISSIONS[item.id];
+        return canAccessPermission(effectiveRbac, reqPerm, false);
+      })
+      .map((i) => ({ id: i.id, label: i.label, path: i.path }));
+    return { id: folder.id, title: folder.title, items };
+  }).filter((f) => f.items.length > 0);
 }
 
 export function findActiveSidebarFolder(

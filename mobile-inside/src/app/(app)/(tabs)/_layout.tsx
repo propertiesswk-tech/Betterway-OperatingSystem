@@ -35,8 +35,10 @@ function TabIcon({ name, color, badge }: { name: IconName; color: ColorValue; ba
 
 export default function TabsLayout() {
   const t = useTheme();
-  const { boot } = useAuth();
-  const showDesk = Boolean(boot?.permissions.advisor_desk ?? true);
+  const { boot, hasPerm } = useAuth();
+  const showCalls = hasPerm('tools.meetings_pbx_inside');
+  const showLeads = hasPerm(['cases.crm_vault_assign', 'crm.leads_create_edit', 'crm.leads_view_all']);
+  const showDesk = Boolean(boot?.permissions.advisor_desk ?? true) && hasPerm(['mortgage.eligibility_run', 'crm.cold_calling_desk']);
   return (
     <Tabs
       screenOptions={{
@@ -61,11 +63,19 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="calls"
-        options={{ title: 'Calls', tabBarIcon: ({ color }) => <TabIcon name="call" color={color} /> }}
+        options={{
+          title: 'Calls',
+          href: showCalls ? undefined : null,
+          tabBarIcon: ({ color }) => <TabIcon name="call" color={color} />,
+        }}
       />
       <Tabs.Screen
         name="leads"
-        options={{ title: 'Leads', tabBarIcon: ({ color }) => <TabIcon name="leads" color={color} /> }}
+        options={{
+          title: 'Leads',
+          href: showLeads ? undefined : null,
+          tabBarIcon: ({ color }) => <TabIcon name="leads" color={color} />,
+        }}
       />
       <Tabs.Screen
         name="desk"

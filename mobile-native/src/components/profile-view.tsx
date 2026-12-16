@@ -13,7 +13,7 @@ import { Avatar, Card, Divider, IconBubble, ListRow, Row, ScreenHeader, SectionH
 
 export function ProfileView({ showHeader }: { showHeader: boolean }) {
   const t = useTheme();
-  const { user, signOut, biometricLabel, biometricEnabled, setBiometricEnabled } = useAuth();
+  const { user, hasPerm, signOut, biometricLabel, biometricEnabled, setBiometricEnabled } = useAuth();
   const [bioBusy, setBioBusy] = useState(false);
   const office = useApi<AttendanceToday>('/attendance/checkin').data?.branch;
   const [reminders, setReminders] = useState(false);
@@ -63,17 +63,33 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
 
         <SectionHeader title="My day" />
         <Card padded={false}>
-          <ListRow left={<IconBubble name="globe" color={t.accent} />} title="Social Media Hub" subtitle="Post packs, submit videos & track compliance" onPress={() => router.push('/social-media')} />
-          <Divider inset={64} />
-          <ListRow left={<IconBubble name="download" color={t.primary} />} title="Latest App Downloads" subtitle="Current latest Betterway OS & Inside APKs" onPress={() => router.push('/apps')} />
-          <Divider inset={64} />
-          <ListRow left={<IconBubble name="bolt" color={t.primary} />} title="Utilities" subtitle="Calculators, scan, letters, field duty, reports" onPress={() => router.push('/utilities')} />
-          <Divider inset={64} />
+          {hasPerm('tools.social_media_hub') ? (
+            <>
+              <ListRow left={<IconBubble name="globe" color={t.accent} />} title="Social Media Hub" subtitle="Post packs, submit videos & track compliance" onPress={() => router.push('/social-media')} />
+              <Divider inset={64} />
+            </>
+          ) : null}
+          {hasPerm('tools.mobile_app_downloads') ? (
+            <>
+              <ListRow left={<IconBubble name="download" color={t.primary} />} title="Latest App Downloads" subtitle="Current latest Betterway OS & Inside APKs" onPress={() => router.push('/apps')} />
+              <Divider inset={64} />
+            </>
+          ) : null}
+          {hasPerm(['tools.document_word_pdf_studio', 'mortgage.calculators_access']) ? (
+            <>
+              <ListRow left={<IconBubble name="bolt" color={t.primary} />} title="Utilities" subtitle="Calculators, scan, letters, field duty, reports" onPress={() => router.push('/utilities')} />
+              <Divider inset={64} />
+            </>
+          ) : null}
           <ListRow left={<IconBubble name="qr" color={t.primary} />} title="Office check-in" subtitle="Scan the reception QR" onPress={() => router.push('/check-in')} />
           <Divider inset={64} />
           <ListRow left={<IconBubble name="note" color={t.accent} />} title="Daily close report" subtitle="Required before check-out" onPress={() => router.push('/day-close')} />
-          <Divider inset={64} />
-          <ListRow left={<IconBubble name="calculator" color={t.info} />} title="Quick quote" subtitle="EMI, LTV, DBR & cash to close" onPress={() => router.push('/calculator')} />
+          {hasPerm('mortgage.calculators_access') ? (
+            <>
+              <Divider inset={64} />
+              <ListRow left={<IconBubble name="calculator" color={t.info} />} title="Quick quote" subtitle="EMI, LTV, DBR & cash to close" onPress={() => router.push('/calculator')} />
+            </>
+          ) : null}
           <Divider inset={64} />
           <ListRow left={<IconBubble name="bell" color={t.warning} />} title="Notifications" onPress={() => router.push('/notifications')} />
           <Divider inset={64} />

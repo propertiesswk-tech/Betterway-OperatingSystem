@@ -15,6 +15,7 @@ import { consumeStreamTicketWithMeta, isDemoStreamTicket, userFromApiKey, userFr
 import type { Ctx } from './engine'
 import { friendlyValidation } from './lib/friendly-errors'
 import { isPrivateIp } from './lib/net-guard'
+import { assertRbacPermission, resolveRequiredApiPermission } from './lib/rbac-enforce'
 import {
   getCloudflareEdgeSecret,
   isProdEnv,
@@ -587,6 +588,14 @@ export async function buildApp(
       const clientHdr = String(req.headers['x-bw-client'] ?? '').trim().toLowerCase()
       if (hasCookieAuth && clientHdr !== 'web' && clientHdr !== 'mobile' && clientHdr !== 'native') {
         return reply.code(403).send({ error: 'Missing X-BW-Client CSRF header' })
+      }
+    }
+
+    // Strict Owner-Controlled Role & Per-User RBAC Enforcement (fail-closed)
+    if (!req.user.isOwner) {
+      const requiredPerm = resolveRequiredApiPermission(req.method, pathOnly)
+      if (requiredPerm) {
+        assertRbacPermission(req.user, requiredPerm)
       }
     }
   })

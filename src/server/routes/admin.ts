@@ -4,7 +4,22 @@ import { hashPassword, revokeOtherSessions, validatePasswordStrength } from '../
 import { audit } from '../engine'
 import { BW_ALL_ROLES, isOwnerBwUser, parseBwRoleString, type BwRole } from '../../shared/bw-staff-access'
 import { getGoogleWorkspaceDomain } from '../integrations/google-workspace'
-import { mergeRbacOverrides, RBAC_MODULES, RBAC_PERMISSIONS, RBAC_ROLES } from '../../shared/rbac-matrix'
+import {
+  buildDefaultRbacMatrix,
+  mergeRbacOverrides,
+  RBAC_MODULES,
+  RBAC_PERMISSION_MAP,
+  RBAC_PERMISSIONS,
+  RBAC_ROLES,
+  resolveEffectiveRbac,
+} from '../../shared/rbac-matrix'
+import {
+  getAllUserRbacOverrides,
+  getRoleRbacOverrides,
+  getUserRbacOverrides,
+  resetUserRbacOverrides,
+  saveUserRbacOverrides,
+} from '../lib/rbac-enforce'
 import { CONNECTOR_SECTIONS } from '../integrations/connectors'
 import { safeFetch } from '../lib/net-guard'
 import { buildMasterBackupWorkbook } from '../domain/master-workbook'
@@ -66,9 +81,9 @@ export const adminRoutes: FastifyPluginAsync = async app => {
     return { ok: true }
   })
 
-  app.get('/api/admin/rbac-matrix', async req => {
+  const handleGetRbacMatrix = async (req: any) => {
     need(req, 'admin', 'view')
-    const overrides = (getSetting('rbac_matrix_overrides') as Record<string, Record<string, boolean>> | null) || {}
+    const overrides = getRoleRbacOverrides()
     const matrix = mergeRbacOverrides(overrides)
     return {
       ok: true,
@@ -80,21 +95,181 @@ export const adminRoutes: FastifyPluginAsync = async app => {
       canEdit: isOwnerBwUser(req.user),
       updatedAt: nowIso(),
     }
-  })
+  }
 
-  app.put('/api/admin/rbac-matrix', async req => {
-    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may edit the 40-permission RBAC Governance Matrix')
+  const handlePutRbacMatrix = async (req: any) => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may edit the RBAC Governance Matrix')
     const b = body<{ overrides?: Record<string, Record<string, boolean>>; reset?: boolean }>(req)
-    const nextOverrides = b.reset ? {} : (b.overrides && typeof b.overrides === 'object' ? b.overrides : {})
-    setSettings({ rbac_matrix_overrides: nextOverrides })
-    const matrix = mergeRbacOverrides(nextOverrides)
+    const rawOverrides = b.reset ? {} : (b.overrides && typeof b.overrides === 'object' ? b.overrides : {})
+    const sanitized: Record<string, Record<string, boolean>> = {}
+    for (const [roleKey, perms] of Object.entries(rawOverrides)) {
+      if (roleKey === 'OWNER') continue
+      if (!perms || typeof perms !== 'object') continue
+      const cleanPerms: Record<string, boolean> = {}
+      for (const [pk, pv] of Object.entries(perms)) {
+        const def = RBAC_PERMISSION_MAP[pk]
+        if (!def || def.ownerLocked || typeof pv !== 'boolean') continue
+        cleanPerms[pk] = pv
+      }
+      if (Object.keys(cleanPerms).length > 0) sanitized[roleKey] = cleanPerms
+    }
+    setSettings({ rbac_matrix_overrides: sanitized })
+    const matrix = mergeRbacOverrides(sanitized)
     logAudit(reqCtx(req), 'roles', 0, b.reset ? 'rbac_reset' : 'rbac_matrix_update', {
-      overriddenRoles: Object.keys(nextOverrides),
+      overriddenRoles: Object.keys(sanitized),
     })
     return {
       ok: true,
       matrix,
-      overrides: nextOverrides,
+      overrides: sanitized,
+      updatedAt: nowIso(),
+    }
+  }
+
+  app.get('/api/admin/rbac-matrix', handleGetRbacMatrix)
+  app.put('/api/admin/rbac-matrix', handlePutRbacMatrix)
+  app.get('/api/admin/rbac', handleGetRbacMatrix)
+  app.put('/api/admin/rbac', handlePutRbacMatrix)
+
+  // Per-User Owner RBAC Access Overrides (/api/admin/rbac/users)
+  app.get('/api/admin/rbac/users', async req => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may inspect per-user RBAC overrides')
+    const roleOverrides = getRoleRbacOverrides()
+    const allUserOverrides = getAllUserRbacOverrides()
+    const rows = q.all<Record<string, any>>(
+      `SELECT u.id, u.emp_code, u.name, u.email, u.designation, u.active, r.name AS role_name
+       FROM users u
+       LEFT JOIN roles r ON r.id = u.role_id
+       WHERE u.deleted_at IS NULL AND u.party_id IS NULL
+       ORDER BY u.id ASC`,
+    )
+    const totalPermissions = RBAC_PERMISSIONS.length
+    const users = rows.map(u => {
+      const role = (parseBwRoleString(u.role_name) || 'ADVISOR') as BwRole
+      const userOv = allUserOverrides[String(u.id)] ?? {}
+      const effective = resolveEffectiveRbac(role, roleOverrides, userOv)
+      const allowOverrides = Object.values(userOv).filter(v => v === true).length
+      const denyOverrides = Object.values(userOv).filter(v => v === false).length
+      const effectiveGrantedCount = RBAC_PERMISSIONS.filter(p => effective[p.key] === true).length
+      return {
+        id: Number(u.id),
+        emp_code: String(u.emp_code || ''),
+        name: String(u.name || ''),
+        email: String(u.email || ''),
+        designation: String(u.designation || ''),
+        active: Boolean(u.active),
+        role,
+        isOwner: role === 'OWNER',
+        overrideCount: allowOverrides + denyOverrides,
+        allowOverrides,
+        denyOverrides,
+        effectiveGrantedCount,
+        totalPermissions,
+      }
+    })
+    return { ok: true, users, totalPermissions }
+  })
+
+  app.get('/api/admin/rbac/users/:id', async req => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may inspect individual staff permissions')
+    const id = idOf((req.params as { id: string }).id)
+    const row = q.get<Record<string, any>>(
+      `SELECT u.id, u.emp_code, u.name, u.email, u.designation, u.active, r.name AS role_name
+       FROM users u
+       LEFT JOIN roles r ON r.id = u.role_id
+       WHERE u.id = ? AND u.deleted_at IS NULL AND u.party_id IS NULL`,
+      id,
+    )
+    if (!row) throw bad('Staff account not found')
+    const role = (parseBwRoleString(row.role_name) || 'ADVISOR') as BwRole
+    const defaultMatrix = buildDefaultRbacMatrix()
+    const roleOverridesAll = getRoleRbacOverrides()
+    const roleOverrides = roleOverridesAll[role] ?? {}
+    const userOverrides = getUserRbacOverrides(id)
+    const effective = resolveEffectiveRbac(role, roleOverridesAll, userOverrides)
+    return {
+      ok: true,
+      user: {
+        id: Number(row.id),
+        emp_code: String(row.emp_code || ''),
+        name: String(row.name || ''),
+        email: String(row.email || ''),
+        designation: String(row.designation || ''),
+        active: Boolean(row.active),
+        role,
+        isOwner: role === 'OWNER',
+      },
+      roleDefaults: defaultMatrix[role] ?? {},
+      roleOverrides,
+      userOverrides,
+      effective,
+      modules: RBAC_MODULES,
+      permissions: RBAC_PERMISSIONS,
+    }
+  })
+
+  app.put('/api/admin/rbac/users/:id', async req => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may configure individual staff permissions')
+    const id = idOf((req.params as { id: string }).id)
+    const row = q.get<Record<string, any>>(
+      `SELECT u.id, u.email, u.name, r.name AS role_name
+       FROM users u
+       LEFT JOIN roles r ON r.id = u.role_id
+       WHERE u.id = ? AND u.deleted_at IS NULL AND u.party_id IS NULL`,
+      id,
+    )
+    if (!row) throw bad('Staff account not found')
+    const role = (parseBwRoleString(row.role_name) || 'ADVISOR') as BwRole
+    if (role === 'OWNER') {
+      throw forbidden('Owner accounts retain full sovereignty and cannot be restricted via per-user overrides')
+    }
+    const b = body<{ overrides?: Record<string, boolean | null> }>(req)
+    const patch = b.overrides && typeof b.overrides === 'object' ? b.overrides : {}
+    for (const [pk, pv] of Object.entries(patch)) {
+      const def = RBAC_PERMISSION_MAP[pk]
+      if (def?.ownerLocked && pv === true) {
+        throw forbidden(`Permission "${def.label}" is strictly Owner-locked and cannot be assigned to ${role}`)
+      }
+    }
+    const nextUserOverrides = saveUserRbacOverrides(id, role, patch)
+    const roleOverridesAll = getRoleRbacOverrides()
+    const effective = resolveEffectiveRbac(role, roleOverridesAll, nextUserOverrides)
+    logAudit(reqCtx(req), 'users', id, 'rbac_user_override_update', {
+      email: row.email,
+      role,
+      overrideCount: Object.keys(nextUserOverrides).length,
+    }, String(row.email || ''))
+    return {
+      ok: true,
+      userId: id,
+      role,
+      userOverrides: nextUserOverrides,
+      effective,
+      updatedAt: nowIso(),
+    }
+  })
+
+  app.post('/api/admin/rbac/users/:id/reset', async req => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may reset individual staff permissions')
+    const id = idOf((req.params as { id: string }).id)
+    const row = q.get<Record<string, any>>(
+      `SELECT u.id, u.email, r.name AS role_name
+       FROM users u
+       LEFT JOIN roles r ON r.id = u.role_id
+       WHERE u.id = ? AND u.deleted_at IS NULL AND u.party_id IS NULL`,
+      id,
+    )
+    if (!row) throw bad('Staff account not found')
+    const role = (parseBwRoleString(row.role_name) || 'ADVISOR') as BwRole
+    resetUserRbacOverrides(id)
+    const effective = resolveEffectiveRbac(role, getRoleRbacOverrides(), {})
+    logAudit(reqCtx(req), 'users', id, 'rbac_user_override_reset', { email: row.email, role }, String(row.email || ''))
+    return {
+      ok: true,
+      userId: id,
+      role,
+      userOverrides: {},
+      effective,
       updatedAt: nowIso(),
     }
   })

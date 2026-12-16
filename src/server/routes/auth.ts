@@ -29,6 +29,7 @@ import {
 } from '../../shared/corporate-footer'
 import { normalizeBwEmail } from '../../shared/bw-staff-access'
 import { checkDbRateLimit } from '../lib/pg-pubsub'
+import { getUserEffectiveRbac } from '../lib/rbac-enforce'
 import { encryptSecret, decryptSecret, publicSettings, hmacWithAppSecret } from '../settings'
 import { audit } from '../engine'
 import { bad, forbidden, nowIso, safeJson } from '../util'
@@ -80,6 +81,7 @@ export const authRoutes: FastifyPluginAsync = async app => {
       sessionHash: hash,
       expiresAt: expires.toISOString(),
       user,
+      rbacPermissions: getUserEffectiveRbac(user),
       mustChangePassword: Boolean(userRow?.must_change_password),
       totpEnabled: Boolean(userRow?.totp_secret),
       demo: inDemo(),
@@ -123,6 +125,7 @@ export const authRoutes: FastifyPluginAsync = async app => {
         designation: row?.designation ?? '',
         avatar_url: row?.photo_stored ?? null,
       },
+      rbacPermissions: getUserEffectiveRbac(req.user),
       mustChangePassword: Boolean(row?.must_change_password),
       totpEnabled: Boolean(row?.totp_secret),
       uiPreferences: safeJson(prefRow?.prefs_json, {}),

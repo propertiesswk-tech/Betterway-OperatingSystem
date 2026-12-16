@@ -24,27 +24,39 @@ async function openInside() {
 
 export default function Utilities() {
   const t = useTheme();
-  const { user } = useAuth();
-  const desk = useApi<{ ok?: boolean }>('/api/advisor-desk/meta');
+  const { user, hasPerm } = useAuth();
+  const canAdvisorDesk = hasPerm(['mortgage.eligibility_run', 'crm.cold_calling_desk']);
+  const desk = useApi<{ ok?: boolean }>(canAdvisorDesk ? '/api/advisor-desk/meta' : null);
 
   const advisory: Item[] = [
-    ...(desk.data ? [{ icon: 'pipeline' as IconName, title: 'Advisor Desk', subtitle: 'Cases, bank logins, valuations, NOCs & contacts', href: '/advisor-desk' as Href, color: t.success }] : []),
-    { icon: 'doc', title: 'Betterway Mortgage Academy', subtitle: 'CBUAE courses, formulas, jargon & encyclopedia', href: '/academy' as Href, color: Brand.gold },
-    { icon: 'team', title: 'My leads', subtitle: 'Leads assigned to you in the Lead Vault', href: '/leads', color: t.info },
+    ...(canAdvisorDesk && desk.data ? [{ icon: 'pipeline' as IconName, title: 'Advisor Desk', subtitle: 'Cases, bank logins, valuations, NOCs & contacts', href: '/advisor-desk' as Href, color: t.success }] : []),
+    ...(hasPerm('tools.academy_access') ? [{ icon: 'doc' as IconName, title: 'Betterway Mortgage Academy', subtitle: 'CBUAE courses, formulas, jargon & encyclopedia', href: '/academy' as Href, color: Brand.gold }] : []),
+    ...(hasPerm(['crm.leads_create_edit', 'crm.leads_view_all', 'cases.crm_vault_assign']) ? [{ icon: 'team' as IconName, title: 'My leads', subtitle: 'Leads assigned to you in the Lead Vault', href: '/leads' as Href, color: t.info }] : []),
   ];
   const field: Item[] = [
     { icon: 'qr', title: 'Office check-in', subtitle: 'Geofenced reception QR & office Wi-Fi', href: '/check-in' },
-    { icon: 'pin', title: 'Field duty & SOS', subtitle: 'GPS bank, valuation & trustee visits', href: '/field-duty', color: t.info },
-    { icon: 'doc', title: 'Field meeting report', subtitle: 'GPS-pinned report with photos', href: '/field-report', color: t.accent },
+    ...(hasPerm(['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'])
+      ? [
+          { icon: 'pin' as IconName, title: 'Field duty & SOS', subtitle: 'GPS bank, valuation & trustee visits', href: '/field-duty' as Href, color: t.info },
+          { icon: 'doc' as IconName, title: 'Field meeting report', subtitle: 'GPS-pinned report with photos', href: '/field-report' as Href, color: t.accent },
+        ]
+      : []),
     { icon: 'note', title: 'Daily close', subtitle: 'End-of-day report & check-out', href: '/day-close', color: t.warning },
   ];
   const docs: Item[] = [
-    { icon: 'doc', title: 'Letter studio', subtitle: 'Quotes & letters → branded PDF', href: '/letters' },
-    { icon: 'qr', title: 'Scan to PDF & OCR', subtitle: 'Camera multi-page scan, ID/salary extraction', href: '/scan', color: t.info },
-    { icon: 'globe', title: 'Mortgage glossary', subtitle: 'Approved terms in 8 languages', href: '/translator', color: t.accent },
-    { icon: 'qr', title: 'QR generator', subtitle: 'Branded QR for links, WhatsApp, portals', href: '/qr', color: Brand.gold },
+    ...(hasPerm('tools.document_word_pdf_studio')
+      ? [
+          { icon: 'doc' as IconName, title: 'Letter studio', subtitle: 'Quotes & letters → branded PDF', href: '/letters' as Href },
+          { icon: 'qr' as IconName, title: 'Scan to PDF & OCR', subtitle: 'Camera multi-page scan, ID/salary extraction', href: '/scan' as Href, color: t.info },
+          { icon: 'globe' as IconName, title: 'Mortgage glossary', subtitle: 'Approved terms in 8 languages', href: '/translator' as Href, color: t.accent },
+          { icon: 'qr' as IconName, title: 'QR generator', subtitle: 'Branded QR for links, WhatsApp, portals', href: '/qr' as Href, color: Brand.gold },
+        ]
+      : []),
     { icon: 'pipeline', title: 'Unified search', subtitle: 'Cases, enquiries, banks, communities', href: '/search', color: t.success },
   ];
+
+  const canCalc = hasPerm('mortgage.calculators_access');
+  const canReports = (isSupervisor(user) || user?.role === 'HR_MANAGER') && hasPerm(['tools.master_backup_export', 'finance.statements_view', 'cases.login_view_all']);
 
   const list = (items: Item[]) => (
     <Card padded={false}>
@@ -61,50 +73,64 @@ export default function Utilities() {
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, paddingBottom: 80 }}>
       <Txt tone="muted">Every Betterway mortgage tool, on your phone.</Txt>
 
-      <Card onPress={() => void openInside()} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.lg }}>
-        <IconBubble name="chat" color={t.brand} />
-        <View style={{ flex: 1 }}>
-          <Txt variant="bodyStrong">Betterway Inside</Txt>
-          <Txt variant="caption" tone="muted">
-            Team chat, WhatsApp lines, PBX calling and voice notes live in the standalone Betterway Inside app
-          </Txt>
-        </View>
-      </Card>
+      {hasPerm('tools.meetings_pbx_inside') ? (
+        <Card onPress={() => void openInside()} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.lg }}>
+          <IconBubble name="chat" color={t.brand} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="bodyStrong">Betterway Inside</Txt>
+            <Txt variant="caption" tone="muted">
+              Team chat, WhatsApp lines, PBX calling and voice notes live in the standalone Betterway Inside app
+            </Txt>
+          </View>
+        </Card>
+      ) : null}
 
-      <SectionHeader title="Advisory & learning" />
-      {list(advisory)}
+      {advisory.length > 0 ? (
+        <>
+          <SectionHeader title="Advisory & learning" />
+          {list(advisory)}
+        </>
+      ) : null}
 
       <SectionHeader title="Field day" />
       {list(field)}
 
-      <SectionHeader title={`CBUAE calculators & converters · ${CALCULATORS.length + 1}`} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        <Card onPress={() => router.push('/calculator')} style={{ width: '48.5%' }}>
-          <IconBubble name="calculator" color={t.primary} size={32} />
-          <Txt variant="bodyStrong" style={{ marginTop: space.sm }}>
-            Quick quote
-          </Txt>
-          <Txt variant="caption" tone="faint">
-            Live EIBOR · WhatsApp
-          </Txt>
-        </Card>
-        {CALCULATORS.map((c) => (
-          <Card key={c.id} onPress={() => router.push({ pathname: '/tool/[id]', params: { id: c.id } })} style={{ width: '48.5%' }}>
-            <IconBubble name={c.icon} color={t.primary} size={32} />
-            <Txt variant="bodyStrong" style={{ marginTop: space.sm }} numberOfLines={1}>
-              {c.title}
-            </Txt>
-            <Txt variant="caption" tone="faint" numberOfLines={1}>
-              {c.tag}
-            </Txt>
-          </Card>
-        ))}
-      </View>
+      {canCalc ? (
+        <>
+          <SectionHeader title={`CBUAE calculators & converters · ${CALCULATORS.length + 1}`} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            <Card onPress={() => router.push('/calculator')} style={{ width: '48.5%' }}>
+              <IconBubble name="calculator" color={t.primary} size={32} />
+              <Txt variant="bodyStrong" style={{ marginTop: space.sm }}>
+                Quick quote
+              </Txt>
+              <Txt variant="caption" tone="faint">
+                Live EIBOR · WhatsApp
+              </Txt>
+            </Card>
+            {CALCULATORS.map((c) => (
+              <Card key={c.id} onPress={() => router.push({ pathname: '/tool/[id]', params: { id: c.id } })} style={{ width: '48.5%' }}>
+                <IconBubble name={c.icon} color={t.primary} size={32} />
+                <Txt variant="bodyStrong" style={{ marginTop: space.sm }} numberOfLines={1}>
+                  {c.title}
+                </Txt>
+                <Txt variant="caption" tone="faint" numberOfLines={1}>
+                  {c.tag}
+                </Txt>
+              </Card>
+            ))}
+          </View>
+        </>
+      ) : null}
 
-      <SectionHeader title="Documents & language" />
-      {list(docs)}
+      {docs.length > 0 ? (
+        <>
+          <SectionHeader title="Documents & language" />
+          {list(docs)}
+        </>
+      ) : null}
 
-      {isSupervisor(user) || user?.role === 'HR_MANAGER' ? (
+      {canReports ? (
         <>
           <SectionHeader title="Reports" />
           {list([{ icon: 'money', title: 'Excel reports & backups', subtitle: '2026 bank matrix, master backup, 50 data exports', href: '/reports', color: Brand.gold }])}

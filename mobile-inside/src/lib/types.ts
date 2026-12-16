@@ -8,6 +8,7 @@ export interface Bootstrap {
     designation?: string;
   };
   isOwner: boolean;
+  rbacPermissions?: Record<string, boolean>;
   permissions: {
     can_assign_leads: boolean;
     can_create_leads: boolean;

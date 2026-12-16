@@ -17,12 +17,18 @@ import { useApi } from '@/lib/use-api';
  */
 export default function TabsLayout() {
   const t = useTheme();
-  const { user, capabilities } = useAuth();
+  const { user, capabilities, hasPerm } = useAuth();
   const { isNavHidden } = useOwnerConfig();
   const owner = !!user?.isOwner;
   const supervisor = isSupervisor(user);
-  const hasPipeline = (capabilities ? capabilities.pipelineScope !== 'NONE' : true) && !isNavHidden(['app:pipeline', '/os/pipeline']);
-  const showTeam = supervisor && !isNavHidden(['app:employees', 'app:team', '/os/employees', '/os/team']);
+  const hasPipeline =
+    (capabilities ? capabilities.pipelineScope !== 'NONE' : true) &&
+    hasPerm(['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all']) &&
+    !isNavHidden(['app:pipeline', '/os/pipeline']);
+  const showTeam =
+    supervisor &&
+    hasPerm(['governance.hr_360_dossiers', 'governance.field_gps_monitor']) &&
+    !isNavHidden(['app:employees', 'app:team', '/os/employees', '/os/team']);
   // Team chat, WhatsApp and calls live in standalone Betterway Inside (`mobile-inside/`).
   const showInbox = false;
   const { data } = useDashboardOverview(60_000);

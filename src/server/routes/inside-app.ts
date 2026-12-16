@@ -6,6 +6,7 @@ import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { BW_COMPANY_NAME, BW_COMPANY_PRIMARY_WEBSITE } from '../../shared/corporate-footer'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
+import { getUserEffectiveRbac } from '../lib/rbac-enforce'
 import { bad, forbidden, nowIso, todayStr } from '../util'
 import { body } from './helpers'
 
@@ -27,6 +28,7 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
       website: BW_COMPANY_PRIMARY_WEBSITE,
       user,
       isOwner: isOwnerBwUser(user),
+      rbacPermissions: getUserEffectiveRbac(user),
       unreadNotifications,
       openTasks,
       threads,
