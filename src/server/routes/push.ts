@@ -18,6 +18,28 @@ interface FcmServiceAccount {
 
 let cachedFcmToken: { token: string; expiresAt: number; clientEmail: string } | null = null
 
+async function getGcpMetadataFcmToken(): Promise<string> {
+  if (cachedFcmToken && cachedFcmToken.clientEmail === '__gcp_metadata__' && cachedFcmToken.expiresAt > Date.now() + 60_000) {
+    return cachedFcmToken.token
+  }
+  const res = await fetch(
+    'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token?scopes=https://www.googleapis.com/auth/firebase.messaging',
+    {
+      headers: { 'Metadata-Flavor': 'Google' },
+      signal: AbortSignal.timeout(5000),
+    },
+  )
+  if (!res.ok) throw new Error(`GCP Metadata FCM HTTP ${res.status}`)
+  const data = (await res.json()) as { access_token?: string; expires_in?: number }
+  if (!data.access_token) throw new Error('GCP Metadata missing access_token')
+  cachedFcmToken = {
+    token: data.access_token,
+    expiresAt: Date.now() + (Number(data.expires_in ?? 3000) * 1000),
+    clientEmail: '__gcp_metadata__',
+  }
+  return data.access_token
+}
+
 async function getFcmAccessToken(sa: FcmServiceAccount): Promise<string> {
   const nowSec = Math.floor(Date.now() / 1000)
   if (cachedFcmToken && cachedFcmToken.clientEmail === sa.client_email && cachedFcmToken.expiresAt > Date.now() + 60_000) {
@@ -81,7 +103,10 @@ export async function dispatchPushWithLiveDedup(
 
   const rawFcm = decryptSecret(String(getSetting('fcm_service_account_json') || process.env.FCM_SERVICE_ACCOUNT_JSON || '')).trim()
   const fcmSa = rawFcm ? safeJson<FcmServiceAccount | null>(rawFcm, null) : null
-  const fcmReady = Boolean(fcmSa?.project_id && fcmSa?.client_email && fcmSa?.private_key)
+  const fcmSaReady = Boolean(fcmSa?.project_id && fcmSa?.client_email && fcmSa?.private_key)
+  const fcmAdcProject = String(getSetting('fcm_project_id') || process.env.FCM_PROJECT_ID || '').trim()
+  const fcmProjectId = fcmSaReady ? fcmSa!.project_id : fcmAdcProject
+  const fcmReady = Boolean(fcmSaReady || fcmAdcProject)
 
   if (!vapidReady && !fcmReady) {
     return { skipped: false, configured: false, delivered: 0, targets: subs.length }
@@ -91,7 +116,7 @@ export async function dispatchPushWithLiveDedup(
   let fcmBearer: string | null = null
   if (fcmReady && subs.some(s => s.channel === 'fcm')) {
     try {
-      fcmBearer = await getFcmAccessToken(fcmSa!)
+      fcmBearer = fcmSaReady ? await getFcmAccessToken(fcmSa!) : await getGcpMetadataFcmToken()
     } catch {
       fcmBearer = null
     }
@@ -124,10 +149,10 @@ export async function dispatchPushWithLiveDedup(
           q.run(`UPDATE push_subscriptions SET active = 0 WHERE id = ?`, sub.id)
         }
       }
-    } else if (sub.channel === 'fcm' && fcmReady && fcmBearer) {
+    } else if (sub.channel === 'fcm' && fcmReady && fcmBearer && fcmProjectId) {
       try {
         const fcmRes = await safeFetch(
-          `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(fcmSa!.project_id)}/messages:send`,
+          `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(fcmProjectId)}/messages:send`,
           {
             method: 'POST',
             label: 'FCM HTTP v1 Push',
