@@ -3,6 +3,7 @@ import { AUTH_EXPIRED_EVENT, apiGet, apiPost, clearToken, getToken, setToken } f
 import { ApiHttpError, extractErrorMessage } from './http-messages';
 import { BwRole, BW_ROLE_PERMISSIONS, isOwnerBwUser, resolveBwRole } from '@shared/bw-staff-access';
 import { canAccessPermission, type RbacPermRequirement } from '@shared/rbac-matrix';
+import { registerAvailableStaffPortraitSlugs } from '../components/ui/staff-photo';
 import { useUiCustomization, UiPreferences } from './uiCustomization';
 
 export interface WebUser {
@@ -177,9 +178,13 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
         entities?: Record<string, WebEntityDef>;
         pipelineStages?: PipelineStageDef[];
         settings?: Record<string, unknown>;
+        staffPortraitSlugs?: string[];
       }>('/api/meta');
 
       if (meta) {
+        if (Array.isArray(meta.staffPortraitSlugs)) {
+          registerAvailableStaffPortraitSlugs(meta.staffPortraitSlugs);
+        }
         if (meta.user) setUser((prev) => ({ ...(prev || {}), ...meta.user! }));
         if (meta.rbacPermissions && typeof meta.rbacPermissions === 'object') {
           setRbacPermissions(meta.rbacPermissions);

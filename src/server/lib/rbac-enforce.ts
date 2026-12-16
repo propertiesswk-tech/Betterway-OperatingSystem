@@ -233,6 +233,7 @@ export function resolveRequiredApiPermission(
     pathOnly === '/api/inside/summary' ||
     pathOnly === '/api/utilities/search' ||
     pathOnly === '/api/bw-ops/dashboard' ||
+    (pathOnly === '/api/v1/onboarding-kits' && method === 'GET') ||
     (pathOnly === '/api/team' && method === 'GET') ||
     (pathOnly === '/api/v1/rates/live' && method === 'GET') ||
     (pathOnly === '/api/integrations/ai-omni' && method === 'GET')

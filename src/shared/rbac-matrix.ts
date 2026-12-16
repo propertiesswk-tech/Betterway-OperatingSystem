@@ -779,6 +779,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'sb-op-partner-agents': 'pipeline.partners_admin',
   'sb-op-company-records': ['finance.statements_view', 'governance.admin_console'],
   'sb-op-company-vault': ['governance.company_staff_vault', 'governance.hr_360_dossiers', 'governance.admin_console'],
+  'sb-op-onboarding-kits': [],
 
   // Accounts & Compliance
   'sb-ac-expenses': 'finance.expenses_cashbook',
@@ -811,6 +812,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'sb-ts-backups': 'tools.master_backup_export',
   'sb-ts-audit': 'governance.admin_console',
   'sb-ts-sections': 'governance.admin_console',
+  'sb-ts-onboarding-kits': [],
 
   // Launcher BW_NAV IDs
   'advisor-desk': ['mortgage.eligibility_run', 'crm.cold_calling_desk'],
@@ -871,6 +873,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   lists: ['crm.leads_create_edit', 'tools.document_word_pdf_studio'],
   sections: 'governance.admin_console',
   'mobile-apps': 'tools.mobile_app_downloads',
+  'onboarding-kits': [],
   'social-media': 'tools.social_media_hub',
   integrations: 'tools.integrations_manage',
   'admin-users': 'governance.admin_console',
@@ -985,6 +988,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
 const ALWAYS_ALLOWED_PREFIXES = [
   '/',
   '/home',
+  '/onboarding-kits',
   '/profile',
   '/my-work',
   '/customise-ui',
@@ -1064,4 +1068,168 @@ export function canAccessRoutePath(
     requiredPermission: primary,
     requiredLabel: getPermissionLabel(bestMatch.permission),
   };
+}
+
+export interface PermittedDeskSummary {
+  id: string;
+  label: string;
+  path: string;
+}
+
+export interface PermittedFolderSummary {
+  id: string;
+  title: string;
+  deskCount: number;
+  desks: PermittedDeskSummary[];
+}
+
+const CANONICAL_SIDEBAR_CATALOG: ReadonlyArray<{
+  id: string;
+  title: string;
+  items: ReadonlyArray<{ id: string; label: string; path: string; ownerOnly?: boolean; nonOwnerOnly?: boolean }>;
+}> = [
+  {
+    id: 'pinned',
+    title: 'Pinned',
+    items: [
+      { id: 'sb-pin-owner', label: 'Owner Home', path: '/owner', ownerOnly: true },
+      { id: 'sb-pin-home', label: 'Home', path: '/home', nonOwnerOnly: true },
+      { id: 'sb-pin-cold-calling', label: 'Cold Calling', path: '/cold-calling' },
+      { id: 'sb-pin-mortgage-desk', label: 'Mortgage Desk', path: '/mortgage-desk' },
+      { id: 'sb-pin-deals-board', label: '12-Step Deals Board', path: '/pipeline' },
+      { id: 'sb-pin-case-logins', label: 'Case Logins', path: '/coordinator' },
+      { id: 'sb-pin-inside', label: 'Betterway Inside', path: '/inside' },
+    ],
+  },
+  {
+    id: 'crm_leads',
+    title: 'CRM & Leads',
+    items: [
+      { id: 'sb-crm-cold-calling', label: 'Cold Calling', path: '/cold-calling' },
+      { id: 'sb-crm-followups', label: 'Follow-Ups', path: '/cold-calling/followups' },
+      { id: 'sb-crm-ledger', label: 'CRM & Ref # Ledger', path: '/crm' },
+      { id: 'sb-crm-leads', label: 'Leads', path: '/e/leads' },
+      { id: 'sb-crm-contacts', label: 'Contacts', path: '/e/contacts' },
+      { id: 'sb-crm-client-vault', label: 'Client Vault', path: '/client-vault' },
+      { id: 'sb-crm-my-deals', label: 'My Assigned Deals', path: '/my-deals' },
+      { id: 'sb-crm-whatsapp', label: 'WhatsApp', path: '/whatsapp' },
+      { id: 'sb-crm-email', label: 'Email', path: '/email' },
+      { id: 'sb-crm-opportunities', label: 'Opportunities', path: '/e/opportunities' },
+      { id: 'sb-crm-lead-routing', label: 'Lead Routing', path: '/e/lead_routing_rules' },
+    ],
+  },
+  {
+    id: 'mortgage_workflow',
+    title: 'Mortgage Workflow',
+    items: [
+      { id: 'sb-mw-advisor-desk', label: 'Advisor Desk', path: '/advisor-desk' },
+      { id: 'sb-mw-pipeline', label: '12-Step Deals Board', path: '/pipeline' },
+      { id: 'sb-mw-mortgage-desk', label: 'Mortgage Desk', path: '/mortgage-desk' },
+      { id: 'sb-mw-case-logins', label: 'Case Logins', path: '/coordinator' },
+      { id: 'sb-mw-mandate-kfs', label: 'Mandate & KFS', path: '/e/client_mandates' },
+      { id: 'sb-mw-consultations', label: 'Consultations', path: '/e/bank_consultations' },
+      { id: 'sb-mw-pre-approvals', label: 'Pre-Approvals', path: '/e/mortgage_proposals' },
+      { id: 'sb-mw-form-f', label: 'Form F', path: '/e/contracts' },
+      { id: 'sb-mw-valuations', label: 'Valuations', path: '/e/case_valuations' },
+      { id: 'sb-mw-noc', label: 'NOC', path: '/e/developer_nocs' },
+      { id: 'sb-mw-dld-transfer', label: 'DLD Transfer', path: '/e/dld_mortgage_filings' },
+      { id: 'sb-mw-fol', label: 'FOL', path: '/e/fol_records' },
+      { id: 'sb-mw-rate-reset', label: 'Rate-Reset', path: '/e/rate_reset_schedules' },
+      { id: 'sb-mw-manager-cheques', label: 'Manager Cheques', path: '/e/manager_cheques' },
+      { id: 'sb-mw-partners', label: 'Partners', path: '/partners' },
+      { id: 'sb-mw-refunds', label: 'Refunds', path: '/e/deal_withdrawals' },
+    ],
+  },
+  {
+    id: 'operations_owner',
+    title: 'Operations & Owner',
+    items: [
+      { id: 'sb-op-owner', label: 'Owner Home', path: '/owner', ownerOnly: true },
+      { id: 'sb-op-decisions', label: 'Decisions', path: '/decisions', ownerOnly: true },
+      { id: 'sb-op-owner-suite', label: 'Owner Suite', path: '/owner-suite', ownerOnly: true },
+      { id: 'sb-op-dashboard', label: 'Dashboard', path: '/dashboard' },
+      { id: 'sb-op-team-today', label: 'Team Today', path: '/command' },
+      { id: 'sb-op-delete-requests', label: 'Delete Requests', path: '/recycle-bin' },
+      { id: 'sb-op-calendar', label: 'Calendar', path: '/calendar' },
+      { id: 'sb-op-inside', label: 'Betterway Inside', path: '/inside' },
+      { id: 'sb-op-work-automations', label: 'Betterway Work & Automations', path: '/automations' },
+      { id: 'sb-op-team-hr', label: 'Team & HR 360°', path: '/team' },
+      { id: 'sb-op-company-vault', label: 'Company & Staff Vault', path: '/company-vault' },
+      { id: 'sb-op-onboarding-kits', label: 'Onboarding & Brand Kits', path: '/onboarding-kits' },
+      { id: 'sb-op-reception-qr', label: 'Reception QR & Poster', path: '/reception-qr' },
+      { id: 'sb-op-digital-cards', label: 'Digital Business Cards', path: '/digital-cards' },
+      { id: 'sb-op-meetings', label: 'Team Meetings', path: '/meetings' },
+      { id: 'sb-op-social-media', label: 'Social Media Hub', path: '/social-media' },
+      { id: 'sb-op-field-visits', label: 'Field Visits GPS', path: '/field-duty' },
+      { id: 'sb-op-website-studio', label: 'Website Studio', path: '/website-studio' },
+      { id: 'sb-op-partner-agents', label: 'Partner Agents', path: '/partner-agents' },
+      { id: 'sb-op-company-records', label: 'Company Records', path: '/e/corporate_governance_items' },
+    ],
+  },
+  {
+    id: 'accounts_compliance',
+    title: 'Accounts & Compliance',
+    items: [
+      { id: 'sb-ac-expenses', label: 'Expenses & Petty Cash', path: '/expenses' },
+      { id: 'sb-ac-invoices', label: 'Tax Invoices & PINT AE', path: '/e/invoices' },
+      { id: 'sb-ac-invoice-studio', label: 'Bilingual Invoice Studio', path: '/invoice-designer' },
+      { id: 'sb-ac-receipts', label: 'Receipts', path: '/e/receipts' },
+      { id: 'sb-ac-commissions', label: '50/50 Commissions', path: '/commissions' },
+      { id: 'sb-ac-bills', label: 'Bills', path: '/e/bills' },
+      { id: 'sb-ac-payments', label: 'Payments', path: '/e/payments' },
+      { id: 'sb-ac-bank-matching', label: 'Bank Matching', path: '/finance/bank-import' },
+      { id: 'sb-ac-pnl-vat', label: 'P&L & UAE VAT 201', path: '/finance/year-end' },
+      { id: 'sb-ac-doc-studio', label: 'Document Studio', path: '/studio' },
+      { id: 'sb-ac-files-esign', label: 'All Files & E-Signatures', path: '/documents' },
+      { id: 'sb-ac-kyc-aml', label: 'KYC / AML / CBUAE Compliance', path: '/compliance' },
+    ],
+  },
+  {
+    id: 'tools_settings',
+    title: 'Tools & Settings',
+    items: [
+      { id: 'sb-ts-onboarding-kits', label: 'Onboarding & Brand Kits', path: '/onboarding-kits' },
+      { id: 'sb-ts-utilities', label: 'Utility Tools', path: '/utilities' },
+      { id: 'sb-ts-calculators', label: '12 Mortgage Calculators', path: '/calculators' },
+      { id: 'sb-ts-academy', label: 'Mortgage Academy', path: '/academy' },
+      { id: 'sb-ts-demo', label: '16 Niche Demo Scenarios', path: '/demo-scenarios' },
+      { id: 'sb-ts-word', label: 'Word Studio', path: '/word-studio' },
+      { id: 'sb-ts-pdf-ocr', label: 'PDF / Image / OCR Tools', path: '/document-tools' },
+      { id: 'sb-ts-translator', label: 'Translator', path: '/translator' },
+      { id: 'sb-ts-search', label: 'Unified Search', path: '/search' },
+      { id: 'sb-ts-ai', label: 'In-House AI', path: '/ai' },
+      { id: 'sb-ts-mobile', label: 'Mobile Apps', path: '/mobile-apps' },
+      { id: 'sb-ts-customise', label: 'Customise UI', path: '/customise-ui' },
+      { id: 'sb-ts-lists', label: 'Custom Lists', path: '/lists' },
+      { id: 'sb-ts-company-settings', label: 'Company Settings', path: '/admin/settings' },
+      { id: 'sb-ts-roles', label: '40-Permission Roles & Access', path: '/admin/roles' },
+      { id: 'sb-ts-integrations', label: 'Integrations', path: '/integrations' },
+      { id: 'sb-ts-backups', label: 'Backups & 17-Sheet Excel', path: '/admin/backup' },
+      { id: 'sb-ts-audit', label: 'Change History', path: '/admin/audit' },
+      { id: 'sb-ts-sections', label: 'Sections & Menu', path: '/sections' },
+    ],
+  },
+];
+
+export function resolvePermittedSidebarFolders(
+  effective: Record<string, boolean>,
+  isOwner: boolean,
+): PermittedFolderSummary[] {
+  return CANONICAL_SIDEBAR_CATALOG.map((folder) => {
+    const desks = folder.items
+      .filter((item) => {
+        if (item.ownerOnly) return isOwner;
+        if (item.nonOwnerOnly) return !isOwner;
+        if (isOwner) return true;
+        const reqPerm = NAV_ITEM_PERMISSIONS[item.id];
+        return canAccessPermission(effective, reqPerm, false);
+      })
+      .map((item) => ({ id: item.id, label: item.label, path: item.path }));
+    return {
+      id: folder.id,
+      title: folder.title,
+      deskCount: desks.length,
+      desks,
+    };
+  }).filter((f) => f.deskCount > 0);
 }

@@ -30,6 +30,7 @@ import {
 import { normalizeBwEmail } from '../../shared/bw-staff-access'
 import { checkDbRateLimit } from '../lib/pg-pubsub'
 import { getUserEffectiveRbac } from '../lib/rbac-enforce'
+import { resolveServerStaffPortrait } from '../lib/staff-portraits'
 import { encryptSecret, decryptSecret, publicSettings, hmacWithAppSecret } from '../settings'
 import { audit } from '../engine'
 import { bad, forbidden, nowIso, safeJson } from '../util'
@@ -117,13 +118,19 @@ export const authRoutes: FastifyPluginAsync = async app => {
 
     const prefRow = q.get<{ prefs_json: string }>(`SELECT prefs_json FROM user_ui_preferences WHERE user_id = ?`, req.user.id)
 
+    const resolvedPortrait = resolveServerStaffPortrait({
+      explicitPhoto: row?.photo_stored ?? null,
+      name: req.user.name,
+      email: req.user.email,
+    })
+
     return {
       ok: true,
       user: {
         ...req.user,
         phone: row?.phone ?? '',
         designation: row?.designation ?? '',
-        avatar_url: row?.photo_stored ?? null,
+        avatar_url: resolvedPortrait?.avatarUrl ?? row?.photo_stored ?? null,
       },
       rbacPermissions: getUserEffectiveRbac(req.user),
       mustChangePassword: Boolean(row?.must_change_password),

@@ -378,6 +378,36 @@ try {
   await page.waitForFunction(() => document.body.innerText.includes('Unified Expiry Radar'), { timeout: 5000 })
   assertNoForbiddenText(await page.locator('body').innerText(), '/company-vault (tabs)')
 
+  // Verify /onboarding-kits 5-Tab Studio, Owner Team Switcher, Co-Owner Governance Track & DocumentPreviewStudio
+  await page.goto(`${baseUrl}/onboarding-kits`, { waitUntil: 'networkidle' })
+  await page.waitForSelector('[data-testid="onboarding-kits-page"]', { timeout: 10000 })
+  await page.waitForSelector('[data-testid="onboarding-person-switcher"]', { timeout: 5000 })
+  await page.waitForSelector('[data-testid="co-owner-governance-track"]', { timeout: 5000 })
+  const onbKitText = await page.locator('body').innerText()
+  assert.ok(onbKitText.includes('10:00–16:00') && onbKitText.includes('1193921') && onbKitText.includes('CC5804'), '/onboarding-kits must display Sat 10:00–16:00 GST, DET 1193921 & DUL CC5804')
+  assertNoForbiddenText(onbKitText, '/onboarding-kits (tab 1)')
+
+  await page.click('[data-testid="export-onboarding-kit-btn"]')
+  await page.waitForSelector('[data-testid="document-preview-studio"]', { timeout: 5000 })
+  await page.click('[aria-label="Close Studio"]')
+
+  await page.click('button:has-text("2. Betterway OS (Web) Guide")')
+  await page.waitForSelector('[data-testid="onboarding-panel-web"]', { timeout: 5000 })
+  assert.ok((await page.locator('body').innerText()).includes('BW-REF-YYYY-XXXXXX'), '/onboarding-kits Tab 2 must document permanent BW-REF lifecycle')
+
+  await page.click('button:has-text("3. Betterway OS App")')
+  await page.waitForSelector('[data-testid="onboarding-panel-mobile-os"]', { timeout: 5000 })
+  assert.ok(await page.locator('img[src="/brand/betterway-os-ios-icon-3d.png"]').first().isVisible(), '/onboarding-kits Tab 3 must display 3D Betterway OS icon')
+
+  await page.click('button:has-text("4. Betterway Inside")')
+  await page.waitForSelector('[data-testid="onboarding-panel-mobile-inside"]', { timeout: 5000 })
+  assert.ok(await page.locator('img[src="/brand/betterway-inside-ios-icon-3d.png"]').first().isVisible(), '/onboarding-kits Tab 4 must display 3D Betterway Inside icon')
+
+  await page.click('button:has-text("5. Digital Asset Suite")')
+  await page.waitForSelector('[data-testid="onboarding-panel-assets"]', { timeout: 5000 })
+  assert.ok(await page.locator('[data-testid="download-all-digital-assets-btn"]').isVisible(), '/onboarding-kits Tab 5 must render 1-Click Download All Assets button')
+  assertNoForbiddenText(await page.locator('body').innerText(), '/onboarding-kits (tab 5)')
+
   // Verify /meetings instant room creation API returns 201
   await page.goto(`${baseUrl}/meetings`, { waitUntil: 'networkidle' })
   const [mtgRes] = await Promise.all([
@@ -432,6 +462,8 @@ try {
     '/owner-suite',
     '/team',
     '/company-vault',
+    '/onboarding-kits',
+    '/onboarding-kits?tab=assets',
     '/admin/settings',
     '/admin/roles',
     '/meetings',
@@ -509,6 +541,14 @@ try {
     assert.equal(advSidebarText.includes('Cold Calling'), false, 'Revoked Cold Calling must NOT appear in ADVISOR sidebar')
     assert.equal(advSidebarText.includes('Owner Suite'), false, 'Owner Suite must NOT appear in ADVISOR sidebar')
     assert.equal(advSidebarText.includes('Accounts & Compliance'), false, 'Accounts & Compliance must NOT appear in ADVISOR sidebar')
+    assert.equal(advSidebarText.includes('Onboarding & Brand Kits'), true, 'Onboarding & Brand Kits must remain accessible to every staff role')
+
+    // Restricted ADVISOR can open /onboarding-kits for their own seat ONLY (zero team switcher, zero Owner playbook)
+    await advisorPage.goto(`${baseUrl}/onboarding-kits`, { waitUntil: 'networkidle' })
+    await advisorPage.waitForSelector('[data-testid="onboarding-self-locked-badge"]', { timeout: 10000 })
+    assert.equal(await advisorPage.locator('[data-testid="onboarding-person-switcher"]').count(), 0, 'Regular ADVISOR must not see team person switcher')
+    assert.equal(await advisorPage.locator('[data-testid="co-owner-governance-track"]').count(), 0, 'Regular ADVISOR must not see Co-Owner Sovereign Governance Track')
+    assert.equal(await advisorPage.locator('[data-testid="track-mode-owners"]').count(), 0, 'Regular ADVISOR must not see Owners Sovereign Playbook button')
 
     // Direct navigation to /owner-suite -> Access Restricted screen with 0 restricted data rendered
     await advisorPage.goto(`${baseUrl}/owner-suite`, { waitUntil: 'networkidle' })

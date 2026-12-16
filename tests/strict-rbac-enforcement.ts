@@ -23,6 +23,7 @@ const {
   canAccessRoutePath,
   resolveEffectiveRbac,
 } = await import('../src/shared/rbac-matrix')
+const staffAssetsMod = (await import('../src/shared/assets/staff-digital-assets')) as Record<string, any>
 
 setLocalStorageRootForTests(uploadsDir)
 const pgSchema = `bw_test_rbac_${Date.now().toString(36)}`
@@ -70,6 +71,29 @@ try {
   const advNoColdCalling = resolveEffectiveRbac('ADVISOR', { ADVISOR: { 'crm.cold_calling_desk': false } })
   assert.equal(canAccessRoutePath('/cold-calling', advNoColdCalling, false).allowed, false)
   assert.equal(canAccessRoutePath('/cold-calling/followups', advNoColdCalling, false).allowed, false)
+  assert.equal(
+    canAccessRoutePath('/onboarding-kits', advNoColdCalling, false).allowed,
+    true,
+    'Every active authenticated user must always be allowed to open /onboarding-kits',
+  )
+
+  // Digital Asset Suite generators: Square Avatar (1080x1080) & CR80 Vertical Office ID Badge (662x1050)
+  assert.equal(typeof staffAssetsMod.generateOfficeIdBadgeSvg, 'function', 'generateOfficeIdBadgeSvg must be exported')
+  assert.equal(typeof staffAssetsMod.generateSquareAvatarSvg, 'function', 'generateSquareAvatarSvg must be exported')
+  assert.equal(typeof staffAssetsMod.buildZipArchiveUint8, 'function', 'buildZipArchiveUint8 must be exported')
+  const sampleBadgeSvg = staffAssetsMod.generateOfficeIdBadgeSvg(
+    {
+      slug: 'senior-advisor-1',
+      name: 'Senior Mortgage Advisor 1',
+      designation: 'Senior Mortgage Advisor',
+      empCode: 'BW-007',
+      email: 'advisor1@betterwaymortgages.ae',
+      phone: '+971 55 155 4680',
+    },
+    'data:image/png;base64,iVBORw0KGgo=',
+  )
+  assert.ok(sampleBadgeSvg.includes('width="662"') && sampleBadgeSvg.includes('height="1050"'), 'CR80 vertical badge must be 662x1050')
+  assert.ok(sampleBadgeSvg.includes('1193921') && sampleBadgeSvg.includes('CC5804'), 'Office ID badge must display DET 1193921 & DUL CC5804')
 
   // -------------------------------------------------------------------------
   // 2. Full Live Server Integration (SQLite & PostgreSQL 16)
@@ -270,6 +294,67 @@ try {
       assert.equal(ownerMeta.rbacPermissions[p.key], true, `Owner /api/meta must keep ${p.key} = true`)
     }
     assert.equal((await app.inject({ method: 'GET', url: '/api/v1/cold-calling', headers: ownerH })).statusCode, 200)
+
+    // 2h. Onboarding & Digital Asset Kits Hub (/api/v1/onboarding-kits) RBAC Isolation & Live DB Reactivity
+    const unauthKits = await app.inject({ method: 'GET', url: '/api/v1/onboarding-kits' })
+    assert.equal(unauthKits.statusCode, 401, 'Unauthenticated GET /api/v1/onboarding-kits must return 401')
+
+    const advKitsRes = await app.inject({ method: 'GET', url: '/api/v1/onboarding-kits', headers: adv1H })
+    assert.equal(advKitsRes.statusCode, 200, `ADVISOR must access own /api/v1/onboarding-kits: ${advKitsRes.body}`)
+    const advKits = advKitsRes.json()
+    assert.equal(advKits.ok, true)
+    assert.equal(advKits.canViewFullRoster, false, 'Regular ADVISOR must not have full roster switcher access')
+    assert.equal(advKits.canViewOwnerPlaybook, false, 'Regular ADVISOR must not access Owners Sovereign Playbook')
+    assert.equal(advKits.roster.length, 1, 'Regular ADVISOR roster must strictly contain [me] ONLY')
+    assert.equal(advKits.roster[0].id, adv1Id)
+    assert.equal(advKits.me.id, adv1Id)
+    assert.equal(advKits.me.isOwner, false)
+    assert.ok(Array.isArray(advKits.me.permittedFolders) && advKits.me.permittedFolders.length > 0)
+    assert.equal(advKits.companyStandards.detLicence, '1193921')
+    assert.equal(advKits.companyStandards.dulNumber, 'CC5804')
+    assert.equal(advKits.companyStandards.domain, 'betterwaymortgages.ae')
+    assert.equal(advKits.companyStandards.osUrl, 'https://os.betterwaymortgages.ae')
+    assert.ok(advKits.companyStandards.dutySchedule.summary.includes('Mon–Fri 09:00–18:00'))
+    assert.ok(advKits.companyStandards.dutySchedule.summary.includes('Sat 10:00–16:00'))
+    assert.equal(advKits.companyStandards.mobileApps.betterwayOs.iconUrl, '/brand/betterway-os-ios-icon-3d.png')
+    assert.equal(advKits.companyStandards.mobileApps.betterwayInside.iconUrl, '/brand/betterway-inside-ios-icon-3d.png')
+
+    const adminKitsRes = await app.inject({ method: 'GET', url: '/api/v1/onboarding-kits', headers: adminH })
+    assert.equal(adminKitsRes.statusCode, 200)
+    const adminKits = adminKitsRes.json()
+    assert.equal(adminKits.canViewFullRoster, true, 'OFFICE_ADMIN with hr_360_dossiers/admin_console can view team roster')
+    assert.equal(adminKits.canViewOwnerPlaybook, false, 'OFFICE_ADMIN must NOT access Owner-only Sovereign Playbook')
+    assert.ok(adminKits.roster.length >= 9)
+
+    const ownerKitsRes = await app.inject({ method: 'GET', url: '/api/v1/onboarding-kits', headers: ownerH })
+    assert.equal(ownerKitsRes.statusCode, 200)
+    const ownerKits = ownerKitsRes.json()
+    assert.equal(ownerKits.canViewFullRoster, true)
+    assert.equal(ownerKits.canViewOwnerPlaybook, true)
+    assert.equal(ownerKits.me.isOwner, true)
+    assert.ok(ownerKits.roster.length >= 9)
+
+    // Verify dynamic live DB updates when Owner edits staff display name & title
+    const origAdvName = advKits.me.name
+    const origAdvTitle = advKits.me.designation
+    const patchStaffRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/admin/staff/${adv1Id}`,
+      headers: ownerH,
+      payload: { name: 'Dynamic Advisory Lead', title: 'Principal Mortgage Strategist' },
+    })
+    assert.equal(patchStaffRes.statusCode, 200, `Owner staff edit failed: ${patchStaffRes.body}`)
+
+    const advKitsUpdated = (await app.inject({ method: 'GET', url: '/api/v1/onboarding-kits', headers: adv1H })).json()
+    assert.equal(advKitsUpdated.me.name, 'Dynamic Advisory Lead', 'Onboarding Kit must reflect live DB staff name immediately')
+    assert.equal(advKitsUpdated.me.designation, 'Principal Mortgage Strategist', 'Onboarding Kit must reflect live DB designation immediately')
+
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/admin/staff/${adv1Id}`,
+      headers: ownerH,
+      payload: { name: origAdvName, title: origAdvTitle },
+    })
 
     await app.close()
   })

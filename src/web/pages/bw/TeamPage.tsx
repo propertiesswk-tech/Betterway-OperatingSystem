@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Award,
   BadgeCheck,
+  BookOpen,
   Briefcase,
   Calculator,
   CalendarClock,
@@ -269,6 +270,15 @@ export function TeamPage() {
                 Print 360° HR Dossier
               </CorporateActionButton>
             )}
+            <Link to={active ? `/onboarding-kits?userId=${active.id}` : '/onboarding-kits'}>
+              <CorporateActionButton
+                variant="primary"
+                size="sm"
+                icon={<BookOpen className="w-3.5 h-3.5" />}
+              >
+                Open Onboarding &amp; Digital Kit →
+              </CorporateActionButton>
+            </Link>
             <Link to={active ? `/company-vault?tab=staff&staffId=${active.id}` : '/company-vault?tab=staff'}>
               <CorporateActionButton
                 variant="obsidian"

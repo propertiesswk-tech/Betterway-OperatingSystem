@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   BadgeCheck,
+  BookOpen,
   Check,
   Copy,
   Download,
@@ -240,6 +241,11 @@ export function DigitalCardsPage() {
         actions={
           activeStaff && (
             <div className="flex flex-wrap gap-2">
+              <Link to={`/onboarding-kits?email=${encodeURIComponent(activeStaff.email)}&tab=assets`}>
+                <ActionButton variant="gold" size="sm" icon={<BookOpen className="w-3.5 h-3.5" />}>
+                  Open Onboarding &amp; Digital Kit →
+                </ActionButton>
+              </Link>
               <ActionButton variant="primary" size="sm" icon={<Download className="w-3.5 h-3.5" />} onClick={downloadVcf}>
                 Download .vcf vCard
               </ActionButton>

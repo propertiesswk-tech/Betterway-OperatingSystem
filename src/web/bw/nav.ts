@@ -609,6 +609,19 @@ export const BW_NAV: BwNavItem[] = [
     accent: 'gold',
   },
   {
+    id: 'onboarding-kits',
+    label: 'Onboarding & Brand Kits',
+    shortLabel: 'Onboarding Kits',
+    path: '/onboarding-kits',
+    category: 'team-field',
+    icon: BookOpen,
+    description: 'Personalized role onboarding kits, Web & Mobile operating manuals & 7-piece personal digital asset suite.',
+    accent: 'emerald',
+    badge: 'Kit',
+    keywords: ['onboarding', 'handbook', 'playbook', 'digital assets', 'signature', 'badge', 'guide', 'mobile guide'],
+    canShow: always,
+  },
+  {
     id: 'warnings',
     label: 'HR & Warnings',
     path: '/warnings',
@@ -1140,6 +1153,11 @@ const SIDEBAR_FOLDER_DEFS: ReadonlyArray<{
       makeSidebarItem('sb-op-work-automations', 'Betterway Work & Automations', '/automations', Workflow, 'tools-settings'),
       makeSidebarItem('sb-op-team-hr', 'Team & HR 360°', '/team', Users, 'team-field'),
       makeSidebarItem('sb-op-company-vault', 'Company & Staff Vault', '/company-vault', FolderLock, 'money-compliance', { badge: 'Vault' }),
+      makeSidebarItem('sb-op-onboarding-kits', 'Onboarding & Brand Kits', '/onboarding-kits', BookOpen, 'team-field', {
+        badge: 'Kit',
+        accent: 'emerald',
+        canShow: always,
+      }),
       makeSidebarItem('sb-op-reception-qr', 'Reception QR & Poster', '/reception-qr', QrCode, 'team-field', {
         canShow: (u) => Boolean(u && canPrintReceptionQr(u)),
       }),
@@ -1179,6 +1197,11 @@ const SIDEBAR_FOLDER_DEFS: ReadonlyArray<{
     title: 'Tools & Settings',
     icon: Settings,
     items: [
+      makeSidebarItem('sb-ts-onboarding-kits', 'Onboarding & Brand Kits', '/onboarding-kits', BookOpen, 'tools-settings', {
+        badge: 'Kit',
+        accent: 'emerald',
+        canShow: always,
+      }),
       makeSidebarItem('sb-ts-utilities', 'Utility Tools', '/utilities', FileSpreadsheet, 'tools-settings'),
       makeSidebarItem('sb-ts-calculators', '12 Mortgage Calculators', '/calculators', Calculator, 'mortgage-workflow', { badge: '12' }),
       makeSidebarItem('sb-ts-academy', 'Mortgage Academy', '/academy', GraduationCap, 'mortgage-workflow'),

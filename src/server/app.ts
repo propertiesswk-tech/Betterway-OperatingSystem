@@ -67,6 +67,7 @@ import { meetingsRoutes } from './routes/meetings'
 import { googleWorkspaceRoutes } from './routes/google-workspace'
 import { socialMediaRoutes } from './routes/social-media'
 import { companyVaultRoutes } from './routes/company-vault'
+import { onboardingKitsRoutes } from './routes/onboarding-kits'
 
 export const COOKIE = 'bw_sid'
 export const DEMO_PREFIX = 'demo.'
@@ -683,6 +684,7 @@ export async function buildApp(
   await app.register(googleWorkspaceRoutes)
   await app.register(socialMediaRoutes)
   await app.register(companyVaultRoutes)
+  await app.register(onboardingKitsRoutes)
 
   for (const plugin of extraRoutes) {
     await app.register(plugin)
