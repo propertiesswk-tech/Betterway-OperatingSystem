@@ -8,7 +8,7 @@ import { BW_COMPANY_ADDRESS, BW_COMPANY_NAME, BW_COMPANY_PRIMARY_WEBSITE } from 
 import { ActionButton, CorporateFooterBar } from '../ui/kit';
 
 export function PublicDigitalCardPage() {
-  const { slug = 'warda-kapadia' } = useParams();
+  const { slug = 'managing-partner' } = useParams();
   const [card, setCard] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {

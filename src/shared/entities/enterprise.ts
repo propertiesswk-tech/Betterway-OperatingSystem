@@ -75,7 +75,7 @@ export const enterprise: EntityDef[] = [
     statusField: 'status',
     noDelete: true,
     description:
-      'All record deletion requests stay held in the Pending Delete Bin until both Co-Owners (Warda Kapadia & Shabib Siraj) complete 2-of-2 sign-off.',
+      'All record deletion requests stay held in the Pending Delete Bin until both Co-Owners complete 2-of-2 sign-off.',
     fields: [
       T('bin_no', 'Bin Ref No.', { readonly: true, list: true, search: true, section: 'Pending Deletion Request' }),
       T('entity_key', 'Module / Entity', { required: true, readonly: true, list: true, search: true }),

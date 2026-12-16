@@ -107,7 +107,7 @@ export function registerPartnerAgency(input: Record<string, any>): Record<string
   })
 
   notifyByEmail(
-    'daniel@betterwaymortgages.com',
+    'manager@betterwaymortgages.ae',
     `New Partner Application · ${rec.company_name}`,
     `${rec.contact_name} (${rec.partner_code}) applied for partner access.`,
     `/partners/${rec.id}`,

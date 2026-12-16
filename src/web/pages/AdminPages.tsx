@@ -6,141 +6,17 @@ import { useToast } from '../lib/toast';
 import { ActionButton, PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../ui/kit';
 import { NoticePanel } from '../components/NoticePanel';
 import { RbacMatrixPanel } from '../components/admin/RbacMatrixPanel';
+import { OwnerStaffManager } from '../components/admin/OwnerStaffManager';
 
 export function AdminUsersPage() {
-  const toast = useToast();
-  const [users, setUsers] = useState<Array<Record<string, unknown>>>([]);
-  const [loading, setLoading] = useState(true);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('Betterway!2026');
-  const [designation, setDesignation] = useState('Mortgage Advisor');
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await apiGet<{ users?: Array<Record<string, unknown>> }>('/api/admin/users');
-      setUsers(Array.isArray(res?.users) ? res.users : []);
-    } catch (err) {
-      toast.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  async function createUser(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await apiPost('/api/admin/users', {
-        name: name.trim(),
-        email: email.trim(),
-        password,
-        designation,
-      });
-      setName('');
-      setEmail('');
-      toast.success('Staff member provisioned');
-      load();
-    } catch (err) {
-      toast.error(err);
-    }
-  }
-
-  async function toggleActive(u: Record<string, unknown>) {
-    try {
-      await apiPatch(`/api/admin/users/${encodeURIComponent(String(u.id))}`, {
-        active: !Boolean(u.active),
-      });
-      toast.success('Staff status updated');
-      load();
-    } catch (err) {
-      toast.error(err);
-    }
-  }
-
   return (
     <div className="space-y-5">
       <PageHeader
         eyebrow="Administration"
-        title="Staff Users & RBAC Governance"
-        subtitle="7 Betterway access tiers across Co-Owners, Operations, Coordinator & Mortgage Advisors."
+        title="Staff Accounts, Roles & Password Manager"
+        subtitle="Manage all @betterwaymortgages.ae Owner and Staff seats — edit names, emails, roles, job titles, phone numbers, and passwords with instant session rotation."
       />
-
-      <SectionCard title="Provision New Team Member">
-        <form onSubmit={createUser} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <input
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Full Name"
-            className="h-10 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-          />
-          <input
-            required
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="staff@betterwaymortgages.com"
-            className="h-10 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-          />
-          <input
-            required
-            type="password"
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Initial Password"
-            className="h-10 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-          />
-          <select
-            value={designation}
-            onChange={(e) => setDesignation(e.target.value)}
-            className="h-10 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-          >
-            <option value="Mortgage Advisor">Mortgage Advisor</option>
-            <option value="Senior Mortgage Advisor">Senior Mortgage Advisor</option>
-            <option value="Case Coordinator">Case Coordinator</option>
-            <option value="Operations Manager">Operations Manager</option>
-            <option value="Finance Admin">Finance Admin</option>
-            <option value="HR Manager">HR Manager</option>
-          </select>
-          <ActionButton type="submit" variant="primary" icon={<Plus className="w-3.5 h-3.5" />}>
-            Create Staff
-          </ActionButton>
-        </form>
-      </SectionCard>
-
-      <SectionCard title={`Authorized Staff Roster (${users.length})`}>
-        {loading ? (
-          <SkeletonRows rows={5} />
-        ) : (
-          <div className="space-y-2">
-            {users.map((u) => (
-              <div
-                key={String(u.id)}
-                className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2 text-xs"
-              >
-                <div>
-                  <div className="font-bold">{String(u.name)}</div>
-                  <div className="text-[11px] text-[var(--bwos-muted,#516075)]">
-                    {String(u.email)} • <span className="font-semibold">{String(u.designation || u.bw_role || 'Staff')}</span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={u.active ? 'ACTIVE' : 'INACTIVE'} />
-                  <ActionButton variant="secondary" size="sm" onClick={() => toggleActive(u)}>
-                    {u.active ? 'Suspend' : 'Reactivate'}
-                  </ActionButton>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </SectionCard>
+      <OwnerStaffManager />
     </div>
   );
 }

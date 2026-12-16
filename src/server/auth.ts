@@ -9,6 +9,8 @@ import {
   BW_STAFF_ACCOUNTS,
   hardcodedBwAccountFor,
   isOwnerBwUser,
+  normalizeBwEmail,
+  parseBwRoleString,
   resolveBwRole,
   type BwRole,
 } from '../shared/bw-staff-access'
@@ -23,6 +25,7 @@ export interface SessionUser {
   role_name: string
   bw_role: BwRole | null
   isOwner: boolean
+  dbVerified?: boolean
   permissions: Perms
   branch_id: number | null
   party_id: number | null
@@ -369,6 +372,7 @@ export function loadUser(userId: number): SessionUser | null {
     role_name: u.role_name ?? '',
     bw_role: null,
     isOwner: false,
+    dbVerified: true,
     permissions: perms,
     branch_id: u.branch_id ?? null,
     party_id: u.party_id ?? null,
@@ -376,6 +380,7 @@ export function loadUser(userId: number): SessionUser | null {
 
   // Portal accounts may never carry elevated/wildcard permissions or internal company modules.
   if (base.party_id) {
+    base.dbVerified = false
     if (perms === '*' || String(base.role_name).toUpperCase() === 'OWNER') {
       logSecurityTamper(base.id, email, u.role_name, 'portal_user_elevated_role_tamper')
       base.role_name = 'Client Portal'
@@ -394,28 +399,14 @@ export function loadUser(userId: number): SessionUser | null {
   }
 
   // Isolated demo presenter exception inside demo DB only.
-  if (demoMode && email === config.demo.email) {
+  if (demoMode && normalizeBwEmail(email) === normalizeBwEmail(config.demo.email)) {
     return base
   }
 
-  // 1. Canonical 9 Betterway staff accounts: locked to their authoritative role & permissions in code.
-  const fixed = hardcodedBwAccountFor(email)
-  if (fixed) {
-    base.emp_code = fixed.empCode
-    base.bw_role = fixed.role
-    base.role_name = fixed.role
-    base.permissions = BW_ROLE_PERMISSIONS[fixed.role] as Perms
-    base.isOwner = isOwnerBwUser({ ...base, email })
-    if (fixed.role !== 'OWNER' && (perms === '*' || String(u.role_name || '').toUpperCase() === 'OWNER')) {
-      logSecurityTamper(base.id, email, u.role_name, 'canonical_staff_role_tamper')
-    }
-    return base
-  }
-
-  // 2. Non-canonical staff accounts: fail closed on OWNER or wildcard '*' claims.
-  const resolved = resolveBwRole({ email, role_name: base.role_name, party_id: base.party_id })
-  if (!resolved || perms === '*' || String(base.role_name).toUpperCase() === 'OWNER') {
-    logSecurityTamper(base.id, email, base.role_name || '*', 'non_canonical_elevated_role_tamper')
+  // Fail closed if email is missing/empty
+  if (!email) {
+    logSecurityTamper(base.id, '', base.role_name || '*', 'empty_email_user_fail_closed')
+    base.dbVerified = false
     base.bw_role = null
     base.isOwner = false
     base.role_name = 'Restricted'
@@ -423,9 +414,41 @@ export function loadUser(userId: number): SessionUser | null {
     return base
   }
 
-  base.bw_role = resolved
+  // 1. Live DB role from `users JOIN roles` (active non-deleted staff user with non-empty email).
+  //    Permissions are ALWAYS enforced from authoritative BW_ROLE_PERMISSIONS so DB `roles.permissions = "*"` tampering cannot elevate non-owners.
+  const dbRole = parseBwRoleString(u.role_name)
+  if (dbRole) {
+    if (dbRole !== 'OWNER' && perms === '*') {
+      logSecurityTamper(base.id, email, u.role_name, 'canonical_staff_role_tamper')
+    }
+    base.bw_role = dbRole
+    base.role_name = dbRole
+    base.permissions = BW_ROLE_PERMISSIONS[dbRole] as Perms
+    base.isOwner = dbRole === 'OWNER'
+    return base
+  }
+
+  // 2. Fallback to seeded canonical seat if role_id was null
+  const fixed = hardcodedBwAccountFor(email)
+  if (fixed) {
+    base.emp_code = base.emp_code || fixed.empCode
+    base.bw_role = fixed.role
+    base.role_name = fixed.role
+    base.permissions = BW_ROLE_PERMISSIONS[fixed.role] as Perms
+    base.isOwner = isOwnerBwUser({ ...base, email })
+    if (fixed.role !== 'OWNER' && perms === '*') {
+      logSecurityTamper(base.id, email, u.role_name, 'canonical_staff_role_tamper')
+    }
+    return base
+  }
+
+  // 3. Unknown / invalid role: fail closed.
+  logSecurityTamper(base.id, email, base.role_name || '*', 'non_canonical_elevated_role_tamper')
+  base.dbVerified = false
+  base.bw_role = null
   base.isOwner = false
-  base.permissions = BW_ROLE_PERMISSIONS[resolved] as Perms
+  base.role_name = 'Restricted'
+  base.permissions = { dashboard: ['view'] }
   return base
 }
 
@@ -502,17 +525,39 @@ export function attemptLogin(
   ip?: string,
   ua?: string,
 ): { user: SessionUser; needsTotp?: false } | { needsTotp: true } {
-  const e = email.trim().toLowerCase()
-  const staffMatch = BW_STAFF_ACCOUNTS.find(a => a.email.toLowerCase() === e)
-  let row = q.get(`SELECT * FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, e)
+  const rawEmail = email.trim().toLowerCase()
+  const normalizedEmail = normalizeBwEmail(rawEmail)
+  const aeFallback = rawEmail.endsWith('@betterwaymortgages.com')
+    ? rawEmail.replace(/@betterwaymortgages\.com$/i, '@betterwaymortgages.ae')
+    : null
+
+  const lookupUser = () => {
+    const direct = q.get(`SELECT * FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, rawEmail)
+    if (direct) return direct
+    if (normalizedEmail && normalizedEmail !== rawEmail) {
+      const mapped = q.get(`SELECT * FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, normalizedEmail)
+      if (mapped) return mapped
+    }
+    if (aeFallback && aeFallback !== rawEmail && aeFallback !== normalizedEmail) {
+      const swapped = q.get(`SELECT * FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, aeFallback)
+      if (swapped) return swapped
+    }
+    return undefined
+  }
+
+  const staffMatch = BW_STAFF_ACCOUNTS.find(
+    a => a.email.toLowerCase() === normalizedEmail || (aeFallback && a.email.toLowerCase() === aeFallback),
+  )
+  let row = lookupUser()
   if (!row && staffMatch && onMissingStaffSync) {
     try {
       onMissingStaffSync()
     } catch {
       /* ignore */
     }
-    row = q.get(`SELECT * FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, e)
+    row = lookupUser()
   }
+  const e = String(row?.email || normalizedEmail || rawEmail).trim().toLowerCase()
   const log = (success: boolean, reason: string) =>
     q.run(
       `INSERT INTO login_events(at, email, user_id, success, reason, ip, user_agent) VALUES (?,?,?,?,?,?,?)`,

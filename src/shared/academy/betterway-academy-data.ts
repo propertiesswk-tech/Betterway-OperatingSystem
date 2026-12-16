@@ -89,9 +89,9 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
     plainEnglishGuide: [
       'Think of a mortgage broker as a medical specialist for property finance: instead of the buyer walking into 1 bank and hearing "no" (or taking an expensive rate), Betterway compares 24 UAE banks, structures the borrower’s liabilities cleanly, and negotiates the lowest rate and fastest approval.',
       'Inside Betterway OS, our strict vocabulary prevents confusion: (1) Leads = raw incoming contacts; (2) Enquiry = qualified buyer reviewing calculator numbers & bank options; (3) Client = committed buyer who opens an official Case Login and uploads KYC/income documents.',
-      'The moment a Team Manager opens a Case Login, Operations Manager Elton Frank is automatically alerted with the full Information Sheet so there is zero drop between sales and bank processing.',
+      'The moment a Team Manager opens a Case Login, the Operations Manager is automatically alerted with the full Information Sheet so there is zero drop between sales and bank processing.',
     ],
-    realExample: 'A buyer messages from Property Finder for a AED 3.5M villa → Logged as Lead (BW-REF-2026-1001) → DBR & 3-bank quote sent (Enquiry) → Client signs Information Sheet & uploads docs (Case Login) → Elton emails Emirates NBD → FOL issued → Disbursed at DLD Trustee Office.',
+    realExample: 'A buyer messages from Property Finder for a AED 3.5M villa → Logged as Lead (BW-REF-2026-1001) → DBR & 3-bank quote sent (Enquiry) → Client signs Information Sheet & uploads docs (Case Login) → Operations emails Emirates NBD → FOL issued → Disbursed at DLD Trustee Office.',
     quiz: [
       {
         id: 'q1-1',
@@ -109,7 +109,7 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
         question: 'Who submits the formal Bank Login email application after reviewing the Information Sheet?',
         options: [
           'The client directly from Gmail',
-          'Operations Manager (Elton Frank) / Operations Team using the same permanent Case Reference Number',
+          'Operations Manager / Operations Team using the same permanent Case Reference Number',
           'The real estate agent',
         ],
         correctIndex: 1,
@@ -119,7 +119,7 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
         id: 'q1-3',
         question: 'Why must all bank emails carry the permanent Betterway Case Reference Number?',
         options: [
-          'So the platform automatically matches bank reverts, flags missing docs, and briefs Owners Warda & Shabib',
+          'So the platform automatically matches bank reverts, flags missing docs, and briefs Co-Owners',
           'Only for decoration',
           'Banks ignore emails without colored logos',
         ],
@@ -403,16 +403,16 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
     level: 'Mastery',
     summary: 'Follow Betterway’s exact corporate handoff discipline so ZERO emails, ZERO documents, and ZERO alerts ever fall through the cracks.',
     keyTakeaways: [
-      'Stage 1 (Team Manager / Advisor): Qualify Lead → Verify dual-applicant docs & mandatory Official Work Emails → Open Case Login → Alert Operations Manager Elton Frank.',
-      'Stage 2 (Operations Manager Elton Frank & Ops Team): Review Information Sheet + DBR + Checklist → Submit Bank Login via Platform Mail under the exact same Case Ref #.',
-      'Stage 3 (Platform Mail Analyzer & Owners): Every bank revert asking for extra documents is logged inside Case Desk, automatically parsed, and briefed to Owners Warda Kapadia & Shabib Siraj.',
+      'Stage 1 (Team Manager / Advisor): Qualify Lead → Verify dual-applicant docs & mandatory Official Work Emails → Open Case Login → Alert Operations Manager.',
+      'Stage 2 (Operations Manager & Ops Team): Review Information Sheet + DBR + Checklist → Submit Bank Login via Platform Mail under the exact same Case Ref #.',
+      'Stage 3 (Platform Mail Analyzer & Owners): Every bank revert asking for extra documents is logged inside Case Desk, automatically parsed, and briefed to Co-Owners.',
     ],
     plainEnglishGuide: [
       'Why does Betterway enforce Segregation of Duties? Advisors & Team Managers excel at client relationships, DBR structuring, and collecting documents. Operations excels at bank credit policy, underwriter follow-up, and clean submissions.',
-      'Never leave a bank revert sitting in personal email! Paste/log every inbound bank email directly inside Case Desk → Bank Mail Thread. Betterway OS extracts every requested document, notifies Daniel/Advisor to collect it, alerts Elton when uploaded, and keeps Owners Warda & Shabib informed in real time.',
+      'Never leave a bank revert sitting in personal email! Paste/log every inbound bank email directly inside Case Desk → Bank Mail Thread. Betterway OS extracts every requested document, notifies the Sales Team Manager/Advisor to collect it, alerts Operations when uploaded, and keeps Co-Owners informed in real time.',
       'Always check in on Betterway_Mortgage Wi-Fi via the Fixed QR Terminal before 09:15 AM GST and submit your 60-second Mandatory Daily Close Report before checking out.',
     ],
-    realExample: 'Daniel logs BW-LGN-2026-4105 → Elton receives instant alert → Elton emails ENBD → ENBD reverts asking for fresh Salary Cert + AECB → Platform extracts both docs, alerts Daniel & Owners → Docs uploaded → Elton replies to bank → Pre-Approval issued!',
+    realExample: 'Sales Team Manager logs BW-LGN-2026-4105 → Operations receives instant alert → Operations emails ENBD → ENBD reverts asking for fresh Salary Cert + AECB → Platform extracts both docs, alerts Sales Team Manager & Owners → Docs uploaded → Operations replies to bank → Pre-Approval issued!',
     quiz: [
       {
         id: 'q8-1',
@@ -713,7 +713,7 @@ export const JARGONS_DICTIONARY: readonly JargonEntry[] = [
   // Betterway OS
   { term: 'Lead', fullName: 'Stage 1 Incoming Prospect', category: 'Betterway OS', plainMeaning: 'Fresh contact from Website, Property Finder, Bayut, Cold Call, or Partner — assigned a permanent BW-REF.', example: 'BW-REF-2026-1001.' },
   { term: 'Enquiry', fullName: 'Stage 2 Active Mortgage Proposal', category: 'Betterway OS', plainMeaning: 'Interested Lead currently reviewing CBUAE DBR calculations, LTV numbers, and 3-bank comparisons.', example: 'Proposal sent via Document Studio.' },
-  { term: 'Case Login', fullName: 'Stage 3 Official Client Application', category: 'Betterway OS', plainMeaning: 'Committed Client with full Main + Co-Borrower KYC, work emails, Information Sheet, and auto-provisioned Client Portal.', example: 'BW-LGN-2026-4105 handed off to Elton Frank.' },
+  { term: 'Case Login', fullName: 'Stage 3 Official Client Application', category: 'Betterway OS', plainMeaning: 'Committed Client with full Main + Co-Borrower KYC, work emails, Information Sheet, and auto-provisioned Client Portal.', example: 'BW-LGN-2026-4105 handed off to Operations Manager.' },
   { term: 'Information Sheet', fullName: 'Betterway Corporate Case Summary', category: 'Betterway OS', plainMeaning: 'Standardized signed summary of applicant income, liabilities, property, and bank choices attached to Bank Login mail.', example: 'Reviewed by Operations Manager before bank submission.' },
   { term: 'Client Portal', fullName: 'Isolated Borrower Upload Vault', category: 'Betterway OS', plainMeaning: 'Private borrower link (/portal) where a client securely uploads documents & tracks ONLY their own single application.', example: 'Auto-created with one-time Temp Password.' },
   { term: 'Daily Close', fullName: 'Mandatory EOD Report', category: 'Betterway OS', plainMeaning: '60-second end-of-shift log of calls, enquiries & cases progressed required before QR Shift Check-Out.', example: 'Submitted in Employees → Attendance Log.' },
@@ -807,7 +807,7 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
   {
     roleKey: 'OWNER',
     roleTitle: 'Owners & Managing Directors',
-    owner: 'Warda Kapadia & Shabib Siraj',
+    owner: 'Co-Owners (Managing Partner & Founder)',
     cadence: {
       morning: [
         'Open Owner Home (/os) & Executive Dashboard — review overnight bank reverts & red-flagged leads.',
@@ -823,7 +823,7 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
         'Verify Petty Cash balance and approve same-day staff expense claims.',
       ],
       weekly: [
-        'Run Weekly Pipeline & Bank Turnaround Audit with Team Manager (Daniel) & Operations Manager (Elton).',
+        'Run Weekly Pipeline & Bank Turnaround Audit with Sales Team Manager & Operations Manager.',
         'Review MOHRE WPS payroll readiness, visa expiry radar, and monthly volume vs AED target.',
       ],
     },
@@ -831,17 +831,17 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
   {
     roleKey: 'TEAM_MANAGER',
     roleTitle: 'Team Manager (Customer Handling & Case Login)',
-    owner: 'Daniel Xavier',
+    owner: 'Sales Team Manager',
     cadence: {
       morning: [
         'QR Check-In on Betterway_Mortgage Wi-Fi before 09:15 AM GST.',
         'Review all New Leads & Overdue Cold-Calling Follow-Ups; assign inquiries within 15 minutes.',
-        'Clear all unread Bank Revert doc requests from Operations Manager Elton Frank.',
+        'Clear all unread Bank Revert doc requests from the Operations Manager.',
       ],
       perDeal: [
         'Run 2026 CBUAE DBR + LTV Calculator & verify ALL credit card limits before quoting.',
         'Collect complete Main + Co-Borrower 1:1 documents + mandatory Official Work Emails.',
-        'Open Case Login (permanent BW-REF), generate Client Portal credentials, and send formal Handoff Alert to Elton Frank.',
+        'Open Case Login (permanent BW-REF), generate Client Portal credentials, and send formal Handoff Alert to Operations Manager.',
       ],
       endOfDay: [
         'Follow up on all pending client document uploads & bank reverts.',
@@ -856,17 +856,17 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
   {
     roleKey: 'OPERATIONS_MANAGER',
     roleTitle: 'Operations Manager (Bank Login, Mail & Closing)',
-    owner: 'Elton Frank',
+    owner: 'Operations Manager',
     cadence: {
       morning: [
         'QR Check-In on Betterway_Mortgage Wi-Fi; open Case Desk → Operations Review Queue.',
-        'Inspect every new Case Login & Information Sheet alerted by Daniel Xavier / Advisors.',
+        'Inspect every new Case Login & Information Sheet alerted by Sales Team Manager / Advisors.',
         'Check all open Bank Mail Threads for overnight underwriter replies.',
       ],
       perDeal: [
         'Verify CBUAE DBR ≤ 50%, Source of Down Payment, AECB status & Information Sheet completeness.',
         'Apply for Bank Login via Platform Mail using the EXACT SAME permanent Case Reference Number.',
-        'Log every bank revert email into Case Desk so missing docs trigger instant alerts to Daniel & Owners.',
+        'Log every bank revert email into Case Desk so missing docs trigger instant alerts to Sales Team Manager & Owners.',
         'Coordinate RICS Valuation, FOL signing, Developer NOC & DLD Trustee Transfer Day.',
       ],
       endOfDay: [
@@ -882,7 +882,7 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
   {
     roleKey: 'ADVISOR',
     roleTitle: 'Mortgage Advisors',
-    owner: 'Asif Khan & Reshma Rajan',
+    owner: 'Senior Mortgage Advisors',
     cadence: {
       morning: [
         'QR Check-In on Betterway_Mortgage Wi-Fi; review Today’s Cold Callbacks & Hot Follow-Ups.',
@@ -906,7 +906,7 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
   {
     roleKey: 'HR_MANAGER',
     roleTitle: 'HR Manager (People, Attendance & MOHRE Compliance)',
-    owner: 'Rahaba Azeez',
+    owner: 'HR & Licensing Manager',
     cadence: {
       morning: [
         'Review Oud Metha Reception QR Attendance Feed & late-flag exceptions after 09:15 AM GST.',
@@ -929,7 +929,7 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
   {
     roleKey: 'IT_SUPPORT',
     roleTitle: 'IT Support & Systems Administration',
-    owner: 'Muhammad Nusrik',
+    owner: 'Marketing & IT Lead',
     cadence: {
       morning: [
         'Verify Betterway_Mortgage office Wi-Fi router health (5 GHz Ch 44, Gateway 10.255.254.1, Etisalat DNS).',
@@ -1021,7 +1021,7 @@ export const CORPORATE_WORKBOOK_SHEETS: readonly WorkbookSheet[] = [
     id: 'wb-04',
     number: 'WS-04',
     title: 'Case Login & Dual-Applicant Document Gate',
-    purpose: 'Zero-rejection checklist verified by Team Manager BEFORE alerting Operations Manager Elton Frank.',
+    purpose: 'Zero-rejection checklist verified by Sales Team Manager BEFORE alerting Operations Manager.',
     fields: [
       'Passport + Residence Visa + Emirates ID (Front & Back) — Main & Co-Borrower',
       'Official Work Email verified for both applicants',
@@ -1041,7 +1041,7 @@ export const CORPORATE_WORKBOOK_SHEETS: readonly WorkbookSheet[] = [
       'Date/Time Bank Login Email Sent by Operations Manager + Attachments Count',
       'Bank Revert #1 Date, Exact Additional Docs Requested & Team Manager Alert Timestamp',
       'Document Re-Submission Date & Underwriter SLA Countdown',
-      'Owner Briefing Status (Warda Kapadia & Shabib Siraj Notified)',
+      'Owner Briefing Status (Co-Owners Notified)',
     ],
     completionRule: 'Zero bank emails kept solely in personal inbox — log every revert inside Case Desk within 30 minutes.',
   },

@@ -37,4 +37,4 @@
 
 ## Reporting a Vulnerability
 
-Report suspected vulnerabilities privately to the **Office Administrator** (`admin@betterwaymortgages.com`) or **Co-Owners**. Never open a public GitHub issue for security findings, and rotate any exposed credentials immediately across both Betterway OS and `betterwaymortgages.ae`.
+Report suspected vulnerabilities privately to the **Office Administrator** (`admin@betterwaymortgages.ae`) or **Co-Owners**. Never open a public GitHub issue for security findings, and rotate any exposed credentials immediately across both Betterway OS and `betterwaymortgages.ae`.

@@ -76,35 +76,40 @@ export function DigitalCardsPage() {
     load();
   }, []);
 
-  // Unified live directory combining canonical 9-staff roster + any newly issued custom cards
+  // Live directory driven from DB digital_cards (propagated whenever Owners edit staff accounts), falling back to default seats
   const staffDirectory = useMemo<DigitalCardStaffProfile[]>(() => {
     const map = new Map<string, DigitalCardStaffProfile>();
-    for (const s of BW_STAFF_ACCOUNTS) {
-      map.set(s.slug, {
-        slug: s.slug,
-        name: s.name,
-        nameAr: s.nameAr,
-        designation: s.designation,
-        department: s.department,
-        empCode: s.empCode,
-        email: s.email,
-        phone: s.phone,
-        linkedin: s.linkedin,
-        bio: s.bio,
-      });
-    }
+    const canonicalBySlug = new Map(BW_STAFF_ACCOUNTS.map((s) => [s.slug, s]));
     for (const c of cards) {
       const s = String(c.slug || '').trim();
       if (!s) continue;
-      if (!map.has(s)) {
-        map.set(s, {
-          slug: s,
-          name: String(c.full_name || 'Betterway Advisor'),
-          nameAr: c.name_ar ? String(c.name_ar) : undefined,
-          designation: String(c.designation || 'Mortgage Advisor'),
-          department: c.department ? String(c.department) : 'Advisory',
-          email: String(c.email || 'info@betterwaymortgages.com'),
-          phone: String(c.phone || '+971 55 155 4680'),
+      const canon = canonicalBySlug.get(s);
+      map.set(s, {
+        slug: s,
+        name: String(c.full_name || canon?.name || 'Betterway Advisor'),
+        nameAr: c.name_ar ? String(c.name_ar) : canon?.nameAr,
+        designation: String(c.designation || canon?.designation || 'Mortgage Advisor'),
+        department: c.department ? String(c.department) : canon?.department || 'Advisory',
+        empCode: canon?.empCode,
+        email: String(c.email || canon?.email || 'info@betterwaymortgages.ae'),
+        phone: String(c.phone || canon?.phone || '+971 55 155 4680'),
+        linkedin: c.linkedin_url ? String(c.linkedin_url) : canon?.linkedin,
+        bio: c.bio ? String(c.bio) : canon?.bio,
+      });
+    }
+    if (map.size === 0) {
+      for (const s of BW_STAFF_ACCOUNTS) {
+        map.set(s.slug, {
+          slug: s.slug,
+          name: s.name,
+          nameAr: s.nameAr,
+          designation: s.designation,
+          department: s.department,
+          empCode: s.empCode,
+          email: s.email,
+          phone: s.phone,
+          linkedin: s.linkedin,
+          bio: s.bio,
         });
       }
     }

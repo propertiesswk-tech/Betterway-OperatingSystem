@@ -270,7 +270,11 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
   app.get('/api/team', async req => {
     if (req.user?.party_id) throw forbidden('Staff only')
     const members = q.all(
-      `SELECT id, emp_code, name, email, designation, department_id, phone, active FROM users WHERE deleted_at IS NULL AND active = 1 ORDER BY id ASC`,
+      `SELECT u.id, u.emp_code, u.name, u.email, u.designation, u.department_id, u.phone, u.active, r.name AS role
+       FROM users u
+       LEFT JOIN roles r ON r.id = u.role_id
+       WHERE u.deleted_at IS NULL AND u.active = 1 AND u.party_id IS NULL
+       ORDER BY u.id ASC`,
     )
     return { ok: true, members }
   })
@@ -278,7 +282,11 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
   app.get('/api/team/dossiers', async req => {
     if (req.user?.party_id) throw forbidden('Staff only')
     const users = q.all<Record<string, any>>(
-      `SELECT id, emp_code, name, email, designation, department_id, phone, active, created_at FROM users WHERE deleted_at IS NULL AND active = 1 ORDER BY id ASC`,
+      `SELECT u.id, u.emp_code, u.name, u.email, u.designation, u.department_id, u.phone, u.active, u.created_at, r.name AS role_name
+       FROM users u
+       LEFT JOIN roles r ON r.id = u.role_id
+       WHERE u.deleted_at IS NULL AND u.active = 1 AND u.party_id IS NULL
+       ORDER BY u.id ASC`,
     )
     const employees = q.all<Record<string, any>>(
       `SELECT * FROM employees WHERE deleted_at IS NULL ORDER BY id ASC`,
@@ -322,6 +330,15 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
       // Deterministic UAE compliance dates fallback when not populated on employee record
       const baseYear = 2027
       const monthPad = String(((idx * 2) % 12) + 1).padStart(2, '0')
+      const liveRole = String(u.role_name || canonical?.role || 'ADVISOR')
+      const liveTier =
+        liveRole === 'OWNER'
+          ? 'Owner'
+          : liveRole === 'OFFICE_ADMIN'
+            ? 'Administration'
+            : liveRole === 'TEAM_MANAGER' || liveRole === 'OPERATIONS_MANAGER'
+              ? 'Management'
+              : 'Specialist'
       return {
         id: Number(u.id),
         empCode: String(u.emp_code || canonical?.empCode || `BW-${String(u.id).padStart(3, '0')}`),
@@ -329,24 +346,24 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
         nameAr: canonical?.nameAr || '',
         email: String(u.email || ''),
         phone: String(u.phone || canonical?.phone || '+971 55 155 4680'),
-        role: canonical?.role || 'ADVISOR',
-        tier: canonical?.tier || 'Specialist',
+        role: liveRole,
+        tier: liveTier,
         designation: String(u.designation || canonical?.designation || 'Mortgage Advisor'),
         department: canonical?.department || 'Mortgage Advisory',
         joinDate: String(emp?.join_date || (u.created_at ? String(u.created_at).slice(0, 10) : '2025-01-15')),
-        seatLabel: canonical?.role === 'OWNER' ? 'Executive Boardroom · Oud Metha HQ' : `Desk #${idx + 1} · Al Nasr Plaza HQ`,
+        seatLabel: liveRole === 'OWNER' ? 'Executive Boardroom · Oud Metha HQ' : `Desk #${idx + 1} · Al Nasr Plaza HQ`,
         digitalCardSlug: slug,
         emiratesIdNo: String(emp?.emirates_id || `784-199${idx}-${1000000 + idx * 1357}-1`),
         emiratesIdExpiry: String(emp?.emirates_id_expiry || `${baseYear}-${monthPad}-18`),
         visaNumber: String(emp?.visa_no || `201/2025/${1193921 + idx * 17}`),
         visaExpiry: String(emp?.visa_expiry || `${baseYear}-${monthPad}-25`),
-        reraDetLicenceNo: canonical?.role === 'OWNER' ? 'DET-1193921 · DUL-CC5804' : `BW-ADV-1193921-${String(idx + 1).padStart(2, '0')}`,
+        reraDetLicenceNo: liveRole === 'OWNER' ? 'DET-1193921 · DUL-CC5804' : `BW-ADV-1193921-${String(idx + 1).padStart(2, '0')}`,
         reraDetExpiry: `${baseYear + 1}-03-31`,
         molPersonId: String(emp?.mol_person_id || `MOL-${11939210 + idx}`),
         basicSalaryAed: emp?.basic_salary ? fromCents(Number(emp.basic_salary)) : canonical?.basicSalaryAed ?? 12000,
         housingAllowanceAed: emp?.housing_allowance ? fromCents(Number(emp.housing_allowance)) : 3000,
         transportAllowanceAed: emp?.transport_allowance ? fromCents(Number(emp.transport_allowance)) : 1500,
-        commissionSplitPct: canonical?.role === 'OWNER' ? 100 : canonical?.role === 'ADVISOR' || canonical?.role === 'TEAM_MANAGER' ? 50 : 0,
+        commissionSplitPct: liveRole === 'OWNER' ? 100 : liveRole === 'ADVISOR' || liveRole === 'TEAM_MANAGER' ? 50 : 0,
         monthlyTargetAed: canonical?.monthlyTargetAed ?? 8_000_000,
         iban: String(emp?.bank_iban || ''),
         activeCasesCount: activeCases.length,

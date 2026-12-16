@@ -182,7 +182,7 @@ export function ClientVaultPage() {
       referenceCode: activeCase.refId,
       clientName: activeCase.mainApplicant?.fullName,
       advisorName: activeCase.createdByName || user?.name || 'Betterway Compliance Desk',
-      advisorEmail: user?.email || 'info@betterwaymortgages.com',
+      advisorEmail: user?.email || 'info@betterwaymortgages.ae',
       executiveSummary: `CBUAE 18-Document Vault compliance audit for ${activeCase.refId}. Mandatory completion: ${activeCase.mandatoryVerified}/${activeCase.mandatoryCount} (${activeCase.completionPct}%).`,
       metrics: [
         { label: 'Completion', value: `${activeCase.completionPct}%`, hint: `${activeCase.mandatoryVerified}/${activeCase.mandatoryCount} mandatory` },

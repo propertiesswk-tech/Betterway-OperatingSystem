@@ -27,6 +27,7 @@ import {
   BW_OFFICIAL_WEBSITES,
   BW_TRADING_NAME,
 } from '../../shared/corporate-footer'
+import { normalizeBwEmail } from '../../shared/bw-staff-access'
 import { checkDbRateLimit } from '../lib/pg-pubsub'
 import { encryptSecret, decryptSecret, publicSettings, hmacWithAppSecret } from '../settings'
 import { audit } from '../engine'
@@ -171,7 +172,14 @@ export const authRoutes: FastifyPluginAsync = async app => {
     const rl = checkDbRateLimit(`auth:forgot:${ip}`, 10, 900)
     if (!rl.allowed) return reply.code(429).send({ error: 'Too many requests' })
 
-    const row = q.get<{ id: number; name: string }>(`SELECT id, name FROM users WHERE lower(email) = ? AND deleted_at IS NULL AND active = 1`, email)
+    const normalized = normalizeBwEmail(email)
+    const aeFallback = email.endsWith('@betterwaymortgages.com')
+      ? email.replace(/@betterwaymortgages\.com$/i, '@betterwaymortgages.ae')
+      : normalized
+    const row =
+      q.get<{ id: number; name: string }>(`SELECT id, name FROM users WHERE lower(email) = ? AND deleted_at IS NULL AND active = 1`, email) ||
+      q.get<{ id: number; name: string }>(`SELECT id, name FROM users WHERE lower(email) = ? AND deleted_at IS NULL AND active = 1`, normalized) ||
+      q.get<{ id: number; name: string }>(`SELECT id, name FROM users WHERE lower(email) = ? AND deleted_at IS NULL AND active = 1`, aeFallback)
     if (row) {
       const resetToken = crypto.randomBytes(24).toString('base64url')
       const tokenHash = hmacWithAppSecret(`pwreset:${resetToken}`)

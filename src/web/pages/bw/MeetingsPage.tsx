@@ -79,7 +79,7 @@ export function MeetingsPage() {
   // Create / schedule form
   const [title, setTitle] = useState('');
   const [permanentRef, setPermanentRef] = useState('');
-  const [participantsText, setParticipantsText] = useState('Warda Kapadia, Daniel Xavier, Elton Frank');
+  const [participantsText, setParticipantsText] = useState('Co-Owners, Sales Team Manager, Operations Manager');
   const [scheduledAt, setScheduledAt] = useState(() => new Date(Date.now() + 3600_000).toISOString().slice(0, 16));
   const [extProvider, setExtProvider] = useState<string>('zoom');
   const [extUrl, setExtUrl] = useState('');

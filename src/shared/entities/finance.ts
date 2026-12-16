@@ -609,7 +609,7 @@ export const finance: EntityDef[] = [
     panel: true,
     statusField: 'status',
     noDelete: true,
-    description: 'Requires strict 2-of-2 Dual-Owner approval (Warda Kapadia + Shabib Siraj) before payout release.',
+    description: 'Requires strict 2-of-2 Dual-Owner approval before payout release.',
     fields: [
       T('payout_no', 'Request No.', { readonly: true, list: true, search: true, section: 'Payout Request' }),
       S('request_type', 'Payout Type', ['Advisor Commission', 'Partner Agency Payout', 'Vendor Payment', 'Owner Draw', 'Client Refund'], {

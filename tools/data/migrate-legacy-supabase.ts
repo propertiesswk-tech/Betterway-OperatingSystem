@@ -5,6 +5,7 @@ import { isPg, mainDb, openDatabase, openPg, PgDatabase, q, runInDb, tx } from '
 import { syncSchema } from '../../src/server/schema'
 import { seedReference } from '../../src/server/seed'
 import { nowIso, toCents, todayStr } from '../../src/server/util'
+import { normalizeBwEmail } from '../../src/shared/bw-staff-access'
 
 export interface PgQueryable {
   query: (sql: string, params?: any[]) => Promise<{ rows: any[] }>
@@ -163,16 +164,21 @@ export async function migrateLegacySupabase(
       }
       const defaultBankId = q.val<number>(`SELECT id FROM banks WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 1`) ?? 1
 
-      // 1. Users (preserving legacy scrypt hashes verbatim)
+      // 1. Users (preserving legacy scrypt hashes verbatim, upgrading .com corporate emails to .ae)
       const userMap = new Map<string, number>()
       for (const u of legacyUsers) {
-        const email = String(u.email ?? '').trim().toLowerCase()
-        if (!email) continue
+        const rawEmail = String(u.email ?? '').trim().toLowerCase()
+        if (!rawEmail) continue
+        const email = normalizeBwEmail(rawEmail)
         const roleId = roleIdByName.get(mapLegacyRoleName(u.role).toLowerCase()) ?? null
-        const existing = q.get<{ id: number }>(
-          `SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL`,
-          email,
-        )
+        const existing =
+          q.get<{ id: number }>(`SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, email) ||
+          (u.emp_code
+            ? q.get<{ id: number }>(
+                `SELECT id FROM users WHERE emp_code IS NOT NULL AND upper(emp_code) = ? AND deleted_at IS NULL`,
+                String(u.emp_code).trim().toUpperCase(),
+              )
+            : undefined)
         let uid: number
         if (existing) {
           q.run(

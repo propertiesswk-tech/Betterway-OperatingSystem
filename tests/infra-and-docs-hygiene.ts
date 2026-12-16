@@ -362,7 +362,7 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
         assert.equal(mobPost.json().release.build, 51)
 
         // Owner cookie fallback must enforce X-BW-Client CSRF header
-        const ownerRow = db.prepare(`SELECT id FROM users WHERE lower(email) = 'warda@betterwaymortgages.com'`).get() as { id: number }
+        const ownerRow = db.prepare(`SELECT id FROM users WHERE lower(email) = 'warda@betterwaymortgages.ae'`).get() as { id: number }
         const ownerSess = createSession(ownerRow.id, '127.0.0.1', 'infra-test')
         const noCsrfPost = await app.inject({
           method: 'POST',

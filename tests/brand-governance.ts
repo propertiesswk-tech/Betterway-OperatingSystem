@@ -15,6 +15,7 @@ import {
   getCaseLoginScope,
   getOwnerSuiteTitle,
   isOwnerBwUser,
+  normalizeBwEmail,
   resolveBwRole,
 } from '../src/shared/bw-staff-access'
 import {
@@ -84,38 +85,52 @@ assert.equal(owners.length, 2, 'Exactly 2 OWNER accounts required')
 assert.equal(BW_OWNERS.length, 2, 'BW_OWNERS must export exactly 2 owners')
 assert.deepEqual(
   owners.map(o => o.email).sort(),
-  ['shabib@betterwaymortgages.com', 'warda@betterwaymortgages.com'],
+  ['shabib@betterwaymortgages.ae', 'warda@betterwaymortgages.ae'],
 )
 
-const warda = BW_STAFF_ACCOUNTS.find(a => a.email === 'warda@betterwaymortgages.com')!
-const shabib = BW_STAFF_ACCOUNTS.find(a => a.email === 'shabib@betterwaymortgages.com')!
-const admin = BW_STAFF_ACCOUNTS.find(a => a.email === 'admin@betterwaymortgages.com')!
-const daniel = BW_STAFF_ACCOUNTS.find(a => a.email === 'daniel@betterwaymortgages.com')!
-const elton = BW_STAFF_ACCOUNTS.find(a => a.email === 'elton@betterwaymortgages.com')!
-const rahaba = BW_STAFF_ACCOUNTS.find(a => a.email === 'rahaba@betterwaymortgages.com')!
-const nusrik = BW_STAFF_ACCOUNTS.find(a => a.email === 'nusrik@betterwaymortgages.com')!
-const asif = BW_STAFF_ACCOUNTS.find(a => a.email === 'asif@betterwaymortgages.com')!
-const reshma = BW_STAFF_ACCOUNTS.find(a => a.email === 'reshma@betterwaymortgages.com')!
+// Zero hardcoded personal staff names in seeded display names & every email uses @betterwaymortgages.ae
+for (const acc of BW_STAFF_ACCOUNTS) {
+  assert.ok(acc.email.endsWith('@betterwaymortgages.ae'), `Seeded seat must use @betterwaymortgages.ae: ${acc.email}`)
+  assert.doesNotMatch(
+    acc.name,
+    /\b(?:warda|shabib|daniel|elton|rahaba|nusrik|asif|reshma|kapadia|siraj|xavier|azeez|rajan)\b/i,
+    `Seeded display name must be role-based (zero hardcoded personal names): ${acc.name}`,
+  )
+}
 
-assert.equal(warda.empCode, 'BW-001')
-assert.equal(shabib.empCode, 'BW-002')
+assert.equal(normalizeBwEmail('warda@betterwaymortgages.com'), 'warda@betterwaymortgages.ae')
+assert.equal(normalizeBwEmail('shabib@betterwaymortgages.com'), 'shabib@betterwaymortgages.ae')
+assert.equal(normalizeBwEmail('admin@betterwaymortgages.com'), 'admin@betterwaymortgages.ae')
+
+const owner1 = BW_STAFF_ACCOUNTS.find(a => a.email === 'warda@betterwaymortgages.ae')!
+const owner2 = BW_STAFF_ACCOUNTS.find(a => a.email === 'shabib@betterwaymortgages.ae')!
+const admin = BW_STAFF_ACCOUNTS.find(a => a.email === 'admin@betterwaymortgages.ae')!
+const teamMgr = BW_STAFF_ACCOUNTS.find(a => a.email === 'manager@betterwaymortgages.ae')!
+const opsMgr = BW_STAFF_ACCOUNTS.find(a => a.email === 'operations@betterwaymortgages.ae')!
+const hrMgr = BW_STAFF_ACCOUNTS.find(a => a.email === 'hr@betterwaymortgages.ae')!
+const mktLead = BW_STAFF_ACCOUNTS.find(a => a.email === 'marketing@betterwaymortgages.ae')!
+const advisor1 = BW_STAFF_ACCOUNTS.find(a => a.email === 'advisor1@betterwaymortgages.ae')!
+const advisor2 = BW_STAFF_ACCOUNTS.find(a => a.email === 'advisor2@betterwaymortgages.ae')!
+
+assert.equal(owner1.empCode, 'BW-001')
+assert.equal(owner2.empCode, 'BW-002')
 assert.equal(admin.empCode, 'BW-000')
-assert.equal(daniel.empCode, 'BW-003')
-assert.equal(elton.empCode, 'BW-004')
-assert.equal(rahaba.empCode, 'BW-005')
-assert.equal(nusrik.empCode, 'BW-006')
-assert.equal(asif.empCode, 'BW-007')
-assert.equal(reshma.empCode, 'BW-008')
+assert.equal(teamMgr.empCode, 'BW-003')
+assert.equal(opsMgr.empCode, 'BW-004')
+assert.equal(hrMgr.empCode, 'BW-005')
+assert.equal(mktLead.empCode, 'BW-006')
+assert.equal(advisor1.empCode, 'BW-007')
+assert.equal(advisor2.empCode, 'BW-008')
 
 // Role & scope guards
-assert.equal(isOwnerBwUser(warda), true)
-assert.equal(isOwnerBwUser(shabib), true)
+assert.equal(isOwnerBwUser(owner1), true)
+assert.equal(isOwnerBwUser(owner2), true)
 assert.equal(isOwnerBwUser(admin), false)
-assert.equal(isOwnerBwUser({ email: asif.email, role: 'OWNER' }), false, 'Non-owner email cannot spoof OWNER')
-assert.equal(isOwnerBwUser({ ...warda, party_id: 42 }), false, 'Portal users can never be OWNER')
+assert.equal(isOwnerBwUser({ email: advisor1.email, role: 'OWNER' }), false, 'Non-owner email cannot spoof OWNER')
+assert.equal(isOwnerBwUser({ ...owner1, party_id: 42 }), false, 'Portal users can never be OWNER')
 
 // Regression: non-owner email claiming OWNER role must fail closed across BOTH isOwnerBwUser and resolveBwRole
-const rogueOwnerClaim = { email: 'rogue@betterwaymortgages.com', role: 'OWNER' }
+const rogueOwnerClaim = { email: 'rogue@betterwaymortgages.ae', role: 'OWNER' }
 assert.equal(isOwnerBwUser(rogueOwnerClaim), false, 'Rogue email claiming OWNER must be denied by isOwnerBwUser')
 assert.equal(resolveBwRole(rogueOwnerClaim), null, 'Rogue email claiming OWNER must fail closed in resolveBwRole')
 assert.equal(getCaseLoginScope(rogueOwnerClaim), 'CREATOR_ONLY', 'Rogue email claiming OWNER must never receive OWNER_ALL_COMPANY')
@@ -123,54 +138,60 @@ assert.equal(canAccessClientVault(rogueOwnerClaim), false, 'Rogue email claiming
 assert.equal(canAccessAdminLogic(rogueOwnerClaim), false, 'Rogue email claiming OWNER must be denied Admin Logic')
 assert.equal(canAccessMasterLog(rogueOwnerClaim), false, 'Rogue email claiming OWNER must be denied Master Log')
 
-for (const missingEmailOwner of [{ role: 'OWNER' }, { email: '', role: 'OWNER' }, { email: null, role: 'OWNER' }] as const) {
+for (const missingEmailOwner of [
+  { role: 'OWNER' },
+  { email: '', role: 'OWNER' },
+  { email: null, role: 'OWNER' },
+  { email: '', role: 'OWNER', dbVerified: true },
+] as const) {
   assert.equal(isOwnerBwUser(missingEmailOwner), false, 'Missing/empty email claiming OWNER must be denied by isOwnerBwUser')
   assert.equal(resolveBwRole(missingEmailOwner), null, 'Missing/empty email claiming OWNER must fail closed in resolveBwRole')
   assert.equal(getCaseLoginScope(missingEmailOwner), 'CREATOR_ONLY', 'Missing/empty email claiming OWNER must never receive OWNER_ALL_COMPANY')
 }
 
-assert.equal(getCaseLoginScope(warda), 'OWNER_ALL_COMPANY')
-assert.equal(getCaseLoginScope(shabib), 'OWNER_ALL_COMPANY')
-assert.equal(getCaseLoginScope(elton), 'OPERATIONS_TEAM_DESK')
-assert.equal(getCaseLoginScope(daniel), 'TEAM_MANAGER_DESK')
-assert.equal(getCaseLoginScope(asif), 'CREATOR_ONLY')
-assert.equal(getCaseLoginScope(reshma), 'CREATOR_ONLY')
+assert.equal(getCaseLoginScope(owner1), 'OWNER_ALL_COMPANY')
+assert.equal(getCaseLoginScope(owner2), 'OWNER_ALL_COMPANY')
+assert.equal(getCaseLoginScope(opsMgr), 'OPERATIONS_TEAM_DESK')
+assert.equal(getCaseLoginScope(teamMgr), 'TEAM_MANAGER_DESK')
+assert.equal(getCaseLoginScope(advisor1), 'CREATOR_ONLY')
+assert.equal(getCaseLoginScope(advisor2), 'CREATOR_ONLY')
 
-assert.equal(getOwnerSuiteTitle(warda), "Warda's Place")
-assert.equal(getOwnerSuiteTitle(shabib), "Shabib's Corner")
-assert.equal(getOwnerSuiteTitle(asif), '')
+assert.equal(getOwnerSuiteTitle(owner1), 'Executive Suite — Managing Partner')
+assert.equal(getOwnerSuiteTitle(owner2), 'Executive Suite — Founder')
+assert.equal(getOwnerSuiteTitle({ ...owner1, name: 'Managing Partner Custom' }), 'Managing Partner Custom — Executive Suite')
+assert.equal(getOwnerSuiteTitle(advisor1), '')
 
-assert.equal(canAccessAdminLogic(warda), true)
+assert.equal(canAccessAdminLogic(owner1), true)
 assert.equal(canAccessAdminLogic(admin), true)
-assert.equal(canAccessAdminLogic(asif), false)
+assert.equal(canAccessAdminLogic(advisor1), false)
 
-assert.equal(canUseAdvisorDesk(asif), true)
-assert.equal(canUseAdvisorDesk(daniel), true)
-assert.equal(canUseAdvisorDesk(elton), true)
-assert.equal(canUseAdvisorDesk(rahaba), false)
+assert.equal(canUseAdvisorDesk(advisor1), true)
+assert.equal(canUseAdvisorDesk(teamMgr), true)
+assert.equal(canUseAdvisorDesk(opsMgr), true)
+assert.equal(canUseAdvisorDesk(hrMgr), false)
 
-assert.equal(canAccessClientVault(warda), true)
+assert.equal(canAccessClientVault(owner1), true)
 assert.equal(canAccessClientVault(admin), true)
-assert.equal(canAccessClientVault(asif), false)
+assert.equal(canAccessClientVault(advisor1), false)
 
-assert.equal(canPrintReceptionQr(warda), true)
+assert.equal(canPrintReceptionQr(owner1), true)
 assert.equal(canPrintReceptionQr(admin), true)
-assert.equal(canPrintReceptionQr(rahaba), true)
-assert.equal(canPrintReceptionQr(asif), false)
+assert.equal(canPrintReceptionQr(hrMgr), true)
+assert.equal(canPrintReceptionQr(advisor1), false)
 
-assert.equal(canAccessFieldLiveMap(warda), true)
-assert.equal(canAccessFieldLiveMap(daniel), true)
-assert.equal(canAccessFieldLiveMap(elton), true)
-assert.equal(canAccessFieldLiveMap(asif), false)
+assert.equal(canAccessFieldLiveMap(owner1), true)
+assert.equal(canAccessFieldLiveMap(teamMgr), true)
+assert.equal(canAccessFieldLiveMap(opsMgr), true)
+assert.equal(canAccessFieldLiveMap(advisor1), false)
 
-assert.equal(canAccessMasterLog(warda), true)
+assert.equal(canAccessMasterLog(owner1), true)
 assert.equal(canAccessMasterLog(admin), true)
-assert.equal(canAccessMasterLog(asif), false)
+assert.equal(canAccessMasterLog(advisor1), false)
 
-assert.equal(canAccessDocumentTemplates(warda), true)
+assert.equal(canAccessDocumentTemplates(owner1), true)
 assert.equal(canAccessDocumentTemplates(admin), true)
-assert.equal(canAccessDocumentTemplates(rahaba), true)
-assert.equal(canAccessDocumentTemplates(asif), false)
+assert.equal(canAccessDocumentTemplates(hrMgr), true)
+assert.equal(canAccessDocumentTemplates(advisor1), false)
 
 // 2. Corporate Identity & Footer
 assert.equal(BW_COMPANY_NAME, 'Betterway Mortgage Broker L.L.C')
@@ -178,7 +199,7 @@ assert.equal(BW_TRADING_NAME, 'Betterway Mortgages')
 assert.equal(BW_DET_LICENCE, '1193921')
 assert.equal(BW_DUL_NUMBER, 'CC5804')
 assert.equal(BW_COMPANY_PHONE, '+971 55 155 4680')
-assert.equal(BW_COMPANY_EMAIL, 'info@betterwaymortgages.com')
+assert.equal(BW_COMPANY_EMAIL, 'info@betterwaymortgages.ae')
 assert.equal(BW_COMPANY_PRIMARY_WEBSITE, 'betterwaymortgages.ae')
 assert.ok(BW_COMPANY_ADDRESS.includes('Office 603, B1'))
 assert.ok(BW_COMPANY_HOURS.includes('09:25'))
@@ -252,8 +273,8 @@ assert.ok(Array.isArray(insideManifest.icons) && insideManifest.icons.length >= 
 assert.equal(config.pgSchema, 'betterway')
 assert.equal(config.publicUrl, 'https://os.betterwaymortgages.ae')
 assert.equal(config.websiteUrl, 'https://betterwaymortgages.ae')
-assert.ok(config.accounts.ownerEmail === 'warda@betterwaymortgages.com')
-assert.ok(config.accounts.owner2Email === 'shabib@betterwaymortgages.com')
+assert.ok(config.accounts.ownerEmail === 'warda@betterwaymortgages.ae')
+assert.ok(config.accounts.owner2Email === 'shabib@betterwaymortgages.ae')
 
 assert.equal(toCents(1234.56), 123456)
 assert.equal(fromCents(123456), 1234.56)

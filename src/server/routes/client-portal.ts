@@ -201,7 +201,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async app => {
       `portal-note:${row.id}:${Date.now()}`,
     )
     notifyByEmail(
-      'daniel@betterwaymortgages.com',
+      'manager@betterwaymortgages.ae',
       `Client Note · ${row.ref_id}`,
       `${authorName}: ${parsed.message.slice(0, 120)}`,
       `/case-logins/${row.id}`,

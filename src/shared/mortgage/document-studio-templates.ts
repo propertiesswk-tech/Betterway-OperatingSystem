@@ -852,7 +852,7 @@ POST-CLOSING CHECKLIST
 Thank you for trusting Betterway Mortgages LLC. We remain your lifetime UAE mortgage partner!
 
 Warm regards,
-Warda Kapadia & Shabib Siraj · Founders
+Co-Owners · Managing Partner & Founder
 & Your Advisor [Advisor_Name] — Betterway Mortgages LLC`,
   },
   {
@@ -1035,8 +1035,8 @@ IT IS HEREBY RESOLVED BY THE PARTNERS / MANAGEMENT OF BETTERWAY MORTGAGES LLC TH
 
 3. This Resolution shall remain valid until formally revoked in writing by the Partners of Betterway Mortgages LLC.
 
-Partner / Managing Director: Warda Kapadia      Signature: ______________________
-Partner / Managing Director: Shabib Siraj       Signature: ______________________
+Co-Owner / Managing Partner: [Co_Owner_1_Name]      Signature: ______________________
+Co-Owner / Founder:          [Co_Owner_2_Name]      Signature: ______________________
 Company Stamp:`,
   },
   {
@@ -1154,7 +1154,7 @@ MONTHLY REMUNERATION DETAILS (VIA UAE WPS)
 This certificate is issued strictly at the request of the employee for banking / administrative purposes without binding financial obligation upon Betterway Mortgages LLC.
 
 Authorised Signatory: [HR_Or_Owner_Name] · [HR_Or_Owner_Title]
-Official HR Verification Email: hr@betterwaymortgages.com`,
+Official HR Verification Email: hr@betterwaymortgages.ae`,
   },
   {
     id: 'ds-35-hr-warning-probation',
@@ -1291,7 +1291,7 @@ APPLICANT(S): [Applicant_Full_Name] & [Co_Borrower_Full_Name]
 3. COMPLIANCE CONCLUSION & MLRO SIGN-OFF
 - Recommended Action: [Approve_Standard_Or_Escalate_Owner]
 - Compliance Officer / MLRO: [Compliance_Officer_Name]
-- Owner Approval (Warda / Shabib): ___________________________`,
+- Co-Owner Approval: ___________________________`,
   },
   {
     id: 'ds-40-complaint-ack',
@@ -1317,7 +1317,7 @@ INVESTIGATION & RESOLUTION SUMMARY
 - Findings & Corrective Action Taken: [Resolution_Details]
 - Target / Final Resolution Date: [Resolution_Date]
 
-Should you require any further clarification, you may contact our Managing Directors directly at management@betterwaymortgages.com.
+Should you require any further clarification, you may contact our Managing Directors directly at management@betterwaymortgages.ae.
 
 Sincerely,
 Client Protection & Compliance Desk

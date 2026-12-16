@@ -269,7 +269,7 @@ export function MortgageDeskPage() {
   const [studioDoc, setStudioDoc] = useState<StudioDocumentPayload | null>(null);
 
   const advisorName = user?.name || 'Betterway Advisory Desk';
-  const advisorEmail = user?.email || 'info@betterwaymortgages.com';
+  const advisorEmail = user?.email || 'info@betterwaymortgages.ae';
 
   const reloadLiveRates = useCallback(async () => {
     const rates = await apiGet<LiveRatesApiPayload>('/api/v1/rates/live').catch(() => null);

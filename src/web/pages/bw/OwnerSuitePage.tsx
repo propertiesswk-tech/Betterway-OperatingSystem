@@ -18,6 +18,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Users,
 } from 'lucide-react';
 import { getOwnerSuiteTitle } from '@shared/bw-staff-access';
 import { parseBulkLeadText, type ParsedBulkLead } from '@shared/bulk-parser';
@@ -35,6 +36,7 @@ import {
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { DocumentPreviewStudio, type StudioDocumentPayload } from '../../components/studio/DocumentPreviewStudio';
 import { OwnerDecisionList } from '../../components/OwnerDecisionList';
+import { OwnerStaffManager } from '../../components/admin/OwnerStaffManager';
 import { fetchPendingDecisions, type OwnerDecisionItem } from '../../lib/ownerDecisions';
 import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 
@@ -46,7 +48,8 @@ type OwnerTab =
   | 'fast_vat_invoice'
   | 'bulk_parser'
   | 'vat_201'
-  | 'private_vault';
+  | 'private_vault'
+  | 'staff_accounts';
 
 interface DayMatrixRow {
   date: string;
@@ -266,7 +269,7 @@ export function OwnerSuitePage() {
       issueDate: plan.date,
       advisorName: user?.name || 'Managing Partner',
       advisorTitle: 'Co-Owner · Betterway Mortgage Broker L.L.C',
-      advisorEmail: user?.email || 'info@betterwaymortgages.com',
+      advisorEmail: user?.email || 'info@betterwaymortgages.ae',
       executiveSummary:
         plan.executiveNote ||
         'Daily sovereign operational pulse across outbound cold calling, permanent BW-REF lead minting, bank logins, FOLs, and 5% VAT DSA invoicing.',
@@ -601,6 +604,7 @@ export function OwnerSuitePage() {
           { id: 'bulk_parser', label: '6. Bulk WA/CSV Parser', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
           { id: 'vat_201', label: '7. FTA VAT 201', icon: <FileSpreadsheet className="w-3.5 h-3.5" /> },
           { id: 'private_vault', label: 'Private Vault & Quorum', icon: <Lock className="w-3.5 h-3.5" />, count: decisions.length },
+          { id: 'staff_accounts', label: 'Staff & Passwords', icon: <Users className="w-3.5 h-3.5" /> },
         ]}
       />
 
@@ -1326,6 +1330,9 @@ export function OwnerSuitePage() {
           </div>
         </div>
       )}
+
+      {/* Staff Accounts & Passwords Manager */}
+      {tab === 'staff_accounts' && <OwnerStaffManager onChanged={loadAll} />}
 
       {studioDoc && <DocumentPreviewStudio open={Boolean(studioDoc)} document={studioDoc} onClose={() => setStudioDoc(null)} />}
     </CorporatePageTransition>

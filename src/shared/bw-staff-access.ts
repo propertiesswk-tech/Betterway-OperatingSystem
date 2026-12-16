@@ -1,21 +1,26 @@
 /**
  * Betterway Mortgage Broker L.L.C — Official Staff Governance, Dual-Owner Quorum & RBAC Policy
  *
- * Canonical 9-Staff Roster across 7 Distinct Roles:
- * - Tier 1 — Dual Supreme Owners (OWNER — Full control, 2-of-2 sign-off on deletions & payouts):
- *   1. Warda Kapadia (warda@betterwaymortgages.com, BW-001, Founder & Managing Director — "Warda's Place")
- *   2. Shabib Siraj (shabib@betterwaymortgages.com, BW-002, Executive Director — "Shabib's Corner")
+ * Canonical 9-Seat Roster across 7 Distinct Roles (@betterwaymortgages.ae):
+ * - Tier 1 — Dual Co-Owners (OWNER — Full control, 2-of-2 sign-off on deletions & payouts):
+ *   1. Co-Owner — Managing Partner (warda@betterwaymortgages.ae, BW-001)
+ *   2. Co-Owner — Founder (shabib@betterwaymortgages.ae, BW-002)
  * - Tier 2 — Office & System Administration (OFFICE_ADMIN):
- *   3. Office Admin (admin@betterwaymortgages.com, BW-000 — under Owner oversight, Master Log proposals, Vault)
+ *   3. Office Administrator (admin@betterwaymortgages.ae, BW-000)
  * - Tier 3 — Management & Specialists:
- *   4. Daniel Xavier (daniel@betterwaymortgages.com, BW-003, TEAM_MANAGER — Advisory desk & online applications)
- *   5. Elton Frank (elton@betterwaymortgages.com, BW-004, OPERATIONS_MANAGER — Coordination & bank login desk)
- *   6. Rahaba Azeez (rahaba@betterwaymortgages.com, BW-005, HR_MANAGER — HR, visas, attendance & WPS payroll)
- *   7. Muhammad Nusrik (nusrik@betterwaymortgages.com, BW-006, IT_MARKETING — Website Studio & growth)
+ *   4. Sales Team Manager (manager@betterwaymortgages.ae, BW-003, TEAM_MANAGER)
+ *   5. Operations Manager (operations@betterwaymortgages.ae, BW-004, OPERATIONS_MANAGER)
+ *   6. HR & Licensing Manager (hr@betterwaymortgages.ae, BW-005, HR_MANAGER)
+ *   7. Marketing & IT Lead (marketing@betterwaymortgages.ae, BW-006, IT_MARKETING)
  * - Tier 4 — Mortgage Advisors (ADVISOR):
- *   8. Asif Khan (asif@betterwaymortgages.com, BW-007, ADVISOR — Creator-scoped Case Logins)
- *   9. Reshma Rajan (reshma@betterwaymortgages.com, BW-008, ADVISOR — Creator-scoped Case Logins)
+ *   8. Senior Mortgage Advisor 1 (advisor1@betterwaymortgages.ae, BW-007)
+ *   9. Senior Mortgage Advisor 2 (advisor2@betterwaymortgages.ae, BW-008)
+ *
+ * Every seat's display name, email, role, title, phone, and password is 100% editable
+ * by Owners in the Owner Dashboard.
  */
+
+export const BW_CORPORATE_DOMAIN = 'betterwaymortgages.ae'
 
 export type BwRole =
   | 'OWNER'
@@ -25,6 +30,16 @@ export type BwRole =
   | 'HR_MANAGER'
   | 'IT_MARKETING'
   | 'ADVISOR'
+
+export const BW_ALL_ROLES: readonly BwRole[] = [
+  'OWNER',
+  'OFFICE_ADMIN',
+  'TEAM_MANAGER',
+  'OPERATIONS_MANAGER',
+  'HR_MANAGER',
+  'IT_MARKETING',
+  'ADVISOR',
+] as const
 
 export type CaseLoginScope =
   | 'OWNER_ALL_COMPANY'
@@ -63,67 +78,65 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
   {
     id: 'USR-01',
     empCode: 'BW-001',
-    slug: 'warda-kapadia',
-    name: 'Warda Kapadia',
-    nameAr: 'وردة كاباديا',
-    email: 'warda@betterwaymortgages.com',
+    slug: 'managing-partner',
+    name: 'Co-Owner — Managing Partner',
+    nameAr: 'الشريك الإداري',
+    email: 'warda@betterwaymortgages.ae',
     phone: '+971585857900',
     whatsapp: '971585857900',
-    linkedin: 'https://ae.linkedin.com/in/warda-kapadia-b6b328132',
     role: 'OWNER',
     tier: 'Owner',
-    designation: 'Founder & Managing Director',
+    designation: 'Co-Owner — Managing Partner',
     department: 'Management & Ownership',
     category: 'Leadership',
-    avatarUrl: '/staff/warda-kapadia.jpg',
-    portraitUrl: '/staff/warda-kapadia-portrait-1080.webp',
-    mainPortraitUrl: '/staff/main/warda-kapadia-sm.webp',
-    initials: 'WK',
-    bio: 'Founder & Managing Director of Betterway Mortgage Broker L.L.C in Dubai, championing transparent, CBUAE-aligned borrower disclosures, multi-lender neutrality across 24 UAE banks, and disciplined one-on-one client advocacy.',
-    specialties: ['Founder Vision & Strategy', 'CBUAE Governance & Standards', 'Institutional Bank Partnerships'],
+    avatarUrl: null,
+    portraitUrl: null,
+    mainPortraitUrl: null,
+    initials: 'MP',
+    bio: 'Managing Partner at Betterway Mortgage Broker L.L.C in Dubai, championing transparent, CBUAE-aligned borrower disclosures, multi-lender neutrality across 24 UAE banks, and disciplined one-on-one client advocacy.',
+    specialties: ['Executive Strategy & Governance', 'CBUAE Compliance & Standards', 'Institutional Bank Partnerships'],
     monthlyTargetAed: 25_000_000,
     basicSalaryAed: 0,
-    executiveTitle: "Warda's Place",
-    privacyLaneTitle: "Warda's Client — Privacy Fast Track",
+    executiveTitle: 'Executive Suite — Managing Partner',
+    privacyLaneTitle: 'Managing Partner — Privacy Fast Track',
   },
   {
     id: 'USR-02',
     empCode: 'BW-002',
-    slug: 'shabib-siraj',
-    name: 'Shabib Siraj',
-    nameAr: 'شبيب سراج',
-    email: 'shabib@betterwaymortgages.com',
+    slug: 'founder',
+    name: 'Co-Owner — Founder',
+    nameAr: 'المؤسس الشريك',
+    email: 'shabib@betterwaymortgages.ae',
     phone: '+971551554680',
     whatsapp: '971551554680',
-    linkedin: 'https://ae.linkedin.com/in/shabib-siraj-bbaa2b301',
     role: 'OWNER',
     tier: 'Owner',
-    designation: 'Executive Director',
+    designation: 'Co-Owner — Founder',
     department: 'Management & Ownership',
     category: 'Leadership',
-    avatarUrl: '/staff/shabib-siraj.jpg',
-    portraitUrl: '/staff/shabib-siraj-portrait-1080.webp',
-    mainPortraitUrl: '/staff/main/shabib-siraj-sm.webp',
-    initials: 'SS',
-    bio: 'Brings 15+ years of in-house banking experience across world-class financial institutions alongside 8+ years as a Personal Investment Advisor handling High-Net-Worth Individuals (HNWI) in UAE Real Estate, structuring complex residential, commercial, and portfolio acquisitions.',
-    specialties: ['15+ Years In-House Banking Experience', '8+ Years HNWI UAE Real Estate Advisory', 'Private Client & Portfolio Structuring'],
+    avatarUrl: null,
+    portraitUrl: null,
+    mainPortraitUrl: null,
+    initials: 'CF',
+    bio: 'Co-Owner & Founder with deep UAE institutional banking and private-client real estate structuring experience across residential, commercial, and portfolio acquisitions.',
+    specialties: ['Institutional Banking & Credit', 'HNWI UAE Real Estate Advisory', 'Private Client & Portfolio Structuring'],
     monthlyTargetAed: 25_000_000,
     basicSalaryAed: 0,
-    executiveTitle: "Shabib's Corner",
-    privacyLaneTitle: "Shabib's Client — Privacy Fast Track",
+    executiveTitle: 'Executive Suite — Founder',
+    privacyLaneTitle: 'Founder — Privacy Fast Track',
   },
   {
     id: 'USR-00',
     empCode: 'BW-000',
     slug: 'office-admin',
-    name: 'Office Admin',
+    name: 'Office Administrator',
     nameAr: 'إدارة المكتب',
-    email: 'admin@betterwaymortgages.com',
+    email: 'admin@betterwaymortgages.ae',
     phone: '+971551554680',
     whatsapp: '971551554680',
     role: 'OFFICE_ADMIN',
     tier: 'Administration',
-    designation: 'Office & System Administrator',
+    designation: 'Office Administrator',
     department: 'Operations',
     category: 'Administration',
     avatarUrl: null,
@@ -140,21 +153,21 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
   {
     id: 'USR-03',
     empCode: 'BW-003',
-    slug: 'daniel-xavier',
-    name: 'Daniel Xavier',
-    nameAr: 'دانيال خافيير',
-    email: 'daniel@betterwaymortgages.com',
+    slug: 'sales-team-manager',
+    name: 'Sales Team Manager',
+    nameAr: 'مدير فريق المبيعات',
+    email: 'manager@betterwaymortgages.ae',
     phone: '+971551554680',
     whatsapp: '971551554680',
     role: 'TEAM_MANAGER',
     tier: 'Management',
-    designation: 'Team Manager',
+    designation: 'Sales Team Manager',
     department: 'Sales & Business Development',
     category: 'Advisory',
-    avatarUrl: '/staff/daniel-xavier.jpg',
-    portraitUrl: '/staff/daniel-xavier-portrait-1080.webp',
-    mainPortraitUrl: '/staff/main/daniel-xavier-sm.webp',
-    initials: 'DX',
+    avatarUrl: null,
+    portraitUrl: null,
+    mainPortraitUrl: null,
+    initials: 'TM',
     bio: 'Leads the Dubai mortgage advisory desk, guiding UAE residents, investors, and business owners through lender policy comparison, stressed DBR planning, and structured pre-approval preparation.',
     specialties: ['Residential & Villa Structuring', 'Multi-Bank Offer Comparison', 'Self-Employed & Non-Resident Cases'],
     monthlyTargetAed: 18_000_000,
@@ -165,10 +178,10 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
   {
     id: 'USR-04',
     empCode: 'BW-004',
-    slug: 'elton-frank',
-    name: 'Elton Frank',
-    nameAr: 'إلتون فرانك',
-    email: 'elton@betterwaymortgages.com',
+    slug: 'operations-manager',
+    name: 'Operations Manager',
+    nameAr: 'مدير العمليات',
+    email: 'operations@betterwaymortgages.ae',
     phone: '+971551554680',
     whatsapp: '971551554680',
     role: 'OPERATIONS_MANAGER',
@@ -176,10 +189,10 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
     designation: 'Operations Manager',
     department: 'Operations',
     category: 'Operations',
-    avatarUrl: '/staff/elton-frank.jpg',
-    portraitUrl: '/staff/elton-frank-portrait-1080.webp',
-    mainPortraitUrl: '/staff/main/elton-frank-sm.webp',
-    initials: 'EF',
+    avatarUrl: null,
+    portraitUrl: null,
+    mainPortraitUrl: null,
+    initials: 'OM',
     bio: 'Oversees end-to-end mortgage operations across bank valuation panels, developer NOC portals, Final Offer Letter verification, and Dubai Land Department Trustee transfer milestones.',
     specialties: ['Operations & SLA Governance', 'Bank Valuation & FOL Coordination', 'DLD Trustee Transfer Execution'],
     monthlyTargetAed: 0,
@@ -190,21 +203,21 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
   {
     id: 'USR-05',
     empCode: 'BW-005',
-    slug: 'rahaba-azeez',
-    name: 'Rahaba Azeez',
-    nameAr: 'رحبة عزيز',
-    email: 'rahaba@betterwaymortgages.com',
+    slug: 'hr-manager',
+    name: 'HR & Licensing Manager',
+    nameAr: 'مدير الموارد البشرية والترخيص',
+    email: 'hr@betterwaymortgages.ae',
     phone: '+971551554680',
     whatsapp: '971551554680',
     role: 'HR_MANAGER',
     tier: 'Specialist',
-    designation: 'HR',
+    designation: 'HR & Licensing Manager',
     department: 'HR',
     category: 'Growth & People',
-    avatarUrl: '/staff/rahaba-azeez.jpg',
-    portraitUrl: '/staff/rahaba-azeez-portrait-1080.webp',
-    mainPortraitUrl: '/staff/main/rahaba-azeez-sm.webp',
-    initials: 'RA',
+    avatarUrl: null,
+    portraitUrl: null,
+    mainPortraitUrl: null,
+    initials: 'HR',
     bio: 'Leads human resources, advisor onboarding, UAE MOHRE compliance, and team excellence standards across Betterway Mortgage Broker L.L.C in Dubai.',
     specialties: ['People Operations & Onboarding', 'UAE MOHRE & WPS Governance', 'Team Standards & Training'],
     monthlyTargetAed: 0,
@@ -215,23 +228,23 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
   {
     id: 'USR-06',
     empCode: 'BW-006',
-    slug: 'mohammad-nusrik',
-    name: 'Muhammad Nusrik',
-    nameAr: 'محمد نصريك',
-    email: 'nusrik@betterwaymortgages.com',
+    slug: 'marketing-it-lead',
+    name: 'Marketing & IT Lead',
+    nameAr: 'قائد التسويق وتقنية المعلومات',
+    email: 'marketing@betterwaymortgages.ae',
     phone: '+971551554680',
     whatsapp: '971551554680',
     role: 'IT_MARKETING',
     tier: 'Specialist',
-    designation: 'IT & Marketing',
+    designation: 'Marketing & IT Lead',
     department: 'Digital Marketing',
     category: 'Growth & People',
-    avatarUrl: '/staff/mohammad-nusrik.jpg',
-    portraitUrl: '/staff/mohammad-nusrik-portrait-1080.webp',
-    mainPortraitUrl: '/staff/main/mohammad-nusrik-sm.webp',
-    initials: 'MN',
-    bio: "Leads Betterway's IT architecture, BetterHub & BetterCore digital ecosystem, multilingual web growth, and data-driven marketing connecting UAE property buyers to our advisors.",
-    specialties: ['IT & Platform Engineering', 'Digital Growth & SEO/AEO', 'BetterHub & Campaign Architecture'],
+    avatarUrl: null,
+    portraitUrl: null,
+    mainPortraitUrl: null,
+    initials: 'IT',
+    bio: "Leads Betterway's IT architecture, Betterway OS digital ecosystem, multilingual web growth, and data-driven marketing connecting UAE property buyers to our advisors.",
+    specialties: ['IT & Platform Engineering', 'Digital Growth & SEO/AEO', 'Campaign & Portal Architecture'],
     monthlyTargetAed: 0,
     basicSalaryAed: 12_000,
     executiveTitle: null,
@@ -240,21 +253,21 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
   {
     id: 'USR-07',
     empCode: 'BW-007',
-    slug: 'asif-khan',
-    name: 'Asif Khan',
-    nameAr: 'آصف خان',
-    email: 'asif@betterwaymortgages.com',
+    slug: 'senior-advisor-1',
+    name: 'Senior Mortgage Advisor 1',
+    nameAr: 'مستشار رهن عقاري أول 1',
+    email: 'advisor1@betterwaymortgages.ae',
     phone: '+971551554680',
     whatsapp: '971551554680',
     role: 'ADVISOR',
     tier: 'Specialist',
-    designation: 'Advisor',
+    designation: 'Senior Mortgage Advisor',
     department: 'Sales & Business Development',
     category: 'Advisory',
-    avatarUrl: '/staff/asif-khan.jpg',
-    portraitUrl: '/staff/asif-khan-portrait-1080.webp',
-    mainPortraitUrl: '/staff/main/asif-khan-sm.webp',
-    initials: 'AK',
+    avatarUrl: null,
+    portraitUrl: null,
+    mainPortraitUrl: null,
+    initials: 'A1',
     bio: 'Advises homebuyers and existing UAE borrowers 1-on-1 on fixed-to-revert rate structures, buyout refinancing break-even analysis, and upfront Dubai Land Department closing budgets.',
     specialties: ['First-Home Resident Mortgages', 'Buyout & Refinance Modelling', 'Islamic & Conventional Comparison'],
     monthlyTargetAed: 14_000_000,
@@ -265,21 +278,21 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
   {
     id: 'USR-08',
     empCode: 'BW-008',
-    slug: 'reshma-rajan',
-    name: 'Reshma Rajan',
-    nameAr: 'ريشما راجان',
-    email: 'reshma@betterwaymortgages.com',
+    slug: 'senior-advisor-2',
+    name: 'Senior Mortgage Advisor 2',
+    nameAr: 'مستشار رهن عقاري أول 2',
+    email: 'advisor2@betterwaymortgages.ae',
     phone: '+971551554680',
     whatsapp: '971551554680',
     role: 'ADVISOR',
     tier: 'Specialist',
-    designation: 'Advisor',
+    designation: 'Senior Mortgage Advisor',
     department: 'Sales & Business Development',
     category: 'Advisory',
-    avatarUrl: '/staff/reshma-rajan.jpg',
-    portraitUrl: '/staff/reshma-rajan-portrait-1080.webp',
-    mainPortraitUrl: '/staff/main/reshma-rajan-sm.webp',
-    initials: 'RR',
+    avatarUrl: null,
+    portraitUrl: null,
+    mainPortraitUrl: null,
+    initials: 'A2',
     bio: 'Guides prospective buyers 1-on-1 through initial eligibility discovery, CBUAE DBR checks, and tailored lender checklists so every client moves smoothly toward written approval.',
     specialties: ['Initial DBR & LTV Discovery', 'Document Readiness Checklists', '1-on-1 Buyer Education'],
     monthlyTargetAed: 12_000_000,
@@ -295,6 +308,34 @@ export const BW_OWNER_EMAILS: ReadonlySet<string> = new Set(
   BW_OWNERS.map(o => o.email.toLowerCase()),
 )
 
+export const OWNER_EMAILS: ReadonlySet<string> = BW_OWNER_EMAILS
+
+/**
+ * Backwards-compatible mapping from legacy `.com` emails to canonical `@betterwaymortgages.ae` seats
+ * so existing Cloud SQL / SQLite deployments migrate cleanly with zero lockout.
+ */
+export const LEGACY_BW_EMAIL_MAP: Readonly<Record<string, string>> = {
+  'warda@betterwaymortgages.com': 'warda@betterwaymortgages.ae',
+  'shabib@betterwaymortgages.com': 'shabib@betterwaymortgages.ae',
+  'admin@betterwaymortgages.com': 'admin@betterwaymortgages.ae',
+  'manager@betterwaymortgages.com': 'manager@betterwaymortgages.ae',
+  'operations@betterwaymortgages.com': 'operations@betterwaymortgages.ae',
+  'hr@betterwaymortgages.com': 'hr@betterwaymortgages.ae',
+  'marketing@betterwaymortgages.com': 'marketing@betterwaymortgages.ae',
+  'advisor1@betterwaymortgages.com': 'advisor1@betterwaymortgages.ae',
+  'advisor2@betterwaymortgages.com': 'advisor2@betterwaymortgages.ae',
+}
+
+/**
+ * Normalizes a Betterway email address (trim + lowercase) and maps known legacy
+ * `.com` corporate seats to their canonical `@betterwaymortgages.ae` address.
+ */
+export function normalizeBwEmail(email: string | null | undefined): string {
+  const clean = String(email || '').trim().toLowerCase()
+  if (!clean) return ''
+  return LEGACY_BW_EMAIL_MAP[clean] ?? clean
+}
+
 export interface BwAccessUser {
   id?: string | number | null
   empCode?: string | null
@@ -303,19 +344,22 @@ export interface BwAccessUser {
   email?: string | null
   name?: string | null
   role?: string | null
+  bw_role?: string | null
   role_name?: string | null
   isOwner?: boolean | null
+  active?: boolean | number | null
+  dbVerified?: boolean | null
   party_id?: number | null
   permissions?: '*' | Record<string, string[]> | null
 }
 
 export function hardcodedBwAccountFor(email: string | null | undefined): BwStaffAccount | undefined {
-  const clean = String(email || '').trim().toLowerCase()
+  const clean = normalizeBwEmail(email)
   if (!clean) return undefined
   return BW_STAFF_ACCOUNTS.find(a => a.email.toLowerCase() === clean)
 }
 
-function parseRoleString(raw: string | null | undefined): BwRole | null {
+export function parseBwRoleString(raw: string | null | undefined): BwRole | null {
   const s = String(raw || '').trim().toUpperCase().replace(/[\s-]+/g, '_')
   if (!s) return null
   if (s === 'OWNER') return 'OWNER'
@@ -330,22 +374,42 @@ function parseRoleString(raw: string | null | undefined): BwRole | null {
 
 /**
  * Resolves the authoritative role for a user.
- * Seeded staff emails are locked to their canonical role in code so no DB edit or token claim can elevate an account.
+ * - Always fails closed when user is missing, is a client portal user, or has an empty/missing email.
+ * - When `dbVerified === true` (loaded from an active DB `users JOIN roles` row with a non-empty email),
+ *   respects the live DB user's assigned role so Owner Dashboard edits take effect immediately.
+ * - For unverified/stateless objects, seeded seats are locked to their canonical role and arbitrary
+ *   unverified OWNER claims fail closed (`null`).
  */
 export function resolveBwRole(user: BwAccessUser | null | undefined): BwRole | null {
   if (!user || user.party_id) return null
-  const fixed = hardcodedBwAccountFor(user.email)
+  const email = normalizeBwEmail(user.email)
+  if (!email) return null
+
+  const parsed = parseBwRoleString(user.bw_role || user.role_name || user.role)
+
+  if (user.dbVerified === true && user.active !== false && user.active !== 0) {
+    if (parsed) return parsed
+  }
+
+  const fixed = hardcodedBwAccountFor(email)
   if (fixed) return fixed.role
-  const parsed = parseRoleString(user.role_name || user.role)
+
   if (parsed === 'OWNER') return null
   return parsed
 }
 
-/** True strictly for the two Co-Owners (Warda Kapadia & Shabib Siraj). */
+/**
+ * True strictly for verified active Co-Owners.
+ * Always fails closed when email is empty/missing or user is a client portal account.
+ */
 export function isOwnerBwUser(user: BwAccessUser | null | undefined): boolean {
   if (!user || user.party_id) return false
-  const email = String(user.email || '').trim().toLowerCase()
-  return Boolean(email && BW_OWNER_EMAILS.has(email) && resolveBwRole(user) === 'OWNER')
+  const email = normalizeBwEmail(user.email)
+  if (!email) return false
+  if (user.dbVerified === true && user.active !== false && user.active !== 0) {
+    return resolveBwRole(user) === 'OWNER'
+  }
+  return BW_OWNER_EMAILS.has(email) && resolveBwRole(user) === 'OWNER'
 }
 
 /** Administration & Governance (Owner Home oversight, Settings, Roles, Standard Accounts, Delete Requests). */
@@ -437,19 +501,20 @@ export function getCaseLoginScope(user: BwAccessUser | null | undefined): CaseLo
   return 'CREATOR_ONLY'
 }
 
-/** Personalized Executive Suite title for the two Co-Owners ("Warda's Place" / "Shabib's Corner"). */
+/** Dynamic Executive Suite title derived from the live Owner display name. */
 export function getOwnerSuiteTitle(user: BwAccessUser | null | undefined): string {
   if (!isOwnerBwUser(user)) return ''
-  const email = String(user?.email || '').trim().toLowerCase()
-  const empCode = String(user?.empCode || user?.emp_code || '').trim().toUpperCase()
-  const name = String(user?.name || '').trim().toLowerCase()
-  if (email.includes('warda') || empCode === 'BW-001' || user?.id === 'USR-01' || name.includes('warda')) {
-    return "Warda's Place"
+  const rawName = String(user?.name || '').trim()
+  if (rawName) {
+    if (/^co-owner\s*[—-]/i.test(rawName)) {
+      const label = rawName.replace(/^co-owner\s*[—-]\s*/i, '').trim()
+      return label ? `Executive Suite — ${label}` : 'Co-Owner Executive Suite'
+    }
+    return `${rawName} — Executive Suite`
   }
-  if (email.includes('shabib') || empCode === 'BW-002' || user?.id === 'USR-02' || name.includes('shabib')) {
-    return "Shabib's Corner"
-  }
-  return ''
+  const fixed = hardcodedBwAccountFor(user?.email)
+  if (fixed?.executiveTitle) return fixed.executiveTitle
+  return 'Co-Owner Executive Suite'
 }
 
 export function isExemptFromOperationalTracking(user: BwAccessUser | null | undefined): boolean {

@@ -26,7 +26,7 @@ export function CatalogBrochureStudioTab() {
 
   const [brochureTitle, setBrochureTitle] = useState('24-Bank UAE Mortgage APL Catalog & Advisory Brochure');
   const [clientName, setClientName] = useState('');
-  const [advisorName, setAdvisorName] = useState(user?.name || 'Daniel Xavier');
+  const [advisorName, setAdvisorName] = useState(user?.name || 'Betterway Mortgage Advisor');
   const [advisorTitle, setAdvisorTitle] = useState('Senior Mortgage Advisor');
   const [advisorPhone, setAdvisorPhone] = useState(BW_COMPANY_PHONE);
   const [advisorEmail, setAdvisorEmail] = useState(user?.email || BW_COMPANY_EMAIL);

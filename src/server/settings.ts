@@ -235,6 +235,19 @@ export const SETTING_DEFAULTS: Record<string, any> = {
   compliance_mode: 'enforce',
   activity_scope_mode: 'warn',
   sanctions_review_days: 365,
+  // --- Google Workspace (betterwaymortgages.ae) SSO, Gmail, Calendar & Directory Sync
+  gws_domain: 'betterwaymortgages.ae',
+  gws_client_id: '',
+  gws_client_secret: '',
+  gws_service_account_json: '',
+  gws_admin_email: 'warda@betterwaymortgages.ae',
+  gws_sso_enabled: false,
+  gws_gmail_enabled: false,
+  gws_calendar_enabled: false,
+  gws_directory_sync_enabled: false,
+  gws_last_sync_at: '',
+  gws_last_sync_count: 0,
+  gws_synced_emails: {},
   // --- UAE mortgage rules (CBUAE 2026 ceilings)
   aml_cash_threshold: 55000,
   aml_filing_days: 5,
@@ -275,6 +288,8 @@ export const SECRET_SETTINGS = new Set([
   'pbx_webhook_secret',
   'vapid_private_key',
   'fcm_service_account_json',
+  'gws_client_secret',
+  'gws_service_account_json',
 ])
 
 const caches = new WeakMap<object, Record<string, any>>()

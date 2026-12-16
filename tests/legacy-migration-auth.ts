@@ -348,8 +348,9 @@ try {
     const migratedDoc = q.get<{ storage_path: string }>(`SELECT storage_path FROM case_login_documents LIMIT 1`)
     assert.equal(migratedDoc?.storage_path, expectedStoragePath, 'storage_path must be preserved verbatim')
 
-    const migratedUser = q.get<{ password_hash: string }>(`SELECT password_hash FROM users WHERE lower(email) = 'asif@betterwaymortgages.com'`)
+    const migratedUser = q.get<{ password_hash: string; email: string }>(`SELECT password_hash, email FROM users WHERE emp_code = 'BW-007' AND deleted_at IS NULL`)
     assert.equal(migratedUser?.password_hash, legacyAdvisorHash, 'Legacy scrypt password hash must be preserved verbatim')
+    assert.equal(migratedUser?.email.toLowerCase(), 'advisor1@betterwaymortgages.ae', 'Legacy BW-007 seat must map cleanly to canonical @betterwaymortgages.ae email')
 
     const nonCanon = q.get<{ role_id: number | null; role_name: string | null }>(
       `SELECT u.role_id, r.name AS role_name FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE lower(u.email) = 'mike@example-broker.ae'`,
@@ -387,20 +388,21 @@ try {
     const resMain = await app.inject({
       method: 'POST',
       url: '/api/auth/login',
-      payload: { email: 'asif@betterwaymortgages.com', password: legacyAdvisorPass },
+      payload: { email: 'advisor1@betterwaymortgages.ae', password: legacyAdvisorPass },
     })
     assert.equal(resMain.statusCode, 200, `Legacy scrypt auth failed on /api/auth/login: ${resMain.body}`)
     const bodyMain = JSON.parse(resMain.body)
-    assert.equal(bodyMain.user?.email?.toLowerCase(), 'asif@betterwaymortgages.com')
+    assert.equal(bodyMain.user?.email?.toLowerCase(), 'advisor1@betterwaymortgages.ae')
 
+    // Backwards-compatible `.com` login fallback seamlessly authenticates against migrated `.ae` account!
     const resV1 = await app.inject({
       method: 'POST',
       url: '/api/v1/auth/login',
       payload: { email: 'warda@betterwaymortgages.com', password: legacyOwnerPass },
     })
-    assert.equal(resV1.statusCode, 200, `Legacy scrypt auth failed on /api/v1/auth/login: ${resV1.body}`)
+    assert.equal(resV1.statusCode, 200, `Legacy .com fallback login failed on /api/v1/auth/login: ${resV1.body}`)
     const bodyV1 = JSON.parse(resV1.body)
-    assert.equal(bodyV1.user?.email?.toLowerCase(), 'warda@betterwaymortgages.com')
+    assert.equal(bodyV1.user?.email?.toLowerCase(), 'warda@betterwaymortgages.ae')
     await app.close()
   })
 
@@ -429,7 +431,7 @@ try {
   const taskBDb = openDatabase(targetDbPath)
   try {
     const ownerRow = runInDb(taskADb, () =>
-      q.get<{ id: number }>(`SELECT id FROM users WHERE lower(email) = 'warda@betterwaymortgages.com'`),
+      q.get<{ id: number }>(`SELECT id FROM users WHERE lower(email) = 'warda@betterwaymortgages.ae'`),
     )
     assert.ok(ownerRow?.id)
     const ownerUser = runInDb(taskADb, () => loadUser(ownerRow!.id)!)

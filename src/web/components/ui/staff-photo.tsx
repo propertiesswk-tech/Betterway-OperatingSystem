@@ -1,21 +1,9 @@
 import React, { useState } from 'react';
 import { initials } from '../../lib/format';
 
-const PHOTO_MAP: Record<string, string> = {
-  'warda.kapadia@betterwaymortgages.ae': '/staff/warda-kapadia.jpg',
-  'shabib.siraj@betterwaymortgages.ae': '/staff/shabib-siraj.jpg',
-  'daniel.xavier@betterwaymortgages.ae': '/staff/daniel-xavier.jpg',
-  'elton.frank@betterwaymortgages.ae': '/staff/elton-frank.jpg',
-  'rahaba.azeez@betterwaymortgages.ae': '/staff/rahaba-azeez.jpg',
-  'mohammad.nusrik@betterwaymortgages.ae': '/staff/mohammad-nusrik.jpg',
-  'asif.khan@betterwaymortgages.ae': '/staff/asif-khan.jpg',
-  'reshma.rajan@betterwaymortgages.ae': '/staff/reshma-rajan.jpg',
-};
-
-export function resolveStaffPhoto(email?: string, explicitPhoto?: string): string | null {
+export function resolveStaffPhoto(_email?: string, explicitPhoto?: string): string | null {
   if (explicitPhoto) return explicitPhoto;
-  if (!email) return null;
-  return PHOTO_MAP[email.trim().toLowerCase()] || null;
+  return null;
 }
 
 export function StaffPhoto({

@@ -67,12 +67,12 @@ try {
       return { cookie, body: JSON.parse(res.body) }
     }
 
-    const owner = await loginAs('warda@betterwaymortgages.com')
-    const shabib = await loginAs('shabib@betterwaymortgages.com')
-    const officeAdmin = await loginAs('admin@betterwaymortgages.com')
-    const hrManager = await loginAs('rahaba@betterwaymortgages.com')
-    const itUser = await loginAs('nusrik@betterwaymortgages.com')
-    const advisor = await loginAs('asif@betterwaymortgages.com')
+    const owner = await loginAs('warda@betterwaymortgages.ae')
+    const shabib = await loginAs('shabib@betterwaymortgages.ae')
+    const officeAdmin = await loginAs('admin@betterwaymortgages.ae')
+    const hrManager = await loginAs('hr@betterwaymortgages.ae')
+    const itUser = await loginAs('marketing@betterwaymortgages.ae')
+    const advisor = await loginAs('advisor1@betterwaymortgages.ae')
 
     const ownerHeaders = { cookie: owner.cookie, 'x-bw-client': 'web' }
     const shabibHeaders = { cookie: shabib.cookie, 'x-bw-client': 'web' }
@@ -634,7 +634,7 @@ try {
     assert.equal(chequeCreate.statusCode, 201, `POST closing cheque failed: ${chequeCreate.body}`)
 
     // 19. Fix Round 1: Admin settings hygiene, 409 duplicate user, Studio customization PDF & Push graceful noop
-    await app.inject({ method: 'POST', url: '/api/auth/forgot-password', payload: { email: 'asif@betterwaymortgages.com' } })
+    await app.inject({ method: 'POST', url: '/api/auth/forgot-password', payload: { email: 'advisor1@betterwaymortgages.ae' } })
     await app.inject({ method: 'POST', url: '/api/auth/qr-session' })
     const adminSettings = await app.inject({ method: 'GET', url: '/api/admin/settings', headers: ownerHeaders })
     assert.equal(adminSettings.statusCode, 200)
@@ -649,7 +649,7 @@ try {
       method: 'POST',
       url: '/api/admin/users',
       headers: ownerHeaders,
-      payload: { name: 'Duplicate Staff', email: 'asif@betterwaymortgages.com', password: 'StrongPassword2026!' },
+      payload: { name: 'Duplicate Staff', email: 'advisor1@betterwaymortgages.ae', password: 'StrongPassword2026!' },
     })
     assert.equal(dupUserRes.statusCode, 409, `Duplicate staff email must return 409, got ${dupUserRes.statusCode}`)
 
@@ -719,6 +719,233 @@ try {
     })
     assert.equal(pushDedup.skipped, true)
     assert.equal(pushDedup.reason, 'live_ack_deduplicated')
+
+    // 20. Batch B: Legacy .com -> .ae migration & login fallback + Owner Staff Manager CRUD/Password Reset + Google Workspace SSO Security
+    const { migrateLegacyBwEmails } = await import('../src/server/seed')
+    const { validateGoogleSsoProfile } = await import('../src/server/integrations/google-workspace')
+    const { MASK } = await import('../src/server/engine')
+
+    // 20a. Backwards-compatible .com login fallback seamlessly authenticates against .ae owner account
+    const legacyLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'warda@betterwaymortgages.com', password: process.env.BW_DEFAULT_STAFF_PASSWORD },
+    })
+    assert.equal(legacyLogin.statusCode, 200, `Legacy .com login fallback failed: ${legacyLogin.body}`)
+    assert.equal(JSON.parse(legacyLogin.body).user.email.toLowerCase(), 'warda@betterwaymortgages.ae')
+
+    // 20b. Idempotent .com -> .ae DB migration upgrades a legacy .com user row safely
+    q.run(
+      `INSERT INTO users(emp_code, name, email, role_id, designation, password_hash, active, created_at, updated_at)
+       VALUES ('BW-LEG', 'Legacy Ops', 'legacyops@betterwaymortgages.com', ?, 'Ops', ?, 1, ?, ?)`,
+      advisor.body.user.role_id,
+      'scrypt$16384$8$1$dGVzdA==$dGVzdA==',
+      new Date().toISOString(),
+      new Date().toISOString(),
+    )
+    const migratedCount = migrateLegacyBwEmails()
+    assert.equal(migratedCount, 1, 'migrateLegacyBwEmails must upgrade legacy .com user to .ae')
+    const upgradedRow = q.get<{ email: string }>(`SELECT email FROM users WHERE emp_code = 'BW-LEG' AND deleted_at IS NULL`)
+    assert.equal(upgradedRow?.email, 'legacyops@betterwaymortgages.ae')
+
+    // 20c. Owner Staff Manager CRUD, Password Reset (revokes old sessions), Non-Owner 403, Last-Owner Guard
+    const staffListRes = await app.inject({ method: 'GET', url: '/api/admin/staff', headers: ownerHeaders })
+    assert.equal(staffListRes.statusCode, 200)
+    const staffListBody = JSON.parse(staffListRes.body)
+    assert.equal(staffListBody.domain, 'betterwaymortgages.ae')
+    assert.ok(staffListBody.staff.length >= 9)
+
+    const nonOwnerCreate = await app.inject({
+      method: 'POST',
+      url: '/api/admin/staff',
+      headers: advisorHeaders,
+      payload: { name: 'Blocked User', email: 'blocked@betterwaymortgages.ae', role: 'ADVISOR', password: 'Password2026!' },
+    })
+    assert.equal(nonOwnerCreate.statusCode, 403, 'Non-owner must be rejected from POST /api/admin/staff')
+
+    const createdStaffRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/staff',
+      headers: ownerHeaders,
+      payload: {
+        name: 'Senior Mortgage Advisor 3',
+        email: 'advisor3@betterwaymortgages.ae',
+        role: 'ADVISOR',
+        title: 'Senior Mortgage Advisor',
+        phone: '+971509998877',
+        password: 'InitialPass!2026',
+      },
+    })
+    assert.equal(createdStaffRes.statusCode, 201, `POST /api/admin/staff failed: ${createdStaffRes.body}`)
+    const newStaffId = JSON.parse(createdStaffRes.body).id
+
+    // Login as new staff member to get a live session token
+    const newStaffLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'advisor3@betterwaymortgages.ae', password: 'InitialPass!2026' },
+    })
+    assert.equal(newStaffLogin.statusCode, 200)
+    const oldStaffToken = JSON.parse(newStaffLogin.body).token
+
+    // Owner edits display name, email, role, title, phone AND resets password
+    const patchStaffRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/admin/staff/${newStaffId}`,
+      headers: ownerHeaders,
+      payload: {
+        name: 'Lead Desk Advisor',
+        email: 'leaddesk@betterwaymortgages.ae',
+        role: 'TEAM_MANAGER',
+        title: 'Associate Team Manager',
+        phone: '+971551112233',
+        newPassword: 'RotatedPass!2026',
+      },
+    })
+    assert.equal(patchStaffRes.statusCode, 200, `PATCH /api/admin/staff/:id failed: ${patchStaffRes.body}`)
+    const patchedStaff = JSON.parse(patchStaffRes.body).staff
+    assert.equal(patchedStaff.name, 'Lead Desk Advisor')
+    assert.equal(patchedStaff.email, 'leaddesk@betterwaymortgages.ae')
+    assert.equal(patchedStaff.role, 'TEAM_MANAGER')
+
+    // Old session token MUST be immediately invalidated after password reset!
+    const oldSessCheck = await app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { authorization: `Bearer ${oldStaffToken}` },
+    })
+    assert.equal(oldSessCheck.statusCode, 401, 'Prior session must be invalidated immediately on Owner password reset')
+
+    // Login with updated email & rotated password works and carries live DB role TEAM_MANAGER
+    const rotatedLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'leaddesk@betterwaymortgages.ae', password: 'RotatedPass!2026' },
+    })
+    assert.equal(rotatedLogin.statusCode, 200)
+    assert.equal(JSON.parse(rotatedLogin.body).user.bw_role, 'TEAM_MANAGER')
+
+    // Owner cannot deactivate self
+    const delSelfRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/admin/staff/${owner.body.user.id}`,
+      headers: ownerHeaders,
+    })
+    assert.equal(delSelfRes.statusCode, 400, 'Owner must not be allowed to deactivate own account')
+
+    // Owner deactivates the test seat cleanly
+    const delStaffRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/admin/staff/${newStaffId}`,
+      headers: ownerHeaders,
+    })
+    assert.equal(delStaffRes.statusCode, 200)
+    assert.equal(JSON.parse(delStaffRes.body).active, false)
+
+    // 20d. Google Workspace Integration: encrypted secrets, public config no-leak, OAuth start/callback & SSO policy enforcement
+    const pubGwsBefore = await app.inject({ method: 'GET', url: '/api/auth/google/config' })
+    assert.equal(pubGwsBefore.statusCode, 200)
+    const pubGwsBeforeJson = JSON.parse(pubGwsBefore.body)
+    assert.equal(pubGwsBeforeJson.enabled, false)
+    assert.equal(pubGwsBeforeJson.domain, 'betterwaymortgages.ae')
+    assert.equal(pubGwsBeforeJson.clientSecret, undefined)
+
+    const putGws = await app.inject({
+      method: 'PUT',
+      url: '/api/integrations/google-workspace',
+      headers: ownerHeaders,
+      payload: {
+        domain: 'betterwaymortgages.ae',
+        clientId: '9988776655-test.apps.googleusercontent.com',
+        clientSecret: 'GOCSPX-super-secret-value-2026',
+        adminEmail: 'warda@betterwaymortgages.ae',
+        ssoEnabled: true,
+        gmailEnabled: true,
+        calendarEnabled: true,
+        directorySyncEnabled: true,
+      },
+    })
+    assert.equal(putGws.statusCode, 200, `PUT /api/integrations/google-workspace failed: ${putGws.body}`)
+    const savedGws = JSON.parse(putGws.body).config
+    assert.equal(savedGws.clientSecret, MASK, 'Google clientSecret must be masked in API responses')
+    assert.equal(savedGws.hasClientSecret, true)
+    assert.equal(savedGws.callbackUrl, 'https://os.betterwaymortgages.ae/api/auth/google/callback')
+
+    // Verify clientSecret is encrypted at rest in DB settings table
+    const rawDbSecret = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = 'gws_client_secret'`)
+    assert.ok(rawDbSecret?.value.includes('enc:v1:'), 'gws_client_secret must be AES-256-GCM encrypted in DB')
+    assert.equal(rawDbSecret?.value.includes('GOCSPX-super-secret-value-2026'), false)
+
+    const pubGwsAfter = await app.inject({ method: 'GET', url: '/api/auth/google/config' })
+    assert.equal(JSON.parse(pubGwsAfter.body).enabled, true)
+    assert.equal(JSON.parse(pubGwsAfter.body).clientSecret, undefined)
+
+    // OAuth /start redirects to accounts.google.com with hd=betterwaymortgages.ae and sets HttpOnly state cookie
+    const startRes = await app.inject({ method: 'GET', url: '/api/auth/google/start' })
+    assert.equal(startRes.statusCode, 302)
+    const loc = String(startRes.headers.location || '')
+    assert.ok(loc.startsWith('https://accounts.google.com/o/oauth2/v2/auth?'))
+    assert.ok(loc.includes('hd=betterwaymortgages.ae'))
+    assert.ok(String(startRes.headers['set-cookie'] || '').includes('bw_gws_state='))
+
+    // OAuth /callback rejects missing/invalid state cookie
+    const badCb = await app.inject({
+      method: 'GET',
+      url: '/api/auth/google/callback?code=fake&state=wrong',
+      headers: { accept: 'application/json' },
+    })
+    assert.equal(badCb.statusCode, 400)
+    assert.equal(JSON.parse(badCb.body).code, 'gws_invalid_state')
+
+    // Strict SSO profile policy enforcement: email_verified === true + domain === betterwaymortgages.ae + active DB staff
+    const unverifiedCheck = validateGoogleSsoProfile({
+      email: 'warda@betterwaymortgages.ae',
+      email_verified: false,
+      hd: 'betterwaymortgages.ae',
+    })
+    assert.equal(unverifiedCheck.ok, false)
+    assert.equal(unverifiedCheck.code, 'unverified_email')
+
+    const wrongDomainCheck = validateGoogleSsoProfile({
+      email: 'warda@gmail.com',
+      email_verified: true,
+      hd: 'gmail.com',
+    })
+    assert.equal(wrongDomainCheck.ok, false)
+    assert.equal(wrongDomainCheck.code, 'domain_mismatch')
+
+    const missingStaffCheck = validateGoogleSsoProfile({
+      email: 'ghost@betterwaymortgages.ae',
+      email_verified: true,
+      hd: 'betterwaymortgages.ae',
+    })
+    assert.equal(missingStaffCheck.ok, false)
+    assert.equal(missingStaffCheck.code, 'account_not_found')
+
+    const deactivatedStaffCheck = validateGoogleSsoProfile({
+      email: 'leaddesk@betterwaymortgages.ae',
+      email_verified: true,
+      hd: 'betterwaymortgages.ae',
+    })
+    assert.equal(deactivatedStaffCheck.ok, false)
+    assert.equal(deactivatedStaffCheck.code, 'account_not_found')
+
+    const validSsoCheck = validateGoogleSsoProfile({
+      email: 'warda@betterwaymortgages.ae',
+      email_verified: true,
+      hd: 'betterwaymortgages.ae',
+    })
+    assert.equal(validSsoCheck.ok, true)
+    assert.equal(validSsoCheck.user.isOwner, true)
+
+    // Directory sync returns clean DWD setup guidance when service account JSON is not uploaded
+    const syncDirRes = await app.inject({
+      method: 'POST',
+      url: '/api/integrations/google-workspace/sync-directory',
+      headers: ownerHeaders,
+    })
+    assert.equal(syncDirRes.statusCode, 200)
+    assert.equal(JSON.parse(syncDirRes.body).setupRequired, true)
 
     await app.close()
   })

@@ -250,7 +250,7 @@ export function InvoiceDesignerPage() {
       issueDate: invoiceDate,
       clientName: billToCompany,
       advisorName: user?.name || 'Betterway Finance Desk',
-      advisorEmail: user?.email || 'accounts@betterwaymortgages.com',
+      advisorEmail: user?.email || 'accounts@betterwaymortgages.ae',
       executiveSummary: `Supplier TRN: ${companyTrn} | Recipient TRN: ${billToTrn || 'N/A'} | Due Date: ${dueDate} | Amount in Words: ${totals.words}`,
       metrics: [
         { label: 'Subtotal / المجموع الفرعي', value: fmtMoney(totals.subtotal) },

@@ -34,6 +34,7 @@ import {
 import {
   createCaseLoginRecord,
   resolveDeskUser,
+  resolveDeskUserByRole,
   sanitizeCaseLoginForClient,
   upsertWebsiteLead,
 } from '../domain/case-logins'
@@ -222,8 +223,8 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
     }
 
     const parsed = intakeApplicationSchema.parse(req.body ?? {})
-    const tm = resolveDeskUser('daniel@betterwaymortgages.com')
-    const owner = resolveDeskUser('warda@betterwaymortgages.com')
+    const tm = resolveDeskUserByRole('TEAM_MANAGER', 'manager@betterwaymortgages.ae')
+    const owner = resolveDeskUserByRole('OWNER', 'warda@betterwaymortgages.ae')
     const actorUserId = tm?.id ?? owner?.id ?? 1
 
     const leadRes = upsertWebsiteLead({
@@ -240,7 +241,7 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       targetLoanAed: parsed.property.requestedLoanAed,
       monthlyIncomeAed: parsed.applicant.monthlyIncomeAed,
       partnerRef: parsed.partnerRef,
-      advisorHint: 'daniel@betterwaymortgages.com',
+      advisorHint: tm?.email || 'manager@betterwaymortgages.ae',
       notes: parsed.notes,
       marketingConsent: 'Opted in',
       payloadJson: rawBody.slice(0, 8000),

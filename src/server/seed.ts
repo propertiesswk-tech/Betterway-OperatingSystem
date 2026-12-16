@@ -2,12 +2,12 @@ import { config } from './config'
 import { q, tx } from './db'
 import { createRecord, getDef, SYSTEM_CTX } from './engine'
 import { registerStaffRosterSync } from './auth'
-import { todayStr } from './util'
+import { nowIso, todayStr } from './util'
 import { UAE_BANKS } from '../shared/mortgage/banks'
 import { PROPOSAL_BANKS, type LoanProfile } from '../shared/mortgage/proposal-rates'
 import { UAE_COMMUNITIES, type Emirate } from '../shared/mortgage/communities'
 import { DOCUMENT_STUDIO_TEMPLATES } from '../shared/mortgage/document-studio-templates'
-import { BW_ROLE_PERMISSIONS, BW_STAFF_ACCOUNTS, type BwRole } from '../shared/bw-staff-access'
+import { BW_ROLE_PERMISSIONS, BW_STAFF_ACCOUNTS, LEGACY_BW_EMAIL_MAP, type BwRole } from '../shared/bw-staff-access'
 import {
   BW_COMPANY_ADDRESS,
   BW_COMPANY_EMAIL,
@@ -199,11 +199,59 @@ function inferTemplateKind(title: string): string {
 }
 
 /**
+ * Idempotently upgrades any legacy `@betterwaymortgages.com` owner/staff emails in `users`,
+ * `employees`, and `digital_cards` to `@betterwaymortgages.ae` if the target `.ae` address does
+ * not already exist. Safe to run repeatedly on both SQLite and PostgreSQL 16 with zero data loss.
+ */
+export function migrateLegacyBwEmails(): number {
+  let migrated = 0
+  const now = nowIso()
+  const seatByEmpCode = new Map(BW_STAFF_ACCOUNTS.map(s => [s.empCode.toUpperCase(), s.email.toLowerCase()]))
+  const legacyUsers = q.all<{ id: number; email: string; emp_code: string | null }>(
+    `SELECT id, email, emp_code FROM users WHERE deleted_at IS NULL AND lower(email) LIKE '%@betterwaymortgages.com'`,
+  )
+  for (const u of legacyUsers) {
+    const oldLower = String(u.email || '').trim().toLowerCase()
+    const empUpper = String(u.emp_code || '').trim().toUpperCase()
+    const target =
+      LEGACY_BW_EMAIL_MAP[oldLower] ||
+      (empUpper ? seatByEmpCode.get(empUpper) : undefined) ||
+      oldLower.replace(/@betterwaymortgages\.com$/i, '@betterwaymortgages.ae')
+    if (!target || target === oldLower) continue
+    const conflictRow = q.get<{ id: number }>(
+      `SELECT id FROM users WHERE lower(email) = ? AND id <> ? AND deleted_at IS NULL`,
+      target,
+      u.id,
+    )
+    if (conflictRow) continue
+    q.run(`UPDATE users SET email = ?, updated_at = ? WHERE id = ?`, target, now, u.id)
+    q.run(
+      `UPDATE employees SET email = ?, updated_at = ? WHERE (user_id = ? OR lower(email) = ?) AND deleted_at IS NULL`,
+      target,
+      now,
+      u.id,
+      oldLower,
+    )
+    q.run(
+      `UPDATE digital_cards SET email = ?, updated_at = ? WHERE (user_id = ? OR lower(email) = ?) AND deleted_at IS NULL`,
+      target,
+      now,
+      u.id,
+      oldLower,
+    )
+    migrated++
+  }
+  return migrated
+}
+
+/**
  * Ensures all 7 official Betterway roles, 9 staff user accounts, employee rows,
  * and digital business cards exist in PostgreSQL/SQLite. Safe to run repeatedly.
  */
 export function syncBwStaffRoster(): void {
   tx(() => {
+    migrateLegacyBwEmails()
+
     const entityId = ensureByKey('legal_entities', 'code', 'BW', {
       code: 'BW',
       name: BW_COMPANY_NAME,
@@ -266,8 +314,9 @@ export function syncBwStaffRoster(): void {
       const { password, mustChange, generated } = initialPasswordForStaff(staff.email)
 
       const existingUser = q.get<{ id: number }>(
-        `SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL`,
+        `SELECT id FROM users WHERE (lower(email) = ? OR (emp_code IS NOT NULL AND upper(emp_code) = ?)) AND deleted_at IS NULL`,
         staff.email.trim().toLowerCase(),
+        staff.empCode.toUpperCase(),
       )
       let userId: number
       if (existingUser) {
@@ -297,9 +346,10 @@ export function syncBwStaffRoster(): void {
       }
 
       const existingEmp = q.get<{ id: number }>(
-        `SELECT id FROM employees WHERE (user_id = ? OR lower(email) = ?) AND deleted_at IS NULL`,
+        `SELECT id FROM employees WHERE (user_id = ? OR lower(email) = ? OR upper(emp_no) = ?) AND deleted_at IS NULL`,
         userId,
         staff.email.toLowerCase(),
+        staff.empCode.toUpperCase(),
       )
       if (!existingEmp) {
         const isMgmt =
@@ -332,21 +382,28 @@ export function syncBwStaffRoster(): void {
         )
       }
 
-      ensureByKey('digital_cards', 'slug', staff.slug, {
-        slug: staff.slug,
-        user_id: userId,
-        full_name: staff.name,
-        name_ar: staff.nameAr,
-        designation: staff.designation,
-        department: staff.department,
-        email: staff.email,
-        phone: staff.whatsapp || staff.phone,
-        linkedin_url: staff.linkedin,
-        portrait_url: staff.portraitUrl,
-        bio: staff.bio,
-        vcard_enabled: true,
-        active: true,
-      })
+      const existingCard = q.get<{ id: number }>(
+        `SELECT id FROM digital_cards WHERE (user_id = ? OR slug = ?) AND deleted_at IS NULL`,
+        userId,
+        staff.slug,
+      )
+      if (!existingCard) {
+        ensureByKey('digital_cards', 'slug', staff.slug, {
+          slug: staff.slug,
+          user_id: userId,
+          full_name: staff.name,
+          name_ar: staff.nameAr,
+          designation: staff.designation,
+          department: staff.department,
+          email: staff.email,
+          phone: staff.whatsapp || staff.phone,
+          linkedin_url: staff.linkedin,
+          portrait_url: staff.portraitUrl,
+          bio: staff.bio,
+          vcard_enabled: true,
+          active: true,
+        })
+      }
     }
   })
 }

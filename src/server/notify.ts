@@ -126,14 +126,20 @@ export function notifyOwners(title: string, body = '', link = '', kind = 'audit'
 export function notifyLeadership(title: string, body = '', link = '', kind = 'audit', dedupe?: string, opts?: NotifyOptions) {
   try {
     const users = q.all<{ id: number }>(
-      `SELECT id FROM users WHERE deleted_at IS NULL AND active = 1 AND party_id IS NULL
-       AND lower(email) IN (
-         'warda@betterwaymortgages.com',
-         'shabib@betterwaymortgages.com',
-         'admin@betterwaymortgages.com',
-         'elton@betterwaymortgages.com',
-         'daniel@betterwaymortgages.com'
-       )`,
+      `SELECT u.id
+       FROM users u
+       LEFT JOIN roles r ON r.id = u.role_id
+       WHERE u.deleted_at IS NULL AND u.active = 1 AND u.party_id IS NULL
+         AND (
+           r.name IN ('OWNER', 'OFFICE_ADMIN', 'OPERATIONS_MANAGER', 'TEAM_MANAGER')
+           OR lower(u.email) IN (
+             'warda@betterwaymortgages.ae',
+             'shabib@betterwaymortgages.ae',
+             'admin@betterwaymortgages.ae',
+             'operations@betterwaymortgages.ae',
+             'manager@betterwaymortgages.ae'
+           )
+         )`,
     )
     for (const u of users) {
       notify(u.id, title, body, link, kind, dedupe ? `${dedupe}:${u.id}` : undefined, opts)

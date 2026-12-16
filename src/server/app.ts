@@ -63,6 +63,7 @@ import { mobileV1Routes } from './routes/mobile-v1'
 import { coldCallingRoutes } from './routes/cold-calling'
 import { permanentRefRoutes } from './routes/permanent-ref'
 import { meetingsRoutes } from './routes/meetings'
+import { googleWorkspaceRoutes } from './routes/google-workspace'
 
 export const COOKIE = 'bw_sid'
 export const DEMO_PREFIX = 'demo.'
@@ -216,6 +217,9 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/api/auth/forgot-password',
   '/api/auth/reset-password',
   '/api/auth/branding',
+  '/api/auth/google/config',
+  '/api/auth/google/start',
+  '/api/auth/google/callback',
   '/api/auth/qr-session',
   '/api/inside/update-status',
   '/api/push/vapid-public-key',
@@ -665,6 +669,7 @@ export async function buildApp(
   await app.register(coldCallingRoutes)
   await app.register(permanentRefRoutes)
   await app.register(meetingsRoutes)
+  await app.register(googleWorkspaceRoutes)
 
   for (const plugin of extraRoutes) {
     await app.register(plugin)

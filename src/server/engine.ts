@@ -416,7 +416,7 @@ export function decideDualOwnerApproval(
   note = '',
 ): Row {
   if (!isOwnerBwUser(actor)) {
-    throw forbidden('Only Co-Owners (Warda Kapadia or Shabib Siraj) may decide owner approvals')
+    throw forbidden('Only Co-Owners may decide owner approvals')
   }
   const actorId = resolveActorNumericId(actor)
   if (!actorId) throw forbidden('Authenticated Owner user ID is required')
@@ -501,7 +501,7 @@ export function decideDualOwnerApproval(
       return q.get<Row>(`SELECT * FROM owner_approvals WHERE id = ?`, numericApprovalId)!
     }
 
-    // Strict 2-of-2 Co-Owner Quorum (Warda Kapadia + Shabib Siraj)
+    // Strict 2-of-2 Co-Owner Quorum
     if (!existing.owner_1_id) {
       const res = q.run(
         `UPDATE owner_approvals
@@ -532,7 +532,7 @@ export function decideDualOwnerApproval(
 
     if (Number(existing.owner_1_id) === actorId) {
       throw conflict(
-        'DUPLICATE_OWNER_APPROVAL: 2-of-2 approval requires the second Co-Owner (both Warda Kapadia and Shabib Siraj must approve)',
+        'DUPLICATE_OWNER_APPROVAL: 2-of-2 approval requires the second distinct Co-Owner to approve',
       )
     }
     if (existing.status !== 'OWNER_1_APPROVED') {
@@ -1759,7 +1759,7 @@ export function requestDeleteOrExecute(
         bin_request_id: binRec.id,
         approval_id: Number(approval.id),
         recycle_request: binRec,
-        message: 'Placed in Pending Delete Bin. Requires 2-of-2 Co-Owner approval (Warda & Shabib).',
+        message: 'Placed in Pending Delete Bin. Requires 2-of-2 Co-Owner approval.',
       }
     })
   }

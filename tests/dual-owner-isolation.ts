@@ -199,8 +199,8 @@ try {
       env: { ...process.env, DATABASE_URL: '', NODE_ENV: 'production', TEST_PROD_DB: prodDb1, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: '', ADVISOR_PASSWORD: '' },
       encoding: 'utf8',
     })
-    assert.ok(boot1.includes('[Betterway Seed] One-time initial password for warda@betterwaymortgages.com:'), 'First prod boot must print generated password once')
-    assert.ok(boot1.includes('[Betterway Seed] One-time initial password for asif@betterwaymortgages.com:'), 'First prod boot must print generated advisor password once')
+    assert.ok(boot1.includes('[Betterway Seed] One-time initial password for warda@betterwaymortgages.ae:'), 'First prod boot must print generated password once')
+    assert.ok(boot1.includes('[Betterway Seed] One-time initial password for advisor1@betterwaymortgages.ae:'), 'First prod boot must print generated advisor password once')
     const flags1 = JSON.parse(boot1.split('FLAGS:')[1]!.trim()) as Array<{ email: string; must_change_password: number }>
     assert.ok(flags1.every(f => Number(f.must_change_password) === 1), 'Random prod accounts must force password change on first login')
 
@@ -227,13 +227,13 @@ try {
       return loaded
     }
 
-    const warda = userByEmail('warda@betterwaymortgages.com')
-    const shabib = userByEmail('shabib@betterwaymortgages.com')
-    const admin = userByEmail('admin@betterwaymortgages.com')
-    const daniel = userByEmail('daniel@betterwaymortgages.com')
-    const elton = userByEmail('elton@betterwaymortgages.com')
-    const asif = userByEmail('asif@betterwaymortgages.com')
-    const reshma = userByEmail('reshma@betterwaymortgages.com')
+    const warda = userByEmail('warda@betterwaymortgages.ae')
+    const shabib = userByEmail('shabib@betterwaymortgages.ae')
+    const admin = userByEmail('admin@betterwaymortgages.ae')
+    const daniel = userByEmail('manager@betterwaymortgages.ae')
+    const elton = userByEmail('operations@betterwaymortgages.ae')
+    const asif = userByEmail('advisor1@betterwaymortgages.ae')
+    const reshma = userByEmail('advisor2@betterwaymortgages.ae')
 
     assert.equal(isOwnerBwUser(warda), true)
     assert.equal(isOwnerBwUser(shabib), true)

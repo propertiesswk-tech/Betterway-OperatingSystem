@@ -39,7 +39,7 @@ export function WithdrawalsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Co-Owner Treasury" title="Capital & Partner Withdrawals" subtitle="Every disbursement requires dual sign-off by Warda Kapadia & Shabib Siraj." />
+      <PageHeader eyebrow="Co-Owner Treasury" title="Capital & Partner Withdrawals" subtitle="Every disbursement requires dual 2-of-2 Co-Owner sign-off." />
       <SectionCard title="Request Withdrawal">
         <form onSubmit={requestWithdrawal} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <input required type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount (AED)" className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />

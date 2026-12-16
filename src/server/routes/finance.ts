@@ -265,7 +265,7 @@ export const financeRoutes: FastifyPluginAsync = async app => {
       `INSERT INTO employees(emp_no, name, email, status, created_at, updated_at, created_by) VALUES (?, ?, ?, 'Active', ?, ?, ?)`,
       `BW-EMP-${userId}`,
       'Betterway Staff',
-      email || 'info@betterwaymortgages.com',
+      email || 'info@betterwaymortgages.ae',
       now,
       now,
       userId,

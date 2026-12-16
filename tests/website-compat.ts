@@ -103,13 +103,13 @@ try {
       return u
     }
 
-    const warda = userByEmail('warda@betterwaymortgages.com')
-    const shabib = userByEmail('shabib@betterwaymortgages.com')
-    const daniel = userByEmail('daniel@betterwaymortgages.com')
-    const elton = userByEmail('elton@betterwaymortgages.com')
-    const asif = userByEmail('asif@betterwaymortgages.com')
-    const reshma = userByEmail('reshma@betterwaymortgages.com')
-    const rahaba = userByEmail('rahaba@betterwaymortgages.com')
+    const warda = userByEmail('warda@betterwaymortgages.ae')
+    const shabib = userByEmail('shabib@betterwaymortgages.ae')
+    const daniel = userByEmail('manager@betterwaymortgages.ae')
+    const elton = userByEmail('operations@betterwaymortgages.ae')
+    const asif = userByEmail('advisor1@betterwaymortgages.ae')
+    const reshma = userByEmail('advisor2@betterwaymortgages.ae')
+    const rahaba = userByEmail('hr@betterwaymortgages.ae')
 
     const cookieFor = (userId: number) => `${COOKIE}=${createSession(userId, '127.0.0.1', 'compat-test').token}`
     const wardaCookie = cookieFor(warda.id)
@@ -539,10 +539,10 @@ try {
       assert.equal(pubCms.statusCode, 200)
       assert.equal(pubCms.json().team.length, 9)
 
-      const vcard = await app.inject({ method: 'GET', url: '/api/v1/public/vcard/warda-kapadia' })
+      const vcard = await app.inject({ method: 'GET', url: '/api/v1/public/vcard/managing-partner' })
       assert.equal(vcard.statusCode, 200)
       assert.match(String(vcard.headers['content-type']), /text\/vcard/i)
-      assert.ok(vcard.body.includes('BEGIN:VCARD') && vcard.body.includes('Warda Kapadia'))
+      assert.ok(vcard.body.includes('BEGIN:VCARD') && vcard.body.includes('Co-Owner'))
 
       const mob48 = await app.inject({
         method: 'GET',
@@ -1066,7 +1066,7 @@ try {
         method: 'POST',
         url: '/api/v1/attendance/hikvision',
         headers: { cookie: rahabaCookie, 'content-type': 'application/json' },
-        payload: JSON.stringify({ email: 'asif@betterwaymortgages.com', eventTime: new Date().toISOString() }),
+        payload: JSON.stringify({ email: 'advisor1@betterwaymortgages.ae', eventTime: new Date().toISOString() }),
       })
       assert.equal(hikNoCsrf.statusCode, 403, 'Cookie-authenticated Hikvision request without X-BW-Client must return 403')
 
@@ -1074,7 +1074,7 @@ try {
         method: 'POST',
         url: '/api/v1/attendance/hikvision',
         headers: { cookie: rahabaCookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
-        payload: JSON.stringify({ email: 'asif@betterwaymortgages.com', eventTime: new Date().toISOString(), deviceSerial: 'HR-OVERRIDE' }),
+        payload: JSON.stringify({ email: 'advisor1@betterwaymortgages.ae', eventTime: new Date().toISOString(), deviceSerial: 'HR-OVERRIDE' }),
       })
       assert.equal(hikHrOk.statusCode, 201)
       assert.equal(hikHrOk.json().results[0].matched, true)

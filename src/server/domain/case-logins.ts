@@ -18,15 +18,34 @@ import {
   parseFiniteNumber,
 } from '../lib/website-security'
 import { extractPermanentRef, normalizePermanentRef } from '../../shared/permanent-ref'
+import { normalizeBwEmail, type BwRole } from '../../shared/bw-staff-access'
 
 const VALID_STAGES = new Set<string>(PIPELINE_STAGES.map(s => s.code))
 
 export function resolveDeskUser(email: string): { id: number; name: string; email: string } | null {
+  const clean = normalizeBwEmail(email)
+  if (!clean) return null
   const row = q.get<{ id: number; name: string; email: string }>(
     `SELECT id, name, email FROM users WHERE lower(email) = ? AND active = 1 AND deleted_at IS NULL LIMIT 1`,
-    email.trim().toLowerCase(),
+    clean,
   )
   return row ?? null
+}
+
+export function resolveDeskUserByRole(
+  role: BwRole,
+  fallbackEmail?: string,
+): { id: number; name: string; email: string } | null {
+  const byRole = q.get<{ id: number; name: string; email: string }>(
+    `SELECT u.id, u.name, u.email
+     FROM users u
+     JOIN roles r ON r.id = u.role_id
+     WHERE r.name = ? AND u.active = 1 AND u.deleted_at IS NULL AND u.party_id IS NULL
+     ORDER BY u.id ASC LIMIT 1`,
+    role,
+  )
+  if (byRole) return byRole
+  return fallbackEmail ? resolveDeskUser(fallbackEmail) : null
 }
 
 export function normalizePhoneDigits(phone: string): string {
@@ -99,7 +118,7 @@ export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
             referenceCode: existing.lead_no,
             assignedAdvisor: adv
               ? { id: adv.id, name: adv.name, designation: adv.designation || 'Mortgage Advisor', email: adv.email }
-              : { id: null, name: 'Betterway Advisory Desk', designation: 'Mortgage Advisor', email: 'info@betterwaymortgages.com' },
+              : { id: null, name: 'Betterway Advisory Desk', designation: 'Mortgage Advisor', email: 'info@betterwaymortgages.ae' },
           }
         }
       }
@@ -140,24 +159,24 @@ export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
         referenceCode: matched.lead_no,
         assignedAdvisor: adv
           ? { id: adv.id, name: adv.name, designation: adv.designation || 'Mortgage Advisor', email: adv.email }
-          : { id: null, name: 'Betterway Advisory Desk', designation: 'Mortgage Advisor', email: 'info@betterwaymortgages.com' },
+          : { id: null, name: 'Betterway Advisory Desk', designation: 'Mortgage Advisor', email: 'info@betterwaymortgages.ae' },
       }
     }
 
-    // Resolve advisor (hint or Team Manager Daniel Xavier)
+    // Resolve advisor (hint or active Sales Team Manager)
     let assignee = input.advisorHint
       ? q.get<{ id: number; name: string; email: string; designation: string }>(
           `SELECT id, name, email, designation FROM users
            WHERE active = 1 AND deleted_at IS NULL AND party_id IS NULL
              AND (lower(email) = ? OR lower(name) LIKE ?)
            LIMIT 1`,
-          input.advisorHint.trim().toLowerCase(),
+          normalizeBwEmail(input.advisorHint),
           `%${input.advisorHint.trim().toLowerCase()}%`,
         )
       : undefined
-    if (!assignee) {
-      const tm = resolveDeskUser('daniel@betterwaymortgages.com')
-      if (tm) assignee = { ...tm, designation: 'Team Manager' }
+    const tm = resolveDeskUserByRole('TEAM_MANAGER', 'manager@betterwaymortgages.ae')
+    if (!assignee && tm) {
+      assignee = { ...tm, designation: 'Sales Team Manager' }
     }
 
     const year = dubaiDateString().slice(0, 4)
@@ -200,15 +219,16 @@ export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
       )
     }
 
+    const tmEmail = tm?.email || 'manager@betterwaymortgages.ae'
     notifyByEmail(
-      'daniel@betterwaymortgages.com',
+      tmEmail,
       `New Website Lead · ${refCode}`,
       `${contactName} (${contactPhone}) via ${input.source ?? 'betterwaymortgages.ae'}`,
       `/e/leads/${lead.id}`,
       'info',
       `lead-intake:${lead.id}`,
     )
-    if (assignee && assignee.email.toLowerCase() !== 'daniel@betterwaymortgages.com') {
+    if (assignee && assignee.email.toLowerCase() !== tmEmail.toLowerCase()) {
       notifyByEmail(
         assignee.email,
         `Assigned Website Lead · ${refCode}`,
@@ -225,7 +245,7 @@ export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
       referenceCode: refCode,
       assignedAdvisor: assignee
         ? { id: assignee.id, name: assignee.name, designation: assignee.designation || 'Mortgage Advisor', email: assignee.email }
-        : { id: null, name: 'Betterway Advisory Desk', designation: 'Mortgage Advisor', email: 'info@betterwaymortgages.com' },
+        : { id: null, name: 'Betterway Advisory Desk', designation: 'Mortgage Advisor', email: 'info@betterwaymortgages.ae' },
     }
   })
 }
@@ -256,8 +276,8 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
   notes: Array<Record<string, any>>
   tempPasswordIssuedOnce?: string
 } {
-  const tm = resolveDeskUser('daniel@betterwaymortgages.com')
-  const ops = resolveDeskUser('elton@betterwaymortgages.com')
+  const tm = resolveDeskUserByRole('TEAM_MANAGER', 'manager@betterwaymortgages.ae')
+  const ops = resolveDeskUserByRole('OPERATIONS_MANAGER', 'operations@betterwaymortgages.ae')
   const now = new Date()
   const nowStr = now.toISOString()
   const dubaiDate = dubaiDateString(now)
@@ -515,7 +535,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
   })
 
   notifyByEmail(
-    'elton@betterwaymortgages.com',
+    ops?.email || 'operations@betterwaymortgages.ae',
     `Case Login Opened · ${result.row.ref_id}`,
     `${params.mainApplicant.fullName ?? 'Client'} (${propertyDetails.community}, AED ${reqLoan.toLocaleString('en-US')})`,
     `/case-logins/${result.row.id}`,
@@ -523,7 +543,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
     `case-login-opened:${result.row.id}`,
   )
   notifyByEmail(
-    'daniel@betterwaymortgages.com',
+    tm?.email || 'manager@betterwaymortgages.ae',
     `Case Login Active · ${result.row.ref_id}`,
     `${params.mainApplicant.fullName ?? 'Client'} assigned to advisory desk`,
     `/case-logins/${result.row.id}`,
@@ -943,8 +963,10 @@ export function ingestBankMailWebhook(input: {
       }
     }
 
+    const tmDesk = resolveDeskUserByRole('TEAM_MANAGER', 'manager@betterwaymortgages.ae')
+    const opsDesk = resolveDeskUserByRole('OPERATIONS_MANAGER', 'operations@betterwaymortgages.ae')
     notifyByEmail(
-      'daniel@betterwaymortgages.com',
+      tmDesk?.email || 'manager@betterwaymortgages.ae',
       `Bank Mail (${row.ref_id}) · ${analysis.intent}`,
       analysis.summary,
       `/case-logins/${row.id}`,
@@ -952,7 +974,7 @@ export function ingestBankMailWebhook(input: {
       `bank-mail-tm:${msgId}`,
     )
     notifyByEmail(
-      'elton@betterwaymortgages.com',
+      opsDesk?.email || 'operations@betterwaymortgages.ae',
       `Bank Mail (${row.ref_id}) · ${analysis.intent}`,
       analysis.summary,
       `/case-logins/${row.id}`,

@@ -394,7 +394,7 @@ export function CalculatorsPage() {
       docCategory: 'INSTITUTIONAL MORTGAGE CALCULATORS',
       referenceCode: ref,
       advisorName: user?.name || 'Betterway Advisory Desk',
-      advisorEmail: user?.email || 'info@betterwaymortgages.com',
+      advisorEmail: user?.email || 'info@betterwaymortgages.ae',
       executiveSummary: `${activeMeta.subtitle}. Based on property value ${fmtMoney(p)}, ${ltv}% LTV (${fmtMoney(amort.loanAed)} loan), ${rFixed}% fixed (${fYrs}Y) reverting to ${rRev}% over ${yrs} years.`,
       metrics: [
         { label: 'Loan Amount', value: fmtMoney(amort.loanAed), hint: `${ltv}% LTV` },

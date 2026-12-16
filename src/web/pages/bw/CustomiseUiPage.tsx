@@ -215,7 +215,7 @@ export function CustomiseUiPage() {
       clientEmail: 'tariq.hashimi@example.ae',
       advisorName: 'Betterway Advisory Desk',
       advisorTitle: 'Senior CBUAE Mortgage Advisor',
-      advisorEmail: 'advisory@betterwaymortgages.com',
+      advisorEmail: 'advisory@betterwaymortgages.ae',
       executiveSummary:
         'Test every single show/hide toggle, inline cell editor, custom row/column, KPI tile, signature block, and export directly inside Document Preview Studio.',
       disclaimerText: pdfDisclaimer,

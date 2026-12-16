@@ -374,7 +374,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     key: 'governance.owner_suite',
     moduleId: 'owner_hr_governance',
     label: 'Access Co-Owner Executive Suite',
-    description: "Enter Warda's Place / Shabib's Corner private command & KPI matrix.",
+    description: 'Enter Co-Owner Executive Suite private command & KPI matrix.',
     ownerLocked: true,
     defaultRoles: ['OWNER'],
   },

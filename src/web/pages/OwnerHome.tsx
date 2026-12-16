@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Briefcase,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   Crown,
+  KeyRound,
   Landmark,
   LayoutGrid,
   RefreshCw,
@@ -18,6 +21,7 @@ import { PENDING_DECISIONS_EVENT, type OwnerDecisionItem } from '../lib/ownerDec
 import { EditableUiBlock, useUiCustomiser } from '../context/UiCustomiserContext';
 import { CustomSectionBlocks } from '../components/office/CustomSectionBlocks';
 import { OwnerDecisionList } from '../components/OwnerDecisionList';
+import { OwnerStaffManager } from '../components/admin/OwnerStaffManager';
 import { SovereignWelcomeBanner } from '../components/os/SovereignWelcomeBanner';
 import { HomeBoard } from '../components/HomeBoard';
 import { NoticePanel } from '../components/NoticePanel';
@@ -57,6 +61,7 @@ export function OwnerHome() {
   const { config } = useUiCustomiser();
   const [data, setData] = useState<OwnerHomeData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showStaffPanel, setShowStaffPanel] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -244,6 +249,50 @@ export function OwnerHome() {
               <SkeletonRows rows={3} />
             ) : (
               <OwnerDecisionList decisions={decisions.slice(0, 6)} onDecided={load} />
+            )}
+          </SectionCard>
+        )}
+      </EditableUiBlock>
+
+      {/* Collapsible Team Accounts & Passwords Manager */}
+      <EditableUiBlock
+        id="owner-team-accounts"
+        defaultTitle="Team Accounts & Passwords"
+        defaultSubtitle="Edit any Owner or Staff name, @betterwaymortgages.ae email, role, title, phone, or reset passwords"
+      >
+        {({ title, subtitle }) => (
+          <SectionCard
+            title={
+              <span className="inline-flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[#0E6954]" />
+                {title}
+              </span>
+            }
+            subtitle={subtitle}
+            actions={
+              <ActionButton
+                variant={showStaffPanel ? 'secondary' : 'primary'}
+                size="sm"
+                icon={showStaffPanel ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                onClick={() => setShowStaffPanel((v) => !v)}
+                data-testid="toggle-owner-staff-panel"
+              >
+                {showStaffPanel ? 'Hide Accounts' : 'Manage Accounts & Passwords'}
+              </ActionButton>
+            }
+          >
+            {showStaffPanel ? (
+              <OwnerStaffManager compact onChanged={load} />
+            ) : (
+              <div className="text-xs text-[var(--bwos-muted,#516075)] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {today?.staffTotal ?? 9} corporate seats configured on <span className="font-mono font-semibold">@betterwaymortgages.ae</span>.
+                  Click <strong>Manage Accounts &amp; Passwords</strong> to edit names, emails, roles, or passwords.
+                </span>
+                <Link to="/admin/users" className="text-[#0E6954] font-semibold hover:underline">
+                  Full Users Console →
+                </Link>
+              </div>
             )}
           </SectionCard>
         )}

@@ -336,7 +336,7 @@ export function ExpensesPage() {
       docCategory: 'FINANCE & PETTY CASH LEDGER',
       referenceCode: `BW-EXP-RPT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
       advisorName: user?.name || 'Betterway Finance Desk',
-      advisorEmail: user?.email || 'accounts@betterwaymortgages.com',
+      advisorEmail: user?.email || 'accounts@betterwaymortgages.ae',
       executiveSummary: `All-time expense summary covering ${expenses.length} recorded entries. Petty cash live closing float: ${fmtMoney(pettyCashLedger.closingBalance)}.`,
       metrics: [
         { label: 'Net Pre-VAT Spend', value: fmtMoney(reportData.totalNet) },

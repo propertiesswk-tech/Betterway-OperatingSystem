@@ -10,6 +10,7 @@ import {
   CreditCard,
   Download,
   ExternalLink,
+  KeyRound,
   Laptop,
   Printer,
   Search,
@@ -20,7 +21,9 @@ import {
 import { BW_DET_LICENCE, BW_DUL_NUMBER } from '@shared/corporate-footer';
 import { apiGet, apiPost, downloadAuthFile } from '../../lib/api';
 import { fmtMoney } from '../../lib/format';
+import { useMeta } from '../../lib/meta';
 import { StaffPhoto } from '../../components/ui/staff-photo';
+import { OwnerStaffManager } from '../../components/admin/OwnerStaffManager';
 import {
   AnimatedTabRail,
   CorporateActionButton,
@@ -96,10 +99,12 @@ function expiryTone(days: number): 'red' | 'gold' | 'emerald' {
 }
 
 export function TeamPage() {
+  const { isOwner } = useMeta();
   const [dossiers, setDossiers] = useState<StaffDossier[]>([]);
   const [wpsEmployees, setWpsEmployees] = useState<Array<Record<string, unknown>>>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [dossierTab, setDossierTab] = useState<DossierTab>('identity');
+  const [showAccountsManager, setShowAccountsManager] = useState(false);
   const [searchQ, setSearchQ] = useState('');
   const [studioDoc, setStudioDoc] = useState<StudioDocumentPayload | null>(null);
 
@@ -107,17 +112,21 @@ export function TeamPage() {
   const [yearsService, setYearsService] = useState('4');
   const [eosbResult, setEosbResult] = useState<number | null>(null);
 
-  useEffect(() => {
+  const loadDossiers = () => {
     Promise.all([
       apiGet<{ dossiers?: StaffDossier[] }>('/api/team/dossiers').catch(() => null),
       apiGet<{ employees?: Array<Record<string, unknown>> }>('/api/hr/wps').catch(() => null),
     ]).then(([d, w]) => {
       if (d?.dossiers) {
         setDossiers(d.dossiers);
-        if (d.dossiers[0]) setSelectedId(d.dossiers[0].id);
+        if (d.dossiers[0] && !selectedId) setSelectedId(d.dossiers[0].id);
       }
       if (w?.employees) setWpsEmployees(w.employees);
     });
+  };
+
+  useEffect(() => {
+    loadDossiers();
   }, []);
 
   const filtered = useMemo(() => {
@@ -239,6 +248,16 @@ export function TeamPage() {
         subtitle="Full 360° employee dossiers (Identity, Emirates ID/Visa/DET expiry, 50/50 Commission Split, Active BW-REF Pipeline, Hikvision Attendance, Assets & NDA), MOHRE WPS (.SIF) & EOSB."
         actions={
           <div className="flex flex-wrap gap-2">
+            {isOwner && (
+              <CorporateActionButton
+                variant={showAccountsManager ? 'secondary' : 'primary'}
+                size="sm"
+                icon={<KeyRound className="w-3.5 h-3.5" />}
+                onClick={() => setShowAccountsManager((v) => !v)}
+              >
+                {showAccountsManager ? 'Hide Accounts Manager' : 'Manage Accounts & Passwords'}
+              </CorporateActionButton>
+            )}
             {active && (
               <CorporateActionButton
                 variant="gold"
@@ -267,6 +286,8 @@ export function TeamPage() {
         <MetricTile label="Assigned BW-REF Cases" value={totalActiveCases} hint="Across active advisors" tone="gold" />
         <MetricTile label="Disbursed Loan Volume" value={fmtMoney(totalDisbursed)} hint="Verified closed deals" tone="default" />
       </div>
+
+      {isOwner && showAccountsManager && <OwnerStaffManager onChanged={loadDossiers} />}
 
       {/* Staff Selector Grid + 7-Tab 360° HR Dossier View */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

@@ -140,8 +140,11 @@ try {
   const logoImgCount = await page.locator('img[src*="betterway-logo-horizontal"], img[src*="betterway-icon"]').count()
   assert.ok(logoImgCount > 0, 'Login page must render official Betterway logo asset')
 
-  // 2. Sign in as Co-Owner (warda@betterwaymortgages.com) -> lands on /owner
-  await page.fill('input[type="email"]', 'warda@betterwaymortgages.com')
+  const gwsSsoBtn = page.locator('[data-testid="google-workspace-sso-btn"]')
+  assert.ok(await gwsSsoBtn.isVisible(), 'Login page must render Continue with Google Workspace button')
+
+  // 2. Sign in as Co-Owner (warda@betterwaymortgages.ae) -> lands on /owner
+  await page.fill('input[type="email"]', 'warda@betterwaymortgages.ae')
   await page.fill('input[type="password"]', staffPassword)
   await page.click('button[type="submit"]')
   await page.waitForURL(url => url.pathname === '/owner' || url.pathname === '/home', { timeout: 15000 })
@@ -294,6 +297,20 @@ try {
   await page.waitForSelector('[role="dialog"]', { timeout: 8000 })
   await page.click('[aria-label="Close Studio"]')
   assertNoForbiddenText(await page.locator('body').innerText(), '/studio')
+
+  // 10c. Batch B UI checks: Owner Staff Manager (/admin/users) & Google Workspace Studio (/integrations)
+  await page.goto(`${baseUrl}/admin/users`, { waitUntil: 'networkidle' })
+  await page.waitForSelector('[data-testid="owner-staff-manager"]', { timeout: 10000 })
+  const adminUsersText = await page.locator('body').innerText()
+  assert.ok(adminUsersText.includes('warda@betterwaymortgages.ae'), '/admin/users must render @betterwaymortgages.ae seats')
+  assert.ok(adminUsersText.includes('Add Staff Member'), '/admin/users must render Add Staff Member button')
+  assertNoForbiddenText(adminUsersText, '/admin/users')
+
+  await page.goto(`${baseUrl}/integrations`, { waitUntil: 'networkidle' })
+  await page.waitForSelector('[data-testid="google-workspace-card"]', { timeout: 10000 })
+  const intText = await page.locator('body').innerText()
+  assert.ok(intText.includes('Google Workspace') && intText.includes('betterwaymortgages.ae'), '/integrations must render Google Workspace studio card')
+  assertNoForbiddenText(intText, '/integrations')
 
   // 10b. Wave 3 Studios: /word-studio, /document-tools, /utilities, /digital-cards, /invoice-designer, /expenses, /reception-qr/poster
   const wave3Checks = [

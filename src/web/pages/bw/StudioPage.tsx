@@ -98,8 +98,8 @@ function defaultPlaceholderValue(key: string, advisorName: string, advisorEmail:
   }
   if (low === 'advisor_name') return advisorName;
   if (low === 'advisor_email') return advisorEmail;
-  if (low === 'coordinator_name') return 'Elton Frank';
-  if (low === 'coordinator_email') return 'elton@betterwaymortgages.com';
+  if (low === 'coordinator_name') return 'Operations Manager';
+  if (low === 'coordinator_email') return 'operations@betterwaymortgages.ae';
   if (low === 'bank_name') return 'Emirates NBD';
   return '';
 }
@@ -195,7 +195,7 @@ export function StudioPage() {
   const [studioOpen, setStudioOpen] = useState(false);
 
   const advisorName = user?.name || 'Betterway Advisory Desk';
-  const advisorEmail = user?.email || 'info@betterwaymortgages.com';
+  const advisorEmail = user?.email || 'info@betterwaymortgages.ae';
 
   const placeholders = useMemo(
     () => (selected ? extractTemplatePlaceholders(selected.body_template || '') : []),

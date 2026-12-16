@@ -54,6 +54,12 @@ export function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [demoMode, setDemoMode] = useState(false);
+  const [gwsConfig, setGwsConfig] = useState<{ enabled: boolean; configured: boolean; domain: string }>({
+    enabled: false,
+    configured: false,
+    domain: 'betterwaymortgages.ae',
+  });
+  const [gwsHint, setGwsHint] = useState<string | null>(null);
 
   const navigateAfterAuth = useCallback(
     (user?: { role?: string; bw_role?: string; email?: string }) => {
@@ -82,7 +88,35 @@ export function Login() {
     apiGet<{ ok?: boolean; demo?: boolean }>('/api/auth/branding')
       .then((res) => setDemoMode(Boolean(res?.demo)))
       .catch(() => undefined);
+    apiGet<{ ok?: boolean; enabled?: boolean; configured?: boolean; domain?: string }>('/api/auth/google/config', {
+      skipAuth: true,
+    })
+      .then((res) => {
+        if (res?.ok) {
+          setGwsConfig({
+            enabled: Boolean(res.enabled),
+            configured: Boolean(res.configured),
+            domain: res.domain || 'betterwaymortgages.ae',
+          });
+        }
+      })
+      .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    const errCode = params.get('error');
+    if (!errCode) return;
+    const map: Record<string, string> = {
+      gws_not_configured: 'Configure Google Workspace OAuth in Integrations to activate 1-click SSO.',
+      gws_cancelled: 'Google Workspace sign-in was cancelled.',
+      gws_invalid_state: 'Sign-in session expired. Please try Google Workspace SSO again.',
+      gws_unverified_email: 'Your Google Workspace email must be verified to sign in.',
+      gws_domain_mismatch: `Only verified @${gwsConfig.domain} Google Workspace accounts are permitted.`,
+      gws_account_not_found: 'No active Betterway OS staff seat exists for this Google Workspace email. Ask an Owner to add your seat.',
+      gws_exchange_failed: 'Unable to verify Google Workspace token. Check OAuth Client ID & Secret in Integrations.',
+    };
+    setErrorMsg(map[errCode] || 'Google Workspace sign-in could not be completed.');
+  }, [params, gwsConfig.domain]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -328,7 +362,7 @@ export function Login() {
                         autoComplete="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="name@betterwaymortgages.com"
+                        placeholder={`name@${gwsConfig.domain}`}
                         className="w-full h-10 pl-9 pr-3 rounded-xl text-sm bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))] focus:outline-none focus:border-[#0E6954] transition-colors"
                       />
                     </InteractiveField>
@@ -388,13 +422,50 @@ export function Login() {
                       Sign In to Betterway OS
                     </CorporateActionButton>
 
+                    <div className="relative flex items-center py-0.5">
+                      <div className="flex-1 border-t border-[var(--bwos-border,rgba(7,14,26,0.12))]" />
+                      <span className="px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--bwos-muted,#5E6B7B)]">
+                        or corporate SSO
+                      </span>
+                      <div className="flex-1 border-t border-[var(--bwos-border,rgba(7,14,26,0.12))]" />
+                    </div>
+
+                    <button
+                      type="button"
+                      data-testid="google-workspace-sso-btn"
+                      onClick={() => {
+                        if (gwsConfig.enabled) {
+                          window.location.assign('/api/auth/google/start');
+                        } else {
+                          setGwsHint('Configure Google Workspace OAuth in Integrations to activate 1-click SSO.');
+                        }
+                      }}
+                      className="w-full h-11 px-4 rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.16))] bg-[var(--bwos-surface-2,#F6F4EF)] hover:border-[#0E6954] hover:bg-white dark:hover:bg-[#0C1524] text-xs font-bold flex items-center justify-center gap-2.5 transition-all cursor-pointer"
+                    >
+                      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
+                        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z" />
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24Z" />
+                        <path fill="#FBBC05" d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.1Z" />
+                        <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1c.95-2.84 3.6-4.95 6.72-4.95Z" />
+                      </svg>
+                      <span>
+                        Continue with Google Workspace (<span className="font-mono">@{gwsConfig.domain}</span>)
+                      </span>
+                    </button>
+
+                    {gwsHint && (
+                      <div className="p-2.5 rounded-xl bg-[#D7B158]/15 border border-[#D7B158]/40 text-[11px] text-[var(--bwos-ink,#070E1A)] dark:text-slate-200">
+                        {gwsHint}
+                      </div>
+                    )}
+
                     {demoMode && (
                       <div className="pt-2 text-[11px] text-[var(--bwos-muted,#5E6B7B)] flex items-center justify-between border-t border-[var(--bwos-border,rgba(7,14,26,0.08))]">
                         <span>Demo environment active</span>
                         <button
                           type="button"
                           onClick={() => {
-                            setEmail('warda@betterwaymortgages.com');
+                            setEmail('warda@betterwaymortgages.ae');
                             setPassword('Betterway!2026');
                           }}
                           className="font-semibold text-[#0E6954] dark:text-[#D7B158] hover:underline cursor-pointer"

@@ -107,7 +107,7 @@ try {
     const loginRes = await app.inject({
       method: 'POST',
       url: '/api/auth/login',
-      payload: { email: 'daniel@betterwaymortgages.com', password },
+      payload: { email: 'manager@betterwaymortgages.ae', password },
     })
     assert.equal(loginRes.statusCode, 200)
     const staffCookie = extractCookie(loginRes, COOKIE)

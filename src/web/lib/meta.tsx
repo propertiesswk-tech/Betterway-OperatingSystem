@@ -10,6 +10,9 @@ export interface WebUser {
   name: string;
   role: string;
   bw_role?: string;
+  role_name?: string;
+  isOwner?: boolean;
+  dbVerified?: boolean;
   phone?: string;
   designation?: string;
   title?: string;
@@ -105,7 +108,12 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
 
   const refreshMeta = useCallback(async () => {
     const token = getToken();
-    if (!token) {
+    const isSsoCallback =
+      typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sso') === 'google';
+    const hasCookieSession =
+      typeof window !== 'undefined' && window.sessionStorage.getItem('bwos_cookie_auth') === '1';
+
+    if (!token && !isSsoCallback && !hasCookieSession) {
       clearSessionState();
       setSessionError(null);
       setLoading(false);
@@ -122,7 +130,16 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
         uiPreferences?: Partial<UiPreferences>;
         settings?: Record<string, unknown>;
         demo?: boolean;
-      }>('/api/auth/me');
+      }>('/api/auth/me', { skipAuth: !token });
+
+      if (me?.user && !token && typeof window !== 'undefined') {
+        window.sessionStorage.setItem('bwos_cookie_auth', '1');
+        if (isSsoCallback) {
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('sso');
+          window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        }
+      }
 
       if (!me?.user) {
         clearToken();
@@ -171,6 +188,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       if (err instanceof ApiHttpError && err.status === 401) {
         clearToken();
+        if (typeof window !== 'undefined') window.sessionStorage.removeItem('bwos_cookie_auth');
         clearSessionState();
         setSessionError(null);
       } else {
@@ -211,6 +229,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       // ignore logout transport error
     }
     clearToken();
+    if (typeof window !== 'undefined') window.sessionStorage.removeItem('bwos_cookie_auth');
     clearSessionState();
     setSessionError(null);
   }, [clearSessionState]);

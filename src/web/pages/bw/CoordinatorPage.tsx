@@ -498,7 +498,7 @@ export function CoordinatorPage() {
       referenceCode: c.refId,
       clientName: c.mainApplicant?.fullName,
       advisorName: c.createdByName || user?.name || 'Betterway Operations',
-      advisorEmail: user?.email || 'info@betterwaymortgages.com',
+      advisorEmail: user?.email || 'info@betterwaymortgages.ae',
       executiveSummary: `Official Case Login Information Sheet (${c.refId}) prepared under CBUAE & PDPL guidelines. Property in ${c.propertyDetails?.community || 'Dubai'} valued at ${fmtMoney(c.propertyDetails?.propertyValueAed || 0)} with requested facility ${fmtMoney(c.propertyDetails?.requestedLoanAed || 0)}.`,
       metrics: [
         { label: 'Property Value', value: fmtMoney(c.propertyDetails?.propertyValueAed || 0), hint: c.propertyDetails?.emirate || 'Dubai' },

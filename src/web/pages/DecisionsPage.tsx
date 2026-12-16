@@ -39,7 +39,7 @@ export function DecisionsPage() {
       <PageHeader
         eyebrow="2-of-2 Co-Owner Quorum"
         title="Sovereign Decisions Queue"
-        subtitle="Joint Co-Owner approval ledger for Warda Kapadia & Shabib Siraj."
+        subtitle="Joint Co-Owner approval ledger (strict 2-of-2 quorum governance)."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh Queue

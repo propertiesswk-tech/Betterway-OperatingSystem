@@ -45,7 +45,7 @@ const GUIDES: Array<{ match: (path: string) => boolean; guide: RouteGuide }> = [
       steps: [
         {
           title: '2-of-2 Owner Quorum',
-          body: 'Sensitive operations—Master Log overrides, Company Seal issuance, Recycle Bin restorations, Withdrawal approvals, and Privacy Fast-Track clearances—require sign-off from both Co-Owners (Warda Kapadia & Shabib Siraj).',
+          body: 'Sensitive operations—Master Log overrides, Company Seal issuance, Recycle Bin restorations, Withdrawal approvals, and Privacy Fast-Track clearances—require sign-off from both Co-Owners (2-of-2 quorum).',
         },
         {
           title: 'Fast Action Queue',
@@ -83,7 +83,7 @@ const GUIDES: Array<{ match: (path: string) => boolean; guide: RouteGuide }> = [
       steps: [
         {
           title: 'Role-Scoped Visibility',
-          body: 'Advisors see their assigned files, while Coordinator (Elton Frank) and Owners oversee all active bank logins across all 24 UAE lenders.',
+          body: 'Advisors see their assigned files, while the Operations Manager and Co-Owners oversee all active bank logins across all 24 UAE lenders.',
         },
         {
           title: 'Bank Mail Webhook & Stage Sync',
