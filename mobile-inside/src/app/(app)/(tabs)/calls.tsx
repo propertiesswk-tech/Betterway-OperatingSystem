@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { Alert, FlatList, Linking, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Avatar, Button, Divider, Empty, ErrorNote, Field, Header, ListRow, Loading, Screen, SearchBar, Segmented, Sheet, tap, Txt } from '@/components/ui';
@@ -142,14 +142,26 @@ export default function Calls() {
     setDialing(true);
     tap();
     try {
-      const r = await apiPost<{ ok: boolean; callId?: string; status?: string }>('/api/pbx/call', {
+      const r = await apiPost<{ ok: boolean; callId?: string; status?: string; pbxConfigured?: boolean }>('/api/pbx/call', {
         to: to.trim(),
         ...(contactName ? { contact_name: contactName } : {}),
       });
       setPad(false);
       setNum('');
-      Alert.alert('Cloud PBX Call Initiated', `Ref ${r.callId || 'PBX'} (${r.status || 'initiated'}). Zadarma Cloud PBX is ringing your extension.`);
       void calls.reload();
+      if (r.pbxConfigured) {
+        Alert.alert(
+          'Cloud PBX Call Initiated',
+          `Ref ${r.callId || 'PBX'} (${r.status || 'initiated'}). Zadarma Cloud PBX is ringing your extension.`,
+        );
+      } else {
+        const cleanTel = to.replace(/[^\d+*#]/g, '');
+        if (cleanTel) {
+          await Linking.openURL(`tel:${cleanTel}`).catch(() => {
+            Alert.alert('Call Logged', `Logged outbound call to ${to.trim()} (${r.callId || 'CDR'}).`);
+          });
+        }
+      }
     } catch (e) {
       Alert.alert('Could not place call', errorText(e));
     } finally {

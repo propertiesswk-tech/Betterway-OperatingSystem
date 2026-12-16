@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Avatar, Button, Divider, Empty, ErrorNote, Header, ListRow, Loading, SearchBar, tap } from '@/components/ui';
-import { errorText } from '@/lib/api';
+import { apiPost, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { startTeamCall } from '@/lib/calls/actions';
 import { space, useTheme } from '@/lib/theme';
@@ -16,12 +16,13 @@ export default function CallPeople() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { boot } = useAuth();
-  const { video, exclude } = useLocalSearchParams<{ video?: string; exclude?: string }>();
+  const { callId, video, exclude } = useLocalSearchParams<{ callId?: string; video?: string; exclude?: string }>();
   const team = useApi<{ ok?: boolean; members: TeamMember[] }>('/api/team');
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const isVideo = video === '1';
+  const adding = Boolean(callId);
 
   const rows = useMemo(() => {
     const skip = new Set([String(boot?.user.id ?? ''), ...(exclude ? exclude.split(',') : [])]);
@@ -40,6 +41,11 @@ export default function CallPeople() {
     if (!picked.length) return;
     setBusy(true);
     try {
+      if (adding && callId) {
+        await apiPost('/api/v1/calls', { action: 'invite', callId, userIds: picked });
+        router.back();
+        return;
+      }
       const names = rows
         .filter((r) => picked.includes(r.id))
         .map((r) => r.name.split(' ')[0])
@@ -51,7 +57,7 @@ export default function CallPeople() {
         isVideo,
       );
     } catch (e) {
-      Alert.alert('Could not start call', errorText(e));
+      Alert.alert(adding ? 'Could not add to call' : 'Could not start call', errorText(e));
     } finally {
       setBusy(false);
     }
@@ -59,14 +65,16 @@ export default function CallPeople() {
 
   const label = !picked.length
     ? 'Choose who to call'
-    : picked.length > 1
-      ? `Group ${isVideo ? 'video' : 'voice'} call (${picked.length + 1} people)`
-      : `${isVideo ? 'Video' : 'Voice'} call`;
+    : adding
+      ? `Ring ${picked.length} colleague${picked.length > 1 ? 's' : ''}`
+      : picked.length > 1
+        ? `Group ${isVideo ? 'video' : 'voice'} call (${picked.length + 1} people)`
+        : `${isVideo ? 'Video' : 'Voice'} call`;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <Header
-        title={isVideo ? 'New video call' : 'New voice call'}
+        title={adding ? 'Add colleagues to call' : isVideo ? 'New video call' : 'New voice call'}
         subtitle="Select one or more Betterway colleagues"
         onBack={() => router.back()}
       />
@@ -110,7 +118,7 @@ export default function CallPeople() {
           borderTopColor: t.border,
         }}
       >
-        <Button label={label} icon={isVideo ? 'video' : 'call'} loading={busy} disabled={!picked.length} onPress={() => void go()} />
+        <Button label={label} icon={adding ? 'personAdd' : isVideo ? 'video' : 'call'} loading={busy} disabled={!picked.length} onPress={() => void go()} />
       </View>
     </View>
   );

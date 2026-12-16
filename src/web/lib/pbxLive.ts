@@ -53,7 +53,7 @@ export async function startOutboundCall(params: {
   contactName?: string;
   leadId?: string | number;
   partyId?: string | number;
-}): Promise<{ ok: boolean; callId?: string; mode: string; message?: string }> {
+}): Promise<{ ok: boolean; callId?: string; mode: string; pbxConfigured?: boolean; message?: string }> {
   const cleanPhone = params.phone.trim();
   if (!cleanPhone) {
     return { ok: false, mode: state.gatewayMode, message: 'Phone number is required.' };
@@ -70,26 +70,62 @@ export async function startOutboundCall(params: {
   notify();
 
   try {
-    const res = await apiPost<{ ok?: boolean; id?: number; callId?: string; status?: string }>('/api/pbx/call', {
+    const res = await apiPost<{
+      ok?: boolean;
+      id?: number;
+      callId?: string;
+      status?: string;
+      pbxConfigured?: boolean;
+    }>('/api/pbx/call', {
       to: cleanPhone,
       contact_name: params.contactName,
       lead_id: params.leadId ? Number(params.leadId) : undefined,
       party_id: params.partyId ? Number(params.partyId) : undefined,
     });
+    const callId = res.callId || String(res.id || `call-${Date.now()}`);
+    if (res.pbxConfigured) {
+      state = {
+        ...state,
+        status: 'active',
+        gatewayMode: 'webrtc',
+        activeCallId: callId,
+      };
+      notify();
+      return {
+        ok: true,
+        callId,
+        mode: 'webrtc',
+        pbxConfigured: true,
+        message: 'Cloud PBX ringing your extension',
+      };
+    }
+
     state = {
       ...state,
-      status: 'active',
-      activeCallId: res.callId || String(res.id || `call-${Date.now()}`),
+      status: 'ringing',
+      gatewayMode: 'tel',
+      activeCallId: callId,
     };
     notify();
-    return { ok: true, callId: state.activeCallId, mode: state.gatewayMode, message: res.status };
-  } catch {
-    state = { ...state, status: 'ringing', activeCallId: `local-${Date.now()}` };
-    notify();
-    if (typeof window !== 'undefined' && /^[\d+\-\s()]+$/.test(cleanPhone)) {
-      window.location.href = `tel:${cleanPhone.replace(/\s+/g, '')}`;
+    const dialDigits = cleanPhone.replace(/[^\d+*#]/g, '');
+    if (typeof window !== 'undefined' && dialDigits) {
+      window.location.href = `tel:${dialDigits}`;
     }
-    return { ok: true, callId: state.activeCallId, mode: 'tel', message: 'Opened device dialer' };
+    return {
+      ok: true,
+      callId,
+      mode: 'tel',
+      pbxConfigured: false,
+      message: 'Logged to CRM CDR & opened device phone dialer',
+    };
+  } catch {
+    state = { ...state, status: 'ringing', gatewayMode: 'tel', activeCallId: `local-${Date.now()}` };
+    notify();
+    const dialDigits = cleanPhone.replace(/[^\d+*#]/g, '');
+    if (typeof window !== 'undefined' && dialDigits) {
+      window.location.href = `tel:${dialDigits}`;
+    }
+    return { ok: true, callId: state.activeCallId, mode: 'tel', pbxConfigured: false, message: 'Opened device dialer' };
   }
 }
 

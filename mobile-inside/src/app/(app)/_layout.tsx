@@ -77,7 +77,7 @@ export default function AppLayout() {
     if (userId) void registerForPush(userId);
   }, [userId]);
 
-  useIncomingCalls(Boolean(userId));
+  useIncomingCalls(Boolean(userId), userId);
 
   useEffect(() => {
     void setBadge(boot?.counts.unread_notifications ?? 0);

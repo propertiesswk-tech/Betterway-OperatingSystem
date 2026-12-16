@@ -66,12 +66,12 @@ const CHANNEL_DEFAULTS: Record<
   inside: {
     appName: 'Betterway Inside',
     packageId: 'com.betterwaymortgages.inside',
-    defaultVersion: '1.2.2',
-    defaultBuild: 6,
+    defaultVersion: '1.2.3',
+    defaultBuild: 7,
     settingKey: 'release:inside_latest',
     tag: 'inside-latest',
     iconUrl: '/brand/betterway-inside-ios-icon-3d.png',
-    defaultNotes: 'Betterway Inside v1.2.2 — 3D Corporate Icon, LiveKit HD Calls, Social Media Hub & Client Vault',
+    defaultNotes: 'Betterway Inside v1.2.3 — Real-Time LiveKit Ringing, Answer/Decline Lifecycle, PBX Dialer Handoff & Client Vault',
   },
 }
 

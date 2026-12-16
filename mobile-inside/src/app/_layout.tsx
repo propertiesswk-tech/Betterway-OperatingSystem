@@ -38,7 +38,16 @@ function useNotificationRouting(enabled: boolean) {
     const data = (last.notification.request.content.data ?? {}) as Record<string, unknown>;
     const url = String(data.url ?? data.link ?? '');
     if (data.type === 'call' && typeof data.callId === 'string' && data.callId) {
-      router.push({ pathname: '/call/[id]', params: { id: data.callId } });
+      router.push({
+        pathname: '/call/[id]',
+        params: {
+          id: data.callId,
+          ...(typeof data.roomName === 'string' && data.roomName ? { roomName: data.roomName } : {}),
+          ...(typeof data.title === 'string' && data.title ? { title: data.title } : {}),
+          ...(typeof data.video === 'string' ? { video: data.video } : {}),
+          ...(typeof data.group === 'string' ? { group: data.group } : {}),
+        },
+      });
       return;
     }
     const threadMatch = url.match(/\/chat\/(\d+)|[?&]t=(\d+)/);

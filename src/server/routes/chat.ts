@@ -109,6 +109,7 @@ export const chatRoutes: FastifyPluginAsync = async app => {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
     })
     reply.raw.write(`event: ready\ndata: ${JSON.stringify({ ok: true, userId: user.id, at: nowIso() })}\n\n`)
     const unsub = pgPubSub.subscribe(`chat:${liveScope()}:${user.id}`, ev => {
@@ -150,6 +151,7 @@ export const chatRoutes: FastifyPluginAsync = async app => {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
     })
     reply.raw.write(`event: ready\ndata: ${JSON.stringify({ ok: true, userId: user.id })}\n\n`)
     const unsub = pgPubSub.subscribe(`notify:${liveScope()}:${user.id}`, ev => {

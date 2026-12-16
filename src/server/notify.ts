@@ -55,7 +55,9 @@ export function notify(
       if (row) {
         const scope = liveScope()
         liveBus.emit(`u:${scope}:${userId}`, row)
+        liveBus.emit(`notify:${scope}:${userId}`, row)
         void pgPubSub.publish(`u:${scope}:${userId}`, row)
+        void pgPubSub.publish(`notify:${scope}:${userId}`, row)
         if (!opts?.skipPush && pushHook) {
           void pushHook(userId, {
             title,

@@ -83,7 +83,15 @@ async function getFcmAccessToken(sa: FcmServiceAccount): Promise<string> {
 
 export async function dispatchPushWithLiveDedup(
   userId: number,
-  payload: { title: string; body: string; url: string; tag: string; liveKey: string; channel: string },
+  payload: {
+    title: string
+    body: string
+    url: string
+    tag: string
+    liveKey: string
+    channel: string
+    extraData?: Record<string, string>
+  },
 ): Promise<{ skipped: boolean; reason?: string; configured: boolean; delivered: number; targets: number }> {
   if (hasLiveAck(userId, payload.liveKey)) {
     return { skipped: true, reason: 'live_ack_deduplicated', configured: true, delivered: 0, targets: 0 }
@@ -164,7 +172,20 @@ export async function dispatchPushWithLiveDedup(
               message: {
                 token: sub.endpoint_or_token,
                 notification: { title: payload.title, body: payload.body },
-                data: { url: payload.url, tag: payload.tag, channel: payload.channel },
+                data: {
+                  url: payload.url,
+                  tag: payload.tag,
+                  channel: payload.channel,
+                  ...(payload.extraData ?? {}),
+                },
+                ...(payload.channel === 'bw_calls_sos'
+                  ? {
+                      android: {
+                        priority: 'HIGH',
+                        notification: { channel_id: 'bw_calls_sos', sound: 'default' },
+                      },
+                    }
+                  : {}),
               },
             }),
             timeoutMs: 8000,

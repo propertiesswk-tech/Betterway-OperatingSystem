@@ -1545,6 +1545,22 @@ function ensureRuntimeColumns() {
     ensureColumn('social_campaigns', 'priority', "TEXT NOT NULL DEFAULT 'normal'")
     ensureColumn('social_campaigns', 'created_by_name', 'TEXT')
   }
+  if (tableExists('video_calls')) {
+    ensureColumn('video_calls', 'title', "TEXT NOT NULL DEFAULT ''")
+    ensureColumn('video_calls', 'kind', "TEXT NOT NULL DEFAULT 'voice'")
+    ensureColumn('video_calls', 'status', "TEXT NOT NULL DEFAULT 'ringing'")
+    ensureColumn('video_calls', 'caller_name', "TEXT NOT NULL DEFAULT ''")
+    ensureColumn('video_calls', 'callee_id', 'INTEGER')
+    ensureColumn('video_calls', 'callee_name', "TEXT NOT NULL DEFAULT ''")
+    ensureColumn('video_calls', 'is_group', 'INTEGER NOT NULL DEFAULT 0')
+    ensureColumn('video_calls', 'invitees_json', "TEXT NOT NULL DEFAULT '[]'")
+    ensureColumn('video_calls', 'joined_json', "TEXT NOT NULL DEFAULT '[]'")
+    ensureColumn('video_calls', 'declined_json', "TEXT NOT NULL DEFAULT '[]'")
+    ensureColumn('video_calls', 'answered_at', 'TEXT')
+    ensureColumn('video_calls', 'ended_at', 'TEXT')
+    ensureColumn('video_calls', 'updated_at', 'TEXT')
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_video_calls_status ON video_calls(status, created_at)`)
+  }
 }
 
 function syncEntity(def: EntityDef) {

@@ -1,5 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  ConnectionState,
+  Room,
+  RoomEvent,
+  Track,
+} from 'livekit-client';
 import {
   Activity,
   ArrowLeft,
@@ -16,7 +22,9 @@ import {
   MessageSquare,
   Mic,
   MicOff,
+  Phone,
   PhoneCall,
+  PhoneIncoming,
   PhoneOff,
   Play,
   Plus,
@@ -68,7 +76,9 @@ interface ChatMessage {
 interface TeamOption {
   id: number;
   name: string;
+  email?: string;
   designation?: string;
+  avatar_url?: string | null;
 }
 
 interface ExternalFeedItem {
@@ -80,10 +90,46 @@ interface ExternalFeedItem {
   at: string;
 }
 
+interface LiveCallSignal {
+  id: string;
+  callId?: string;
+  roomName: string;
+  roomId?: string;
+  title: string;
+  video: boolean;
+  kind?: 'video' | 'voice';
+  callerId: string;
+  callerName: string;
+  calleeId?: string;
+  calleeName?: string;
+  status: 'ringing' | 'accepted' | 'declined' | 'missed' | 'cancelled' | 'ended';
+  group?: {
+    title: string;
+    invitees: Array<{ id: string; name: string }>;
+    joined: string[];
+    declined: string[];
+  };
+}
+
+interface ActiveLiveKitSession {
+  callId: string;
+  roomName: string;
+  title: string;
+  isVideo: boolean;
+  configured: boolean;
+  url: string;
+  connState: 'ringing' | 'connecting' | 'connected' | 'reconnecting' | 'ended';
+  micOn: boolean;
+  camOn: boolean;
+  peers: Array<{ identity: string; name: string }>;
+  errorMsg?: string;
+}
+
 type InsideTab = 'vault' | 'chat' | 'external' | 'calls' | 'myday';
 type ChatFilter = 'all' | 'direct' | 'groups' | 'unread';
 
 const DIALPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'] as const;
+const TERMINAL_CALL_STATES = new Set(['declined', 'missed', 'cancelled', 'ended']);
 
 export function InsideApp() {
   const { user, bwRole, isOwner } = useMeta();
@@ -155,19 +201,206 @@ export function InsideApp() {
   const [assignUserId, setAssignUserId] = useState('');
   const [assignBrief, setAssignBrief] = useState('');
 
-  // LiveKit Group Call Overlay Panel
-  const [liveKitOverlay, setLiveKitOverlay] = useState<{
-    roomName: string;
-    configured: boolean;
-    url: string;
-    micOn: boolean;
-    camOn: boolean;
-  } | null>(null);
+  // Real LiveKit WebRTC Session + Incoming Call Ringing Modal
+  const [liveKitOverlay, setLiveKitOverlay] = useState<ActiveLiveKitSession | null>(null);
+  const [incomingCall, setIncomingCall] = useState<LiveCallSignal | null>(null);
+  const [callPickerOpen, setCallPickerOpen] = useState(false);
+  const [groupCallIds, setGroupCallIds] = useState<number[]>([]);
+
+  const lkRoomRef = useRef<Room | null>(null);
+  const activeCallIdRef = useRef<string | null>(null);
+  const audioSinkRef = useRef<HTMLDivElement | null>(null);
+  const videoGridRef = useRef<HTMLDivElement | null>(null);
 
   // Quick EMI estimator
   const [quickPrice, setQuickPrice] = useState('2500000');
   const [quickLtv, setQuickLtv] = useState('80');
   const [quickRate, setQuickRate] = useState('4.24');
+
+  const teardownLiveKitMedia = useCallback(async () => {
+    const existing = lkRoomRef.current;
+    lkRoomRef.current = null;
+    if (existing) {
+      existing.removeAllListeners();
+      await existing.disconnect().catch(() => {});
+    }
+    if (audioSinkRef.current) audioSinkRef.current.innerHTML = '';
+    if (videoGridRef.current) videoGridRef.current.innerHTML = '';
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      void teardownLiveKitMedia();
+    };
+  }, [teardownLiveKitMedia]);
+
+  const syncVideoDom = useCallback((room: Room, wantCam: boolean) => {
+    const container = videoGridRef.current;
+    if (!container) return;
+    container.innerHTML = '';
+
+    for (const p of room.remoteParticipants.values()) {
+      const pub = p.getTrackPublication(Track.Source.Camera);
+      if (pub?.track && !pub.isMuted) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'relative rounded-xl overflow-hidden bg-black aspect-video';
+        const el = pub.track.attach() as HTMLVideoElement;
+        el.autoplay = true;
+        el.playsInline = true;
+        el.className = 'w-full h-full object-cover';
+        const badge = document.createElement('div');
+        badge.className = 'absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-black/70 text-[10px] font-bold text-white';
+        badge.textContent = p.name || p.identity;
+        wrapper.appendChild(el);
+        wrapper.appendChild(badge);
+        container.appendChild(wrapper);
+      }
+    }
+
+    if (wantCam) {
+      const localPub = room.localParticipant.getTrackPublication(Track.Source.Camera);
+      if (localPub?.track) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'relative rounded-xl overflow-hidden bg-black aspect-video border border-[#D7B158]/40';
+        const el = localPub.track.attach() as HTMLVideoElement;
+        el.autoplay = true;
+        el.playsInline = true;
+        el.muted = true;
+        el.className = 'w-full h-full object-cover scale-x-[-1]';
+        const badge = document.createElement('div');
+        badge.className = 'absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-black/70 text-[10px] font-bold text-[#D7B158]';
+        badge.textContent = 'You';
+        wrapper.appendChild(el);
+        wrapper.appendChild(badge);
+        container.appendChild(wrapper);
+      }
+    }
+  }, []);
+
+  const connectLiveKitWebRtc = useCallback(
+    async (opts: {
+      callId: string;
+      roomName: string;
+      title: string;
+      isVideo: boolean;
+      isOutgoingRinging?: boolean;
+    }) => {
+      await teardownLiveKitMedia();
+      activeCallIdRef.current = opts.callId;
+
+      setLiveKitOverlay({
+        callId: opts.callId,
+        roomName: opts.roomName,
+        title: opts.title,
+        isVideo: opts.isVideo,
+        configured: true,
+        url: '',
+        connState: opts.isOutgoingRinging ? 'ringing' : 'connecting',
+        micOn: true,
+        camOn: opts.isVideo,
+        peers: [],
+      });
+
+      const tokRes = await apiPost<{
+        ok?: boolean;
+        configured?: boolean;
+        url?: string;
+        token?: string | null;
+      }>('/api/v1/calls/voip-token', { roomName: opts.roomName }).catch(() => ({
+        configured: false,
+        url: '',
+        token: null,
+      }));
+
+      if (!tokRes?.configured || !tokRes.token || !tokRes.url) {
+        setLiveKitOverlay((prev) =>
+          prev
+            ? {
+                ...prev,
+                configured: false,
+                connState: 'connected',
+                errorMsg: 'LiveKit credentials not configured in Admin → Integrations.',
+              }
+            : null,
+        );
+        return;
+      }
+
+      const room = new Room({ adaptiveStream: true, dynacast: true });
+      lkRoomRef.current = room;
+
+      const refreshParticipants = () => {
+        const peers = [...room.remoteParticipants.values()].map((p) => ({
+          identity: p.identity,
+          name: p.name || 'Betterway Colleague',
+        }));
+        setLiveKitOverlay((prev) => {
+          if (!prev) return null;
+          let nextState = prev.connState;
+          if (room.state === ConnectionState.Reconnecting) nextState = 'reconnecting';
+          else if (room.state === ConnectionState.Connected) {
+            if (peers.length > 0 || prev.connState !== 'ringing') nextState = 'connected';
+          }
+          syncVideoDom(room, prev.camOn);
+          return { ...prev, peers, connState: nextState, url: tokRes.url || prev.url };
+        });
+      };
+
+      room
+        .on(RoomEvent.Connected, refreshParticipants)
+        .on(RoomEvent.ParticipantConnected, refreshParticipants)
+        .on(RoomEvent.ParticipantDisconnected, refreshParticipants)
+        .on(RoomEvent.Reconnecting, refreshParticipants)
+        .on(RoomEvent.Reconnected, refreshParticipants)
+        .on(RoomEvent.LocalTrackPublished, refreshParticipants)
+        .on(RoomEvent.LocalTrackUnpublished, refreshParticipants)
+        .on(RoomEvent.TrackMuted, refreshParticipants)
+        .on(RoomEvent.TrackUnmuted, refreshParticipants)
+        .on(RoomEvent.TrackSubscribed, (track) => {
+          if (track.kind === Track.Kind.Audio && audioSinkRef.current) {
+            const audioEl = track.attach() as HTMLAudioElement;
+            audioEl.autoplay = true;
+            audioSinkRef.current.appendChild(audioEl);
+            void room.startAudio().catch(() => {});
+          }
+          refreshParticipants();
+        })
+        .on(RoomEvent.TrackUnsubscribed, (track) => {
+          track.detach().forEach((el) => el.remove());
+          refreshParticipants();
+        })
+        .on(RoomEvent.Disconnected, () => {
+          setLiveKitOverlay((prev) => (prev ? { ...prev, connState: 'ended' } : null));
+        });
+
+      try {
+        await room.connect(tokRes.url, tokRes.token);
+        await room.startAudio().catch(() => {});
+        await room.localParticipant.setMicrophoneEnabled(true).catch((micErr) => {
+          toast.warn(`Microphone permission required: ${micErr instanceof Error ? micErr.message : 'check browser permissions'}`);
+        });
+        if (opts.isVideo) {
+          await room.localParticipant.setCameraEnabled(true).catch(() => {
+            setLiveKitOverlay((prev) => (prev ? { ...prev, camOn: false } : null));
+          });
+        }
+        refreshParticipants();
+      } catch (err) {
+        await teardownLiveKitMedia();
+        setLiveKitOverlay((prev) =>
+          prev
+            ? {
+                ...prev,
+                connState: 'ended',
+                errorMsg: err instanceof Error ? err.message : 'Unable to connect to LiveKit calling server.',
+              }
+            : null,
+        );
+        toast.error(err, 'Could not connect LiveKit call');
+      }
+    },
+    [syncVideoDom, teardownLiveKitMedia, toast],
+  );
 
   const loadMessages = useCallback(async (tid: number) => {
     try {
@@ -217,12 +450,57 @@ export function InsideApp() {
     const es = new EventSource('/api/inside/stream', { withCredentials: true });
     es.addEventListener('ready', () => setSseStatus('live'));
     es.addEventListener('notification', () => loadAll());
-    es.addEventListener('chat', () => {
+    es.addEventListener('chat', (ev: MessageEvent) => {
+      try {
+        const parsed = JSON.parse(String(ev.data || '{}')) as {
+          type?: string;
+          threadId?: number;
+          call?: LiveCallSignal;
+        };
+        if (parsed.type === 'call' && parsed.call) {
+          const c = parsed.call;
+          const callId = String(c.id || c.callId || '');
+          const meStr = user?.id ? String(user.id) : '';
+          if (activeCallIdRef.current === callId) {
+            if (TERMINAL_CALL_STATES.has(c.status)) {
+              toast.info(`Call ${c.status}`);
+              activeCallIdRef.current = null;
+              void teardownLiveKitMedia();
+              setLiveKitOverlay(null);
+            } else if (c.status === 'accepted') {
+              setLiveKitOverlay((prev) => (prev ? { ...prev, connState: 'connected' } : null));
+            }
+            return;
+          }
+          if (TERMINAL_CALL_STATES.has(c.status)) {
+            setIncomingCall((prev) => (prev && String(prev.id) === callId ? null : prev));
+            return;
+          }
+          if (meStr && String(c.callerId) !== meStr) {
+            const forMe = c.group
+              ? c.group.invitees.some((i) => String(i.id) === meStr) &&
+                !c.group.joined.includes(meStr) &&
+                !c.group.declined.includes(meStr)
+              : !c.calleeId || String(c.calleeId) === meStr;
+            if (forMe && c.status === 'ringing') {
+              setIncomingCall(c);
+            }
+          }
+          return;
+        }
+      } catch {
+        /* fallback to message refresh */
+      }
       if (activeThreadId) loadMessages(activeThreadId);
     });
     es.onerror = () => setSseStatus('offline');
     return () => es.close();
-  }, [activeThreadId, loadAll, loadMessages]);
+  }, [activeThreadId, loadAll, loadMessages, teardownLiveKitMedia, toast, user?.id]);
+
+  const colleagues = useMemo(
+    () => team.filter((m) => Number(m.id) !== Number(user?.id ?? 0)),
+    [team, user?.id],
+  );
 
   const filteredThreads = useMemo(() => {
     if (chatFilter === 'direct') return threads.filter((t) => t.kind === 'dm');
@@ -262,35 +540,111 @@ export function InsideApp() {
       leadId: dialLeadId,
     });
     if (res.ok) {
-      toast.success(`Inside PBX call started (${res.mode.toUpperCase()})`);
+      toast.success(
+        res.pbxConfigured
+          ? `Cloud PBX call started (${res.mode.toUpperCase()})`
+          : res.message || 'Call logged to CDR & opened device dialer',
+      );
       loadAll();
     } else {
       toast.warn(res.message || 'Could not initiate call');
     }
   }
 
-  async function launchLiveKitRoom() {
+  async function callColleagueOrGroup(
+    target: { calleeId?: number; userIds?: number[]; threadId?: number; title?: string },
+    isVideo: boolean,
+  ) {
     try {
-      const res = await apiPost<{ roomName?: string; url?: string }>('/api/v1/calls', {
-        entity: 'inside',
-        title: dialName || 'Betterway Team Group Call',
+      const res = await apiPost<{
+        ok?: boolean;
+        id?: number;
+        roomName?: string;
+        url?: string;
+        call?: LiveCallSignal;
+      }>('/api/v1/calls', {
+        action: 'start',
+        entity: target.threadId ? 'chat_thread' : target.calleeId || target.userIds?.length ? 'team_call' : 'inside',
+        record_id: target.threadId ?? target.calleeId ?? 0,
+        title: target.title || dialName || 'Betterway Team Call',
+        ...(target.calleeId ? { callee_user_id: target.calleeId } : {}),
+        ...(target.userIds && target.userIds.length ? { user_ids: target.userIds } : {}),
+        kind: isVideo ? 'video' : 'voice',
+        video: isVideo,
       });
-      const roomName = res?.roomName || `bw-room-${Date.now()}`;
-      const tokRes = await apiPost<{ configured?: boolean; url?: string }>('/api/v1/calls/voip-token', {
+      const callId = String(res?.call?.id ?? res?.id ?? Date.now());
+      const roomName = res?.call?.roomName || res?.roomName || `bw-room-${callId}`;
+      const hasRingingTarget = Boolean(target.calleeId || (target.userIds && target.userIds.length) || target.threadId);
+      setCallPickerOpen(false);
+      setGroupCallIds([]);
+      await connectLiveKitWebRtc({
+        callId,
         roomName,
-      }).catch(() => ({ configured: false, url: '' }));
-      setLiveKitOverlay({
-        roomName,
-        configured: Boolean(tokRes?.configured),
-        url: tokRes?.url || res?.url || '',
-        micOn: true,
-        camOn: false,
+        title: res?.call?.title || target.title || 'Betterway Team Call',
+        isVideo,
+        isOutgoingRinging: hasRingingTarget,
       });
-      toast.success(`LiveKit group call overlay opened: ${roomName}`);
+      toast.success(
+        hasRingingTarget
+          ? `Ringing ${res?.call?.title || target.title || 'colleague'} via Betterway Inside…`
+          : `LiveKit call room connected: ${roomName}`,
+      );
       loadAll();
     } catch (err) {
-      toast.error(err);
+      toast.error(err, 'Could not start call');
     }
+  }
+
+  async function answerIncomingCall() {
+    if (!incomingCall) return;
+    const c = incomingCall;
+    setIncomingCall(null);
+    const callId = String(c.id || c.callId || '');
+    const isVideo = Boolean(c.video || c.kind === 'video');
+    await apiPost('/api/v1/calls', { action: 'accept', callId }).catch(() => {});
+    await connectLiveKitWebRtc({
+      callId,
+      roomName: c.roomName || c.roomId || `bw-room-${callId}`,
+      title: c.group ? c.group.title : c.callerName || c.title || 'Betterway Team Call',
+      isVideo,
+      isOutgoingRinging: false,
+    });
+  }
+
+  async function declineIncomingCall() {
+    if (!incomingCall) return;
+    const callId = String(incomingCall.id || incomingCall.callId || '');
+    setIncomingCall(null);
+    await apiPost('/api/v1/calls', { action: 'decline', callId }).catch(() => {});
+  }
+
+  async function hangupActiveLiveKitCall() {
+    const cid = activeCallIdRef.current;
+    activeCallIdRef.current = null;
+    await teardownLiveKitMedia();
+    setLiveKitOverlay(null);
+    if (cid && /^\d+$/.test(cid)) {
+      await apiPost('/api/v1/calls', { action: 'end', callId: cid }).catch(() => {});
+    }
+  }
+
+  async function toggleLiveKitMic() {
+    if (!liveKitOverlay) return;
+    const nextMic = !liveKitOverlay.micOn;
+    if (lkRoomRef.current) {
+      await lkRoomRef.current.localParticipant.setMicrophoneEnabled(nextMic).catch(() => {});
+    }
+    setLiveKitOverlay((prev) => (prev ? { ...prev, micOn: nextMic } : null));
+  }
+
+  async function toggleLiveKitCam() {
+    if (!liveKitOverlay) return;
+    const nextCam = !liveKitOverlay.camOn;
+    if (lkRoomRef.current) {
+      await lkRoomRef.current.localParticipant.setCameraEnabled(nextCam).catch(() => {});
+      syncVideoDom(lkRoomRef.current, nextCam);
+    }
+    setLiveKitOverlay((prev) => (prev ? { ...prev, camOn: nextCam } : null));
   }
 
   async function ackQueue() {
@@ -390,8 +744,13 @@ export function InsideApp() {
         : loanNum / nMonths
       : 0;
 
+  const activeThread = threads.find((t) => t.id === activeThreadId);
+
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[#070E1A] text-white flex flex-col">
+      {/* Hidden DOM container for subscribed WebRTC remote audio tracks */}
+      <div ref={audioSinkRef} className="hidden" aria-hidden="true" />
+
       <header className="h-16 px-4 sm:px-6 border-b border-white/10 bg-[#070E1A]/95 backdrop-blur-md flex items-center justify-between gap-3 sticky top-0 z-30">
         <div className="flex items-center gap-3 min-w-0">
           <BwLogo variant="nav" style={{ height: 26 }} tone="dark" />
@@ -399,14 +758,14 @@ export function InsideApp() {
           <div className="min-w-0">
             <div className="text-sm font-bold text-[#D7B158] truncate">Betterway Inside</div>
             <div className="text-[10px] text-slate-300 truncate">
-              Cloud PBX Softphone, Team Chat, External Lines & Vault • SSE: {sseStatus.toUpperCase()}
+              LiveKit Team Voice/Video, Cloud PBX Softphone, Chat & Vault • SSE: {sseStatus.toUpperCase()}
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <ActionButton variant="gold" size="sm" icon={<Video className="w-3.5 h-3.5" />} onClick={launchLiveKitRoom}>
-            LiveKit Call
+          <ActionButton variant="gold" size="sm" icon={<Video className="w-3.5 h-3.5" />} onClick={() => setCallPickerOpen(true)}>
+            Team Call
           </ActionButton>
           <ActionButton variant="secondary" size="sm" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={ackQueue}>
             Ack Live
@@ -459,7 +818,7 @@ export function InsideApp() {
             { id: 'vault', label: 'Vault & Softphone', count: vaultLeads.length },
             { id: 'chat', label: 'Team Chat', count: threads.length },
             { id: 'external', label: 'External Lines Inbox', count: externalFeed.length },
-            { id: 'calls', label: 'PBX CDRs & LiveKit', count: Math.max(calls.length, cdrs.length) },
+            { id: 'calls', label: 'Team Calls & PBX CDRs', count: colleagues.length },
             { id: 'myday', label: 'My Day', count: tasks.length },
           ]}
         />
@@ -468,7 +827,7 @@ export function InsideApp() {
         {tab === 'vault' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="space-y-5">
-              <SectionCard title="Cloud PBX WebRTC Softphone Dialpad" subtitle="Interactive SIP keypad & outbound WebRTC bridge">
+              <SectionCard title="Cloud PBX WebRTC Softphone Dialpad" subtitle="Interactive SIP keypad & outbound dialer bridge">
                 <form onSubmit={quickDial} className="space-y-3 text-[#070E1A]">
                   <input
                     type="text"
@@ -512,10 +871,16 @@ export function InsideApp() {
 
                   <div className="grid grid-cols-2 gap-2">
                     <ActionButton type="submit" variant="primary" size="md" icon={<PhoneCall className="w-4 h-4" />}>
-                      Dial PBX
+                      Dial Line
                     </ActionButton>
-                    <ActionButton type="button" variant="gold" size="md" icon={<Video className="w-4 h-4" />} onClick={launchLiveKitRoom}>
-                      LiveKit Room
+                    <ActionButton
+                      type="button"
+                      variant="gold"
+                      size="md"
+                      icon={<Video className="w-4 h-4" />}
+                      onClick={() => setCallPickerOpen(true)}
+                    >
+                      Call Team
                     </ActionButton>
                   </div>
                 </form>
@@ -605,7 +970,7 @@ export function InsideApp() {
           </div>
         )}
 
-        {/* Tab 2: Team Chat with Filter Tabs + Create Custom Group Modal */}
+        {/* Tab 2: Team Chat with Filter Tabs + Direct Channel Voice/Video Call */}
         {tab === 'chat' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <SectionCard
@@ -666,7 +1031,41 @@ export function InsideApp() {
             </SectionCard>
 
             <div className="lg:col-span-2">
-              <SectionCard title={threads.find((t) => t.id === activeThreadId)?.title || 'Live Channel Messages'}>
+              <SectionCard
+                title={activeThread?.title || 'Live Channel Messages'}
+                actions={
+                  activeThread ? (
+                    <div className="flex items-center gap-1.5">
+                      <ActionButton
+                        variant="secondary"
+                        size="sm"
+                        icon={<Phone className="w-3.5 h-3.5" />}
+                        onClick={() =>
+                          void callColleagueOrGroup(
+                            { threadId: activeThread.id, title: activeThread.title },
+                            false,
+                          )
+                        }
+                      >
+                        Voice
+                      </ActionButton>
+                      <ActionButton
+                        variant="gold"
+                        size="sm"
+                        icon={<Video className="w-3.5 h-3.5" />}
+                        onClick={() =>
+                          void callColleagueOrGroup(
+                            { threadId: activeThread.id, title: activeThread.title },
+                            true,
+                          )
+                        }
+                      >
+                        Video
+                      </ActionButton>
+                    </div>
+                  ) : undefined
+                }
+              >
                 <div className="space-y-2.5 max-h-80 overflow-y-auto mb-3 text-xs text-[#070E1A]">
                   {messages.length === 0 ? (
                     <div className="py-8 text-center text-slate-500">No messages in this thread yet.</div>
@@ -773,57 +1172,111 @@ export function InsideApp() {
           </div>
         )}
 
-        {/* Tab 4: PBX CDR Call Recordings List & LiveKit */}
+        {/* Tab 4: LiveKit Team Voice/Video Directory + PBX CDR Call Recordings */}
         {tab === 'calls' && (
-          <SectionCard
-            title={`Cloud PBX CDR & Call Recordings Ledger (${Math.max(cdrs.length, calls.length)})`}
-            subtitle="Complete outbound/inbound call detail records & LiveKit WebRTC consultation launcher"
-            actions={
-              <div className="flex gap-2">
-                <ActionButton variant="gold" size="sm" icon={<Video className="w-3.5 h-3.5" />} onClick={launchLiveKitRoom}>
-                  Launch LiveKit Overlay
-                </ActionButton>
-                <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={loadAll}>
-                  Refresh CDRs
-                </ActionButton>
-              </div>
-            }
-          >
-            {(cdrs.length ? cdrs : calls).length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-500">No PBX calls recorded yet. Use the Softphone Dialpad to place an outbound call.</div>
-            ) : (
-              <div className="space-y-2 text-xs text-[#070E1A]">
-                {(cdrs.length ? cdrs : calls).map((c, idx) => (
-                  <div key={String(c.id || idx)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-[#0E6954]/12 text-[#0E6954] flex items-center justify-center">
-                        <Headphones className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="font-bold">
-                          {String(c.contact_name || c.destination || 'Outbound Call')} ·{' '}
-                          <span className="font-mono text-[#0E6954]">{String(c.destination || '')}</span>
-                        </div>
-                        <div className="text-[11px] opacity-70">
-                          {String(c.pbx_call_id || '')} • {String(c.direction || 'out').toUpperCase()} • {fmtDateTime(c.created_at)}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <StatusBadge status={c.event_state || 'initiated'} />
-                      <button
-                        type="button"
-                        onClick={() => toast.info(`CDR Recording stream archived for ${String(c.pbx_call_id || c.id)}`)}
-                        className="h-7 px-2.5 rounded-lg bg-[#0E6954]/10 text-[#0E6954] font-bold inline-flex items-center gap-1 cursor-pointer"
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="lg:col-span-1">
+              <SectionCard
+                title={`LiveKit Team Directory (${colleagues.length})`}
+                subtitle="1:1 & group HD voice/video calls across Android & Web"
+                actions={
+                  <ActionButton variant="gold" size="sm" icon={<Users className="w-3.5 h-3.5" />} onClick={() => setCallPickerOpen(true)}>
+                    Group Call
+                  </ActionButton>
+                }
+              >
+                {colleagues.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-500">No other colleagues active yet.</div>
+                ) : (
+                  <div className="space-y-2 text-xs text-[#070E1A]">
+                    {colleagues.map((m) => (
+                      <div
+                        key={m.id}
+                        className="p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-2"
                       >
-                        <Play className="w-3 h-3" /> Recording
-                      </button>
-                    </div>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <StaffPhoto name={m.name} email={m.email} photo={m.avatar_url ?? undefined} size={32} />
+                          <div className="min-w-0">
+                            <div className="font-bold truncate">{m.name}</div>
+                            <div className="text-[10px] opacity-70 truncate">{m.designation || 'Betterway Team'}</div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void callColleagueOrGroup({ calleeId: m.id, title: m.name }, false)}
+                            className="w-8 h-8 rounded-lg bg-[#0E6954] text-white flex items-center justify-center hover:bg-[#0B5443] cursor-pointer"
+                            title={`Voice call ${m.name}`}
+                            aria-label={`Voice call ${m.name}`}
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void callColleagueOrGroup({ calleeId: m.id, title: m.name }, true)}
+                            className="w-8 h-8 rounded-lg bg-[#D7B158] text-[#070E1A] flex items-center justify-center hover:opacity-90 cursor-pointer"
+                            title={`Video call ${m.name}`}
+                            aria-label={`Video call ${m.name}`}
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
-          </SectionCard>
+                )}
+              </SectionCard>
+            </div>
+
+            <div className="lg:col-span-2">
+              <SectionCard
+                title={`Cloud PBX CDR & Call Recordings Ledger (${Math.max(cdrs.length, calls.length)})`}
+                subtitle="Complete outbound/inbound call detail records"
+                actions={
+                  <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={loadAll}>
+                    Refresh CDRs
+                  </ActionButton>
+                }
+              >
+                {(cdrs.length ? cdrs : calls).length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-500">
+                    No PBX calls recorded yet. Use the Softphone Dialpad or Team Directory to place a call.
+                  </div>
+                ) : (
+                  <div className="space-y-2 text-xs text-[#070E1A]">
+                    {(cdrs.length ? cdrs : calls).map((c, idx) => (
+                      <div key={String(c.id || idx)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-[#0E6954]/12 text-[#0E6954] flex items-center justify-center">
+                            <Headphones className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-bold">
+                              {String(c.contact_name || c.destination || 'Outbound Call')} ·{' '}
+                              <span className="font-mono text-[#0E6954]">{String(c.destination || '')}</span>
+                            </div>
+                            <div className="text-[11px] opacity-70">
+                              {String(c.pbx_call_id || '')} • {String(c.direction || 'out').toUpperCase()} • {fmtDateTime(c.created_at)}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge status={c.event_state || 'initiated'} />
+                          <button
+                            type="button"
+                            onClick={() => toast.info(`CDR Recording stream archived for ${String(c.pbx_call_id || c.id)}`)}
+                            className="h-7 px-2.5 rounded-lg bg-[#0E6954]/10 text-[#0E6954] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Play className="w-3 h-3" /> Recording
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </SectionCard>
+            </div>
+          </div>
         )}
 
         {/* Tab 5: My Day */}
@@ -844,6 +1297,122 @@ export function InsideApp() {
           </SectionCard>
         )}
       </main>
+
+      {/* Team Call Colleague Picker Modal */}
+      {callPickerOpen && (
+        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="max-w-md w-full rounded-2xl bg-[#0D1829] border border-white/15 p-5 space-y-4 text-white shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <PhoneCall className="w-4 h-4 text-[#D7B158]" /> Start LiveKit Team Voice / Video Call
+              </h3>
+              <button type="button" onClick={() => setCallPickerOpen(false)} className="p-1 cursor-pointer" aria-label="Close">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-300">
+              Select one or more colleagues to ring their Betterway Inside mobile app &amp; desktop instantly.
+            </p>
+            <div className="space-y-1.5 max-h-60 overflow-y-auto p-2 rounded-xl bg-white/5 border border-white/10 text-xs">
+              {colleagues.length === 0 ? (
+                <div className="py-4 text-center text-slate-400">No colleagues available.</div>
+              ) : (
+                colleagues.map((m) => {
+                  const checked = groupCallIds.includes(m.id);
+                  return (
+                    <label key={m.id} className="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-white/5 cursor-pointer">
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setGroupCallIds((prev) => (checked ? prev.filter((x) => x !== m.id) : [...prev, m.id]))
+                          }
+                          className="accent-[#0E6954]"
+                        />
+                        <StaffPhoto name={m.name} email={m.email} photo={m.avatar_url ?? undefined} size={28} />
+                        <span className="truncate font-semibold">{m.name}</span>
+                      </span>
+                      <span className="text-[10px] text-slate-400 shrink-0">{m.designation || 'Staff'}</span>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <ActionButton
+                variant="primary"
+                size="md"
+                disabled={groupCallIds.length === 0}
+                icon={<Phone className="w-4 h-4" />}
+                onClick={() =>
+                  void callColleagueOrGroup(
+                    groupCallIds.length === 1
+                      ? { calleeId: groupCallIds[0], title: colleagues.find((c) => c.id === groupCallIds[0])?.name }
+                      : { userIds: groupCallIds },
+                    false,
+                  )
+                }
+              >
+                Voice Call ({groupCallIds.length})
+              </ActionButton>
+              <ActionButton
+                variant="gold"
+                size="md"
+                disabled={groupCallIds.length === 0}
+                icon={<Video className="w-4 h-4" />}
+                onClick={() =>
+                  void callColleagueOrGroup(
+                    groupCallIds.length === 1
+                      ? { calleeId: groupCallIds[0], title: colleagues.find((c) => c.id === groupCallIds[0])?.name }
+                      : { userIds: groupCallIds },
+                    true,
+                  )
+                }
+              >
+                Video Call ({groupCallIds.length})
+              </ActionButton>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Incoming Call Ringing Modal */}
+      {incomingCall && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="max-w-sm w-full rounded-2xl bg-[#0B172A] border-2 border-[#D7B158] p-6 text-center space-y-4 text-white shadow-2xl">
+            <div className="w-16 h-16 mx-auto rounded-full bg-[#0E6954]/25 border-2 border-[#D7B158] flex items-center justify-center animate-pulse">
+              <PhoneIncoming className="w-7 h-7 text-[#D7B158]" />
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-widest text-[#D7B158] font-bold">
+                Incoming {incomingCall.group ? 'Group ' : ''}
+                {incomingCall.video || incomingCall.kind === 'video' ? 'Video' : 'Voice'} Call
+              </div>
+              <h3 className="text-lg font-bold mt-1">
+                {incomingCall.group ? incomingCall.group.title : incomingCall.callerName || incomingCall.title}
+              </h3>
+              <div className="text-xs text-slate-300 mt-0.5">Betterway Inside LiveKit HD</div>
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => void declineIncomingCall()}
+                className="h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <PhoneOff className="w-4 h-4" /> Decline
+              </button>
+              <button
+                type="button"
+                onClick={() => void answerIncomingCall()}
+                className="h-11 rounded-xl bg-[#0E6954] hover:bg-[#0B5443] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <PhoneCall className="w-4 h-4" /> Answer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Create Custom Group Modal */}
       {groupModalOpen && (
@@ -962,60 +1531,84 @@ export function InsideApp() {
               </form>
             </div>
             <div className="text-[10.5px] text-slate-400 pt-4 border-t border-white/10">
-              All Vault lead allocations & PII reveals are logged to the immutable PDPL audit trail.
+              All Vault lead allocations &amp; PII reveals are logged to the immutable PDPL audit trail.
             </div>
           </div>
         </div>
       )}
 
-      {/* LiveKit Group Call Overlay Panel */}
+      {/* Active Real LiveKit WebRTC Call Panel */}
       {liveKitOverlay && (
         <div
-          className="fixed bottom-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0B172A] border border-[#D7B158]/40 p-4 shadow-2xl space-y-3 text-white"
+          className="fixed bottom-4 right-4 z-50 w-96 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0B172A] border border-[#D7B158]/50 p-4 shadow-2xl space-y-3 text-white"
           role="dialog"
-          aria-label="LiveKit Group Call Overlay"
+          aria-label="LiveKit Team Call"
         >
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <div className="text-[10px] uppercase tracking-widest text-[#D7B158] font-bold">LiveKit Group Call</div>
-              <div className="text-xs font-mono font-bold truncate">{liveKitOverlay.roomName}</div>
+            <div className="min-w-0">
+              <div className="text-[10px] uppercase tracking-widest text-[#D7B158] font-bold">
+                {liveKitOverlay.isVideo ? 'LiveKit HD Video Call' : 'LiveKit HD Voice Call'}
+              </div>
+              <div className="text-sm font-bold truncate">{liveKitOverlay.title}</div>
             </div>
-            <StatusPill label={liveKitOverlay.configured ? 'CONNECTED' : 'LOCAL FALLBACK'} tone={liveKitOverlay.configured ? 'ongoing' : 'gold'} />
+            <StatusPill
+              label={
+                liveKitOverlay.connState === 'ringing'
+                  ? 'RINGING…'
+                  : liveKitOverlay.connState === 'connected'
+                    ? `LIVE (${liveKitOverlay.peers.length + 1})`
+                    : liveKitOverlay.connState.toUpperCase()
+              }
+              tone={liveKitOverlay.connState === 'connected' ? 'ongoing' : 'gold'}
+            />
           </div>
-          <div className="p-3 rounded-xl bg-white/5 text-[11px] text-slate-300">
-            {liveKitOverlay.configured
-              ? `LiveKit SFU bridge ready (${liveKitOverlay.url}).`
-              : 'LiveKit server credentials not configured in environment — running graceful peer room preview.'}
+
+          <div ref={videoGridRef} className="grid grid-cols-1 gap-2 empty:hidden" />
+
+          <div className="p-3 rounded-xl bg-white/5 text-[11px] text-slate-300 space-y-1">
+            {liveKitOverlay.errorMsg ? (
+              <div className="text-amber-300">{liveKitOverlay.errorMsg}</div>
+            ) : liveKitOverlay.peers.length > 0 ? (
+              <div>
+                Connected with:{' '}
+                <strong>{liveKitOverlay.peers.map((p) => p.name).join(', ')}</strong>
+              </div>
+            ) : liveKitOverlay.connState === 'ringing' ? (
+              <div>Ringing colleague device(s) on Betterway Inside…</div>
+            ) : (
+              <div>Connected to LiveKit SFU ({liveKitOverlay.roomName}). Waiting for colleagues…</div>
+            )}
           </div>
+
           <div className="flex items-center justify-between gap-2">
             <div className="flex gap-1.5">
               <button
                 type="button"
-                onClick={() => setLiveKitOverlay((o) => (o ? { ...o, micOn: !o.micOn } : null))}
+                onClick={() => void toggleLiveKitMic()}
                 className={`h-8 px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
                   liveKitOverlay.micOn ? 'bg-[#0E6954] text-white' : 'bg-white/10 text-slate-300'
                 }`}
               >
                 {liveKitOverlay.micOn ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
-                Mic
+                {liveKitOverlay.micOn ? 'Mic On' : 'Muted'}
               </button>
               <button
                 type="button"
-                onClick={() => setLiveKitOverlay((o) => (o ? { ...o, camOn: !o.camOn } : null))}
+                onClick={() => void toggleLiveKitCam()}
                 className={`h-8 px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
                   liveKitOverlay.camOn ? 'bg-[#0E6954] text-white' : 'bg-white/10 text-slate-300'
                 }`}
               >
                 {liveKitOverlay.camOn ? <Video className="w-3.5 h-3.5" /> : <VideoOff className="w-3.5 h-3.5" />}
-                Cam
+                {liveKitOverlay.camOn ? 'Cam On' : 'Cam Off'}
               </button>
             </div>
             <button
               type="button"
-              onClick={() => setLiveKitOverlay(null)}
+              onClick={() => void hangupActiveLiveKitCall()}
               className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
             >
-              <PhoneOff className="w-3.5 h-3.5" /> Leave
+              <PhoneOff className="w-3.5 h-3.5" /> End Call
             </button>
           </div>
         </div>

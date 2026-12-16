@@ -256,8 +256,8 @@ assert.ok(fs.existsSync(path.join(ROOT, 'mobile-native/package-lock.json')), 'mo
 
 const insideNativeYml = readRel('.github/workflows/inside-native-build.yml')
 assert.match(insideNativeYml, /mobile-inside/, 'inside-native-build.yml must build mobile-inside/')
-assert.match(insideNativeYml, /APP_VERSION:\s*['"]1\.2\.2['"]/, 'inside-native-build.yml must match v1.2.2')
-assert.match(insideNativeYml, /APP_BUILD:\s*['"]6['"]/, 'inside-native-build.yml must match build 6')
+assert.match(insideNativeYml, /APP_VERSION:\s*['"]1\.2\.3['"]/, 'inside-native-build.yml must match v1.2.3')
+assert.match(insideNativeYml, /APP_BUILD:\s*['"]7['"]/, 'inside-native-build.yml must match build 7')
 assert.match(insideNativeYml, /inside-latest/, 'inside-native-build.yml must publish inside-latest GitHub Release')
 assert.match(insideNativeYml, /\/api\/v1\/public\/inside-release/, 'inside-native-build.yml must notify /api/v1/public/inside-release')
 assert.match(insideNativeYml, /IS_MAIN=/, 'inside-native-build.yml must gate BW_REQUIRE_RELEASE_SIGNING to main branch')
@@ -287,7 +287,7 @@ const appDownloadSrc = readRel('src/server/routes/app-download.ts')
 assert.match(appDownloadSrc, /com\.betterwaymortgages\.os/, 'app-download.ts must advertise com.betterwaymortgages.os')
 assert.match(appDownloadSrc, /com\.betterwaymortgages\.inside/, 'app-download.ts must advertise com.betterwaymortgages.inside')
 assert.match(appDownloadSrc, /4\.2\.1/, 'app-download.ts must advertise OS version 4.2.1')
-assert.match(appDownloadSrc, /1\.2\.2/, 'app-download.ts must advertise Inside version 1.2.2')
+assert.match(appDownloadSrc, /1\.2\.3/, 'app-download.ts must advertise Inside version 1.2.3')
 assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts must not advertise retired ae.betterwaymortgages.* IDs')
 
 // Live Fastify inject check for /api/public/app/info, /api/v1/public/*-release, /api/inside/update-status
@@ -327,8 +327,8 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
         const insideRes = await app.inject({ method: 'GET', url: '/api/v1/public/inside-release' })
         assert.equal(insideRes.statusCode, 200)
         assert.equal(insideRes.json().packageId, 'com.betterwaymortgages.inside')
-        assert.equal(insideRes.json().version, '1.2.2')
-        assert.equal(insideRes.json().build, 6)
+        assert.equal(insideRes.json().version, '1.2.3')
+        assert.equal(insideRes.json().build, 7)
 
         // Unsigned POST to mobile-release must be rejected
         const badPost = await app.inject({

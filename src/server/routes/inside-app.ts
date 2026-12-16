@@ -9,6 +9,7 @@ import { isOwnerBwUser } from '../../shared/bw-staff-access'
 import { getUserEffectiveRbac } from '../lib/rbac-enforce'
 import { bad, forbidden, nowIso, todayStr } from '../util'
 import { body } from './helpers'
+import { applyCallLifecycleAction } from './pbx'
 
 export const insideAppRoutes: FastifyPluginAsync = async app => {
   app.get('/api/inside/bootstrap', async req => {
@@ -44,6 +45,16 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
     const eventId = String(b.eventId ?? '').trim()
     if (!eventId) throw bad('eventId is required')
     const recorded = recordLiveAck(user.id, eventId, String(b.deviceToken ?? ''), Number(b.ttlSec ?? 120))
+    const callActionMatch = /^call:(decline|end):(\d+)$/.exec(eventId)
+    if (callActionMatch) {
+      const action = callActionMatch[1] as 'decline' | 'end'
+      const targetCallId = callActionMatch[2]!
+      try {
+        applyCallLifecycleAction(user, targetCallId, action)
+      } catch {
+        /* best-effort lock-screen / notification shade call action sync */
+      }
+    }
     return { ok: true, recorded, eventId }
   })
 
@@ -55,6 +66,7 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
     })
     reply.raw.write(`event: ready\ndata: ${JSON.stringify({ ok: true, userId: user.id, at: nowIso() })}\n\n`)
     const unsubNotify = pgPubSub.subscribe(`notify:${liveScope()}:${user.id}`, ev => {
