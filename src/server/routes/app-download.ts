@@ -30,7 +30,7 @@ const GITHUB_CACHE_TTL_MS = 5 * 60 * 1000
 const githubReleaseCache = new Map<ReleaseChannel, { expiresAt: number; repo: string; info: StoredReleaseInfo | null }>()
 
 function resolveGithubReleaseRepo(): string {
-  const fromEnv = (process.env.BW_GITHUB_REPO || process.env.GITHUB_REPOSITORY || '').trim()
+  const fromEnv = (process.env.BW_GITHUB_REPO || '').trim()
   if (fromEnv) return fromEnv
   try {
     const row = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = 'release:github_repo'`)
@@ -105,6 +105,7 @@ function isAllowedReleaseUrl(candidate: string): boolean {
 function shouldSkipGithubFallback(): boolean {
   return (
     process.env.NODE_ENV === 'test' ||
+    process.env.CI === 'true' ||
     Boolean(process.env.VITEST) ||
     process.env.BW_DISABLE_GITHUB_RELEASE_LOOKUP === '1'
   )

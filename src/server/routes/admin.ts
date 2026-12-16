@@ -449,29 +449,50 @@ export const adminRoutes: FastifyPluginAsync = async app => {
     }
 
     const now = nowIso()
-    q.run(
-      `UPDATE users
-       SET name = ?,
-           email = ?,
-           role_id = ?,
-           designation = ?,
-           phone = ?,
-           active = ?,
-           password_hash = COALESCE(?, password_hash),
-           must_change_password = CASE WHEN ? IS NOT NULL THEN 0 ELSE must_change_password END,
-           updated_at = ?
-       WHERE id = ? AND deleted_at IS NULL`,
-      nextName,
-      nextEmail,
-      nextRoleId,
-      nextTitle,
-      nextPhone,
-      nextActive ? 1 : 0,
-      nextHash,
-      nextHash,
-      now,
-      id,
-    )
+    if (nextHash) {
+      q.run(
+        `UPDATE users
+         SET name = ?,
+             email = ?,
+             role_id = ?,
+             designation = ?,
+             phone = ?,
+             active = ?,
+             password_hash = ?,
+             must_change_password = 0,
+             updated_at = ?
+         WHERE id = ? AND deleted_at IS NULL`,
+        nextName,
+        nextEmail,
+        nextRoleId,
+        nextTitle,
+        nextPhone,
+        nextActive ? 1 : 0,
+        nextHash,
+        now,
+        id,
+      )
+    } else {
+      q.run(
+        `UPDATE users
+         SET name = ?,
+             email = ?,
+             role_id = ?,
+             designation = ?,
+             phone = ?,
+             active = ?,
+             updated_at = ?
+         WHERE id = ? AND deleted_at IS NULL`,
+        nextName,
+        nextEmail,
+        nextRoleId,
+        nextTitle,
+        nextPhone,
+        nextActive ? 1 : 0,
+        now,
+        id,
+      )
+    }
 
     // Revoke existing sessions on password change or account deactivation (pv mismatch also enforces immediate invalidation)
     if (nextHash || !nextActive) {
