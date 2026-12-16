@@ -129,7 +129,7 @@ try {
       const healthBody = healthRes.json()
       assert.equal(healthBody.status, 'operational')
       assert.equal(healthBody.service, 'betterway-os')
-      assert.equal(healthBody.db, 'sqlite')
+      assert.equal(healthBody.db, isPg ? 'postgres' : 'sqlite')
       assert.ok(typeof healthBody.time === 'string' && healthBody.time.length > 10)
 
       // CORS checks
