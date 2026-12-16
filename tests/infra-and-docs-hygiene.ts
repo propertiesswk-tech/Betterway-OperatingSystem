@@ -243,7 +243,7 @@ assert.match(ciYml, /npm run typecheck/, 'ci.yml must run typecheck')
 assert.match(ciYml, /npm run build/, 'ci.yml must run build')
 assert.match(ciYml, /web-ui-playwright\.mjs/, 'ci.yml must run Playwright UI verification')
 assert.match(ciYml, /verify-postgres:/, 'ci.yml must include verify-postgres job')
-assert.match(ciYml, /image:\s*postgres:16\b/, 'ci.yml verify-postgres job must use postgres:16 service container')
+assert.match(ciYml, /image:\s*(?:public\.ecr\.aws\/docker\/library\/)?postgres:16\b/, 'ci.yml verify-postgres job must use postgres:16 service container')
 
 const mobileAndroidYml = readRel('.github/workflows/mobile-android.yml')
 assert.match(mobileAndroidYml, /mobile-native/, 'mobile-android.yml must build mobile-native/')

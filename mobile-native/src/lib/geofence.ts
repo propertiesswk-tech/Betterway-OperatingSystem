@@ -158,8 +158,10 @@ export function useOfficeDistance() {
         if (alive) setCheckingWifi(false);
       }
     };
-    void check();
-    void probeLocation();
+    const boot = setTimeout(() => {
+      void check();
+      void probeLocation();
+    }, 0);
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') {
         void check();
@@ -175,6 +177,7 @@ export function useOfficeDistance() {
     });
     return () => {
       alive = false;
+      clearTimeout(boot);
       clearInterval(timer);
       sub.remove();
     };

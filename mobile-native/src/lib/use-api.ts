@@ -167,7 +167,7 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number; areas?: 
         offLive();
         appSub.remove();
       };
-    }, [load, opts.pollMs, areasKey]),
+    }, [load, opts.pollMs, areasKey, path]),
   );
 
   const mutate = useCallback(
