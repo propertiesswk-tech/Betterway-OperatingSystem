@@ -175,12 +175,14 @@ export const studioRoutes: FastifyPluginAsync = async app => {
       presets?: LetterheadAddressPreset[]
       defaultPreset?: string
       visualStyle?: string
+      studioDefaults?: Record<string, unknown>
     }>(lhRow?.value, {})
     return {
       ok: true,
       defaultPreset: saved.defaultPreset || 'executive-difc',
       visualStyle: saved.visualStyle || 'emerald-gold',
       presets: Array.isArray(saved.presets) && saved.presets.length === 4 ? saved.presets : DEFAULT_LETTERHEAD_PRESETS,
+      studioDefaults: saved.studioDefaults && typeof saved.studioDefaults === 'object' ? saved.studioDefaults : null,
     }
   })
 
@@ -190,11 +192,17 @@ export const studioRoutes: FastifyPluginAsync = async app => {
       defaultPreset?: string
       visualStyle?: string
       presets?: LetterheadAddressPreset[]
+      studioDefaults?: Record<string, unknown> | null
     }>(req)
     const allowedPresets = new Set(['executive-difc', 'sovereign-minimal', 'banking-formal', 'arabic-bilingual'])
     const allowedStyles = new Set(['emerald-gold', 'midnight-navy', 'clean-alabaster'])
     const existingRow = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, 'studio_letterhead_config')
-    const prev = safeJson<{ presets?: LetterheadAddressPreset[]; defaultPreset?: string; visualStyle?: string }>(existingRow?.value, {})
+    const prev = safeJson<{
+      presets?: LetterheadAddressPreset[]
+      defaultPreset?: string
+      visualStyle?: string
+      studioDefaults?: Record<string, unknown>
+    }>(existingRow?.value, {})
     const nextConfig = {
       defaultPreset: b.defaultPreset && allowedPresets.has(b.defaultPreset) ? b.defaultPreset : prev.defaultPreset || 'executive-difc',
       visualStyle: b.visualStyle && allowedStyles.has(b.visualStyle) ? b.visualStyle : prev.visualStyle || 'emerald-gold',
@@ -209,6 +217,12 @@ export const studioRoutes: FastifyPluginAsync = async app => {
           : prev.presets && prev.presets.length === 4
             ? prev.presets
             : DEFAULT_LETTERHEAD_PRESETS,
+      studioDefaults:
+        b.studioDefaults === null
+          ? undefined
+          : b.studioDefaults && typeof b.studioDefaults === 'object'
+            ? b.studioDefaults
+            : prev.studioDefaults,
     }
     q.run(
       `INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
@@ -217,6 +231,92 @@ export const studioRoutes: FastifyPluginAsync = async app => {
     )
     logAudit(reqCtx(req), 'settings', 0, 'studio_letterhead_update', { defaultPreset: nextConfig.defaultPreset, visualStyle: nextConfig.visualStyle })
     return { ok: true, ...nextConfig }
+  })
+
+  // Workspace-wide UI Customisation (Sidebar folders/items, Page sections/KPIs, FormCustomiser, CustomSectionBlocks, CustomColumns)
+  const LOCKED_NAV_ITEM_IDS = new Set([
+    'sb-pin-owner',
+    'sb-op-owner',
+    'sb-op-decisions',
+    'sb-ts-customise',
+    'sb-ts-company-settings',
+    'sb-ts-roles',
+    'sb-ts-sections',
+  ])
+
+  app.get('/api/office/ui-customisation', async req => {
+    if (!req.user || req.user.party_id) throw forbidden('Staff access required')
+    const row = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, 'ui_customisation_v1')
+    const config = safeJson<Record<string, unknown>>(row?.value, {})
+    const role = resolveBwRole(req.user)
+    const canEdit = isOwnerBwUser(req.user) || role === 'OFFICE_ADMIN'
+    return { ok: true, config, canEdit }
+  })
+
+  app.put('/api/office/ui-customisation', async req => {
+    if (!req.user || req.user.party_id) throw forbidden('Staff access required')
+    const role = resolveBwRole(req.user)
+    if (!isOwnerBwUser(req.user) && role !== 'OFFICE_ADMIN') {
+      throw forbidden('Only Co-Owners or Office Admin can publish workspace UI customisations')
+    }
+    const raw = body<{ config?: Record<string, unknown> } & Record<string, unknown>>(req)
+    const src = (raw.config && typeof raw.config === 'object' ? raw.config : raw) as Record<string, unknown>
+
+    const strArr = (v: unknown, max = 300) =>
+      Array.isArray(v)
+        ? Array.from(new Set(v.map(x => String(x || '').trim().slice(0, 120)).filter(Boolean))).slice(0, max)
+        : []
+    const strMap = (v: unknown, maxVal = 240): Record<string, string> => {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
+      const out: Record<string, string> = {}
+      let count = 0
+      for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+        if (count >= 400) break
+        const cleanK = String(k || '').trim().slice(0, 120)
+        const cleanV = String(val ?? '').trim().slice(0, maxVal)
+        if (cleanK && cleanV) {
+          out[cleanK] = cleanV
+          count++
+        }
+      }
+      return out
+    }
+
+    const sanitized = {
+      hiddenFolders: strArr(src.hiddenFolders, 40).filter(id => id !== 'pinned' && id !== 'tools_settings'),
+      renamedFolders: strMap(src.renamedFolders, 80),
+      hiddenNavItems: strArr(src.hiddenNavItems, 300).filter(id => !LOCKED_NAV_ITEM_IDS.has(id)),
+      renamedNavItems: strMap(src.renamedNavItems, 80),
+      hiddenBlocks: strArr(src.hiddenBlocks, 300),
+      blockTitles: strMap(src.blockTitles, 160),
+      blockSubtitles: strMap(src.blockSubtitles, 240),
+      showEiborTicker: src.showEiborTicker !== false,
+      showPintAeBanner: src.showPintAeBanner !== false,
+      formLayouts: src.formLayouts && typeof src.formLayouts === 'object' && !Array.isArray(src.formLayouts) ? src.formLayouts : {},
+      customSections: src.customSections && typeof src.customSections === 'object' && !Array.isArray(src.customSections) ? src.customSections : {},
+      customColumns: src.customColumns && typeof src.customColumns === 'object' && !Array.isArray(src.customColumns) ? src.customColumns : {},
+      customColumnValues:
+        src.customColumnValues && typeof src.customColumnValues === 'object' && !Array.isArray(src.customColumnValues)
+          ? src.customColumnValues
+          : {},
+    }
+
+    const serialized = JSON.stringify(sanitized)
+    if (serialized.length > 512_000) {
+      throw bad('UI customisation payload exceeds maximum allowed size')
+    }
+
+    q.run(
+      `INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      'ui_customisation_v1',
+      serialized,
+    )
+    logAudit(reqCtx(req), 'settings', 0, 'ui_customisation_update', {
+      hiddenFolders: sanitized.hiddenFolders.length,
+      hiddenNavItems: sanitized.hiddenNavItems.length,
+      hiddenBlocks: sanitized.hiddenBlocks.length,
+    })
+    return { ok: true, config: sanitized, canEdit: true }
   })
 
   app.post('/api/studio/templates', async (req, reply) => {

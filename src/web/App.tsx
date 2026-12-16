@@ -5,6 +5,7 @@ import { canAccessAdminLogic, isOwnerBwUser } from '@shared/bw-staff-access';
 import { BrandSplashScreen } from './components/BrandSplashScreen';
 import { NoticePanel } from './components/NoticePanel';
 import { Shell } from './components/Shell';
+import { UiCustomiserProvider } from './context/UiCustomiserContext';
 import { useMeta } from './lib/meta';
 import { ActionButton } from './ui/kit';
 
@@ -206,8 +207,9 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <AppErrorBoundary>
-        <Suspense fallback={<BrandSplashScreen />}>
-        <Routes>
+        <UiCustomiserProvider>
+          <Suspense fallback={<BrandSplashScreen />}>
+          <Routes>
           {/* Public & Standalone Authentication */}
           <Route path="/login" element={<Login />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -341,8 +343,9 @@ export function App() {
 
           <Route path="*" element={<WrappedShellRoute><NoticePanel mode="not-found" /></WrappedShellRoute>} />
         </Routes>
-      </Suspense>
-    </AppErrorBoundary>
+        </Suspense>
+        </UiCustomiserProvider>
+      </AppErrorBoundary>
     </MotionConfig>
   );
 }

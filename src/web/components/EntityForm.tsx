@@ -10,6 +10,7 @@ import { CustomSelect } from './CustomSelect';
 import { RefSelect } from './RefSelect';
 import { FormAttachmentField } from './FormAttachmentField';
 import { FormProgressStrip } from './motion/CorporatePrimitives21';
+import { FormCustomiser, useFormCustomisation } from './office/FormCustomiser';
 
 export function EntityForm({ entity, id }: { entity: string; id?: string }) {
   const isEdit = Boolean(id && id !== 'new');
@@ -17,6 +18,8 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
   const navigate = useNavigate();
   const toast = useToast();
   const def = entities[entity];
+  const formScope = `entity:${entity}`;
+  const { isFieldVisible, fieldLabel, customFields } = useFormCustomisation(formScope);
 
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(isEdit);
@@ -48,7 +51,8 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
   ];
 
   const editableFields = fields.filter((f) => !f.readonly);
-  const requiredFields = editableFields.filter((f) => f.required);
+  const visibleBuiltInFields = editableFields.filter((f) => f.required || isFieldVisible(f.name));
+  const requiredFields = visibleBuiltInFields.filter((f) => f.required);
   const completedRequiredCount = requiredFields.filter((f) => {
     const v = values[f.name];
     if (f.type === 'bool') return v !== undefined && v !== null;
@@ -100,14 +104,22 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
         eyebrow={def?.plural || entity}
         title={isEdit ? `Edit ${def?.label || entity}` : `New ${def?.label || entity}`}
         actions={
-          <ActionButton
-            variant="secondary"
-            size="sm"
-            icon={<ArrowLeft className="w-3.5 h-3.5" />}
-            onClick={() => navigate(`/e/${encodeURIComponent(entity)}`)}
-          >
-            Back to List
-          </ActionButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <FormCustomiser
+              form={formScope}
+              title={`${def?.label || entity} Form`}
+              builtIns={editableFields.filter((f) => !f.required).map((f) => ({ key: f.name, label: f.label }))}
+              buttonLabel="Customise Form"
+            />
+            <ActionButton
+              variant="secondary"
+              size="sm"
+              icon={<ArrowLeft className="w-3.5 h-3.5" />}
+              onClick={() => navigate(`/e/${encodeURIComponent(entity)}`)}
+            >
+              Back to List
+            </ActionButton>
+          </div>
         }
       />
 
@@ -126,15 +138,16 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
               />
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {editableFields.map((f) => {
+              {visibleBuiltInFields.map((f) => {
                   const val = values[f.name];
                   const errMsg = fieldErrors[f.name];
                   const isWide = f.type === 'textarea' || f.type === 'json';
+                  const resolvedLabel = fieldLabel(f.name, f.label);
 
                   return (
                     <div key={f.name} className={isWide ? 'md:col-span-2' : ''}>
                       <label className="block text-xs font-semibold text-[var(--bwos-ink,#070E1A)] mb-1">
-                        {f.label}
+                        {resolvedLabel}
                         {f.required && <span className="text-rose-600 ml-1">*</span>}
                       </label>
 
@@ -200,6 +213,52 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
                   );
                 })}
             </div>
+
+            {/* Custom Fields added via FormCustomiser */}
+            {customFields.length > 0 && (
+              <div className="pt-3 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] space-y-3">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#0E6954]">
+                  Custom Workspace Fields
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {customFields.map((cf) => {
+                    const extraObj = (typeof values.extra_json === 'object' && values.extra_json !== null
+                      ? values.extra_json
+                      : {}) as Record<string, string>;
+                    const val = extraObj[cf.key] ?? '';
+                    const setCustom = (v: string) =>
+                      setVal('extra_json', { ...extraObj, [cf.key]: v });
+                    return (
+                      <div key={cf.key} className={cf.type === 'textarea' ? 'md:col-span-2' : ''}>
+                        <label className="block text-xs font-semibold text-[var(--bwos-ink,#070E1A)] mb-1">
+                          {cf.label}
+                          <span className="ml-1.5 text-[10px] font-normal text-[var(--bwos-muted,#5E6B7B)]">
+                            ({cf.section})
+                          </span>
+                        </label>
+                        {cf.type === 'select' ? (
+                          <CustomSelect value={val} onChange={setCustom} options={cf.options ?? []} />
+                        ) : cf.type === 'textarea' ? (
+                          <textarea
+                            rows={2}
+                            value={val}
+                            onChange={(e) => setCustom(e.target.value)}
+                            className="w-full p-2.5 rounded-xl text-sm bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                          />
+                        ) : (
+                          <input
+                            type={cf.type === 'number' ? 'number' : cf.type === 'date' ? 'date' : 'text'}
+                            value={val}
+                            onChange={(e) => setCustom(e.target.value)}
+                            className="w-full h-10 px-3 rounded-xl text-sm bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="pt-3 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] flex justify-end gap-2">
               <ActionButton

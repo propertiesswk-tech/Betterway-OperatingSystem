@@ -54,6 +54,10 @@ import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { CreditStatementDesk } from '../../components/mortgage/CreditStatementDesk';
 import { LiveRatesAdminDesk, type LiveRatesApiPayload } from '../../components/mortgage/LiveRatesAdminDesk';
 import { DocumentPreviewStudio, type StudioDocumentPayload } from '../../components/studio/DocumentPreviewStudio';
+import { FormCustomiser, useFormCustomisation } from '../../components/office/FormCustomiser';
+import { CustomColumnsManager, ExtraTd, ExtraTh, useCustomColumns } from '../../components/office/CustomColumns';
+import { CustomSectionBlocks } from '../../components/office/CustomSectionBlocks';
+import { EditableUiBlock } from '../../context/UiCustomiserContext';
 import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 
 const PROFILE_OPTIONS = [
@@ -90,6 +94,7 @@ const ALL_24_BANK_CHOICES: Array<{ code: string; label: string; isCore: boolean;
 ];
 
 interface BankSlotConfig {
+  enabled: boolean;
   bankCode: string;
   customBankName: string;
   blindAlias: string;
@@ -105,6 +110,17 @@ interface BankSlotConfig {
   cashbackAed: string;
 }
 
+const PROFILE_BUILTIN_FIELDS = [
+  { key: 'clientName', label: 'Client Full Name' },
+  { key: 'residency', label: 'Residency Status' },
+  { key: 'loanProfile', label: 'Employment & Bank Profile' },
+  { key: 'propertyType', label: 'Property Type' },
+  { key: 'propertyValue', label: 'Property Value (AED)' },
+  { key: 'monthlyIncome', label: 'Monthly Income (AED)' },
+  { key: 'existingEmis', label: 'Existing Monthly EMIs (AED)' },
+  { key: 'creditCardLimits', label: 'Total Credit Card Limits (AED)' },
+];
+
 function buildSlotDefaults(
   bankCode: string,
   profile: LoanProfile,
@@ -115,6 +131,7 @@ function buildSlotDefaults(
   if (isCustomBankCode(bankCode)) {
     const cleanName = bankCode === 'CUSTOM_USER' ? 'Custom UAE Bank' : (choice?.label.replace(' (Panel)', '') || 'Custom Bank');
     return {
+      enabled: true,
       bankCode,
       customBankName: cleanName,
       blindAlias: alias,
@@ -135,6 +152,7 @@ function buildSlotDefaults(
   const terms = bank?.profiles[profile];
   const eiborMo = terms?.followOnEiborMonths === 1 ? '1' : terms?.followOnEiborMonths === 6 ? '6' : '3';
   return {
+    enabled: true,
     bankCode,
     customBankName: bank?.name || bankCode,
     blindAlias: alias,
@@ -159,6 +177,9 @@ export function MortgageDeskPage() {
   const toast = useToast();
   const { user } = useMeta();
   const { prefs } = useUiCustomization();
+  const profileFormCustom = useFormCustomisation('mortgage-desk-profile');
+  const eligColumns = useCustomColumns('mortgage-desk-eligibility');
+  const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState<'eligibility' | 'proposal' | 'dbr' | 'rates' | 'valuations'>('eligibility');
 
@@ -514,29 +535,31 @@ export function MortgageDeskPage() {
         vatPct: 5,
         customFees,
       },
-      options: slots.map((s) => {
-        const followOnRate = Number(
-          ((Number(s.revertMarginPct) || 1.5) + resolveEiborTenor(s.eiborTenorMonths)).toFixed(2),
-        );
-        return {
-          bankCode: s.bankCode,
-          customBankName: isCustomBankCode(s.bankCode) ? s.customBankName || 'Custom Bank' : undefined,
-          loanProfile: prof,
-          financePct: maxLtv,
-          tenureMonths: months,
-          fixedRatePct: Number(s.fixedRatePct) || 3.99,
-          fixedMonths: Math.min(months, Math.max(12, Math.round((Number(s.fixedYears) || 3) * 12))),
-          followOnRatePct: followOnRate,
-          lifeInsurancePaPct: Number(((Number(s.lifeInsMonthlyPct) || 0.013) * 12).toFixed(4)),
-          propertyInsurancePaPct: Number(s.propInsAnnualPct) || 0.04,
-          processingFeePct: Number(s.arrangementFeePct) || 0,
-          processingFeeMinAed: 0,
-          valuationFeeAed: Number(s.valuationFeeAed) || 3150,
-          cashbackAed: Number(s.cashbackAed) || 0,
-          earlySettlementPct: Number(s.earlySettlementPct) || 1,
-          blindAlias: s.blindAlias || undefined,
-        };
-      }),
+      options: slots
+        .filter((s) => s.enabled)
+        .map((s) => {
+          const followOnRate = Number(
+            ((Number(s.revertMarginPct) || 1.5) + resolveEiborTenor(s.eiborTenorMonths)).toFixed(2),
+          );
+          return {
+            bankCode: s.bankCode,
+            customBankName: isCustomBankCode(s.bankCode) ? s.customBankName || 'Custom Bank' : undefined,
+            loanProfile: prof,
+            financePct: maxLtv,
+            tenureMonths: months,
+            fixedRatePct: Number(s.fixedRatePct) || 3.99,
+            fixedMonths: Math.min(months, Math.max(12, Math.round((Number(s.fixedYears) || 3) * 12))),
+            followOnRatePct: followOnRate,
+            lifeInsurancePaPct: Number(((Number(s.lifeInsMonthlyPct) || 0.013) * 12).toFixed(4)),
+            propertyInsurancePaPct: Number(s.propInsAnnualPct) || 0.04,
+            processingFeePct: Number(s.arrangementFeePct) || 0,
+            processingFeeMinAed: 0,
+            valuationFeeAed: Number(s.valuationFeeAed) || 3150,
+            cashbackAed: Number(s.cashbackAed) || 0,
+            earlySettlementPct: Number(s.earlySettlementPct) || 1,
+            blindAlias: s.blindAlias || undefined,
+          };
+        }),
     };
   }
 
@@ -699,18 +722,21 @@ export function MortgageDeskPage() {
   }
 
   function openProposalStudio() {
-    const outcomes = (proposalRes?.proposal?.outcomes ?? liveLocalProposal.outcomes) as ProposalOutcomeView[];
+    const activeSlots = slots.filter((s) => s.enabled);
+    const outcomes = (proposalRes?.proposal?.outcomes && proposalRes.proposal.outcomes.length === activeSlots.length
+      ? proposalRes.proposal.outcomes
+      : liveLocalProposal.outcomes) as ProposalOutcomeView[];
     const ref = permanentRef || proposalRes?.leadRef || proposalRes?.proposalNo || `BW-REF-${new Date().getFullYear()}-PROP`;
     const aliases: Record<string, string> = {};
     outcomes.forEach((out, idx) => {
       if (out && out.ok && 'result' in out) {
-        aliases[out.result.bank.name] = slots[idx]?.blindAlias || `Bank ${String.fromCharCode(65 + idx)}`;
+        aliases[out.result.bank.name] = activeSlots[idx]?.blindAlias || `Bank ${String.fromCharCode(65 + idx)}`;
       }
     });
 
     const validPairs = outcomes
-      .map((out, idx) => ({ out, idx, slot: slots[idx]! }))
-      .filter((x): x is { out: { ok: true; result: BankOptionResult }; idx: number; slot: BankSlotConfig } => Boolean(x.out && x.out.ok && 'result' in x.out));
+      .map((out, idx) => ({ out, idx, slot: activeSlots[idx]! }))
+      .filter((x): x is { out: { ok: true; result: BankOptionResult }; idx: number; slot: BankSlotConfig } => Boolean(x.slot && x.out && x.out.ok && 'result' in x.out));
 
     const bestIdx = validPairs.reduce(
       (best, cur) =>
@@ -720,18 +746,21 @@ export function MortgageDeskPage() {
           : best,
       validPairs[0],
     )?.idx;
+    const bankCountLabel = `${activeSlots.length}-Bank`;
 
     setStudioDoc({
-      title: `Official 3-Bank Mortgage Comparison Proposal — ${clientName}`,
-      docCategory: '3-BANK PROPOSAL STUDIO',
+      title: `Official ${bankCountLabel} Mortgage Comparison Proposal — ${clientName}`,
+      subtitle: `${txType} · ${fmtMoney(Number(propertyValue) || 0)} Property Value · ${activeSummary.ltvCapPct}% LTV · ${tenureYears} Years`,
+      docCategory: `${bankCountLabel.toUpperCase()} PROPOSAL STUDIO`,
       referenceCode: ref,
       clientName,
       advisorName,
       advisorEmail,
+      showSignatureBlock: true,
       blindModeSupported: true,
       blindMode,
       bankAliases: aliases,
-      executiveSummary: `Tailored ${txType} financing comparison on property valued at ${fmtMoney(Number(propertyValue) || 0)} (${activeSummary.ltvCapPct}% LTV, ${tenureYears} years). All bank rates, insurance, DLD closing fees, and 5-year Total Cost of Ownership are benchmarked transparently with AED 0 Client Broker Fee.`,
+      executiveSummary: `Tailored ${txType} financing comparison (${bankCountLabel}) on property valued at ${fmtMoney(Number(propertyValue) || 0)} (${activeSummary.ltvCapPct}% LTV, ${tenureYears} years). All bank rates, insurance, DLD closing fees, and 5-year Total Cost of Ownership are benchmarked transparently with AED 0 Client Broker Fee.`,
       metrics: validPairs.slice(0, 3).map(({ out, idx, slot }) => {
         const r = out.result;
         const label = blindMode ? slot.blindAlias || `Bank ${String.fromCharCode(65 + idx)}` : r.bank.name;
@@ -744,9 +773,9 @@ export function MortgageDeskPage() {
       sections: [
         {
           id: 'comparison-matrix',
-          title: 'Executive 3-Bank Side-by-Side Comparison Matrix',
+          title: `Executive ${bankCountLabel} Side-by-Side Comparison Matrix`,
           type: 'table',
-          headers: ['Metric', ...validPairs.map(({ out, idx, slot }) => (blindMode ? slot.blindAlias : out.result.bank.name))],
+          headers: ['Metric', ...validPairs.map(({ out, slot }) => (blindMode ? slot.blindAlias : out.result.bank.name))],
           rows: [
             ['Loan Amount', ...validPairs.map(({ out }) => fmtMoney(out.result.loanAmountAed))],
             ['Fixed Rate & Period', ...validPairs.map(({ out }) => `${out.result.input.fixedRatePct}% for ${Math.round(out.result.input.fixedMonths / 12)}Y`)],
@@ -774,7 +803,7 @@ export function MortgageDeskPage() {
           : []),
       ],
       csvExport: {
-        filename: `Betterway-3Bank-Proposal-${ref}.csv`,
+        filename: `Betterway-${bankCountLabel}-Proposal-${ref}.csv`,
         headers: ['Bank', 'Loan AED', 'Fixed Rate %', 'Fixed Yrs', 'Revert %', 'Fixed EMI', 'Revert EMI', 'Upfront Cash', 'Cashback', '5Y TCO', 'Total Interest'],
         rows: validPairs.map(({ out, slot }) => [
           blindMode ? slot.blindAlias : out.result.bank.name,
@@ -835,18 +864,39 @@ export function MortgageDeskPage() {
 
   function handleSelectBankForSlot(idx: number, newCode: string) {
     const alias = slots[idx].blindAlias || `Bank ${String.fromCharCode(65 + idx)}`;
+    const wasEnabled = slots[idx].enabled;
     const defaults = buildSlotDefaults(newCode, loanProfile, alias, liveRates?.eibor);
     setSlots((prev) => {
       const next = [...prev] as [BankSlotConfig, BankSlotConfig, BankSlotConfig];
-      next[idx] = defaults;
+      next[idx] = { ...defaults, enabled: wasEnabled };
       return next;
     });
   }
 
-  const propOutcomes = (proposalRes?.proposal?.outcomes ?? liveLocalProposal.outcomes) as ProposalOutcomeView[];
+  function setActiveBankCount(count: 1 | 2 | 3) {
+    setSlots((prev) => [
+      { ...prev[0], enabled: true },
+      { ...prev[1], enabled: count >= 2 },
+      { ...prev[2], enabled: count >= 3 },
+    ]);
+  }
+
+  function toggleSlotEnabled(idx: number) {
+    const enabledCount = slots.filter((s) => s.enabled).length;
+    if (slots[idx].enabled && enabledCount <= 1) {
+      toast.warn('Keep at least 1 bank option active in the proposal');
+      return;
+    }
+    updateSlot(idx, { enabled: !slots[idx].enabled });
+  }
+
+  const activeProposalSlots = slots.filter((s) => s.enabled);
+  const propOutcomes = (proposalRes?.proposal?.outcomes && proposalRes.proposal.outcomes.length === activeProposalSlots.length
+    ? proposalRes.proposal.outcomes
+    : liveLocalProposal.outcomes) as ProposalOutcomeView[];
   const validPropOutcomes = propOutcomes
-    .map((out, idx) => ({ out, idx, slot: slots[idx]! }))
-    .filter((x): x is { out: { ok: true; result: BankOptionResult }; idx: number; slot: BankSlotConfig } => Boolean(x.out && x.out.ok && 'result' in x.out));
+    .map((out, idx) => ({ out, idx, slot: activeProposalSlots[idx]! }))
+    .filter((x): x is { out: { ok: true; result: BankOptionResult }; idx: number; slot: BankSlotConfig } => Boolean(x.slot && x.out && x.out.ok && 'result' in x.out));
   const bestProposalIdx = validPropOutcomes.reduce(
     (best, cur) =>
       computeFiveYearTco(cur.out.result, Number(cur.slot.cashbackAed) || 0) <
@@ -889,7 +939,7 @@ export function MortgageDeskPage() {
         onChange={setTab}
         tabs={[
           { id: 'eligibility', label: '1. CBUAE Eligibility', count: all24EligRows.length, testId: 'tab-eligibility' },
-          { id: 'proposal', label: '2. 3-Bank Proposal Studio', testId: 'tab-proposal' },
+          { id: 'proposal', label: '2. 2–3 Bank Proposal Studio', count: activeProposalSlots.length, testId: 'tab-proposal' },
           { id: 'dbr', label: '3. Credit & Statement Desk', testId: 'tab-dbr' },
           { id: 'rates', label: '4. Live Rates Admin', count: UAE_BANKS.length, testId: 'tab-rates' },
           { id: 'valuations', label: '5. Valuations', count: valuations.length, testId: 'tab-valuations' },
@@ -903,6 +953,13 @@ export function MortgageDeskPage() {
           subtitle="Permanent BW-REF synchronized across Eligibility, 3-Bank Proposal & Credit Statement Desks"
           actions={
             <div className="flex flex-wrap items-center gap-2 text-xs">
+              <FormCustomiser
+                form="mortgage-desk-profile"
+                title="Borrower & Property Profile Fields"
+                builtIns={PROFILE_BUILTIN_FIELDS}
+                allowAllStaff
+                buttonLabel="Customise Fields"
+              />
               <select
                 value=""
                 onChange={(e) => {
@@ -941,92 +998,132 @@ export function MortgageDeskPage() {
           }
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div>
-              <label className="block font-semibold mb-1">Client Full Name</label>
-              <input
-                type="text"
-                value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Residency Status</label>
-              <select
-                value={residency}
-                onChange={(e) => setResidency(e.target.value as typeof residency)}
-                className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              >
-                <option value="expat_resident">UAE Expat Resident (80% LTV)</option>
-                <option value="uae_national">UAE National (85% LTV)</option>
-                <option value="non_resident">Non-Resident International (60% LTV)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Employment & Bank Profile</label>
-              <select
-                value={loanProfile}
-                onChange={(e) => {
-                  const p = e.target.value as LoanProfile;
-                  setLoanProfile(p);
-                  setEmployment(p === 'SE_FULL' || p === 'SE_LOW' ? 'self_employed' : 'salaried');
-                }}
-                className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              >
-                {PROFILE_OPTIONS.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Property Type</label>
-              <select
-                value={propertyType}
-                onChange={(e) => setPropertyType(e.target.value as 'READY' | 'OFF_PLAN')}
-                className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              >
-                <option value="READY">Ready Property</option>
-                <option value="OFF_PLAN">Off-Plan (50% Cap)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Property Value (AED)</label>
-              <input
-                type="number"
-                value={propertyValue}
-                onChange={(e) => setPropertyValue(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Monthly Income (AED)</label>
-              <input
-                type="number"
-                value={monthlyIncome}
-                onChange={(e) => setMonthlyIncome(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Existing Monthly EMIs (AED)</label>
-              <input
-                type="number"
-                value={existingEmis}
-                onChange={(e) => setExistingEmis(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Total Credit Card Limits (AED)</label>
-              <input
-                type="number"
-                value={creditCardLimits}
-                onChange={(e) => setCreditCardLimits(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-              />
-            </div>
+            {profileFormCustom.isFieldVisible('clientName') && (
+              <div>
+                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('clientName', 'Client Full Name')}</label>
+                <input
+                  type="text"
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                />
+              </div>
+            )}
+            {profileFormCustom.isFieldVisible('residency') && (
+              <div>
+                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('residency', 'Residency Status')}</label>
+                <select
+                  value={residency}
+                  onChange={(e) => setResidency(e.target.value as typeof residency)}
+                  className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                >
+                  <option value="expat_resident">UAE Expat Resident (80% LTV)</option>
+                  <option value="uae_national">UAE National (85% LTV)</option>
+                  <option value="non_resident">Non-Resident International (60% LTV)</option>
+                </select>
+              </div>
+            )}
+            {profileFormCustom.isFieldVisible('loanProfile') && (
+              <div>
+                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('loanProfile', 'Employment & Bank Profile')}</label>
+                <select
+                  value={loanProfile}
+                  onChange={(e) => {
+                    const p = e.target.value as LoanProfile;
+                    setLoanProfile(p);
+                    setEmployment(p === 'SE_FULL' || p === 'SE_LOW' ? 'self_employed' : 'salaried');
+                  }}
+                  className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                >
+                  {PROFILE_OPTIONS.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {profileFormCustom.isFieldVisible('propertyType') && (
+              <div>
+                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('propertyType', 'Property Type')}</label>
+                <select
+                  value={propertyType}
+                  onChange={(e) => setPropertyType(e.target.value as 'READY' | 'OFF_PLAN')}
+                  className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                >
+                  <option value="READY">Ready Property</option>
+                  <option value="OFF_PLAN">Off-Plan (50% Cap)</option>
+                </select>
+              </div>
+            )}
+            {profileFormCustom.isFieldVisible('propertyValue') && (
+              <div>
+                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('propertyValue', 'Property Value (AED)')}</label>
+                <input
+                  type="number"
+                  value={propertyValue}
+                  onChange={(e) => setPropertyValue(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                />
+              </div>
+            )}
+            {profileFormCustom.isFieldVisible('monthlyIncome') && (
+              <div>
+                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('monthlyIncome', 'Monthly Income (AED)')}</label>
+                <input
+                  type="number"
+                  value={monthlyIncome}
+                  onChange={(e) => setMonthlyIncome(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                />
+              </div>
+            )}
+            {profileFormCustom.isFieldVisible('existingEmis') && (
+              <div>
+                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('existingEmis', 'Existing Monthly EMIs (AED)')}</label>
+                <input
+                  type="number"
+                  value={existingEmis}
+                  onChange={(e) => setExistingEmis(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                />
+              </div>
+            )}
+            {profileFormCustom.isFieldVisible('creditCardLimits') && (
+              <div>
+                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('creditCardLimits', 'Total Credit Card Limits (AED)')}</label>
+                <input
+                  type="number"
+                  value={creditCardLimits}
+                  onChange={(e) => setCreditCardLimits(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                />
+              </div>
+            )}
+            {profileFormCustom.customFields.map((cf) => (
+              <div key={cf.key}>
+                <label className="block font-semibold mb-1">{cf.label}</label>
+                {cf.type === 'select' ? (
+                  <select
+                    value={customFieldValues[cf.key] ?? ''}
+                    onChange={(e) => setCustomFieldValues((prev) => ({ ...prev, [cf.key]: e.target.value }))}
+                    className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  >
+                    <option value="">Select…</option>
+                    {(cf.options ?? []).map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type={cf.type === 'number' ? 'number' : cf.type === 'date' ? 'date' : 'text'}
+                    value={customFieldValues[cf.key] ?? ''}
+                    onChange={(e) => setCustomFieldValues((prev) => ({ ...prev, [cf.key]: e.target.value }))}
+                    className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                  />
+                )}
+              </div>
+            ))}
           </div>
 
           <div className="mt-3 pt-3 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -1299,6 +1396,23 @@ export function MortgageDeskPage() {
           <SectionCard
             title={`24-Bank UAE Qualification Grid (${all24EligRows.length} Banks Evaluated)`}
             subtitle={blindMode ? 'Blind-Bank mode active — lender names masked' : 'Live CBUAE LTV, DBR & +Stress sizing across all UAE partner lenders'}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <CustomColumnsManager
+                  scope="mortgage-desk-eligibility"
+                  title="24-Bank Eligibility Grid Custom Columns"
+                  allowAllStaff
+                />
+                <CorporateActionButton
+                  variant="gold"
+                  size="sm"
+                  icon={<FileText className="w-3.5 h-3.5" />}
+                  onClick={openEligibilityStudio}
+                >
+                  Edit / Hide / Export PDF
+                </CorporateActionButton>
+              </div>
+            }
           >
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -1311,6 +1425,7 @@ export function MortgageDeskPage() {
                     <th className="py-2 px-2.5">Max Loan</th>
                     <th className="py-2 px-2.5">Monthly EMI</th>
                     <th className="py-2 px-2.5">Stressed DBR</th>
+                    <ExtraTh c={eligColumns} />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
@@ -1332,22 +1447,78 @@ export function MortgageDeskPage() {
                       <td className="py-2.5 px-2.5 font-mono font-semibold text-[#0E6954]">{fmtMoney(row.maxLoanAed)}</td>
                       <td className="py-2.5 px-2.5 font-mono">{fmtMoney(row.emiAed)}</td>
                       <td className="py-2.5 px-2.5 font-mono">{fmtPct(row.stressedDbrPct)}</td>
+                      <ExtraTd c={eligColumns} rowId={row.code} />
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </SectionCard>
+
+          <CustomSectionBlocks scope="mortgage-desk" allowAllStaff compact />
         </div>
       )}
 
-      {/* DESK 2 — FULL 3-BANK PROPOSAL STUDIO */}
+      {/* DESK 2 — FULL 2–3 BANK PROPOSAL STUDIO */}
       {tab === 'proposal' && (
         <div className="space-y-4">
+          {/* Customise Fields & 1/2/3 Bank Slot Control Bar */}
+          <EditableUiBlock
+            id="mortgage-desk-proposal-bar"
+            defaultTitle="Customise Fields & Preview"
+            defaultSubtitle="Switch seamlessly between 1-Bank, 2-Bank, or 3-Bank proposals and open the full per-element Edit / Hide PDF Studio"
+          >
+            <div
+              data-testid="proposal-customise-bar"
+              className="rounded-2xl border border-[#D7B158]/45 bg-[#FAF5E8] dark:bg-[#070E1A] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-[#070E1A] dark:text-[#ECD9A2] uppercase tracking-wider text-[10.5px]">
+                  Proposal Banks:
+                </span>
+                {([1, 2, 3] as const).map((cnt) => {
+                  const active = activeProposalSlots.length === cnt;
+                  return (
+                    <button
+                      key={cnt}
+                      type="button"
+                      data-testid={`proposal-bank-count-${cnt}`}
+                      onClick={() => setActiveBankCount(cnt)}
+                      className={`h-7 px-3 rounded-full text-[11px] font-bold cursor-pointer border transition ${
+                        active
+                          ? 'bg-[#070E1A] text-[#D7B158] border-[#D7B158]'
+                          : 'bg-white dark:bg-white/10 text-[#070E1A] dark:text-white border-black/15 hover:border-[#0E6954]'
+                      }`}
+                    >
+                      {cnt} {cnt === 1 ? 'Bank' : 'Banks'}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <FormCustomiser
+                  form="mortgage-desk-profile"
+                  title="Customise Mortgage Desk Fields"
+                  builtIns={PROFILE_BUILTIN_FIELDS}
+                  allowAllStaff
+                  buttonLabel="Customise Fields"
+                />
+                <CorporateActionButton
+                  variant="gold"
+                  size="sm"
+                  icon={<FileText className="w-3.5 h-3.5" />}
+                  onClick={openProposalStudio}
+                >
+                  Open Edit / Hide Preview Studio ({activeProposalSlots.length}-Bank)
+                </CorporateActionButton>
+              </div>
+            </div>
+          </EditableUiBlock>
+
           {/* Bank Slot Pickers & Per-Bank Overrides */}
           <SectionCard
-            title="3-Bank Configuration & Per-Bank Editable Overrides"
-            subtitle="Select from all 24 UAE banks or Custom Bank slot; click Customize Terms on any card to override rates, margins, insurance, cashback or blind alias."
+            title={`${activeProposalSlots.length}-Bank Configuration & Per-Bank Editable Overrides`}
+            subtitle="Select from all 24 UAE banks or Custom Bank slot; hide or show any bank slot cleanly, or click Customize Terms to edit rates, margins, insurance, cashback or blind alias."
             actions={
               <select
                 value={txType}
@@ -1368,19 +1539,36 @@ export function MortgageDeskPage() {
                 return (
                   <div
                     key={idx}
-                    className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.12))] bg-[var(--bwos-surface-2,#F6F4EF)] p-3.5 space-y-2.5"
+                    className={`rounded-2xl border p-3.5 space-y-2.5 transition ${
+                      slot.enabled
+                        ? 'border-[var(--bwos-border,rgba(7,14,26,0.12))] bg-[var(--bwos-surface-2,#F6F4EF)]'
+                        : 'border-dashed border-slate-300 bg-black/[0.03] opacity-60'
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[#0E6954] uppercase tracking-wider text-[10.5px]">
-                        Option {String.fromCharCode(65 + idx)}
+                        Option {String.fromCharCode(65 + idx)} {!slot.enabled ? '(Hidden)' : ''}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setExpandedSlotIdx(openEdit ? null : idx)}
-                        className="text-[11px] font-semibold text-[#070E1A] underline cursor-pointer"
-                      >
-                        {openEdit ? 'Hide Overrides' : 'Customize Terms'}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleSlotEnabled(idx)}
+                          title={slot.enabled ? 'Hide this bank slot (switch to 2-Bank proposal)' : 'Include this bank slot'}
+                          className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full border border-black/10 bg-white dark:bg-white/10 cursor-pointer"
+                        >
+                          {slot.enabled ? <Eye className="w-3 h-3 text-[#0E6954]" /> : <EyeOff className="w-3 h-3 text-slate-500" />}
+                          {slot.enabled ? 'Included' : 'Hidden'}
+                        </button>
+                        {slot.enabled && (
+                          <button
+                            type="button"
+                            onClick={() => setExpandedSlotIdx(openEdit ? null : idx)}
+                            className="text-[11px] font-semibold text-[#070E1A] dark:text-[#ECD9A2] underline cursor-pointer"
+                          >
+                            {openEdit ? 'Hide Overrides' : 'Customize Terms'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <select
                       value={slot.bankCode}
@@ -1615,13 +1803,22 @@ export function MortgageDeskPage() {
           {/* Executive Side-by-Side Comparison Matrix */}
           <div data-testid="proposal-results" className="space-y-4">
             <SectionCard
-              title={`Executive 3-Bank Comparison Matrix ${proposalRes?.proposalNo ? `(${proposalRes.proposalNo})` : '(Live Preview)'}`}
+              title={`Executive ${activeProposalSlots.length}-Bank Comparison Matrix ${proposalRes?.proposalNo ? `(${proposalRes.proposalNo})` : '(Live Preview)'}`}
               subtitle={blindMode ? 'Blind-Bank presentation active — using Option Aliases' : 'Side-by-side EMI, Reversion, Upfront Cash, Cashback & 5-Year TCO'}
               actions={<StatusPill label={permanentRef || proposalRes?.leadRef || 'UNLINKED REF'} tone="navy" />}
             >
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+              <div
+                className={`grid grid-cols-1 ${
+                  activeProposalSlots.length === 1
+                    ? 'md:grid-cols-1 max-w-md'
+                    : activeProposalSlots.length === 2
+                      ? 'md:grid-cols-2'
+                      : 'md:grid-cols-3'
+                } gap-4 mb-5`}
+              >
                 {propOutcomes.map((out, idx) => {
-                  const slot = slots[idx]!;
+                  const slot = activeProposalSlots[idx];
+                  if (!slot) return null;
                   if (!out || !out.ok || !('result' in out)) {
                     return (
                       <div key={idx} className="p-4 rounded-2xl bg-[var(--bwos-surface-2,#F6F4EF)] border text-xs space-y-1.5">
@@ -1756,6 +1953,7 @@ export function MortgageDeskPage() {
               )}
             </SectionCard>
           </div>
+          <CustomSectionBlocks scope="mortgage-desk" allowAllStaff compact />
         </div>
       )}
 

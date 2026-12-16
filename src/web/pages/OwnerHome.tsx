@@ -15,6 +15,8 @@ import {
 import { apiGet } from '../lib/api';
 import { fmtCompactMoney } from '../lib/format';
 import { PENDING_DECISIONS_EVENT, type OwnerDecisionItem } from '../lib/ownerDecisions';
+import { EditableUiBlock, useUiCustomiser } from '../context/UiCustomiserContext';
+import { CustomSectionBlocks } from '../components/office/CustomSectionBlocks';
 import { OwnerDecisionList } from '../components/OwnerDecisionList';
 import { SovereignWelcomeBanner } from '../components/os/SovereignWelcomeBanner';
 import { HomeBoard } from '../components/HomeBoard';
@@ -52,6 +54,7 @@ interface OwnerHomeData {
 }
 
 export function OwnerHome() {
+  const { config } = useUiCustomiser();
   const [data, setData] = useState<OwnerHomeData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -79,122 +82,179 @@ export function OwnerHome() {
     <div className="space-y-6" data-testid="owner-home">
       <SovereignWelcomeBanner />
 
-      {data?.eInvoicingAlert && (
-        <NoticePanel
-          tone="warn"
-          title={data.eInvoicingAlert.title || 'UAE PINT-AE E-Invoicing Readiness'}
-          message={data.eInvoicingAlert.message || 'Review VAT-201 and Peppol XML readiness in Finance & Compliance.'}
-          action={
-            <Link to="/compliance">
-              <ActionButton variant="secondary" size="sm">Open Compliance</ActionButton>
-            </Link>
-          }
-        />
+      {config.showPintAeBanner && data?.eInvoicingAlert && (
+        <EditableUiBlock
+          id="owner-pint-ae-banner"
+          defaultTitle={data.eInvoicingAlert.title || 'UAE PINT-AE E-Invoicing Readiness'}
+          defaultSubtitle={data.eInvoicingAlert.message || 'Review VAT-201 and Peppol XML readiness in Finance & Compliance.'}
+        >
+          {({ title, subtitle }) => (
+            <NoticePanel
+              tone="warn"
+              title={title}
+              message={subtitle}
+              action={
+                <Link to="/compliance">
+                  <ActionButton variant="secondary" size="sm">Open Compliance</ActionButton>
+                </Link>
+              }
+            />
+          )}
+        </EditableUiBlock>
       )}
 
       {/* Calm Owner Today Strip */}
-      <SectionCard
-        title={
-          <span className="inline-flex items-center gap-2">
-            <Crown className="w-4 h-4 text-[#D7B158]" />
-            Today at Betterway Mortgages
-          </span>
-        }
-        subtitle={today?.date ? `Live DIFC snapshot for ${today.date}` : 'Executive operational pulse'}
-        actions={
-          <div className="flex items-center gap-2">
-            <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
-              Refresh
-            </ActionButton>
-            <Link to="/owner-suite">
-              <ActionButton variant="gold" size="sm" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-                Owner Suite
-              </ActionButton>
-            </Link>
-            <Link to="/home">
-              <ActionButton variant="primary" size="sm" icon={<LayoutGrid className="w-3.5 h-3.5" />}>
-                All Apps
-              </ActionButton>
-            </Link>
-          </div>
-        }
+      <EditableUiBlock
+        id="owner-today-strip"
+        defaultTitle="Today at Betterway Mortgages"
+        defaultSubtitle={today?.date ? `Live DIFC snapshot for ${today.date}` : 'Executive operational pulse'}
       >
-        {loading ? (
-          <SkeletonRows rows={2} />
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-            <StatTile
-              label="Staff Checked In"
-              value={`${today?.staffCheckedIn ?? 0} / ${today?.staffTotal ?? 9}`}
-              hint="DIFC & Field Team"
-              tone="emerald"
-              icon={<Users className="w-4 h-4" />}
-              to="/team"
-            />
-            <StatTile
-              label="Open Mortgage Cases"
-              value={today?.openMortgageCases ?? 0}
-              hint={`${today?.newLeadsToday ?? 0} new enquiries today`}
-              tone="navy"
-              icon={<Briefcase className="w-4 h-4" />}
-              to="/pipeline"
-            />
-            <StatTile
-              label="Active Case Logins"
-              value={today?.activeCaseLogins ?? 0}
-              hint="With 24 UAE lenders"
-              tone="gold"
-              icon={<ClipboardCheck className="w-4 h-4" />}
-              to="/coordinator"
-            />
-            <StatTile
-              label="Disbursed Volume"
-              value={fmtCompactMoney(today?.disbursedVolumeAed ?? 0)}
-              hint="Closed mortgage volume"
-              tone="emerald"
-              icon={<Landmark className="w-4 h-4" />}
-              to="/sales"
-            />
-            <StatTile
-              label="Collected Month"
-              value={fmtCompactMoney(today?.collectedMonthAed ?? 0)}
-              hint="Bank brokerage fees"
-              tone="gold"
-              icon={<Wallet className="w-4 h-4" />}
-              to="/commissions"
-            />
-            <StatTile
-              label="Pending Decisions"
-              value={data?.pendingDecisions ?? 0}
-              hint="2-of-2 Quorum Queue"
-              tone={(data?.pendingDecisions ?? 0) > 0 ? 'amber' : 'emerald'}
-              icon={<Scale className="w-4 h-4" />}
-              to="/decisions"
-            />
-          </div>
+        {({ title, subtitle }) => (
+          <SectionCard
+            title={
+              <span className="inline-flex items-center gap-2">
+                <Crown className="w-4 h-4 text-[#D7B158]" />
+                {title}
+              </span>
+            }
+            subtitle={subtitle}
+            actions={
+              <div className="flex items-center gap-2">
+                <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
+                  Refresh
+                </ActionButton>
+                <Link to="/owner-suite">
+                  <ActionButton variant="gold" size="sm" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
+                    Owner Suite
+                  </ActionButton>
+                </Link>
+                <Link to="/home">
+                  <ActionButton variant="primary" size="sm" icon={<LayoutGrid className="w-3.5 h-3.5" />}>
+                    All Apps
+                  </ActionButton>
+                </Link>
+              </div>
+            }
+          >
+            {loading ? (
+              <SkeletonRows rows={2} />
+            ) : (
+              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+                <EditableUiBlock id="owner-kpi-staff" defaultTitle="Staff Checked In" defaultSubtitle="DIFC & Field Team">
+                  {({ title: t, subtitle: s }) => (
+                    <StatTile
+                      label={t}
+                      value={`${today?.staffCheckedIn ?? 0} / ${today?.staffTotal ?? 9}`}
+                      hint={s}
+                      tone="emerald"
+                      icon={<Users className="w-4 h-4" />}
+                      to="/team"
+                    />
+                  )}
+                </EditableUiBlock>
+                <EditableUiBlock
+                  id="owner-kpi-cases"
+                  defaultTitle="Open Mortgage Cases"
+                  defaultSubtitle={`${today?.newLeadsToday ?? 0} new enquiries today`}
+                >
+                  {({ title: t, subtitle: s }) => (
+                    <StatTile
+                      label={t}
+                      value={today?.openMortgageCases ?? 0}
+                      hint={s}
+                      tone="navy"
+                      icon={<Briefcase className="w-4 h-4" />}
+                      to="/pipeline"
+                    />
+                  )}
+                </EditableUiBlock>
+                <EditableUiBlock id="owner-kpi-logins" defaultTitle="Active Case Logins" defaultSubtitle="With 24 UAE lenders">
+                  {({ title: t, subtitle: s }) => (
+                    <StatTile
+                      label={t}
+                      value={today?.activeCaseLogins ?? 0}
+                      hint={s}
+                      tone="gold"
+                      icon={<ClipboardCheck className="w-4 h-4" />}
+                      to="/coordinator"
+                    />
+                  )}
+                </EditableUiBlock>
+                <EditableUiBlock id="owner-kpi-disbursed" defaultTitle="Disbursed Volume" defaultSubtitle="Closed mortgage volume">
+                  {({ title: t, subtitle: s }) => (
+                    <StatTile
+                      label={t}
+                      value={fmtCompactMoney(today?.disbursedVolumeAed ?? 0)}
+                      hint={s}
+                      tone="emerald"
+                      icon={<Landmark className="w-4 h-4" />}
+                      to="/sales"
+                    />
+                  )}
+                </EditableUiBlock>
+                <EditableUiBlock id="owner-kpi-collected" defaultTitle="Collected Month" defaultSubtitle="Bank brokerage fees">
+                  {({ title: t, subtitle: s }) => (
+                    <StatTile
+                      label={t}
+                      value={fmtCompactMoney(today?.collectedMonthAed ?? 0)}
+                      hint={s}
+                      tone="gold"
+                      icon={<Wallet className="w-4 h-4" />}
+                      to="/commissions"
+                    />
+                  )}
+                </EditableUiBlock>
+                <EditableUiBlock id="owner-kpi-decisions" defaultTitle="Pending Decisions" defaultSubtitle="2-of-2 Quorum Queue">
+                  {({ title: t, subtitle: s }) => (
+                    <StatTile
+                      label={t}
+                      value={data?.pendingDecisions ?? 0}
+                      hint={s}
+                      tone={(data?.pendingDecisions ?? 0) > 0 ? 'amber' : 'emerald'}
+                      icon={<Scale className="w-4 h-4" />}
+                      to="/decisions"
+                    />
+                  )}
+                </EditableUiBlock>
+              </div>
+            )}
+          </SectionCard>
         )}
-      </SectionCard>
+      </EditableUiBlock>
 
       {/* Decisions Section */}
-      <SectionCard
-        title="Decisions Requiring Co-Owner Sign-Off"
-        subtitle="Seals, Recycle Bin restores, Master Log overrides, Withdrawals & Privacy Fast-Track"
-        actions={
-          <Link to="/decisions">
-            <ActionButton variant="secondary" size="sm">
-              Full Queue ({data?.pendingDecisions ?? decisions.length}) →
-            </ActionButton>
-          </Link>
-        }
+      <EditableUiBlock
+        id="owner-decisions-section"
+        defaultTitle="Decisions Requiring Co-Owner Sign-Off"
+        defaultSubtitle="Seals, Recycle Bin restores, Master Log overrides, Withdrawals & Privacy Fast-Track"
       >
-        {loading ? (
-          <SkeletonRows rows={3} />
-        ) : (
-          <OwnerDecisionList decisions={decisions.slice(0, 6)} onDecided={load} />
+        {({ title, subtitle }) => (
+          <SectionCard
+            title={title}
+            subtitle={subtitle}
+            actions={
+              <Link to="/decisions">
+                <ActionButton variant="secondary" size="sm">
+                  Full Queue ({data?.pendingDecisions ?? decisions.length}) →
+                </ActionButton>
+              </Link>
+            }
+          >
+            {loading ? (
+              <SkeletonRows rows={3} />
+            ) : (
+              <OwnerDecisionList decisions={decisions.slice(0, 6)} onDecided={load} />
+            )}
+          </SectionCard>
         )}
-      </SectionCard>
+      </EditableUiBlock>
 
-      <HomeBoard />
+      <EditableUiBlock id="owner-home-board" defaultTitle="Department Sticky Board & Notices">
+        <HomeBoard />
+      </EditableUiBlock>
+
+      {/* Owner Custom Section Blocks */}
+      <CustomSectionBlocks scope="owner-home" compact />
     </div>
   );
 }

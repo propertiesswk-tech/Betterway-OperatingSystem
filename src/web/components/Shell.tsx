@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   Plus,
   Search,
+  SlidersHorizontal,
   Sun,
   User,
   X,
@@ -37,6 +38,7 @@ import { NoticePanel } from './NoticePanel';
 import { ActionButton, CorporateFooterBar } from '../ui/kit';
 import { useMeta } from '../lib/meta';
 import { useUiCustomization } from '../lib/uiCustomization';
+import { useUiCustomiser } from '../context/UiCustomiserContext';
 import { useT } from '../lib/i18n';
 import { fmtDubaiClock } from '../lib/format';
 import { openGuideOverlay } from '../lib/guide';
@@ -90,6 +92,15 @@ function writeStoredFolders(next: FolderOpenMap): void {
 export function Shell({ children }: { children: React.ReactNode }) {
   const { user, isOwner, logout, bwRole, sessionError, refreshMeta } = useMeta();
   const { prefs, toggleTheme, updatePrefs, setDrawerOpen } = useUiCustomization();
+  const {
+    canEdit: canEditUi,
+    editMode: uiEditMode,
+    toggleEditMode: toggleUiEditMode,
+    isFolderHidden,
+    getFolderLabel,
+    isNavItemHidden,
+    getNavItemLabel,
+  } = useUiCustomiser();
   const { lang, toggleLang } = useT();
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -114,7 +125,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const qcRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
-  const sections = useMemo(() => navSections(user), [user, layoutTick]);
+  const sections = useMemo(() => {
+    return navSections(user)
+      .filter((folder) => !isFolderHidden(folder.id))
+      .map((folder) => ({
+        ...folder,
+        title: getFolderLabel(folder.id, folder.title),
+        items: folder.items
+          .filter((item) => !isNavItemHidden(item.id))
+          .map((item) => ({
+            ...item,
+            label: getNavItemLabel(item.id, item.label),
+          })),
+      }))
+      .filter((folder) => folder.items.length > 0);
+  }, [user, layoutTick, isFolderHidden, getFolderLabel, isNavItemHidden, getNavItemLabel]);
   const activeNav = useMemo(() => findNav(pathname), [pathname]);
   const activeFolderId = useMemo(() => findActiveSidebarFolder(pathname, sections), [pathname, sections]);
 
@@ -556,6 +581,24 @@ export function Shell({ children }: { children: React.ReactNode }) {
           >
             <HelpCircle className="w-4 h-4" />
           </button>
+
+          {canEditUi && (
+            <button
+              type="button"
+              onClick={toggleUiEditMode}
+              data-testid="topbar-edit-ui-btn"
+              className={`hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                uiEditMode
+                  ? 'bg-[#070E1A] text-[#D7B158] border-[#D7B158]'
+                  : 'bg-[var(--bwos-surface-2,#F6F4EF)] hover:bg-[var(--bwos-border,rgba(7,14,26,0.08))] border-[var(--bwos-border,rgba(7,14,26,0.12))] text-[var(--bwos-ink,#070E1A)]'
+              }`}
+              title="Toggle Live Inline Edit UI Mode"
+              aria-label="Toggle Edit UI Mode"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#0E6954] dark:text-[#D7B158]" />
+              <span className="hidden xl:inline">{uiEditMode ? 'Editing UI' : 'Edit UI'}</span>
+            </button>
+          )}
 
           <button
             type="button"
