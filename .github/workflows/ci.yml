@@ -12,6 +12,7 @@ jobs:
   verify:
     name: Typecheck, Build, Parity, Security & Playwright UI
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -58,6 +59,7 @@ jobs:
   verify-postgres:
     name: PostgreSQL 16 Verification
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16

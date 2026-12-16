@@ -10,6 +10,7 @@ import { ENTITIES, ENTITY_LIST, MODULE_DEFS, validateMeta } from '../src/shared/
 import { BW_STAFF_ACCOUNTS, getCaseLoginScope, isOwnerBwUser, resolveBwRole } from '../src/shared/bw-staff-access'
 import { resolveAccountsConfig } from '../src/server/config'
 import { isPg, openDatabase, openPg, type PgDatabase, q, runInDb } from '../src/server/db'
+import { pgPubSub } from '../src/server/lib/pg-pubsub'
 import { syncSchema } from '../src/server/schema'
 import { seedReference } from '../src/server/seed'
 import {
@@ -521,6 +522,7 @@ try {
     assert.equal(userFromToken(sess3.token), null, 'Other sessions must be revoked by revokeOtherSessions')
   })
 } finally {
+  await pgPubSub.close()
   if (isPg) (testDb as unknown as PgDatabase).dropSchema()
   testDb.close()
   fs.rmSync(tmpDir, { recursive: true, force: true })

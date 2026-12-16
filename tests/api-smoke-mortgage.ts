@@ -13,6 +13,7 @@ const uploadsDir = path.join(tmpDir, 'uploads')
 fs.mkdirSync(uploadsDir, { recursive: true })
 
 const { isPg, openDatabase, openPg, q, runInDb } = await import('../src/server/db')
+const { pgPubSub } = await import('../src/server/lib/pg-pubsub')
 const { createSession } = await import('../src/server/auth')
 const { syncSchema } = await import('../src/server/schema')
 const { seedReference } = await import('../src/server/seed')
@@ -724,6 +725,7 @@ try {
 
   console.log('ALL BETTERWAY MORTGAGE API SMOKE TESTS PASSED!')
 } finally {
+  await pgPubSub.close()
   if (isPg) (testDb as any).dropSchema?.()
   testDb.close()
   fs.rmSync(tmpDir, { recursive: true, force: true })

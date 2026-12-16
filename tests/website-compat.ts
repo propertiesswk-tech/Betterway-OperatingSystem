@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { isPg, openDatabase, openPg, type PgDatabase, q, runInDb } from '../src/server/db'
+import { pgPubSub } from '../src/server/lib/pg-pubsub'
 import { syncSchema } from '../src/server/schema'
 import { seedReference } from '../src/server/seed'
 import { createSession, loadUser } from '../src/server/auth'
@@ -1107,8 +1108,10 @@ try {
       assert.equal(clearedPatch.statusCode, 200)
       assert.equal(clearedPatch.json().row.scheduled_at, null)
     }
+    await app.close()
   })
 } finally {
+  await pgPubSub.close()
   setLocalStorageRootForTests(null)
   for (const [k, v] of Object.entries(prevEnv)) {
     if (v === undefined) delete process.env[k]

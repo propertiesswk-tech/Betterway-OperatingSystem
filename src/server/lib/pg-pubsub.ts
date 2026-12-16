@@ -44,6 +44,7 @@ class PgPubSubBus {
   private pgSub: PgClientLike | null = null
   private pgPub: PgClientLike | null = null
   private connecting: Promise<void> | null = null
+  private pubChain: Promise<void> = Promise.resolve()
   private closed = false
 
   constructor() {
@@ -110,20 +111,24 @@ class PgPubSubBus {
       this.emitter.emit(ch, payload, ch)
       return
     }
-    try {
-      await this.ensurePgClients()
-      const envelope = JSON.stringify({ ch, data: payload ?? null })
-      if (Buffer.byteLength(envelope, 'utf8') > 7900) {
-        // PostgreSQL NOTIFY payloads are limited to 8000 bytes; strip body and keep reference metadata.
-        const compact = JSON.stringify({ ch, data: { truncated: true } })
-        await this.pgPub?.query('SELECT pg_notify($1, $2)', [this.pgBusChannel(), compact])
-      } else {
-        await this.pgPub?.query('SELECT pg_notify($1, $2)', [this.pgBusChannel(), envelope])
+    if (this.closed) return
+    const run = async () => {
+      if (this.closed) return
+      try {
+        await this.ensurePgClients()
+        if (this.closed) return
+        const envelope = JSON.stringify({ ch, data: payload ?? null })
+        const body = Buffer.byteLength(envelope, 'utf8') > 7900
+          ? JSON.stringify({ ch, data: { truncated: true } })
+          : envelope
+        await this.pgPub?.query('SELECT pg_notify($1, $2)', [this.pgBusChannel(), body])
+      } catch {
+        // Best-effort local fallback so callers in single-process tests never drop events if PG disconnects.
+        this.emitter.emit(ch, payload, ch)
       }
-    } catch {
-      // Best-effort local fallback so callers in single-process tests never drop events if PG disconnects.
-      this.emitter.emit(ch, payload, ch)
     }
+    this.pubChain = this.pubChain.then(run, run)
+    return this.pubChain
   }
 
   async awaitReady(): Promise<void> {
@@ -147,6 +152,7 @@ class PgPubSubBus {
 
   async close(): Promise<void> {
     this.closed = true
+    await Promise.allSettled([this.connecting, this.pubChain])
     const sub = this.pgSub
     const pub = this.pgPub
     this.pgSub = null
