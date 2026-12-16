@@ -31,9 +31,9 @@ export default function TabsLayout() {
     !isNavHidden(['app:employees', 'app:team', '/os/employees', '/os/team']);
   // Team chat, WhatsApp and calls live in standalone Betterway Inside (`mobile-inside/`).
   const showInbox = false;
-  const { data } = useDashboardOverview(60_000);
+  const { data } = useDashboardOverview(120_000);
   const pending = data?.kpis.pendingApprovalsCount ?? 0;
-  const chatSummary = useApi<{ totalUnread?: number }>(showInbox ? '/chat?summary=1' : null, { pollMs: 6_000 });
+  const chatSummary = useApi<{ totalUnread?: number }>(showInbox ? '/chat?summary=1' : null, { pollMs: 60_000 });
   const chatUnread = chatSummary.data?.totalUnread ?? 0;
   useLive((e) => {
     if (showInbox && (e.event === 'chat' || e.event === 'receipt')) chatSummary.reload();

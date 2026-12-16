@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
-import { Alert, FlatList, Linking, View } from 'react-native';
+import { Alert, AppState, FlatList, Linking, View } from 'react-native';
 
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -30,10 +30,12 @@ interface Visit {
   ended_at: string | null;
 }
 
-async function here() {
+async function here(balanced = false) {
   const perm = await Location.requestForegroundPermissionsAsync();
   if (!perm.granted) throw new Error('Location permission is needed for field duty.');
-  const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  const p = await Location.getCurrentPositionAsync({
+    accuracy: balanced ? Location.Accuracy.Balanced : Location.Accuracy.High,
+  });
   return { lat: p.coords.latitude, lng: p.coords.longitude, accuracyM: Math.round(p.coords.accuracy ?? 15) };
 }
 
@@ -54,7 +56,8 @@ export default function FieldDuty() {
   useEffect(() => {
     if (!activeVisitId) return;
     const timer = setInterval(() => {
-      here()
+      if (AppState.currentState !== 'active') return;
+      here(true)
         .then((g) => api('/field-gps', { body: { action: 'waypoint', visitId: activeVisitId, lat: g.lat, lng: g.lng, note: 'Auto waypoint' } }))
         .catch(() => {});
     }, WAYPOINT_EVERY_MS);

@@ -88,15 +88,32 @@ export async function stopOfficeReminders() {
 
 export const officeRemindersOn = () => Location.hasStartedGeofencingAsync(GEOFENCE_TASK).catch(() => false);
 
-/** Live Office Wi-Fi (hardcoded Betterway_Mortgage 10.255.254.0/24 LAN IP + server office IP) & foreground GPS position. */
+/** Live Office Wi-Fi (Betterway_Mortgage 10.255.254.0/24 LAN IP + server office IP) & low-power foreground position. */
 export function useOfficeDistance() {
-  const { data, reload } = useApi<AttendanceToday>('/attendance/checkin', { pollMs: 10_000 });
+  const { data, reload } = useApi<AttendanceToday>('/attendance/checkin', { pollMs: 45_000 });
   const branch = data?.branch ?? null;
   const [pos, setPos] = useState<Location.LocationObjectCoords | null>(null);
   const [denied, setDenied] = useState(false);
   const [onWifi, setOnWifi] = useState(false);
   const [localIp, setLocalIp] = useState<string | null>(null);
   const [checkingWifi, setCheckingWifi] = useState(Platform.OS !== 'web');
+
+  const probeLocation = useCallback(async () => {
+    if (Platform.OS === 'web' || AppState.currentState !== 'active') return;
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) {
+        setDenied(true);
+        return;
+      }
+      const last = await Location.getLastKnownPositionAsync({ maxAge: 20_000 }).catch(() => null);
+      if (last?.coords) setPos(last.coords);
+      const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setPos(current.coords);
+    } catch {
+      setDenied(true);
+    }
+  }, []);
 
   const probeWifi = useCallback(async () => {
     if (Platform.OS === 'web') return;
@@ -117,13 +134,15 @@ export function useOfficeDistance() {
   const refreshNetwork = useCallback(() => {
     if (Platform.OS !== 'web') setCheckingWifi(true);
     void probeWifi();
+    void probeLocation();
     reload();
-  }, [probeWifi, reload]);
+  }, [probeLocation, probeWifi, reload]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
     let alive = true;
     const check = async () => {
+      if (AppState.currentState !== 'active') return;
       try {
         const state = await Network.getNetworkStateAsync();
         const wifi = state.type === Network.NetworkStateType.WIFI && Boolean(state.isConnected);
@@ -140,12 +159,17 @@ export function useOfficeDistance() {
       }
     };
     void check();
+    void probeLocation();
     const timer = setInterval(() => {
-      void check();
-    }, 3_500);
+      if (AppState.currentState === 'active') {
+        void check();
+        void probeLocation();
+      }
+    }, 30_000);
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         void check();
+        void probeLocation();
         reload();
       }
     });
@@ -154,33 +178,7 @@ export function useOfficeDistance() {
       clearInterval(timer);
       sub.remove();
     };
-  }, [reload]);
-
-  useEffect(() => {
-    let sub: Location.LocationSubscription | null = null;
-    let alive = true;
-    (async () => {
-      const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) {
-        if (alive) setDenied(true);
-        return;
-      }
-      const nextSub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5 }, (p) => {
-        if (alive) setPos(p.coords);
-      });
-      if (!alive) {
-        nextSub.remove();
-        return;
-      }
-      sub = nextSub;
-    })().catch(() => {
-      if (alive) setDenied(true);
-    });
-    return () => {
-      alive = false;
-      sub?.remove();
-    };
-  }, []);
+  }, [probeLocation, reload]);
 
   const distance = branch && pos ? distanceMeters(pos, branch) : null;
   const lanVerified = onWifi && isOfficeWifiLanIp(localIp);

@@ -38,10 +38,22 @@ class BwLiveService : Service() {
 
     @Volatile var instance: BwLiveService? = null
     @Volatile var appVisible = false
+    @Volatile var lastBackgroundAtMs = 0L
     @Volatile var activeThreadId = 0L
     @Volatile var connected = false
     @Volatile private var ongoing: OngoingCall? = null
     private val ringing: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+
+    fun onVisibilityChanged(visible: Boolean) {
+      appVisible = visible
+      if (visible) {
+        lastBackgroundAtMs = 0L
+        val svc = instance
+        if (svc != null && !connected) svc.wakeFromStandby()
+      } else if (lastBackgroundAtMs == 0L) {
+        lastBackgroundAtMs = System.currentTimeMillis()
+      }
+    }
 
     fun start(ctx: Context, refresh: Boolean) {
       val intent = Intent(ctx, BwLiveService::class.java).setAction(if (refresh) ACTION_REFRESH else ACTION_START)
@@ -67,6 +79,7 @@ class BwLiveService : Service() {
       if (call != null) {
         ringing.remove(call.callId)
         BwLiveNotifier.cancelCall(ctx, call.callId)
+        if (!connected) instance?.wakeFromStandby()
       }
       if (instance != null || call != null) {
         try {
@@ -221,6 +234,11 @@ class BwLiveService : Service() {
     netCallback = null
   }
 
+  private fun wakeFromStandby() {
+    attempt = 0
+    synchronized(sleeper) { sleeper.notifyAll() }
+  }
+
   private fun reconnectNow() {
     attempt = 0
     try {
@@ -229,6 +247,13 @@ class BwLiveService : Service() {
       /* ignore */
     }
     synchronized(sleeper) { sleeper.notifyAll() }
+  }
+
+  private fun shouldParkForFcmStandby(cfg: LiveConfig): Boolean {
+    if (appVisible || ongoing != null || ringing.isNotEmpty()) return false
+    if (cfg.pushToken.isNullOrBlank()) return false
+    val bgSince = lastBackgroundAtMs
+    return bgSince > 0L && (System.currentTimeMillis() - bgSince) >= 60_000L
   }
 
   // ------------------------------------------------------------------ live SSE stream
@@ -249,6 +274,17 @@ class BwLiveService : Service() {
         running = false
         android.os.Handler(mainLooper).post { shutdown() }
         return
+      }
+      if (shouldParkForFcmStandby(cfg)) {
+        setConnected(false)
+        synchronized(sleeper) {
+          try {
+            sleeper.wait(300_000L)
+          } catch (_: InterruptedException) {
+            /* wake up */
+          }
+        }
+        continue
       }
       when (readStream(cfg)) {
         Outcome.SIGNED_OUT -> {
@@ -283,7 +319,7 @@ class BwLiveService : Service() {
       try {
         c = (URL(base.trimEnd('/') + "/api/inside/stream").openConnection() as HttpURLConnection).apply {
           connectTimeout = 15_000
-          readTimeout = 70_000
+          readTimeout = 135_000
           setRequestProperty("Accept", "text/event-stream")
           setRequestProperty("Cache-Control", "no-cache")
           setRequestProperty("X-BW-Live-Service", "1")
@@ -306,7 +342,9 @@ class BwLiveService : Service() {
                 event = "message"
                 data.setLength(0)
               }
-              line.startsWith(":") -> Unit
+              line.startsWith(":") -> {
+                if (shouldParkForFcmStandby(cfg)) break
+              }
               line.startsWith("event:") -> event = line.substring(6).trim()
               line.startsWith("data:") -> {
                 if (data.isNotEmpty()) data.append('\n')

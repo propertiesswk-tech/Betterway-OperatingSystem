@@ -17,7 +17,7 @@ export default function Inbox() {
   const t = useTheme();
   const { user } = useAuth();
   const live = useLiveConnected();
-  const summary = useApi<{ channels: Record<string, ChannelSummary> }>('/chat?summary=1', { pollMs: live ? 10_000 : 3_000 });
+  const summary = useApi<{ channels: Record<string, ChannelSummary> }>('/chat?summary=1', { pollMs: live ? 90_000 : 30_000 });
   useLive((e) => {
     if (e.event === 'chat' || e.event === 'receipt') summary.reload();
   });

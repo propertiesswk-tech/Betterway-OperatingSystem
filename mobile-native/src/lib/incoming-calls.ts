@@ -47,7 +47,7 @@ export function useIncomingCalls(enabled: boolean, meId: string | undefined) {
       if (d?.type === 'call' && typeof d.callId === 'string' && !nativeRingReady()) openIncomingCall(d.callId);
     });
     const app = AppState.addEventListener('change', (s) => s === 'active' && void checkRinging());
-    const poll = live ? null : setInterval(() => AppState.currentState === 'active' && void checkRinging(), 5_000);
+    const poll = live ? null : setInterval(() => AppState.currentState === 'active' && void checkRinging(), 30_000);
     return () => {
       offLive();
       sub.remove();

@@ -56,22 +56,22 @@ const CHANNEL_DEFAULTS: Record<
   mobile: {
     appName: 'Betterway Mortgages OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.2.1',
-    defaultBuild: 51,
+    defaultVersion: '4.2.2',
+    defaultBuild: 52,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Betterway OS v4.2.1 — 3D Corporate Icon, Social Media Hub & Latest App Deployments',
+    defaultNotes: 'Betterway OS v4.2.2 — Ultra-Lightweight arm64-v8a Build (~83% Smaller Storage) & Zero-Background-Drain Battery Optimization',
   },
   inside: {
     appName: 'Betterway Inside',
     packageId: 'com.betterwaymortgages.inside',
-    defaultVersion: '1.2.3',
-    defaultBuild: 7,
+    defaultVersion: '1.2.4',
+    defaultBuild: 8,
     settingKey: 'release:inside_latest',
     tag: 'inside-latest',
     iconUrl: '/brand/betterway-inside-ios-icon-3d.png',
-    defaultNotes: 'Betterway Inside v1.2.3 — Real-Time LiveKit Ringing, Answer/Decline Lifecycle, PBX Dialer Handoff & Client Vault',
+    defaultNotes: 'Betterway Inside v1.2.4 — Ultra-Lightweight arm64-v8a Build (~83% Smaller Storage), Smart FCM Background Standby & LiveKit HD Calling',
   },
 }
 

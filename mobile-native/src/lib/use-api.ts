@@ -5,12 +5,19 @@ import { AppState } from 'react-native';
 import { api, ApiError } from './api';
 import { onLive } from './live';
 
-// Stale-while-revalidate memory cache with pub/sub so sibling hooks (e.g. Home + TabsLayout) stay in sync.
+// Stale-while-revalidate bounded memory cache with pub/sub so sibling hooks stay in sync without unbounded RAM growth.
+const MAX_CACHE_ENTRIES = 60;
 const cache = new Map<string, unknown>();
 const cacheSubs = new Map<string, Set<(v: unknown) => void>>();
 const inflightSilent = new Map<string, Promise<unknown>>();
 
 function emitCache(path: string, value: unknown) {
+  if (cache.has(path)) {
+    cache.delete(path);
+  } else if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
   cache.set(path, value);
   cacheSubs.get(path)?.forEach((fn) => fn(value));
 }
@@ -141,7 +148,19 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number; areas?: 
       const appSub = AppState.addEventListener('change', (next) => {
         if (next === 'active') soon();
       });
-      const t = opts.pollMs ? setInterval(() => void load('silent'), opts.pollMs) : null;
+      // Never poll while backgrounded; enforce a battery-safe floor unless an active call screen explicitly polls <5s.
+      const effectivePollMs = opts.pollMs
+        ? opts.pollMs <= 3_000 && path?.startsWith('/calls')
+          ? opts.pollMs
+          : Math.max(opts.pollMs, 30_000)
+        : 0;
+      const t = effectivePollMs
+        ? setInterval(() => {
+            if (AppState.currentState === 'active') {
+              void load('silent');
+            }
+          }, effectivePollMs)
+        : null;
       return () => {
         if (t) clearInterval(t);
         if (debounce) clearTimeout(debounce);

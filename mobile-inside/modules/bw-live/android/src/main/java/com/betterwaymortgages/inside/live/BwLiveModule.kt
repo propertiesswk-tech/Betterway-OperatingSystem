@@ -54,13 +54,13 @@ class BwLiveModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("BwLive")
 
-    OnActivityEntersForeground { BwLiveService.appVisible = true }
-    OnActivityEntersBackground { BwLiveService.appVisible = false }
+    OnActivityEntersForeground { BwLiveService.onVisibilityChanged(true) }
+    OnActivityEntersBackground { BwLiveService.onVisibilityChanged(false) }
 
     Function("start") { opts: StartOptions ->
       if (opts.token.isBlank() || opts.baseUrls.isEmpty()) return@Function false
       BwLiveStore.save(ctx, LiveConfig(opts.baseUrls, opts.token, opts.userId.toLong(), opts.headers, opts.pushToken))
-      BwLiveService.appVisible = true
+      BwLiveService.onVisibilityChanged(true)
       BwLiveService.start(ctx, refresh = true)
       true
     }

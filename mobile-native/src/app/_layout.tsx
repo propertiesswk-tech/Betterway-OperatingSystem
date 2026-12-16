@@ -67,14 +67,19 @@ function Gate() {
     void startLive();
     void syncLiveNotificationsAndBadge(user?.id);
 
+    // Battery saver: poll badge/notifications every 60s ONLY while foregrounded; FCM handles background wakeups at 0% idle drain.
     const timer = setInterval(() => {
-      void syncLiveNotificationsAndBadge(user?.id);
-    }, 5_000);
+      if (AppState.currentState === 'active') {
+        void syncLiveNotificationsAndBadge(user?.id);
+      }
+    }, 60_000);
 
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         void startLive();
         void syncLiveNotificationsAndBadge(user?.id);
+      } else if (nextState === 'background') {
+        stopLive();
       }
     });
 

@@ -1,16 +1,32 @@
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { api, errorText } from './api';
+import { useLiveConnected } from './live';
 
+const MAX_CACHE_ENTRIES = 60;
 const cache = new Map<string, unknown>();
+
+function putCache(key: string, value: unknown) {
+  if (cache.has(key)) {
+    cache.delete(key);
+  } else if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+}
 
 export const clearApiCache = () => cache.clear();
 
 /**
- * Loads `path` and keeps the last good answer in memory so screens open instantly and refresh in place.
- * `pollMs` keeps data fresh when the live stream is down.
+ * Loads `path` with bounded memory caching, refreshing ONLY while the screen is focused
+ * and the app is in the foreground (`AppState.currentState === 'active'`), and stretching
+ * fallback polling intervals automatically while the live SSE stream is connected.
  */
 export function useApi<T>(path: string | null, opts: { pollMs?: number } = {}) {
+  const live = useLiveConnected();
   const [data, setData] = useState<T | undefined>(() => (path ? (cache.get(path) as T | undefined) : undefined));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!data && Boolean(path));
@@ -35,7 +51,7 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number } = {}) {
     try {
       const res = await api<T>(p);
       if (pathRef.current !== p) return;
-      cache.set(p, res);
+      putCache(p, res);
       setData(res);
       setError(null);
     } catch (e) {
@@ -48,17 +64,38 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number } = {}) {
     }
   }, []);
 
-  useEffect(() => {
-    if (!path) return;
-    pathRef.current = path;
-    Promise.resolve().then(() => load());
-  }, [path, load]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!path) return undefined;
+      pathRef.current = path;
+      Promise.resolve().then(() => void load());
 
-  useEffect(() => {
-    if (!path || !opts.pollMs) return;
-    const t = setInterval(() => void load(), opts.pollMs);
-    return () => clearInterval(t);
-  }, [path, opts.pollMs, load]);
+      const appSub = AppState.addEventListener('change', (next) => {
+        if (next === 'active') void load();
+      });
+
+      const basePoll = opts.pollMs ?? 0;
+      const effectivePollMs =
+        basePoll > 0
+          ? live
+            ? Math.max(basePoll * 3, 180_000)
+            : Math.max(basePoll, 30_000)
+          : 0;
+
+      const timer = effectivePollMs
+        ? setInterval(() => {
+            if (AppState.currentState === 'active') {
+              void load();
+            }
+          }, effectivePollMs)
+        : null;
+
+      return () => {
+        appSub.remove();
+        if (timer) clearInterval(timer);
+      };
+    }, [path, opts.pollMs, live, load]),
+  );
 
   return { data, error, loading, refreshing, reload: load, refresh: () => load('pull'), setData };
 }

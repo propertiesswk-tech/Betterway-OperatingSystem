@@ -6,14 +6,16 @@ import { getActiveApiBaseUrl } from './config';
 import { parseSse } from './sse';
 
 /**
- * Persistent foreground XHR SSE stream to Betterway OS (`GET /api/inside/stream`).
- * Reconnects with exponential backoff when the socket drops or the app returns to foreground.
+ * Foreground-only XHR SSE stream to Betterway OS (`GET /api/inside/stream`).
+ * Automatically disconnects when the app moves to the background (so it never duplicates
+ * `BwLiveService` or wakes the JS bridge in the background) and reconnects cleanly on foreground resume.
  */
 export type LiveEvent = {
   event: 'chat' | 'notification' | 'notify' | 'pbx' | 'inside' | 'ready';
   data: any;
 };
 
+const MAX_XHR_BUFFER_BYTES = 128_000;
 const listeners = new Set<(e: LiveEvent) => void>();
 const connListeners = new Set<() => void>();
 let connected = false;
@@ -28,8 +30,17 @@ const setConnected = (v: boolean) => {
   connListeners.forEach((l) => l());
 };
 
+function abortSocketOnly() {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+  const r = xhr;
+  xhr = null;
+  r?.abort();
+  setConnected(false);
+}
+
 function scheduleReconnect() {
-  if (!wanted || retryTimer) return;
+  if (!wanted || AppState.currentState !== 'active' || retryTimer) return;
   const delay = Math.min(30_000, 1500 * 2 ** Math.min(attempt, 5));
   attempt += 1;
   retryTimer = setTimeout(() => {
@@ -40,7 +51,7 @@ function scheduleReconnect() {
 
 function open() {
   const token = getAuthToken();
-  if (!wanted || !token || xhr) return;
+  if (!wanted || !token || xhr || AppState.currentState !== 'active') return;
   const req = new XMLHttpRequest();
   xhr = req;
   let seen = 0;
@@ -70,7 +81,7 @@ function open() {
         const evt = { event: ev.event as LiveEvent['event'], data };
         listeners.forEach((l) => l(evt));
       }
-      if (seen > 2_000_000) req.abort();
+      if (seen > MAX_XHR_BUFFER_BYTES) req.abort();
     }
     if (req.readyState === 4) {
       if (xhr === req) xhr = null;
@@ -88,24 +99,22 @@ function open() {
 
 export function startLive() {
   wanted = true;
-  open();
+  if (AppState.currentState === 'active') open();
 }
 
 export function stopLive() {
   wanted = false;
-  if (retryTimer) clearTimeout(retryTimer);
-  retryTimer = null;
   attempt = 0;
-  const r = xhr;
-  xhr = null;
-  r?.abort();
-  setConnected(false);
+  abortSocketOnly();
 }
 
 AppState.addEventListener('change', (s) => {
   if (s === 'active' && wanted && !xhr) {
     attempt = 0;
     open();
+  } else if ((s === 'background' || s === 'inactive') && xhr) {
+    attempt = 0;
+    abortSocketOnly();
   }
 });
 

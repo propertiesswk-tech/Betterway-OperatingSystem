@@ -78,7 +78,7 @@ function initialsFrom(name: string): string {
  * Aggregates real Betterway OS v5 Fastify endpoints (`/api/v1/bootstrap`, `/api/v1/dashboard`,
  * `/api/v1/tasks`, `/api/owner/home`, and `/api/e/employees`) into the mobile `DashboardOverview` model.
  */
-export function useDashboardOverview(pollMs = 60_000) {
+export function useDashboardOverview(pollMs = 120_000) {
   const { user } = useAuth();
   const isOwner = !!user?.isOwner;
 

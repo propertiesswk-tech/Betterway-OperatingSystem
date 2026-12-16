@@ -43,7 +43,7 @@ export function QuickInsideHome({ team }: Props) {
   const live = useLiveConnected();
 
   const summary = useApi<{ channels: Record<string, ChannelSummary>; totalUnread?: number }>('/chat?summary=1', {
-    pollMs: live ? 10_000 : 4_000,
+    pollMs: live ? 90_000 : 45_000,
   });
 
   const [manualChannel, setManualChannel] = useState<string | null>(null);
@@ -69,7 +69,7 @@ export function QuickInsideHome({ team }: Props) {
 
   const threadPath = `/chat?channel=${encodeURIComponent(selectedChannel)}`;
   const thread = useApi<{ messages: ChatMessage[] }>(threadPath, {
-    pollMs: live ? 10_000 : 3_500,
+    pollMs: live ? 90_000 : 45_000,
   });
 
   useLive((e) => {

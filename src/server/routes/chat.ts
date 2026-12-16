@@ -117,7 +117,7 @@ export const chatRoutes: FastifyPluginAsync = async app => {
     })
     const hb = setInterval(() => {
       reply.raw.write(`: keepalive ${Date.now()}\n\n`)
-    }, 25_000)
+    }, 55_000)
     hb.unref()
     req.raw.on('close', () => {
       clearInterval(hb)
@@ -159,7 +159,7 @@ export const chatRoutes: FastifyPluginAsync = async app => {
     })
     const hb = setInterval(() => {
       reply.raw.write(`: keepalive ${Date.now()}\n\n`)
-    }, 25_000)
+    }, 55_000)
     hb.unref()
     req.raw.on('close', () => {
       clearInterval(hb)

@@ -24,6 +24,7 @@ const SUITES = auditOnly
       'tests/inside-calling-e2e.ts',
       'tests/mobile-native-parity.ts',
       'tests/mobile-inside-parity.ts',
+      'tests/mobile-space-and-battery.ts',
       'tests/infra-and-docs-hygiene.ts',
       'tests/zero-swk-leak-audit.ts',
     ]

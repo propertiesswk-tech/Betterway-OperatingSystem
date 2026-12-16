@@ -56,8 +56,8 @@ export function PublicInsideDownloadPage() {
           manifest={release}
           subtitle="Standalone live calling desk, LiveKit HD voice/video, FLAG_SECURE Client Vault, Social Media Hub & always-on borrower alerts."
           fallbackIcon="/brand/betterway-inside-ios-icon-3d.png"
-          fallbackVersion="1.2.3"
-          fallbackBuild={6}
+          fallbackVersion="1.2.4"
+          fallbackBuild={8}
           fallbackApkPath="/api/public/inside/apk"
           secondaryAction={
             <Link to="/inside">
