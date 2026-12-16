@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   Globe,
   Mail,
@@ -12,24 +13,16 @@ import {
   XCircle,
 } from 'lucide-react';
 import { UAE_BANKS } from '@shared/mortgage/banks';
-import type { BankRateDiffItem, LiveEiborTenors, ResolvedLiveBank } from '@shared/mortgage/live-rates';
+import type { BankRateDiffItem } from '@shared/mortgage/live-rates';
 import type { LoanProfile } from '@shared/mortgage/proposal-rates';
+import type { LiveMarketRatesPayload } from '../../hooks/useLiveMarketRates';
 import { apiPost, downloadAuthFile, uploadFile } from '../../lib/api';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import { AnimatedTabRail, CorporateActionButton } from '../motion/CorporatePrimitives21';
 import { MetricTile, StatusPill } from '../os/UiKit';
 
-export interface LiveRatesApiPayload {
-  snapshotId?: string;
-  version?: number;
-  effectiveFromIso?: string;
-  source?: string;
-  eibor?: Partial<LiveEiborTenors>;
-  banks?: ResolvedLiveBank[];
-  drafts?: Array<Record<string, any>>;
-  autoSyncConfig?: { googleSheetCsvUrl?: string; dailyCronDubaiGst?: string };
-}
+export type LiveRatesApiPayload = LiveMarketRatesPayload;
 
 export function LiveRatesAdminDesk({
   liveRates,
@@ -48,14 +41,46 @@ export function LiveRatesAdminDesk({
   // Tab 1: 6-Tenor EIBOR Manual Override + Live Refresh
   const e = liveRates?.eibor;
   const [eiborForm, setEiborForm] = useState({
-    overnight: String(e?.overnight ?? 4.12),
-    oneWeek: String(e?.oneWeek ?? 4.18),
-    oneMonth: String(e?.oneMonth ?? 4.241),
-    threeMonth: String(e?.threeMonth ?? 4.185),
-    sixMonth: String(e?.sixMonth ?? 4.129),
-    oneYear: String(e?.oneYear ?? 4.08),
-    baseRatePct: String(e?.baseRatePct ?? 4.4),
+    overnight: e?.overnight != null ? String(e.overnight) : '',
+    oneWeek: e?.oneWeek != null ? String(e.oneWeek) : '',
+    oneMonth: e?.oneMonth != null ? String(e.oneMonth) : '',
+    threeMonth: e?.threeMonth != null ? String(e.threeMonth) : '',
+    sixMonth: e?.sixMonth != null ? String(e.sixMonth) : '',
+    oneYear: e?.oneYear != null ? String(e.oneYear) : '',
+    baseRatePct: liveRates?.cbuaeBaseRate != null ? String(liveRates.cbuaeBaseRate) : e?.baseRatePct != null ? String(e.baseRatePct) : '',
   });
+  const [syncFeedback, setSyncFeedback] = useState<{
+    tone: 'ok' | 'warn';
+    message: string;
+    detail?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!e) return;
+    setEiborForm({
+      overnight: e.overnight != null ? String(e.overnight) : '',
+      oneWeek: e.oneWeek != null ? String(e.oneWeek) : '',
+      oneMonth: e.oneMonth != null ? String(e.oneMonth) : '',
+      threeMonth: e.threeMonth != null ? String(e.threeMonth) : '',
+      sixMonth: e.sixMonth != null ? String(e.sixMonth) : '',
+      oneYear: e.oneYear != null ? String(e.oneYear) : '',
+      baseRatePct:
+        liveRates?.cbuaeBaseRate != null
+          ? String(liveRates.cbuaeBaseRate)
+          : e.baseRatePct != null
+            ? String(e.baseRatePct)
+            : '',
+    });
+  }, [
+    e?.overnight,
+    e?.oneWeek,
+    e?.oneMonth,
+    e?.threeMonth,
+    e?.sixMonth,
+    e?.oneYear,
+    e?.baseRatePct,
+    liveRates?.cbuaeBaseRate,
+  ]);
 
   // Tab 2: 24-Bank Rate Card Conditions Editor
   const bankList = useMemo(() => {
@@ -127,9 +152,19 @@ export function LiveRatesAdminDesk({
   async function triggerCbuaeRefresh() {
     setBusy(true);
     try {
-      await apiPost('/api/v1/rates/live', { action: 'refresh' });
+      const res = await apiPost<LiveRatesApiPayload>('/api/v1/rates/sync', {});
       await onReloadRates();
-      toast.success('Live CBUAE EIBOR & 24-bank matrix refreshed');
+      const fixingDate = res?.eibor?.effectiveDate || res?.eibor?.asOfDate || 'Latest';
+      const rate3m = res?.eibor?.threeMonth != null ? `${Number(res.eibor.threeMonth).toFixed(4)}%` : 'Updated';
+      const provider = res?.liveResult?.provider || res?.sourceLabel || 'CBUAE Live Feed';
+      setSyncFeedback({
+        tone: res?.synced ? 'ok' : 'warn',
+        message: res?.synced
+          ? `Live CBUAE EIBOR synced (${fixingDate} · 3M ${rate3m})`
+          : `Retained latest verified CBUAE snapshot (${fixingDate} · 3M ${rate3m})`,
+        detail: `Source: ${provider} · 24-bank revert rates recalculated automatically`,
+      });
+      toast.success(`Live CBUAE EIBOR synced (${fixingDate} · 3M ${rate3m})`);
     } catch (err) {
       toast.error(err);
     } finally {
@@ -335,14 +370,87 @@ export function LiveRatesAdminDesk({
         </CorporateActionButton>
       </div>
 
+      {/* Official CBUAE Live Status Banner */}
+      <div className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[#070E1A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <StatusPill
+            label={
+              liveRates?.sourceKind === 'ADMIN_OVERRIDE' || liveRates?.source === 'ADMIN_OVERRIDE'
+                ? 'ADMIN OVERRIDE'
+                : liveRates?.isLive || liveRates?.sourceKind === 'CBUAE_LIVE'
+                  ? 'LIVE CBUAE'
+                  : 'BASELINE CACHE'
+            }
+            tone={
+              liveRates?.sourceKind === 'ADMIN_OVERRIDE' || liveRates?.source === 'ADMIN_OVERRIDE'
+                ? 'gold'
+                : liveRates?.isLive || liveRates?.sourceKind === 'CBUAE_LIVE'
+                  ? 'ongoing'
+                  : 'slate'
+            }
+          />
+          <span className="font-semibold">
+            Fixing Date: <span className="font-mono text-[#ECD9A2]">{e?.effectiveDate || e?.asOfDate || 'Loading…'}</span>
+          </span>
+          {liveRates?.fetchedAt && (
+            <span className="text-[11px] text-slate-300 font-mono">
+              Last Sync: {liveRates.fetchedAt.slice(0, 19).replace('T', ' ')} UTC
+            </span>
+          )}
+        </div>
+        <a
+          href={liveRates?.sourceUrl || 'https://www.centralbank.ae/en/forex-eibor/eibor-rates/'}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D7B158] hover:text-[#ECD9A2] underline underline-offset-2"
+        >
+          Official CBUAE EIBOR Source
+          <ExternalLink className="w-3 h-3" />
+        </a>
+      </div>
+
+      {syncFeedback && (
+        <div
+          className={`rounded-xl border px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 ${
+            syncFeedback.tone === 'ok'
+              ? 'bg-[#EDF7F4] border-[#c5e4da] text-[#0A4A3E]'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          <div>
+            <strong>{syncFeedback.message}</strong>
+            {syncFeedback.detail && <span className="ml-2 opacity-80">{syncFeedback.detail}</span>}
+          </div>
+          <button type="button" onClick={() => setSyncFeedback(null)} className="text-[11px] font-semibold underline cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Live 6-Tenor Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-        <MetricTile label="O/N EIBOR" value={`${Number(e?.overnight ?? 4.12).toFixed(3)}%`} tone="default" />
-        <MetricTile label="1W EIBOR" value={`${Number(e?.oneWeek ?? 4.18).toFixed(3)}%`} tone="default" />
-        <MetricTile label="1M EIBOR" value={`${Number(e?.oneMonth ?? 4.241).toFixed(3)}%`} tone="emerald" />
-        <MetricTile label="3M EIBOR" value={`${Number(e?.threeMonth ?? 4.185).toFixed(3)}%`} hint={e?.asOfDate || 'Live'} tone="navy" />
-        <MetricTile label="6M EIBOR" value={`${Number(e?.sixMonth ?? 4.129).toFixed(3)}%`} tone="gold" />
-        <MetricTile label="1Y EIBOR" value={`${Number(e?.oneYear ?? 4.08).toFixed(3)}%`} hint={`Base ${e?.baseRatePct ?? 4.4}%`} tone="default" />
+        <MetricTile label="O/N EIBOR" value={e?.overnight != null ? `${Number(e.overnight).toFixed(4)}%` : '—'} tone="default" />
+        <MetricTile label="1W EIBOR" value={e?.oneWeek != null ? `${Number(e.oneWeek).toFixed(4)}%` : '—'} tone="default" />
+        <MetricTile label="1M EIBOR" value={e?.oneMonth != null ? `${Number(e.oneMonth).toFixed(4)}%` : '—'} tone="emerald" />
+        <MetricTile
+          label="3M EIBOR"
+          value={e?.threeMonth != null ? `${Number(e.threeMonth).toFixed(4)}%` : '—'}
+          hint={e?.effectiveDate || e?.asOfDate || 'Live CBUAE'}
+          tone="navy"
+        />
+        <MetricTile label="6M EIBOR" value={e?.sixMonth != null ? `${Number(e.sixMonth).toFixed(4)}%` : '—'} tone="gold" />
+        <MetricTile
+          label="1Y EIBOR"
+          value={e?.oneYear != null ? `${Number(e.oneYear).toFixed(4)}%` : '—'}
+          hint={
+            liveRates?.cbuaeBaseRate != null
+              ? `CBUAE Base ${Number(liveRates.cbuaeBaseRate).toFixed(2)}%`
+              : e?.baseRatePct != null
+                ? `CBUAE Base ${Number(e.baseRatePct).toFixed(2)}%`
+                : 'CBUAE Base'
+          }
+          tone="default"
+        />
       </div>
 
       {subTab === 'eibor' && (
@@ -351,7 +459,7 @@ export function LiveRatesAdminDesk({
             <div>
               <h3 className="font-bold text-sm">Manual 6-Tenor EIBOR & CBUAE Base Rate Override</h3>
               <p className="text-[11px] opacity-75">
-                Snapshot: <strong className="font-mono">{liveRates?.snapshotId || 'BASE'}</strong> · v{liveRates?.version ?? 1} · {liveRates?.source || 'CBUAE'}
+                Snapshot: <strong className="font-mono">{liveRates?.snapshotId || 'BASE'}</strong> · v{liveRates?.version ?? 1} · {liveRates?.sourceLabel || liveRates?.source || 'CBUAE'}
               </p>
             </div>
             <StatusPill label={isOwner ? 'Owner Direct Publish Enabled' : 'Stages to Owner Queue'} tone={isOwner ? 'emerald' : 'gold'} />
@@ -400,6 +508,7 @@ export function LiveRatesAdminDesk({
             {bankList.map((b) => {
               const active = b.code === selectedBankCode;
               const stlRate = b.liveBank?.profiles?.STL?.fixedRatePct ?? b.catalogBank.indicativeFixed3Y;
+              const revertRate = b.liveBank?.profiles?.STL?.liveFollowOnRatePct ?? b.liveBank?.revertRate ?? null;
               return (
                 <button
                   key={b.code}
@@ -415,6 +524,7 @@ export function LiveRatesAdminDesk({
                     <div className="font-bold truncate">{b.name}</div>
                     <div className="text-[10px] opacity-75">
                       {b.code} · {b.islamic ? 'Islamic' : 'Conventional'} · Max LTV {b.catalogBank.maxLtvResident}%
+                      {revertRate != null ? ` · Revert ${Number(revertRate).toFixed(2)}%` : ''}
                     </div>
                   </div>
                   <span className="font-mono font-bold text-[#D7B158] shrink-0">{Number(stlRate).toFixed(2)}%</span>

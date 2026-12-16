@@ -15,10 +15,12 @@ import {
   FileText,
   Landmark,
   Plus,
+  RefreshCw,
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
-import { UAE_BANKS } from '@shared/mortgage/banks';
+import { EIBOR_SNAPSHOT, UAE_BANKS } from '@shared/mortgage/banks';
+import type { ResolvedLiveBank } from '@shared/mortgage/live-rates';
 import {
   annuityPayment,
   buildEligibilitySummary,
@@ -39,6 +41,7 @@ import {
   type LoanProfile,
 } from '@shared/mortgage/proposal-sheet';
 import { apiGet, apiPost, downloadAuthPostFile } from '../../lib/api';
+import { useLiveMarketRates } from '../../hooks/useLiveMarketRates';
 import { fmtMoney, fmtPct } from '../../lib/format';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
@@ -126,45 +129,51 @@ function buildSlotDefaults(
   profile: LoanProfile,
   alias: string,
   eibor?: { oneMonth?: number; threeMonth?: number; sixMonth?: number; oneYear?: number },
+  liveBanks?: ResolvedLiveBank[],
 ): BankSlotConfig {
   const choice = ALL_24_BANK_CHOICES.find((c) => c.code === bankCode);
+  const normCode = bankCode.replace(/^CUSTOM_/, '').toUpperCase();
+  const liveBank = (liveBanks || []).find((b) => b.code.toUpperCase() === normCode || b.code.toUpperCase() === bankCode.toUpperCase());
+  const liveTerms = liveBank?.profiles?.[profile] ?? liveBank?.profiles?.STL ?? null;
+
   if (isCustomBankCode(bankCode)) {
-    const cleanName = bankCode === 'CUSTOM_USER' ? 'Custom UAE Bank' : (choice?.label.replace(' (Panel)', '') || 'Custom Bank');
+    const cleanName = bankCode === 'CUSTOM_USER' ? 'Custom UAE Bank' : (liveBank?.name || choice?.label.replace(' (Panel)', '') || 'Custom Bank');
+    const eiborMo = liveTerms?.followOnEiborMonths === 1 ? '1' : liveTerms?.followOnEiborMonths === 6 ? '6' : '3';
     return {
       enabled: true,
       bankCode,
       customBankName: cleanName,
       blindAlias: alias,
-      fixedRatePct: String(choice?.indicativeRate ?? 3.99),
-      fixedYears: '3',
-      revertMarginPct: String(choice?.revertMargin ?? 1.65),
-      eiborTenorMonths: '3',
-      arrangementFeePct: '0.5',
-      valuationFeeAed: '3150',
+      fixedRatePct: String(liveTerms?.fixedRatePct ?? choice?.indicativeRate ?? 3.99),
+      fixedYears: String(Math.max(1, Math.round((liveTerms?.fixedMonths || 36) / 12))),
+      revertMarginPct: String(liveTerms?.followOnMarginPct ?? choice?.revertMargin ?? 1.65),
+      eiborTenorMonths: eiborMo,
+      arrangementFeePct: String(liveTerms?.processingFeePct ?? 0.5),
+      valuationFeeAed: String(liveBank?.valuationFeeAed ?? 3150),
       earlySettlementPct: '1',
-      lifeInsMonthlyPct: '0.013',
-      propInsAnnualPct: '0.04',
+      lifeInsMonthlyPct: ((liveBank?.lifeInsurancePaPct ?? 0.16) / 12).toFixed(4),
+      propInsAnnualPct: String(liveBank?.propertyInsurancePaPct ?? 0.04),
       cashbackAed: '0',
     };
   }
   const def = bankOptionDefaults(bankCode, profile, 80, 300, { eibor });
   const bank = PROPOSAL_BANKS.find((b) => b.code === bankCode);
-  const terms = bank?.profiles[profile];
+  const terms = liveTerms ?? bank?.profiles[profile];
   const eiborMo = terms?.followOnEiborMonths === 1 ? '1' : terms?.followOnEiborMonths === 6 ? '6' : '3';
   return {
     enabled: true,
     bankCode,
-    customBankName: bank?.name || bankCode,
+    customBankName: liveBank?.name || bank?.name || bankCode,
     blindAlias: alias,
-    fixedRatePct: String(def.fixedRatePct ?? 3.99),
-    fixedYears: String(Math.max(1, Math.round((def.fixedMonths || 36) / 12))),
+    fixedRatePct: String(liveTerms?.fixedRatePct ?? def.fixedRatePct ?? 3.99),
+    fixedYears: String(Math.max(1, Math.round((liveTerms?.fixedMonths || def.fixedMonths || 36) / 12))),
     revertMarginPct: String(terms?.followOnMarginPct ?? 1.75),
     eiborTenorMonths: eiborMo,
-    arrangementFeePct: String(def.processingFeePct ?? 0.5),
-    valuationFeeAed: String(def.valuationFeeAed ?? 3150),
+    arrangementFeePct: String(liveTerms?.processingFeePct ?? def.processingFeePct ?? 0.5),
+    valuationFeeAed: String(liveBank?.valuationFeeAed ?? def.valuationFeeAed ?? 3150),
     earlySettlementPct: '1',
-    lifeInsMonthlyPct: ((def.lifeInsurancePaPct ?? 0.16) / 12).toFixed(4),
-    propInsAnnualPct: String(def.propertyInsurancePaPct ?? 0.04),
+    lifeInsMonthlyPct: (((liveBank?.lifeInsurancePaPct ?? def.lifeInsurancePaPct ?? 0.16)) / 12).toFixed(4),
+    propInsAnnualPct: String(liveBank?.propertyInsurancePaPct ?? def.propertyInsurancePaPct ?? 0.04),
     cashbackAed: '0',
   };
 }
@@ -254,7 +263,19 @@ export function MortgageDeskPage() {
     leadRef?: string | null;
     proposal?: { outcomes?: ProposalOutcomeView[]; ltvCapPct?: number; lowestIndex?: number };
   } | null>(null);
-  const [liveRates, setLiveRates] = useState<LiveRatesApiPayload | null>(null);
+  const {
+    data: liveRates,
+    syncing: ratesSyncing,
+    refresh: refreshLiveRates,
+    eibor3m,
+    eibor1m,
+    eibor6m,
+    baseRate: liveBaseRate,
+    effectiveDate: liveEffectiveDate,
+    isLive: ratesAreLive,
+    sourceKind: ratesSourceKind,
+    banks: livePanelBanks,
+  } = useLiveMarketRates();
   const [valuations, setValuations] = useState<Array<Record<string, unknown>>>([]);
   const [casesList, setCasesList] = useState<Array<{ id: number; case_number?: string; client_name?: string }>>([]);
   const [banksList, setBanksList] = useState<Array<{ id: number; name: string }>>([]);
@@ -272,9 +293,8 @@ export function MortgageDeskPage() {
   const advisorEmail = user?.email || 'info@betterwaymortgages.ae';
 
   const reloadLiveRates = useCallback(async () => {
-    const rates = await apiGet<LiveRatesApiPayload>('/api/v1/rates/live').catch(() => null);
-    if (rates) setLiveRates(rates);
-  }, []);
+    await refreshLiveRates(false);
+  }, [refreshLiveRates]);
 
   // Load ref prefill from ?ref=
   useEffect(() => {
@@ -329,13 +349,11 @@ export function MortgageDeskPage() {
 
   useEffect(() => {
     Promise.all([
-      apiGet<LiveRatesApiPayload>('/api/v1/rates/live').catch(() => null),
       apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/mortgage-desk/valuations').catch(() => null),
       apiGet<{ rows?: Array<{ id: number; case_number?: string; client_name?: string }> }>('/api/e/mortgage_cases?limit=40').catch(() => null),
       apiGet<{ rows?: Array<{ id: number; name: string }> }>('/api/e/banks?limit=30').catch(() => null),
       apiGet<{ rows?: typeof leadsCatalog }>('/api/e/leads?limit=60').catch(() => null),
-    ]).then(([rates, vals, cases, banks, leads]) => {
-      if (rates) setLiveRates(rates);
+    ]).then(([vals, cases, banks, leads]) => {
       if (vals) setValuations(vals.rows || []);
       if (cases?.rows) {
         setCasesList(cases.rows);
@@ -421,11 +439,17 @@ export function MortgageDeskPage() {
     });
 
     const months = Math.max(12, activeSummary.effectiveTenureYears * 12);
+    const liveByCode = new Map(livePanelBanks.map((b) => [b.code.toUpperCase(), b]));
+    const activeProf: LoanProfile = residency === 'non_resident' ? 'NR' : loanProfile;
     const extraRows = extraBanks.map((ub) => {
+      const k = ub.short.toUpperCase().replace('RAKBANK', 'RAK').replace('EI', 'EIB').replace('SC', 'SCB');
+      const liveB = liveByCode.get(k) || liveByCode.get(ub.short.toUpperCase());
+      const liveProf = liveB?.profiles?.[activeProf] ?? liveB?.profiles?.STL ?? null;
       const supported =
         (residency !== 'non_resident' || ub.nonResidentSupported) &&
         (loanProfile !== 'SE_LOW' || ub.lowDocSupported);
-      const rate = ub.indicativeFixed3Y;
+      const rate = liveProf?.fixedRatePct ?? liveB?.fixedRatePct ?? ub.indicativeFixed3Y;
+      const liveRev = liveProf?.liveFollowOnRatePct ?? liveB?.revertRate ?? null;
       const stressRate =
         stressMode === 'fixed'
           ? Number(customStressRatePct) || 6.5
@@ -457,7 +481,11 @@ export function MortgageDeskPage() {
         maxLoanAed: maxLoan,
         emiAed: emi,
         stressedDbrPct: stressedDbr,
-        note: supported ? ub.note : 'Profile not offered on this bank panel',
+        note: supported
+          ? liveRev != null
+            ? `${ub.note} · Live Revert ${liveRev.toFixed(2)}%`
+            : ub.note
+          : 'Profile not offered on this bank panel',
         proposalCode: `CUSTOM_${ub.short.toUpperCase().replace(/[^A-Z0-9]/g, '')}`,
       };
     });
@@ -478,13 +506,12 @@ export function MortgageDeskPage() {
       })),
       ...extraRows,
     ];
-  }, [activeCoreRows, activeSummary, preference, residency, loanProfile, stressMode, customStressRatePct, stressAddPct]);
+  }, [activeCoreRows, activeSummary, preference, residency, loanProfile, stressMode, customStressRatePct, stressAddPct, livePanelBanks]);
 
   function resolveEiborTenor(tenor: '1' | '3' | '6'): number {
-    const e = liveRates?.eibor;
-    if (tenor === '1') return Number(e?.oneMonth ?? 4.241);
-    if (tenor === '6') return Number(e?.sixMonth ?? 4.129);
-    return Number(e?.threeMonth ?? 4.185);
+    if (tenor === '1') return eibor1m ?? EIBOR_SNAPSHOT.latest.oneMonth;
+    if (tenor === '6') return eibor6m ?? EIBOR_SNAPSHOT.latest.sixMonth;
+    return eibor3m ?? EIBOR_SNAPSHOT.latest.threeMonth;
   }
 
   function buildProposalPayload() {
@@ -621,9 +648,9 @@ export function MortgageDeskPage() {
     const top3 = all24EligRows.filter((r) => r.verdict === 'Eligible' || r.verdict === 'Limited by DBR').slice(0, 3);
     if (top3.length > 0) {
       setSlots((prev) => [
-        top3[0] ? buildSlotDefaults(top3[0].proposalCode, loanProfile, 'Bank A', liveRates?.eibor) : prev[0],
-        top3[1] ? buildSlotDefaults(top3[1].proposalCode, loanProfile, 'Bank B', liveRates?.eibor) : prev[1],
-        top3[2] ? buildSlotDefaults(top3[2].proposalCode, loanProfile, 'Bank C', liveRates?.eibor) : prev[2],
+        top3[0] ? buildSlotDefaults(top3[0].proposalCode, loanProfile, 'Bank A', liveRates?.eibor, livePanelBanks) : prev[0],
+        top3[1] ? buildSlotDefaults(top3[1].proposalCode, loanProfile, 'Bank B', liveRates?.eibor, livePanelBanks) : prev[1],
+        top3[2] ? buildSlotDefaults(top3[2].proposalCode, loanProfile, 'Bank C', liveRates?.eibor, livePanelBanks) : prev[2],
       ]);
     }
     setTab('proposal');
@@ -865,7 +892,7 @@ export function MortgageDeskPage() {
   function handleSelectBankForSlot(idx: number, newCode: string) {
     const alias = slots[idx].blindAlias || `Bank ${String.fromCharCode(65 + idx)}`;
     const wasEnabled = slots[idx].enabled;
-    const defaults = buildSlotDefaults(newCode, loanProfile, alias, liveRates?.eibor);
+    const defaults = buildSlotDefaults(newCode, loanProfile, alias, liveRates?.eibor, livePanelBanks);
     setSlots((prev) => {
       const next = [...prev] as [BankSlotConfig, BankSlotConfig, BankSlotConfig];
       next[idx] = { ...defaults, enabled: wasEnabled };
@@ -932,6 +959,42 @@ export function MortgageDeskPage() {
           </div>
         }
       />
+
+      {/* Live CBUAE EIBOR & 24-Bank Pricing Strip */}
+      <div className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[#070E1A] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-3">
+          <StatusPill
+            label={ratesSourceKind === 'ADMIN_OVERRIDE' ? 'ADMIN OVERRIDE' : ratesAreLive ? 'LIVE CBUAE' : 'SYNCED'}
+            tone={ratesSourceKind === 'ADMIN_OVERRIDE' ? 'gold' : 'ongoing'}
+          />
+          <span className="font-mono">
+            3M EIBOR: <strong className="text-[#ECD9A2]">{eibor3m != null ? `${eibor3m.toFixed(4)}%` : '—'}</strong>
+          </span>
+          <span className="font-mono text-slate-300">
+            1M: {eibor1m != null ? `${eibor1m.toFixed(4)}%` : '—'} · 6M: {eibor6m != null ? `${eibor6m.toFixed(4)}%` : '—'}
+          </span>
+          <span className="font-mono text-slate-300">
+            Base: {liveBaseRate != null ? `${liveBaseRate.toFixed(2)}%` : '—'}
+          </span>
+          {liveEffectiveDate && (
+            <span className="text-[11px] text-slate-300 font-mono">Fixing {liveEffectiveDate}</span>
+          )}
+        </div>
+        <CorporateActionButton
+          variant="gold"
+          size="sm"
+          loading={ratesSyncing}
+          icon={<RefreshCw className="w-3.5 h-3.5" />}
+          onClick={async () => {
+            const res = await refreshLiveRates(true);
+            if (res?.eibor?.threeMonth) {
+              toast.success(`Synced CBUAE EIBOR (${res.eibor.effectiveDate || res.eibor.asOfDate} · 3M ${Number(res.eibor.threeMonth).toFixed(4)}%)`);
+            }
+          }}
+        >
+          Sync Live CBUAE Rates
+        </CorporateActionButton>
+      </div>
 
       <AnimatedTabRail
         layoutIdPrefix="mortgage-desk-main"

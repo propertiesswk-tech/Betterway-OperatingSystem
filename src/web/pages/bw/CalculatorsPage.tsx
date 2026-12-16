@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { Calculator, Coins, Download, FileText } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Calculator, Coins, Download, FileText, RefreshCw } from 'lucide-react';
+import { EIBOR_SNAPSHOT } from '@shared/mortgage/banks';
 import {
   AED_FX_RATES,
   calcAmortizationSummary,
@@ -13,6 +14,7 @@ import {
   type UaeEmirate,
 } from '@shared/mortgage/uae-calculators';
 import { calculateCbuaeEligibility } from '@shared/mortgage/cbuae-math';
+import { useLiveMarketRates } from '../../hooks/useLiveMarketRates';
 import { fmtMoney, fmtPct } from '../../lib/format';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
@@ -95,20 +97,44 @@ function buildFullMonthlySchedule(input: {
 export function CalculatorsPage() {
   const { user } = useMeta();
   const toast = useToast();
+  const {
+    data: liveRates,
+    syncing: ratesSyncing,
+    refresh: refreshLiveRates,
+    eibor3m,
+    eibor1m,
+    eibor6m,
+    baseRate: liveBaseRate,
+    effectiveDate: liveEffectiveDate,
+    isLive: ratesAreLive,
+    sourceKind: ratesSourceKind,
+    banks: liveBanks,
+  } = useLiveMarketRates();
   const [selected, setSelected] = useState<CalcId>('emi');
   const [showFxPanel, setShowFxPanel] = useState(false);
   const [schedView, setSchedView] = useState<'yearly' | 'monthly'>('yearly');
   const [schedYearFilter, setSchedYearFilter] = useState('ALL');
   const [studioDoc, setStudioDoc] = useState<StudioDocumentPayload | null>(null);
+  const userEditedRevertRef = useRef(false);
 
   // Shared core inputs
   const [emirate, setEmirate] = useState<UaeEmirate>('Dubai (DLD)');
   const [price, setPrice] = useState('2500000');
   const [ltvPct, setLtvPct] = useState('80');
-  const [ratePct, setRatePct] = useState('4.24');
+  const [ratePct, setRatePct] = useState('3.99');
   const [fixedYears, setFixedYears] = useState('3');
-  const [reversionRatePct, setReversionRatePct] = useState('5.85');
+  const [reversionRatePct, setReversionRatePct] = useState(() =>
+    (EIBOR_SNAPSHOT.latest.threeMonth + 1.5).toFixed(2),
+  );
   const [years, setYears] = useState('25');
+
+  const activeEibor3m = eibor3m ?? EIBOR_SNAPSHOT.latest.threeMonth;
+
+  useEffect(() => {
+    if (eibor3m != null && !userEditedRevertRef.current) {
+      setReversionRatePct((eibor3m + 1.5).toFixed(2));
+    }
+  }, [eibor3m]);
   const [income, setIncome] = useState('45000');
   const [existingEmis, setExistingEmis] = useState('2500');
   const [ccLimit, setCcLimit] = useState('60000');
@@ -302,10 +328,10 @@ export function CalculatorsPage() {
         loanAed: amort.loanAed,
         tenureYears: yrs,
         fixedRatePct: rFixed,
-        eibor3mPct: 4.185,
+        eibor3mPct: activeEibor3m,
         bankMarginPct: 1.5,
       }),
-    [amort.loanAed, yrs, rFixed],
+    [amort.loanAed, yrs, rFixed, activeEibor3m],
   );
 
   const offPlan = useMemo(() => {
@@ -479,20 +505,64 @@ export function CalculatorsPage() {
         }
       />
 
+      {/* Live CBUAE EIBOR Fixing & Sync Strip */}
+      <div className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[#070E1A] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-3">
+          <StatusPill
+            label={ratesSourceKind === 'ADMIN_OVERRIDE' ? 'ADMIN OVERRIDE' : ratesAreLive ? 'LIVE CBUAE' : 'SYNCED'}
+            tone={ratesSourceKind === 'ADMIN_OVERRIDE' ? 'gold' : 'ongoing'}
+          />
+          <span className="font-mono">
+            3M EIBOR: <strong className="text-[#ECD9A2]">{eibor3m != null ? `${eibor3m.toFixed(4)}%` : '—'}</strong>
+          </span>
+          <span className="font-mono text-slate-300">
+            1M: {eibor1m != null ? `${eibor1m.toFixed(4)}%` : '—'} · 6M: {eibor6m != null ? `${eibor6m.toFixed(4)}%` : '—'}
+          </span>
+          <span className="font-mono text-slate-300">
+            CBUAE Base: {liveBaseRate != null ? `${liveBaseRate.toFixed(2)}%` : '—'}
+          </span>
+          {liveEffectiveDate && (
+            <span className="font-mono text-[11px] text-slate-300">Fixing {liveEffectiveDate}</span>
+          )}
+          {liveBanks.length > 0 && (
+            <span className="text-[11px] text-emerald-300 font-semibold">
+              Best 3Y Fixed: {Number(liveRates?.bestFixedPct ?? 3.89).toFixed(2)}% ({liveBanks.length} banks)
+            </span>
+          )}
+        </div>
+        <CorporateActionButton
+          variant="gold"
+          size="sm"
+          loading={ratesSyncing}
+          icon={<RefreshCw className="w-3.5 h-3.5" />}
+          onClick={async () => {
+            const res = await refreshLiveRates(true);
+            if (res?.eibor?.threeMonth) {
+              toast.success(`Live CBUAE EIBOR synced (${res.eibor.effectiveDate || res.eibor.asOfDate} · 3M ${Number(res.eibor.threeMonth).toFixed(4)}%)`);
+            }
+          }}
+        >
+          Sync Live CBUAE Rates
+        </CorporateActionButton>
+      </div>
+
       {showFxPanel && (
         <SectionCard title="Live AED Multi-Currency Equivalents (Property Price & Loan)">
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-            {AED_FX_RATES.map((fx) => (
-              <div key={fx.code} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.08))]">
-                <div className="font-semibold text-[11px]">{fx.name} ({fx.code})</div>
-                <div className="font-mono font-bold text-sm text-[#0E6954] mt-0.5">
-                  {(p * fx.perAed).toLocaleString('en-US', { maximumFractionDigits: 0 })} {fx.code}
+            {AED_FX_RATES.map((fx) => {
+              const liveRate = liveRates?.fxPerAed?.[fx.code as keyof NonNullable<typeof liveRates.fxPerAed>] ?? fx.perAed;
+              return (
+                <div key={fx.code} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.08))]">
+                  <div className="font-semibold text-[11px]">{fx.name} ({fx.code})</div>
+                  <div className="font-mono font-bold text-sm text-[#0E6954] mt-0.5">
+                    {(p * liveRate).toLocaleString('en-US', { maximumFractionDigits: 0 })} {fx.code}
+                  </div>
+                  <div className="text-[10px] opacity-70 font-mono">
+                    Loan: {(amort.loanAed * liveRate).toLocaleString('en-US', { maximumFractionDigits: 0 })} {fx.code}
+                  </div>
                 </div>
-                <div className="text-[10px] opacity-70 font-mono">
-                  Loan: {(amort.loanAed * fx.perAed).toLocaleString('en-US', { maximumFractionDigits: 0 })} {fx.code}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </SectionCard>
       )}
@@ -650,7 +720,7 @@ export function CalculatorsPage() {
           {selected === 'buyout' && (
             <div className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="block"><span className="font-semibold block mb-1">Current Bank Rate %</span><input type="number" step="0.01" value={reversionRatePct} onChange={(e) => setReversionRatePct(e.target.value)} className="w-full h-8 px-2.5 rounded-lg border font-mono bg-[var(--bwos-surface-2,#F6F4EF)]" /></label>
+                <label className="block"><span className="font-semibold block mb-1">Current Bank Rate %</span><input type="number" step="0.01" value={reversionRatePct} onChange={(e) => { userEditedRevertRef.current = true; setReversionRatePct(e.target.value); }} className="w-full h-8 px-2.5 rounded-lg border font-mono bg-[var(--bwos-surface-2,#F6F4EF)]" /></label>
                 <label className="block"><span className="font-semibold block mb-1">New Refinance Bank Rate %</span><input type="number" step="0.01" value={newRatePct} onChange={(e) => setNewRatePct(e.target.value)} className="w-full h-8 px-2.5 rounded-lg border font-mono bg-[var(--bwos-surface-2,#F6F4EF)]" /></label>
               </div>
               <div className="grid grid-cols-2 gap-2.5">

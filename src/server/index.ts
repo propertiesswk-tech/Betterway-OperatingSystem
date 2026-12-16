@@ -3,6 +3,7 @@ import { mainDb, runInDb } from './db'
 import { syncSchema } from './schema'
 import { seedReference } from './seed'
 import { buildApp } from './app'
+import { triggerBackgroundCbuaeSync } from './domain/live-rates-db'
 import { startScheduler, stopScheduler } from './scheduler'
 import { pgPubSub } from './lib/pg-pubsub'
 import { validateMeta } from '../shared/entities'
@@ -26,6 +27,7 @@ async function main() {
     app = await buildApp(mainDb)
     await app.listen({ port: config.port, host: config.host })
     const schedStarted = startScheduler()
+    triggerBackgroundCbuaeSync(mainDb, 6, 'Server Boot Live CBUAE Sync')
     console.log(
       `[Betterway OS v5] Listening on http://${config.host}:${config.port} (scheduler=${schedStarted ? 'enabled' : 'disabled'})`,
     )

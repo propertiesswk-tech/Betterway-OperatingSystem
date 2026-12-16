@@ -1,10 +1,13 @@
 import crypto from 'node:crypto'
-import { q, tx } from '../db'
+import type Database from 'better-sqlite3'
+import { q, runInDb, tx } from '../db'
 import { nowIso, safeJson } from '../util'
 import { createOwnerApproval } from '../engine'
 import {
+  CBUAE_LIVE_RULES_2026,
   EXTRA_PANEL_BANK_RATES,
   getDefaultLiveRatesSnapshot,
+  resolveFull24BankMatrix,
   resolveLiveBankMatrix,
   type BankRateOverride,
   type LiveEiborTenors,
@@ -13,10 +16,14 @@ import {
   type RatesAutoSyncConfig,
 } from '../../shared/mortgage/live-rates'
 import {
+  CBUAE_PUBLIC_SOURCE_URL,
+  fetchLiveAedFx,
+  isCbuaeSyncStale,
   LIVE_RATES_AUTOSYNC_KEY,
   LIVE_RATES_DRAFTS_KEY,
   LIVE_RATES_HISTORY_KEY,
   registerLiveRatesPersistenceAdapter,
+  syncLiveCbuaeRates,
 } from '../../shared/mortgage/live-eibor-engine'
 
 let adapterRegistered = false
@@ -266,8 +273,51 @@ export function latestDbEiborSnapshot(fallbackSnap?: LiveRatesSnapshot): LiveRat
   }
 }
 
+export type LiveRatesSourceKind = 'CBUAE_LIVE' | 'ADMIN_OVERRIDE' | 'BASELINE_CACHE'
+
+export function classifyRatesSource(snapshot: LiveRatesSnapshot): LiveRatesSourceKind {
+  const srcText = String(snapshot.source || '')
+  if (
+    snapshot.bankOverrides.length > 0 ||
+    /override|manual|approved draft|rate card|circular|sheet|csv paste|file upload/i.test(srcText)
+  ) {
+    return 'ADMIN_OVERRIDE'
+  }
+  if (
+    Boolean(snapshot.eibor.fetchedAtIso) ||
+    (/live eibor|cbuae.*mirror|official fixing|central bank/i.test(srcText) &&
+      snapshot.snapshotId !== 'SNAP-BASE-2026-12-07')
+  ) {
+    return 'CBUAE_LIVE'
+  }
+  return 'BASELINE_CACHE'
+}
+
+export function formatLiveEiborPayload(eibor: LiveEiborTenors) {
+  return {
+    ...eibor,
+    effectiveDate: eibor.asOfDate,
+    '1w': eibor.oneWeek ?? null,
+    '1m': eibor.oneMonth,
+    '3m': eibor.threeMonth,
+    '6m': eibor.sixMonth,
+    '1y': eibor.oneYear,
+  }
+}
+
+function computeBestFixedPct(banks: ReturnType<typeof resolveFull24BankMatrix>): number {
+  let best = Number.POSITIVE_INFINITY
+  for (const b of banks) {
+    const r = b.profiles?.STL?.fixedRatePct ?? b.fixedRatePct
+    if (typeof r === 'number' && Number.isFinite(r) && r > 0 && r < best) best = r
+  }
+  return Number.isFinite(best) ? Number(best.toFixed(2)) : 3.89
+}
+
 export function buildPublicRatesResponse(snapshot: LiveRatesSnapshot) {
   const banks = resolveLiveBankMatrix(snapshot.bankOverrides, snapshot.eibor)
+  const panelBanks = resolveFull24BankMatrix(snapshot.bankOverrides, snapshot.eibor)
+  const sourceKind = classifyRatesSource(snapshot)
   return {
     ok: true,
     brand: 'Betterway Mortgage Broker L.L.C',
@@ -275,9 +325,92 @@ export function buildPublicRatesResponse(snapshot: LiveRatesSnapshot) {
     version: snapshot.version,
     effectiveFromIso: snapshot.effectiveFromIso,
     source: snapshot.source,
-    eibor: snapshot.eibor,
+    sourceKind,
+    sourceLabel: snapshot.source,
+    sourceUrl: CBUAE_PUBLIC_SOURCE_URL,
+    fetchedAt: snapshot.eibor.fetchedAtIso || snapshot.effectiveFromIso,
+    isLive: sourceKind === 'CBUAE_LIVE',
+    cbuaeBaseRate: snapshot.eibor.baseRatePct,
+    cbuaeRules: CBUAE_LIVE_RULES_2026,
+    eibor: formatLiveEiborPayload(snapshot.eibor),
     fxPerAed: snapshot.fxPerAed,
+    bestFixedPct: computeBestFixedPct(panelBanks),
     banks,
+    panelBanks,
     extraBanks: EXTRA_PANEL_BANK_RATES,
   }
+}
+
+export function buildLiveMarketRatesResponse(snapshot: LiveRatesSnapshot) {
+  const coreBanks = resolveLiveBankMatrix(snapshot.bankOverrides, snapshot.eibor)
+  const banks = resolveFull24BankMatrix(snapshot.bankOverrides, snapshot.eibor)
+  const sourceKind = classifyRatesSource(snapshot)
+  return {
+    ok: true,
+    brand: 'Betterway Mortgage Broker L.L.C',
+    snapshotId: snapshot.snapshotId,
+    version: snapshot.version,
+    effectiveFromIso: snapshot.effectiveFromIso,
+    source: sourceKind,
+    sourceKind,
+    sourceLabel: snapshot.source,
+    sourceUrl: CBUAE_PUBLIC_SOURCE_URL,
+    fetchedAt: snapshot.eibor.fetchedAtIso || snapshot.effectiveFromIso,
+    isLive: sourceKind === 'CBUAE_LIVE',
+    cbuaeBaseRate: snapshot.eibor.baseRatePct,
+    cbuaeRules: CBUAE_LIVE_RULES_2026,
+    eibor: formatLiveEiborPayload(snapshot.eibor),
+    fxPerAed: snapshot.fxPerAed,
+    bestFixedPct: computeBestFixedPct(banks),
+    banks,
+    coreBanks,
+    extraBanks: EXTRA_PANEL_BANK_RATES,
+  }
+}
+
+let bgSyncInflight = false
+let lastBgSyncAttemptMs = 0
+
+/**
+ * Triggers a non-blocking, debounced background CBUAE live sync when the latest snapshot
+ * is missing a live fetch timestamp or older than `maxAgeHours` (default 6h).
+ * Automatically skipped under `NODE_ENV=test` / `VITEST` so tests remain fast and deterministic.
+ */
+export function triggerBackgroundCbuaeSync(dbRef: Database.Database, maxAgeHours = 6, actor = 'Auto CBUAE Live Sync'): void {
+  if (process.env.NODE_ENV === 'test' || process.env.VITEST) return
+  if (bgSyncInflight) return
+  const nowMs = Date.now()
+  if (nowMs - lastBgSyncAttemptMs < 60_000) return
+
+  let snap: LiveRatesSnapshot
+  try {
+    snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
+  } catch {
+    return
+  }
+  if (!isCbuaeSyncStale(snap, maxAgeHours, nowMs)) return
+
+  bgSyncInflight = true
+  lastBgSyncAttemptMs = nowMs
+  void runInDb(dbRef, async () => {
+    try {
+      const res = await syncLiveCbuaeRates({ force: true, actor, maxAgeHours })
+      let nextSnap = res.snapshot
+      try {
+        const fxRes = await fetchLiveAedFx()
+        if (fxRes.ok && fxRes.fxPerAed) {
+          nextSnap = { ...nextSnap, fxPerAed: fxRes.fxPerAed }
+        }
+      } catch {
+        /* keep existing FX */
+      }
+      if (res.synced) {
+        upsertEiborSnapshotRow(nextSnap)
+      }
+    } catch {
+      /* non-fatal background refresh */
+    } finally {
+      bgSyncInflight = false
+    }
+  })
 }

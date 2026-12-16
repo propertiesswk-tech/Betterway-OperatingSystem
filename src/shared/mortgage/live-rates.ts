@@ -1,6 +1,32 @@
-import { EIBOR_SNAPSHOT } from './banks';
+import { EIBOR_SNAPSHOT, UAE_BANKS } from './banks';
 import { PROPOSAL_BANKS, type BankProfileTerms, type LoanProfile, type ProposalBank } from './proposal-rates';
 import { AED_FX_RATES } from './uae-calculators';
+
+export const CBUAE_LIVE_RULES_2026 = {
+  regulator: 'Central Bank of the UAE (CBUAE)',
+  maxDbrPct: 50,
+  creditCardLimitMonthlyPct: 5,
+  stressTestBufferPct: 2,
+  maxTenureYears: 25,
+  maxAgeSalaried: 65,
+  maxAgeSelfEmployed: 70,
+  earlySettlementCapPct: 1,
+  earlySettlementCapAed: 10000,
+  dldTransferFeePct: 4,
+  dldAdminFeeAed: 580,
+  mortgageRegistrationPct: 0.25,
+  mortgageRegistrationAdminAed: 290,
+  ltvCaps: {
+    uaeNationalFirstHomeUpTo5M: 85,
+    uaeNationalFirstHomeAbove5M: 75,
+    uaeNationalSecondOrInvestment: 65,
+    expatFirstHomeUpTo5M: 80,
+    expatFirstHomeAbove5M: 70,
+    expatSecondOrInvestment: 60,
+    offPlanAllNationalities: 50,
+    nonResidentMax: 60,
+  },
+} as const;
 
 export interface LiveEiborTenors {
   asOfDate: string;
@@ -96,6 +122,14 @@ export interface ResolvedLiveBank extends Omit<ProposalBank, 'profiles'> {
   hasLiveOverride: boolean;
   lastCircularRef?: string | null;
   lastEffectiveDate?: string | null;
+  /** Top-level STL headline fixed rate & dynamically EIBOR-indexed revert rate for quick consumption. */
+  fixedRatePct?: number | null;
+  revertMarginPct?: number | null;
+  revertEiborMonths?: number;
+  liveEiborTenorPct?: number;
+  revertRate?: number | null;
+  isCoreProposalBank?: boolean;
+  maxLtvResident?: number;
 }
 
 export interface BankRateDiffItem {
@@ -335,6 +369,7 @@ export function resolveLiveBankMatrix(
       }
     }
 
+    const stl = enrichedProfiles.STL ?? enrichedProfiles.NSTL ?? enrichedProfiles.SE_FULL ?? enrichedProfiles.NR;
     return {
       ...bank,
       valuationFeeAed,
@@ -351,8 +386,181 @@ export function resolveLiveBankMatrix(
       hasLiveOverride: bankOvs.length > 0,
       lastCircularRef,
       lastEffectiveDate,
+      fixedRatePct: stl?.fixedRatePct ?? null,
+      revertMarginPct: stl?.followOnMarginPct ?? null,
+      revertEiborMonths: stl?.followOnEiborMonths ?? 3,
+      liveEiborTenorPct: stl?.liveEiborTenorPct ?? pickLiveEiborTenorPct(3, activeEibor),
+      revertRate: stl?.liveFollowOnRatePct ?? null,
+      isCoreProposalBank: true,
+      maxLtvResident: stl?.maxLtvPct ?? 80,
     };
   });
+}
+
+function normalizePanelBankCode(shortName: string): string {
+  const up = shortName.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (up === 'RAKBANK') return 'RAK';
+  if (up === 'EI') return 'EIB';
+  if (up === 'SC') return 'SCB';
+  if (up === 'ARABBANK') return 'ARAB';
+  return up;
+}
+
+/**
+ * Returns ALL 24 UAE panel banks (12 core Proposal Banks + 12 additional UAE panel lenders),
+ * with EVERY bank's variable/revert rate dynamically repriced off the live CBUAE EIBOR fixing
+ * (`revertRate = max(floor, liveEibor[tenor] + bankMargin)`).
+ */
+export function resolveFull24BankMatrix(
+  overrides: BankRateOverride[] = [],
+  eibor?: Partial<LiveEiborTenors>,
+): ResolvedLiveBank[] {
+  const activeEibor = eibor ?? getDefaultLiveRatesSnapshot().eibor;
+  const coreBanks = resolveLiveBankMatrix(overrides, activeEibor);
+  const coreCodes = new Set(coreBanks.map((b) => b.code.toUpperCase()));
+
+  const extraPanel: ResolvedLiveBank[] = [];
+  for (const ub of UAE_BANKS) {
+    const code = normalizePanelBankCode(ub.short);
+    if (coreCodes.has(code) || coreCodes.has(ub.short.toUpperCase())) continue;
+
+    const bankOvs = overrides.filter(
+      (o) => o.bankCode.toUpperCase() === code || o.bankCode.toUpperCase() === ub.short.toUpperCase(),
+    );
+    const stlOv = bankOvs.find((o) => o.profile === 'STL');
+    const nrOv = bankOvs.find((o) => o.profile === 'NR');
+
+    const baseFixed =
+      typeof stlOv?.fixedRatePct === 'number' && Number.isFinite(stlOv.fixedRatePct)
+        ? stlOv.fixedRatePct
+        : ub.indicativeFixed3Y;
+    const baseMonths =
+      typeof stlOv?.fixedMonths === 'number' && Number.isFinite(stlOv.fixedMonths) ? stlOv.fixedMonths : 36;
+    const baseMargin =
+      typeof stlOv?.followOnMarginPct === 'number' && Number.isFinite(stlOv.followOnMarginPct)
+        ? stlOv.followOnMarginPct
+        : ub.revertMarginOver3m;
+    const baseEiborMo =
+      typeof stlOv?.followOnEiborMonths === 'number' && [1, 3, 6, 12].includes(stlOv.followOnEiborMonths)
+        ? stlOv.followOnEiborMonths
+        : 3;
+    const baseFloor =
+      typeof stlOv?.floorRatePct === 'number' && Number.isFinite(stlOv.floorRatePct)
+        ? stlOv.floorRatePct
+        : ub.floorPct;
+
+    const makeProfile = (
+      profileFixed: number | null,
+      profileMargin: number,
+      eiborMo: number,
+      procPct: number,
+      maxLtv: number,
+      ov?: BankRateOverride,
+    ): LiveBankProfileTerms => {
+      const fRate = typeof ov?.fixedRatePct === 'number' ? ov.fixedRatePct : profileFixed;
+      const fMo = typeof ov?.fixedMonths === 'number' ? ov.fixedMonths : baseMonths;
+      const mPct = typeof ov?.followOnMarginPct === 'number' ? ov.followOnMarginPct : profileMargin;
+      const eMo = typeof ov?.followOnEiborMonths === 'number' ? ov.followOnEiborMonths : eiborMo;
+      const flPct = typeof ov?.floorRatePct === 'number' ? ov.floorRatePct : baseFloor;
+      const tenorPct = pickLiveEiborTenorPct(eMo, activeEibor);
+      const revRate = computeLiveFollowOnRate(mPct, eMo, activeEibor, flPct);
+      return {
+        fixedRatePct: fRate,
+        fixedMonths: fMo,
+        followOnMarginPct: mPct,
+        followOnEiborMonths: eMo,
+        floorRatePct: flPct,
+        liveEiborTenorPct: tenorPct,
+        liveFollowOnRatePct: revRate,
+        processingFeePct: typeof ov?.processingFeePct === 'number' ? ov.processingFeePct : procPct,
+        processingFeeMinAed: typeof ov?.processingFeeMinAed === 'number' ? ov.processingFeeMinAed : 0,
+        processingText: ov?.processingText || `${procPct}% + VAT`,
+        rateTermsText: ov?.rateTermsText || `${fRate ?? ub.indicativeFixed3Y}% (${Math.round(fMo / 12)}Y Fixed)`,
+        followOnText: ov?.followOnText || `${mPct.toFixed(2)}% + ${eMo}M EIBOR`,
+        minSalaryAed: ov?.minSalaryAed ?? 15000,
+        maxLtvPct: ov?.maxLtvPct ?? maxLtv,
+        effectiveDate: ov?.effectiveDate ?? ub.verifiedDate,
+        circularRef: ov?.circularRef ?? null,
+      };
+    };
+
+    const stlProfile = makeProfile(baseFixed, baseMargin, baseEiborMo, ub.processingFeePct, ub.maxLtvResident, stlOv);
+    const nstlOv = bankOvs.find((o) => o.profile === 'NSTL');
+    const seFullOv = bankOvs.find((o) => o.profile === 'SE_FULL');
+    const seLowOv = bankOvs.find((o) => o.profile === 'SE_LOW');
+
+    const nstlProfile = makeProfile(
+      Number((baseFixed + 0.15).toFixed(2)),
+      Number((baseMargin + 0.1).toFixed(2)),
+      baseEiborMo,
+      ub.processingFeePct,
+      ub.maxLtvResident,
+      nstlOv,
+    );
+    const seFullProfile = makeProfile(
+      Number((baseFixed + 0.2).toFixed(2)),
+      Number((baseMargin + 0.15).toFixed(2)),
+      baseEiborMo,
+      ub.processingFeePct,
+      ub.maxLtvResident,
+      seFullOv,
+    );
+    const seLowProfile = ub.lowDocSupported
+      ? makeProfile(
+          Number((baseFixed + 0.45).toFixed(2)),
+          Number((baseMargin + 0.35).toFixed(2)),
+          baseEiborMo,
+          ub.processingFeePct,
+          Math.min(ub.maxLtvResident, 75),
+          seLowOv,
+        )
+      : null;
+    const nrProfile = ub.nonResidentSupported
+      ? makeProfile(
+          Number((baseFixed + 0.55).toFixed(2)),
+          Number((baseMargin + 0.4).toFixed(2)),
+          baseEiborMo,
+          Math.max(ub.processingFeePct, 1.0),
+          60,
+          nrOv,
+        )
+      : null;
+
+    extraPanel.push({
+      code,
+      name: ub.name,
+      islamic: ub.type === 'Islamic',
+      valuationFeeAed: stlOv?.valuationFeeAed ?? 3150,
+      valuationText: stlOv?.valuationText ?? 'AED 3,150/- inclusive of VAT',
+      lifeInsurancePaPct: stlOv?.lifeInsurancePaPct ?? 0.16,
+      lifeInsuranceText: stlOv?.lifeInsuranceText ?? 'Bank policy',
+      propertyInsurancePaPct: stlOv?.propertyInsurancePaPct ?? 0.04,
+      propertyInsuranceText: stlOv?.propertyInsuranceText ?? 'Bank policy',
+      propertyInsuranceFreeMonths: stlOv?.propertyInsuranceFreeMonths ?? 0,
+      partialPaymentText: stlOv?.partialPaymentText ?? 'Up to 10%-20% p.a. per bank schedule',
+      earlySettlementText: stlOv?.earlySettlementText ?? '1% max AED 10,000 + VAT (CBUAE cap)',
+      locationsText: stlOv?.locationsText ?? `${ub.hq} & UAE Freehold`,
+      profiles: {
+        STL: stlProfile,
+        NSTL: nstlProfile,
+        SE_FULL: seFullProfile,
+        SE_LOW: seLowProfile,
+        NR: nrProfile,
+      },
+      hasLiveOverride: bankOvs.length > 0,
+      lastCircularRef: stlOv?.circularRef ?? null,
+      lastEffectiveDate: stlOv?.effectiveDate ?? ub.verifiedDate,
+      fixedRatePct: stlProfile.fixedRatePct,
+      revertMarginPct: stlProfile.followOnMarginPct,
+      revertEiborMonths: stlProfile.followOnEiborMonths,
+      liveEiborTenorPct: stlProfile.liveEiborTenorPct,
+      revertRate: stlProfile.liveFollowOnRatePct,
+      isCoreProposalBank: false,
+      maxLtvResident: ub.maxLtvResident,
+    });
+  }
+
+  return [...coreBanks, ...extraPanel];
 }
 
 /** Merges new overrides into an existing override list (deduplicating by bankCode + profile while preserving untouched fields). */

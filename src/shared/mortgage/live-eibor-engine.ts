@@ -47,8 +47,10 @@ async function runLocked<T>(name: string, fn: () => Promise<T>): Promise<T> {
   return fn();
 }
 
+export const CBUAE_PUBLIC_SOURCE_URL = 'https://www.centralbank.ae/en/forex-eibor/eibor-rates/';
+export const CBUAE_MONETARY_POLICY_URL = 'https://www.centralbank.ae/en/our-operations/monetary-policy/';
 const CBUAE_SURFACE_URL = 'https://centralbank.ae/umbraco/Surface/Eibor/GetEiborData';
-const CBUAE_PAGE_URL = 'https://centralbank.ae/en/forex-eibor/eibor-rates/';
+const CBUAE_PAGE_URL = CBUAE_PUBLIC_SOURCE_URL;
 const WAYZFINDER_EIBOR_CSV_URL = 'https://www.wayzfinder.com/assets/eibor-history.csv';
 const WAYZFINDER_EIBOR_PAGE_URL = 'https://www.wayzfinder.com/eibor-rates';
 const FCMB_EIBOR_PAGE_URL = 'https://fcmb.ae/eibor-rate-today';
@@ -144,6 +146,27 @@ function stripTags(html: string): string {
     .replace(/&amp;/gi, '&')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * Extracts CBUAE Base Rate / Overnight Deposit Facility rate from CBUAE Monetary Policy HTML
+ * (`https://www.centralbank.ae/en/our-operations/monetary-policy/`).
+ */
+export function parseCbuaeBaseRateHtml(html: string): number | null {
+  if (!html || html.length < 40) return null;
+  const plain = stripTags(html);
+  const patterns = [
+    /base\s*rate(?:\s+applicable\s+to\s+the\s+overnight\s+deposit\s+facility)?[^0-9]{0,60}(\d+(?:\.\d+)?)\s*%/i,
+    /overnight\s+deposit\s+facility[^0-9]{0,60}(\d+(?:\.\d+)?)\s*%/i,
+  ];
+  for (const re of patterns) {
+    const m = re.exec(plain);
+    if (m) {
+      const n = Number(m[1]);
+      if (isValidRate(n)) return round6(n);
+    }
+  }
+  return null;
 }
 
 /**
@@ -652,14 +675,28 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
     }
   }
 
-  // 3. Direct CBUAE official public endpoints (respectful standard HTTP GET)
+  // 3. Direct CBUAE official public endpoints (respectful standard HTTP GET) + Base Rate check
+  let liveBaseRatePct = prevBaseRatePct;
+  try {
+    const mpRes = await tryFetchText(CBUAE_MONETARY_POLICY_URL, {}, 3500);
+    if (mpRes.ok) {
+      const parsedBase = parseCbuaeBaseRateHtml(mpRes.text);
+      if (isValidRate(parsedBase)) {
+        liveBaseRatePct = parsedBase;
+        attempts.push({ provider: 'CBUAE Monetary Policy Base Rate', status: `OK (${parsedBase}%)` });
+      }
+    }
+  } catch {
+    /* non-fatal; retain prevBaseRatePct */
+  }
+
   for (const [label, url] of [
     ['CBUAE Official Surface', CBUAE_SURFACE_URL],
     ['CBUAE Official EIBOR Page', CBUAE_PAGE_URL],
   ] as const) {
     const res = await tryFetchText(url, {}, 4500);
     if (res.ok) {
-      const parsed = parseCbuaeEiborHtml(res.text, prevBaseRatePct);
+      const parsed = parseCbuaeEiborHtml(res.text, liveBaseRatePct);
       if (parsed && isValidRate(parsed.threeMonth)) {
         attempts.push({ provider: label, status: 'OK' });
         return {
@@ -667,7 +704,12 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
           live: true,
           provider: label,
           source: `Central Bank of the UAE Official Fixing (${parsed.asOfDate})`,
-          eibor: { ...parsed, source: 'Central Bank of the UAE (centralbank.ae)', fetchedAtIso: new Date().toISOString() },
+          eibor: {
+            ...parsed,
+            baseRatePct: parsed.baseRatePct ?? liveBaseRatePct,
+            source: 'Central Bank of the UAE (centralbank.ae)',
+            fetchedAtIso: new Date().toISOString(),
+          },
           attempts,
         };
       }
@@ -686,7 +728,7 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
   let bestMirror: { provider: string; eibor: Partial<LiveEiborTenors> } | null = null;
 
   if (wfCsvRes.ok) {
-    const parsed = parseCbuaeEiborCsv(wfCsvRes.text, prevBaseRatePct);
+    const parsed = parseCbuaeEiborCsv(wfCsvRes.text, liveBaseRatePct);
     if (parsed && isValidRate(parsed.threeMonth) && parsed.asOfDate) {
       attempts.push({ provider: 'CBUAE Daily CSV Mirror (WayzFinder)', status: `OK (${parsed.asOfDate})` });
       bestMirror = { provider: 'CBUAE Daily CSV Mirror', eibor: parsed };
@@ -923,17 +965,29 @@ export function hasEiborChanged(prev: LiveEiborTenors, next: LiveEiborTenors): b
   );
 }
 
+/** Returns true when a snapshot lacks a live CBUAE sync timestamp, is older than `maxAgeHours`, or lags the latest expected Dubai weekday fixing. */
+export function isCbuaeSyncStale(snap: LiveRatesSnapshot, maxAgeHours = 6, nowMs = Date.now()): boolean {
+  const expectedDate = expectedLatestCbuaeFixingDateDubai(new Date(nowMs));
+  if (!snap.eibor.asOfDate || snap.eibor.asOfDate < expectedDate) return true;
+  if (!snap.eibor.fetchedAtIso) return true;
+  const fetchedMs = Date.parse(snap.eibor.fetchedAtIso);
+  if (!Number.isFinite(fetchedMs)) return true;
+  return nowMs - fetchedMs > maxAgeHours * 60 * 60 * 1000;
+}
+
 /**
  * Self-healing EIBOR freshness sync:
- * - Zero outbound HTTP when `head.eibor.asOfDate` already matches or exceeds the latest expected Dubai weekday CBUAE fixing.
+ * - Zero outbound HTTP when `head.eibor` was synced within `maxAgeHours` (default 6h) AND already matches/exceeds latest expected Dubai weekday CBUAE fixing.
  * - Single-flight deduplicated + smart cooldown (5 min during 12:00–15:59 Dubai GST fixing window, 20 min otherwise).
  * - Never downgrades `asOfDate`. Persists a new immutable snapshot + mirrors to `eibor_snapshot` & website CMS on change.
  */
 export async function syncLiveEiborIfStale(options?: {
   force?: boolean;
   actor?: string;
+  maxAgeHours?: number;
 }): Promise<AutoRefreshEiborResult> {
   const force = Boolean(options?.force);
+  const maxAgeHours = options?.maxAgeHours ?? 6;
   const history = await loadLiveRatesHistory();
   const head = history[0] ?? getDefaultLiveRatesSnapshot();
 
@@ -943,8 +997,7 @@ export async function syncLiveEiborIfStale(options?: {
     return { snapshot: head, history, synced: false, published: false };
   }
 
-  const expectedDate = expectedLatestCbuaeFixingDateDubai();
-  const isStale = !head.eibor.asOfDate || head.eibor.asOfDate < expectedDate;
+  const isStale = isCbuaeSyncStale(head, maxAgeHours);
   if (!force && !isStale) {
     return { snapshot: head, history, synced: false, published: false };
   }
@@ -982,14 +1035,22 @@ export async function syncLiveEiborIfStale(options?: {
       });
 
       if (!hasEiborChanged(head.eibor, mergedEibor)) {
+        const refreshedHead: LiveRatesSnapshot = {
+          ...head,
+          eibor: mergedEibor,
+          source: head.bankOverrides.length > 0 ? head.source : `Live EIBOR (${liveRes.provider})`,
+        };
+        const nextHistory = [refreshedHead, ...history.slice(1)];
+        await saveLiveRatesHistory(nextHistory);
         await saveRatesAutoSyncConfig({
           lastAutoSyncIso: nowIso,
           lastEiborLiveSyncIso: nowIso,
           lastAutoSyncStatus: `Verified live EIBOR (${mergedEibor.asOfDate} · 3M ${mergedEibor.threeMonth}%) via ${liveRes.provider}`,
         });
+        await mirrorRatesToWebsiteAndSettings(refreshedHead);
         return {
-          snapshot: { ...head, eibor: mergedEibor },
-          history,
+          snapshot: refreshedHead,
+          history: nextHistory,
           synced: true,
           published: false,
           liveResult: liveRes,
@@ -1028,6 +1089,8 @@ export async function syncLiveEiborIfStale(options?: {
   inflightAutoEiborSync = run;
   return run;
 }
+
+export const syncLiveCbuaeRates = syncLiveEiborIfStale;
 
 export async function getLatestLiveRatesSnapshot(options?: {
   autoRefreshIfStale?: boolean;

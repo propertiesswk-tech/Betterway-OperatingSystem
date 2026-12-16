@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Landmark, WalletCards } from 'lucide-react';
-import { apiGet } from '../../lib/api';
+import { ArrowRight, ArrowUpRight, Landmark, RefreshCw, WalletCards } from 'lucide-react';
+import { useLiveMarketRates } from '../../hooks/useLiveMarketRates';
 
 export function fmtAed(amount: number | string | null | undefined, compact = false): string {
   const n = Number(amount || 0);
@@ -299,114 +299,105 @@ export function SwissSectionHeader({
   );
 }
 
-interface LiveRatesPayload {
-  version?: number;
-  eibor?: {
-    oneMonth?: number;
-    threeMonth?: number;
-    sixMonth?: number;
-    oneYear?: number;
-    baseRatePct?: number;
-    asOfDate?: string;
-  };
-  banks?: Array<{
-    name?: string;
-    profiles?: {
-      STL?: {
-        fixedRatePct?: number | null;
-        fixedMonths?: number | null;
-        liveFollowOnRatePct?: number | null;
-      };
-    };
-  }>;
-}
-
-const FALLBACK_MARQUEE_ITEMS: Array<{ name: string; value: string }> = [
-  { name: '3M EIBOR', value: '4.1850%' },
-  { name: '1M EIBOR', value: '4.2410%' },
-  { name: '6M EIBOR', value: '4.1290%' },
-  { name: 'CBUAE Base Rate', value: '4.40%' },
-  { name: 'Max LTV Expat (≤ AED 5M)', value: '80%' },
-  { name: 'Max LTV UAE National', value: '85%' },
-  { name: 'CBUAE Max DBR', value: '50%' },
-  { name: 'DLD Transfer Fee', value: '4% + AED 580' },
-  { name: 'Mortgage Registration', value: '0.25% + AED 290' },
-];
-
 export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
-  const [rates, setRates] = useState<LiveRatesPayload | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    apiGet<LiveRatesPayload>('/api/v1/rates/live')
-      .then((res) => {
-        if (active && res) setRates(res);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
+  const {
+    data: rates,
+    loading,
+    syncing,
+    refresh,
+    eibor3m,
+    eibor1m,
+    eibor6m,
+    baseRate,
+    effectiveDate,
+    isLive,
+    sourceKind,
+  } = useLiveMarketRates();
 
   const items = useMemo(() => {
     const bankItems = (rates?.banks || [])
       .flatMap((b) => {
         const stl = b?.profiles?.STL;
-        if (!b?.name || !stl || stl.fixedRatePct == null) return [];
-        const years = stl.fixedMonths ? `${Math.round(stl.fixedMonths / 12)}y fixed` : 'fixed';
+        const fixed = stl?.fixedRatePct ?? b.fixedRatePct;
+        if (!b?.name || fixed == null) return [];
+        const years = stl?.fixedMonths ? `${Math.round(stl.fixedMonths / 12)}y fixed` : 'fixed';
+        const revert = stl?.liveFollowOnRatePct ?? b.revertRate;
         return [
           {
             name: b.name,
-            value: `${Number(stl.fixedRatePct).toFixed(2)}% (${years})`,
-            sortKey: Number(stl.fixedRatePct),
+            value: revert
+              ? `${Number(fixed).toFixed(2)}% (${years}) · Rev ${Number(revert).toFixed(2)}%`
+              : `${Number(fixed).toFixed(2)}% (${years})`,
+            sortKey: Number(fixed),
           },
         ];
       })
       .sort((a, b) => a.sortKey - b.sortKey)
-      .slice(0, 10)
+      .slice(0, 12)
       .map(({ name, value }) => ({ name, value }));
 
     if (compact && bankItems.length > 0) return bankItems;
 
-    const e = rates?.eibor;
-    const eiborFacts = e
-      ? [
-          { name: '3M EIBOR', value: `${Number(e.threeMonth ?? 4.185).toFixed(4)}%` },
-          { name: '1M EIBOR', value: `${Number(e.oneMonth ?? 4.241).toFixed(4)}%` },
-          { name: '6M EIBOR', value: `${Number(e.sixMonth ?? 4.129).toFixed(4)}%` },
-          { name: 'CBUAE Base', value: `${Number(e.baseRatePct ?? 4.4).toFixed(2)}%` },
-          { name: 'Max LTV Expat', value: '80%' },
-          { name: 'Max DBR', value: '50%' },
-        ]
-      : FALLBACK_MARQUEE_ITEMS;
+    const eiborFacts: Array<{ name: string; value: string }> = [];
+    if (eibor3m != null) eiborFacts.push({ name: '3M EIBOR', value: `${eibor3m.toFixed(4)}%` });
+    if (eibor1m != null) eiborFacts.push({ name: '1M EIBOR', value: `${eibor1m.toFixed(4)}%` });
+    if (eibor6m != null) eiborFacts.push({ name: '6M EIBOR', value: `${eibor6m.toFixed(4)}%` });
+    if (baseRate != null) eiborFacts.push({ name: 'CBUAE Base', value: `${baseRate.toFixed(2)}%` });
+
+    const rules = rates?.cbuaeRules;
+    eiborFacts.push(
+      { name: 'Max LTV Expat', value: `${rules?.ltvCaps?.expatFirstHomeUpTo5M ?? 80}%` },
+      { name: 'Max LTV UAE National', value: `${rules?.ltvCaps?.uaeNationalFirstHomeUpTo5M ?? 85}%` },
+      { name: 'CBUAE Max DBR', value: `${rules?.maxDbrPct ?? 50}%` },
+    );
 
     return [...eiborFacts, ...bankItems];
-  }, [compact, rates]);
+  }, [compact, rates, eibor3m, eibor1m, eibor6m, baseRate]);
+
+  const badgeLabel =
+    sourceKind === 'ADMIN_OVERRIDE' ? 'OVERRIDE' : isLive ? 'LIVE CBUAE' : 'SYNCED';
 
   return (
     <section
       className="w-full rounded-xl overflow-hidden border border-white/15 bg-[#070E1A]/55 text-white no-print"
       aria-label="Live UAE mortgage rates and CBUAE EIBOR"
+      data-testid="live-eibor-marquee"
     >
       <div className="flex items-center">
         <div className="shrink-0 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#D7B158] border-r border-white/12 flex items-center gap-1.5">
           <span className="bw-status-pulse-dot is-live" aria-hidden="true" />
-          <span>UAE Rates</span>
-          {rates?.eibor?.asOfDate && (
+          <span>{badgeLabel}</span>
+          {effectiveDate && (
             <span className="hidden sm:inline font-mono-num text-[10px] text-slate-300 font-normal">
-              {rates.eibor.asOfDate}
+              {effectiveDate}
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => void refresh(true)}
+            disabled={syncing}
+            title="Sync Live CBUAE EIBOR Rates"
+            aria-label="Sync Live CBUAE EIBOR Rates"
+            className="ml-0.5 p-1 rounded-md hover:bg-white/10 text-[#ECD9A2] transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3 h-3 ${syncing ? 'animate-spin' : ''}`} />
+          </button>
         </div>
         <div className="flex-1 overflow-hidden py-1.5">
-          <div className="bw-ticker-track items-center gap-6 px-3" style={{ animationDuration: '96s' }}>
-            {[...items, ...items].map((it, i) => (
-              <span key={`${it.name}-${i}`} className="inline-flex items-center gap-1.5 text-[11px] whitespace-nowrap">
-                <span className="text-slate-300">{it.name}</span>
-                <span className="font-mono-num font-bold text-[#ECD9A2]">{it.value}</span>
-              </span>
-            ))}
-          </div>
+          {loading && !rates ? (
+            <div className="px-3 text-[11px] text-slate-300 font-mono-num">
+              Loading live Central Bank of the UAE (CBUAE) EIBOR fixing…
+            </div>
+          ) : (
+            <div className="bw-ticker-track items-center gap-6 px-3" style={{ animationDuration: '96s' }}>
+              {[...items, ...items].map((it, i) => (
+                <span key={`${it.name}-${i}`} className="inline-flex items-center gap-1.5 text-[11px] whitespace-nowrap">
+                  <span className="text-slate-300">{it.name}</span>
+                  <span className="font-mono-num font-bold text-[#ECD9A2]">{it.value}</span>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         <Link
           to="/mortgage-desk"

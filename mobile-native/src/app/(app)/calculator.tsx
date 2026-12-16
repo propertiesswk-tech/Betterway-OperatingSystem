@@ -13,6 +13,7 @@ const num = (s: string) => Number(s.replace(/[^\d.]/g, '')) || 0;
 
 interface EiborSnapshot {
   asOfDate: string;
+  effectiveDate?: string;
   baseRatePct: number;
   oneMonth: number;
   threeMonth: number;
@@ -20,6 +21,9 @@ interface EiborSnapshot {
 }
 
 interface LiveRatesMobileResponse {
+  isLive?: boolean;
+  source?: string;
+  cbuaeBaseRate?: number;
   eibor?: EiborSnapshot;
   snapshot?: {
     version: number;
@@ -28,6 +32,7 @@ interface LiveRatesMobileResponse {
   banks?: {
     code: string;
     name: string;
+    revertRate?: number | null;
     profiles: {
       STL?: { fixedRatePct: number | null; liveFollowOnRatePct?: number | null } | null;
       NR?: { fixedRatePct: number | null; liveFollowOnRatePct?: number | null } | null;
@@ -99,18 +104,18 @@ export default function Calculator() {
         <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space.sm }}>
           <View>
             <Txt variant="label" tone="faint">
-              LIVE CBUAE 3M EIBOR
+              {liveRates?.isLive ? 'LIVE CBUAE 3M EIBOR' : 'CBUAE 3M EIBOR'}
             </Txt>
             <Txt variant="h2" tone="primary">
-              {eibor ? `${eibor.threeMonth.toFixed(4)}%` : '4.4242%'}
+              {eibor ? `${eibor.threeMonth.toFixed(4)}%` : 'Syncing…'}
             </Txt>
           </View>
           <View style={{ alignItems: 'flex-start' }}>
             <Txt variant="caption" tone="muted">
-              1M: {eibor ? `${eibor.oneMonth.toFixed(3)}%` : '4.316%'} · 6M: {eibor ? `${eibor.sixMonth.toFixed(3)}%` : '4.607%'}
+              1M: {eibor ? `${eibor.oneMonth.toFixed(3)}%` : '—'} · 6M: {eibor ? `${eibor.sixMonth.toFixed(3)}%` : '—'}
             </Txt>
             <Txt variant="caption" tone="faint">
-              Base {eibor ? `${eibor.baseRatePct.toFixed(2)}%` : '3.90%'} · {eibor?.asOfDate || '2026-12-07'}
+              Base {liveRates?.cbuaeBaseRate != null ? `${liveRates.cbuaeBaseRate.toFixed(2)}%` : eibor ? `${eibor.baseRatePct.toFixed(2)}%` : '—'} · {eibor?.effectiveDate || eibor?.asOfDate || 'Live CBUAE'}
             </Txt>
           </View>
         </Row>

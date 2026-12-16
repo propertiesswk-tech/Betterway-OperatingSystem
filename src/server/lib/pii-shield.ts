@@ -50,6 +50,7 @@ export function scrubPiiForLlm(input: string): PiiShieldResult {
 }
 
 export const scrubSensitivePii = scrubPiiForLlm
+export const redactPiiForExternalLlm = scrubPiiForLlm
 
 export function scrubMessagesForLlm<T extends { role: string; content: string }>(
   messages: T[],

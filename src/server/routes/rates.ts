@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
-import { q } from '../db'
+import { currentDb, q } from '../db'
 import { config } from '../config'
 import { can } from '../engine'
 import { bad, forbidden, notFound, nowIso, safeJson } from '../util'
@@ -39,10 +39,12 @@ import {
   parseBankRatesExcelBuffer,
 } from '../../shared/mortgage/bank-rate-sheet-excel'
 import {
+  buildLiveMarketRatesResponse,
   buildPublicRatesResponse,
   createRateDraftRows,
   latestDbEiborSnapshot,
   listRateDraftRows,
+  triggerBackgroundCbuaeSync,
   upsertEiborSnapshotRow,
 } from '../domain/live-rates-db'
 
@@ -102,12 +104,16 @@ export const ratesRoutes: FastifyPluginAsync = async app => {
       assertCanStageRates(req.user)
       const res = await syncLiveEiborIfStale({ force: true, actor: req.user?.name || 'Manual Refresh' })
       snap = res.snapshot
+      if (res.synced) upsertEiborSnapshotRow(snap)
+    } else {
+      // Non-blocking debounced background CBUAE refresh if snapshot is missing live fetch or >6h old
+      triggerBackgroundCbuaeSync(currentDb(), 6)
     }
     const history = await loadLiveRatesHistory()
     const autoSyncConfig = await loadRatesAutoSyncConfig()
     const drafts = listRateDraftRows()
     return {
-      ...buildPublicRatesResponse(snap),
+      ...buildLiveMarketRatesResponse(snap),
       autoSyncConfig,
       drafts,
       historyCount: history.length,
@@ -121,6 +127,36 @@ export const ratesRoutes: FastifyPluginAsync = async app => {
         threeMonth: h.eibor.threeMonth,
         overridesCount: h.bankOverrides.length,
       })),
+    }
+  })
+
+  app.post('/api/v1/rates/sync', async req => {
+    if (req.user?.party_id) throw forbidden('Staff only')
+    const actor = req.user?.name || 'Staff Live CBUAE Sync'
+    const syncRes = await syncLiveEiborIfStale({ force: true, actor })
+    let snap = syncRes.snapshot
+    try {
+      const fxRes = await fetchLiveAedFx()
+      if (fxRes.ok && fxRes.fxPerAed) {
+        snap = { ...snap, fxPerAed: fxRes.fxPerAed }
+      }
+    } catch {
+      /* retain cached FX */
+    }
+    if (syncRes.synced) {
+      upsertEiborSnapshotRow(snap)
+    }
+    const history = await loadLiveRatesHistory()
+    const autoSyncConfig = await loadRatesAutoSyncConfig()
+    const drafts = listRateDraftRows()
+    return {
+      ...buildLiveMarketRatesResponse(snap),
+      synced: syncRes.synced,
+      published: syncRes.published,
+      liveResult: syncRes.liveResult ?? null,
+      autoSyncConfig,
+      drafts,
+      historyCount: history.length,
     }
   })
 
@@ -140,9 +176,10 @@ export const ratesRoutes: FastifyPluginAsync = async app => {
     const syncRes = await syncLiveEiborIfStale({ force: true, actor: req.user?.name || 'Staff Refresh' })
     upsertEiborSnapshotRow(syncRes.snapshot)
     return {
-      ...buildPublicRatesResponse(syncRes.snapshot),
+      ...buildLiveMarketRatesResponse(syncRes.snapshot),
       synced: syncRes.synced,
       published: syncRes.published,
+      liveResult: syncRes.liveResult ?? null,
     }
   })
 

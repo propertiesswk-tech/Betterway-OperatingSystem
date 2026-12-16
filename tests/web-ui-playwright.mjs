@@ -308,9 +308,17 @@ try {
 
   await page.goto(`${baseUrl}/integrations`, { waitUntil: 'networkidle' })
   await page.waitForSelector('[data-testid="google-workspace-card"]', { timeout: 10000 })
+  await page.waitForSelector('[data-testid="ai-omni-studio"]', { timeout: 10000 })
   const intText = await page.locator('body').innerText()
   assert.ok(intText.includes('Google Workspace') && intText.includes('betterwaymortgages.ae'), '/integrations must render Google Workspace studio card')
+  assert.ok(intText.includes('AI Models & Omni-Route Studio') && intText.includes('OpenRouter') && intText.includes('Custom Omni-Route Gateway'), '/integrations must render 7-provider AI Omni-Route Studio')
   assertNoForbiddenText(intText, '/integrations')
+
+  await page.goto(`${baseUrl}/ai`, { waitUntil: 'networkidle' })
+  await page.waitForSelector('[data-testid="ai-omni-picker-bar"]', { timeout: 10000 })
+  const aiText = await page.locator('body').innerText()
+  assert.ok(aiText.includes('Betterway AI Copilot') && aiText.includes('PDPL Shield'), '/ai must render AI Omni-Route Copilot & PDPL Shield')
+  assertNoForbiddenText(aiText, '/ai')
 
   // 10b. Wave 3 Studios: /word-studio, /document-tools, /utilities, /digital-cards, /invoice-designer, /expenses, /reception-qr/poster
   const wave3Checks = [
@@ -407,6 +415,8 @@ try {
     '/website-studio',
     '/crm',
     '/demo-scenarios',
+    '/integrations',
+    '/ai',
     '/inside',
     '/get-app',
   ]) {

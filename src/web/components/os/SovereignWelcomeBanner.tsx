@@ -7,6 +7,7 @@ import { StaffPhoto } from '../ui/staff-photo';
 import { getOwnerSuiteTitle } from '@shared/bw-staff-access';
 import { apiGet } from '../../lib/api';
 import { EditableUiBlock, useUiCustomiser } from '../../context/UiCustomiserContext';
+import { useLiveMarketRates } from '../../hooks/useLiveMarketRates';
 import { AnimatedNumber, BorderBeam } from '../motion/CorporatePrimitives21';
 import { LiveBankMarquee } from './UiKit';
 
@@ -24,6 +25,7 @@ export function SovereignWelcomeBanner({
 }) {
   const { user, isOwner, bwRole } = useMeta();
   const { config } = useUiCustomiser();
+  const { banks: liveBanks } = useLiveMarketRates();
   const [clock, setClock] = useState(() => fmtDubaiClock());
   const [pulse, setPulse] = useState<OpsPulse>({
     totalCases: 0,
@@ -81,8 +83,8 @@ export function SovereignWelcomeBanner({
     {
       id: 'welcome-kpi-lenders',
       label: 'UAE Panel Lenders',
-      value: pulse.lenderCount,
-      hint: 'Conventional & Islamic',
+      value: liveBanks.length || pulse.lenderCount,
+      hint: 'Live EIBOR-indexed',
       to: '/mortgage-desk',
       icon: Landmark,
       accent: 'text-[#D7B158]',

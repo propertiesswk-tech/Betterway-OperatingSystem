@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { PIPELINE_STAGES } from '@shared/mortgage/workflow';
 import { apiGet } from '../lib/api';
 import { fmtCompactMoney, fmtMoney, fmtPct } from '../lib/format';
+import { useLiveMarketRates } from '../hooks/useLiveMarketRates';
 import { EditableUiBlock, useUiCustomiser } from '../context/UiCustomiserContext';
 import { CustomSectionBlocks } from '../components/office/CustomSectionBlocks';
 import { ActionButton, PageHeader, SectionCard, SkeletonRows, StatTile, StatusBadge } from '../ui/kit';
@@ -20,23 +21,22 @@ interface DashboardTelemetry {
 
 export function Dashboard() {
   const { config } = useUiCustomiser();
+  const { eibor1m, eibor3m, eibor6m, eibor1y, effectiveDate, refresh: refreshRates } = useLiveMarketRates();
   const [dash, setDash] = useState<DashboardTelemetry | null>(null);
-  const [rates, setRates] = useState<Record<string, unknown> | null>(null);
   const [recentCases, setRecentCases] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [d, r, c] = await Promise.all([
+    const [d, c] = await Promise.all([
       apiGet<DashboardTelemetry>('/api/bw-ops/dashboard').catch(() => null),
-      apiGet<Record<string, unknown>>('/api/v1/rates/live').catch(() => null),
       apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/e/mortgage_cases?limit=6').catch(() => null),
+      refreshRates(false),
     ]);
     setDash(d);
-    setRates(r);
     setRecentCases(Array.isArray(c?.rows) ? c.rows : []);
     setLoading(false);
-  }, []);
+  }, [refreshRates]);
 
   useEffect(() => {
     load();
@@ -55,8 +55,6 @@ export function Dashboard() {
     const stagesMap = dash?.stages || {};
     return Object.values(stagesMap).reduce((sum, s) => sum + Number(s?.loanVolumeAed || 0), 0);
   }, [dash]);
-
-  const eibor = (rates?.eibor as Record<string, number> | undefined) || {};
 
   return (
     <div className="space-y-6">
@@ -147,16 +145,16 @@ export function Dashboard() {
               <EditableUiBlock
                 id="dashboard-eibor-curve"
                 defaultTitle="UAE EIBOR Benchmark Curve"
-                defaultSubtitle="Central Bank of the UAE indicative fixing"
+                defaultSubtitle={effectiveDate ? `Central Bank of the UAE fixing (${effectiveDate})` : 'Central Bank of the UAE live fixing'}
               >
                 {({ title, subtitle }) => (
                   <SectionCard title={title} subtitle={subtitle}>
                     <div className="space-y-2.5 text-xs">
                       {[
-                        ['1M EIBOR', eibor.oneMonth],
-                        ['3M EIBOR', eibor.threeMonth],
-                        ['6M EIBOR', eibor.sixMonth],
-                        ['1Y EIBOR', eibor.oneYear],
+                        ['1M EIBOR', eibor1m],
+                        ['3M EIBOR', eibor3m],
+                        ['6M EIBOR', eibor6m],
+                        ['1Y EIBOR', eibor1y],
                       ].map(([label, rate]) => (
                         <div
                           key={String(label)}
@@ -164,7 +162,7 @@ export function Dashboard() {
                         >
                           <span className="font-semibold">{label}</span>
                           <span className="font-mono font-bold text-[#0E6954] dark:text-[#D7B158]">
-                            {typeof rate === 'number' ? fmtPct(rate) : '—'}
+                            {typeof rate === 'number' ? fmtPct(rate, 4) : '—'}
                           </span>
                         </div>
                       ))}

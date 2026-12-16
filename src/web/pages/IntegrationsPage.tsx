@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { apiGet, apiPost, apiPut } from '../lib/api';
 import { useToast } from '../lib/toast';
+import { AiOmniRouteStudio } from '../components/integrations/AiOmniRouteStudio';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../ui/kit';
 
 interface ConnectorField {
@@ -278,14 +279,17 @@ export function IntegrationsPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Connectivity"
-        title="Integrations, Google Workspace & Bank Webhooks"
-        subtitle="Google Workspace (@betterwaymortgages.ae) OIDC SSO / Gmail / Calendar / Directory, Cloud PBX, WhatsApp Cloud API, Bank RM Mail & Meta Lead Ads."
+        title="Integrations, AI Omni-Route & Google Workspace"
+        subtitle="Multi-provider AI Models & Omni-Route Studio (7 providers), Google Workspace (@betterwaymortgages.ae) OIDC SSO / Gmail / Calendar / Directory, Cloud PBX, WhatsApp Cloud API & Bank Webhooks."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh Status
           </ActionButton>
         }
       />
+
+      {/* Multi-Provider AI Models & Omni-Route Studio */}
+      <AiOmniRouteStudio />
 
       {/* Prominent Google Workspace (betterwaymortgages.ae) Integration Studio Card */}
       <SectionCard
