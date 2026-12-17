@@ -149,16 +149,22 @@ export default function TabsLayout() {
               orbLabel="Quick Scanner and Mortgage Tools"
               onPressOrb={() => setOrbOpen(true)}
               onSelectTab={(key) => {
-                const route = props.state.routes.find((r) => r.name === key);
-                if (!route) return;
-                const event = props.navigation.emit({
-                  type: 'tabPress',
-                  target: route.key,
-                  canPreventDefault: true,
-                });
-                if (activeRoute !== key && !event.defaultPrevented) {
-                  props.navigation.navigate(route.name, route.params);
-                }
+                if (activeRoute === key) return;
+                const href =
+                  key === 'pipeline'
+                    ? '/pipeline'
+                    : key === 'approvals'
+                      ? '/approvals'
+                      : key === 'tasks'
+                        ? '/tasks'
+                        : key === 'team'
+                          ? '/team'
+                          : key === 'inbox'
+                            ? '/inbox'
+                            : key === 'me'
+                              ? '/me'
+                              : '/';
+                router.navigate(href);
               }}
             />
           );

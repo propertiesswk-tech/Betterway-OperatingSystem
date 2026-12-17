@@ -123,16 +123,18 @@ export default function TabsLayout() {
               orbLabel="Betterway Quick Connect"
               onPressOrb={() => setQuickOpen(true)}
               onSelectTab={(key) => {
-                const target = props.state.routes.find((r) => r.name === key);
-                if (!target) return;
-                const ev = props.navigation.emit({
-                  type: 'tabPress',
-                  target: target.key,
-                  canPreventDefault: true,
-                });
-                if (activeRoute !== key && !ev.defaultPrevented) {
-                  props.navigation.navigate(key);
-                }
+                if (activeRoute === key) return;
+                const href =
+                  key === 'calls'
+                    ? '/calls'
+                    : key === 'leads'
+                      ? '/leads'
+                      : key === 'desk'
+                        ? '/desk'
+                        : key === 'me'
+                          ? '/me'
+                          : '/';
+                router.navigate(href);
               }}
             />
           );
