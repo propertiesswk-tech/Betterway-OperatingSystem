@@ -1,10 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KeyboardScroll } from '@/components/keyboard-scroll';
-import { Badge, Button, Card, ErrorBanner, Field, Row, Skeleton, success, Txt, warn } from '@/components/ui';
+import {
+  SirenActionCapsule,
+  SirenAttributeStrip,
+  SirenBentoPair,
+  SirenDetailHeader,
+  SirenMedallionSheet,
+} from '@/components/siren-ui';
+import { Badge, Button, Card, ErrorBanner, Field, Skeleton, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { aed, humanize, timeAgo } from '@/lib/format';
@@ -27,26 +34,35 @@ export default function ApprovalSheet() {
 
   if (error && !data) {
     return (
-      <View style={{ flex: 1, padding: space.xl, backgroundColor: t.bg }}>
-        <ErrorBanner message={error.message} onRetry={reload} />
+      <View style={{ flex: 1, backgroundColor: t.bg }}>
+        <SirenDetailHeader title="Owner Decision" verified={false} />
+        <View style={{ padding: space.xl }}>
+          <ErrorBanner message={error.message} onRetry={reload} />
+        </View>
       </View>
     );
   }
 
   if (loading && !data) {
     return (
-      <View style={{ flex: 1, padding: space.xl, backgroundColor: t.bg }}>
-        <Skeleton height={220} />
+      <View style={{ flex: 1, backgroundColor: t.bg }}>
+        <SirenDetailHeader title="Owner Decision" verified={false} />
+        <View style={{ padding: space.xl }}>
+          <Skeleton height={240} />
+        </View>
       </View>
     );
   }
 
   if (!a) {
     return (
-      <View style={{ flex: 1, padding: space.xl, gap: space.md, backgroundColor: t.bg }}>
-        <Txt variant="h2">Decision already processed</Txt>
-        <Txt tone="muted">This approval request is no longer pending in the Co-Owner queue.</Txt>
-        <Button title="Back to approvals" kind="secondary" onPress={() => router.back()} />
+      <View style={{ flex: 1, backgroundColor: t.bg }}>
+        <SirenDetailHeader title="Decision Queue" verified />
+        <View style={{ padding: space.xl, gap: space.md }}>
+          <Txt variant="h2">Decision already processed</Txt>
+          <Txt tone="muted">This approval request is no longer pending in the Co-Owner queue.</Txt>
+          <Button title="Back to approvals" kind="secondary" onPress={() => router.back()} />
+        </View>
       </View>
     );
   }
@@ -93,91 +109,142 @@ export default function ApprovalSheet() {
   };
 
   return (
-    <KeyboardScroll
-      style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{
-        padding: space.xl,
-        paddingTop: space.xxl,
-        paddingBottom: Math.max(insets.bottom, space.xl) + space.xl,
-        gap: space.lg,
-      }}
-      keyboardShouldPersistTaps="handled">
-      <View style={{ gap: space.xs }}>
-        <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Txt variant="label" tone="faint">
-            {a.kind_label || humanize(a.kind)}
-          </Txt>
-          {a.approval_mode === '2_OF_2' ? <Badge label="Both owners must approve" tone="gold" /> : null}
-        </Row>
-        <Txt variant="title">{a.title}</Txt>
-        <Txt variant="caption" tone="faint">
-          {[a.requested_by ? `Requested by ${a.requested_by}` : '', a.requested_at ? timeAgo(a.requested_at) : '']
-            .filter(Boolean)
-            .join(' · ')}
-        </Txt>
-      </View>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <KeyboardScroll
+        style={{ flex: 1, backgroundColor: t.bg }}
+        contentContainerStyle={{
+          paddingBottom: Math.max(insets.bottom, 16) + 96,
+        }}
+        keyboardShouldPersistTaps="handled">
+        <SirenDetailHeader title={a.kind_label || humanize(a.kind)} verified />
 
-      {Number(a.amount_aed) > 0 ? (
-        <Card>
-          <Txt variant="label" tone="faint">
-            Amount
-          </Txt>
-          <Txt variant="display" tone="accent" style={{ marginTop: 4 }}>
-            {aed(Number(a.amount_aed), false)}
-          </Txt>
-        </Card>
-      ) : null}
+        <View style={{ paddingHorizontal: space.md }}>
+          <SirenMedallionSheet
+            icon="approvals"
+            iconColor="#D7B158"
+            title={a.title}
+            subtitle={Number(a.amount_aed) > 0 ? aed(Number(a.amount_aed), false) : 'Co-Owner Governance Queue'}
+            tags={[
+              a.kind_label || humanize(a.kind),
+              a.approval_mode === '2_OF_2' ? '2-of-2 Quorum' : '1-of-2 Owner',
+              humanize(a.status),
+            ]}>
+            <SirenAttributeStrip
+              items={[
+                {
+                  icon: 'shield',
+                  iconColor: '#D7B158',
+                  value: a.approval_mode === '2_OF_2' ? '2-of-2' : '1-of-2',
+                  label: 'Quorum',
+                },
+                {
+                  icon: 'me',
+                  iconColor: '#0E6954',
+                  value: a.requested_by || 'System',
+                  label: 'Requested By',
+                },
+                {
+                  icon: 'clock',
+                  iconColor: '#179373',
+                  value: a.requested_at ? timeAgo(a.requested_at) : 'Live',
+                  label: 'Submitted',
+                },
+              ]}
+            />
 
-      {a.detail ? (
-        <Card>
-          <Txt>{a.detail}</Txt>
-        </Card>
-      ) : null}
+            <SirenBentoPair
+              left={{
+                icon: 'money',
+                iconColor: '#D7B158',
+                label: 'Financial Value',
+                value: Number(a.amount_aed) > 0 ? aed(Number(a.amount_aed), false) : 'Governance Sign-Off',
+              }}
+              right={{
+                icon: 'approvals',
+                iconColor: '#0E6954',
+                label: 'Queue Status',
+                value: isSecondOwnerStep ? 'Needs 2nd Owner' : humanize(a.status),
+              }}
+            />
 
-      {isSecondOwnerStep ? (
-        <Card>
-          <Txt variant="bodyStrong">First owner approved (2-of-2 Dual-Owner)</Txt>
-          <Txt variant="caption" tone="muted">
-            Second Co-Owner sign-off completes this request.
-          </Txt>
-        </Card>
-      ) : null}
+            {a.detail ? (
+              <View style={styles.detailBox}>
+                <Txt variant="label" tone="faint" style={{ marginBottom: 4 }}>
+                  Request Summary
+                </Txt>
+                <Txt>{a.detail}</Txt>
+              </View>
+            ) : null}
 
-      {canDecide ? (
-        <>
-          <Field
-            label="Note to team (required to reject)"
-            value={note}
-            onChangeText={setNote}
-            placeholder="Optional for approval"
-            multiline
-            maxLength={1000}
+            {isSecondOwnerStep ? (
+              <Card style={{ backgroundColor: '#FDF8EC', borderColor: '#EAD69E' }}>
+                <Txt variant="bodyStrong">First owner approved (2-of-2 Dual-Owner)</Txt>
+                <Txt variant="caption" tone="muted">
+                  Second Co-Owner sign-off completes this request.
+                </Txt>
+              </Card>
+            ) : null}
+
+            {canDecide ? (
+              <View style={{ gap: 12 }}>
+                <Field
+                  label="Note to team (required to reject)"
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder="Optional note for approval, required if rejecting"
+                  multiline
+                  maxLength={1000}
+                />
+                <Button
+                  title="Reject Decision"
+                  kind="secondary"
+                  loading={busy === 'REJECTED'}
+                  disabled={!!busy}
+                  onPress={() => void decide('REJECTED')}
+                />
+              </View>
+            ) : (
+              <Badge
+                label={humanize(a.status)}
+                tone={/approved/i.test(a.status) ? 'success' : /rejected/i.test(a.status) ? 'danger' : 'neutral'}
+              />
+            )}
+          </SirenMedallionSheet>
+        </View>
+      </KeyboardScroll>
+
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+        {canDecide ? (
+          <SirenActionCapsule
+            label={biometricLabel ? `Approve · ${biometricLabel}` : 'Approve Decision'}
+            icon="faceid"
+            loading={busy === 'APPROVED'}
+            disabled={!!busy}
+            onPress={() => void decide('APPROVED')}
           />
-          <Row style={{ gap: space.md }}>
-            <Button
-              title="Reject"
-              kind="secondary"
-              style={{ flex: 1 }}
-              loading={busy === 'REJECTED'}
-              disabled={!!busy}
-              onPress={() => void decide('REJECTED')}
-            />
-            <Button
-              title="Approve"
-              icon="faceid"
-              style={{ flex: 1.4 }}
-              loading={busy === 'APPROVED'}
-              disabled={!!busy}
-              onPress={() => void decide('APPROVED')}
-            />
-          </Row>
-        </>
-      ) : (
-        <Badge
-          label={humanize(a.status)}
-          tone={/approved/i.test(a.status) ? 'success' : /rejected/i.test(a.status) ? 'danger' : 'neutral'}
-        />
-      )}
-    </KeyboardScroll>
+        ) : (
+          <SirenActionCapsule label="Back to Approvals" icon="back" onPress={() => router.back()} />
+        )}
+      </View>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  detailBox: {
+    backgroundColor: '#F7FAF8',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E6ECE9',
+    padding: 16,
+  },
+  bottomBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: space.xl,
+    paddingTop: 10,
+    backgroundColor: 'rgba(241, 239, 233, 0.94)',
+  },
+});

@@ -1,22 +1,42 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, EmptyState, Field, SectionHeader, Txt } from '@/components/ui';
+import {
+  SirenActionCapsule,
+  SirenAttributeStrip,
+  SirenBentoPair,
+  SirenDetailHeader,
+  SirenFilterPills,
+  SirenMedallionSheet,
+} from '@/components/siren-ui';
+import { Button, Card, EmptyState, Field, SectionHeader, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { space, useTheme } from '@/lib/theme';
 import { LEAD_STAGES, type VaultLead } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 
+type LeadTab = 'profile' | 'activity';
+
 export default function LeadDetail() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, reload } = useApi<{ leads: VaultLead[] }>('/inside/lead-vault', { pollMs: 30_000 });
   const lead = data?.leads.find((l) => l.id === id);
+  const [tab, setTab] = useState<LeadTab>('profile');
   const [remark, setRemark] = useState('');
   const [busy, setBusy] = useState(false);
 
-  if (!lead) return <View style={{ flex: 1, backgroundColor: t.bg }}><EmptyState icon="team" title="Lead not found" body="It may have been reassigned to someone else." /></View>;
+  if (!lead) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.bg }}>
+        <SirenDetailHeader title="Client Vault" verified={false} />
+        <EmptyState icon="team" title="Lead not found" body="It may have been reassigned to someone else." />
+      </View>
+    );
+  }
 
   const patch = async (body: Record<string, unknown>) => {
     setBusy(true);
@@ -29,6 +49,7 @@ export default function LeadDetail() {
       setBusy(false);
     }
   };
+
   const call = async () => {
     try {
       const r = await api<{ message?: string }>('/pbx/call', { body: { vaultId: lead.id, caseRef: lead.vaultCode } });
@@ -38,36 +59,159 @@ export default function LeadDetail() {
     }
   };
 
+  const openWhatsApp = () =>
+    router.push({ pathname: '/wa/[key]', params: { key: `vault:${lead.id}`, name: lead.displayName } });
+
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: lead.displayName }} />
-      <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 80 }} keyboardShouldPersistTaps="handled">
-        <Card>
-          <Txt tone="muted">{lead.vaultCode} · {lead.borrowerProfile}</Txt>
-          <Txt variant="title">{lead.revealed ? lead.revealedPhone : lead.phoneDisplay}</Txt>
-          <Txt tone="muted">{lead.propertyType} · {lead.community} · {lead.loanRangeLabel}</Txt>
-          {lead.advisorBrief ? <Txt style={{ marginTop: space.sm }}>{lead.advisorBrief}</Txt> : null}
-        </Card>
-        <View style={{ flexDirection: 'row', gap: space.md }}>
-          <View style={{ flex: 1 }}><Button title="Call" icon="call" onPress={call} /></View>
-          <View style={{ flex: 1 }}><Button title="WhatsApp" icon="chat" kind="secondary" onPress={() => router.push({ pathname: '/wa/[key]', params: { key: `vault:${lead.id}`, name: lead.displayName } })} /></View>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 96 }}
+        keyboardShouldPersistTaps="handled">
+        <SirenDetailHeader
+          title={lead.vaultCode}
+          verified
+          rightIcon="chat"
+          rightAccessibilityLabel="Open WhatsApp"
+          onPressRight={openWhatsApp}
+        />
+
+        <View style={{ paddingHorizontal: space.md }}>
+          <SirenMedallionSheet
+            icon="shield"
+            iconColor="#0E6954"
+            title={lead.displayName}
+            subtitle={`${lead.revealed ? lead.revealedPhone : lead.phoneDisplay} · ${lead.loanRangeLabel}`}
+            tags={[lead.stage, lead.propertyType, lead.revealed ? 'Unmasked' : 'Masked Vault']}
+            tabs={[
+              { key: 'profile', label: 'Vault Profile', icon: 'shield' },
+              { key: 'activity', label: 'Remarks & Log', icon: 'note' },
+            ]}
+            activeTab={tab}
+            onChangeTab={(k) => setTab(k as LeadTab)}>
+            <SirenAttributeStrip
+              items={[
+                {
+                  icon: 'pin',
+                  iconColor: '#0E6954',
+                  value: lead.community || 'Dubai',
+                  label: 'Community',
+                },
+                {
+                  icon: 'money',
+                  iconColor: '#D7B158',
+                  value: lead.loanRangeLabel || 'UAE Loan',
+                  label: 'Loan Band',
+                },
+                {
+                  icon: 'me',
+                  iconColor: '#179373',
+                  value: lead.borrowerProfile || 'Resident',
+                  label: 'Profile',
+                },
+              ]}
+            />
+
+            {tab === 'profile' ? (
+              <View style={{ gap: 14 }}>
+                <SirenBentoPair
+                  left={{
+                    icon: 'building',
+                    iconColor: '#0E6954',
+                    label: 'Asset Type',
+                    value: lead.propertyType || 'Residential',
+                  }}
+                  right={{
+                    icon: 'pipeline',
+                    iconColor: '#D7B158',
+                    label: 'Current Stage',
+                    value: lead.stage,
+                  }}
+                />
+
+                {lead.advisorBrief ? (
+                  <View style={styles.briefBox}>
+                    <Txt variant="label" tone="faint" style={{ marginBottom: 4 }}>
+                      Advisor Brief
+                    </Txt>
+                    <Txt>{lead.advisorBrief}</Txt>
+                  </View>
+                ) : null}
+
+                <View style={{ gap: 8 }}>
+                  <Txt variant="field">Update Lead Stage</Txt>
+                  <SirenFilterPills
+                    items={LEAD_STAGES.map((s) => ({ key: s, label: s }))}
+                    selectedKey={lead.stage}
+                    onSelect={(s) => void patch({ stage: s })}
+                  />
+                </View>
+
+                <Button title="WhatsApp Client" icon="chat" kind="secondary" onPress={openWhatsApp} />
+              </View>
+            ) : (
+              <View style={{ gap: 12 }}>
+                <Field
+                  label="What was said, what happens next"
+                  value={remark}
+                  onChangeText={setRemark}
+                  placeholder="Log call outcome or borrower requirements…"
+                  multiline
+                />
+                <Button
+                  title="Save remark"
+                  loading={busy}
+                  disabled={!remark.trim()}
+                  onPress={async () => {
+                    await patch({ activityNote: remark.trim() });
+                    setRemark('');
+                  }}
+                />
+
+                <SectionHeader title="History" />
+                {lead.activityLog.length ? (
+                  [...lead.activityLog].reverse().map((a) => (
+                    <Card key={a.id}>
+                      <Txt variant="bodyStrong">
+                        {a.actorName} · {a.action}
+                      </Txt>
+                      {a.note ? <Txt style={{ marginTop: 2 }}>{a.note}</Txt> : null}
+                      <Txt variant="caption" tone="faint" style={{ marginTop: 4 }}>
+                        {new Date(a.at).toLocaleString('en-GB', { timeZone: 'Asia/Dubai' })}
+                      </Txt>
+                    </Card>
+                  ))
+                ) : (
+                  <EmptyState icon="note" title="No remarks yet" />
+                )}
+              </View>
+            )}
+          </SirenMedallionSheet>
         </View>
-        <SectionHeader title="Stage" />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {LEAD_STAGES.map((s) => <Chip key={s} label={s} selected={lead.stage === s} onPress={() => patch({ stage: s })} />)}
-        </View>
-        <SectionHeader title="Add a remark" />
-        <Field label="What was said, what happens next" value={remark} onChangeText={setRemark} multiline />
-        <Button title="Save remark" loading={busy} disabled={!remark.trim()} onPress={async () => { await patch({ activityNote: remark.trim() }); setRemark(''); }} />
-        <SectionHeader title="History" />
-        {[...lead.activityLog].reverse().map((a) => (
-          <Card key={a.id}>
-            <Txt variant="bodyStrong">{a.actorName} · {a.action}</Txt>
-            {a.note ? <Txt>{a.note}</Txt> : null}
-            <Txt variant="caption" tone="faint">{new Date(a.at).toLocaleString('en-GB', { timeZone: 'Asia/Dubai' })}</Txt>
-          </Card>
-        ))}
       </ScrollView>
+
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+        <SirenActionCapsule label="Call Vault Client" icon="call" onPress={() => void call()} />
+      </View>
     </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  briefBox: {
+    backgroundColor: '#F7FAF8',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E6ECE9',
+    padding: 16,
+  },
+  bottomBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: space.xl,
+    paddingTop: 10,
+    backgroundColor: 'rgba(241, 239, 233, 0.94)',
+  },
+});

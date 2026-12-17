@@ -8,11 +8,17 @@ export const Brand = {
   navySurface: '#0F3F32',
   teal: '#0E6954',
   emerald: '#179373',
+  emeraldBright: '#1BA37E',
+  emeraldDeep: '#094A3B',
   mint: '#8ADBC4',
   gold: '#D7B158',
   goldGleam: '#E9D7A3',
   goldDeep: '#8A6518',
   alabaster: '#F1EFE9',
+  mistStart: '#DFEFEA',
+  mistMid: '#EDF5F2',
+  mistEnd: '#F7F6F1',
+  cardBorder: '#E6EBE8',
 };
 
 function isDarkHex(hex: string): boolean {
@@ -31,7 +37,7 @@ const light = {
   bg: '#F1EFE9',
   surface: '#FFFFFF',
   surfaceAlt: '#ECE9E1',
-  border: '#DDD8CE',
+  border: '#E2E7E4',
   text: '#070E1A',
   textMuted: '#47534F',
   textFaint: '#5F6B66',
@@ -50,7 +56,7 @@ const light = {
   hero: '#070E1A',
   heroText: '#FFFFFF',
   heroMuted: '#C8D3CF',
-  cardRadius: 16,
+  cardRadius: 22,
 };
 
 const dark: typeof light = {
@@ -77,7 +83,7 @@ const dark: typeof light = {
   hero: '#070E1A',
   heroText: '#FFFFFF',
   heroMuted: '#B5C0BC',
-  cardRadius: 16,
+  cardRadius: 22,
 };
 
 export type Theme = typeof light;
@@ -107,7 +113,7 @@ export function useTheme(): Theme {
 }
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
-export const radius = { sm: 8, md: 10, lg: 14, xl: 18, pill: 999 } as const;
+export const radius = { sm: 8, md: 12, lg: 22, xl: 26, pill: 999 } as const;
 
 /** Plus Jakarta Sans, the Betterway OS UI font, one family per weight. */
 export const FONT_FILES = {

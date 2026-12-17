@@ -3,11 +3,11 @@ import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 
 import { BwLive } from '../../../../modules/bw-live';
-import { Icon } from '@/components/icon';
-import { Avatar, Divider, Empty, ErrorNote, Header, HeaderButton, ListRow, Loading, Pill, Screen, SearchBar, Segmented } from '@/components/ui';
+import { SirenActivityCard, SirenFilterPills, SirenTopBar } from '@/components/siren-ui';
+import { Empty, ErrorNote, Loading, Screen, SearchBar } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { timeShort } from '@/lib/format';
-import { useLive } from '@/lib/live';
+import { useLive, useLiveConnected } from '@/lib/live';
 import { statusTone } from '@/lib/status';
 import { Brand, space, useTheme } from '@/lib/theme';
 import type { VaultLead } from '@/lib/types';
@@ -18,7 +18,9 @@ type Tab = 'mine' | 'assign';
 export default function Leads() {
   const t = useTheme();
   const { boot } = useAuth();
+  const live = useLiveConnected();
   const canAssign = Boolean(boot?.permissions.can_assign_leads);
+  const canCreate = Boolean(canAssign && boot?.permissions.can_create_leads);
   const myId = boot?.user.id;
   const [tab, setTab] = useState<Tab>('mine');
   const [q, setQ] = useState('');
@@ -62,31 +64,38 @@ export default function Leads() {
 
   return (
     <Screen>
-      <Header
-        title="Client Vault"
-        subtitle={
+      <SirenTopBar
+        avatarName={boot?.user.name || 'Betterway'}
+        avatarTone={Brand.midnight}
+        online={live}
+        onPressAvatar={() => router.navigate('/me')}
+        eyebrow="Client Privacy Vault ▾"
+        statusText={
           tab === 'mine'
-            ? `${myRows.length} protected leads · FLAG_SECURE active`
-            : `${unassignedCount} waiting to assign · FLAG_SECURE active`
+            ? `${myRows.length} Protected Leads · FLAG_SECURE`
+            : `${unassignedCount} Waiting to Assign · FLAG_SECURE`
         }
-        right={
-          canAssign && boot?.permissions.can_create_leads ? (
-            <HeaderButton icon="plus" label="New vault lead" onPress={() => router.push('/assign/new')} />
-          ) : undefined
-        }
+        statusIcon="shield"
+        statusOnline
+        rightIcon={canCreate ? 'plus' : undefined}
+        rightLabel="New vault lead"
+        onPressRight={canCreate ? () => router.push('/assign/new') : undefined}
       />
-      <View style={{ padding: space.lg, gap: space.md }}>
+
+      <View style={{ paddingBottom: space.md, gap: 10 }}>
         {canAssign ? (
-          <Segmented<Tab>
+          <SirenFilterPills<Tab>
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'mine', label: 'Vault leads', count: myRows.length || undefined },
-              { value: 'assign', label: 'Assign', count: unassignedCount || undefined },
+              { value: 'mine', label: 'Vault Leads', count: myRows.length || undefined, icon: 'shield' },
+              { value: 'assign', label: 'Assign Pool', count: unassignedCount || undefined, icon: 'personAdd' },
             ]}
           />
         ) : null}
-        <SearchBar value={q} onChangeText={setQ} placeholder="Search by ref, area, purpose or status" />
+        <View style={{ paddingHorizontal: 18 }}>
+          <SearchBar value={q} onChangeText={setQ} placeholder="Search Vault ref, community, purpose or status…" />
+        </View>
       </View>
 
       {vault.loading ? (
@@ -97,9 +106,10 @@ export default function Leads() {
         <FlatList
           data={myRows}
           keyExtractor={(r) => String(r.id)}
-          ItemSeparatorComponent={() => <Divider />}
-          refreshControl={<RefreshControl refreshing={vault.refreshing} onRefresh={vault.refresh} />}
-          contentContainerStyle={{ paddingBottom: 48 }}
+          keyboardShouldPersistTaps="handled"
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          refreshControl={<RefreshControl refreshing={vault.refreshing} onRefresh={vault.refresh} tintColor={t.brand} />}
+          contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 112 }}
           ListEmptyComponent={
             <Empty
               icon="leads"
@@ -109,22 +119,32 @@ export default function Leads() {
           }
           renderItem={({ item }) => {
             const masked = item.shareMode !== 'unmasked';
-            const title = masked
-              ? `${item.vaultRef} · ${item.communityArea || item.mortgagePurpose}`
+            const headline = masked
+              ? `${item.vaultRef} · ${item.communityArea || item.mortgagePurpose || 'Dubai'}`
               : item.clientName || item.vaultRef;
             return (
-              <ListRow
-                title={title}
-                subtitle={[item.mortgagePurpose, item.loanBand, item.phone].filter(Boolean).join(' · ') || item.advisorBrief || 'Tap to call & log remarks'}
-                meta={item.lastContactedAt ? timeShort(item.lastContactedAt) : 'New'}
-                bold={!item.lastContactedAt}
-                left={<Avatar name={masked ? item.vaultRef.replace(/\W/g, '') : title} tone={masked ? Brand.midnight : t.brand} />}
-                right={
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    {masked ? <Icon name="shield" size={14} color={Brand.gold} /> : null}
-                    <Pill label={item.status} tone={statusTone(item.status, t)} />
-                  </View>
+              <SirenActivityCard
+                icon={masked ? 'shield' : 'leads'}
+                tone={masked ? Brand.midnight : '#0E6954'}
+                orgTitle={item.vaultRef}
+                verifiedText={masked ? 'FLAG_SECURE · Masked number' : 'FLAG_SECURE · Unmasked profile'}
+                metaRight={item.lastContactedAt ? timeShort(item.lastContactedAt) : 'New'}
+                badgeIcon="shield"
+                badgeTone={statusTone(item.status, t)}
+                headline={headline}
+                subtitle={
+                  item.advisorBrief ||
+                  [item.mortgagePurpose, item.loanBand, item.phone || `•••• ${item.phoneLast4}`]
+                    .filter(Boolean)
+                    .join(' · ') ||
+                  'Tap to call & log structured Vault remarks'
                 }
+                pills={[
+                  item.status,
+                  item.mortgagePurpose || 'Mortgage',
+                  item.loanBand || (masked ? 'Masked Vault' : 'Unmasked'),
+                ]}
+                unread={!item.lastContactedAt}
                 onPress={() => router.push(`/lead/${item.id}`)}
               />
             );
@@ -134,9 +154,10 @@ export default function Leads() {
         <FlatList
           data={poolRows}
           keyExtractor={(r) => String(r.id)}
-          ItemSeparatorComponent={() => <Divider />}
-          refreshControl={<RefreshControl refreshing={vault.refreshing} onRefresh={vault.refresh} />}
-          contentContainerStyle={{ paddingBottom: 48 }}
+          keyboardShouldPersistTaps="handled"
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          refreshControl={<RefreshControl refreshing={vault.refreshing} onRefresh={vault.refresh} tintColor={t.brand} />}
+          contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 112 }}
           ListEmptyComponent={
             <Empty
               icon="leads"
@@ -145,12 +166,22 @@ export default function Leads() {
             />
           }
           renderItem={({ item }) => (
-            <ListRow
-              title={`${item.vaultRef} · ${item.communityArea || item.mortgagePurpose}`}
-              subtitle={item.assignedUserId ? `Assigned (Advisor #${item.assignedUserId}) · ${item.shareMode}` : 'Unassigned · In Vault'}
-              meta={item.status}
-              bold={!item.assignedUserId}
-              left={<Avatar name={item.assignedUserId ? `A${item.assignedUserId}` : '?'} tone={item.assignedUserId ? t.brand : t.warning} />}
+            <SirenActivityCard
+              icon={item.assignedUserId ? 'leads' : 'personAdd'}
+              tone={item.assignedUserId ? '#0E6954' : t.warning}
+              orgTitle={item.vaultRef}
+              verifiedText={item.assignedUserId ? `Assigned · Advisor #${item.assignedUserId}` : 'Unassigned · Ready to route'}
+              metaRight={item.status}
+              badgeIcon="shield"
+              badgeTone={item.assignedUserId ? '#0E6954' : Brand.gold}
+              headline={`${item.vaultRef} · ${item.communityArea || item.mortgagePurpose || 'Dubai'}`}
+              subtitle={item.advisorBrief || `Share mode: ${item.shareMode} · Source: ${item.source || 'Vault'}`}
+              pills={[
+                item.status,
+                item.assignedUserId ? `Advisor #${item.assignedUserId}` : 'Unassigned',
+                item.shareMode === 'unmasked' ? 'Unmasked' : 'Masked',
+              ]}
+              unread={!item.assignedUserId}
               onPress={() => router.push(`/assign/${item.id}`)}
             />
           )}

@@ -476,8 +476,13 @@ export const priorityTone = (p: string): Tone => (p === 'Critical' ? 'danger' : 
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 22,
+    borderWidth: 1,
+    shadowColor: '#070E1A',
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 2,
   },
   button: {
     minHeight: 54,

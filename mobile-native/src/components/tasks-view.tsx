@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, SectionList, View } from 'react-native';
+import { RefreshControl, SectionList, View } from 'react-native';
 
-import { useAuth, isSupervisor } from '@/lib/auth';
-import { useTheme, space } from '@/lib/theme';
+import { isSupervisor, useAuth } from '@/lib/auth';
+import { todayDubai } from '@/lib/format';
+import { space, useTheme } from '@/lib/theme';
+import type { Task } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 import { useDashboardOverview } from '@/lib/use-dashboard';
-import type { Task } from '@/lib/types';
-import { todayDubai } from '@/lib/format';
+import { SirenFilterPills } from './siren-ui';
 import { TaskRow } from './task-row';
-import { Button, Card, Chip, Divider, EmptyState, ErrorBanner, ScreenHeader, Segmented, Skeleton, Txt } from './ui';
+import { Button, Card, Divider, EmptyState, ErrorBanner, ScreenHeader, Segmented, Skeleton, Txt } from './ui';
 
 type Scope = 'mine' | 'team';
 type TaskFilter = 'open' | 'to-me' | 'by-me' | 'done' | 'all';
@@ -27,10 +28,13 @@ export function TasksView({ initialScope = 'mine', showHeader = true }: { initia
   const people = useDashboardOverview().data?.teamTaskSummary ?? [];
   const nameOf = (id: string) => people.find((p) => p.userId === id)?.name.split(' ')[0];
 
+  const rawTasks = useMemo(() => data?.tasks ?? [], [data?.tasks]);
+  const openCount = useMemo(() => rawTasks.filter((x) => x.status !== 'Done').length, [rawTasks]);
+  const doneCount = useMemo(() => rawTasks.filter((x) => x.status === 'Done').length, [rawTasks]);
+
   const sections = useMemo(() => {
     const today = todayDubai();
-    const raw = data?.tasks ?? [];
-    const filtered = raw.filter((x) => {
+    const filtered = rawTasks.filter((x) => {
       if (filter === 'to-me') return (x.toId ?? x.assigned_to) === user?.id;
       if (filter === 'by-me') return (x.fromId ?? x.created_by) === user?.id;
       if (filter === 'done') return x.status === 'Done';
@@ -46,25 +50,38 @@ export function TasksView({ initialScope = 'mine', showHeader = true }: { initia
     const done = filtered.filter((x) => x.status === 'Done');
     const dueOf = (x: Task) => (x.due_date || x.dueDate || '').trim();
     const groups = [
-      { title: 'Overdue', data: open.filter((x) => { const d = dueOf(x); return d !== '' && d < today; }) },
+      {
+        title: 'Overdue',
+        data: open.filter((x) => {
+          const d = dueOf(x);
+          return d !== '' && d < today;
+        }),
+      },
       { title: 'Today', data: open.filter((x) => dueOf(x) === today) },
-      { title: 'Upcoming', data: open.filter((x) => { const d = dueOf(x); return d === '' || d > today; }) },
+      {
+        title: 'Upcoming',
+        data: open.filter((x) => {
+          const d = dueOf(x);
+          return d === '' || d > today;
+        }),
+      },
     ];
     if (filter === 'all' || filter === 'to-me' || filter === 'by-me') {
       if (done.length) groups.push({ title: 'Done', data: done.slice(0, 30) });
     }
     return groups.filter((g) => g.data.length);
-  }, [data, filter, user?.id]);
+  }, [rawTasks, filter, user?.id]);
 
-  const onChange = (next: Task) => mutate((prev) => prev && { tasks: prev.tasks.map((x) => (x.id === next.id ? next : x)) });
+  const onChange = (next: Task) =>
+    mutate((prev) => prev && { tasks: prev.tasks.map((x) => (x.id === next.id ? next : x)) });
 
-  const filters: [TaskFilter, string][] = [
-    ['open', 'Open'],
-    ['to-me', 'To me'],
-    ['by-me', 'By me'],
-    ['done', 'Done'],
-    ['all', 'All'],
-  ];
+  const filterPills = [
+    { key: 'open', label: 'Open', count: openCount },
+    { key: 'to-me', label: 'To me' },
+    { key: 'by-me', label: 'By me' },
+    { key: 'done', label: 'Done', count: doneCount },
+    { key: 'all', label: 'All', count: rawTasks.length },
+  ] as const;
 
   return (
     <SectionList
@@ -72,8 +89,8 @@ export function TasksView({ initialScope = 'mine', showHeader = true }: { initia
       sections={sections}
       keyExtractor={(x) => x.id}
       stickySectionHeadersEnabled={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.primary} />}
-      contentContainerStyle={{ paddingBottom: 120 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.brand} />}
+      contentContainerStyle={{ paddingBottom: 130 }}
       ListHeaderComponent={
         <View>
           {showHeader ? (
@@ -96,13 +113,13 @@ export function TasksView({ initialScope = 'mine', showHeader = true }: { initia
                 ]}
               />
             ) : null}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {filters.map(([k, label]) => (
-                <Chip key={k} label={label} selected={filter === k} onPress={() => setFilter(k)} />
-              ))}
-            </ScrollView>
+            <SirenFilterPills
+              items={filterPills}
+              selectedKey={filter}
+              onSelect={(k) => setFilter(k as TaskFilter)}
+            />
             {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
-            {loading && !data ? [0, 1, 2].map((i) => <Skeleton key={i} height={64} />) : null}
+            {loading && !data ? [0, 1, 2].map((i) => <Skeleton key={i} height={74} />) : null}
           </View>
         </View>
       }
@@ -119,11 +136,13 @@ export function TasksView({ initialScope = 'mine', showHeader = true }: { initia
           <Card
             padded={false}
             style={{
-              borderTopLeftRadius: index === 0 ? t.cardRadius : 0,
-              borderTopRightRadius: index === 0 ? t.cardRadius : 0,
-              borderBottomLeftRadius: index === section.data.length - 1 ? t.cardRadius : 0,
-              borderBottomRightRadius: index === section.data.length - 1 ? t.cardRadius : 0,
-              borderTopWidth: index === 0 ? undefined : 0,
+              borderTopLeftRadius: index === 0 ? 24 : 0,
+              borderTopRightRadius: index === 0 ? 24 : 0,
+              borderBottomLeftRadius: index === section.data.length - 1 ? 24 : 0,
+              borderBottomRightRadius: index === section.data.length - 1 ? 24 : 0,
+              borderTopWidth: index === 0 ? 1 : 0,
+              shadowOpacity: index === section.data.length - 1 ? 0.05 : 0,
+              elevation: index === section.data.length - 1 ? 2 : 0,
             }}>
             {index ? <Divider inset={52} /> : null}
             <TaskRow

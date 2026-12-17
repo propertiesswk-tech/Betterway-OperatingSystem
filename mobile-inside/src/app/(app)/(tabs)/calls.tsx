@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { Alert, FlatList, Linking, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { Avatar, Button, Divider, Empty, ErrorNote, Field, Header, ListRow, Loading, Screen, SearchBar, Segmented, Sheet, tap, Txt } from '@/components/ui';
+import { SirenActivityCard, SirenFilterPills, SirenTopBar } from '@/components/siren-ui';
+import { Avatar, Button, Card, Empty, ErrorNote, Field, Loading, Screen, SearchBar, Sheet, tap, Txt } from '@/components/ui';
 import { apiPost, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { startTeamCall } from '@/lib/calls/actions';
 import { duration, timeShort } from '@/lib/format';
-import { useLive } from '@/lib/live';
-import { font, space, useTheme } from '@/lib/theme';
+import { useLive, useLiveConnected } from '@/lib/live';
+import { Brand, font, space, useTheme } from '@/lib/theme';
 import type { PbxCall, TeamMember } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 
@@ -24,8 +25,9 @@ function callIcon(c: PbxCall): { icon: IconName; missed: boolean } {
   return { icon: c.direction === 'out' ? 'callOut' : 'callIn', missed: false };
 }
 
-function RoundIcon({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function RoundIcon({ icon, label, tone, onPress }: { icon: IconName; label: string; tone?: string; onPress: () => void }) {
   const t = useTheme();
+  const c = tone ?? t.brand;
   return (
     <Pressable
       accessibilityRole="button"
@@ -36,21 +38,22 @@ function RoundIcon({ icon, label, onPress }: { icon: IconName; label: string; on
         onPress();
       }}
       style={({ pressed }) => ({
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        width: 42,
+        height: 42,
+        borderRadius: 21,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: pressed ? t.brandSoft : t.surfaceAlt,
+        backgroundColor: pressed ? '#D6ECE5' : `${c}16`,
       })}
     >
-      <Icon name={icon} size={20} color={t.brand} />
+      <Icon name={icon} size={19} color={c} />
     </Pressable>
   );
 }
 
 /** LiveKit 1:1 and group team voice/video calls over Wi-Fi or mobile data. */
 function TeamCalls() {
+  const t = useTheme();
   const { boot } = useAuth();
   const myId = boot?.user.id;
   const team = useApi<{ ok?: boolean; members: TeamMember[] }>('/api/team', { pollMs: 60_000 });
@@ -62,22 +65,22 @@ function TeamCalls() {
 
   return (
     <>
-      <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md }}>
-        <SearchBar value={q} onChangeText={setQ} placeholder="Search Betterway team" />
+      <View style={{ paddingHorizontal: 18, paddingBottom: space.md, gap: space.md }}>
+        <SearchBar value={q} onChangeText={setQ} placeholder="Search Betterway team colleagues…" />
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Button
             label="Group voice"
             icon="call"
-            tone="secondary"
+            tone="primary"
             onPress={() => router.push({ pathname: '/call-people', params: { video: '0' } })}
-            style={{ flex: 1 }}
+            style={{ flex: 1, borderRadius: 18 }}
           />
           <Button
             label="Group video"
             icon="video"
             tone="secondary"
             onPress={() => router.push({ pathname: '/call-people', params: { video: '1' } })}
-            style={{ flex: 1 }}
+            style={{ flex: 1, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E5ECE9' }}
           />
         </View>
       </View>
@@ -89,9 +92,10 @@ function TeamCalls() {
         <FlatList
           data={rows}
           keyExtractor={(p) => String(p.id)}
-          ItemSeparatorComponent={() => <Divider />}
-          refreshControl={<RefreshControl refreshing={team.refreshing} onRefresh={team.refresh} />}
-          contentContainerStyle={{ paddingBottom: 48 }}
+          keyboardShouldPersistTaps="handled"
+          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+          refreshControl={<RefreshControl refreshing={team.refreshing} onRefresh={team.refresh} tintColor={t.brand} />}
+          contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 110 }}
           ListEmptyComponent={
             <Empty
               icon="team"
@@ -100,17 +104,32 @@ function TeamCalls() {
             />
           }
           renderItem={({ item }) => (
-            <ListRow
-              title={item.name}
-              subtitle={item.designation || 'Betterway Mortgages'}
-              left={<Avatar name={item.name} />}
-              right={
-                <View style={{ flexDirection: 'row', gap: space.sm }}>
-                  <RoundIcon icon="call" label={`Voice call ${item.name}`} onPress={() => void startTeamCall({ calleeId: item.id, title: item.name }, false)} />
-                  <RoundIcon icon="video" label={`Video call ${item.name}`} onPress={() => void startTeamCall({ calleeId: item.id, title: item.name }, true)} />
+            <Card style={{ borderRadius: 24, padding: 16 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Avatar name={item.name} size={46} online />
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 16, color: t.text }}>
+                    {item.name}
+                  </Text>
+                  <Text numberOfLines={1} style={{ fontFamily: font.medium, fontSize: 13, color: t.textMuted }}>
+                    {item.designation || 'Betterway Mortgages'}
+                  </Text>
                 </View>
-              }
-            />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <RoundIcon
+                    icon="call"
+                    label={`Voice call ${item.name}`}
+                    onPress={() => void startTeamCall({ calleeId: item.id, title: item.name }, false)}
+                  />
+                  <RoundIcon
+                    icon="video"
+                    tone={Brand.midnight}
+                    label={`Video call ${item.name}`}
+                    onPress={() => void startTeamCall({ calleeId: item.id, title: item.name }, true)}
+                  />
+                </View>
+              </View>
+            </Card>
           )}
         />
       )}
@@ -121,6 +140,7 @@ function TeamCalls() {
 export default function Calls() {
   const t = useTheme();
   const { boot } = useAuth();
+  const live = useLiveConnected();
   const [mode, setMode] = useState<Mode>('team');
   const [filter, setFilter] = useState<Filter>('all');
   const [pad, setPad] = useState(false);
@@ -186,36 +206,50 @@ export default function Calls() {
 
   const nameOf = (c: PbxCall) => c.contact_name || c.destination || c.caller_id || 'Unknown';
 
+  const statusLine =
+    mode === 'team'
+      ? 'LiveKit HD Voice & Video'
+      : ext
+        ? `Zadarma Cloud PBX · Ext ${ext.number}`
+        : boot?.line.pbx_configured
+          ? 'Zadarma Cloud PBX · Ready'
+          : 'Cloud PBX Dialer & History';
+
   return (
     <Screen>
-      <Header
-        title="Calls"
-        subtitle={
-          mode === 'team'
-            ? 'LiveKit voice & video calls with colleagues'
-            : ext
-              ? `Zadarma Cloud PBX · Ext ${ext.number}`
-              : boot?.line.pbx_configured
-                ? 'Zadarma Cloud PBX · No extension assigned'
-                : 'Zadarma Cloud PBX dialer & history'
-        }
+      <SirenTopBar
+        avatarName={boot?.user.name || 'Betterway'}
+        avatarTone={Brand.midnight}
+        online={live}
+        onPressAvatar={() => router.navigate('/me')}
+        eyebrow="Betterway Calling ▾"
+        statusText={statusLine}
+        statusIcon="call"
+        statusOnline={live}
+        rightIcon="dialpad"
+        rightLabel="Open dial pad"
+        onPressRight={() => {
+          setMode('line');
+          setPad(true);
+        }}
       />
-      <View style={{ padding: space.lg, gap: space.md }}>
-        <Segmented<Mode>
+
+      <View style={{ paddingBottom: space.sm, gap: 8 }}>
+        <SirenFilterPills<Mode>
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'team', label: 'Team' },
-            { value: 'line', label: 'Phone line' },
+            { value: 'team', label: 'Team LiveKit', icon: 'video' },
+            { value: 'line', label: 'Cloud PBX Line', count: calls.data?.calls?.length || undefined, icon: 'call' },
           ]}
         />
         {mode === 'line' ? (
-          <Segmented<Filter>
+          <SirenFilterPills<Filter>
             value={filter}
             onChange={setFilter}
             options={[
-              { value: 'all', label: 'All calls' },
-              { value: 'missed', label: 'Missed' },
+              { value: 'all', label: 'All Calls' },
+              { value: 'missed', label: 'Missed Calls', icon: 'callMissed' },
             ]}
           />
         ) : null}
@@ -231,9 +265,9 @@ export default function Calls() {
         <FlatList
           data={rows}
           keyExtractor={(c) => String(c.id)}
-          ItemSeparatorComponent={() => <Divider />}
-          refreshControl={<RefreshControl refreshing={calls.refreshing} onRefresh={calls.refresh} />}
-          contentContainerStyle={{ paddingBottom: 120 }}
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          refreshControl={<RefreshControl refreshing={calls.refreshing} onRefresh={calls.refresh} tintColor={t.brand} />}
+          contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 112 }}
           ListEmptyComponent={
             <Empty
               icon="call"
@@ -245,13 +279,30 @@ export default function Calls() {
             const ci = callIcon(item);
             const name = nameOf(item);
             const target = item.destination || item.caller_id || '';
+            const dirLabel =
+              item.direction === 'out'
+                ? 'Outgoing'
+                : item.direction === 'internal'
+                  ? 'Internal'
+                  : ci.missed
+                    ? 'Missed'
+                    : 'Incoming';
             return (
-              <ListRow
-                title={name}
-                subtitle={`${item.direction === 'out' ? 'Outgoing' : item.direction === 'internal' ? 'Internal' : ci.missed ? 'Missed' : 'Incoming'}${item.event_state ? ` · ${item.event_state}` : ''}${item.duration ? ` · ${duration(item.duration)}` : ''}`}
-                meta={timeShort(item.created_at)}
-                left={<Avatar name={name} />}
-                right={<Icon name={ci.icon} size={16} color={ci.missed ? t.danger : t.textFaint} />}
+              <SirenActivityCard
+                icon={ci.icon}
+                tone={ci.missed ? t.danger : '#0E6954'}
+                orgTitle="Zadarma Cloud PBX"
+                verifiedText={item.lead_id ? 'Linked to Client Vault' : 'CDR Call Log'}
+                metaRight={timeShort(item.created_at)}
+                badgeIcon={ci.icon}
+                badgeTone={ci.missed ? t.danger : '#0E6954'}
+                headline={name}
+                subtitle={target && target !== name ? target : 'Tap to return call or queue Cloud PBX SMS'}
+                pills={[
+                  dirLabel,
+                  ...(item.duration ? [duration(item.duration)] : []),
+                  ...(item.event_state ? [item.event_state] : []),
+                ]}
                 onPress={() => {
                   if (item.lead_id) {
                     router.push(`/lead/${item.lead_id}`);
@@ -275,33 +326,18 @@ export default function Calls() {
         />
       )}
 
-      {mode === 'line' ? (
-        <Pressable
-          accessibilityLabel="Open dial pad"
-          onPress={() => {
-            tap();
-            setPad(true);
-          }}
-          style={({ pressed }) => ({
-            position: 'absolute',
-            right: 20,
-            bottom: 24,
-            width: 60,
-            height: 60,
-            borderRadius: 20,
-            backgroundColor: t.brand,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed ? 0.85 : 1,
-            elevation: 4,
-          })}
-        >
-          <Icon name="dialpad" size={26} color={t.onBrand} />
-        </Pressable>
-      ) : null}
-
       <Sheet visible={pad} onClose={() => setPad(false)} title="Cloud PBX Dial Pad">
-        <Text style={{ fontFamily: font.semibold, fontSize: 30, textAlign: 'center', color: t.text, minHeight: 42, letterSpacing: 1 }}>
+        <Text
+          style={{
+            fontFamily: font.bold,
+            fontSize: 30,
+            textAlign: 'center',
+            color: t.text,
+            minHeight: 42,
+            letterSpacing: 1,
+            fontVariant: ['tabular-nums'],
+          }}
+        >
           {num || ' '}
         </Text>
         <Txt variant="muted" style={{ textAlign: 'center', marginBottom: space.md }}>
@@ -323,7 +359,9 @@ export default function Calls() {
                 borderRadius: 30,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: pressed ? t.brandSoft : t.surfaceAlt,
+                backgroundColor: pressed ? t.brandSoft : '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#E5ECE9',
               })}
             >
               <Text style={{ fontFamily: font.semibold, fontSize: 25, color: t.text }}>{k}</Text>

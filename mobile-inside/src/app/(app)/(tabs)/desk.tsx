@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { Card, Empty, ErrorNote, Header, HeaderButton, Loading, Pill, Screen, SectionTitle, Segmented, Sheet, Stat, Txt } from '@/components/ui';
+import { SirenActivityCard, SirenBentoPair, SirenFilterPills, SirenSectionHeader, SirenTopBar } from '@/components/siren-ui';
+import { Card, Empty, ErrorNote, Loading, Screen, Sheet, Stat, Txt } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { aed, clock, dateTime } from '@/lib/format';
-import { useLive } from '@/lib/live';
+import { useLive, useLiveConnected } from '@/lib/live';
 import { statusTone } from '@/lib/status';
-import { Brand, font, radius, space, useTheme } from '@/lib/theme';
+import { Brand, space, useTheme } from '@/lib/theme';
 import type { DeskEntry, DeskKind, DeskMeta, DeskToday } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 
@@ -30,48 +31,10 @@ const KIND_LABEL: Record<DeskKind, string> = {
   contact: 'Client / Agent Contact',
 };
 
-function EntryRow({ e }: { e: DeskEntry }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={() => router.push(`/desk/${e.id}`)}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        gap: space.md,
-        alignItems: 'center',
-        padding: space.lg,
-        backgroundColor: pressed ? t.surfaceAlt : t.surface,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: t.border,
-      })}
-    >
-      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={KIND_ICON[e.kind] ?? 'desk'} size={20} color={t.brand} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 15, color: t.text }}>
-          {e.title}
-        </Text>
-        <Text numberOfLines={1} style={{ fontFamily: font.regular, fontSize: 13, color: t.textMuted }}>
-          {[
-            KIND_LABEL[e.kind] ?? e.kind,
-            e.bank_name,
-            e.loan_amount_aed ? aed(e.loan_amount_aed) : '',
-            e.scheduled_at ? clock(e.scheduled_at) : '',
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </Text>
-      </View>
-      <Pill label={e.status} tone={statusTone(e.status, t)} />
-    </Pressable>
-  );
-}
-
 export default function Desk() {
   const t = useTheme();
   const { boot } = useAuth();
+  const live = useLiveConnected();
   const supervisor = Boolean(boot?.permissions.advisor_desk_supervisor);
   const [view, setView] = useState<DeskTab>('today');
   const [add, setAdd] = useState(false);
@@ -94,19 +57,28 @@ export default function Desk() {
 
   return (
     <Screen>
-      <Header
-        title="Advisor Desk"
-        subtitle={d ? `Dubai · ${d.todayDubai}` : 'Cases, bank logins, valuations & NOCs'}
-        right={<HeaderButton icon="plus" label="Add entry" onPress={() => setAdd(true)} />}
+      <SirenTopBar
+        avatarName={boot?.user.name || 'Betterway'}
+        avatarTone={Brand.midnight}
+        online={live}
+        onPressAvatar={() => router.navigate('/me')}
+        eyebrow="Advisor Desk ▾"
+        statusText={d ? `Dubai · ${d.todayDubai}` : 'Cases, Bank Logins, Valuations & NOCs'}
+        statusIcon="desk"
+        statusOnline={live}
+        rightIcon="plus"
+        rightLabel="Add entry"
+        onPressRight={() => setAdd(true)}
       />
-      <View style={{ padding: space.lg }}>
-        <Segmented<DeskTab>
+
+      <View style={{ paddingBottom: space.sm }}>
+        <SirenFilterPills<DeskTab>
           value={view}
           onChange={setView}
           options={[
-            { value: 'today', label: 'Today' },
-            { value: 'board', label: 'Pipeline' },
-            ...(supervisor ? [{ value: 'team' as const, label: 'Team' }] : []),
+            { value: 'today', label: 'Today', count: d?.counts.total || undefined, icon: 'clock' },
+            { value: 'board', label: '12-Stage Pipeline', icon: 'pipeline' },
+            ...(supervisor ? [{ value: 'team' as const, label: 'Team Desk', icon: 'team' as const }] : []),
           ]}
         />
       </View>
@@ -120,31 +92,76 @@ export default function Desk() {
           refreshControl={
             <RefreshControl
               refreshing={today.refreshing}
+              tintColor={t.brand}
               onRefresh={() => {
                 void today.refresh();
                 if (view === 'board') void allEntries.refresh();
               }}
             />
           }
-          contentContainerStyle={{ paddingBottom: 48 }}
+          contentContainerStyle={{ paddingBottom: 112 }}
         >
           {view === 'today' || view === 'team' ? (
             <>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, paddingHorizontal: space.lg }}>
-                <Stat label="Today entries" value={d.counts.total} />
-                <Stat label="Loan volume" value={aed(d.totalLoanVolumeAed)} tone={t.brand} />
-              </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, paddingHorizontal: space.lg, marginTop: space.md }}>
-                <Stat label="Cases" value={d.counts.case} />
-                <Stat label="Bank logins" value={d.counts.bank_login} />
-                <Stat label="Valuations" value={d.counts.valuation} />
-                <Stat label="NOCs" value={d.counts.noc} />
+              <View style={{ paddingHorizontal: 18, paddingTop: 6, gap: 12 }}>
+                <SirenBentoPair
+                  items={[
+                    {
+                      icon: 'desk',
+                      tone: '#0E6954',
+                      label: 'Today Entries',
+                      value: String(d.counts.total),
+                      subvalue: `${d.counts.case} mortgage cases`,
+                    },
+                    {
+                      icon: 'money',
+                      tone: Brand.gold,
+                      label: 'Loan Volume',
+                      value: aed(d.totalLoanVolumeAed),
+                      subvalue: 'Active UAE pipeline',
+                    },
+                  ]}
+                />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                  <Stat label="Cases" value={d.counts.case} />
+                  <Stat label="Bank logins" value={d.counts.bank_login} />
+                  <Stat label="Valuations" value={d.counts.valuation} />
+                  <Stat label="NOCs" value={d.counts.noc} />
+                </View>
               </View>
 
-              <SectionTitle>{view === 'team' ? 'Team activity today' : 'Scheduled & active today'}</SectionTitle>
-              <View style={{ paddingHorizontal: space.lg, gap: space.sm }}>
+              <SirenSectionHeader
+                title={view === 'team' ? 'Team Activity Today' : 'Scheduled & Active Today'}
+                actionLabel="Add + »"
+                onPressAction={() => setAdd(true)}
+              />
+
+              <View style={{ paddingHorizontal: 18, gap: 12 }}>
                 {d.entries.length ? (
-                  d.entries.map((e) => <EntryRow key={e.id} e={e} />)
+                  d.entries.map((e) => (
+                    <SirenActivityCard
+                      key={e.id}
+                      icon={KIND_ICON[e.kind] ?? 'desk'}
+                      tone="#0E6954"
+                      orgTitle={KIND_LABEL[e.kind] ?? e.kind}
+                      verifiedText={e.bank_name ? `${e.bank_name} · ${e.stage || 'Active'}` : 'Betterway Advisor Desk'}
+                      metaRight={e.scheduled_at ? clock(e.scheduled_at) : undefined}
+                      badgeIcon="flag"
+                      badgeTone={statusTone(e.status, t)}
+                      headline={e.title}
+                      subtitle={
+                        [e.community, e.project, e.next_step].filter(Boolean).join(' · ') ||
+                        e.purpose ||
+                        'Tap to update milestone & bank notes'
+                      }
+                      pills={[
+                        e.status,
+                        ...(e.loan_amount_aed ? [aed(e.loan_amount_aed)] : []),
+                        ...(e.bank_name ? [e.bank_name] : e.purpose ? [e.purpose] : []),
+                      ]}
+                      onPress={() => router.push(`/desk/${e.id}`)}
+                    />
+                  ))
                 ) : (
                   <Empty
                     icon="desk"
@@ -155,13 +172,41 @@ export default function Desk() {
               </View>
             </>
           ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.md }}>
-              {(stages.length ? stages : [{ code: '01_ENQUIRY', order: 1, label: 'Enquiry', shortLabel: '01 Enquiry', accentHex: Brand.midnight }]).map((st) => {
-                const deals = boardEntries.filter((e) => (e.stage || '01_ENQUIRY') === st.code && (e.kind === 'case' || e.kind === 'bank_login'));
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 8, gap: 14 }}
+            >
+              {(stages.length
+                ? stages
+                : [{ code: '01_ENQUIRY', order: 1, label: 'Enquiry', shortLabel: '01 Enquiry', accentHex: Brand.midnight }]
+              ).map((st) => {
+                const deals = boardEntries.filter(
+                  (e) => (e.stage || '01_ENQUIRY') === st.code && (e.kind === 'case' || e.kind === 'bank_login'),
+                );
                 return (
-                  <View key={st.code} style={{ width: 264, gap: space.sm }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm }}>
-                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: st.accentHex ?? st.color ?? Brand.gold }} />
+                  <View key={st.code} style={{ width: 272, gap: 10 }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: space.sm,
+                        backgroundColor: '#FFFFFF',
+                        borderRadius: 18,
+                        paddingHorizontal: 14,
+                        paddingVertical: 10,
+                        borderWidth: 1,
+                        borderColor: '#E6ECE9',
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 10,
+                          height: 10,
+                          borderRadius: 5,
+                          backgroundColor: st.accentHex ?? st.color ?? Brand.gold,
+                        }}
+                      />
                       <Txt variant="label" style={{ flex: 1 }}>
                         {st.shortLabel || st.label}
                       </Txt>
@@ -169,7 +214,7 @@ export default function Desk() {
                     </View>
                     {deals.length ? (
                       deals.map((e) => (
-                        <Card key={e.id} onPress={() => router.push(`/desk/${e.id}`)} style={{ gap: 4 }}>
+                        <Card key={e.id} onPress={() => router.push(`/desk/${e.id}`)} style={{ gap: 6, borderRadius: 22 }}>
                           <Txt variant="label" numberOfLines={2}>
                             {e.title}
                           </Txt>
@@ -186,7 +231,16 @@ export default function Desk() {
                         </Card>
                       ))
                     ) : (
-                      <View style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, borderRadius: radius.md, padding: space.lg }}>
+                      <View
+                        style={{
+                          borderWidth: 1,
+                          borderStyle: 'dashed',
+                          borderColor: t.border,
+                          borderRadius: 20,
+                          padding: space.lg,
+                          backgroundColor: 'rgba(255,255,255,0.45)',
+                        }}
+                      >
                         <Txt variant="small">No cases in this stage</Txt>
                       </View>
                     )}
@@ -211,10 +265,10 @@ export default function Desk() {
               alignItems: 'center',
               gap: space.lg,
               padding: space.lg,
-              borderRadius: radius.md,
+              borderRadius: 20,
               backgroundColor: pressed ? t.surfaceAlt : t.surface,
               borderWidth: 1,
-              borderColor: t.border,
+              borderColor: '#E5ECE9',
             })}
           >
             <Icon name={KIND_ICON[k]} size={22} color={t.brand} />

@@ -19,10 +19,10 @@ export default function AppLayout() {
         contentStyle: { backgroundColor: t.bg },
       }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="case/[id]" options={{ title: 'Case' }} />
-      <Stack.Screen name="staff/[id]" options={{ title: '' }} />
+      <Stack.Screen name="case/[id]" options={{ headerShown: false }} />
+      <Stack.Screen name="staff/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="thread/[channel]" options={{ title: '' }} />
-      <Stack.Screen name="approval/[id]" options={sheet} />
+      <Stack.Screen name="approval/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="new-task" options={sheet} />
       <Stack.Screen name="new-lead" options={sheet} />
       <Stack.Screen name="day-close" options={sheet} />
@@ -49,7 +49,7 @@ export default function AppLayout() {
       <Stack.Screen name="wa/[key]" options={{ title: '' }} />
       <Stack.Screen name="phone" options={{ title: 'Office phone line' }} />
       <Stack.Screen name="leads" options={{ title: 'My leads' }} />
-      <Stack.Screen name="lead/[id]" options={{ title: '' }} />
+      <Stack.Screen name="lead/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="tool/[id]" options={{ title: '' }} />
       <Stack.Screen name="qr" options={{ title: 'QR generator' }} />
       <Stack.Screen name="search" options={{ title: 'Search' }} />

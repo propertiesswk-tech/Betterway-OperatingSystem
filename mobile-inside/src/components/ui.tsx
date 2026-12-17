@@ -42,7 +42,7 @@ export function Txt({ variant = 'body', style, color, ...rest }: TextProps & { v
   return <Text {...rest} style={[v, color ? { color } : null, style]} />;
 }
 
-/** Clean Sovereign DIFC white header with optional back button and right actions. */
+/** Clean Frosted Sovereign white header with optional circular back button and right actions. */
 export function Header({ title, subtitle, right, onBack }: { title: string; subtitle?: string; right?: ReactNode; onBack?: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -52,19 +52,42 @@ export function Header({ title, subtitle, right, onBack }: { title: string; subt
         backgroundColor: t.header,
         paddingTop: insets.top + space.sm,
         paddingBottom: space.md,
-        paddingHorizontal: space.lg,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: t.border,
+        paddingHorizontal: 18,
+        borderBottomWidth: 1,
+        borderBottomColor: '#E6ECE9',
+        shadowColor: '#070E1A',
+        shadowOpacity: 0.04,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 3 },
+        elevation: 2,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 }}>
         {onBack ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={12} onPress={onBack} style={{ padding: 4 }}>
-            <Icon name="back" size={22} color={t.onHeader} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={12}
+            onPress={() => {
+              tap();
+              onBack();
+            }}
+            style={({ pressed }) => ({
+              width: 38,
+              height: 38,
+              borderRadius: 19,
+              backgroundColor: pressed ? '#E4ECE8' : '#F3F7F5',
+              borderWidth: 1,
+              borderColor: '#E5ECE9',
+              alignItems: 'center',
+              justifyContent: 'center',
+            })}
+          >
+            <Icon name="back" size={20} color={t.onHeader} />
           </Pressable>
         ) : null}
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={{ fontFamily: font.heavy, fontSize: onBack ? 20 : 26, color: t.onHeader }}>
+          <Text numberOfLines={1} style={{ fontFamily: font.heavy, fontSize: onBack ? 20 : 25, color: t.onHeader }}>
             {title}
           </Text>
           {subtitle ? (
@@ -113,14 +136,19 @@ export function Card({ children, style, onPress }: { children: ReactNode; style?
   const t = useTheme();
   const base: ViewStyle = {
     backgroundColor: t.surface,
-    borderRadius: radius.lg,
+    borderRadius: 22,
     padding: space.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: t.border,
+    borderWidth: 1,
+    borderColor: '#E6EBE8',
+    shadowColor: '#070E1A',
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 2,
   };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [base, { opacity: pressed ? 0.85 : 1 }, style]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [base, { opacity: pressed ? 0.88 : 1 }, style]}>
       {children}
     </Pressable>
   );
@@ -408,7 +436,7 @@ export function Segmented<T extends string>({
 }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: t.surfaceAlt, borderRadius: radius.pill, padding: 4, gap: 4 }}>
+    <View style={{ flexDirection: 'row', backgroundColor: '#EAF0ED', borderRadius: 22, padding: 4, gap: 4 }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -425,8 +453,17 @@ export function Segmented<T extends string>({
               alignItems: 'center',
               justifyContent: 'center',
               paddingVertical: 10,
-              borderRadius: radius.pill,
+              borderRadius: 18,
               backgroundColor: on ? t.surface : 'transparent',
+              ...(on
+                ? {
+                    shadowColor: '#070E1A',
+                    shadowOpacity: 0.07,
+                    shadowRadius: 8,
+                    shadowOffset: { width: 0, height: 2 },
+                    elevation: 2,
+                  }
+                : null),
             }}
           >
             <Text style={{ fontFamily: font.bold, fontSize: 14, color: on ? t.text : t.textMuted }}>{o.label}</Text>
@@ -447,11 +484,16 @@ export function SearchBar({ value, onChangeText, placeholder }: { value: string;
         alignItems: 'center',
         gap: space.sm,
         backgroundColor: t.surface,
-        borderRadius: radius.pill,
+        borderRadius: 22,
         paddingHorizontal: space.lg,
         borderWidth: 1,
-        borderColor: t.border,
-        minHeight: 46,
+        borderColor: '#E5ECE9',
+        minHeight: 50,
+        shadowColor: '#070E1A',
+        shadowOpacity: 0.04,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 3 },
+        elevation: 2,
       }}
     >
       <Icon name="search" size={18} color={t.textFaint} />
@@ -460,7 +502,7 @@ export function SearchBar({ value, onChangeText, placeholder }: { value: string;
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={t.textFaint}
-        style={{ flex: 1, fontFamily: font.regular, fontSize: 16, color: t.text, paddingVertical: 10 }}
+        style={{ flex: 1, fontFamily: font.regular, fontSize: 15.5, color: t.text, paddingVertical: 10 }}
       />
     </View>
   );

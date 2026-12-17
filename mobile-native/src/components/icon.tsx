@@ -59,6 +59,14 @@ const ICONS = {
   search: ['magnifyingglass', 'search'],
   card: ['person.text.rectangle.fill', 'badge'],
   download: ['arrow.down.circle.fill', 'download'],
+  back: ['chevron.left', 'arrow_back'],
+  desk: ['briefcase.fill', 'work'],
+  building: ['building.2.fill', 'apartment'],
+  shield: ['lock.shield.fill', 'shield'],
+  settings: ['gearshape.fill', 'settings'],
+  book: ['book.fill', 'menu_book'],
+  calendar: ['calendar', 'calendar_month'],
+  dialpad: ['circle.grid.3x3.fill', 'dialpad'],
 } satisfies Record<string, [SFSymbol, AndroidSymbol]>;
 
 export type IconName = keyof typeof ICONS;

@@ -28,7 +28,7 @@ export default function Inbox() {
   );
   const team = useDashboardOverview().data?.teamTaskSummary ?? [];
   const latest = summary.data?.channels ?? {};
-  const owners = /shabib|warda/i;
+  const ownerRole = /owner|partner|director/i;
 
   // People list: owners first for staff (one tap to reach the owner), most recent DMs first otherwise.
   const people = team
@@ -36,7 +36,7 @@ export default function Inbox() {
     .map((m) => ({ ...m, channel: user ? dmChannel(user.id, m.userId) : '', last: user ? latest[dmChannel(user.id, m.userId)] : undefined }))
     .sort((a, b) => {
       if (!user?.isOwner) {
-        const d = Number(owners.test(b.name)) - Number(owners.test(a.name));
+        const d = Number(ownerRole.test(b.designation)) - Number(ownerRole.test(a.designation));
         if (d) return d;
       }
       return (b.last?.created_at ?? '').localeCompare(a.last?.created_at ?? '');

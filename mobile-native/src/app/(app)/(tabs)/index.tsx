@@ -1,15 +1,21 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppUpdateBanner } from '@/components/app-update-banner';
 import { Icon, type IconName } from '@/components/icon';
 import { QuickInsideHome } from '@/components/quick-inside-home';
+import {
+  SirenActivityCard,
+  SirenFeaturedCard,
+  SirenFilterPills,
+  SirenReminderHero,
+  SirenTopBar,
+  type SirenAvatarPeer,
+} from '@/components/siren-ui';
 import { TaskRow } from '@/components/task-row';
 import {
   Avatar,
-  Button,
   Card,
   Divider,
   EmptyState,
@@ -17,27 +23,30 @@ import {
   IconBubble,
   KpiTile,
   ListRow,
-  ProgressBar,
   Row,
-  ScreenHeader,
   SectionHeader,
   Skeleton,
   Txt,
 } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { aed, eventTime, firstName, greeting, humanize, timeAgo } from '@/lib/format';
+import { aed, eventTime, humanize, timeAgo } from '@/lib/format';
 import { mapWebHrefToNativeRoute } from '@/lib/notifications-engine';
-import { Brand, radius, space, useTheme } from '@/lib/theme';
-import { useDashboardOverview } from '@/lib/use-dashboard';
-import { useApi } from '@/lib/use-api';
 import { syncAlarmNotifications } from '@/lib/office';
 import { ADMIN_ROLES, type OfficeNote } from '@/lib/shared/office';
+import { Brand, radius, space, useTheme } from '@/lib/theme';
 import type { DashboardOverview, Task } from '@/lib/types';
+import { useApi } from '@/lib/use-api';
+import { useDashboardOverview } from '@/lib/use-dashboard';
+
+type HomeFilter = 'all' | 'priority' | 'pipeline' | 'tools' | 'desk';
+type Suggestion = { icon: IconName; label: string; badge?: number; onPress: () => void };
 
 export default function Home() {
   const t = useTheme();
   const { user, hasPerm } = useAuth();
-  const { data, error, loading, refreshing, refresh, reload, updateTaskLocal, unreadNotifications } = useDashboardOverview(60_000);
+  const { data, error, loading, refreshing, refresh, reload, updateTaskLocal, unreadNotifications } =
+    useDashboardOverview(120_000);
+  const [filter, setFilter] = useState<HomeFilter>('all');
   const owner = !!user?.isOwner;
 
   const updateTask = (next: Task) => updateTaskLocal(next);
@@ -45,13 +54,15 @@ export default function Home() {
   const unread = unreadNotifications || (data?.criticalAlerts.filter((n) => !n.is_read).length ?? 0);
   const checkedIn = !!data?.teamTaskSummary.find((m) => m.userId === user?.id)?.checkedInToday;
   const pending = data?.kpis.pendingApprovalsCount ?? 0;
+  const openTasksCount = data?.myTasks.filter((x) => x.status !== 'Done').length ?? 0;
+
   const rawSuggestions: (Suggestion & { allowed?: boolean })[] = owner
     ? [
         { icon: 'approvals', label: 'Approvals', badge: pending, onPress: () => router.navigate('/approvals'), allowed: true },
         { icon: 'pipeline', label: 'Advisor Desk', onPress: () => router.push('/advisor-desk'), allowed: true },
         { icon: 'team', label: 'Team', onPress: () => router.navigate('/team'), allowed: true },
         { icon: 'calculator', label: 'Calculator', onPress: () => router.push('/calculator'), allowed: true },
-        { icon: 'doc', label: 'Academy', onPress: () => router.push('/academy'), allowed: true },
+        { icon: 'book', label: 'Academy', onPress: () => router.push('/academy'), allowed: true },
         { icon: 'personAdd', label: 'Enquiry', onPress: () => router.push('/new-lead'), allowed: true },
         { icon: 'plus', label: 'Task', onPress: () => router.push('/new-task'), allowed: true },
         { icon: 'bolt', label: 'Utilities', onPress: () => router.push('/utilities'), allowed: true },
@@ -80,7 +91,7 @@ export default function Home() {
           allowed: hasPerm('mortgage.calculators_access'),
         },
         {
-          icon: 'doc',
+          icon: 'book',
           label: 'Academy',
           onPress: () => router.push('/academy'),
           allowed: hasPerm('tools.academy_access'),
@@ -100,56 +111,234 @@ export default function Home() {
       ];
   const suggestions: Suggestion[] = rawSuggestions.filter((item) => item.allowed !== false);
 
-  const bellBg = unread > 0 ? (t.scheme === 'dark' ? '#3b1114' : '#fef2f2') : t.surfaceAlt;
-  const bellBorder = unread > 0 ? '#dc2626' : t.border;
-  const bellIconColor = unread > 0 ? (t.scheme === 'dark' ? '#fca5a5' : '#b91c1c') : t.text;
+  const eiborLabel = data ? `3M EIBOR ${Number(data.kpis.eibor3m).toFixed(2)}%` : 'Dubai HQ';
+  const locationLabel = `Business Bay · ${eiborLabel}`;
+
+  const reminderProps = owner
+    ? pending > 0
+      ? {
+          icon: 'approvals' as IconName,
+          title: 'Co-Owner Decision Queue',
+          subtitle: `${pending} approval${pending === 1 ? '' : 's'} waiting for governance sign-off`,
+          onPressReminder: () => router.navigate('/approvals'),
+        }
+      : {
+          icon: 'bolt' as IconName,
+          title: 'Live Desk Pulse',
+          subtitle: data
+            ? `${data.kpis.checkedInCount}/${data.kpis.totalStaffCount} in office · ${data.kpis.todayEnquiriesCount} new enquiries`
+            : 'Synchronizing live UAE mortgage desk telemetry…',
+          onPressReminder: () => router.navigate('/pipeline'),
+        }
+    : !checkedIn
+      ? {
+          icon: 'qr' as IconName,
+          title: 'Reception Check-In',
+          subtitle: 'Scan the Business Bay reception QR code to begin your shift',
+          onPressReminder: () => router.push('/check-in'),
+        }
+      : {
+          icon: 'clock' as IconName,
+          title: 'Daily Desk Reminder',
+          subtitle: `${openTasksCount} open task${openTasksCount === 1 ? '' : 's'} · Submit daily close before 18:00 GST`,
+          onPressReminder: () => router.push('/day-close'),
+        };
+
+  const filterItems = [
+    { key: 'all', label: 'See All' },
+    { key: 'priority', label: 'Priority', count: owner ? pending : openTasksCount },
+    { key: 'pipeline', label: 'Pipeline', count: data?.kpis.activeCasesCount },
+    { key: 'tools', label: 'Tools' },
+    { key: 'desk', label: 'Office Desk' },
+  ] as const;
+
+  const teamAvatars: SirenAvatarPeer[] = (data?.teamTaskSummary ?? []).map((m) => ({
+    id: m.userId,
+    name: m.name,
+    initials: m.initials,
+    avatarUrl: m.avatarUrl,
+  }));
+
+  const todays = data?.myTasks.filter((x) => x.due_date <= data.todayDubai) ?? [];
+  const doneToday = todays.filter((x) => x.status === 'Done').length;
+  const canAdvisorDesk = owner || hasPerm(['mortgage.eligibility_run', 'crm.cold_calling_desk']);
+  const canSocialHub = owner || hasPerm('tools.social_media_hub');
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: t.bg }}
       contentInsetAdjustmentBehavior="never"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.primary} />}>
-      <ScreenHeader
-        subtitle={`${greeting()} · ${new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', weekday: 'short', day: 'numeric', month: 'short' })}`}
-        title={firstName(user?.name) || 'Betterway'}
-        right={
-          <Row style={{ gap: space.sm }}>
-            <Pressable
-              onPress={() => router.push('/notifications')}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Notifications, ${unread} unread`}
-              style={[styles.roundBtn, { backgroundColor: bellBg, borderWidth: 1.5, borderColor: bellBorder }]}>
-              <Icon name="bell" size={20} color={bellIconColor} />
-              {unread > 0 ? (
-                <View style={[styles.bellBadge, { borderColor: t.bg }]}>
-                  <Txt style={styles.bellBadgeText}>{unread > 99 ? '99+' : String(unread)}</Txt>
-                </View>
-              ) : null}
-            </Pressable>
-            <Pressable onPress={() => router.push('/profile')} accessibilityLabel="Profile">
-              <Avatar name={user?.name} initials={user?.initials} url={user?.avatarUrl} size={36} />
-            </Pressable>
-          </Row>
-        }
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.brand} />}>
+      <SirenTopBar
+        avatarName={user?.name}
+        avatarInitials={user?.initials}
+        avatarUrl={user?.avatarUrl}
+        online={checkedIn}
+        onPressAvatar={() => router.push('/profile')}
+        eyebrow="My Office ▾"
+        locationLabel={locationLabel}
+        onPressLocation={() => router.push(owner ? '/calculator' : '/check-in')}
+        unreadCount={unread}
+        onPressBell={() => router.push('/notifications')}
       />
-      <View style={{ paddingHorizontal: space.xl, paddingBottom: 120 }}>
+
+      <View style={{ paddingHorizontal: space.xl, paddingBottom: 130 }}>
         <AppUpdateBanner />
         {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
-        <SearchBar />
-        <Suggestions items={suggestions} />
+
+        <SirenReminderHero
+          icon={reminderProps.icon}
+          title={reminderProps.title}
+          subtitle={reminderProps.subtitle}
+          onPressReminder={reminderProps.onPressReminder}
+          searchPlaceholder="Search cases, clients, BW-REF..."
+          onPressSearch={() => router.push('/search')}
+          onPressFilter={() => router.push('/utilities')}
+        />
+
+        <View style={{ marginTop: 14 }}>
+          <SirenFilterPills
+            items={filterItems}
+            selectedKey={filter}
+            onSelect={(k) => setFilter(k as HomeFilter)}
+          />
+        </View>
+
         {loading && !data ? (
-          <View style={{ gap: space.md }}>
-            <Skeleton height={170} />
-            <Skeleton height={110} />
-            <Skeleton height={220} />
+          <View style={{ gap: space.md, marginTop: space.lg }}>
+            <Skeleton height={186} />
+            <Skeleton height={124} />
+            <Skeleton height={210} />
           </View>
         ) : data ? (
           <>
-            {owner ? <OwnerHome data={data} onTask={updateTask} /> : <StaffHome data={data} onTask={updateTask} />}
-            <View style={{ marginTop: space.lg }}>
-              <OfficeDesk />
-            </View>
+            {/* RECOMMENDED HORIZONTAL FEATURED CAROUSEL */}
+            {filter !== 'desk' ? (
+              <View>
+                <SectionHeader
+                  title="Recommended"
+                  action="See all »"
+                  onAction={() => router.navigate('/pipeline')}
+                />
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 14, paddingHorizontal: space.xl }}
+                  style={{ marginHorizontal: -space.xl }}>
+                  {owner ? (
+                    <SirenFeaturedCard
+                      featured
+                      icon="bank"
+                      orgName="Live Loan Book"
+                      verifiedLabel="CBUAE Portfolio"
+                      headline={aed(data.kpis.loanBookAed)}
+                      metricSubtitle={`${data.kpis.activeCasesCount} active cases · DSA ${aed(data.kpis.expectedDsaAed)}`}
+                      avatars={teamAvatars}
+                      ctaLabel="Open"
+                      onPress={() => router.navigate('/pipeline')}
+                    />
+                  ) : (
+                    <SirenFeaturedCard
+                      featured
+                      icon="tasks"
+                      orgName="Today's Focus"
+                      verifiedLabel={checkedIn ? 'Checked In · HQ' : 'Advisor Desk'}
+                      headline={`${doneToday}/${todays.length} tasks`}
+                      metricSubtitle={`${data.kpis.activeCasesCount} active cases · ${data.kpis.totalLeadsCount} assigned leads`}
+                      avatars={teamAvatars}
+                      ctaLabel="Open"
+                      onPress={() => router.push(canAdvisorDesk ? '/advisor-desk' : '/tasks')}
+                    />
+                  )}
+
+                  {owner ? (
+                    <SirenFeaturedCard
+                      icon="approvals"
+                      orgName="Owner Quorum"
+                      verifiedLabel="2-of-2 Governance"
+                      headline={`${pending} Waiting`}
+                      metricSubtitle={
+                        pending > 0
+                          ? data.pendingApprovals.slice(0, 2).map((a) => a.title).join(' · ')
+                          : 'All Co-Owner approvals & seals cleared'
+                      }
+                      avatars={teamAvatars.slice(0, 2)}
+                      extraAvatarCount={0}
+                      ctaLabel="Open"
+                      onPress={() => router.navigate('/approvals')}
+                    />
+                  ) : (
+                    <SirenFeaturedCard
+                      icon={checkedIn ? 'clock' : 'qr'}
+                      orgName={checkedIn ? 'Daily Close' : 'Office Shift'}
+                      verifiedLabel="Business Bay HQ"
+                      headline={checkedIn ? 'Close Day' : 'Check In'}
+                      metricSubtitle={
+                        checkedIn
+                          ? 'Submit your daily close summary before sign-off'
+                          : 'Scan the reception QR code on arrival'
+                      }
+                      avatars={teamAvatars.slice(0, 2)}
+                      extraAvatarCount={0}
+                      ctaLabel="Open"
+                      onPress={() => router.push(checkedIn ? '/day-close' : '/check-in')}
+                    />
+                  )}
+
+                  <SirenFeaturedCard
+                    icon="calculator"
+                    orgName="CBUAE Quick Quote"
+                    verifiedLabel="Live Rate Desk"
+                    headline={`3M EIBOR ${Number(data.kpis.eibor3m).toFixed(2)}%`}
+                    metricSubtitle="50% DBR stress cap · LTV & cash-to-close breakdown"
+                    avatars={teamAvatars.slice(0, 3)}
+                    extraAvatarCount={0}
+                    ctaLabel="Open"
+                    onPress={() => router.push('/calculator')}
+                  />
+
+                  <SirenFeaturedCard
+                    icon="book"
+                    orgName="Growth & Academy"
+                    verifiedLabel="Betterway Studio"
+                    headline="Social & Academy"
+                    metricSubtitle="Daily reel packs, compliance & CBUAE 80% pass modules"
+                    avatars={teamAvatars.slice(0, 3)}
+                    extraAvatarCount={0}
+                    ctaLabel="Open"
+                    onPress={() => router.push(canSocialHub ? '/social-media' : '/academy')}
+                  />
+                </ScrollView>
+              </View>
+            ) : null}
+
+            {/* UNREAD NOTIFICATIONS & BETTERWAY INSIDE LIVE HUB */}
+            {filter === 'all' || filter === 'priority' ? <Alerts data={data} /> : null}
+            {filter === 'all' || filter === 'desk' ? <QuickInsideHome team={data.teamTaskSummary} /> : null}
+
+            {/* LATEST ACTIVITY STACK (TACTILE 24PX WHITE CARDS) */}
+            {filter === 'all' || filter === 'pipeline' || filter === 'priority' ? (
+              <LatestActivitySection data={data} owner={owner} filter={filter} />
+            ) : null}
+
+            {/* QUICK TOOLS SHORTCUT GRID */}
+            {filter === 'all' || filter === 'tools' ? <Suggestions items={suggestions} /> : null}
+
+            {/* ROLE WORKFLOWS, TASKS, TEAM PULSE & DEADLINES */}
+            {filter === 'all' || filter === 'priority' || filter === 'pipeline' ? (
+              owner ? (
+                <OwnerSections data={data} onTask={updateTask} showTeamPulse={filter !== 'priority'} />
+              ) : (
+                <StaffSections data={data} onTask={updateTask} />
+              )
+            ) : null}
+
+            {/* OFFICE DESK */}
+            {filter === 'all' || filter === 'desk' ? (
+              <View style={{ marginTop: space.lg }}>
+                <OfficeDesk />
+              </View>
+            ) : null}
           </>
         ) : null}
       </View>
@@ -157,61 +346,102 @@ export default function Home() {
   );
 }
 
-function Hero({ eyebrow, value, caption, chips }: { eyebrow: string; value: string; caption: string; chips: [string, string][] }) {
-  const t = useTheme();
+function LatestActivitySection({
+  data,
+  owner,
+  filter,
+}: {
+  data: DashboardOverview;
+  owner: boolean;
+  filter: HomeFilter;
+}) {
+  const activeStages = data.stageCounts.filter((s) => s.count > 0);
+  const displayStages = (activeStages.length > 0 ? activeStages : data.stageCounts).slice(0, 4);
+
   return (
-    <View style={[styles.hero, { backgroundColor: t.hero, borderRadius: t.cardRadius + 4 }]}>
-      <Image source={require('@/../assets/brand/mark.png')} style={styles.heroMark} contentFit="contain" />
-      <View style={[styles.heroBar, { backgroundColor: t.brand }]} />
-      <Txt variant="label" style={{ color: Brand.goldGleam }}>
-        {eyebrow}
-      </Txt>
-      <Txt style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Txt>
-      <Txt variant="caption" tone="heroMuted">
-        {caption}
-      </Txt>
-      <Row style={{ marginTop: space.lg, gap: space.sm, flexWrap: 'wrap' }}>
-        {chips.map(([k, v]) => (
-          <View key={k} style={styles.heroChip}>
-            <Txt variant="caption" tone="heroMuted">
-              {k}
-            </Txt>
-            <Txt variant="bodyStrong" tone="heroText">
-              {v}
-            </Txt>
-          </View>
+    <View>
+      <SectionHeader
+        title="Latest Activity"
+        action="See all »"
+        onAction={() => router.navigate('/pipeline')}
+      />
+      <View style={{ gap: 12 }}>
+        {owner && data.pendingApprovals.length > 0 && filter !== 'pipeline'
+          ? data.pendingApprovals.slice(0, 2).map((item) => (
+              <SirenActivityCard
+                key={`apr-${item.id}`}
+                icon="approvals"
+                accentColor="#D7B158"
+                eyebrow="Owner Governance · Verified"
+                headline={item.title}
+                subtitle={`Mode ${item.approval_mode === '2_OF_2' ? '2-of-2 Dual Owner' : '1-of-2 Co-Owner'} · ${humanize(item.status)}`}
+                tags={[
+                  humanize(item.approval_kind || 'Approval'),
+                  item.approval_mode === '2_OF_2' ? '2-of-2 Quorum' : '1-of-2 Quorum',
+                  humanize(item.status),
+                ]}
+                bookmarked
+                onPress={() => router.navigate('/approvals')}
+              />
+            ))
+          : null}
+
+        {displayStages.map((s) => (
+          <SirenActivityCard
+            key={s.code}
+            icon="pipeline"
+            accentColor={s.accentHex || '#0E6954'}
+            eyebrow={`Stage ${String(s.order).padStart(2, '0')} · Mortgage Pipeline`}
+            headline={s.label}
+            subtitle={`${s.count} active case${s.count === 1 ? '' : 's'} · Volume ${s.loanVolumeAed ? aed(s.loanVolumeAed) : 'AED 0'}`}
+            tags={[
+              s.shortLabel,
+              `${s.count} Case${s.count === 1 ? '' : 's'}`,
+              s.loanVolumeAed ? aed(s.loanVolumeAed) : 'Ready',
+            ]}
+            bookmarked={s.count > 0}
+            onPress={() => router.navigate({ pathname: '/pipeline', params: { stage: s.code } })}
+          />
         ))}
-      </Row>
+
+        {!owner && data.assignedClients.length > 0
+          ? data.assignedClients.slice(0, 2).map((c) => (
+              <SirenActivityCard
+                key={c.id}
+                icon="personAdd"
+                accentColor="#0E6954"
+                eyebrow={`${c.referenceCode} · Assigned Client`}
+                headline={c.contactName}
+                subtitle={`Property ${aed(c.propertyPriceAed)} · ${c.phoneDisplay}`}
+                tags={[humanize(c.status), c.sourceChannel, c.receivedDateDubai || 'Dubai']}
+                bookmarked
+                onPress={() => router.navigate({ pathname: '/pipeline', params: { view: 'leads' } })}
+              />
+            ))
+          : null}
+      </View>
     </View>
   );
 }
 
-function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task) => void }) {
+function OwnerSections({
+  data,
+  onTask,
+  showTeamPulse,
+}: {
+  data: DashboardOverview;
+  onTask: (t: Task) => void;
+  showTeamPulse: boolean;
+}) {
   const t = useTheme();
   const k = data.kpis;
-  const critical = data.teamTasks.filter((x) => x.status !== 'Done' && (x.priority === 'Critical' || x.due_date < data.todayDubai));
-  const maxStage = Math.max(1, ...data.stageCounts.map((s) => s.count));
+  const critical = data.teamTasks.filter(
+    (x) => x.status !== 'Done' && (x.priority === 'Critical' || x.due_date < data.todayDubai),
+  );
   const nameOf = (id: string) => data.teamTaskSummary.find((m) => m.userId === id)?.name.split(' ')[0];
 
   return (
     <View>
-      <Hero
-        eyebrow="Live loan book"
-        value={aed(k.loanBookAed)}
-        caption={`${k.activeCasesCount} active cases · expected DSA ${aed(k.expectedDsaAed)}`}
-        chips={[
-          ['3M EIBOR', `${Number(k.eibor3m).toFixed(3)}%`],
-          ['Leads', String(k.totalLeadsCount)],
-          ['In office', `${k.checkedInCount}/${k.totalStaffCount}`],
-        ]}
-      />
-
-      <Alerts data={data} />
-
-      <QuickInsideHome team={data.teamTaskSummary} />
-
       {k.pendingApprovalsCount > 0 || critical.length > 0 || k.activeFieldVisitsCount > 0 ? (
         <>
           <SectionHeader title="Needs you now" />
@@ -230,7 +460,10 @@ function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
                 <ListRow
                   left={<IconBubble name="warning" color={t.danger} />}
                   title={`${critical.length} critical or overdue task${critical.length > 1 ? 's' : ''}`}
-                  subtitle={critical.slice(0, 2).map((x) => `${x.title}${nameOf(x.assigned_to) ? ` (${nameOf(x.assigned_to)})` : ''}`).join(' · ')}
+                  subtitle={critical
+                    .slice(0, 2)
+                    .map((x) => `${x.title}${nameOf(x.assigned_to) ? ` (${nameOf(x.assigned_to)})` : ''}`)
+                    .join(' · ')}
                   onPress={() => router.push('/all-tasks')}
                 />
               </>
@@ -251,56 +484,63 @@ function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
       ) : null}
 
       <View style={styles.grid}>
-        <KpiTile icon="bolt" label="Enquiries today" value={String(k.todayEnquiriesCount)} onPress={() => router.navigate({ pathname: '/pipeline', params: { view: 'leads' } })} />
+        <KpiTile
+          icon="bolt"
+          label="Enquiries today"
+          value={String(k.todayEnquiriesCount)}
+          onPress={() => router.navigate({ pathname: '/pipeline', params: { view: 'leads' } })}
+        />
         <KpiTile icon="money" label="Expected DSA" value={aed(k.expectedDsaAed)} tone={t.accent} />
-        <KpiTile icon="pipeline" label="Active cases" value={String(k.activeCasesCount)} onPress={() => router.navigate('/pipeline')} />
-        <KpiTile icon="team" label="Team in office" value={`${k.checkedInCount}/${k.totalStaffCount}`} tone={t.info} onPress={() => router.navigate('/team')} />
+        <KpiTile
+          icon="pipeline"
+          label="Active cases"
+          value={String(k.activeCasesCount)}
+          onPress={() => router.navigate('/pipeline')}
+        />
+        <KpiTile
+          icon="team"
+          label="Team in office"
+          value={`${k.checkedInCount}/${k.totalStaffCount}`}
+          tone={t.info}
+          onPress={() => router.navigate('/team')}
+        />
       </View>
 
-      <SectionHeader title="Pipeline" action="Open" onAction={() => router.navigate('/pipeline')} />
-      <Card>
-        {data.stageCounts.map((s) => (
-          <Pressable key={s.code} onPress={() => router.navigate({ pathname: '/pipeline', params: { stage: s.code } })} style={styles.funnelRow}>
-            <Txt variant="caption" tone="muted" style={{ width: 82 }} numberOfLines={1}>
-              {s.shortLabel.replace(/^\d+\s/, '')}
-            </Txt>
-            <View style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: t.surfaceAlt, overflow: 'hidden' }}>
-              <View style={{ width: `${(s.count / maxStage) * 100}%`, minWidth: s.count ? 6 : 0, height: 10, borderRadius: 5, backgroundColor: s.accentHex }} />
-            </View>
-            <Txt variant="bodyStrong" style={{ width: 26, textAlign: 'right' }}>
-              {s.count}
-            </Txt>
-            <Txt variant="caption" tone="faint" style={{ width: 58, textAlign: 'right' }} numberOfLines={1}>
-              {s.loanVolumeAed ? aed(s.loanVolumeAed).replace('AED ', '') : '—'}
-            </Txt>
-          </Pressable>
-        ))}
-      </Card>
-
-      <SectionHeader title="Team pulse" action="All" onAction={() => router.navigate('/team')} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md, paddingRight: space.xl }} style={{ marginHorizontal: -space.xl, paddingLeft: space.xl }}>
-        {data.teamTaskSummary.map((m) => (
-          <Card key={m.userId} style={{ width: 128, alignItems: 'center' }} onPress={() => router.push({ pathname: '/staff/[id]', params: { id: m.userId } })}>
-            <Avatar name={m.name} initials={m.initials} url={m.avatarUrl} size={52} online={m.checkedInToday} />
-            <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: space.sm }}>
-              {m.name.split(' ')[0]}
-            </Txt>
-            <Txt variant="caption" tone="faint" numberOfLines={1}>
-              {m.designation}
-            </Txt>
-            <Row style={{ marginTop: space.sm, gap: 6 }}>
-              <Txt variant="caption" tone="muted">
-                {m.openCount} open
-              </Txt>
-              {m.criticalCount ? (
-                <Txt variant="caption" tone="danger">
-                  · {m.criticalCount}!
+      {showTeamPulse ? (
+        <>
+          <SectionHeader title="Team pulse" action="All »" onAction={() => router.navigate('/team')} />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: space.md, paddingRight: space.xl }}
+            style={{ marginHorizontal: -space.xl, paddingLeft: space.xl }}>
+            {data.teamTaskSummary.map((m) => (
+              <Card
+                key={m.userId}
+                style={{ width: 132, alignItems: 'center' }}
+                onPress={() => router.push({ pathname: '/staff/[id]', params: { id: m.userId } })}>
+                <Avatar name={m.name} initials={m.initials} url={m.avatarUrl} size={52} online={m.checkedInToday} />
+                <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: space.sm }}>
+                  {m.name.split(' ')[0]}
                 </Txt>
-              ) : null}
-            </Row>
-          </Card>
-        ))}
-      </ScrollView>
+                <Txt variant="caption" tone="faint" numberOfLines={1}>
+                  {m.designation}
+                </Txt>
+                <Row style={{ marginTop: space.sm, gap: 6 }}>
+                  <Txt variant="caption" tone="muted">
+                    {m.openCount} open
+                  </Txt>
+                  {m.criticalCount ? (
+                    <Txt variant="caption" tone="danger">
+                      · {m.criticalCount}!
+                    </Txt>
+                  ) : null}
+                </Row>
+              </Card>
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
 
       <Deadlines data={data} />
       <MyTasks data={data} onTask={onTask} />
@@ -308,66 +548,10 @@ function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
   );
 }
 
-function StaffHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task) => void }) {
-  const t = useTheme();
-  const { user } = useAuth();
-  const me = data.teamTaskSummary.find((m) => m.userId === user?.id);
-  const todays = data.myTasks.filter((x) => x.due_date <= data.todayDubai);
-  const done = todays.filter((x) => x.status === 'Done').length;
-
+function StaffSections({ data, onTask }: { data: DashboardOverview; onTask: (t: Task) => void }) {
   return (
     <View>
-      <Hero
-        eyebrow="Today"
-        value={`${done}/${todays.length || 0} done`}
-        caption={todays.length ? `${todays.length - done} task${todays.length - done === 1 ? '' : 's'} left for today` : 'No tasks due today'}
-        chips={[
-          ['My cases', String(data.kpis.activeCasesCount)],
-          ['My leads', String(data.kpis.totalLeadsCount)],
-          ['3M EIBOR', `${Number(data.kpis.eibor3m).toFixed(3)}%`],
-        ]}
-      />
-      {todays.length ? (
-        <View style={{ marginTop: space.md }}>
-          <ProgressBar value={done / todays.length} color={t.brand} />
-        </View>
-      ) : null}
-
-      <Alerts data={data} />
-
-      <QuickInsideHome team={data.teamTaskSummary} />
-
-      <Card style={{ marginTop: space.lg }}>
-        <View style={{ gap: space.md }}>
-          <Row style={{ alignItems: 'center' }}>
-            <IconBubble name={me?.checkedInToday ? 'checkCircle' : 'qr'} color={me?.checkedInToday ? t.success : t.accent} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Txt variant="bodyStrong">{me?.checkedInToday ? 'Checked in at the office' : 'Not checked in yet'}</Txt>
-              <Txt variant="caption" tone="muted">
-                {me?.checkedInToday ? 'Submit your daily close before you leave.' : 'Scan the reception QR to start your day.'}
-              </Txt>
-            </View>
-          </Row>
-          <Button small title={me?.checkedInToday ? 'Close day' : 'Check in'} kind={me?.checkedInToday ? 'secondary' : 'primary'} onPress={() => router.push(me?.checkedInToday ? '/day-close' : '/check-in')} />
-        </View>
-      </Card>
-
       <MyTasks data={data} onTask={onTask} />
-
-      {data.assignedClients.length ? (
-        <>
-          <SectionHeader title="My clients" action="All" onAction={() => router.navigate({ pathname: '/pipeline', params: { view: 'leads' } })} />
-          <Card padded={false}>
-            {data.assignedClients.slice(0, 5).map((c, i) => (
-              <View key={c.id}>
-                {i ? <Divider inset={16} /> : null}
-                <ListRow title={c.contactName} subtitle={`${c.referenceCode} · ${c.sourceChannel} · ${aed(c.propertyPriceAed)}`} right={<Txt variant="caption" tone="muted">{humanize(c.status)}</Txt>} chevron={false} />
-              </View>
-            ))}
-          </Card>
-        </>
-      ) : null}
-
       <Deadlines data={data} />
     </View>
   );
@@ -377,7 +561,7 @@ function MyTasks({ data, onTask }: { data: DashboardOverview; onTask: (t: Task) 
   const open = data.myTasks.filter((x) => x.status !== 'Done').slice(0, 6);
   return (
     <>
-      <SectionHeader title="My tasks" action="Add" onAction={() => router.push('/new-task')} />
+      <SectionHeader title="My tasks" action="Add +" onAction={() => router.push('/new-task')} />
       <Card padded={false}>
         {open.length ? (
           open.map((task, i) => (
@@ -521,42 +705,11 @@ function Alerts({ data }: { data: DashboardOverview }) {
   );
 }
 
-type Suggestion = { icon: IconName; label: string; badge?: number; onPress: () => void };
-
-/** Full-width search entry, the first thing on the home screen. */
-function SearchBar() {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={() => router.push('/search')}
-      accessibilityRole="search"
-      accessibilityLabel="Search clients, cases and people"
-      style={({ pressed }) => [styles.search, { backgroundColor: t.surfaceAlt, opacity: pressed ? 0.85 : 1 }]}>
-      <Icon name="search" size={19} color={t.text} />
-      <Txt style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: '600' }} numberOfLines={1}>
-        Search clients, cases
-      </Txt>
-      <Pressable
-        onPress={() => router.push('/utilities')}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel="Utilities"
-        style={[styles.searchChip, { backgroundColor: t.surface }]}>
-        <Icon name="bolt" size={14} color={t.text} />
-        <Txt variant="caption" style={{ fontWeight: '700' }}>
-          Tools
-        </Txt>
-      </Pressable>
-    </Pressable>
-  );
-}
-
-/** Grid of square shortcut tiles: the most-used actions one tap away. */
 function Suggestions({ items }: { items: Suggestion[] }) {
   const t = useTheme();
   return (
-    <View style={{ marginBottom: space.lg }}>
-      <SectionHeader title="Suggestions" />
+    <View style={{ marginBottom: space.md }}>
+      <SectionHeader title="Desk Shortcuts" />
       <View style={styles.tiles}>
         {items.map((it) => (
           <Pressable
@@ -565,10 +718,10 @@ function Suggestions({ items }: { items: Suggestion[] }) {
             accessibilityRole="button"
             accessibilityLabel={it.badge ? `${it.label}, ${it.badge} waiting` : it.label}
             style={({ pressed }) => [styles.tileWrap, pressed && { transform: [{ scale: 0.96 }] }]}>
-            <View style={[styles.tile, { backgroundColor: t.surfaceAlt, borderRadius: t.cardRadius }]}>
-              <Icon name={it.icon} size={26} color={t.text} />
+            <View style={[styles.tile, { backgroundColor: t.surface, borderColor: t.border, borderRadius: 20 }]}>
+              <Icon name={it.icon} size={24} color={Brand.teal} />
               {it.badge ? (
-                <View style={[styles.tileBadge, { backgroundColor: '#0e6954' }]}>
+                <View style={[styles.tileBadge, { backgroundColor: '#0E6954' }]}>
                   <Txt style={{ color: '#ffffff', fontSize: 11, fontWeight: '800' }}>{it.badge > 99 ? '99+' : it.badge}</Txt>
                 </View>
               ) : null}
@@ -587,76 +740,6 @@ function Suggestions({ items }: { items: Suggestion[] }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  hero: { padding: space.xl, overflow: 'hidden' },
-  heroMark: { position: 'absolute', right: -18, top: -10, width: 150, height: 165, opacity: 0.08 },
-  heroBar: { width: 28, height: 4, borderRadius: 2, marginBottom: space.md },
-  roundBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  bellBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    paddingHorizontal: 5,
-    backgroundColor: '#dc2626',
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bellBadgeText: { color: '#ffffff', fontSize: 10, fontWeight: '800', lineHeight: 12 },
-  unreadCountPill: {
-    backgroundColor: '#dc2626',
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-  },
-  unreadCountText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
-  alertCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    borderWidth: 1,
-    borderLeftWidth: 4,
-    borderRadius: radius.lg,
-    paddingHorizontal: space.md,
-    paddingVertical: space.md,
-  },
-  alertIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  alertSeverityPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-  },
-  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 54, borderRadius: radius.pill, paddingLeft: space.lg, paddingRight: 8 },
-  searchChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 38, paddingHorizontal: 12, borderRadius: radius.pill, flexShrink: 0 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg, justifyContent: 'space-between' },
-  tileWrap: { width: '23%', alignItems: 'center' },
-  tile: { width: '100%', aspectRatio: 1.1, alignItems: 'center', justifyContent: 'center' },
-  tileBadge: { position: 'absolute', top: 6, right: 6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
-  heroValue: { color: '#fff', fontSize: 34, lineHeight: 42, fontWeight: '800', letterSpacing: -1, marginTop: space.xs, fontVariant: ['tabular-nums'] },
-  heroChip: { flexGrow: 1, minWidth: 88, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.08)' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.lg },
-  funnelRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 7 },
-  deskAlertBadge: {
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
-    paddingHorizontal: 7,
-    backgroundColor: '#dc2626',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
 
 /** Home board, notes & alarms and invoices (same records as the web OS). Keeps phone alarms in sync. */
 function OfficeDesk() {
@@ -679,7 +762,12 @@ function OfficeDesk() {
     <View style={{ marginBottom: space.lg }}>
       <SectionHeader title="Office desk" />
       <Card padded={false}>
-        <ListRow title="Home board" subtitle="Daily tasks, completed & closings by department · tasks from → to" left={<IconBubble name="team" color={t.primary} />} onPress={() => router.push('/office/board')} />
+        <ListRow
+          title="Home board"
+          subtitle="Daily tasks, completed & closings by department · tasks from → to"
+          left={<IconBubble name="team" color={t.brand} />}
+          onPress={() => router.push('/office/board')}
+        />
         <Divider inset={64} />
         <ListRow
           title="Notes & alarms"
@@ -697,7 +785,12 @@ function OfficeDesk() {
         {canInvoices ? (
           <>
             <Divider inset={64} />
-            <ListRow title="Invoices" subtitle="UAE VAT invoices with IBAN, SWIFT & IFSC · share as PDF" left={<IconBubble name="doc" color={t.info} />} onPress={() => router.push('/office/invoices')} />
+            <ListRow
+              title="Invoices"
+              subtitle="UAE VAT invoices with IBAN, SWIFT & IFSC · share as PDF"
+              left={<IconBubble name="doc" color={t.info} />}
+              onPress={() => router.push('/office/invoices')}
+            />
           </>
         ) : null}
         {canCommissions ? (
@@ -716,7 +809,11 @@ function OfficeDesk() {
             <Divider inset={64} />
             <ListRow
               title={user?.role === 'OWNER' ? 'Warning register' : 'My warnings'}
-              subtitle={user?.role === 'OWNER' ? 'Issue warnings and track acknowledgement' : 'Read and acknowledge warnings issued to you'}
+              subtitle={
+                user?.role === 'OWNER'
+                  ? 'Issue warnings and track acknowledgement'
+                  : 'Read and acknowledge warnings issued to you'
+              }
               left={<IconBubble name="flag" color={t.danger} />}
               onPress={() => router.push('/office/warnings')}
             />
@@ -726,3 +823,71 @@ function OfficeDesk() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  unreadCountPill: {
+    backgroundColor: '#dc2626',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  unreadCountText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
+  alertCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderRadius: 20,
+    paddingHorizontal: space.md,
+    paddingVertical: space.md,
+  },
+  alertIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  alertSeverityPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg, justifyContent: 'space-between' },
+  tileWrap: { width: '23%', alignItems: 'center' },
+  tile: {
+    width: '100%',
+    aspectRatio: 1.08,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    shadowColor: '#070E1A',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
+  },
+  tileBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.lg },
+  deskAlertBadge: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 7,
+    backgroundColor: '#dc2626',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

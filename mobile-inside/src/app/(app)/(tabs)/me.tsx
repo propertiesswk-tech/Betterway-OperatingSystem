@@ -1,11 +1,13 @@
 import Constants from 'expo-constants';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Linking, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BwLive } from '../../../../modules/bw-live';
 import { Icon } from '@/components/icon';
-import { Avatar, Card, Header, ListRow, Pill, Screen, SectionTitle, Txt } from '@/components/ui';
+import { Avatar, Card, ListRow, Pill, Screen, SectionTitle, Txt } from '@/components/ui';
 import { UpdateBanner } from '@/components/update-notice';
 import { useAuth } from '@/lib/auth';
 import { getActiveApiBaseUrl } from '@/lib/config';
@@ -13,16 +15,17 @@ import { useLiveConnected } from '@/lib/live';
 import { deliveryHealth, registerForPush, type DeliveryHealth } from '@/lib/push';
 import { Brand, space, useTheme } from '@/lib/theme';
 
-/** Displays "Version 1.2.4 (build 8)" so staff and IT can verify the installed Betterway Inside build. */
+/** Displays "Version 1.3.0 (build 9)" so staff and IT can verify the installed Betterway Inside build. */
 function appVersionText(): string {
   const cfg = Constants.expoConfig;
-  const version = cfg?.version ?? '1.2.4';
-  const build = Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 8;
+  const version = cfg?.version ?? '1.3.0';
+  const build = Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 9;
   return `Version ${version}${build ? ` (build ${build})` : ''}`;
 }
 
 export default function Me() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { boot, hasPerm, signOut, biometricLabel, biometricEnabled, setBiometricEnabled } = useAuth();
   const live = useLiveConnected();
   if (!boot) return null;
@@ -33,17 +36,51 @@ export default function Me() {
 
   return (
     <Screen>
-      <Header title="You" />
-      <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 116 }}>
+        <LinearGradient
+          colors={['#DCEEE8', '#ECF4F1', '#F1EFE9']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            paddingTop: insets.top + 18,
+            paddingBottom: 24,
+            paddingHorizontal: 18,
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <View
+            style={{
+              width: 92,
+              height: 92,
+              borderRadius: 46,
+              borderWidth: 2.5,
+              borderColor: Brand.gold,
+              backgroundColor: '#FFFFFF',
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: '#070E1A',
+              shadowOpacity: 0.1,
+              shadowRadius: 14,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 4,
+            }}
+          >
+            <Avatar name={user.name} size={80} online={live} tone={Brand.midnight} />
+          </View>
+          <Txt variant="title" style={{ textAlign: 'center' }}>
+            {user.name}
+          </Txt>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+            <Pill label={user.role} tone={t.brand} />
+            <Pill label={live ? 'Live SSE Active' : 'Reconnecting…'} tone={live ? t.success : t.warning} />
+          </View>
+        </LinearGradient>
+
         <UpdateBanner />
-        <View style={{ alignItems: 'center', padding: space.xl, gap: space.sm }}>
-          <Avatar name={user.name} size={84} tone={Brand.midnight} />
-          <Txt variant="title">{user.name}</Txt>
-          <Txt variant="muted">{user.role}</Txt>
-        </View>
 
         <SectionTitle>My line & live status</SectionTitle>
-        <Card style={{ marginHorizontal: space.lg, gap: space.md }}>
+        <Card style={{ marginHorizontal: 18, borderRadius: 24, gap: space.md }}>
           <Row label="Live connection" ok={live} text={live ? 'Connected to Betterway OS' : 'Reconnecting…'} />
           <Row
             label="Cloud PBX"
@@ -61,7 +98,7 @@ export default function Me() {
         {showSocial || showApps || showAcademy ? (
           <>
             <SectionTitle>Learn & Grow</SectionTitle>
-            <Card style={{ marginHorizontal: space.lg, padding: 0, overflow: 'hidden' }}>
+            <Card style={{ marginHorizontal: 18, borderRadius: 24, padding: 0, overflow: 'hidden' }}>
               {showSocial ? (
                 <ListRow
                   title="Social Media Hub"
@@ -91,7 +128,7 @@ export default function Me() {
         ) : null}
 
         <SectionTitle>Security</SectionTitle>
-        <Card style={{ marginHorizontal: space.lg, gap: space.md }}>
+        <Card style={{ marginHorizontal: 18, borderRadius: 24, gap: space.md }}>
           {biometricLabel ? (
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View style={{ flex: 1 }}>
@@ -106,7 +143,7 @@ export default function Me() {
         </Card>
 
         <SectionTitle>Account</SectionTitle>
-        <Card style={{ marginHorizontal: space.lg, padding: 0, overflow: 'hidden' }}>
+        <Card style={{ marginHorizontal: 18, borderRadius: 24, padding: 0, overflow: 'hidden' }}>
           <ListRow
             title="Open Betterway OS"
             subtitle="Full web Mortgage Desk, Pipeline & Owner Suite"
@@ -155,7 +192,7 @@ function InstantAlerts({ userId }: { userId: number }) {
   return (
     <>
       <SectionTitle>Instant alerts</SectionTitle>
-      <Card style={{ marginHorizontal: space.lg, gap: space.md }}>
+      <Card style={{ marginHorizontal: 18, borderRadius: 24, gap: space.md }}>
         <FixRow
           label="Notifications"
           ok={h.notifications}

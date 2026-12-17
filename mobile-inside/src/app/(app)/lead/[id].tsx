@@ -1,13 +1,21 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BwLive } from '../../../../modules/bw-live';
-import { ActionCircle, Button, Card, Chips, Empty, Field, Header, Loading, Pill, SectionTitle, Sheet, Txt } from '@/components/ui';
+import {
+  SirenActionCapsule,
+  SirenActivityCard,
+  SirenAttributeStrip,
+  SirenBentoPair,
+  SirenDetailHeader,
+  SirenMedallionSheet,
+} from '@/components/siren-ui';
+import { ActionCircle, Button, Card, Chips, Empty, Field, Loading, Sheet, Txt } from '@/components/ui';
 import { apiPost, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dateTime, dubaiDate, dubaiIso } from '@/lib/format';
-import { statusTone } from '@/lib/status';
 import { Brand, space, useTheme } from '@/lib/theme';
 import type { VaultLead } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
@@ -20,6 +28,8 @@ const FOLLOW_UPS = [
   { label: 'Next week', days: 7 },
 ] as const;
 
+type DetailTab = 'profile' | 'activity';
+
 interface RevealedPii {
   clientName: string;
   phone: string;
@@ -29,11 +39,13 @@ interface RevealedPii {
 
 export default function LeadDetail() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { boot, refreshBoot } = useAuth();
   const vault = useApi<{ ok?: boolean; isOwner?: boolean; leads: VaultLead[] }>('/api/crm-vault/leads');
   const lead = (vault.data?.leads ?? []).find((r) => String(r.id) === String(id));
 
+  const [detailTab, setDetailTab] = useState<DetailTab>('profile');
   const [sheet, setSheet] = useState<null | 'remark' | 'sms' | 'whatsapp' | 'reveal'>(null);
   const [outcome, setOutcome] = useState('Called');
   const [body, setBody] = useState('');
@@ -59,7 +71,7 @@ export default function LeadDetail() {
   if (!lead) {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg }}>
-        <Header title="Vault Lead" onBack={() => router.back()} />
+        <SirenDetailHeader title="Vault Lead" verifiedLabel="FLAG_SECURE" onBack={() => router.back()} />
         <Empty icon="leads" title="Lead not available" body="It may have been recalled or reassigned." />
       </View>
     );
@@ -191,86 +203,159 @@ export default function LeadDetail() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <Header
-        title={displayName}
-        subtitle={isUnmasked ? `${lead.vaultRef} · FLAG_SECURE active` : 'Protected Vault lead · number hidden'}
-        onBack={() => router.back()}
-      />
+    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 48 }}
-        refreshControl={<RefreshControl refreshing={vault.refreshing} onRefresh={vault.refresh} />}
+        contentContainerStyle={{ paddingBottom: 120 }}
+        refreshControl={<RefreshControl refreshing={vault.refreshing} onRefresh={vault.refresh} tintColor={t.brand} />}
       >
-        <View style={{ padding: space.xl, gap: space.lg }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-            <Pill label={lead.status} tone={statusTone(lead.status, t)} />
-            <Pill label={lead.mortgagePurpose || 'Mortgage'} />
-            <Pill label={isUnmasked ? 'Unmasked' : 'Masked Vault'} tone={isUnmasked ? t.success : Brand.midnight} />
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+        <SirenDetailHeader
+          title={lead.vaultRef}
+          verifiedLabel={isUnmasked ? 'Unmasked · FLAG_SECURE' : 'FLAG_SECURE Protected'}
+          onBack={() => router.back()}
+          rightIcon="note"
+          rightLabel="Add Vault remark"
+          onPressRight={() => setSheet('remark')}
+        />
+
+        <SirenMedallionSheet<DetailTab>
+          medallionIcon={isUnmasked ? 'leads' : 'shield'}
+          medallionText={isUnmasked ? displayName : undefined}
+          medallionTone={isUnmasked ? '#0E6954' : Brand.midnight}
+          title={displayName}
+          subtitle={lead.loanBand || lead.mortgagePurpose || 'Protected Vault File'}
+          tags={[lead.status, lead.mortgagePurpose || 'Mortgage', isUnmasked ? 'Unmasked' : 'FLAG_SECURE']}
+          tabs={[
+            { value: 'profile', label: 'Vault Profile', icon: 'shield' },
+            { value: 'activity', label: 'Activity & Remarks', icon: 'note' },
+          ]}
+          activeTab={detailTab}
+          onTabChange={setDetailTab}
+        >
+          <SirenAttributeStrip
+            items={[
+              { icon: 'pin', tone: '#0E6954', value: lead.communityArea || 'Dubai', label: 'Community' },
+              { icon: 'money', tone: Brand.gold, value: lead.loanBand || 'UAE Mortgage', label: 'Loan Band' },
+              { icon: 'shield', tone: Brand.midnight, value: lead.source || 'Vault', label: 'Source' },
+            ]}
+          />
+
+          <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 4 }}>
             <ActionCircle icon="call" label="Call" tone={t.success} onPress={() => void callVaultLead()} disabled={busy} />
             <ActionCircle icon="chat" label="WhatsApp" tone={t.whatsapp} onPress={() => setSheet('whatsapp')} />
             <ActionCircle icon="sms" label="SMS" tone={t.brand} onPress={() => setSheet('sms')} />
             <ActionCircle icon="note" label="Remark" tone={Brand.gold} onPress={() => setSheet('remark')} />
           </View>
-          {isOwner && !revealed ? (
-            <Button label="Audited Co-Owner Reveal" icon="eye" tone="secondary" onPress={() => setSheet('reveal')} />
-          ) : null}
-        </View>
 
-        <SectionTitle>Mortgage Vault Profile</SectionTitle>
-        <Card style={{ marginHorizontal: space.lg, gap: space.md }}>
-          {[
-            ['Vault Ref', lead.vaultRef],
-            ['Client', isUnmasked ? displayName : 'Hidden by Betterway Vault'],
-            ['Phone', displayPhone || `•••• ${lead.phoneLast4}`],
-            ...(displayEmail ? [['Email', displayEmail]] : []),
-            ['Community', lead.communityArea],
-            ['Purpose', lead.mortgagePurpose],
-            ['Loan Band', lead.loanBand],
-            ['Source', lead.source],
-            ...(revealed?.privateDetails ? [['Private Details', revealed.privateDetails]] : []),
-          ]
-            .filter(([, v]) => v)
-            .map(([k, v]) => (
-              <View key={k} style={{ flexDirection: 'row', gap: space.md }}>
-                <Txt variant="muted" style={{ width: 112 }}>
-                  {k}
-                </Txt>
-                <Txt style={{ flex: 1 }}>{v}</Txt>
-              </View>
-            ))}
-          {lead.advisorBrief ? (
-            <View style={{ gap: 4, marginTop: space.sm }}>
-              <Txt variant="label">Advisor brief</Txt>
-              <Txt>{lead.advisorBrief}</Txt>
-            </View>
-          ) : null}
-        </Card>
-
-        <SectionTitle>Session activity & remarks</SectionTitle>
-        {localHistory.length === 0 ? (
-          <Empty
-            icon="note"
-            title="Log every client touchpoint"
-            body="After each masked call or message, add a structured remark with outcome and next follow-up date."
+          <SirenBentoPair
+            items={[
+              {
+                icon: 'call',
+                tone: '#0E6954',
+                label: 'Phone',
+                value: displayPhone || `•••• ${lead.phoneLast4}`,
+                subvalue: isUnmasked ? 'Direct PBX ready' : 'Masked outreach',
+              },
+              {
+                icon: isUnmasked ? 'eye' : 'lock',
+                tone: isUnmasked ? '#0E6954' : Brand.midnight,
+                label: 'Share Mode',
+                value: isUnmasked ? 'Revealed' : 'Masked',
+                subvalue: 'FLAG_SECURE active',
+              },
+            ]}
           />
-        ) : (
-          <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
-            {localHistory.map((it) => (
-              <Card key={it.key} style={{ gap: 4 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
-                  <Txt variant="label" style={{ flex: 1 }}>
-                    {it.head}
-                  </Txt>
-                  <Txt variant="small">{dateTime(it.at)}</Txt>
-                </View>
-                {it.text ? <Txt>{it.text}</Txt> : null}
+
+          {detailTab === 'profile' ? (
+            <View style={{ gap: 14 }}>
+              {isOwner && !revealed ? (
+                <Button
+                  label="Audited Co-Owner Reveal"
+                  icon="eye"
+                  tone="secondary"
+                  onPress={() => setSheet('reveal')}
+                  style={{ borderRadius: 18 }}
+                />
+              ) : null}
+
+              <Card style={{ backgroundColor: '#F7FAF8', borderRadius: 22, gap: space.md }}>
+                {[
+                  ['Vault Ref', lead.vaultRef],
+                  ['Client', isUnmasked ? displayName : 'Hidden by Betterway Vault'],
+                  ['Phone', displayPhone || `•••• ${lead.phoneLast4}`],
+                  ...(displayEmail ? [['Email', displayEmail]] : []),
+                  ['Community', lead.communityArea],
+                  ['Purpose', lead.mortgagePurpose],
+                  ['Loan Band', lead.loanBand],
+                  ['Source', lead.source],
+                  ...(revealed?.privateDetails ? [['Private Details', revealed.privateDetails]] : []),
+                ]
+                  .filter(([, v]) => v)
+                  .map(([k, v]) => (
+                    <View key={k} style={{ flexDirection: 'row', gap: space.md }}>
+                      <Txt variant="muted" style={{ width: 112 }}>
+                        {k}
+                      </Txt>
+                      <Txt style={{ flex: 1 }}>{v}</Txt>
+                    </View>
+                  ))}
+                {lead.advisorBrief ? (
+                  <View style={{ gap: 4, marginTop: space.xs }}>
+                    <Txt variant="label">Advisor brief</Txt>
+                    <Txt>{lead.advisorBrief}</Txt>
+                  </View>
+                ) : null}
               </Card>
-            ))}
-          </View>
-        )}
+            </View>
+          ) : localHistory.length === 0 ? (
+            <Empty
+              icon="note"
+              title="Log every client touchpoint"
+              body="After each masked call or message, add a structured remark with outcome and next follow-up date."
+            />
+          ) : (
+            <View style={{ gap: 12 }}>
+              {localHistory.map((it) => (
+                <SirenActivityCard
+                  key={it.key}
+                  icon="note"
+                  tone="#0E6954"
+                  orgTitle={lead.vaultRef}
+                  verifiedText="Recorded in Vault session"
+                  metaRight={dateTime(it.at)}
+                  badgeIcon="checkCircle"
+                  badgeTone="#0E6954"
+                  headline={it.head}
+                  subtitle={it.text || 'Outreach logged'}
+                  pills={['FLAG_SECURE', lead.status]}
+                />
+              ))}
+            </View>
+          )}
+        </SirenMedallionSheet>
       </ScrollView>
+
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          paddingHorizontal: 18,
+          paddingTop: 10,
+          paddingBottom: Math.max(insets.bottom, 14),
+          backgroundColor: 'rgba(255,255,255,0.94)',
+          borderTopWidth: 1,
+          borderTopColor: '#EBF0EE',
+        }}
+      >
+        <SirenActionCapsule
+          label="Call Vault Client"
+          icon="call"
+          loading={busy}
+          disabled={busy}
+          onPress={() => void callVaultLead()}
+        />
+      </View>
 
       <Sheet visible={sheet === 'remark'} onClose={() => setSheet(null)} title="Add Vault remark">
         <Chips

@@ -42,8 +42,8 @@ export default function InsideLatestAppsScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const cfg = Constants.expoConfig;
-  const currentVersion = String(cfg?.version ?? '1.2.4');
-  const currentBuild = Number(Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 8) || 8;
+  const currentVersion = String(cfg?.version ?? '1.3.0');
+  const currentBuild = Number(Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 9) || 9;
 
   const fetchReleases = useCallback(async () => {
     try {
@@ -144,8 +144,8 @@ export default function InsideLatestAppsScreen() {
           'Betterway Inside',
           'LiveKit HD Calling, Always-On Alerts, Social Media Hub & Client Vault',
           insideRel,
-          '1.2.4',
-          8,
+          '1.3.0',
+          9,
           '/api/public/inside/apk',
           true,
         )}
@@ -154,8 +154,8 @@ export default function InsideLatestAppsScreen() {
           'Betterway OS',
           'Full UAE Mortgage Advisory, CBUAE Calculators, Social Media Hub & Approvals',
           osRel,
-          '4.2.2',
-          52,
+          '4.3.0',
+          53,
           '/api/public/app/apk',
           false,
         )}
