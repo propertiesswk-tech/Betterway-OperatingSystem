@@ -57,13 +57,11 @@ export default function Chats() {
     );
   }, [vaultRes.data, q]);
 
-  const heroSubtitle = useMemo(() => {
-    const linePart = boot?.line.extension ? `PBX Ext ${boot.line.extension.number}` : 'Cloud PBX Ready';
-    const eiborPart = boot?.eibor?.threeMonth
-      ? `3M EIBOR ${Number(boot.eibor.threeMonth).toFixed(2)}%`
-      : 'Dubai GST';
-    return `${linePart} · ${eiborPart}`;
-  }, [boot?.eibor?.threeMonth, boot?.line.extension]);
+  const linePart = boot?.line.extension ? `PBX Ext ${boot.line.extension.number}` : 'Cloud PBX Ready';
+  const eiborPart = boot?.eibor?.threeMonth
+    ? `3M EIBOR ${Number(boot.eibor.threeMonth).toFixed(2)}%`
+    : 'Dubai GST';
+  const heroSubtitle = `${linePart} · ${eiborPart}`;
 
   const filterOptions = useMemo(
     () => [
