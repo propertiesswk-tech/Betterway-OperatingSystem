@@ -212,14 +212,14 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     moduleId: 'mortgage_desk_rates',
     label: 'Apply Custom Underwriting Policy Overrides',
     description: 'Override stress rate, DBR cap, bonus credit %, or SE turnover multiples.',
-    defaultRoles: ['OWNER', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'],
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'],
   },
   {
     key: 'mortgage.live_rates_edit',
     moduleId: 'mortgage_desk_rates',
     label: 'Edit Live EIBOR & 24-Bank Rate Sheets',
     description: 'Sync CBUAE EIBOR benchmarks and update fixed/variable lender matrices.',
-    defaultRoles: ['OWNER', 'OPERATIONS_MANAGER', 'IT_MARKETING'],
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'OPERATIONS_MANAGER', 'IT_MARKETING'],
   },
   {
     key: 'mortgage.calculators_access',
@@ -256,7 +256,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     moduleId: 'case_logins_vault',
     label: 'Verify / Reject 18-Doc CBUAE Client Vault',
     description: 'Approve KYC, salary, AECB, and property documents for bank dispatch.',
-    defaultRoles: ['OWNER', 'OPERATIONS_MANAGER', 'TEAM_MANAGER'],
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'OPERATIONS_MANAGER', 'TEAM_MANAGER'],
   },
   {
     key: 'cases.bank_mail_dispatch',
@@ -270,7 +270,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     moduleId: 'case_logins_vault',
     label: 'Assign Encrypted CRM Privacy Vault Leads',
     description: 'Allocate masked HNW vault contacts to licensed mortgage advisors.',
-    defaultRoles: ['OWNER', 'TEAM_MANAGER'],
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER'],
   },
   {
     key: 'cases.client_portal_reset',
@@ -286,21 +286,21 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     moduleId: 'pipeline_disbursal',
     label: 'Advance 12-Step Mortgage Pipeline Stages',
     description: 'Move deals from Pre-Approval through Valuation, FOL, DLD & Disbursal.',
-    defaultRoles: ['OWNER', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'ADVISOR'],
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'ADVISOR'],
   },
   {
     key: 'pipeline.valuation_manage',
     moduleId: 'pipeline_disbursal',
     label: 'Order & Record Property Valuations',
     description: 'Track panel valuation firms, fees, appraised values, and shortfalls.',
-    defaultRoles: ['OWNER', 'OPERATIONS_MANAGER', 'TEAM_MANAGER'],
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'OPERATIONS_MANAGER', 'TEAM_MANAGER'],
   },
   {
     key: 'pipeline.fol_dld_manage',
     moduleId: 'pipeline_disbursal',
     label: 'Manage FOL, Developer NOC & DLD Transfer',
     description: 'Coordinate final offer letters, NOCs, trustee dates, and manager cheques.',
-    defaultRoles: ['OWNER', 'OPERATIONS_MANAGER'],
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'OPERATIONS_MANAGER'],
   },
   {
     key: 'pipeline.disbursal_close',
@@ -366,7 +366,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     moduleId: 'finance_vat',
     label: 'Import Bank Statements & Year-End Close',
     description: 'Upload corporate CSV statements and lock closed financial periods.',
-    defaultRoles: ['OWNER'],
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN'],
   },
 
   // 6. Owner & HR Governance (6)
@@ -398,7 +398,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     moduleId: 'owner_hr_governance',
     label: 'Generate MOHRE WPS (.SIF) & EOSB Payroll',
     description: 'Export monthly WPS payroll files and calculate UAE Labour Law gratuity.',
-    defaultRoles: ['OWNER', 'HR_MANAGER'],
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER'],
   },
   {
     key: 'governance.field_gps_monitor',

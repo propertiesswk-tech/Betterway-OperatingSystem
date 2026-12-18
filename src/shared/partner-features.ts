@@ -10,6 +10,8 @@ export const PARTNER_FEATURES = [
   { key: 'bank_updates', label: 'Bank updates', hint: 'Rate and policy news from Betterway', default: true },
   { key: 'documents', label: 'Documents centre', hint: 'Checklists, agreement and marketing kit', default: true },
   { key: 'tutorials', label: 'Tutorials', hint: 'Short how-to videos and guides', default: true },
+  { key: 'digital_assets', label: 'Marketing studio', hint: 'Co-branded posts, stories, flyers and cards with the partner\u2019s details', default: true },
+  { key: 'mortgage_tools', label: 'Mortgage tools', hint: 'Affordability, monthly payment and buying-cost calculators', default: true },
   { key: 'refer_earn', label: 'Refer and earn', hint: 'Invite other agents or affiliates', default: true },
   { key: 'client_link', label: 'Personal client link', hint: 'A tracked website link and QR code', default: true },
   { key: 'update_requests', label: 'Ask for an update', hint: 'Ping the Betterway team about a client', default: true },

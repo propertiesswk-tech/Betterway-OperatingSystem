@@ -241,7 +241,19 @@ function WrappedShellRoute({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** hub.betterwaymortgages.ae serves only the partner hub; every path opens it. */
+const IS_HUB_HOST = typeof window !== 'undefined' && /^hub\./i.test(window.location.hostname);
+
 export function App() {
+  if (IS_HUB_HOST) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <AppErrorBoundary>
+          <PartnerPortalPage />
+        </AppErrorBoundary>
+      </MotionConfig>
+    );
+  }
   return (
     <MotionConfig reducedMotion="user">
       <AppErrorBoundary>
@@ -257,6 +269,7 @@ export function App() {
           {/* Public Client, Partner, Kiosk & App Install Routes */}
           <Route path="/portal" element={<PortalPage />} />
           <Route path="/partner-portal" element={<PartnerPortalPage />} />
+          <Route path="/hub/*" element={<PartnerPortalPage />} />
           <Route path="/kiosk" element={<ReceptionQrPage kioskMode />} />
           <Route path="/reception-qr" element={<ReceptionQrPage />} />
           <Route path="/reception-qr/poster" element={<ReceptionQrPosterPage />} />

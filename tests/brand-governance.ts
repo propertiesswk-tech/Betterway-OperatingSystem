@@ -320,3 +320,14 @@ for (const rel of filesToScan) {
 }
 
 console.log('PASS: Task 1 brand-governance verified (9 staff / 7 roles, DIFC palette, corporate footer, zero SWK leakage).')
+
+// Office Admin: every non-owner-locked permission, company-wide case view, never Owner.
+{
+  const { RBAC_PERMISSIONS } = await import('../src/shared/rbac-matrix')
+  const officeAdmin = BW_STAFF_ACCOUNTS.find(a => a.role === 'OFFICE_ADMIN')!
+  assert.equal(getCaseLoginScope(officeAdmin), 'OPERATIONS_TEAM_DESK', 'Office Admin sees every case')
+  assert.equal(isOwnerBwUser(officeAdmin), false, 'Office Admin is never Owner')
+  for (const p of RBAC_PERMISSIONS) {
+    assert.equal(p.defaultRoles.includes('OFFICE_ADMIN'), !p.ownerLocked, `OFFICE_ADMIN default for ${p.key}`)
+  }
+}
