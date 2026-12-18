@@ -6,6 +6,7 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Hub news retry (`src/server/lib/dubai-news.ts`):** when a server instance has no headlines yet (for example its first fetch timed out on a cold start), it retries after 2 minutes instead of 30.
 - **Cloud Run deploy workflow (`.github/workflows/deploy-cloudrun.yml`):** deploys `main` to the `betterway-os` Cloud Run service behind `os.` and `hub.betterwaymortgages.ae` after green CI, or on demand. Needs repository variables `GCP_PROJECT_ID` and `GCP_REGION` and either Workload Identity secrets or `GCP_SA_KEY`. See `docs/AWS_CLOUDFLARE_DEPLOYMENT.md`. `hub.betterwaymortgages.ae` is now a Worker custom domain on `betterway-os-edge`.
 - **Partner Hub, app icons and Office Admin access:**
   - `hub.betterwaymortgages.ae` serves the Partner Portal. The sign-in page matches the OS login, with a live Dubai mortgage and property news bulletin, EIBOR and best fixed rate, and a register tab (`POST /api/v1/partner-portal/apply`, `GET /api/v1/partner-portal/news`).

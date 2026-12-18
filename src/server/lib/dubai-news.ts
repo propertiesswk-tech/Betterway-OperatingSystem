@@ -23,6 +23,8 @@ const FEEDS: Array<{ topic: string; q: string }> = [
 ]
 
 const TTL_MS = 30 * 60 * 1000
+// A failed fetch (e.g. a cold instance timing out) is retried soon instead of waiting a full TTL.
+const EMPTY_RETRY_MS = 2 * 60 * 1000
 const FETCH_TIMEOUT_MS = 4500
 let cache: NewsFeed | null = null
 let inflight: Promise<NewsFeed> | null = null
@@ -109,14 +111,14 @@ async function refresh(): Promise<NewsFeed> {
   const results = await Promise.allSettled(FEEDS.map(f => fetchFeed(f.topic, f.q)))
   const items = mergeNews(results.map(r => (r.status === 'fulfilled' ? r.value : [])))
   const feed: NewsFeed = { items, fetchedAt: new Date().toISOString(), live: items.length > 0 }
-  // Keep the last good bulletin when a refresh comes back empty, and wait a full TTL before trying again.
+  // Keep the last good bulletin when a refresh comes back empty.
   cache = feed.live || !cache ? feed : { ...cache, fetchedAt: feed.fetchedAt }
   return cache
 }
 
 /** Cached bulletin; refreshes in the background once stale. */
 export async function getDubaiNews(): Promise<NewsFeed> {
-  const fresh = cache && Date.now() - Date.parse(cache.fetchedAt) < TTL_MS
+  const fresh = cache && Date.now() - Date.parse(cache.fetchedAt) < (cache.live ? TTL_MS : EMPTY_RETRY_MS)
   if (fresh && cache) return cache
   if (!inflight) inflight = refresh().finally(() => (inflight = null))
   if (cache) return cache
