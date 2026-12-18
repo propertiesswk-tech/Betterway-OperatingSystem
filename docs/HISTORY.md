@@ -6,6 +6,10 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Partner Portal for Agents & Affiliates, Plans and Per-Partner Terms (`src/server/routes/partner-portal.ts`, `src/server/domain/partner-portal-insights.ts`, `src/web/pages/partner-portal/`):**
+  - Partner registration accepts affiliates (introducers without a RERA card) alongside RERA agents, and an optional `invitedBy` partner code for refer-and-earn.
+  - Rebuilt `/partner-portal`: revenue (paid, processing, expected, loan volume), case distribution, monthly activity, conversion, clients with a stage tracker and update requests, payouts with a payout clock and readiness checklist, earnings calculator, bank updates, documents centre, tutorials, refer-and-earn and a personal client link. Each section is gated server-side by the partner's features.
+  - Added `partner_plans`, `partner_announcements` and `partner_resources`, plus per-partner plan, custom payout terms, feature overrides and Betterway contact (`GET`/`PUT /api/v1/partners/:id/terms`). Plans and payout terms are Owner / Office Admin only; every change is audited. Corporate-only payouts and Dual-Owner approval are unchanged. See `docs/WEBSITE_INTEGRATION.md` §1b.
 - **Dual AWS Production Stacks, Container Hardening & CI/CD (`deploy/lightsail/`, `infra/aws/`, `.github/workflows/`):**
   - Replaced legacy container/CI definitions with 3-stage `node:22-bookworm-slim` `Dockerfile` (Chromium PDF + Noto/Liberation fonts + Poppler + `curl` `/api/health` check on port `8080`, non-root `node` user, `scripts/start-server.mjs` hydrating `BW_SECRETS_JSON` into `../dist/server/index.mjs`).
   - Added **Stack A (`deploy/lightsail/docker-compose.yml`)**: `betterwayos` (`SCHEDULER_ENABLED=true`) + `cloudflared` outbound Tunnel + Alpine `backup` container with 14-day retention and `no-new-privileges:true`.
