@@ -225,7 +225,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'Inbound Lead Assignment < 15 mins · Complex Structuring & 3-Bank Proposal Review < 4 hrs',
     primaryKpi: 'Team Pre-Approval-to-FOL Conversion %, Disbursal Target Achievement & Partner Broker Growth',
     day1: [
-      'Sign in to Betterway OS Web, install Betterway OS v4.3.1 & Betterway Inside v1.3.1 mobile apps, and configure 2FA.',
+      'Sign in to Betterway OS Web, install Betterway OS v4.3.2 & Betterway Inside v1.3.2 mobile apps, and configure 2FA.',
       'Upload mandatory UAE HR & DET/brokerage credentials in /company-vault.',
       'Review /crm Permanent BW-REF Ledger, lead routing rules (/e/lead_routing_rules), and /pipeline 12-Step Deals Board.',
       'Install personal Google Workspace HTML Email Signature, LinkedIn Banner, and NFC Metal Digital Card.',
@@ -247,7 +247,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'Bank Case Login < 4 hrs of Complete Vault · Valuation / FOL / DLD Milestone Updates Same-Day',
     primaryKpi: 'Bank Turnaround Days (Login -> Pre-Approval -> FOL -> Disbursal) & Zero Document Rejection Rework',
     day1: [
-      'Activate @betterwaymortgages.ae workspace, configure 2FA, and pair Betterway Inside v1.3.1 for bank RM & advisor calls.',
+      'Activate @betterwaymortgages.ae workspace, configure 2FA, and pair Betterway Inside v1.3.2 for bank RM & advisor calls.',
       'Upload mandatory HR documents to /company-vault and download Office ID Badge & Google Workspace signature.',
       'Inspect /coordinator 5-Tab Case Login Workbench, /client-vault 18-Doc CBUAE checklist, and /pipeline.',
       'Review live 24-bank EIBOR rate matrices and bank submission templates.',
@@ -313,7 +313,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'New Lead First Contact < 15 mins · CBUAE Eligibility & 3-Bank Proposal < 2 hrs · Daily Follow-Ups 100%',
     primaryKpi: 'Monthly Disbursed Mortgage Volume (AED), Lead-to-FOL Conversion % & 5-Star Client Advocacy',
     day1: [
-      'Sign in with @betterwaymortgages.ae on Web, Betterway OS mobile app (v4.3.1), and Betterway Inside dialer (v1.3.1).',
+      'Sign in with @betterwaymortgages.ae on Web, Betterway OS mobile app (v4.3.2), and Betterway Inside dialer (v1.3.2).',
       'Exempt Betterway Inside from Android battery optimization so incoming LiveKit calls & lead alerts ring on lock screen.',
       'Upload your 11 UAE HR documents in /company-vault (Passport, Visa, Emirates ID, MOHRE Contract, Signed NDA, WPS IBAN).',
       'Download your NFC Metal Card, LinkedIn Cover, Video Backdrop, Office ID Badge & paste your Gmail HTML Signature.',
@@ -1164,12 +1164,12 @@ export function OnboardingKitsPage() {
             },
             {
               id: 'mobile-os',
-              label: `3. Betterway OS App (v${osApp?.version || '4.3.1'})`,
+              label: `3. Betterway OS App (v${osApp?.version || '4.3.2'})`,
               icon: <Smartphone className="w-3.5 h-3.5" />,
             },
             {
               id: 'mobile-inside',
-              label: `4. Betterway Inside (v${insideApp?.version || '1.3.1'})`,
+              label: `4. Betterway Inside (v${insideApp?.version || '1.3.2'})`,
               icon: <PhoneCall className="w-3.5 h-3.5" />,
             },
             {
@@ -1559,7 +1559,7 @@ export function OnboardingKitsPage() {
         )}
 
         {/* ================================================================= */}
-        {/* TAB 3: MOBILE APP 1 GUIDE — BETTERWAY OS (v4.3.1)                 */}
+        {/* TAB 3: MOBILE APP 1 GUIDE — BETTERWAY OS (v4.3.2)                 */}
         {/* ================================================================= */}
         {activeTab === 'mobile-os' && (
           <div data-testid="onboarding-panel-mobile-os" className="space-y-5 min-w-0">
@@ -1574,7 +1574,7 @@ export function OnboardingKitsPage() {
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusPill label={osApp?.packageId || 'com.betterwaymortgages.os'} tone="navy" />
-                      <StatusPill label={`v${osApp?.version || '4.3.1'} · Build ${osApp?.build || 54}`} tone="gold" />
+                      <StatusPill label={`v${osApp?.version || '4.3.2'} · Build ${osApp?.build || 55}`} tone="gold" />
                       <StatusPill label="Android APK + iOS Safari PWA" tone="emerald" />
                     </div>
                     <h2 className="text-xl font-bold">
@@ -1587,7 +1587,7 @@ export function OnboardingKitsPage() {
                     <div className="flex flex-wrap gap-2 pt-1">
                       <a href={osApp?.apkDownloadPath || '/api/public/app/apk'} target="_blank" rel="noreferrer">
                         <CorporateActionButton variant="primary" size="sm" icon={<Download className="w-3.5 h-3.5" />}>
-                          Download Signed APK (v{osApp?.version || '4.3.1'})
+                          Download Signed APK (v{osApp?.version || '4.3.2'})
                         </CorporateActionButton>
                       </a>
                       <Link to="/get-app">
@@ -1658,7 +1658,7 @@ export function OnboardingKitsPage() {
                 },
                 {
                   title: '9. Social Media Hub & Single-Latest OTA Updates',
-                  body: 'Copy approved 7-platform post packs, submit field video reels for review, and check /api/public/app/info inside Settings so every device stays on the single current v4.3.1+ release.',
+                  body: 'Copy approved 7-platform post packs, submit field video reels for review, and check /api/public/app/info inside Settings so every device stays on the single current v4.3.2+ release.',
                 },
               ].map((card) => (
                 <div
@@ -1691,7 +1691,7 @@ export function OnboardingKitsPage() {
         )}
 
         {/* ================================================================= */}
-        {/* TAB 4: MOBILE APP 2 GUIDE — BETTERWAY INSIDE (v1.3.1)             */}
+        {/* TAB 4: MOBILE APP 2 GUIDE — BETTERWAY INSIDE (v1.3.2)             */}
         {/* ================================================================= */}
         {activeTab === 'mobile-inside' && (
           <div data-testid="onboarding-panel-mobile-inside" className="space-y-5 min-w-0">
@@ -1706,7 +1706,7 @@ export function OnboardingKitsPage() {
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusPill label={insideApp?.packageId || 'com.betterwaymortgages.inside'} tone="navy" />
-                      <StatusPill label={`v${insideApp?.version || '1.3.1'} · Build ${insideApp?.build || 10}`} tone="gold" />
+                      <StatusPill label={`v${insideApp?.version || '1.3.2'} · Build ${insideApp?.build || 11}`} tone="gold" />
                       <StatusPill label="Always-On Dialer & LiveKit HD" tone="emerald" />
                     </div>
                     <h2 className="text-xl font-bold">
@@ -1719,7 +1719,7 @@ export function OnboardingKitsPage() {
                     <div className="flex flex-wrap gap-2 pt-1">
                       <a href={insideApp?.apkDownloadPath || '/api/public/inside/apk'} target="_blank" rel="noreferrer">
                         <CorporateActionButton variant="obsidian" size="sm" icon={<Download className="w-3.5 h-3.5" />}>
-                          Download Inside APK (v{insideApp?.version || '1.3.1'})
+                          Download Inside APK (v{insideApp?.version || '1.3.2'})
                         </CorporateActionButton>
                       </a>
                       <Link to="/inside">
