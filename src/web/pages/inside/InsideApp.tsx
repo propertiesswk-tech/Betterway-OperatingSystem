@@ -46,6 +46,7 @@ import { startOutboundCall } from '../../lib/pbxLive';
 import { useToast } from '../../lib/toast';
 import { StatusPill } from '../../components/os/UiKit';
 import { ActionButton, CorporateFooterBar, SectionCard, StatTile, StatusBadge, TabsBar } from '../../ui/kit';
+import { WhatsAppWebMessenger } from './WhatsAppWebMessenger';
 
 interface VaultLead {
   id: number;
@@ -970,131 +971,16 @@ export function InsideApp() {
           </div>
         )}
 
-        {/* Tab 2: Team Chat with Filter Tabs + Direct Channel Voice/Video Call */}
+        {/* Tab 2: WhatsApp-Style Internal & External Staff Messenger */}
         {tab === 'chat' && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <SectionCard
-              title="Team Channels"
-              subtitle="Filter Direct, Groups & Unread threads"
-              actions={
-                <ActionButton variant="primary" size="sm" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setGroupModalOpen(true)}>
-                  New Group
-                </ActionButton>
-              }
-            >
-              <div className="flex flex-wrap gap-1.5 mb-3">
-                {(
-                  [
-                    { id: 'all', label: 'All' },
-                    { id: 'direct', label: 'Direct' },
-                    { id: 'groups', label: 'Groups' },
-                    { id: 'unread', label: 'Unread' },
-                  ] as const
-                ).map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setChatFilter(f.id)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                      chatFilter === f.id ? 'bg-[#0E6954] text-white' : 'bg-[var(--bwos-surface-2,#F6F4EF)] text-[#070E1A]'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-              <div className="space-y-1.5 text-xs text-[#070E1A]">
-                {filteredThreads.length === 0 ? (
-                  <div className="py-4 text-slate-500">No threads in this filter. Click &ldquo;New Group&rdquo; to start a channel.</div>
-                ) : (
-                  filteredThreads.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveThreadId(t.id);
-                        loadMessages(t.id);
-                      }}
-                      className={`w-full text-left p-2.5 rounded-xl flex items-center justify-between gap-2 cursor-pointer ${
-                        activeThreadId === t.id ? 'bg-[#0E6954] text-white' : 'bg-[var(--bwos-surface-2,#F6F4EF)]'
-                      }`}
-                    >
-                      <span className="font-bold truncate flex items-center gap-1.5">
-                        <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                        {t.title}
-                      </span>
-                      <span className="text-[10px] uppercase opacity-75">{t.kind}</span>
-                    </button>
-                  ))
-                )}
-              </div>
-            </SectionCard>
-
-            <div className="lg:col-span-2">
-              <SectionCard
-                title={activeThread?.title || 'Live Channel Messages'}
-                actions={
-                  activeThread ? (
-                    <div className="flex items-center gap-1.5">
-                      <ActionButton
-                        variant="secondary"
-                        size="sm"
-                        icon={<Phone className="w-3.5 h-3.5" />}
-                        onClick={() =>
-                          void callColleagueOrGroup(
-                            { threadId: activeThread.id, title: activeThread.title },
-                            false,
-                          )
-                        }
-                      >
-                        Voice
-                      </ActionButton>
-                      <ActionButton
-                        variant="gold"
-                        size="sm"
-                        icon={<Video className="w-3.5 h-3.5" />}
-                        onClick={() =>
-                          void callColleagueOrGroup(
-                            { threadId: activeThread.id, title: activeThread.title },
-                            true,
-                          )
-                        }
-                      >
-                        Video
-                      </ActionButton>
-                    </div>
-                  ) : undefined
-                }
-              >
-                <div className="space-y-2.5 max-h-80 overflow-y-auto mb-3 text-xs text-[#070E1A]">
-                  {messages.length === 0 ? (
-                    <div className="py-8 text-center text-slate-500">No messages in this thread yet.</div>
-                  ) : (
-                    messages.map((m) => (
-                      <div key={m.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                        <div className="flex items-center justify-between text-[10px] opacity-70 mb-0.5">
-                          <strong>{m.sender_name || 'Staff'}</strong>
-                          <span>{m.created_at ? fmtRelativeTime(m.created_at) : ''}</span>
-                        </div>
-                        <div className="whitespace-pre-wrap">{m.body}</div>
-                      </div>
-                    ))
-                  )}
-                </div>
-                <form onSubmit={sendChatMessage} className="flex gap-2">
-                  <input
-                    value={chatText}
-                    onChange={(e) => setChatText(e.target.value)}
-                    placeholder="Write message to Betterway channel…"
-                    className="flex-1 h-10 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] text-[#070E1A] border border-slate-300"
-                  />
-                  <ActionButton type="submit" variant="primary" size="md" icon={<Send className="w-3.5 h-3.5" />}>
-                    Send
-                  </ActionButton>
-                </form>
-              </SectionCard>
-            </div>
-          </div>
+          <WhatsAppWebMessenger
+            onStartCall={(target, isVideo) =>
+              void callColleagueOrGroup(
+                { threadId: target.threadId, title: target.title },
+                isVideo,
+              )
+            }
+          />
         )}
 
         {/* Tab 3: Unified External Lines Inbox (WhatsApp / Email / Client Portal) */}

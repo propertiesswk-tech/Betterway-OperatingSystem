@@ -31,6 +31,48 @@ export const STAGE_ORDER_MAP: Record<StageCode, number> = Object.fromEntries(
   PIPELINE_STAGES.map((s) => [s.code, s.order]),
 ) as Record<StageCode, number>;
 
+const LEGACY_STAGE_ALIASES: Record<string, StageCode> = {
+  '03_PROPOSAL_SENT': '03_PICK_BANKS',
+  '09_NOC_TRUSTEE': '09_DEVELOPER_NOC',
+  'ENQUIRY': '01_ENQUIRY',
+  'ELIGIBILITY': '02_ELIGIBILITY',
+  'PICK_BANKS': '03_PICK_BANKS',
+  'PROPOSAL_SENT': '03_PICK_BANKS',
+  'COLLECT_PAPERS': '04_COLLECT_PAPERS',
+  'SUBMIT': '05_SUBMIT',
+  'PRE_APPROVAL': '06_PRE_APPROVAL',
+  'VALUATION': '07_VALUATION',
+  'FOL': '08_FOL',
+  'DEVELOPER_NOC': '09_DEVELOPER_NOC',
+  'NOC_TRUSTEE': '09_DEVELOPER_NOC',
+  'DISBURSAL': '10_DISBURSAL',
+  'COMMISSION': '11_COMMISSION',
+  'CLIENT_CARE': '12_CLIENT_CARE',
+};
+
+export function normalizePipelineStageCode(raw: unknown): StageCode {
+  const clean = String(raw || '').trim().toUpperCase();
+  if (!clean) return '01_ENQUIRY';
+  if (Object.prototype.hasOwnProperty.call(STAGE_ORDER_MAP, clean)) {
+    return clean as StageCode;
+  }
+  return LEGACY_STAGE_ALIASES[clean] ?? '01_ENQUIRY';
+}
+
+export function isValidPipelineStageInput(raw: unknown): boolean {
+  const clean = String(raw || '').trim().toUpperCase();
+  if (!clean) return false;
+  return (
+    Object.prototype.hasOwnProperty.call(STAGE_ORDER_MAP, clean) ||
+    Object.prototype.hasOwnProperty.call(LEGACY_STAGE_ALIASES, clean)
+  );
+}
+
+export function findPipelineStageDef(raw: unknown): PipelineStageDef {
+  const code = normalizePipelineStageCode(raw);
+  return PIPELINE_STAGES.find((s) => s.code === code) ?? PIPELINE_STAGES[0]!;
+}
+
 export const MORTGAGE_TYPES = [
   'Resale Purchase (Secondary)',
   'Handover Payment (SOA)',

@@ -56,22 +56,22 @@ const CHANNEL_DEFAULTS: Record<
   mobile: {
     appName: 'Betterway Mortgages OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.3.0',
-    defaultBuild: 53,
+    defaultVersion: '4.3.1',
+    defaultBuild: 54,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Betterway OS v4.3.0 — Frosted Sovereign UI Redesign, Floating Scanner Orb Dock, Featured Carousel & Ultra-Slim arm64 Build',
+    defaultNotes: 'Betterway OS v4.3.1 — Zero-Glitch Check-In & QR Badge, Validated 12-Stage CBUAE Pipeline & Full Mobile Suite Parity',
   },
   inside: {
     appName: 'Betterway Inside',
     packageId: 'com.betterwaymortgages.inside',
-    defaultVersion: '1.3.0',
-    defaultBuild: 9,
+    defaultVersion: '1.3.1',
+    defaultBuild: 10,
     settingKey: 'release:inside_latest',
     tag: 'inside-latest',
     iconUrl: '/brand/betterway-inside-ios-icon-3d.png',
-    defaultNotes: 'Betterway Inside v1.3.0 — Frosted Sovereign UI Redesign, Floating Quick-Call Orb Dock, LiveKit HD Calling & Smart FCM Standby',
+    defaultNotes: 'Betterway Inside v1.3.1 — WhatsApp-Grade Internal & External Partner Messenger, Read Receipts, Reactions & Attachments',
   },
 }
 

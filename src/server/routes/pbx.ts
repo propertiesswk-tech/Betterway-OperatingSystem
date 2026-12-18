@@ -594,8 +594,7 @@ export const pbxRoutes: FastifyPluginAsync = async app => {
 
   app.post('/api/v1/calls/voip-token', async req => {
     const user = req.user!
-    if (user.party_id) throw forbidden('Staff only')
-    const b = body<{ roomName?: string }>(req)
+    const b = body<{ roomName?: string; token?: string }>(req)
     const roomName = String(b.roomName || `bw-lobby-${user.id}`).trim()
     const join = await mintLiveKitJoinForUser(user, roomName)
     if (!join) {
@@ -615,5 +614,9 @@ export const pbxRoutes: FastifyPluginAsync = async app => {
       url: join.url,
       token: join.token,
     }
+  })
+
+  app.delete('/api/v1/calls/voip-token', async () => {
+    return { ok: true }
   })
 }

@@ -22,6 +22,7 @@ const SUITES = auditOnly
       'tests/strict-rbac-enforcement.ts',
       'tests/company-vault-and-uae-standards.ts',
       'tests/inside-calling-e2e.ts',
+      'tests/checkin-whatsapp-and-pipeline-e2e.ts',
       'tests/mobile-native-parity.ts',
       'tests/mobile-inside-parity.ts',
       'tests/mobile-space-and-battery.ts',

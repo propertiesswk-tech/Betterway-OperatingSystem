@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
 import { audit, createRecord, decideDualOwnerApproval, getDef, patchRecord } from '../engine'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
-import { PIPELINE_STAGES } from '../../shared/mortgage/workflow'
+import { normalizePipelineStageCode, PIPELINE_STAGES } from '../../shared/mortgage/workflow'
 import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { bad, forbidden, fromCents, nowIso, todayStr } from '../util'
@@ -19,7 +19,7 @@ export const bwOpsRoutes: FastifyPluginAsync = async app => {
     const stageCounts: Record<string, { count: number; loanVolumeAed: number }> = {}
     for (const s of PIPELINE_STAGES) stageCounts[s.code] = { count: 0, loanVolumeAed: 0 }
     for (const c of cases) {
-      const code = c.stage || '01_ENQUIRY'
+      const code = normalizePipelineStageCode(c.stage)
       if (!stageCounts[code]) stageCounts[code] = { count: 0, loanVolumeAed: 0 }
       stageCounts[code]!.count += 1
       stageCounts[code]!.loanVolumeAed += fromCents(Number(c.loan_amount_aed || 0))

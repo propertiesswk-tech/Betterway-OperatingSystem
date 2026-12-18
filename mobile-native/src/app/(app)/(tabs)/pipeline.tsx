@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, FlatList, Linking, Pressable, RefreshControl, StyleSheet, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { SirenActivityCard, SirenFilterPills } from '@/components/siren-ui';
-import { Button, EmptyState, ErrorBanner, Row, ScreenHeader, Segmented, Skeleton } from '@/components/ui';
+import { Button, EmptyState, ErrorBanner, Row, ScreenHeader, Segmented, Skeleton, success, warn } from '@/components/ui';
+import { api } from '@/lib/api';
 import { aed, humanize, timeAgo } from '@/lib/format';
 import { STAGES, stageOf } from '@/lib/stages';
 import { fontFor, space, useTheme } from '@/lib/theme';
@@ -182,6 +183,38 @@ export default function Pipeline() {
               subtitle={`${l.contact_phone_masked}${l.property_price_aed ? ` · Property ${aed(l.property_price_aed)}` : ''}`}
               tags={[humanize(l.status), l.source_channel, l.received_date_dubai || 'Dubai']}
               bookmarked={/won|converted|qualified/i.test(l.status)}
+              onPress={() => {
+                const canCall = Boolean(l.contact_phone && !/[•*]/.test(l.contact_phone));
+                Alert.alert(
+                  `${l.reference_code} · ${l.contact_name}`,
+                  `Status: ${humanize(l.status)}\nSource: ${l.source_channel}`,
+                  [
+                    {
+                      text: 'Convert to 12-Stage Case',
+                      onPress: () => {
+                        void api<{ case?: MortgageCase }>(`/api/pipeline/leads/${l.id}/convert`, { body: {} })
+                          .then((res) => {
+                            success();
+                            leads.reload();
+                            cases.reload();
+                            setView('cases');
+                            if (res.case?.id) {
+                              router.push({ pathname: '/case/[id]', params: { id: res.case.id } });
+                            }
+                          })
+                          .catch((err) => {
+                            warn();
+                            Alert.alert('Conversion failed', (err as Error).message);
+                          });
+                      },
+                    },
+                    ...(canCall
+                      ? [{ text: 'Call Lead', onPress: () => void Linking.openURL(`tel:${l.contact_phone}`) }]
+                      : []),
+                    { text: 'Close', style: 'cancel' as const },
+                  ],
+                );
+              }}
             />
           </View>
         )}

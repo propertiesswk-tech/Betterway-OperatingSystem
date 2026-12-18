@@ -6,19 +6,30 @@ import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { BW_COMPANY_NAME, BW_COMPANY_PRIMARY_WEBSITE } from '../../shared/corporate-footer'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
-import { getUserEffectiveRbac } from '../lib/rbac-enforce'
+import { getUserEffectiveRbac, isExternalInsideCollaborator } from '../lib/rbac-enforce'
 import { bad, forbidden, nowIso, todayStr } from '../util'
 import { body } from './helpers'
 import { applyCallLifecycleAction } from './pbx'
 
+function assertStaffOrExternalInside(user: any): { isExternal: boolean } {
+  if (!user?.party_id) return { isExternal: false }
+  if (isExternalInsideCollaborator(user)) return { isExternal: true }
+  throw forbidden('Betterway Inside is for authorized Betterway staff and invited external partners only')
+}
+
 export const insideAppRoutes: FastifyPluginAsync = async app => {
   app.get('/api/inside/bootstrap', async req => {
     const user = req.user!
-    if (user.party_id) throw forbidden('Betterway Inside is for staff only')
+    const { isExternal } = assertStaffOrExternalInside(user)
     const unreadNotifications = q.val<number>(`SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL`, user.id) ?? 0
-    const openTasks = q.val<number>(`SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND assignee_id = ? AND COALESCE(status,'') <> 'Done'`, user.id) ?? 0
+    const openTasks = isExternal
+      ? 0
+      : q.val<number>(`SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND assignee_id = ? AND COALESCE(status,'') <> 'Done'`, user.id) ?? 0
     const threads = q.all(
-      `SELECT t.* FROM chat_threads t INNER JOIN chat_members m ON m.thread_id = t.id AND m.user_id = ? ORDER BY t.id DESC LIMIT 30`,
+      `SELECT t.*, m.last_read_id, m.pinned, m.muted, m.archived
+       FROM chat_threads t
+       INNER JOIN chat_members m ON m.thread_id = t.id AND m.user_id = ?
+       ORDER BY COALESCE(m.pinned, 0) DESC, t.id DESC LIMIT 60`,
       user.id,
     )
     const snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
@@ -28,7 +39,8 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
       companyName: BW_COMPANY_NAME,
       website: BW_COMPANY_PRIMARY_WEBSITE,
       user,
-      isOwner: isOwnerBwUser(user),
+      isOwner: !isExternal && isOwnerBwUser(user),
+      isExternal,
       rbacPermissions: getUserEffectiveRbac(user),
       unreadNotifications,
       openTasks,
@@ -40,7 +52,7 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
 
   app.post('/api/inside/live-ack', async req => {
     const user = req.user!
-    if (user.party_id) throw forbidden('Staff only')
+    assertStaffOrExternalInside(user)
     const b = body<{ eventId?: string; deviceToken?: string; ttlSec?: number }>(req)
     const eventId = String(b.eventId ?? '').trim()
     if (!eventId) throw bad('eventId is required')
@@ -60,7 +72,7 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/inside/stream', async (req, reply) => {
     const user = req.user!
-    if (user.party_id) throw forbidden('Staff only')
+    assertStaffOrExternalInside(user)
     reply.hijack()
     reply.raw.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',

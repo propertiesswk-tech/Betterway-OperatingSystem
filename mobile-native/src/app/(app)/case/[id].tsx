@@ -295,15 +295,11 @@ export default function CaseDetail() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
-        {next ? (
-          <SirenActionCapsule
-            label={`Move to ${next.label}`}
-            icon="arrow"
-            onPress={() => router.push({ pathname: '/advance', params: { id: c.id } })}
-          />
-        ) : (
-          <SirenActionCapsule label="Add Case Task" icon="plus" onPress={openNewTask} />
-        )}
+        <SirenActionCapsule
+          label={next ? `Move to ${next.label}` : 'Change Pipeline Stage'}
+          icon="arrow"
+          onPress={() => router.push({ pathname: '/advance', params: { id: c.id } })}
+        />
       </View>
     </View>
   );

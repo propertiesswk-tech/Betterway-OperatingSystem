@@ -14,23 +14,48 @@ export const GEOFENCE_TASK = 'bw-office-geofence';
 const BACKGROUND_REMINDERS_ENABLED = false;
 
 export interface OfficeBranch {
-  id: string;
+  id?: string;
+  code?: string;
   name: string;
+  address?: string;
   latitude: number;
   longitude: number;
   geofence_radius_m: number;
+  geofenceRadiusM?: number;
   geofence_lock_enabled: boolean;
   wifi_ssid?: string | null;
   wifi_lock_enabled?: boolean;
 }
 
+export interface DutyScheduleInfo {
+  shiftName: string;
+  display: string;
+  startHHMM?: string;
+  endHHMM?: string;
+  graceMinutes: number;
+  isWorkingDay?: boolean;
+}
+
 export interface AttendanceToday {
-  todayDubai: string;
+  today?: string;
+  todayDubai?: string;
   branch: OfficeBranch | null;
+  schedule?: DutyScheduleInfo;
   onOfficeWifiIp?: boolean;
+  checkedInToday?: boolean;
+  checkedOutToday?: boolean;
+  dailyCloseSubmitted?: boolean;
   officeLanCidr?: string;
   officeWifiSsid?: string;
-  events: { event_kind: 'CHECK_IN' | 'CHECK_OUT' | string; dubai_time_str: string; created_at: string }[];
+  events: {
+    id?: string;
+    event_kind: 'CHECK_IN' | 'CHECK_OUT' | string;
+    dubai_time_str: string;
+    terminal_type?: string;
+    late_minutes?: number;
+    duty_status?: string;
+    created_at?: string;
+  }[];
 }
 
 // Must be defined at module load (imported from the root layout) so the OS can wake the app for region events.
@@ -90,13 +115,16 @@ export const officeRemindersOn = () => Location.hasStartedGeofencingAsync(GEOFEN
 
 /** Live Office Wi-Fi (Betterway_Mortgage 10.255.254.0/24 LAN IP + server office IP) & low-power foreground position. */
 export function useOfficeDistance() {
-  const { data, reload } = useApi<AttendanceToday>('/attendance/checkin', { pollMs: 45_000 });
-  const branch = data?.branch ?? null;
   const [pos, setPos] = useState<Location.LocationObjectCoords | null>(null);
   const [denied, setDenied] = useState(false);
   const [onWifi, setOnWifi] = useState(false);
   const [localIp, setLocalIp] = useState<string | null>(null);
   const [checkingWifi, setCheckingWifi] = useState(Platform.OS !== 'web');
+  const checkinPath = localIp
+    ? `/attendance/checkin?localIp=${encodeURIComponent(localIp)}`
+    : '/attendance/checkin';
+  const { data, error, loading, reload } = useApi<AttendanceToday>(checkinPath, { pollMs: 45_000 });
+  const branch = data?.branch ?? null;
 
   const probeLocation = useCallback(async () => {
     if (Platform.OS === 'web' || AppState.currentState !== 'active') return;
@@ -183,23 +211,34 @@ export function useOfficeDistance() {
     };
   }, [probeLocation, reload]);
 
+  const radiusM = branch?.geofence_radius_m ?? branch?.geofenceRadiusM ?? 600;
   const distance = branch && pos ? distanceMeters(pos, branch) : null;
   const lanVerified = onWifi && isOfficeWifiLanIp(localIp);
   const wifiVerified = lanVerified || Boolean(data?.onOfficeWifiIp);
-  const checkedInToday = Boolean(data?.events?.some((e) => e.event_kind === 'CHECK_IN'));
+  const checkedInToday =
+    Boolean(data?.checkedInToday) || Boolean(data?.events?.some((e) => e.event_kind === 'CHECK_IN'));
+  const checkedOutToday =
+    Boolean(data?.checkedOutToday) || Boolean(data?.events?.some((e) => e.event_kind === 'CHECK_OUT'));
 
   return {
     data,
+    error,
+    loading,
     branch,
+    schedule: data?.schedule ?? null,
+    events: data?.events ?? [],
+    dailyCloseSubmitted: Boolean(data?.dailyCloseSubmitted),
     coords: pos,
     denied,
     distance,
-    inside: distance !== null && branch ? distance <= branch.geofence_radius_m : null,
+    inside: distance !== null && branch ? distance <= radiusM : null,
     onWifi,
     localIp,
     checkingWifi,
     wifiVerified,
     checkedInToday,
+    checkedOutToday,
     refreshNetwork,
+    reload,
   };
 }

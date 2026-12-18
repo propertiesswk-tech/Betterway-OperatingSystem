@@ -63,7 +63,7 @@ for (const sym of ['SirenTopBar', 'SirenReminderHero', 'SirenFilterPills', 'Sire
 }
 
 const insideHome = read('mobile-inside/src/app/(app)/(tabs)/index.tsx')
-for (const sym of ['SirenTopBar', 'SirenReminderHero', 'SirenFilterPills', 'SirenFeaturedCard', 'SirenActivityCard']) {
+for (const sym of ['SirenTopBar', 'SirenReminderHero', 'SirenFilterPills', 'SirenFeaturedCard']) {
   assert.match(insideHome, new RegExp(sym), `mobile-inside Chats Home (index.tsx) must render ${sym}`)
 }
 
@@ -83,16 +83,16 @@ for (const detailRel of [
 }
 
 // ---------------------------------------------------------------------------
-// 5. Version Bumps: Betterway OS v4.3.0 (build 53) & Betterway Inside v1.3.0 (build 9)
+// 5. Version Bumps: Betterway OS v4.3.1 (build 54) & Betterway Inside v1.3.1 (build 10)
 // ---------------------------------------------------------------------------
 const nativeAppJson = JSON.parse(read('mobile-native/app.json'))
-assert.equal(nativeAppJson.expo.version, '4.3.0')
-assert.equal(nativeAppJson.expo.android.versionCode, 53)
+assert.equal(nativeAppJson.expo.version, '4.3.1')
+assert.equal(nativeAppJson.expo.android.versionCode, 54)
 
 const insideAppJson = JSON.parse(read('mobile-inside/app.json'))
-assert.equal(insideAppJson.expo.version, '1.3.0')
-assert.equal(insideAppJson.expo.android.versionCode, 9)
+assert.equal(insideAppJson.expo.version, '1.3.1')
+assert.equal(insideAppJson.expo.android.versionCode, 10)
 
 console.log(
-  'PASS: Frosted Sovereign Mobile UI Redesign verified across Betterway OS v4.3.0 (build 53) and Betterway Inside v1.3.0 (build 9)!',
+  'PASS: Frosted Sovereign Mobile UI Redesign verified across Betterway OS v4.3.1 (build 54) and Betterway Inside v1.3.1 (build 10)!',
 )

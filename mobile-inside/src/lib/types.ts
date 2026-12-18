@@ -6,8 +6,10 @@ export interface Bootstrap {
     role: string;
     bw_role?: string;
     designation?: string;
+    party_id?: number | null;
   };
   isOwner: boolean;
+  isExternal?: boolean;
   rbacPermissions?: Record<string, boolean>;
   permissions: {
     can_assign_leads: boolean;
@@ -35,16 +37,82 @@ export interface Bootstrap {
   remark_outcomes: string[];
 }
 
+export interface DirectoryContact {
+  id: number;
+  userId?: number | null;
+  partnerAgencyId?: number;
+  partyId?: number;
+  emp_code?: string;
+  name: string;
+  email: string;
+  phone?: string;
+  designation?: string;
+  companyName?: string;
+  isExternal: boolean;
+  online?: boolean;
+  is_external?: boolean;
+  company_name?: string | null;
+  role?: string;
+  user_id?: number;
+}
+
+export interface ChatThreadLastMessage {
+  id: number;
+  user_id: number;
+  sender_name: string;
+  kind: string;
+  body: string;
+  file_name?: string | null;
+  file_mime?: string | null;
+  deleted?: boolean;
+  edited_at?: string | null;
+  forwarded?: boolean;
+  created_at: string;
+  delivery_status?: 'sent' | 'delivered' | 'read';
+}
+
 export interface ChatThread {
   id: number;
-  kind: 'dm' | 'group' | 'channel';
+  kind: 'dm' | 'group' | 'channel' | 'external';
   title: string;
+  display_title?: string;
   description?: string;
   pinned?: number | boolean;
   muted?: number | boolean;
   archived?: number | boolean;
   last_read_id?: number | null;
+  unread_count?: number;
+  member_count?: number;
+  is_external_thread?: boolean;
+  peer?: DirectoryContact | null;
+  members?: DirectoryContact[];
+  last_message_at?: string;
+  last_message?: ChatThreadLastMessage | null;
   created_at?: string;
+}
+
+export interface ChatReactionAggregate {
+  emoji: string;
+  count: number;
+  userIds: number[];
+  reactedByMe?: boolean;
+}
+
+export interface ChatReplyQuote {
+  id: number;
+  user_id: number;
+  sender_name: string;
+  kind: string;
+  body: string;
+  file_name?: string | null;
+}
+
+export interface ChatAttachmentInfo {
+  file_id?: number | null;
+  file_name: string;
+  file_mime: string;
+  file_size: number;
+  url?: string | null;
 }
 
 export interface ChatMessage {
@@ -52,11 +120,50 @@ export interface ChatMessage {
   thread_id?: number;
   user_id: number;
   sender_name?: string;
+  sender_designation?: string;
+  sender_is_external?: boolean;
+  sender_company_name?: string | null;
   name?: string;
   kind: string;
   body: string;
+  deleted?: boolean;
+  deleted_at?: string | null;
+  edited_at?: string | null;
+  forwarded?: boolean;
   reply_to_id?: number | null;
+  reply_to?: ChatReplyQuote | null;
+  attachment?: ChatAttachmentInfo | null;
+  reactions?: ChatReactionAggregate[];
+  delivery_status?: 'sent' | 'delivered' | 'read';
   created_at: string;
+}
+
+export interface ExternalWaMessage {
+  id: string;
+  targetKey: string;
+  phoneE164: string;
+  displayName: string;
+  channel: 'WHATSAPP' | 'PBX_CALL' | 'PBX_SMS' | 'INTERNAL_NOTE';
+  direction: 'INBOUND' | 'OUTBOUND' | 'INTERNAL';
+  body: string;
+  senderId: number;
+  senderName: string;
+  status: 'sent' | 'delivered' | 'read' | string;
+  createdAt: string;
+}
+
+export interface ExternalWaThread {
+  phoneKey: string;
+  phoneE164: string;
+  displayName: string;
+  caseRef?: string;
+  vaultId?: string;
+  vaultLocked?: boolean;
+  status: string;
+  unreadCount: number;
+  lastMessageAt: string;
+  lastMessagePreview: string;
+  messages: ExternalWaMessage[];
 }
 
 export interface TeamMember {
@@ -67,6 +174,8 @@ export interface TeamMember {
   designation?: string | null;
   phone?: string | null;
   active?: number | boolean;
+  is_external?: boolean;
+  company_name?: string | null;
 }
 
 export interface VaultLead {

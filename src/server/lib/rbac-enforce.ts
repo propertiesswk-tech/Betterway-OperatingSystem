@@ -103,9 +103,20 @@ export function resetUserRbacOverrides(userId: number | string): void {
   }
 }
 
+export function isExternalInsideCollaborator(user: BwAccessUser | null | undefined): boolean {
+  if (!user || !user.party_id || user.id === undefined || user.id === null) return false
+  const ov = getUserRbacOverrides(user.id)
+  return ov['tools.meetings_pbx_inside'] === true
+}
+
 export function getUserEffectiveRbac(user: BwAccessUser | null | undefined): Record<string, boolean> {
-  if (!user || user.party_id) {
-    return resolveEffectiveRbac(null)
+  if (!user) return resolveEffectiveRbac(null)
+  if (user.party_id) {
+    const base = resolveEffectiveRbac(null)
+    if (isExternalInsideCollaborator(user)) {
+      base['tools.meetings_pbx_inside'] = true
+    }
+    return base
   }
   const role = resolveBwRole(user)
   if (!role) return resolveEffectiveRbac(null)
@@ -120,7 +131,12 @@ export function userHasRbacPermission(
   permKey: RbacPermRequirement | null | undefined,
 ): boolean {
   if (!permKey) return true
-  if (!user || user.party_id) return false
+  if (!user) return false
+  if (user.party_id) {
+    if (!isExternalInsideCollaborator(user)) return false
+    const effective = getUserEffectiveRbac(user)
+    return canAccessPermission(effective, permKey, false)
+  }
   if (isOwnerBwUser(user)) return true
   const effective = getUserEffectiveRbac(user)
   return canAccessPermission(effective, permKey, false)
@@ -208,10 +224,12 @@ export function resolveRequiredApiPermission(
     matchPrefix(pathOnly, '/api/app') ||
     pathOnly === '/api/v1/attendance/hikvision' ||
     pathOnly === '/api/v1/attendance/checkin' ||
+    pathOnly === '/api/v1/attendance/qr-terminal' ||
     pathOnly === '/api/v1/rates/cron-sync' ||
     pathOnly === '/api/v1/case-logins/bank-mail-webhook' ||
     matchPrefix(pathOnly, '/api/push') ||
     matchPrefix(pathOnly, '/api/notifications') ||
+    matchPrefix(pathOnly, '/api/v1/notifications') ||
     matchPrefix(pathOnly, '/api/home') ||
     matchPrefix(pathOnly, '/api/work') ||
     matchPrefix(pathOnly, '/api/layout') ||
@@ -220,6 +238,9 @@ export function resolveRequiredApiPermission(
     matchPrefix(pathOnly, '/api/panel') ||
     pathOnly === '/api/office/ui-customisation' ||
     pathOnly === '/api/office/letterhead' ||
+    pathOnly === '/api/v1/office/board' ||
+    matchPrefix(pathOnly, '/api/v1/office/notes') ||
+    matchPrefix(pathOnly, '/api/v1/day-log') ||
     matchPrefix(pathOnly, '/api/v1/mobile') ||
     pathOnly === '/api/v1/bootstrap' ||
     pathOnly === '/api/v1/dashboard' ||
@@ -232,7 +253,10 @@ export function resolveRequiredApiPermission(
     pathOnly === '/api/inside/update-status' ||
     pathOnly === '/api/inside/summary' ||
     pathOnly === '/api/utilities/search' ||
+    pathOnly === '/api/v1/utilities/search' ||
     pathOnly === '/api/bw-ops/dashboard' ||
+    (pathOnly === '/api/v1/office/commissions' && method === 'GET') ||
+    (pathOnly === '/api/v1/office/warnings' && method === 'GET') ||
     (pathOnly === '/api/v1/onboarding-kits' && method === 'GET') ||
     (pathOnly === '/api/team' && method === 'GET') ||
     (pathOnly === '/api/v1/rates/live' && method === 'GET') ||
@@ -290,11 +314,33 @@ export function resolveRequiredApiPermission(
   if (matchPrefix(pathOnly, '/api/v1/permanent-ref')) {
     return ['crm.leads_create_edit', 'crm.leads_view_all', 'cases.login_create', 'cases.login_view_all']
   }
-  if (matchPrefix(pathOnly, '/api/v1/cases')) {
+  if (
+    matchPrefix(pathOnly, '/api/v1/cases') ||
+    matchPrefix(pathOnly, '/api/v1/pipeline') ||
+    matchPrefix(pathOnly, '/api/pipeline')
+  ) {
     return ['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all']
   }
   if (matchPrefix(pathOnly, '/api/v1/leads')) {
     return ['crm.leads_create_edit', 'crm.leads_view_all']
+  }
+  if (pathOnly === '/api/v1/inside/lead-vault') {
+    return ['cases.crm_vault_assign', 'crm.phone_unmask_direct', 'crm.leads_create_edit']
+  }
+  if (matchPrefix(pathOnly, '/api/v1/office/commissions')) {
+    return 'finance.commissions_50_50'
+  }
+  if (matchPrefix(pathOnly, '/api/v1/office/invoices')) {
+    return 'finance.vat_invoice_issue'
+  }
+  if (matchPrefix(pathOnly, '/api/v1/office/warnings')) {
+    return ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb']
+  }
+  if (matchPrefix(pathOnly, '/api/v1/field-gps') || matchPrefix(pathOnly, '/api/v1/field-reports')) {
+    return ['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk']
+  }
+  if (matchPrefix(pathOnly, '/api/v1/utilities')) {
+    return 'tools.document_word_pdf_studio'
   }
 
   // 8. CRM Vault & Lead Routing Rules
@@ -459,7 +505,10 @@ export function resolveRequiredApiPermission(
   // 19. Chat, PBX, Calls, Inside Calls/Vault
   if (
     matchPrefix(pathOnly, '/api/chat') ||
+    matchPrefix(pathOnly, '/api/v1/chat') ||
     matchPrefix(pathOnly, '/api/pbx') ||
+    matchPrefix(pathOnly, '/api/v1/pbx') ||
+    matchPrefix(pathOnly, '/api/v1/external-lines') ||
     matchPrefix(pathOnly, '/api/v1/calls') ||
     pathOnly === '/api/inside/calls' ||
     pathOnly === '/api/inside/vault'

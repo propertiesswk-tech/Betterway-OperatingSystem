@@ -288,15 +288,42 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
   })
 
   app.get('/api/team', async req => {
-    if (req.user?.party_id) throw forbidden('Staff only')
+    const includeExternal = String((req.query as any)?.includeExternal || '') === '1'
+    if (req.user?.party_id) {
+      // External Inside collaborator only sees internal colleagues they share threads with
+      const shared = q.all(
+        `SELECT DISTINCT u.id, u.emp_code, u.name, u.email, u.designation, u.department_id, u.phone, u.active, u.party_id, r.name AS role
+         FROM users u
+         INNER JOIN chat_members cm_peer ON cm_peer.user_id = u.id
+         INNER JOIN chat_members cm_me ON cm_me.thread_id = cm_peer.thread_id AND cm_me.user_id = ?
+         LEFT JOIN roles r ON r.id = u.role_id
+         WHERE u.deleted_at IS NULL AND u.active = 1
+         ORDER BY u.id ASC`,
+        req.user.id,
+      )
+      return {
+        ok: true,
+        members: shared.map((m: any) => ({ ...m, is_external: Boolean(m.party_id) })),
+      }
+    }
     const members = q.all(
-      `SELECT u.id, u.emp_code, u.name, u.email, u.designation, u.department_id, u.phone, u.active, r.name AS role
-       FROM users u
-       LEFT JOIN roles r ON r.id = u.role_id
-       WHERE u.deleted_at IS NULL AND u.active = 1 AND u.party_id IS NULL
-       ORDER BY u.id ASC`,
+      includeExternal
+        ? `SELECT u.id, u.emp_code, u.name, u.email, u.designation, u.department_id, u.phone, u.active, u.party_id, p.name AS company_name, r.name AS role
+           FROM users u
+           LEFT JOIN roles r ON r.id = u.role_id
+           LEFT JOIN parties p ON p.id = u.party_id
+           WHERE u.deleted_at IS NULL AND u.active = 1
+           ORDER BY CASE WHEN u.party_id IS NULL THEN 0 ELSE 1 END ASC, u.id ASC`
+        : `SELECT u.id, u.emp_code, u.name, u.email, u.designation, u.department_id, u.phone, u.active, r.name AS role
+           FROM users u
+           LEFT JOIN roles r ON r.id = u.role_id
+           WHERE u.deleted_at IS NULL AND u.active = 1 AND u.party_id IS NULL
+           ORDER BY u.id ASC`,
     )
-    return { ok: true, members }
+    return {
+      ok: true,
+      members: members.map((m: any) => ({ ...m, is_external: Boolean(m.party_id) })),
+    }
   })
 
   app.get('/api/team/dossiers', async req => {

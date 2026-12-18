@@ -424,12 +424,17 @@ try {
   await page.waitForLoadState('networkidle')
   assertNoForbiddenText(await page.locator('body').innerText(), '/mortgage-desk?scenario=...')
 
-  // 11. /inside (standalone app outside OS shell + Vault & Chat tabs)
+  // 11. /inside (standalone app outside OS shell + Vault & WhatsApp Internal/External Chat tabs)
   await page.goto(`${baseUrl}/inside`, { waitUntil: 'networkidle' })
   const insideText = await page.locator('body').innerText()
   assert.ok(insideText.includes('Betterway Inside'), '/inside must render Betterway Inside standalone app')
   await page.click('button:has-text("Team Chat")')
-  await page.waitForFunction(() => document.body.innerText.includes('Team Channels'), { timeout: 5000 })
+  await page.waitForFunction(
+    () =>
+      document.body.innerText.includes('Betterway Messenger') &&
+      document.body.innerText.includes('Internal Staff & External Partner Bridge'),
+    { timeout: 5000 },
+  )
   assertNoForbiddenText(await page.locator('body').innerText(), '/inside')
 
   // 12. /get-app, /get-inside, /privacy

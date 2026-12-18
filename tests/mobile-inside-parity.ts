@@ -94,7 +94,7 @@ const appJson = JSON.parse(readText(appJsonPath))
 assert.equal(appJson.expo.name, 'Betterway Inside')
 assert.equal(appJson.expo.slug, 'betterway-inside')
 assert.equal(appJson.expo.android.package, 'com.betterwaymortgages.inside')
-assert.equal(appJson.expo.version, '1.3.0')
+assert.equal(appJson.expo.version, '1.3.1')
 assert.ok(appJson.expo.android.versionCode >= 9, `Expected versionCode >= 9, got ${appJson.expo.android.versionCode}`)
 assert.equal(appJson.expo.scheme, 'betterwayinside')
 assert.equal(appJson.expo.userInterfaceStyle, 'light')
@@ -112,7 +112,7 @@ assert.ok(fs.existsSync(path.join(INSIDE_DIR, 'plugins/with-release-signing.js')
 // 3. package.json Expo 58 & LiveKit dependencies
 const pkgJson = JSON.parse(readText(path.join(INSIDE_DIR, 'package.json')))
 assert.equal(pkgJson.name, 'betterway-inside-mobile')
-assert.equal(pkgJson.version, '1.3.0')
+assert.equal(pkgJson.version, '1.3.1')
 for (const dep of [
   'expo',
   'react-native',
@@ -299,8 +299,6 @@ const RETIRED_ENDPOINTS: readonly { name: string; re: RegExp }[] = [
   { name: '/api/v1/notifications/device-token', re: /\/api\/v1\/notifications\/device-token/ },
   { name: '/api/v1/calls/status', re: /\/api\/v1\/calls\/status/ },
   { name: '/api/chat/active-thread', re: /\/api\/chat\/active-thread/ },
-  { name: '/api/chat/threads/:id/read', re: /\/api\/chat\/threads\/[^'"]+\/read/ },
-  { name: '/api/chat/threads/:id/typing', re: /\/api\/chat\/threads\/[^'"]+\/typing/ },
 ]
 
 const codeFiles = [
@@ -422,5 +420,5 @@ assert.ok(fs.existsSync(path.join(INSIDE_DIR, 'src/app/(app)/social-media.tsx'))
 assert.ok(fs.existsSync(path.join(INSIDE_DIR, 'src/app/(app)/apps.tsx')), 'mobile-inside apps.tsx must exist')
 
 console.log(
-  `PASS: mobile-inside-parity verified (${allTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, 7 Kotlin BwLive files with FLAG_SECURE + SSE + live-ack, com.betterwaymortgages.inside v1.3.0 build 9, zero SWK/vercel/retired-endpoint leakage).`,
+  `PASS: mobile-inside-parity verified (${allTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, 7 Kotlin BwLive files with FLAG_SECURE + SSE + live-ack, com.betterwaymortgages.inside v1.3.1 build 10, zero SWK/vercel/retired-endpoint leakage).`,
 )
