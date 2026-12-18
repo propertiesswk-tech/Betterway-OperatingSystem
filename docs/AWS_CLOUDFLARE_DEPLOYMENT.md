@@ -94,3 +94,20 @@ docker compose --env-file .env -f infra/aws/docker-compose.aws.yml up -d --build
 ```
 
 `infra/aws/nginx-cloudflare.conf` restores `CF-Connecting-IP`, disables buffering on SSE endpoints (`/api/(chat|inside|notifications|field-gps)/stream`), and forwards traffic to `betterway-os:8080`.
+
+## Google Cloud Run Origin (`.github/workflows/deploy-cloudrun.yml`)
+
+`os.betterwaymortgages.ae` and `hub.betterwaymortgages.ae` are Cloudflare Worker custom domains on `betterway-os-edge`. The Worker forwards every request to the Cloud Run service `betterway-os`, adding the `X-Betterway-Edge-Secret` origin lock.
+
+The workflow deploys `main` to that service after a green CI run on a push to `main`, and can also be run by hand (*Actions → Deploy to Google Cloud Run → Run workflow*). It builds the repository `Dockerfile` with Cloud Build (`gcloud run deploy --source .`). Only the image changes: the service keeps its environment variables, secrets, scaling and ingress settings. It then checks `https://os.betterwaymortgages.ae/api/health`.
+
+Repository settings it needs:
+
+| Name | Kind | Value |
+|---|---|---|
+| `GCP_PROJECT_ID` | Variable | Google Cloud project that holds the service |
+| `GCP_REGION` | Variable | Region of the `betterway-os` Cloud Run service |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` + `GCP_SERVICE_ACCOUNT` | Secrets | Workload Identity Federation (preferred, no stored key) |
+| `GCP_SA_KEY` | Secret | Service account JSON key, used only when Workload Identity is not set |
+
+The deploy service account needs *Cloud Run Admin*, *Service Account User* (on the runtime service account), *Cloud Build Editor*, *Artifact Registry Administrator* (the first source deploy creates the `cloud-run-source-deploy` repository) and *Storage Admin* (source upload bucket). The job fails at its first step, naming what is missing, until these are set.

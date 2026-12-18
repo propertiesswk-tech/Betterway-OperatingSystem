@@ -206,7 +206,7 @@ assert.match(nginxConf, /server\s+betterway-os:8080;/, 'nginx-cloudflare.conf mu
 assert.doesNotMatch(nginxConf, /3001|_next\/static/, 'nginx-cloudflare.conf must remove legacy port 3001 and _next/static')
 
 // ---------------------------------------------------------------------------
-// 5. GitHub Actions CI/CD (Exact 6 Workflows, Legacy inside-android-apk.yml Removed)
+// 5. GitHub Actions CI/CD (Exact 7 Workflows, Legacy inside-android-apk.yml Removed)
 // ---------------------------------------------------------------------------
 assert.equal(
   fs.existsSync(path.join(ROOT, '.github/workflows/inside-android-apk.yml')),
@@ -219,6 +219,7 @@ const expectedWorkflows = [
   '.github/workflows/mobile-android.yml',
   '.github/workflows/inside-native-build.yml',
   '.github/workflows/deploy-ecs.yml',
+  '.github/workflows/deploy-cloudrun.yml',
   '.github/workflows/scheduled-jobs.yml',
   '.github/workflows/daily-backup.yml',
 ]
@@ -232,8 +233,8 @@ const actualWorkflowFiles = fs
   .sort()
 assert.deepEqual(
   actualWorkflowFiles,
-  ['ci.yml', 'daily-backup.yml', 'deploy-ecs.yml', 'inside-native-build.yml', 'mobile-android.yml', 'scheduled-jobs.yml'],
-  'Exact 6 workflows must exist in .github/workflows/',
+  ['ci.yml', 'daily-backup.yml', 'deploy-cloudrun.yml', 'deploy-ecs.yml', 'inside-native-build.yml', 'mobile-android.yml', 'scheduled-jobs.yml'],
+  'Exact 7 workflows must exist in .github/workflows/',
 )
 
 const ciYml = readRel('.github/workflows/ci.yml')
@@ -530,5 +531,5 @@ assert.match(readRel('SECURITY.md'), /opaque.*session token/i, 'SECURITY.md must
 assert.doesNotMatch(readRel('SECURITY.md'), /HMAC Session Cookies.*bw_sid/i, 'SECURITY.md must not misdescribe bw_sid as HMAC-signed')
 
 console.log(
-  `PASS: Task 9 infra-and-docs-hygiene verified (Docker/Compose, start-server.mjs, daily-backup.ts, Lightsail + ECS Fargate UAE stacks, 6 GitHub workflows, app-download package IDs, and ${docFiles.length} role-only docs).`,
+  `PASS: Task 9 infra-and-docs-hygiene verified (Docker/Compose, start-server.mjs, daily-backup.ts, Lightsail + ECS Fargate UAE stacks, 7 GitHub workflows, app-download package IDs, and ${docFiles.length} role-only docs).`,
 )
