@@ -6,6 +6,7 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Release lookup picks the newest APK (`src/server/routes/app-download.ts`):** `mobile-latest` and `inside-latest` keep older APK/AAB files, and the server took the first one listed, so after the 4.3.2 / 1.3.2 builds it still offered the 4.3.1 / 1.3.1 download. It now picks the highest version.
 - **App version bump for the new icons:** Betterway OS mobile goes to v4.3.2 (build 55) and Betterway Inside to v1.3.2 (build 11), so installed phones see the new iPhone-style icons as an update. Pins updated in `app.json`, `package.json`, the Android build workflows, `app-download.ts` defaults, download pages and tests.
 - **Hub news retry (`src/server/lib/dubai-news.ts`):** when a server instance has no headlines yet (for example its first fetch timed out on a cold start), it retries after 2 minutes instead of 30.
 - **Cloud Run deploy workflow (`.github/workflows/deploy-cloudrun.yml`):** deploys `main` to the `betterway-os` Cloud Run service behind `os.` and `hub.betterwaymortgages.ae` after green CI, or on demand. Needs repository variables `GCP_PROJECT_ID` and `GCP_REGION` and either Workload Identity secrets or `GCP_SA_KEY`. See `docs/AWS_CLOUDFLARE_DEPLOYMENT.md`. `hub.betterwaymortgages.ae` is now a Worker custom domain on `betterway-os-edge`.

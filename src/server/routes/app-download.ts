@@ -26,6 +26,15 @@ interface StoredReleaseInfo {
   apkFileName?: string
 }
 
+/** Releases keep older APK/AAB files beside new ones: pick the highest version, not the first listed. */
+export function newestReleaseAsset<T extends { name?: unknown }>(assets: T[], ext: string): T | undefined {
+  const key = (name: string) => (/v?(\d+)\.(\d+)\.(\d+)/i.exec(name) ?? []).slice(1, 4).map(n => Number(n) || 0)
+  return assets
+    .filter(a => typeof a?.name === 'string' && a.name.toLowerCase().endsWith(ext))
+    .map(a => ({ a, k: key(a.name as string) }))
+    .sort((x, y) => (y.k[0] ?? 0) - (x.k[0] ?? 0) || (y.k[1] ?? 0) - (x.k[1] ?? 0) || (y.k[2] ?? 0) - (x.k[2] ?? 0))[0]?.a
+}
+
 const GITHUB_CACHE_TTL_MS = 5 * 60 * 1000
 const githubReleaseCache = new Map<ReleaseChannel, { expiresAt: number; repo: string; info: StoredReleaseInfo | null }>()
 
@@ -148,8 +157,8 @@ async function fetchLatestGithubRelease(channel: ReleaseChannel): Promise<Stored
     }
 
     const assets = Array.isArray(data.assets) ? (data.assets as Array<Record<string, any>>) : []
-    const apkAsset = assets.find(a => typeof a?.name === 'string' && a.name.toLowerCase().endsWith('.apk'))
-    const aabAsset = assets.find(a => typeof a?.name === 'string' && a.name.toLowerCase().endsWith('.aab'))
+    const apkAsset = newestReleaseAsset(assets, '.apk')
+    const aabAsset = newestReleaseAsset(assets, '.aab')
 
     const titleStr = String(data.name || `${meta.appName} (${meta.tag})`).trim()
     const bodyStr = String(data.body || '').trim()
