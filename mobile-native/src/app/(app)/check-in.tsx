@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,6 +17,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useOfficeDistance } from '@/lib/geofence';
 import { Brand, radius, space, useTheme } from '@/lib/theme';
+import { useApi } from '@/lib/use-api';
 
 type Mode = 'office_checkin' | 'scan_reception' | 'my_badge';
 
@@ -34,36 +35,23 @@ export default function CheckIn() {
   const { user } = useAuth();
   const [permission, requestPermission] = useCameraPermissions();
   const [mode, setMode] = useState<Mode>('office_checkin');
-  const [badgeQr, setBadgeQr] = useState<string | null>(null);
-  const [badgeCode, setBadgeCode] = useState<string>('');
-  const [badgeLoading, setBadgeLoading] = useState(true);
-  const [badgeError, setBadgeError] = useState<string | null>(null);
   const [dutyNote, setDutyNote] = useState('');
   const [status, setStatus] = useState<PunchResult>({ kind: 'idle' });
   const scanLock = useRef(false);
   const office = useOfficeDistance();
-
-  const loadBadge = useCallback(async () => {
-    setBadgeLoading(true);
-    setBadgeError(null);
-    try {
-      const res = await api<{ staffBadgeQrDataUrl?: string; badgeCode?: string }>('/attendance/qr-terminal');
-      if (res.staffBadgeQrDataUrl) {
-        setBadgeQr(res.staffBadgeQrDataUrl);
-        setBadgeCode(res.badgeCode || '');
-      } else {
-        setBadgeError('Signed QR badge unavailable. Tap retry.');
-      }
-    } catch (err) {
-      setBadgeError((err as Error).message || 'Could not load QR badge.');
-    } finally {
-      setBadgeLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadBadge();
-  }, [loadBadge]);
+  const {
+    data: badgeData,
+    loading: badgeInitialLoading,
+    refreshing: badgeRefreshing,
+    error: badgeApiErr,
+    reload: loadBadge,
+  } = useApi<{ staffBadgeQrDataUrl?: string; badgeCode?: string }>('/attendance/qr-terminal');
+  const badgeLoading = badgeInitialLoading || (badgeRefreshing && !badgeData?.staffBadgeQrDataUrl);
+  const badgeQr = badgeData?.staffBadgeQrDataUrl ?? null;
+  const badgeCode = badgeData?.badgeCode ?? '';
+  const badgeError =
+    badgeApiErr?.message ??
+    (!badgeLoading && !badgeQr ? 'Signed QR badge unavailable. Tap retry.' : null);
 
   const readCoords = async (): Promise<{ latitude?: number; longitude?: number }> => {
     if (office.coords) {
@@ -450,7 +438,7 @@ export default function CheckIn() {
                 <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
                   Present this signed QR to the Reception Kiosk scanner or Hikvision terminal at Oud Metha HQ.
                 </Txt>
-                <Button title="Refresh Signed Badge" kind="secondary" small onPress={() => void loadBadge()} />
+                <Button title="Refresh Signed Badge" kind="secondary" small onPress={loadBadge} />
               </View>
             </Card>
           )}
