@@ -26,13 +26,34 @@ import {
   registerPartnerAgency,
   sanitizePartnerPublic,
 } from '../domain/partner-portal'
+import {
+  buildPartnerInsights,
+  buildReferAndEarn,
+  canCustomisePartners,
+  defaultPlanFor,
+  listPartnerClients,
+  listPartnerPayouts,
+  listPartnerResources,
+  listPartnerUpdates,
+  partnerClientLink,
+  partnerContact,
+  partnerTermsForStaff,
+  requestPartnerCaseUpdate,
+  resolvePartnerTerms,
+  updatePartnerTerms,
+  type InsightPeriod,
+} from '../domain/partner-portal-insights'
+import { PARTNER_FEATURE_KEYS, PARTNER_PAYOUT_MODELS, type PartnerFeatureKey } from '../../shared/partner-features'
+import type { FastifyReply, FastifyRequest } from 'fastify'
 
 const registerPartnerSchema = z.object({
+  partnerType: z.enum(['agent', 'affiliate']).optional(),
   contactName: z.string().trim().min(2).max(120),
-  agencyName: z.string().trim().min(2).max(160),
+  agencyName: z.string().trim().max(160).optional().or(z.literal('')),
   email: z.string().trim().email().max(160),
   phone: z.string().trim().min(7).max(40),
-  reraOrn: z.string().trim().min(2).max(60),
+  // The website asks agents for their BRN and makes the agency ORN optional; the domain requires a RERA or licence reference for agents.
+  reraOrn: z.string().trim().max(60).optional().or(z.literal('')),
   reraBrn: z.string().trim().max(60).optional().or(z.literal('')),
   tradeLicense: z.string().trim().max(80).optional().or(z.literal('')),
   corporateBankName: z.string().trim().max(120).optional().or(z.literal('')),
@@ -50,6 +71,13 @@ const registerPartnerSchema = z.object({
   agreement: z.literal(true),
   preferredSplitPct: z.coerce.number().min(0).max(50).optional(),
   notes: z.string().max(1000).optional(),
+  introducerSource: z.string().trim().max(40).optional(),
+  affiliateDeclaration: z.boolean().optional(),
+  invitedBy: z.string().trim().max(20).optional().or(z.literal('')),
+}).superRefine((v, ctx) => {
+  if (v.partnerType !== 'affiliate' && (v.agencyName ?? '').length < 2) {
+    ctx.addIssue({ code: 'custom', path: ['agencyName'], message: 'Agency name is required' })
+  }
 })
 
 const partnerAuthSchema = z.object({
@@ -83,6 +111,68 @@ const partnerPayoutSchema = z.object({
   bankLetterVerified: z.boolean().optional(),
   note: z.string().max(400).optional(),
 })
+
+const updateRequestSchema = z.object({
+  message: z.string().trim().max(500).optional(),
+})
+
+const nullableNumber = (min: number, max: number) => z.union([z.coerce.number().min(min).max(max), z.null()]).optional()
+
+const partnerTermsSchema = z.object({
+  planId: z.union([z.coerce.number().int().positive(), z.null()]).optional(),
+  accountManagerId: z.union([z.coerce.number().int().positive(), z.null()]).optional(),
+  features: z
+    .record(z.string(), z.union([z.boolean(), z.null()]))
+    .refine(v => Object.keys(v).every(k => (PARTNER_FEATURE_KEYS as string[]).includes(k)), 'Unknown feature')
+    .optional(),
+  custom: z
+    .object({
+      payoutModel: z.union([z.enum(PARTNER_PAYOUT_MODELS), z.null()]).optional(),
+      splitPct: nullableNumber(0, 100),
+      loanPct: nullableNumber(0, 5),
+      flatFeeAed: nullableNumber(0, 1_000_000),
+      payoutDays: nullableNumber(1, 180),
+    })
+    .optional(),
+})
+
+/** The signed-in, approved partner for a portal request, or null after sending the error. */
+function activePartner(req: FastifyRequest, reply: FastifyReply): Record<string, any> | null {
+  const sess = getPartnerSession(req)
+  if (!sess) {
+    reply.code(401).send({ ok: false, authenticated: false, error: 'Partner portal authentication required' })
+    return null
+  }
+  const partner = q.get<Record<string, any>>(
+    `SELECT * FROM partner_agencies WHERE id = ? AND deleted_at IS NULL`,
+    Number(sess.partnerId),
+  )
+  if (!partner || partner.status !== 'Approved' || !partner.portal_enabled) {
+    clearPartnerCookie(req, reply)
+    reply.code(403).send({ error: 'Partner portal access revoked or awaiting approval' })
+    return null
+  }
+  return partner
+}
+
+/** Sends 403 and returns false when the partner's plan does not include the feature. */
+function requireFeature(partner: Record<string, any>, reply: FastifyReply, feature: PartnerFeatureKey): boolean {
+  if (resolvePartnerTerms(partner).features[feature]) return true
+  reply.code(403).send({ error: 'This section is not part of your plan. Ask your Betterway contact to switch it on.' })
+  return false
+}
+
+/** Plan, features and contact details the portal shell needs on every page. */
+function portalContext(partner: Record<string, any>) {
+  const eff = resolvePartnerTerms(partner)
+  return {
+    plan: eff.plan,
+    terms: eff.terms,
+    features: eff.features,
+    contact: partnerContact(partner),
+    clientLink: eff.features.client_link ? partnerClientLink(partner) : null,
+  }
+}
 
 export const partnerPortalRoutes: FastifyPluginAsync = async app => {
   app.post('/api/v1/partner-portal/register', async (req, reply) => {
@@ -170,6 +260,7 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
       ok: true,
       authenticated: true,
       ...buildPartnerDashboard(fresh),
+      ...portalContext(fresh),
     })
   })
 
@@ -190,7 +281,58 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
       ok: true,
       authenticated: true,
       ...buildPartnerDashboard(partner),
+      ...portalContext(partner),
     })
+  })
+
+  app.get('/api/v1/partner-portal/dashboard', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner) return reply
+    const raw = String((req.query as Record<string, unknown>)?.period || 'ytd')
+    const period: InsightPeriod = raw === '12m' || raw === 'all' ? raw : 'ytd'
+    return reply.code(200).send({ ok: true, ...buildPartnerInsights(partner, period) })
+  })
+
+  app.get('/api/v1/partner-portal/clients', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'clients')) return reply
+    return reply.code(200).send({ ok: true, ...listPartnerClients(partner) })
+  })
+
+  app.post('/api/v1/partner-portal/clients/:ref/update-request', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner) return reply
+    const rl = await checkDbRateLimit(`partner:update-request:${partner.id}`, 20, 60 * 60)
+    if (!rl.allowed) return reply.code(429).send({ error: 'You have sent many requests. Please try again in an hour.' })
+    const parsed = updateRequestSchema.parse(req.body ?? {})
+    const ref = String((req.params as Record<string, unknown>).ref || '').slice(0, 60)
+    return reply.code(200).send(requestPartnerCaseUpdate(partner, ref, parsed.message))
+  })
+
+  app.get('/api/v1/partner-portal/payouts', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'payouts')) return reply
+    return reply.code(200).send({ ok: true, ...listPartnerPayouts(partner) })
+  })
+
+  app.get('/api/v1/partner-portal/updates', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'bank_updates')) return reply
+    return reply.code(200).send({ ok: true, ...listPartnerUpdates(partner) })
+  })
+
+  app.get('/api/v1/partner-portal/resources', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner) return reply
+    const tutorials = String((req.query as Record<string, unknown>)?.kind || '') === 'tutorials'
+    if (!requireFeature(partner, reply, tutorials ? 'tutorials' : 'documents')) return reply
+    return reply.code(200).send({ ok: true, ...listPartnerResources(partner, tutorials ? 'Tutorials' : 'Documents centre') })
+  })
+
+  app.get('/api/v1/partner-portal/refer-earn', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'refer_earn')) return reply
+    return reply.code(200).send({ ok: true, ...buildReferAndEarn(partner) })
   })
 
   app.post('/api/v1/partner-portal/referrals', async (req, reply) => {
@@ -227,12 +369,86 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
       throw forbidden('Only Team Managers, Operations, Office Admin, or Owners can access partner directory')
     }
     const rows = q.all<Record<string, any>>(
-      `SELECT * FROM partner_agencies WHERE deleted_at IS NULL ORDER BY id DESC`,
+      `SELECT a.*, p.name AS plan_name FROM partner_agencies a
+       LEFT JOIN partner_plans p ON p.id = a.plan_id
+       WHERE a.deleted_at IS NULL ORDER BY a.id DESC`,
     )
+    // Pending partners show the plan they will get on approval.
+    const approvalPlans = new Map<string, string | null>()
+    const approvalPlanName = (type: unknown): string | null => {
+      const key = String(type ?? '')
+      if (!approvalPlans.has(key)) approvalPlans.set(key, defaultPlanFor(key)?.name ?? null)
+      return approvalPlans.get(key) ?? null
+    }
     return {
       ok: true,
-      partners: rows.map(sanitizePartnerPublic),
+      partners: rows.map(r => ({
+        ...sanitizePartnerPublic(r),
+        planName: r.plan_name || null,
+        approvalPlanName: r.status === 'Pending Approval' && !r.plan_id ? approvalPlanName(r.partner_type) : null,
+      })),
     }
+  })
+
+  app.get('/api/v1/partners/plans', async req => {
+    if (!canCustomisePartners(req.user!)) {
+      throw forbidden('Only partner administrators can view partner plans')
+    }
+    const plans = q.all<Record<string, any>>(`SELECT * FROM partner_plans WHERE deleted_at IS NULL ORDER BY id ASC`)
+    const counts = q.all<{ plan_id: number; n: number }>(
+      `SELECT plan_id, COUNT(*) AS n FROM partner_agencies WHERE plan_id IS NOT NULL AND deleted_at IS NULL GROUP BY plan_id`,
+    )
+    const countMap = new Map(counts.map(c => [Number(c.plan_id), Number(c.n)]))
+    return {
+      ok: true,
+      plans: plans.map(p => ({
+        id: p.id,
+        name: p.name,
+        audience: p.audience,
+        status: p.status,
+        defaultForNew: Boolean(p.default_for_new),
+        description: p.description || '',
+        partners: countMap.get(Number(p.id)) ?? 0,
+        terms: {
+          payoutModel: p.payout_model,
+          splitPct: Number(p.split_pct ?? 0),
+          loanPct: Number(p.loan_pct ?? 0),
+          flatFeeAed: fromCents(p.flat_fee_aed),
+          payoutDays: Number(p.payout_days ?? 30),
+          boostAfterCases: Number(p.boost_after_cases ?? 0),
+          boostSplitPct: Number(p.boost_split_pct ?? 0),
+          inviteBonusAed: fromCents(p.invite_bonus_aed),
+        },
+        features: Object.fromEntries(PARTNER_FEATURE_KEYS.map(k => [k, p[`feature_${k}`] === null || p[`feature_${k}`] === undefined ? null : Boolean(p[`feature_${k}`])])),
+      })),
+    }
+  })
+
+  app.get('/api/v1/partners/staff-contacts', async req => {
+    if (!canCustomisePartners(req.user!)) {
+      throw forbidden('Only partner administrators can assign partner contacts')
+    }
+    const rows = q.all<Record<string, any>>(
+      `SELECT id, name, designation FROM users WHERE deleted_at IS NULL AND active = 1 AND party_id IS NULL ORDER BY name ASC`,
+    )
+    return { ok: true, contacts: rows.map(r => ({ id: r.id, name: r.name, title: r.designation || '' })) }
+  })
+
+  app.get('/api/v1/partners/:id/terms', async req => {
+    if (!canCustomisePartners(req.user!)) {
+      throw forbidden('Only partner administrators can view partner terms')
+    }
+    const partnerId = idOf((req.params as any).id)
+    const row = q.get<Record<string, any>>(`SELECT * FROM partner_agencies WHERE id = ? AND deleted_at IS NULL`, partnerId)
+    if (!row) throw notFound('Partner not found')
+    return { ok: true, partner: sanitizePartnerPublic(row), ...partnerTermsForStaff(row) }
+  })
+
+  app.put('/api/v1/partners/:id/terms', async req => {
+    const partnerId = idOf((req.params as any).id)
+    const parsed = partnerTermsSchema.parse(req.body ?? {})
+    const result = updatePartnerTerms(req.user!, partnerId, parsed as any)
+    return { ok: true, changed: result.changed, partner: sanitizePartnerPublic(result.partner), ...partnerTermsForStaff(result.partner) }
   })
 
   app.get('/api/v1/partners/payouts', async req => {

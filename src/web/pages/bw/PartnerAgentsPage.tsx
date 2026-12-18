@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Award,
   Banknote,
@@ -8,6 +9,7 @@ import {
   PlayCircle,
   Plus,
   ShieldCheck,
+  SlidersHorizontal,
   Users,
   XCircle,
 } from 'lucide-react';
@@ -22,10 +24,16 @@ import {
 } from '../../components/motion/CorporatePrimitives21';
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { PageHeader, SectionCard } from '../../ui/kit';
+import { PartnerCustomiseDialog } from './PartnerCustomiseDialog';
+import { PartnerPlansPanel } from './PartnerPlansPanel';
 
 interface PartnerAgency {
   id: number;
   partnerCode: string;
+  partnerType?: string;
+  planId?: number | null;
+  planName?: string | null;
+  approvalPlanName?: string | null;
   companyName: string;
   reraOrn: string;
   tradeLicense: string;
@@ -60,7 +68,7 @@ interface PartnerPayout {
   createdAt: string;
 }
 
-type PartnerTab = 'pending' | 'approved' | 'suspended' | 'rejected' | 'payouts';
+type PartnerTab = 'pending' | 'approved' | 'suspended' | 'rejected' | 'payouts' | 'plans';
 
 export function PartnerAgentsPage() {
   const toast = useToast();
@@ -71,6 +79,7 @@ export function PartnerAgentsPage() {
 
   // Reject with reason modal state
   const [rejectTarget, setRejectTarget] = useState<PartnerAgency | null>(null);
+  const [customiseTarget, setCustomiseTarget] = useState<PartnerAgency | null>(null);
   const [rejectReason, setRejectReason] = useState('Missing valid RERA ORN / DED Trade Licence or Corporate IBAN verification');
 
   // New partner form
@@ -274,10 +283,13 @@ export function PartnerAgentsPage() {
           { id: 'suspended', label: 'Suspended', count: counts.suspended },
           { id: 'rejected', label: 'Rejected', count: counts.rejected },
           { id: 'payouts', label: 'Payouts Ledger', icon: <Banknote className="w-3.5 h-3.5" />, count: counts.payouts },
+          { id: 'plans', label: 'Plans & Portal Content', icon: <Award className="w-3.5 h-3.5" /> },
         ]}
       />
 
-      {tab !== 'payouts' ? (
+      {tab === 'plans' ? (
+        <PartnerPlansPanel />
+      ) : tab !== 'payouts' ? (
         <SectionCard
           title={`${tab.charAt(0).toUpperCase() + tab.slice(1)} Partner Brokerages (${visiblePartners.length})`}
           actions={<Users className="w-4 h-4 text-[#0E6954]" />}
@@ -298,7 +310,17 @@ export function PartnerAgentsPage() {
                       <Building2 className="w-4 h-4 text-[#0E6954]" />
                       <span className="font-mono font-bold text-[#0E6954]">{p.partnerCode}</span>
                       <span className="font-bold text-sm">{p.companyName}</span>
-                      <StatusPill label={`${p.defaultSplitPct}% Referral Split`} tone="gold" />
+                      <StatusPill label={p.partnerType === 'Affiliate' ? 'Affiliate' : 'RERA Agent'} tone="navy" />
+                      <StatusPill
+                        label={
+                          p.planName
+                            ? `Plan: ${p.planName}`
+                            : p.approvalPlanName
+                              ? `Gets ${p.approvalPlanName} on approval`
+                              : `${p.defaultSplitPct}% split · no plan`
+                        }
+                        tone="gold"
+                      />
                       <StatusPill
                         label={p.status}
                         tone={
@@ -321,6 +343,14 @@ export function PartnerAgentsPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <CorporateActionButton
+                      variant="secondary"
+                      size="sm"
+                      icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+                      onClick={() => setCustomiseTarget(p)}
+                    >
+                      Plan &amp; features
+                    </CorporateActionButton>
                     {(p.status === 'Pending Approval' || p.status === 'Rejected') && (
                       <CorporateActionButton
                         variant="primary"
@@ -449,8 +479,10 @@ export function PartnerAgentsPage() {
         </div>
       )}
 
+      <PartnerCustomiseDialog partner={customiseTarget} onClose={() => setCustomiseTarget(null)} onSaved={() => void load()} />
+
       {/* Reject Reason Modal */}
-      {rejectTarget && (
+      {rejectTarget && createPortal(
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
           <div className="max-w-md w-full rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))] p-5 space-y-3 shadow-2xl">
             <h3 className="text-sm font-bold">Reject Partner Brokerage: {rejectTarget.companyName}</h3>
@@ -476,7 +508,8 @@ export function PartnerAgentsPage() {
               </CorporateActionButton>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </CorporatePageTransition>
   );

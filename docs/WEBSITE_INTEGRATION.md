@@ -13,8 +13,25 @@ The public website (`https://betterwaymortgages.ae`) never embeds internal OS sc
 | `GET /api/v1/public/rates`, `/cms`, `/vcard/:slug` (`website-compat.ts`) | Public bank rate matrix, published CMS offers/banners, advisor vCard exports | Edge-cacheable read-only JSON / `.vcf` feeds (`Cache-Control: public`) |
 | `GET /api/v1/portal/me`, `POST /api/v1/portal/auth`, `/notes` (`client-portal.ts`) | Isolated Client Portal: single Case Login stage, bank applications, checklist & messages | `bw_client_portal_session` HMAC cookie + DB-backed lockout |
 | `POST /api/v1/portal/documents/file` (`client-portal.ts`) | Client KYC / income document upload (up to 10 MB) | Portal session + extension, MIME & magic-byte validation (`validateClientPortalFile`) into private `client-vault` bucket |
-| `POST /api/v1/partner-portal/register` (`partner-portal.ts`) | Partner brokerage registration (queued for Management / Co-Owner approval) | HMAC signature |
-| `POST /api/v1/partner-portal/auth`, `GET /me`, `POST /referrals` (`partner-portal.ts`) | Partner Portal dashboard and referral submission | `bw_partner_session` HMAC cookie (12h TTL) |
+| `POST /api/v1/partner-portal/register` (`partner-portal.ts`) | Partner registration (queued for Management / Co-Owner approval). `partnerType: 'agent'` needs an agency name and a RERA BRN or licence reference (ORN optional); `partnerType: 'affiliate'` (introducer without a RERA card) needs `introducerSource` and `affiliateDeclaration: true`, and stores no RERA reference. Payouts still go only to verified corporate accounts | HMAC signature |
+| `POST /api/v1/partner-portal/auth`, `GET /me`, `POST /referrals` (`partner-portal.ts`) | Partner Portal dashboard and referral submission. `/auth` and `/me` also return the partner's plan, payout terms, enabled features, Betterway contact and client link. `register` accepts an optional `invitedBy` partner code (refer-and-earn); unknown codes are ignored | `bw_partner_session` HMAC cookie (12h TTL) |
+| `GET /api/v1/partner-portal/dashboard?period=ytd\|12m\|all`, `/clients`, `/payouts`, `/updates`, `/resources?kind=documents\|tutorials`, `/refer-earn` (`partner-portal.ts`) | Partner Portal sections: revenue (paid, processing, expected, loan volume), case distribution, monthly activity, conversion, client list with stage tracker, payout clock and payment readiness, bank updates, documents centre, tutorials, invite links | `bw_partner_session` cookie; each section returns `403` when it is switched off for the partner's plan |
+| `POST /api/v1/partner-portal/clients/:ref/update-request` (`partner-portal.ts`) | Partner asks for a case update; notifies the case adviser and the partner's Betterway contact | `bw_partner_session` cookie + `20` requests / hour |
+
+---
+
+## 1b. Partner Plans & Per-Partner Customisation
+
+Agents (RERA card holders) and affiliates (introducers without a RERA card) share the same portal, dashboard and payout logic. What each partner sees and earns is set by:
+
+1. **Plan** (`partner_plans`, Partners → *Plans & Portal Content*): audience (agents, affiliates or both), payout model (share of Betterway fee, percent of loan, or flat fee per case), payout target in days, a bonus tier (extra share after N disbursed cases), an invite bonus, and an on/off switch per portal feature. Only **Owner** and **Office Admin** can create or edit plans (`finance.commissions_50_50`).
+2. **Per-partner overrides** (Partners → *Plan & features*, `GET`/`PUT /api/v1/partners/:id/terms`): assign a plan, set custom payout terms that replace the plan's, switch individual features on or off, and choose the partner's Betterway contact. Changing the plan or payout terms needs **Owner** / **Office Admin**; features and contact need partner-admin rights (`pipeline.partners_admin`). Every change is audited. These fields are read-only through the generic `/api/e/partner_agencies` CRUD.
+3. **On approval**, a partner with no plan gets the Active plan marked *Give to New Partners on Approval* for their type (a plan for agents only or affiliates only wins over one for both). The pending list shows which plan that will be, and the assignment is audited. With no such plan, the partner keeps the split agreed at approval (`default_split_pct`) with a 30-day payout target and default features.
+4. **Starting plans:** while no plan exists, the reference seed creates *RERA Agent Standard* and *Affiliate Standard*, both 40% of Betterway's bank-paid fee paid within 14 days of disbursal, with default features, and both marked for new partners. Owners can rename, change, unmark or archive them, and they are not re-created. The public website never publishes the percentage.
+
+Portal content is managed by partner admins: bank updates (`partner_announcements`) and documents / tutorials (`partner_resources`), each targeted at agents, affiliates or both.
+
+Privacy: partners never see a client's phone, email, income, documents or rate. Lender names appear only when the plan or partner has *Lender names* switched on (off by default). Payouts still go only to verified corporate accounts with Dual-Owner approval; the portal's readiness checklist tells partners what is missing (agreement, licence, company bank account, TRN when VAT registered).
 
 ---
 
@@ -24,7 +41,7 @@ The public website (`https://betterwaymortgages.ae`) never embeds internal OS sc
 - **Signed Visitor IP Relay:** Visitor IPs arrive via `x-betterway-client-ip`, `x-betterway-relay-ts` (5-minute window), and `x-betterway-relay-sig` (HMAC of `${ip}|${ts}`). Unverified headers are ignored.
 - **Portal Cookie Scoping:**
   - Client portal sessions use `bw_client_portal_session` signed with `BW_CLIENT_PORTAL_SECRET` (or `BW_SESSION_SECRET`). `sanitizeCaseLoginForClient` strips staff notes, internal rates, and storage object keys.
-  - Partner sessions use `bw_partner_session` signed with `BW_PARTNER_PORTAL_SECRET` (or `BW_SESSION_SECRET`). Partners view only referral first name, pipeline stage, and payout status.
+  - Partner sessions use `bw_partner_session` signed with `BW_PARTNER_PORTAL_SECRET` (or `BW_SESSION_SECRET`). Partners view only referral first name, pipeline stage, loan amount, and payout status (lender name only when enabled for their plan).
 - **Role Governance:** Website CMS offer publishing (`/api/website/offers/:id/publish`) and partner approvals/payouts enforce **Co-Owner** / **Management** RBAC checks server-side (`src/server/routes/website.ts`, `src/server/routes/partner-portal.ts`).
 
 ---

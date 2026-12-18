@@ -647,6 +647,10 @@ export const ENTITY_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> =
   partner_agencies: 'pipeline.partners_admin',
   partner_referrals: 'pipeline.partners_admin',
   partner_payouts: 'pipeline.partners_admin',
+  // Plans hold payout terms: Owners and Office Admin only.
+  partner_plans: 'finance.commissions_50_50',
+  partner_announcements: 'pipeline.partners_admin',
+  partner_resources: 'pipeline.partners_admin',
 
   // Finance, Accounting & Compliance
   invoices: 'finance.vat_invoice_issue',

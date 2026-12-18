@@ -1,6 +1,6 @@
 import { q, tx } from '../db'
 import { hashPassword } from '../auth'
-import { createOwnerApproval, createRecord, getDef, listRecords, SYSTEM_CTX, type SessionUser } from '../engine'
+import { audit, createOwnerApproval, createRecord, getDef, listRecords, SYSTEM_CTX, type SessionUser } from '../engine'
 import { bad, conflict, forbidden, fromCents, notFound, nowIso, toCents } from '../util'
 import { notifyByEmail, notifyOwners } from '../notify'
 import { resolveBwRole } from '../../shared/bw-staff-access'
@@ -10,6 +10,7 @@ import { validateCorporateAccountChannel } from '../../shared/mortgage/statutory
 import type { StageCode } from '../../shared/mortgage/types'
 import { clampString, parseFiniteNumber } from '../lib/website-security'
 import { upsertWebsiteLead } from './case-logins'
+import { defaultPlanFor, effectiveSplitPct } from './partner-portal-insights'
 
 const STAGE_BY_CODE = new Map(PIPELINE_STAGES.map(s => [s.code, s]))
 
@@ -27,7 +28,9 @@ export function sanitizePartnerPublic(row: Record<string, any>) {
   return {
     id: row.id,
     partnerCode: row.partner_code,
+    partnerType: row.partner_type || 'RERA Agent',
     companyName: row.company_name,
+    introducerSource: row.introducer_source || '',
     reraOrn: row.rera_orn || '',
     tradeLicense: row.trade_license || '',
     contactName: row.contact_name,
@@ -38,6 +41,7 @@ export function sanitizePartnerPublic(row: Record<string, any>) {
     vatRegistered: Boolean(row.vat_registered),
     trn: row.trn || '',
     defaultSplitPct: Number(row.default_split_pct ?? 20),
+    planId: row.plan_id ?? null,
     portalEnabled: Boolean(row.portal_enabled),
     status: row.status,
     approvedBy: row.approved_by ?? null,
@@ -47,13 +51,30 @@ export function sanitizePartnerPublic(row: Record<string, any>) {
   }
 }
 
+/** How an affiliate (an introducer without a RERA card) meets buyers. The website form offers exactly these. */
+export const AFFILIATE_SOURCES = [
+  'financial_adviser',
+  'accountant',
+  'corporate_hr',
+  'property_services',
+  'community',
+  'past_client',
+  'other',
+] as const
+
 export function registerPartnerAgency(input: Record<string, any>): Record<string, any> {
+  const affiliate = input.partnerType === 'affiliate'
   const contactName = clampString(input.contactName ?? input.contact_name, 120)
-  const agencyName = clampString(input.agencyName ?? input.companyName ?? input.company_name, 140)
+  // Affiliates may name a company; without one the record is titled by the person.
+  const agencyName = clampString(input.agencyName ?? input.companyName ?? input.company_name, 140) || (affiliate ? contactName : '')
   const email = clampString(input.email, 160).toLowerCase()
   const phone = clampString(input.phone, 40)
-  const reraOrn = clampString(input.reraOrn ?? input.rera_orn ?? input.reraBrn ?? '', 60)
-  const tradeLicense = clampString(input.tradeLicense ?? input.trade_license ?? input.reraBrn ?? input.reraOrn ?? '', 60)
+  // Affiliates hold no RERA card, so no RERA reference is stored for them.
+  const reraOrn = affiliate ? '' : clampString(input.reraOrn ?? input.rera_orn ?? input.reraBrn ?? '', 60)
+  const tradeLicense = affiliate
+    ? clampString(input.tradeLicense ?? input.trade_license ?? '', 60)
+    : clampString(input.tradeLicense ?? input.trade_license ?? input.reraBrn ?? input.reraOrn ?? '', 60)
+  const introducerSource = affiliate ? clampString(input.introducerSource ?? '', 40) : ''
   const corporateBankName = clampString(input.corporateBankName ?? input.corporate_bank_name ?? '', 100)
   const corporateIban = clampString(input.corporateIban ?? input.corporate_iban ?? '', 34).replace(/\s+/g, '').toUpperCase()
   const password = typeof input.password === 'string' ? input.password : ''
@@ -62,9 +83,15 @@ export function registerPartnerAgency(input: Record<string, any>): Record<string
   if (agencyName.length < 2) throw bad('Agency name is required')
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw bad('Valid corporate email is required')
   if (!/^[+\d][\d\s\-()]{6,26}$/.test(phone)) throw bad('Valid phone number is required')
-  if (!tradeLicense) throw bad('Trade licence or RERA reference is required')
+  if (affiliate) {
+    if (!(AFFILIATE_SOURCES as readonly string[]).includes(introducerSource)) throw bad('Tell us how you meet buyers')
+    if (input.affiliateDeclaration !== true) throw bad('Please confirm the affiliate declaration')
+  } else if (!tradeLicense) {
+    throw bad('Trade licence or RERA reference is required')
+  }
   if (password.length < 8 || password.length > 128) throw bad('Password must be 8 to 128 characters')
-  if (input.agreement !== true) throw bad('Please accept the introducer terms')
+  if (input.agreement !== true) throw bad(affiliate ? 'Please accept the affiliate terms' : 'Please accept the introducer terms')
+  const inviteCode = clampString(input.invitedBy ?? '', 20).toUpperCase()
 
   const rec = tx(() => {
     const dup = q.get<{ id: number }>(
@@ -72,11 +99,20 @@ export function registerPartnerAgency(input: Record<string, any>): Record<string
       email,
     )
     if (dup) throw conflict('A partner agency with this email already exists')
+    // Refer and earn: credit the approved partner whose invite link was used. Unknown codes are ignored.
+    const inviter = inviteCode
+      ? q.get<{ id: number }>(
+          `SELECT id FROM partner_agencies WHERE upper(partner_code) = ? AND status = 'Approved' AND deleted_at IS NULL`,
+          inviteCode,
+        )
+      : undefined
 
     const created = createRecord(
       getDef('partner_agencies'),
       {
+        partner_type: affiliate ? 'Affiliate' : 'RERA Agent',
         company_name: agencyName,
+        introducer_source: introducerSource,
         rera_orn: reraOrn,
         trade_license: tradeLicense,
         contact_name: contactName,
@@ -100,24 +136,26 @@ export function registerPartnerAgency(input: Record<string, any>): Record<string
 
     // `portal_password_hash` is marked `secret: true` in DSL so engine skips it; persist hash explicitly.
     q.run(
-      `UPDATE partner_agencies SET portal_password_hash = ? WHERE id = ?`,
+      `UPDATE partner_agencies SET portal_password_hash = ?, invited_by_partner_id = ? WHERE id = ?`,
       hashPassword(password),
+      inviter?.id ?? null,
       created.id,
     )
     return q.get<Record<string, any>>(`SELECT * FROM partner_agencies WHERE id = ?`, created.id)!
   })
 
+  const kind = affiliate ? 'Affiliate' : 'Partner'
   notifyByEmail(
     'manager@betterwaymortgages.ae',
-    `New Partner Application · ${rec.company_name}`,
-    `${rec.contact_name} (${rec.partner_code}) applied for partner access.`,
+    `New ${kind} Application · ${rec.company_name}`,
+    `${rec.contact_name} (${rec.partner_code}) applied for ${affiliate ? 'affiliate (no RERA card)' : 'partner'} access.`,
     `/partners/${rec.id}`,
     'approval',
     `partner-reg-tm:${rec.id}`,
   )
   notifyOwners(
-    `Partner Registration Pending · ${rec.company_name}`,
-    `${rec.contact_name} (${rec.email}) applied to join the Betterway Partner Portal.`,
+    `${kind} Registration Pending · ${rec.company_name}`,
+    `${rec.contact_name} (${rec.email}) applied to join the Betterway Partner Portal${affiliate ? ' as an affiliate' : ''}.`,
     `/partners/${rec.id}`,
     'approval',
     `partner-reg-owner:${rec.id}`,
@@ -165,6 +203,14 @@ export function decidePartnerAgency(
       now,
       partnerId,
     )
+    // A newly approved partner with no plan gets the plan the owners marked for new partners of its type.
+    if (action === 'approve' && !row.plan_id) {
+      const plan = defaultPlanFor(row.partner_type)
+      if (plan) {
+        q.run(`UPDATE partner_agencies SET plan_id = ? WHERE id = ?`, plan.id, partnerId)
+        audit({ user: actor }, getDef('partner_agencies'), partnerId, 'update', { plan_id: plan.id }, `${row.partner_code} plan ${plan.name} on approval`)
+      }
+    }
     return q.get<Record<string, any>>(`SELECT * FROM partner_agencies WHERE id = ?`, partnerId)!
   })
 }
@@ -214,7 +260,7 @@ export function createPartnerReferralForAgency(
         max: 500_000_000,
       }),
       pipeline_stage: '01_ENQUIRY',
-      agreed_split_pct: Number(partner.default_split_pct ?? 20),
+      agreed_split_pct: effectiveSplitPct(partner),
       status: 'Submitted',
       notes: clampString(input.note ?? '', 800),
     },
