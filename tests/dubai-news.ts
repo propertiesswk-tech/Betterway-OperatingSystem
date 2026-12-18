@@ -32,3 +32,11 @@ assert.ok(!isHubApplyOrigin('http://localhost:5173', true))
 assert.ok(isHubApplyOrigin('http://localhost:5173', false))
 assert.ok(!isHubApplyOrigin('', false))
 console.log('PASS: hub news parser + apply origin guard')
+
+// Release lookup must pick the newest APK when older files stay on the release.
+const { newestReleaseAsset } = await import('../src/server/routes/app-download')
+const rel = [{ name: 'Betterway-Mortgages-Android-v4.3.1.apk' }, { name: 'Betterway-Mortgages-Android-v4.3.10.aab' }, { name: 'Betterway-Mortgages-Android-v4.3.2.apk' }, { name: 'Betterway-Mortgages-Android-v4.3.10.apk' }]
+assert.equal(newestReleaseAsset(rel, '.apk')?.name, 'Betterway-Mortgages-Android-v4.3.10.apk')
+assert.equal(newestReleaseAsset(rel.slice(0, 3), '.apk')?.name, 'Betterway-Mortgages-Android-v4.3.2.apk')
+assert.equal(newestReleaseAsset([], '.apk'), undefined)
+console.log('PASS: newest release asset picker')
