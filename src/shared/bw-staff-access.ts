@@ -496,7 +496,8 @@ export function canOpenEmployeeRecords(user: BwAccessUser | null | undefined): b
 export function getCaseLoginScope(user: BwAccessUser | null | undefined): CaseLoginScope {
   const role = resolveBwRole(user)
   if (role === 'OWNER') return 'OWNER_ALL_COMPANY'
-  if (role === 'OPERATIONS_MANAGER') return 'OPERATIONS_TEAM_DESK'
+  // Office Admin sees every case like the operations desk; Owner-only scope stays with Owners.
+  if (role === 'OPERATIONS_MANAGER' || role === 'OFFICE_ADMIN') return 'OPERATIONS_TEAM_DESK'
   if (role === 'TEAM_MANAGER') return 'TEAM_MANAGER_DESK'
   return 'CREATOR_ONLY'
 }
@@ -526,16 +527,24 @@ const ALL_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export']
 
 export const BW_ROLE_PERMISSIONS: Record<BwRole, '*' | Record<string, string[]>> = {
   OWNER: '*',
+  // Office Admin runs the whole office: every module except Owner-only governance (guarded by isOwnerBwUser / ownerLocked).
   OFFICE_ADMIN: {
-    dashboard: ['view'],
-    crm: ['view', 'create', 'edit'],
-    documents: ['view', 'create', 'edit', 'export'],
-    finance: ['view', 'create', 'edit', 'export'],
-    hr: ['view', 'create', 'edit'],
-    masters: ['view', 'create'],
-    compliance: ['view', 'create'],
-    ai: ['view', 'create'],
-    admin: ['view'],
+    dashboard: ALL_ACTIONS,
+    crm: ALL_ACTIONS,
+    mortgage: ALL_ACTIONS,
+    proposals: ALL_ACTIONS,
+    cases: ALL_ACTIONS,
+    disbursal: ALL_ACTIONS,
+    documents: ALL_ACTIONS,
+    finance: ALL_ACTIONS,
+    hr: ALL_ACTIONS,
+    reports: ALL_ACTIONS,
+    website: ALL_ACTIONS,
+    campaigns: ALL_ACTIONS,
+    masters: ALL_ACTIONS,
+    compliance: ALL_ACTIONS,
+    ai: ALL_ACTIONS,
+    admin: ALL_ACTIONS,
   },
   TEAM_MANAGER: {
     dashboard: ['view', 'export'],

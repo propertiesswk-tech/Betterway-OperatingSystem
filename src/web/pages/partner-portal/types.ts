@@ -132,6 +132,8 @@ export type PortalView =
   | 'clients'
   | 'payouts'
   | 'calculator'
+  | 'assets'
+  | 'mortgage-tools'
   | 'updates'
   | 'documents'
   | 'tutorials'

@@ -6,13 +6,14 @@ import {
   ChevronRight,
   FolderOpen,
   Gift,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Megaphone,
   Menu,
+  Palette,
   PlayCircle,
   Send,
-  ShieldCheck,
   Users,
   Wallet,
   X,
@@ -20,15 +21,17 @@ import {
 import { BwLogo } from '../components/BwBrand';
 import { apiGet, apiPost } from '../lib/api';
 import { ApiHttpError, extractErrorMessage } from '../lib/http-messages';
-import { WEBSITE_URL } from '../../shared/entities/website';
 import type { PartnerFeatureKey } from '../../shared/partner-features';
 import type { InsightPeriod, PartnerSession, PortalView } from './partner-portal/types';
-import { Field, GoldButton, inputClass, PP } from './partner-portal/ui';
+import { GoldButton, PP } from './partner-portal/ui';
 import { DashboardView } from './partner-portal/DashboardView';
 import { ClientsView } from './partner-portal/ClientsView';
 import { CalculatorView, PayoutsView } from './partner-portal/PayoutsView';
 import { ContactCard, MyPlanView, ReferEarnView, ResourcesView, UpdatesView } from './partner-portal/ToolsViews';
 import { ReferClientDialog } from './partner-portal/ReferClientDialog';
+import { HubSignIn } from './partner-portal/HubSignIn';
+import { DigitalAssetsView } from './partner-portal/DigitalAssetsView';
+import { MortgageToolsView } from './partner-portal/MortgageToolsView';
 
 interface NavItem {
   id: PortalView;
@@ -51,6 +54,8 @@ const NAV: Array<{ group?: string; items: NavItem[] }> = [
     items: [
       { id: 'updates', label: 'Bank updates', icon: Megaphone, feature: 'bank_updates' },
       { id: 'documents', label: 'Documents centre', icon: FolderOpen, feature: 'documents' },
+      { id: 'assets', label: 'Marketing studio', icon: Palette, feature: 'digital_assets' },
+      { id: 'mortgage-tools', label: 'Mortgage tools', icon: Landmark, feature: 'mortgage_tools' },
       { id: 'calculator', label: 'Earnings calculator', icon: Calculator, feature: 'earnings_calculator' },
       { id: 'refer-earn', label: 'Refer and earn', icon: Gift, feature: 'refer_earn' },
       { id: 'tutorials', label: 'Tutorials', icon: PlayCircle, feature: 'tutorials' },
@@ -63,6 +68,8 @@ const VIEW_LABEL: Record<PortalView, string> = {
   clients: 'Clients',
   payouts: 'Payouts',
   calculator: 'Earnings calculator',
+  assets: 'Marketing studio',
+  'mortgage-tools': 'Mortgage tools',
   updates: 'Bank updates',
   documents: 'Documents centre',
   tutorials: 'Tutorials',
@@ -103,7 +110,7 @@ export function PartnerPortalPage() {
   }, []);
 
   useEffect(() => {
-    document.title = 'Partner portal · Betterway Mortgages';
+    document.title = 'Betterway Hub · Partner portal';
     void loadSession();
   }, [loadSession]);
 
@@ -115,7 +122,7 @@ export function PartnerPortalPage() {
     );
   }
 
-  if (!session) return <SignIn notice={notice} onSignedIn={setSession} />;
+  if (!session) return <HubSignIn notice={notice} onSignedIn={setSession} />;
 
   return (
     <PortalShell
@@ -126,88 +133,6 @@ export function PartnerPortalPage() {
         setSession(null);
       }}
     />
-  );
-}
-
-function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (s: PartnerSession) => void }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(notice);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    try {
-      const res = await apiPost<PartnerSession>('/api/v1/partner-portal/auth', { email: email.trim(), password }, { skipAuth: true });
-      onSignedIn(res);
-    } catch (error) {
-      setErr(extractErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]" style={{ background: PP.canvas }}>
-      <aside className="relative hidden overflow-hidden p-12 lg:flex lg:flex-col" style={{ background: PP.navy }}>
-        <BwLogo tone="dark" style={{ height: 34 }} />
-        <div className="mt-auto max-w-md">
-          <p className="text-[12.5px] font-semibold uppercase tracking-[0.14em]" style={{ color: PP.gold }}>Betterway partner programme</p>
-          <h1 className="mt-3 text-[34px] font-semibold leading-tight text-white">Refer with confidence. Follow every step. Get paid on time.</h1>
-          <ul className="mt-8 space-y-4 text-[14.5px]" style={{ color: '#C2CCD9' }}>
-            {[
-              'A live tracker for every client, from referral to disbursal',
-              'A payout clock on every disbursed loan',
-              'Bank updates, client checklists and your own client link',
-            ].map(t => (
-              <li key={t} className="flex gap-3">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" style={{ color: PP.gold }} />
-                {t}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="mt-12 text-[12px]" style={{ color: '#8592A6' }}>Betterway Mortgage Broker L.L.C · Dubai</p>
-      </aside>
-
-      <main className="flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-[400px]">
-          <div className="mb-8 lg:hidden">
-            <BwLogo style={{ height: 30 }} />
-          </div>
-          <h2 className="text-[26px] font-semibold tracking-tight" style={{ color: PP.ink }}>Partner sign in</h2>
-          <p className="mt-1 text-[14px]" style={{ color: PP.muted }}>For approved agents and affiliates.</p>
-
-          <form onSubmit={submit} className="mt-8 space-y-4">
-            <Field label="Email">
-              <input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className={inputClass} />
-            </Field>
-            <Field label="Password">
-              <input type="password" required minLength={4} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className={inputClass} />
-            </Field>
-            {err && (
-              <p className="rounded-xl px-3 py-2 text-[13px]" role="alert" style={{ background: '#FDF1EE', color: '#8A2A17' }}>
-                {err}
-              </p>
-            )}
-            <GoldButton type="submit" disabled={busy} className="w-full py-3">
-              {busy ? 'Signing in…' : 'Sign in'}
-            </GoldButton>
-          </form>
-          <p className="mt-3 text-[12.5px]" style={{ color: PP.muted }}>Forgot your password? Ask your Betterway contact to reset it.</p>
-
-          <div className="mt-10 rounded-2xl border bg-white p-5" style={{ borderColor: PP.line }}>
-            <p className="text-[14px] font-semibold" style={{ color: PP.ink }}>Not a partner yet?</p>
-            <a href={`${WEBSITE_URL}/partners/register`} className="mt-3 flex items-center justify-between rounded-xl border px-3 py-2.5 text-[13px] font-medium hover:border-[#D7B158]" style={{ borderColor: PP.line, color: PP.body }}>
-              Apply to become a partner <ChevronRight className="h-4 w-4" />
-            </a>
-            <p className="mt-2 text-[12px]" style={{ color: PP.muted }}>One application for agents, agencies and introducers. Your RERA number is optional.</p>
-          </div>
-        </div>
-      </main>
-    </div>
   );
 }
 
@@ -351,6 +276,8 @@ function PortalShell({ session, onSignOut }: { session: PartnerSession; onSignOu
           {current === 'clients' && <ClientsView session={session} onRefer={openRefer} refreshKey={refreshKey} />}
           {current === 'payouts' && <PayoutsView session={session} />}
           {current === 'calculator' && <CalculatorView terms={session.terms} />}
+          {current === 'assets' && <DigitalAssetsView session={session} />}
+          {current === 'mortgage-tools' && <MortgageToolsView />}
           {current === 'updates' && <UpdatesView />}
           {current === 'documents' && <ResourcesView kind="documents" />}
           {current === 'tutorials' && <ResourcesView kind="tutorials" />}

@@ -17,8 +17,12 @@ The public website (`https://betterwaymortgages.ae`) never embeds internal OS sc
 | `POST /api/v1/partner-portal/auth`, `GET /me`, `POST /referrals` (`partner-portal.ts`) | Partner Portal dashboard and referral submission. `/auth` and `/me` also return the partner's plan, payout terms, enabled features, Betterway contact and client link. `register` accepts an optional `invitedBy` partner code (refer-and-earn); unknown codes are ignored | `bw_partner_session` HMAC cookie (12h TTL) |
 | `GET /api/v1/partner-portal/dashboard?period=ytd\|12m\|all`, `/clients`, `/payouts`, `/updates`, `/resources?kind=documents\|tutorials`, `/refer-earn` (`partner-portal.ts`) | Partner Portal sections: revenue (paid, processing, expected, loan volume), case distribution, monthly activity, conversion, client list with stage tracker, payout clock and payment readiness, bank updates, documents centre, tutorials, invite links | `bw_partner_session` cookie; each section returns `403` when it is switched off for the partner's plan |
 | `POST /api/v1/partner-portal/clients/:ref/update-request` (`partner-portal.ts`) | Partner asks for a case update; notifies the case adviser and the partner's Betterway contact | `bw_partner_session` cookie + `20` requests / hour |
+| `POST /api/v1/partner-portal/apply` (`partner-portal.ts`) | Partner application sent straight from the Partner Hub sign-in page (same fields as `register`) | Browser `Origin` must be `https://hub.` or `https://os.betterwaymortgages.ae` / `.com` (localhost only outside production), `5` requests / hour per IP, honeypot field `website` |
+| `GET /api/v1/partner-portal/news` (`partner-portal.ts`, `src/server/lib/dubai-news.ts`) | Live Dubai property and mortgage headlines for the Hub sign-in page, from Google News RSS, filtered for relevance, cached 30 minutes; keeps the last good list when the feed fails | Public, `Cache-Control: public, max-age=300` |
 
 ---
+
+**Partner Hub host:** `hub.betterwaymortgages.ae` points at the same OS deployment. When the browser host starts with `hub.`, the web app shows only the Partner Portal (sign-in, apply, dashboard); `/hub/*` does the same on the OS host. DNS for `hub.` must be routed to the OS origin (Cloudflare Tunnel / ALB) like `os.`. `POST /auth` also accepts `{action:'logout'}` and clears the partner cookie, which the website's sign-out uses.
 
 ## 1b. Partner Plans & Per-Partner Customisation
 

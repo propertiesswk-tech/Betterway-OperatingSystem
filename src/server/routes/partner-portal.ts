@@ -13,6 +13,7 @@ import {
   clearPartnerCookie,
   extractRawBody,
   getPartnerSession,
+  isProdEnv,
   resolveIntakeClientIp,
   signPartnerToken,
   verifyWebsiteSignature,
@@ -45,6 +46,7 @@ import {
 } from '../domain/partner-portal-insights'
 import { PARTNER_FEATURE_KEYS, PARTNER_PAYOUT_MODELS, type PartnerFeatureKey } from '../../shared/partner-features'
 import type { FastifyReply, FastifyRequest } from 'fastify'
+import { getDubaiNews } from '../lib/dubai-news'
 
 const registerPartnerSchema = z.object({
   partnerType: z.enum(['agent', 'affiliate']).optional(),
@@ -174,7 +176,54 @@ function portalContext(partner: Record<string, any>) {
   }
 }
 
+/** Browser origins allowed to submit the hub's own partner application (no website HMAC). */
+export function isHubApplyOrigin(origin: string, prod = isProdEnv()): boolean {
+  const o = origin.trim().replace(/\/+$/, '').toLowerCase()
+  if (/^https:\/\/(hub|os)\.betterwaymortgages\.(ae|com)$/.test(o)) return true
+  return !prod && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)
+}
+
+function registrationReply(reply: FastifyReply, partner: Record<string, any>) {
+  return reply.code(201).send({
+    ok: true,
+    partnerId: String(partner.id),
+    partnerCode: partner.partner_code,
+    status: partner.status,
+    partner: sanitizePartnerPublic(partner),
+  })
+}
+
 export const partnerPortalRoutes: FastifyPluginAsync = async app => {
+  // Live Dubai property / mortgage headlines for the hub sign-in page (public, cached).
+  app.get('/api/v1/partner-portal/news', async (_req, reply) => {
+    const feed = await getDubaiNews()
+    reply.header('Cache-Control', 'public, max-age=300')
+    return { ok: true, ...feed }
+  })
+
+  // Partner application made on hub.betterwaymortgages.ae itself. Same rules as /register, which the
+  // website signs; here the browser origin is checked instead and the rate limit is tighter.
+  app.post('/api/v1/partner-portal/apply', async (req, reply) => {
+    if (!isHubApplyOrigin(String(req.headers.origin ?? ''))) {
+      return reply.code(403).send({ error: 'Apply from hub.betterwaymortgages.ae.' })
+    }
+    const ip = resolveIntakeClientIp(req, extractProxyClientIp)
+    const rl = await checkDbRateLimit(`partner:apply:${ip}`, 5, 60 * 60)
+    if (!rl.allowed) {
+      const retryAfter = Math.max(1, Math.ceil((Date.parse(rl.resetAt) - Date.now()) / 1000))
+      reply.header('Retry-After', String(retryAfter))
+      return reply.code(429).send({ error: 'Too many applications from this connection. Try again later.', retryAfterSec: retryAfter })
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>
+    // Honeypot: real people never fill this hidden field.
+    if (typeof body.website === 'string' && body.website.trim()) {
+      return reply.code(201).send({ ok: true, status: 'Pending' })
+    }
+    const parsed = registerPartnerSchema.parse(body)
+    const partner = registerPartnerAgency({ ...parsed, defaultSplitPct: parsed.preferredSplitPct })
+    return registrationReply(reply, partner)
+  })
+
   app.post('/api/v1/partner-portal/register', async (req, reply) => {
     const rawBody = extractRawBody(req)
     const sigCheck = verifyWebsiteSignature(
@@ -199,16 +248,15 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
       ...parsed,
       defaultSplitPct: parsed.preferredSplitPct,
     })
-    return reply.code(201).send({
-      ok: true,
-      partnerId: String(partner.id),
-      partnerCode: partner.partner_code,
-      status: partner.status,
-      partner: sanitizePartnerPublic(partner),
-    })
+    return registrationReply(reply, partner)
   })
 
   app.post('/api/v1/partner-portal/auth', async (req, reply) => {
+    // The website signs out through /auth with { action: 'logout' }.
+    if ((req.body as Record<string, unknown> | undefined)?.action === 'logout') {
+      clearPartnerCookie(req, reply)
+      return reply.code(200).send({ ok: true, authenticated: false })
+    }
     const ip = resolveIntakeClientIp(req, extractProxyClientIp)
     const ipFailKey = `partner:auth:fail:ip:${ip}`
     const ipLock = checkDbLockout(ipFailKey, 15)
