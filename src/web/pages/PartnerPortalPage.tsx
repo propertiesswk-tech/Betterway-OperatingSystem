@@ -200,15 +200,10 @@ function SignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (s:
 
           <div className="mt-10 rounded-2xl border bg-white p-5" style={{ borderColor: PP.line }}>
             <p className="text-[14px] font-semibold" style={{ color: PP.ink }}>Not a partner yet?</p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <a href={`${WEBSITE_URL}/partners/register`} className="flex items-center justify-between rounded-xl border px-3 py-2.5 text-[13px] font-medium hover:border-[#D7B158]" style={{ borderColor: PP.line, color: PP.body }}>
-                Apply as an agent <ChevronRight className="h-4 w-4" />
-              </a>
-              <a href={`${WEBSITE_URL}/partners/register?type=affiliate`} className="flex items-center justify-between rounded-xl border px-3 py-2.5 text-[13px] font-medium hover:border-[#D7B158]" style={{ borderColor: PP.line, color: PP.body }}>
-                Apply as an affiliate <ChevronRight className="h-4 w-4" />
-              </a>
-            </div>
-            <p className="mt-2 text-[12px]" style={{ color: PP.muted }}>Affiliates introduce clients without a RERA card.</p>
+            <a href={`${WEBSITE_URL}/partners/register`} className="mt-3 flex items-center justify-between rounded-xl border px-3 py-2.5 text-[13px] font-medium hover:border-[#D7B158]" style={{ borderColor: PP.line, color: PP.body }}>
+              Apply to become a partner <ChevronRight className="h-4 w-4" />
+            </a>
+            <p className="mt-2 text-[12px]" style={{ color: PP.muted }}>One application for agents, agencies and introducers. Your RERA number is optional.</p>
           </div>
         </div>
       </main>

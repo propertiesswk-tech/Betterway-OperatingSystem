@@ -121,8 +121,7 @@ export interface PartnerResource {
 
 export interface PartnerReferEarn {
   inviteCode: string;
-  agentInviteLink: string;
-  affiliateInviteLink: string;
+  inviteLink: string;
   bonusAed: number;
   earnedAed: number;
   invited: Array<{ name: string; partnerType: string; status: string; joinedAt: string; firstCaseDisbursed: boolean }>;
