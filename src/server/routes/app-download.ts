@@ -56,22 +56,22 @@ const CHANNEL_DEFAULTS: Record<
   mobile: {
     appName: 'Betterway Mortgages OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.3.1',
-    defaultBuild: 54,
+    defaultVersion: '4.3.2',
+    defaultBuild: 55,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Betterway OS v4.3.1 — Zero-Glitch Check-In & QR Badge, Validated 12-Stage CBUAE Pipeline & Full Mobile Suite Parity',
+    defaultNotes: 'Betterway OS v4.3.2 — New iPhone-style app icon, Zero-Glitch Check-In & QR Badge, Full Mobile Suite Parity',
   },
   inside: {
     appName: 'Betterway Inside',
     packageId: 'com.betterwaymortgages.inside',
-    defaultVersion: '1.3.1',
-    defaultBuild: 10,
+    defaultVersion: '1.3.2',
+    defaultBuild: 11,
     settingKey: 'release:inside_latest',
     tag: 'inside-latest',
     iconUrl: '/brand/betterway-inside-ios-icon-3d.png',
-    defaultNotes: 'Betterway Inside v1.3.1 — WhatsApp-Grade Internal & External Partner Messenger, Read Receipts, Reactions & Attachments',
+    defaultNotes: 'Betterway Inside v1.3.2 — New Messenger app icon, WhatsApp-Grade Internal & External Partner Messenger',
   },
 }
 
