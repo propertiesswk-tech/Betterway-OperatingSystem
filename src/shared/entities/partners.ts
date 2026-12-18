@@ -1,5 +1,9 @@
 import type { EntityDef } from '../types'
-import { T, TA, M, P, B, E, PH, S, R, D, DT } from '../dsl'
+import { T, TA, M, P, B, E, PH, S, R, D, DT, I, N, J, U } from '../dsl'
+import { PARTNER_AUDIENCES, PARTNER_FEATURES, PARTNER_PAYOUT_MODELS } from '../partner-features'
+
+const AUDIENCE = [...PARTNER_AUDIENCES]
+const PAYOUT_MODELS = [...PARTNER_PAYOUT_MODELS]
 
 export const partners: EntityDef[] = [
   {
@@ -38,8 +42,109 @@ export const partners: EntityDef[] = [
       R('approved_by', 'Approved By', 'users', { readonly: true }),
       DT('approved_at', 'Approved At', { readonly: true }),
       TA('notes', 'Agreement Notes'),
+      // Plan and per-partner custom terms. Read-only here: they are changed in Partners > Customise,
+      // which lets only Owners and Office Admin change payout terms.
+      R('plan_id', 'Partner Plan', 'partner_plans', { readonly: true, list: true, section: 'Plan & Custom Terms' }),
+      S('custom_payout_model', 'Custom: How This Partner Is Paid', PAYOUT_MODELS, { readonly: true }),
+      P('custom_split_pct', 'Custom: Share of Betterway Fee %', { readonly: true, min: 0, max: 100 }),
+      N('custom_loan_pct', 'Custom: Percent of Loan %', { readonly: true, min: 0, max: 5 }),
+      M('custom_flat_fee_aed', 'Custom: Flat Fee per Case (AED)', { readonly: true }),
+      I('custom_payout_days', 'Custom: Payout Target (days after disbursal)', { readonly: true, min: 1, max: 180 }),
+      J('feature_overrides_json', 'Feature Overrides', { readonly: true }),
+      R('account_manager_id', 'Betterway Contact', 'users', { readonly: true }),
+      R('invited_by_partner_id', 'Invited By Partner', 'partner_agencies', { readonly: true }),
     ],
     defaultSort: { field: 'id', dir: 'desc' },
+  },
+  {
+    key: 'partner_plans',
+    label: 'Partner Plan',
+    plural: 'Partner Plans',
+    module: 'partners',
+    icon: 'Award',
+    title: ['name'],
+    panel: true,
+    statusField: 'status',
+    noDelete: true,
+    description:
+      'Payout terms and portal features for partner agents and affiliates. Assign a plan to each partner, then adjust one partner if needed.',
+    fields: [
+      T('name', 'Plan Name', { required: true, unique: true, list: true, search: true, section: 'Plan' }),
+      S('audience', 'Who It Is For', AUDIENCE, { default: AUDIENCE[0], list: true }),
+      S('status', 'Status', ['Active', 'Archived'], { default: 'Active', list: true, key: true }),
+      TA('description', 'What Partners See About This Plan'),
+      S('payout_model', 'How Partners Are Paid', PAYOUT_MODELS, {
+        default: PAYOUT_MODELS[0],
+        required: true,
+        list: true,
+        section: 'Payout Terms',
+      }),
+      P('split_pct', 'Share of Betterway Fee %', { default: 20, min: 0, max: 100, list: true }),
+      N('loan_pct', 'Percent of Loan %', { default: 0, min: 0, max: 5 }),
+      M('flat_fee_aed', 'Flat Fee per Disbursed Case (AED)', { default: 0 }),
+      I('payout_days', 'Payout Target (days after disbursal)', { default: 30, min: 1, max: 180, list: true }),
+      I('boost_after_cases', 'Bonus Tier After N Disbursed Cases a Year (0 = none)', { default: 0, min: 0, max: 500 }),
+      P('boost_split_pct', 'Extra Share at Bonus Tier %', { default: 0, min: 0, max: 50 }),
+      M('invite_bonus_aed', 'Refer-and-Earn Bonus per Invited Partner (AED)', { default: 0 }),
+      ...PARTNER_FEATURES.map((f, i) =>
+        B(`feature_${f.key}`, f.label, { default: f.default, ...(i === 0 ? { section: 'Portal Features' } : {}) }),
+      ),
+    ],
+    defaultSort: { field: 'id', dir: 'asc' },
+  },
+  {
+    key: 'partner_announcements',
+    label: 'Partner Bank Update',
+    plural: 'Partner Bank Updates',
+    module: 'partners',
+    icon: 'Megaphone',
+    title: ['title'],
+    panel: true,
+    statusField: 'status',
+    description: 'Rate, policy and bank news shown to partners in the portal under Bank updates.',
+    fields: [
+      T('title', 'Headline', { required: true, list: true, search: true, section: 'Update' }),
+      S('category', 'Type', ['Rate change', 'Policy change', 'Bank offer', 'Betterway news'], {
+        default: 'Rate change',
+        list: true,
+      }),
+      T('bank_name', 'Bank (optional)', { list: true, search: true }),
+      TA('body', 'Details', { required: true }),
+      U('link_url', 'Link (optional)'),
+      S('audience', 'Who Sees It', AUDIENCE, { default: AUDIENCE[0], list: true }),
+      B('pinned', 'Pin to Top', { default: false, list: true }),
+      D('published_on', 'Date', { list: true }),
+      S('status', 'Status', ['Published', 'Draft', 'Archived'], { default: 'Published', list: true, key: true }),
+    ],
+    defaultSort: { field: 'id', dir: 'desc' },
+  },
+  {
+    key: 'partner_resources',
+    label: 'Partner Resource',
+    plural: 'Partner Documents & Tutorials',
+    module: 'partners',
+    icon: 'FolderOpen',
+    title: ['title'],
+    panel: true,
+    statusField: 'status',
+    description: 'Files and videos shown to partners under Documents centre and Tutorials.',
+    fields: [
+      T('title', 'Title', { required: true, list: true, search: true, section: 'Resource' }),
+      S('kind', 'Shown Under', ['Documents centre', 'Tutorials'], { default: 'Documents centre', list: true }),
+      S(
+        'category',
+        'Category',
+        ['Client checklist', 'Agreement', 'Marketing kit', 'Bank policy', 'How-to video', 'Guide'],
+        { default: 'Client checklist', list: true },
+      ),
+      TA('description', 'Short Description'),
+      U('url', 'Link to File or Video', { required: true }),
+      I('duration_min', 'Video Length (minutes)'),
+      S('audience', 'Who Sees It', AUDIENCE, { default: AUDIENCE[0], list: true }),
+      I('sort_order', 'Order (lower first)', { default: 100 }),
+      S('status', 'Status', ['Published', 'Draft', 'Archived'], { default: 'Published', list: true, key: true }),
+    ],
+    defaultSort: { field: 'sort_order', dir: 'asc' },
   },
   {
     key: 'partner_referrals',

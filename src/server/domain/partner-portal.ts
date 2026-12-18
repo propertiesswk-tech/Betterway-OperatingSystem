@@ -10,6 +10,7 @@ import { validateCorporateAccountChannel } from '../../shared/mortgage/statutory
 import type { StageCode } from '../../shared/mortgage/types'
 import { clampString, parseFiniteNumber } from '../lib/website-security'
 import { upsertWebsiteLead } from './case-logins'
+import { effectiveSplitPct } from './partner-portal-insights'
 
 const STAGE_BY_CODE = new Map(PIPELINE_STAGES.map(s => [s.code, s]))
 
@@ -40,6 +41,7 @@ export function sanitizePartnerPublic(row: Record<string, any>) {
     vatRegistered: Boolean(row.vat_registered),
     trn: row.trn || '',
     defaultSplitPct: Number(row.default_split_pct ?? 20),
+    planId: row.plan_id ?? null,
     portalEnabled: Boolean(row.portal_enabled),
     status: row.status,
     approvedBy: row.approved_by ?? null,
@@ -89,6 +91,7 @@ export function registerPartnerAgency(input: Record<string, any>): Record<string
   }
   if (password.length < 8 || password.length > 128) throw bad('Password must be 8 to 128 characters')
   if (input.agreement !== true) throw bad(affiliate ? 'Please accept the affiliate terms' : 'Please accept the introducer terms')
+  const inviteCode = clampString(input.invitedBy ?? '', 20).toUpperCase()
 
   const rec = tx(() => {
     const dup = q.get<{ id: number }>(
@@ -96,6 +99,13 @@ export function registerPartnerAgency(input: Record<string, any>): Record<string
       email,
     )
     if (dup) throw conflict('A partner agency with this email already exists')
+    // Refer and earn: credit the approved partner whose invite link was used. Unknown codes are ignored.
+    const inviter = inviteCode
+      ? q.get<{ id: number }>(
+          `SELECT id FROM partner_agencies WHERE upper(partner_code) = ? AND status = 'Approved' AND deleted_at IS NULL`,
+          inviteCode,
+        )
+      : undefined
 
     const created = createRecord(
       getDef('partner_agencies'),
@@ -126,8 +136,9 @@ export function registerPartnerAgency(input: Record<string, any>): Record<string
 
     // `portal_password_hash` is marked `secret: true` in DSL so engine skips it; persist hash explicitly.
     q.run(
-      `UPDATE partner_agencies SET portal_password_hash = ? WHERE id = ?`,
+      `UPDATE partner_agencies SET portal_password_hash = ?, invited_by_partner_id = ? WHERE id = ?`,
       hashPassword(password),
+      inviter?.id ?? null,
       created.id,
     )
     return q.get<Record<string, any>>(`SELECT * FROM partner_agencies WHERE id = ?`, created.id)!
@@ -241,7 +252,7 @@ export function createPartnerReferralForAgency(
         max: 500_000_000,
       }),
       pipeline_stage: '01_ENQUIRY',
-      agreed_split_pct: Number(partner.default_split_pct ?? 20),
+      agreed_split_pct: effectiveSplitPct(partner),
       status: 'Submitted',
       notes: clampString(input.note ?? '', 800),
     },

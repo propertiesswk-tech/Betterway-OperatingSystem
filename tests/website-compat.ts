@@ -768,6 +768,245 @@ try {
     }
 
     // -----------------------------------------------------------------------
+    // 6c. Partner portal plans: dashboard metrics, per-partner customisation, feature gates, privacy
+    // -----------------------------------------------------------------------
+    {
+      const register = (body: Record<string, unknown>) => {
+        const raw = JSON.stringify(body)
+        return app.inject({
+          method: 'POST',
+          url: '/api/v1/partner-portal/register',
+          headers: { 'content-type': 'application/json', ...signIntake(raw) },
+          payload: raw,
+        })
+      }
+      const staff = (cookie: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, body?: unknown) =>
+        app.inject({
+          method,
+          url,
+          headers: { cookie, 'x-bw-client': 'web', 'content-type': 'application/json' },
+          ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
+        })
+
+      // An approved agent (the inviter) signs in.
+      const noorRes = await register({
+        partnerType: 'agent',
+        contactName: 'Noor Hamdan',
+        agencyName: 'Hamdan Prime Properties',
+        email: 'noor@hamdanprime.ae',
+        phone: '+971 50 222 3344',
+        reraBrn: 'BRN-70001',
+        tradeLicense: 'DED-700001',
+        corporateIban: 'AE070331234567890123456',
+        password: 'NoorPass!2026',
+        agreement: true,
+      })
+      assert.equal(noorRes.statusCode, 201, noorRes.body)
+      const noorId = Number(noorRes.json().partnerId)
+      const noorCode = String(noorRes.json().partnerCode)
+      assert.equal((await staff(danielCookie, 'PATCH', `/api/v1/partners/${noorId}`, { action: 'approve' })).statusCode, 200)
+      const noorAuth = await app.inject({
+        method: 'POST',
+        url: '/api/v1/partner-portal/auth',
+        headers: { 'content-type': 'application/json' },
+        payload: JSON.stringify({ email: 'noor@hamdanprime.ae', password: 'NoorPass!2026' }),
+      })
+      assert.equal(noorAuth.statusCode, 200)
+      // Without a plan the partner keeps the terms they joined on.
+      assert.equal(noorAuth.json().terms.payoutModel, 'Share of Betterway fee')
+      assert.equal(noorAuth.json().features.clients, true)
+      assert.equal(noorAuth.json().features.lender_names, false)
+      assert.match(String(noorAuth.json().clientLink), new RegExp(`/apply\\?ref=${noorCode}$`))
+      const noor = `bw_partner_session=${parseSetCookies(noorAuth).bw_partner_session}`
+      const portal = (url: string, method: 'GET' | 'POST' = 'GET', body?: unknown) =>
+        app.inject({
+          method,
+          url,
+          headers: { cookie: noor, 'content-type': 'application/json' },
+          ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
+        })
+
+      // Refer and earn: an affiliate registers through Noor's invite link.
+      const invitedRes = await register({
+        partnerType: 'affiliate',
+        contactName: 'Karim Aziz',
+        email: 'karim.invited@example.ae',
+        phone: '+971 55 111 2233',
+        introducerSource: 'community',
+        password: 'KarimPass!2026',
+        agreement: true,
+        affiliateDeclaration: true,
+        invitedBy: noorCode.toLowerCase(),
+      })
+      assert.equal(invitedRes.statusCode, 201, invitedRes.body)
+      assert.equal(
+        q.val<number>(`SELECT invited_by_partner_id FROM partner_agencies WHERE id = ?`, Number(invitedRes.json().partnerId)),
+        noorId,
+      )
+
+      // Plans hold payout terms: Owners and Office Admin create them; a Team Manager cannot.
+      const planBody = {
+        name: 'Gold Agents',
+        audience: 'RERA agents only',
+        payout_model: 'Percent of loan',
+        loan_pct: 0.25,
+        payout_days: 21,
+        invite_bonus_aed: 1000,
+        feature_documents: false,
+      }
+      assert.equal((await staff(danielCookie, 'POST', '/api/e/partner_plans', planBody)).statusCode, 403)
+      const planRes = await staff(wardaCookie, 'POST', '/api/e/partner_plans', planBody)
+      assert.ok([200, 201].includes(planRes.statusCode), planRes.body)
+      const planId = Number(planRes.json().id ?? planRes.json().record?.id)
+      assert.ok(planId > 0)
+      const plansList = await staff(danielCookie, 'GET', '/api/v1/partners/plans')
+      assert.equal(plansList.statusCode, 200)
+      assert.equal(plansList.json().plans.find((p: any) => p.id === planId).terms.flatFeeAed, 0)
+
+      // An affiliates-only partner cannot be put on an agents-only plan.
+      const karimId = Number(invitedRes.json().partnerId)
+      assert.equal((await staff(wardaCookie, 'PUT', `/api/v1/partners/${karimId}/terms`, { planId })).statusCode, 400)
+
+      // A Team Manager may switch features but not payout terms or plans.
+      assert.equal((await staff(danielCookie, 'PUT', `/api/v1/partners/${noorId}/terms`, { planId })).statusCode, 403)
+      assert.equal(
+        (await staff(danielCookie, 'PUT', `/api/v1/partners/${noorId}/terms`, { custom: { splitPct: 50 } })).statusCode,
+        403,
+      )
+      const tmFeatures = await staff(danielCookie, 'PUT', `/api/v1/partners/${noorId}/terms`, {
+        features: { tutorials: false },
+      })
+      assert.equal(tmFeatures.statusCode, 200, tmFeatures.body)
+      assert.equal(tmFeatures.json().effective.features.tutorials, false)
+      assert.equal(
+        (await staff(danielCookie, 'PUT', `/api/v1/partners/${noorId}/terms`, { features: { not_a_feature: true } })).statusCode,
+        400,
+      )
+
+      // An Owner assigns the plan and a custom payout target for this one partner.
+      const ownerTerms = await staff(wardaCookie, 'PUT', `/api/v1/partners/${noorId}/terms`, {
+        planId,
+        accountManagerId: daniel.id,
+        custom: { payoutDays: 14 },
+      })
+      assert.equal(ownerTerms.statusCode, 200, ownerTerms.body)
+      const eff = ownerTerms.json().effective
+      assert.equal(eff.plan.name, 'Gold Agents')
+      assert.equal(eff.terms.payoutModel, 'Percent of loan')
+      assert.equal(eff.terms.loanPct, 0.25)
+      assert.equal(eff.terms.payoutDays, 14)
+      assert.equal(eff.features.documents, false)
+      assert.ok(eff.customised.includes('payoutDays') && eff.customised.includes('feature:tutorials'))
+      // Custom terms cannot be changed through the generic record API.
+      await staff(danielCookie, 'PATCH', `/api/e/partner_agencies/${noorId}`, { custom_split_pct: 90 })
+      assert.equal(q.val(`SELECT custom_split_pct FROM partner_agencies WHERE id = ?`, noorId), null)
+
+      // One referral from the portal, and one disbursed case Betterway attributed to the partner.
+      const ref1 = await portal('/api/v1/partner-portal/referrals', 'POST', {
+        clientName: 'Mariam Qasim',
+        clientPhone: '+971 52 444 5566',
+        clientEmail: 'mariam.private@example.com',
+        propertyPriceAed: 2_000_000,
+        clientConsent: true,
+      })
+      assert.equal(ref1.statusCode, 201)
+      const today = new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10)
+      const bankId = q.val<number>(`SELECT id FROM banks WHERE deleted_at IS NULL ORDER BY id LIMIT 1`)
+      const bankName = String(q.val<string>(`SELECT name FROM banks WHERE id = ?`, bankId))
+      assert.ok(bankName.length > 2)
+      q.run(
+        `INSERT INTO mortgage_cases (case_no, client_name, partner_agency_id, stage, loan_amount_aed, property_value_aed,
+           disbursed_date, bank_id, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        'BW-REF-2026-PTNR01',
+        'Huda Karimi',
+        noorId,
+        '10_DISBURSAL',
+        100_000_000,
+        125_000_000,
+        today,
+        bankId,
+        `${today}T08:00:00.000Z`,
+        `${today}T09:00:00.000Z`,
+      )
+
+      const dash = await portal('/api/v1/partner-portal/dashboard')
+      assert.equal(dash.statusCode, 200, dash.body)
+      const d = dash.json()
+      assert.equal(d.revenue.gmvAed, 1_000_000)
+      assert.equal(d.revenue.expectedAed, 2_500, '0.25% of a AED 1M loan')
+      assert.equal(d.keyMetrics.disbursedCases, 1)
+      assert.equal(d.keyMetrics.clientsReferred, 2)
+      assert.equal(d.distribution.total, 2)
+      assert.equal(d.distribution.buckets.find((b: any) => b.key === 'disbursed').count, 1)
+      assert.equal(d.byBank, null, 'lender names stay hidden unless the plan allows them')
+      const dStr = JSON.stringify(d)
+      assert.ok(!dStr.includes('444 5566') && !dStr.includes('mariam.private') && !dStr.includes('Karimi'))
+      assert.ok(!dStr.includes(bankName))
+
+      const clients = await portal('/api/v1/partner-portal/clients')
+      assert.equal(clients.statusCode, 200)
+      const huda = clients.json().clients.find((c: any) => c.clientFirstName === 'Huda')
+      assert.equal(huda.payoutState, 'Due')
+      assert.equal(huda.expectedPayoutAed, 2_500)
+      const due = new Date(`${today}T00:00:00Z`)
+      due.setUTCDate(due.getUTCDate() + 14)
+      assert.equal(huda.payoutDueOn, due.toISOString().slice(0, 10))
+      assert.ok(!('bankName' in huda))
+      assert.ok(!JSON.stringify(clients.json()).includes('444 5566'))
+
+      const payouts = await portal('/api/v1/partner-portal/payouts')
+      assert.equal(payouts.statusCode, 200)
+      assert.equal(payouts.json().upcoming.length, 1)
+      assert.equal(payouts.json().summary.expectedAed, 2_500)
+      assert.ok(payouts.json().readiness.every((r: any) => r.done), JSON.stringify(payouts.json().readiness))
+
+      // Feature switches are enforced by the server, not only hidden in the menu.
+      assert.equal((await portal('/api/v1/partner-portal/resources?kind=documents')).statusCode, 403)
+      assert.equal((await portal('/api/v1/partner-portal/resources?kind=tutorials')).statusCode, 403)
+      await staff(danielCookie, 'PUT', `/api/v1/partners/${noorId}/terms`, { features: { lender_names: true, tutorials: null } })
+      const withBanks = (await portal('/api/v1/partner-portal/dashboard')).json()
+      assert.equal(withBanks.byBank[0].bank, bankName)
+      assert.equal((await portal('/api/v1/partner-portal/resources?kind=tutorials')).statusCode, 200)
+
+      // Bank updates respect the audience.
+      for (const [title, audience] of [
+        ['Affiliate-only news', 'Affiliates only'],
+        ['ENBD fixed rate update', 'Agents and affiliates'],
+      ]) {
+        const r = await staff(wardaCookie, 'POST', '/api/e/partner_announcements', {
+          title,
+          body: 'Details for partners.',
+          audience,
+        })
+        assert.ok([200, 201].includes(r.statusCode), r.body)
+      }
+      const updates = (await portal('/api/v1/partner-portal/updates')).json().updates
+      assert.deepEqual(
+        updates.map((u: any) => u.title),
+        ['ENBD fixed rate update'],
+      )
+
+      const refer = await portal('/api/v1/partner-portal/refer-earn')
+      assert.equal(refer.statusCode, 200)
+      assert.equal(refer.json().invited.length, 1)
+      assert.equal(refer.json().invited[0].name, 'Karim')
+      assert.equal(refer.json().bonusAed, 1000)
+      assert.ok(String(refer.json().agentInviteLink).endsWith(`invite=${noorCode}`))
+
+      const ask = await portal(`/api/v1/partner-portal/clients/${encodeURIComponent(huda.ref)}/update-request`, 'POST', {
+        message: 'Any news on the payout?',
+      })
+      assert.equal(ask.statusCode, 200, ask.body)
+      assert.ok(q.val<number>(`SELECT COUNT(*) FROM notifications WHERE user_id = ? AND title LIKE 'Partner asks for an update%'`, daniel.id))
+      assert.equal((await portal('/api/v1/partner-portal/clients/BW-REF-NOPE/update-request', 'POST', {})).statusCode, 404)
+
+      // Partners cannot reach staff endpoints, and signed-out visitors cannot reach the portal.
+      assert.ok([401, 403].includes((await portal('/api/v1/partners/plans')).statusCode))
+      assert.equal((await app.inject({ method: 'GET', url: '/api/v1/partner-portal/dashboard' })).statusCode, 401)
+    }
+
+    // -----------------------------------------------------------------------
     // 7. Hikvision Biometric Attendance
     // -----------------------------------------------------------------------
     {
