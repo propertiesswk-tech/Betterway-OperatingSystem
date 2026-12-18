@@ -411,15 +411,47 @@ export function syncBwStaffRoster(): void {
 registerStaffRosterSync(syncBwStaffRoster)
 
 /**
+ * Starting partner plans, matching the Agent Protection Pledge: a share of Betterway's
+ * bank-paid fee, paid within 14 days of disbursal. Affiliates get the same terms as agents.
+ * Created only while no plan exists, so owners can rename, change or archive them freely.
+ */
+const DEFAULT_PARTNER_PLANS = [
+  {
+    name: 'RERA Agent Standard',
+    audience: 'RERA agents only',
+    description: 'Standard terms for RERA agents and agencies.',
+  },
+  {
+    name: 'Affiliate Standard',
+    audience: 'Affiliates only',
+    description: 'Standard terms for affiliates who introduce buyers without a RERA card.',
+  },
+] as const
+
+function seedPartnerPlans(): void {
+  const existing = q.get<{ n: number }>(`SELECT COUNT(*) AS n FROM partner_plans`)
+  if (Number(existing?.n ?? 0) > 0) return
+  for (const plan of DEFAULT_PARTNER_PLANS) {
+    createRecord(
+      getDef('partner_plans'),
+      { ...plan, status: 'Active', payout_model: 'Share of Betterway fee', split_pct: 40, payout_days: 14 },
+      SYSTEM_CTX,
+    )
+  }
+}
+
+/**
  * Production-clean idempotent reference seed:
  * Seeds UAE statutory masters (countries, currencies, VAT codes, payment terms,
  * mortgage-native UAE IFRS chart of accounts, charge codes, corporate bank ledger),
  * all 7 roles + 9 Betterway staff accounts/employees/vCards, all 24 UAE partner banks,
  * 12-bank proposal rate matrix products, all 60 UAE freehold communities, and all 40
- * Document Studio templates. Zero mock mortgage cases or leads are ever created.
+ * Document Studio templates, plus the starting partner plans. Zero mock mortgage cases or
+ * leads are ever created.
  */
 export async function seedReference(): Promise<void> {
   syncBwStaffRoster()
+  tx(() => seedPartnerPlans())
 
   tx(() => {
     const rateDate = todayStr()

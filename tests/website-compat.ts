@@ -863,6 +863,22 @@ try {
       assert.equal(plansList.statusCode, 200)
       assert.equal(plansList.json().plans.find((p: any) => p.id === planId).terms.flatFeeAed, 0)
 
+      // The starting plans: agents and affiliates both get 40% of the bank-paid fee within 14 days.
+      for (const [name, audience] of [
+        ['RERA Agent Standard', 'RERA agents only'],
+        ['Affiliate Standard', 'Affiliates only'],
+      ]) {
+        const seeded = plansList.json().plans.find((p: any) => p.name === name)
+        assert.ok(seeded, `missing starting plan ${name}`)
+        assert.equal(seeded.audience, audience)
+        assert.equal(seeded.status, 'Active')
+        assert.equal(seeded.terms.payoutModel, 'Share of Betterway fee')
+        assert.equal(seeded.terms.splitPct, 40)
+        assert.equal(seeded.terms.payoutDays, 14)
+        assert.equal(seeded.features.lender_names, false)
+        assert.equal(seeded.features.clients, true)
+      }
+
       // An affiliates-only partner cannot be put on an agents-only plan.
       const karimId = Number(invitedRes.json().partnerId)
       assert.equal((await staff(wardaCookie, 'PUT', `/api/v1/partners/${karimId}/terms`, { planId })).statusCode, 400)
