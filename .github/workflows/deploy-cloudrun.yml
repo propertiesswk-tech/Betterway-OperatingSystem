@@ -1,0 +1,88 @@
+name: Deploy to Google Cloud Run
+
+# Deploys main to the Cloud Run service behind the betterway-os-edge Worker
+# (os. and hub.betterwaymortgages.ae) after CI passes, or on demand.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cloudrun
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  SERVICE: betterway-os
+  GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+  GCP_REGION: ${{ vars.GCP_REGION }}
+
+jobs:
+  deploy:
+    name: Build from source & roll out Cloud Run
+    # Only after a green CI run on a push to main (never for pull requests), or a manual run.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    env:
+      GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+    steps:
+      - name: Verify Google Cloud settings are configured
+        run: |
+          missing=0
+          [ -n "$GCP_PROJECT_ID" ] || { echo "::error title=GCP_PROJECT_ID missing::Set repository variable GCP_PROJECT_ID."; missing=1; }
+          [ -n "$GCP_REGION" ] || { echo "::error title=GCP_REGION missing::Set repository variable GCP_REGION (the Cloud Run service's region)."; missing=1; }
+          if [ -z "$GCP_SA_KEY" ] && { [ -z "$GCP_WORKLOAD_IDENTITY_PROVIDER" ] || [ -z "$GCP_SERVICE_ACCOUNT" ]; }; then
+            echo "::error title=GCP credentials missing::Set GCP_WORKLOAD_IDENTITY_PROVIDER + GCP_SERVICE_ACCOUNT (preferred) or GCP_SA_KEY in repository secrets."
+            missing=1
+          fi
+          exit $missing
+
+      - uses: actions/checkout@v4
+        with:
+          # workflow_run checks out the default branch by default; pin the exact commit CI passed.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Authenticate to Google Cloud (Workload Identity)
+        if: env.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Authenticate to Google Cloud (service account key)
+        if: env.GCP_WORKLOAD_IDENTITY_PROVIDER == ''
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      # --source builds the repo Dockerfile with Cloud Build. Only the image changes:
+      # the service's existing env vars, secrets, scaling and ingress settings are kept.
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --source . \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --quiet
+
+      - name: Check health through Cloudflare
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 15 https://os.betterwaymortgages.ae/api/health; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::os.betterwaymortgages.ae/api/health did not answer after deploy"
+          exit 1
