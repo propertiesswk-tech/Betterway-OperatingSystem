@@ -434,7 +434,14 @@ function seedPartnerPlans(): void {
   for (const plan of DEFAULT_PARTNER_PLANS) {
     createRecord(
       getDef('partner_plans'),
-      { ...plan, status: 'Active', payout_model: 'Share of Betterway fee', split_pct: 40, payout_days: 14 },
+      {
+        ...plan,
+        status: 'Active',
+        default_for_new: true,
+        payout_model: 'Share of Betterway fee',
+        split_pct: 40,
+        payout_days: 14,
+      },
       SYSTEM_CTX,
     )
   }

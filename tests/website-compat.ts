@@ -812,8 +812,17 @@ try {
         payload: JSON.stringify({ email: 'noor@hamdanprime.ae', password: 'NoorPass!2026' }),
       })
       assert.equal(noorAuth.statusCode, 200)
-      // Without a plan the partner keeps the terms they joined on.
+      // Approval gives a new partner the starting plan for their type (agents: RERA Agent Standard), and logs it.
+      const agentPlanId = q.val<number>(`SELECT id FROM partner_plans WHERE name = 'RERA Agent Standard'`)
+      assert.equal(q.val<number>(`SELECT plan_id FROM partner_agencies WHERE id = ?`, noorId), agentPlanId)
+      const approvalAudits = q.val<number>(
+        `SELECT COUNT(*) FROM audit_log WHERE entity = 'partner_agencies' AND record_id = ? AND record_label LIKE '%RERA Agent Standard on approval'`,
+        noorId,
+      )
+      assert.ok(Number(approvalAudits) > 0)
       assert.equal(noorAuth.json().terms.payoutModel, 'Share of Betterway fee')
+      assert.equal(noorAuth.json().terms.splitPct, 40)
+      assert.equal(noorAuth.json().terms.payoutDays, 14)
       assert.equal(noorAuth.json().features.clients, true)
       assert.equal(noorAuth.json().features.lender_names, false)
       assert.match(String(noorAuth.json().clientLink), new RegExp(`/apply\\?ref=${noorCode}$`))
@@ -843,6 +852,14 @@ try {
         q.val<number>(`SELECT invited_by_partner_id FROM partner_agencies WHERE id = ?`, Number(invitedRes.json().partnerId)),
         noorId,
       )
+      // Staff see which plan a pending partner will get on approval; approved partners show their plan.
+      const directory = (await staff(danielCookie, 'GET', '/api/v1/partners')).json().partners
+      const karimRow = directory.find((p: any) => p.id === Number(invitedRes.json().partnerId))
+      assert.equal(karimRow.planName, null)
+      assert.equal(karimRow.approvalPlanName, 'Affiliate Standard')
+      const noorRow = directory.find((p: any) => p.id === noorId)
+      assert.equal(noorRow.planName, 'RERA Agent Standard')
+      assert.equal(noorRow.approvalPlanName, null)
 
       // Plans hold payout terms: Owners and Office Admin create them; a Team Manager cannot.
       const planBody = {
@@ -875,6 +892,7 @@ try {
         assert.equal(seeded.terms.payoutModel, 'Share of Betterway fee')
         assert.equal(seeded.terms.splitPct, 40)
         assert.equal(seeded.terms.payoutDays, 14)
+        assert.equal(seeded.defaultForNew, true)
         assert.equal(seeded.features.lender_names, false)
         assert.equal(seeded.features.clients, true)
       }

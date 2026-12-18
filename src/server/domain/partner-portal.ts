@@ -1,6 +1,6 @@
 import { q, tx } from '../db'
 import { hashPassword } from '../auth'
-import { createOwnerApproval, createRecord, getDef, listRecords, SYSTEM_CTX, type SessionUser } from '../engine'
+import { audit, createOwnerApproval, createRecord, getDef, listRecords, SYSTEM_CTX, type SessionUser } from '../engine'
 import { bad, conflict, forbidden, fromCents, notFound, nowIso, toCents } from '../util'
 import { notifyByEmail, notifyOwners } from '../notify'
 import { resolveBwRole } from '../../shared/bw-staff-access'
@@ -10,7 +10,7 @@ import { validateCorporateAccountChannel } from '../../shared/mortgage/statutory
 import type { StageCode } from '../../shared/mortgage/types'
 import { clampString, parseFiniteNumber } from '../lib/website-security'
 import { upsertWebsiteLead } from './case-logins'
-import { effectiveSplitPct } from './partner-portal-insights'
+import { defaultPlanFor, effectiveSplitPct } from './partner-portal-insights'
 
 const STAGE_BY_CODE = new Map(PIPELINE_STAGES.map(s => [s.code, s]))
 
@@ -203,6 +203,14 @@ export function decidePartnerAgency(
       now,
       partnerId,
     )
+    // A newly approved partner with no plan gets the plan the owners marked for new partners of its type.
+    if (action === 'approve' && !row.plan_id) {
+      const plan = defaultPlanFor(row.partner_type)
+      if (plan) {
+        q.run(`UPDATE partner_agencies SET plan_id = ? WHERE id = ?`, plan.id, partnerId)
+        audit({ user: actor }, getDef('partner_agencies'), partnerId, 'update', { plan_id: plan.id }, `${row.partner_code} plan ${plan.name} on approval`)
+      }
+    }
     return q.get<Record<string, any>>(`SELECT * FROM partner_agencies WHERE id = ?`, partnerId)!
   })
 }

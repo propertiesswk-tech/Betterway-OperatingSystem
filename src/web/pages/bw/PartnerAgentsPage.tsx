@@ -33,6 +33,7 @@ interface PartnerAgency {
   partnerType?: string;
   planId?: number | null;
   planName?: string | null;
+  approvalPlanName?: string | null;
   companyName: string;
   reraOrn: string;
   tradeLicense: string;
@@ -310,7 +311,16 @@ export function PartnerAgentsPage() {
                       <span className="font-mono font-bold text-[#0E6954]">{p.partnerCode}</span>
                       <span className="font-bold text-sm">{p.companyName}</span>
                       <StatusPill label={p.partnerType === 'Affiliate' ? 'Affiliate' : 'RERA Agent'} tone="navy" />
-                      <StatusPill label={p.planName ? `Plan: ${p.planName}` : `${p.defaultSplitPct}% split · no plan`} tone="gold" />
+                      <StatusPill
+                        label={
+                          p.planName
+                            ? `Plan: ${p.planName}`
+                            : p.approvalPlanName
+                              ? `Gets ${p.approvalPlanName} on approval`
+                              : `${p.defaultSplitPct}% split · no plan`
+                        }
+                        tone="gold"
+                      />
                       <StatusPill
                         label={p.status}
                         tone={

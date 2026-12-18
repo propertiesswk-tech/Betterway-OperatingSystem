@@ -72,6 +72,7 @@ export const partners: EntityDef[] = [
       T('name', 'Plan Name', { required: true, unique: true, list: true, search: true, section: 'Plan' }),
       S('audience', 'Who It Is For', AUDIENCE, { default: AUDIENCE[0], list: true }),
       S('status', 'Status', ['Active', 'Archived'], { default: 'Active', list: true, key: true }),
+      B('default_for_new', 'Give to New Partners on Approval', { default: false, list: true }),
       TA('description', 'What Partners See About This Plan'),
       S('payout_model', 'How Partners Are Paid', PAYOUT_MODELS, {
         default: PAYOUT_MODELS[0],

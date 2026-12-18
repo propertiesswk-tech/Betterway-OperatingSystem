@@ -20,6 +20,7 @@ export interface PartnerPlanSummary {
   name: string;
   audience: string;
   status: string;
+  defaultForNew: boolean;
   description: string;
   partners: number;
   terms: PartnerPayoutTerms;

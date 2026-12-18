@@ -15,6 +15,7 @@ import { userHasRbacPermission } from '../lib/rbac-enforce'
 import { PIPELINE_STAGES, STAGE_ORDER_MAP } from '../../shared/mortgage/workflow'
 import type { StageCode } from '../../shared/mortgage/types'
 import {
+  PARTNER_AUDIENCES,
   PARTNER_FEATURE_KEYS,
   PARTNER_PAYOUT_MODELS,
   audienceIncludes,
@@ -71,6 +72,18 @@ export function loadPartnerPlan(planId: unknown): Record<string, any> | null {
   const id = Number(planId)
   if (!Number.isInteger(id) || id <= 0) return null
   return q.get<Record<string, any>>(`SELECT * FROM partner_plans WHERE id = ? AND deleted_at IS NULL`, id) ?? null
+}
+
+/**
+ * The Active plan marked "Give to New Partners on Approval" that fits this partner type.
+ * A plan for one type (agents only, affiliates only) wins over one for both; then the oldest.
+ */
+export function defaultPlanFor(partnerType: unknown): Record<string, any> | null {
+  const type = String(partnerType ?? '')
+  const fits = q
+    .all<Record<string, any>>(`SELECT * FROM partner_plans WHERE status = 'Active' AND deleted_at IS NULL ORDER BY id ASC`)
+    .filter(p => Boolean(p.default_for_new) && audienceIncludes(p.audience, type))
+  return fits.find(p => p.audience !== PARTNER_AUDIENCES[0]) ?? fits[0] ?? null
 }
 
 export function planTerms(plan: Record<string, any>): PartnerPayoutTerms {

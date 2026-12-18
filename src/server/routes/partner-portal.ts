@@ -30,6 +30,7 @@ import {
   buildPartnerInsights,
   buildReferAndEarn,
   canCustomisePartners,
+  defaultPlanFor,
   listPartnerClients,
   listPartnerPayouts,
   listPartnerResources,
@@ -372,9 +373,20 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
        LEFT JOIN partner_plans p ON p.id = a.plan_id
        WHERE a.deleted_at IS NULL ORDER BY a.id DESC`,
     )
+    // Pending partners show the plan they will get on approval.
+    const approvalPlans = new Map<string, string | null>()
+    const approvalPlanName = (type: unknown): string | null => {
+      const key = String(type ?? '')
+      if (!approvalPlans.has(key)) approvalPlans.set(key, defaultPlanFor(key)?.name ?? null)
+      return approvalPlans.get(key) ?? null
+    }
     return {
       ok: true,
-      partners: rows.map(r => ({ ...sanitizePartnerPublic(r), planName: r.plan_name || null })),
+      partners: rows.map(r => ({
+        ...sanitizePartnerPublic(r),
+        planName: r.plan_name || null,
+        approvalPlanName: r.status === 'Pending Approval' && !r.plan_id ? approvalPlanName(r.partner_type) : null,
+      })),
     }
   })
 
@@ -394,6 +406,7 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
         name: p.name,
         audience: p.audience,
         status: p.status,
+        defaultForNew: Boolean(p.default_for_new),
         description: p.description || '',
         partners: countMap.get(Number(p.id)) ?? 0,
         terms: {

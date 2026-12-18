@@ -32,7 +32,7 @@ export function PartnerPlansPanel() {
     <div className="space-y-5">
       <SectionCard
         title="Partner plans"
-        subtitle="A plan sets how partners are paid and which portal features they see. Assign a plan with Plan & features on each partner. Owners and Office Admin edit plans."
+        subtitle="A plan sets how partners are paid and which portal features they see. New partners get the plan marked for their type when approved; change it with Plan & features. Owners and Office Admin edit plans."
         actions={
           <Link to="/e/partner_plans/new" className={linkBtn}>
             <Plus className="h-3.5 w-3.5" /> New plan
@@ -62,6 +62,9 @@ export function PartnerPlansPanel() {
                         <Award className="h-4 w-4 text-[#8A6518]" /> {p.name}
                       </p>
                       <p className="text-[11px] opacity-70">{p.audience} · {p.partners} partner{p.partners === 1 ? '' : 's'}</p>
+                      {p.defaultForNew && p.status === 'Active' && (
+                        <p className="mt-1 text-[11px] font-semibold text-[#8A6518]">Given to new partners on approval</p>
+                      )}
                     </div>
                     <StatusPill label={p.status} tone={p.status === 'Active' ? 'emerald' : 'slate'} />
                   </div>
