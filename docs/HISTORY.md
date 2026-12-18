@@ -6,6 +6,7 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **One partner application (`src/web/pages/PartnerPortalPage.tsx`, `src/web/pages/partner-portal/ToolsViews.tsx`):** the website now has one partner form where the RERA number is optional (with it the application arrives as a RERA agent, without it as an affiliate). The partner sign-in page has one *Apply to become a partner* link, and refer-and-earn returns one `inviteLink` in place of `agentInviteLink` and `affiliateInviteLink`.
 - **Partner Portal for Agents & Affiliates, Plans and Per-Partner Terms (`src/server/routes/partner-portal.ts`, `src/server/domain/partner-portal-insights.ts`, `src/web/pages/partner-portal/`):**
   - Partner registration accepts affiliates (introducers without a RERA card) alongside RERA agents, and an optional `invitedBy` partner code for refer-and-earn.
   - Rebuilt `/partner-portal`: revenue (paid, processing, expected, loan volume), case distribution, monthly activity, conversion, clients with a stage tracker and update requests, payouts with a payout clock and readiness checklist, earnings calculator, bank updates, documents centre, tutorials, refer-and-earn and a personal client link. Each section is gated server-side by the partner's features.

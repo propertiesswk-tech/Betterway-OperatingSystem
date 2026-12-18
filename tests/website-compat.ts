@@ -1026,7 +1026,7 @@ try {
       assert.equal(refer.json().invited.length, 1)
       assert.equal(refer.json().invited[0].name, 'Karim')
       assert.equal(refer.json().bonusAed, 1000)
-      assert.ok(String(refer.json().agentInviteLink).endsWith(`invite=${noorCode}`))
+      assert.ok(String(refer.json().inviteLink).endsWith(`invite=${noorCode}`))
 
       const ask = await portal(`/api/v1/partner-portal/clients/${encodeURIComponent(huda.ref)}/update-request`, 'POST', {
         message: 'Any news on the payout?',

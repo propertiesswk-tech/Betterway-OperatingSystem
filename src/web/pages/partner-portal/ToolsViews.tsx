@@ -128,19 +128,12 @@ export function ReferEarnView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {[
-              { label: 'Invite a RERA agent', link: data.agentInviteLink },
-              { label: 'Invite an affiliate (no RERA card)', link: data.affiliateInviteLink },
-            ].map(item => (
-              <Card key={item.label}>
-                <CopyField label={item.label} value={item.link} />
-                <a href={share(item.link)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: PP.goldText }}>
-                  <MessageCircle className="h-4 w-4" /> Share on WhatsApp
-                </a>
-              </Card>
-            ))}
-          </div>
+          <Card>
+            <CopyField label="Your invite link: agents, agencies and introducers without a RERA card" value={data.inviteLink} />
+            <a href={share(data.inviteLink)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: PP.goldText }}>
+              <MessageCircle className="h-4 w-4" /> Share on WhatsApp
+            </a>
+          </Card>
 
           <Card title="People you invited" subtitle={`Your invite code: ${data.inviteCode}`} padded={false}>
             {data.invited.length ? (

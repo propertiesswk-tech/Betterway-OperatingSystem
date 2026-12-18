@@ -805,8 +805,7 @@ export function buildReferAndEarn(partner: Record<string, any>) {
   const code = encodeURIComponent(String(partner.partner_code))
   return {
     inviteCode: partner.partner_code,
-    agentInviteLink: `${websiteBase()}/partners/register?invite=${code}`,
-    affiliateInviteLink: `${websiteBase()}/partners/register?type=affiliate&invite=${code}`,
+    inviteLink: `${websiteBase()}/partners/register?invite=${code}`,
     bonusAed: eff.terms.inviteBonusAed,
     invited: list,
     earnedAed: sum(list.filter(i => i.firstCaseDisbursed).map(() => eff.terms.inviteBonusAed)),
