@@ -15,9 +15,11 @@ export const partners: EntityDef[] = [
     statusField: 'status',
     fields: [
       T('partner_code', 'Partner Code', { readonly: true, unique: true, list: true, search: true, section: 'Agency Identity' }),
+      S('partner_type', 'Partner Type', ['RERA Agent', 'Affiliate'], { default: 'RERA Agent', list: true }),
       T('company_name', 'Partner Company Name', { required: true, list: true, search: true, span: 2 }),
+      T('introducer_source', 'How the Affiliate Meets Buyers'),
       T('rera_orn', 'RERA ORN / Licence Ref.', { list: true, search: true }),
-      T('trade_license', 'DED Trade Licence No.', { required: true, list: true }),
+      T('trade_license', 'DED Trade Licence No. (required for RERA agents)', { list: true }),
       T('contact_name', 'Primary Contact', { required: true, list: true, search: true }),
       E('email', 'Corporate Email', { required: true, unique: true, list: true, search: true }),
       PH('phone', 'Phone / WhatsApp', { required: true, list: true }),

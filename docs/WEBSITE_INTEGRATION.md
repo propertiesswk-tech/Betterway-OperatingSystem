@@ -13,7 +13,7 @@ The public website (`https://betterwaymortgages.ae`) never embeds internal OS sc
 | `GET /api/v1/public/rates`, `/cms`, `/vcard/:slug` (`website-compat.ts`) | Public bank rate matrix, published CMS offers/banners, advisor vCard exports | Edge-cacheable read-only JSON / `.vcf` feeds (`Cache-Control: public`) |
 | `GET /api/v1/portal/me`, `POST /api/v1/portal/auth`, `/notes` (`client-portal.ts`) | Isolated Client Portal: single Case Login stage, bank applications, checklist & messages | `bw_client_portal_session` HMAC cookie + DB-backed lockout |
 | `POST /api/v1/portal/documents/file` (`client-portal.ts`) | Client KYC / income document upload (up to 10 MB) | Portal session + extension, MIME & magic-byte validation (`validateClientPortalFile`) into private `client-vault` bucket |
-| `POST /api/v1/partner-portal/register` (`partner-portal.ts`) | Partner brokerage registration (queued for Management / Co-Owner approval) | HMAC signature |
+| `POST /api/v1/partner-portal/register` (`partner-portal.ts`) | Partner registration (queued for Management / Co-Owner approval). `partnerType: 'agent'` needs an agency name and a RERA BRN or licence reference (ORN optional); `partnerType: 'affiliate'` (introducer without a RERA card) needs `introducerSource` and `affiliateDeclaration: true`, and stores no RERA reference. Payouts still go only to verified corporate accounts | HMAC signature |
 | `POST /api/v1/partner-portal/auth`, `GET /me`, `POST /referrals` (`partner-portal.ts`) | Partner Portal dashboard and referral submission | `bw_partner_session` HMAC cookie (12h TTL) |
 
 ---

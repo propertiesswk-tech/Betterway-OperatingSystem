@@ -709,6 +709,65 @@ try {
     }
 
     // -----------------------------------------------------------------------
+    // 6b. Affiliate partners (no RERA card) and agents without an agency ORN, as the website sends them
+    // -----------------------------------------------------------------------
+    {
+      const register = (body: Record<string, unknown>) => {
+        const raw = JSON.stringify(body)
+        return app.inject({
+          method: 'POST',
+          url: '/api/v1/partner-portal/register',
+          headers: { 'content-type': 'application/json', ...signIntake(raw) },
+          payload: raw,
+        })
+      }
+      const affiliate = {
+        partnerType: 'affiliate',
+        contactName: 'Sara Nasser',
+        agencyName: '',
+        email: 'sara.affiliate@example.ae',
+        phone: '+971 50 123 4567',
+        introducerSource: 'financial_adviser',
+        password: 'AffiliatePass!2026',
+        agreement: true,
+        affiliateDeclaration: true,
+      }
+
+      const noDeclaration = await register({ ...affiliate, email: 'nodecl@example.ae', affiliateDeclaration: false })
+      assert.equal(noDeclaration.statusCode, 400)
+      const badSource = await register({ ...affiliate, email: 'badsrc@example.ae', introducerSource: 'cold_calling' })
+      assert.equal(badSource.statusCode, 400)
+
+      const affRes = await register(affiliate)
+      assert.equal(affRes.statusCode, 201, affRes.body)
+      const aff = affRes.json().partner
+      assert.equal(aff.partnerType, 'Affiliate')
+      assert.equal(aff.companyName, 'Sara Nasser', 'an affiliate without a company is titled by name')
+      assert.equal(aff.introducerSource, 'financial_adviser')
+      assert.equal(aff.reraOrn, '')
+      assert.equal(aff.tradeLicense, '')
+      assert.equal(aff.status, 'Pending Approval')
+
+      // An agent still needs an agency name and a RERA reference, but the agency ORN is optional (BRN is enough).
+      const agentBase = {
+        partnerType: 'agent',
+        contactName: 'Rami Aziz',
+        agencyName: 'Aziz Homes',
+        email: 'rami@azizhomes.ae',
+        phone: '+971 52 765 4321',
+        reraBrn: 'BRN-55501',
+        reraOrn: '',
+        password: 'AgentPass!2026',
+        agreement: true,
+      }
+      assert.equal((await register({ ...agentBase, email: 'noagency@azizhomes.ae', agencyName: '' })).statusCode, 400)
+      assert.equal((await register({ ...agentBase, email: 'norera@azizhomes.ae', reraBrn: '' })).statusCode, 400)
+      const agentRes = await register(agentBase)
+      assert.equal(agentRes.statusCode, 201, agentRes.body)
+      assert.equal(agentRes.json().partner.partnerType, 'RERA Agent')
+    }
+
+    // -----------------------------------------------------------------------
     // 7. Hikvision Biometric Attendance
     // -----------------------------------------------------------------------
     {

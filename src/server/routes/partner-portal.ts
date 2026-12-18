@@ -28,11 +28,13 @@ import {
 } from '../domain/partner-portal'
 
 const registerPartnerSchema = z.object({
+  partnerType: z.enum(['agent', 'affiliate']).optional(),
   contactName: z.string().trim().min(2).max(120),
-  agencyName: z.string().trim().min(2).max(160),
+  agencyName: z.string().trim().max(160).optional().or(z.literal('')),
   email: z.string().trim().email().max(160),
   phone: z.string().trim().min(7).max(40),
-  reraOrn: z.string().trim().min(2).max(60),
+  // The website asks agents for their BRN and makes the agency ORN optional; the domain requires a RERA or licence reference for agents.
+  reraOrn: z.string().trim().max(60).optional().or(z.literal('')),
   reraBrn: z.string().trim().max(60).optional().or(z.literal('')),
   tradeLicense: z.string().trim().max(80).optional().or(z.literal('')),
   corporateBankName: z.string().trim().max(120).optional().or(z.literal('')),
@@ -50,6 +52,12 @@ const registerPartnerSchema = z.object({
   agreement: z.literal(true),
   preferredSplitPct: z.coerce.number().min(0).max(50).optional(),
   notes: z.string().max(1000).optional(),
+  introducerSource: z.string().trim().max(40).optional(),
+  affiliateDeclaration: z.boolean().optional(),
+}).superRefine((v, ctx) => {
+  if (v.partnerType !== 'affiliate' && (v.agencyName ?? '').length < 2) {
+    ctx.addIssue({ code: 'custom', path: ['agencyName'], message: 'Agency name is required' })
+  }
 })
 
 const partnerAuthSchema = z.object({
