@@ -39,7 +39,10 @@ function taskLine(task: Rec): string {
 }
 
 /** Tell the assignee a task was given to them (no alert when people assign themselves). */
-export function alertTaskAssigned(task: Rec, actor: Actor | null | undefined, link = '/home'): void {
+/** Task alerts open the home board on the web and the Tasks tab in the phone app. */
+export const TASKS_LINK = '/home?open=tasks'
+
+export function alertTaskAssigned(task: Rec, actor: Actor | null | undefined, link = TASKS_LINK): void {
   const assignee = Number(task.assignee_id)
   if (!assignee || !actor || assignee === Number(actor.id)) return
   const owner = actorIsOwner(actor)
@@ -54,7 +57,7 @@ export function alertTaskAssigned(task: Rec, actor: Actor | null | undefined, li
 }
 
 /** Tell the creator when someone else finishes their task. */
-export function alertTaskStatus(task: Rec, oldStatus: unknown, actor: Actor | null | undefined, link = '/home'): void {
+export function alertTaskStatus(task: Rec, oldStatus: unknown, actor: Actor | null | undefined, link = TASKS_LINK): void {
   if (!actor || !isDoneStatus(task.status) || isDoneStatus(oldStatus)) return
   const creator = Number(task.created_by)
   if (!creator || creator === Number(actor.id)) return
@@ -62,20 +65,20 @@ export function alertTaskStatus(task: Rec, oldStatus: unknown, actor: Actor | nu
 }
 
 /** A sticky note addressed to one person, or an owner broadcast to all staff. */
-export function alertStickyNote(note: Rec, actor: Actor): void {
+export function alertStickyNote(note: Rec, actor: Actor, link = '/home'): void {
   const text = [note.title, note.body].map((v) => String(v ?? '').trim()).filter(Boolean).join(' — ').slice(0, 240)
   const owner = actorIsOwner(actor)
   const title = owner ? `Note from ${actor.name || 'the owner'}` : `Note from ${actor.name || 'a colleague'}`
   const kind = owner ? 'owner' : 'info'
   if (Number(note.for_user_id) && Number(note.for_user_id) !== Number(actor.id)) {
-    notify(Number(note.for_user_id), title, text, '/home', kind, `note:${note.id}:${note.for_user_id}`)
+    notify(Number(note.for_user_id), title, text, link, kind, `note:${note.id}:${note.for_user_id}`)
   }
   if (Number(note.broadcast) === 1 && owner) {
     const staff = q.all<{ id: number }>(
       `SELECT id FROM users WHERE deleted_at IS NULL AND active = 1 AND party_id IS NULL AND id <> ?`,
       actor.id,
     )
-    for (const u of staff) notify(u.id, title, text, '/home', 'owner', `note:${note.id}:${u.id}`)
+    for (const u of staff) notify(u.id, title, text, link, 'owner', `note:${note.id}:${u.id}`)
   }
 }
 
@@ -117,7 +120,7 @@ export function registerTaskAlerts(): void {
     afterSave({ rec, old, isNew, ctx }) {
       const actor = ctx.user as Actor | null
       if (!actor) return
-      const link = rec.id ? `/e/tasks/${rec.id}` : '/home'
+      const link = rec.id ? `/e/tasks/${rec.id}` : TASKS_LINK
       const run = () => {
         const task = { ...rec }
         if (isNew || Number(old?.assignee_id) !== Number(rec.assignee_id)) alertTaskAssigned(task, actor, link)

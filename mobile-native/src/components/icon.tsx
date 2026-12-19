@@ -13,6 +13,7 @@ const ICONS = {
   me: ['person.crop.circle.fill', 'person'],
   bank: ['building.columns.fill', 'account_balance'],
   bell: ['bell.fill', 'notifications'],
+  crown: ['crown.fill', 'workspace_premium'],
   bellOff: ['bell.slash.fill', 'notifications_off'],
   reply: ['arrowshape.turn.up.left.fill', 'reply'],
   copy: ['doc.on.doc', 'content_copy'],

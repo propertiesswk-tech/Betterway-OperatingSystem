@@ -8,6 +8,7 @@ import { AppState, Platform } from 'react-native';
 
 import { ForcePasswordResetScreen } from '@/components/force-password-reset';
 import { LockScreen, PrivacyCover } from '@/components/lock-screen';
+import { NotificationPopup } from '@/components/notification-popup';
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { CALL_ANSWER, CALL_DECLINE, CHAT_READ, CHAT_REPLY, isActiveThread } from '@/lib/chat-notify'; // also registers the chat reply task
@@ -17,6 +18,8 @@ import { takePendingAnswer, unregisterVoipToken, useVoipTokenSync } from '@/lib/
 import { openIncomingCall, useIncomingCalls } from '@/lib/incoming-calls';
 import { startLive, stopLive, useLive } from '@/lib/live';
 import {
+  handleLiveNotification,
+  loadPopupPreference,
   mapWebHrefToNativeRoute,
   registerDeviceForPushNotifications,
   syncLiveNotificationsAndBadge,
@@ -64,6 +67,7 @@ function Gate() {
       return;
     }
     void registerDeviceForPushNotifications();
+    void loadPopupPreference();
     void startLive();
     void syncLiveNotificationsAndBadge(user?.id);
 
@@ -89,9 +93,12 @@ function Gate() {
     };
   }, [status, user?.id]);
 
-  // Instant heads-up native push banner whenever Supabase Realtime delivers a new Inside chat or data event.
+  // New alert on the live stream: centre-screen pop-up at once. Chat or data pings refresh the badge and banners.
   useLive((e) => {
-    if (status === 'signedIn' && (e.event === 'chat' || e.event === 'data')) {
+    if (status !== 'signedIn') return;
+    if (e.event === 'notification' && e.notification) {
+      void handleLiveNotification(e.notification, user?.id);
+    } else if (e.event === 'chat' || e.event === 'data') {
       void syncLiveNotificationsAndBadge(user?.id);
     }
   });
@@ -160,6 +167,7 @@ function Gate() {
       {status === 'signedIn' && !locked && user?.mustChangePassword ? <ForcePasswordResetScreen /> : null}
       {status === 'signedIn' && locked ? <LockScreen /> : null}
       {status === 'signedIn' && Platform.OS !== 'web' ? <PrivacyCover /> : null}
+      {status === 'signedIn' && !locked && !user?.mustChangePassword ? <NotificationPopup userId={user?.id} /> : null}
     </ThemeProvider>
   );
 }

@@ -14,7 +14,7 @@ import {
   listRecords,
   SYSTEM_CTX,
 } from '../engine'
-import { alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
+import { alertStickyNote, alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
 import { pgPubSub } from '../lib/pg-pubsub'
 import { dubaiDateString, timingSafeStringEqual } from '../lib/website-security'
 import { liveScope } from '../notify'
@@ -1283,6 +1283,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const notifications = rows.map(r => ({
       id: String(r.id),
       severity: r.kind === 'sos' || r.kind === 'critical' ? 'critical' : r.kind === 'warn' ? 'warning' : 'info',
+      kind: r.kind || 'info',
       title: r.title,
       body: r.body || '',
       href: r.link || '/notifications',
@@ -1734,6 +1735,16 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     if (idx >= 0) list[idx] = { ...list[idx], ...rec }
     else list.unshift(rec)
     writeOfficeCollection(col, list.slice(0, 500))
+    // A new note for one person, or an owner's note to the whole team, alerts them like a web sticky note.
+    if (col === 'notes' && idx < 0) {
+      const audience = String(rec.audience ?? 'me')
+      const forUser = /^\d+$/.test(audience) ? Number(audience) : null
+      alertStickyNote(
+        { id: rec.id, title: rec.title, body: rec.body, for_user_id: forUser, broadcast: audience === 'all' ? 1 : 0 },
+        user,
+        '/home?open=office-notes',
+      )
+    }
     reply.code(201)
     return { ok: true, record: rec }
   })

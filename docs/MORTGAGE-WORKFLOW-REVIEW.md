@@ -59,7 +59,20 @@ Checked by `tests/mortgage-workflow-consistency.ts` (added to `npm test`) and th
 | 37 | A case could move stage with no sign of the evidence | Soft check: moving ahead still works, but the coordinator is told what is missing (no bank submitted, AIP, valuation, FOL, developer NOC, disbursal, pending mandatory documents); it is saved on the stage history and included in the case alert |
 | 38 | The income explanation always said "50% bonus" and "80% rent", even when those were edited | Shows the percentages used |
 
-## 4. Still open (needs a decision or an outside setup)
+## 4. Mobile app (Betterway OS)
+
+| # | Found | Now |
+|---|-------|-----|
+| 39 | The app's live connection asked the server for a `/api/v1/live` route that does not exist, so it never connected; new alerts waited for the 60-second poll | The app reads the same live stream as Betterway Inside (`GET /api/inside/stream`) while it is open; new alerts, chat and call pings arrive at once. Push notifications still cover the background |
+| 40 | No in-app alert: a new task or owner instruction only showed as a phone banner | Centre-screen pop-up for new tasks, owner instructions and approvals, styled by kind (owner in gold), with Open, Mark read and Later, plus a vibration. A "Pop-up alerts" switch on the Notifications screen turns it off |
+| 41 | The quick quote used its own maths (flat 6.5% stress, its own fee list), so phone and desk numbers differed | The calculator uses the shared eligibility engine: green ELIGIBLE / red NOT ELIGIBLE verdict, the same checks and recommendations as the desk, each bank in green or red with its reason, and the proposal's fee lines for cash needed |
+| 42 | The phone's notification list did not say whether an alert was an owner item or a task, and opening one did not mark it read | Alerts show FROM OWNER, TASK or APPROVAL; opening marks them read; task alerts open the Tasks tab |
+| 43 | A note written in the app for a colleague, or an owner's note to the whole team, alerted nobody | It alerts them the same way as a note on the web home board |
+
+The mobile app ships as a new store build (it has no over-the-air updates). The server changes (alert kind in the app's
+list, note alerts, task links) take effect when the server is deployed; the live stream already exists on the server.
+
+## 5. Still open (needs a decision or an outside setup)
 
 1. **Bank replies arrive only through the webhook** (`POST /api/v1/case-logins/bank-mail-webhook` with
    `BW_BANK_MAIL_WEBHOOK_SECRET`) or by pasting into the analyser. A mailbox rule that forwards bank replies to the

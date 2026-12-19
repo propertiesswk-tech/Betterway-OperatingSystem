@@ -427,6 +427,10 @@ try {
     assert.equal(alert.kind, 'owner', 'A task from the owner is flagged as an owner item')
     assert.ok(alert.title.startsWith('Owner task from'), alert.title)
     assert.ok(alert.body.includes('High priority'), alert.body)
+    assert.equal(alert.link, '/home?open=tasks', 'Task alerts open the tasks list (web home board, phone Tasks tab)')
+    const mobileList = await app.inject({ method: 'GET', url: '/api/v1/notifications', headers: advisorH })
+    assert.equal(mobileList.statusCode, 200, mobileList.body)
+    assert.equal(mobileList.json().notifications.find((n: any) => n.title === alert.title)?.kind, 'owner', 'The phone app gets the kind for its pop-up')
     assert.ok(await waitFor(() => liveEvents.some(e => e.title === alert.title)), 'Assignee receives it on the live stream')
 
     const intruder = await app.inject({ method: 'PATCH', url: `/api/home/tasks/${taskId}`, headers: advisor2H, payload: JSON.stringify({ status: 'Done' }) })
@@ -455,6 +459,16 @@ try {
     const broadcast = await app.inject({ method: 'POST', url: '/api/home/notes', headers: ownerH, payload: JSON.stringify({ title: 'Office closed Friday', broadcast: true }) })
     assert.equal(broadcast.statusCode, 201, broadcast.body)
     assert.ok(lastFor(opsId).body.includes('Office closed Friday'), 'Owner broadcast reaches all staff')
+
+    // Notes written in the phone app alert the same way.
+    const phoneNote = await app.inject({ method: 'POST', url: '/api/v1/office/notes', headers: ownerH, payload: JSON.stringify({ record: { kind: 'note', title: 'Valuer at 11', body: 'Meet at the unit', audience: String(advisor2Id), audienceName: 'Advisor' } }) })
+    assert.equal(phoneNote.statusCode, 201, phoneNote.body)
+    assert.ok(lastFor(advisor2Id).title.startsWith('Note from') && lastFor(advisor2Id).kind === 'owner', JSON.stringify(lastFor(advisor2Id)))
+    assert.equal(lastFor(advisor2Id).link, '/home?open=office-notes')
+    const opsBefore = notesFor(opsId).length
+    const teamNote = await app.inject({ method: 'POST', url: '/api/v1/office/notes', headers: advisorH, payload: JSON.stringify({ record: { kind: 'note', title: 'Cake in the pantry', audience: 'all' } }) })
+    assert.equal(teamNote.statusCode, 201, teamNote.body)
+    assert.equal(notesFor(opsId).length, opsBefore, 'Only an owner note to everyone alerts the whole team')
 
     // Owner decision goes back to whoever asked.
     const now = new Date().toISOString()

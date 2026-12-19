@@ -156,7 +156,7 @@ assert.match(themeSrc, /#d7b158/i)
 assert.match(themeSrc, /const scheme = 'light'/)
 
 // 6. Byte-for-byte identical shared mortgage math modules (zero Node-only imports)
-const SHARED_FILES = ['types.ts', 'cbuae-math.ts', 'proposal-sheet.ts', 'proposal-rates.ts', 'uae-calculators.ts', 'banks.ts', 'workflow.ts'] as const
+const SHARED_FILES = ['types.ts', 'cbuae-math.ts', 'proposal-sheet.ts', 'proposal-rates.ts', 'eligibility.ts', 'uae-calculators.ts', 'banks.ts', 'workflow.ts'] as const
 for (const file of SHARED_FILES) {
   const srcPath = path.join(ROOT, 'src/shared/mortgage', file)
   const dstPath = path.join(MOBILE_DIR, 'src/lib/shared', file)
