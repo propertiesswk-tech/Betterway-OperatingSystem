@@ -41,24 +41,35 @@ Checked by `tests/mortgage-workflow-consistency.ts` (added to `npm test`) and th
 | 24 | A failed sync to the 12-step pipeline was swallowed | Logged |
 | 25 | Demo text prefilled on the desk (client name, valuer, bank emails, a sample bank reply) | Cleared |
 
-## 3. Still open (needs a decision or an integration)
+## 3. Eligibility checks, live alerts and items closed in the second pass
 
-1. **Bank emails are logged, not sent.** There is no outgoing mail service in the system. The coordinator logs the email and
-   opens it in their own mailbox ("Open in Mail", subject tagged with the case reference). To send from the system,
-   connect a mail provider.
-2. **Bank replies arrive only through the webhook** (`POST /api/v1/case-logins/bank-mail-webhook` with
+| # | What was wrong or missing | Now |
+|---|---|---|
+| 26 | The eligibility result was one sentence and a grey table | Green / red verdict banner; a pass / watch / fail checklist (inputs, age and tenure, bank minimum income, existing DBR, stress-tested DBR, LTV and down payment, income multiple, card limits, banks that can lend, income policy notes); numbered recommendations with exact figures (close EMIs, cut card limits up to what the client holds, extra income, extra down payment, target price, longer tenure re-run, include the other bank type, documents to collect, cash to arrange). Bank rows are green when the bank lends and red when it cannot, with the reason. The same content goes into the PDF / studio export |
+| 27 | The 12 extra panel banks ignored the age limit, the bank minimum income and missing inputs | They follow the same rules as the rate-sheet banks, so the grid never shows a bank as eligible when every other check fails |
+| 28 | Notifications reached the browser only by polling every 45 seconds; the server's live stream was never used | The bell listens to the live stream (one-time ticket, reconnects on its own, 20-second check as a fallback). New alerts open a pop-up in the centre of the screen with a sound, Open / Mark read / Later, a queue when several arrive, and a desktop alert when the tab is in the background. Staff can turn pop-ups off in the bell menu |
+| 29 | Tasks given on the home board or the record screens notified nobody; only the mobile API did | Every path alerts the assignee (a task from an Owner is flagged "From the owner"), re-assignment alerts the new person, and the creator is told when someone else finishes it |
+| 30 | Anyone signed in could change or close any task by its number | Only the assignee, the creator, Owners and team leads can |
+| 31 | Owner notes to a person or to all staff, and owner approve / reject decisions, told nobody | The person (or all staff, for an owner broadcast) gets a live alert; the requester hears the decision and the note |
+| 32 | The engine's leadership alert for edits made with a reason was never connected | Connected |
+| 33 | Bank emails were only logged | When SMTP is set in Settings (or `SMTP_*` variables), the email is sent with the matching case documents attached and marked Sent / Send failed with the reason; without SMTP it is logged and "Open in Mail" stays. The demo workspace never sends |
+| 34 | Calculators, partner tools and document tools used an older fee model (no agency fee, fixed fees) | They use the Mortgage Desk fee builder and list every line with its basis |
+| 35 | Trustee fee at handover could only be changed by typing 0 | "Charge trustee fee" switch on the desk, with a note for handovers |
+| 36 | The case list read the newest 200 cases company-wide, then filtered by access | Access is applied while reading, so each person sees their own cases however old |
+| 37 | A case could move stage with no sign of the evidence | Soft check: moving ahead still works, but the coordinator is told what is missing (no bank submitted, AIP, valuation, FOL, developer NOC, disbursal, pending mandatory documents); it is saved on the stage history and included in the case alert |
+| 38 | The income explanation always said "50% bonus" and "80% rent", even when those were edited | Shows the percentages used |
+
+## 4. Still open (needs a decision or an outside setup)
+
+1. **Bank replies arrive only through the webhook** (`POST /api/v1/case-logins/bank-mail-webhook` with
    `BW_BANK_MAIL_WEBHOOK_SECRET`) or by pasting into the analyser. A mailbox rule that forwards bank replies to the
    webhook is needed for automatic tracking.
-3. **Calculators page and partner tools** still use the older simplified fee model (`calculateDldClosingCosts`: no agency fee,
-   fixed valuation and arrangement fee). Their cash figures can differ from the Mortgage Desk. Recommended: switch them to
-   `buildClosingCostLines`.
-4. **Trustee fee at handover** is still charged. Confirm with operations whether the trustee office fee applies on
-   Oqood-to-title handovers for your banks.
-5. **Case list limit:** `GET /api/v1/case-logins` reads the newest 200 cases, then filters by access, so a user whose cases
-   are older than the newest 200 company-wide will not see them in the list.
-6. **Stage evidence is not enforced:** a case can be moved to "Pre-Approval" without the AIP uploaded. The SLA reminder shows
-   the evidence each stage needs; making it a hard check is a policy decision.
-7. **Case stage is the furthest any bank has reached.** If the chosen bank later declines, the case stage does not move back
+2. **Sending needs an SMTP account.** Set the SMTP host, port, user, password and sender in Settings (or the `SMTP_*`
+   variables). Until then bank emails are logged only.
+3. **Trustee fee at handover** is charged by default. Confirm with operations whether the trustee office fee applies on
+   Oqood-to-title handovers for your banks; switch it off per deal with "Charge trustee fee".
+4. **Stage evidence is a warning, not a block.** Making it a hard stop is a policy decision.
+5. **Case stage is the furthest any bank has reached.** If the chosen bank later declines, the case stage does not move back
    on its own (rollback stays an Owner action); the bank's own status shows "Declined".
-8. Eligibility "cash needed" uses the benchmark bank's processing and valuation fee; the proposal uses the banks chosen
+6. Eligibility "cash needed" uses the benchmark bank's processing and valuation fee; the proposal uses the banks chosen
    in the proposal. Both are labelled; they differ only when different banks are compared.

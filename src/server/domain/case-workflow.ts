@@ -337,3 +337,36 @@ export function runCaseLoginSlaSweep(now = new Date()): { stageAlerts: number; d
   }
   return { stageAlerts, docAlerts }
 }
+
+const uploadedDoc = (d: Record<string, any>) => /^(uploaded|verified)$/i.test(String(d.status ?? '')) || !!d.file_name
+const docMatching = (docs: Array<Record<string, any>>, re: RegExp) => docs.some(d => uploadedDoc(d) && re.test(String(d.doc_name ?? d.name ?? '')))
+
+/**
+ * What a stage normally needs that the case does not show yet. Used as a warning, not a block:
+ * the coordinator can still move the case (a bank may confirm by phone before the letter arrives).
+ */
+export function stageEvidenceGaps(
+  stage: string,
+  docs: Array<Record<string, any>>,
+  bankLogins: Array<Record<string, any>>,
+): string[] {
+  const order = Number(String(stage).slice(0, 2)) || 0
+  const best = Math.max(-1, ...bankLogins.map(b => statusRank(normalizeBankStatus(b.status))))
+  const reached = (status: (typeof BANK_STATUS_FLOW)[number]) => best >= statusRank(status)
+  const gaps: string[] = []
+  if (order >= 5) {
+    const pending = docs.filter(d => Number(d.mandatory) === 1 && /^(pending|rejected)$/i.test(String(d.status ?? 'pending')))
+    if (pending.length) gaps.push(`${pending.length} mandatory document${pending.length > 1 ? 's' : ''} still pending or rejected`)
+    if (!reached('Emailed to Bank')) gaps.push('No bank shows the file as submitted')
+  }
+  if (order >= 6 && !reached('Pre-Approved') && !docMatching(docs, /pre[- ]?approval|\baip\b|approval in principle/i)) {
+    gaps.push('No pre-approval (AIP) recorded: no bank at Pre-Approved and no AIP uploaded')
+  }
+  if (order >= 7 && !reached('Valuation') && !docMatching(docs, /valuation/i)) gaps.push('No valuation recorded')
+  if (order >= 8 && !reached('FOL Issued') && !docMatching(docs, /final offer|\bfol\b|offer letter/i)) gaps.push('No final offer letter (FOL) recorded')
+  if ((order === 9 || order === 10) && !docMatching(docs, /\bnoc\b|no objection|liability letter|\bsoa\b/i)) {
+    gaps.push('No developer NOC or liability letter uploaded')
+  }
+  if (order >= 11 && !reached('Disbursed')) gaps.push('No bank shows the loan as disbursed')
+  return gaps
+}

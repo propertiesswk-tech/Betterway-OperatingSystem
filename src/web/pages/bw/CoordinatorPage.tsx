@@ -112,6 +112,9 @@ export interface BankMailItem {
   subject: string;
   body: string;
   sentAt: string;
+  /** Outbound only: logged (not sent by the system), sent (mail server accepted it) or failed. */
+  delivery?: 'logged' | 'sent' | 'failed';
+  deliveryError?: string;
   analysis?: {
     intent: string;
     requestedDocuments: string[];
@@ -453,8 +456,9 @@ export function CoordinatorPage() {
 
   async function advanceStage(row: CaseLoginItem, pipelineStage: string) {
     try {
-      await apiPatch(`/api/v1/case-logins/${row.id}`, { pipelineStage, allowStageRollback: true });
+      const res = await apiPatch<{ warnings?: string[] }>(`/api/v1/case-logins/${row.id}`, { pipelineStage, allowStageRollback: true });
       toast.success(`${row.refId} updated to ${pipelineStage}`);
+      if (res?.warnings?.length) toast.warn(res.warnings.join(' · '), 'Stage moved, but the file is missing');
       await load();
     } catch (err) {
       toast.error(err);
@@ -545,14 +549,20 @@ export function CoordinatorPage() {
     if (!activeCase) return;
     setBusy(true);
     try {
-      await apiPost(`/api/v1/case-logins/${activeCase.id}/bank-mail`, {
+      const res = await apiPost<{ delivery?: { sent: boolean; error?: string } }>(`/api/v1/case-logins/${activeCase.id}/bank-mail`, {
         direction: 'OUTBOUND_TO_BANK',
         bankName: outBank,
         toEmail: outToEmail.trim(),
         subject: outSubject.trim(),
         body: outBody.trim(),
       });
-      toast.success(`Stamped [${activeCase.refId}] mail logged to the case. Send it from your mailbox (Open in Mail) — the OS does not send email itself.`);
+      if (res?.delivery?.sent) {
+        toast.success(`Sent to ${outToEmail.trim()} with [${activeCase.refId}] in the subject, and logged on the bank's timeline.`);
+      } else if (res?.delivery?.error && !/not set up/i.test(res.delivery.error)) {
+        toast.warn(`Logged on the case, but sending failed: ${res.delivery.error}. Use Open in Mail to send it yourself.`);
+      } else {
+        toast.success(`Logged on the case. Email sending is not set up, so send it from your mailbox with Open in Mail.`);
+      }
       await load();
     } catch (err) {
       toast.error(err);
@@ -1240,7 +1250,7 @@ export function CoordinatorPage() {
                       <textarea rows={4} value={outBody} onChange={(e) => setOutBody(e.target.value)} className="w-full p-2 rounded-lg bg-white border" />
                       <div className="flex flex-wrap items-center gap-2">
                         <CorporateActionButton type="submit" variant="primary" size="sm" loading={busy} icon={<Send className="w-3.5 h-3.5" />}>
-                          Log Stamped Outbound Mail
+                          Send & Log Bank Mail
                         </CorporateActionButton>
                         <a
                           className="underline text-[11px]"
@@ -1252,7 +1262,7 @@ export function CoordinatorPage() {
                         </a>
                       </div>
                       <p className="text-[10.5px] opacity-70">
-                        Logging records the email on this case and on the bank's timeline. Send it from your mailbox with the [{activeCase.refId}] tag so the bank's reply is matched back to this case.
+                        The email is recorded on this case and on the bank's timeline. When email sending (SMTP) is set up in Settings it is also sent; otherwise send it from your mailbox with Open in Mail. Keep the [{activeCase.refId}] tag so the bank's reply is matched back to this case.
                       </p>
                     </form>
 
@@ -1310,11 +1320,20 @@ export function CoordinatorPage() {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               <StatusPill label={m.direction === 'OUTBOUND_TO_BANK' ? 'OUTBOUND' : 'BANK REVERT'} tone={m.direction === 'OUTBOUND_TO_BANK' ? 'emerald' : 'gold'} />
+                              {m.direction === 'OUTBOUND_TO_BANK' && m.delivery && (
+                                <StatusPill
+                                  label={m.delivery === 'sent' ? 'SENT' : m.delivery === 'failed' ? 'SEND FAILED' : 'LOGGED ONLY'}
+                                  tone={m.delivery === 'sent' ? 'emerald' : m.delivery === 'failed' ? 'red' : 'slate'}
+                                />
+                              )}
                               <strong>{m.subject}</strong>
                             </div>
                             <span className="font-mono text-[10.5px] opacity-70">{String(m.sentAt || '').slice(0, 16)}</span>
                           </div>
                           <div className="text-[11px] opacity-75">{m.bankName} · {m.fromEmail || m.toEmail}</div>
+                          {m.delivery === 'failed' && m.deliveryError && (
+                            <div className="text-[11px] text-red-600">Not sent: {m.deliveryError}</div>
+                          )}
                           <p className="text-xs whitespace-pre-line pt-1">{m.body}</p>
                         </div>
                       ))

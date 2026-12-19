@@ -14,6 +14,7 @@ import {
   normalizeBankStatus,
   notifyCaseParticipants,
   pushBankHistory,
+  stageEvidenceGaps,
 } from './case-workflow'
 import {
   buildDualApplicantChecklist,
@@ -1097,7 +1098,7 @@ export function updateCaseLoginStaff(
     /** Hand the case to a coordinator (staff user id). */
     coordinatorUserId?: number | null
   },
-): { row: Record<string, any>; docs: Array<Record<string, any>>; notes: Array<Record<string, any>> } {
+): { row: Record<string, any>; docs: Array<Record<string, any>>; notes: Array<Record<string, any>>; warnings: string[] } {
   // Notifications are collected inside the transaction and sent once it has committed.
   const events: Array<{ title: string; body: string; kind?: string; extraUserIds?: number[] }> = []
   const result = tx(() => {
@@ -1281,6 +1282,22 @@ export function updateCaseLoginStaff(
       }
     }
 
+    // Soft check: say what the new stage normally needs that the file does not show yet.
+    let warnings: string[] = []
+    if (stage !== row.pipeline_stage) {
+      const currentDocs = q.all<Record<string, any>>(
+        `SELECT doc_name, status, mandatory, file_name FROM case_login_documents WHERE case_login_id = ?`,
+        caseId,
+      )
+      warnings = stageEvidenceGaps(stage, currentDocs, bankLogins)
+      if (warnings.length) {
+        const last = stageHistory[stageHistory.length - 1]
+        if (last) last.evidenceMissing = warnings
+        const ev = events.find(e => e.title.includes(' moved to '))
+        if (ev) ev.body = `${ev.body}\nStill missing: ${warnings.join('; ')}`
+      }
+    }
+
     q.run(
       `UPDATE case_logins
        SET pipeline_stage = ?, stage_history_json = ?, bank_logins_json = ?, bank_doc_requests_json = ?,
@@ -1339,7 +1356,7 @@ export function updateCaseLoginStaff(
 
     const updated = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, caseId)!
     const { docs, notes } = loadCaseLoginChildren(caseId)
-    return { row: updated, docs, notes }
+    return { row: updated, docs, notes, warnings }
   })
 
   // Everyone on the case (advisor, coordinator, team manager) is told, except the person who made the change.
@@ -1347,6 +1364,25 @@ export function updateCaseLoginStaff(
     notifyCaseParticipants(result.row, actor.id, e.title, e.body, { kind: e.kind, extraUserIds: e.extraUserIds })
   }
   return result
+}
+
+/** Store what the mail server said about an outbound bank email on that email in the case thread. */
+export function recordOutboundDelivery(
+  caseId: number,
+  messageId: string,
+  result: { sent: boolean; messageId?: string; error?: string },
+): void {
+  tx(() => {
+    const row = q.get<Record<string, any>>(`SELECT bank_mail_thread_json FROM case_logins WHERE id = ?`, caseId)
+    if (!row) return
+    const thread = safeJson<Array<Record<string, any>>>(row.bank_mail_thread_json, [])
+    const msg = thread.find(m => m.id === messageId)
+    if (!msg) return
+    msg.delivery = result.sent ? 'sent' : 'failed'
+    msg.deliveryError = result.sent ? undefined : clampString(result.error ?? 'Send failed', 300)
+    msg.smtpMessageId = result.messageId
+    q.run(`UPDATE case_logins SET bank_mail_thread_json = ?, updated_at = ? WHERE id = ?`, JSON.stringify(thread), nowIso(), caseId)
+  })
 }
 
 export function appendOutboundBankMail(
@@ -1386,6 +1422,8 @@ export function appendOutboundBankMail(
       body: clampString(input.body, 20000),
       attachments: input.attachments ?? [],
       sentAt: now,
+      // 'logged' until the mail server confirms; then 'sent' or 'failed' (recordOutboundDelivery).
+      delivery: 'logged',
     }
     thread.unshift(message)
 

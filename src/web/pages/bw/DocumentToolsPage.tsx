@@ -758,7 +758,7 @@ export function DocumentToolsPage() {
             <div className="p-3 rounded-xl bg-[#0E6954] text-white flex justify-between"><span>Net Upfront Cash Needed</span><strong className="font-mono">{fmtMoney(upfront.netUpfrontCashAed)}</strong></div>
           </div>
           <div className="mt-3 text-[11px] text-[var(--bwos-muted,#516075)]">
-            Dubai Standard DLD Estimate (excl. broker agency fee): {fmtMoney(dldOnly.total)} across {fmtMoney(loan)} mortgage principal.
+            Dubai Standard DLD Estimate (excl. broker agency fee): {fmtMoney(dldOnly.total - dldOnly.agencyFee)} across {fmtMoney(loan)} mortgage principal.
           </div>
         </SectionCard>
       )}

@@ -2,11 +2,14 @@
  * Regression suite for the Dubai mortgage flow:
  *  1. Proposal fee model: every upfront line adds up, transaction type decides DLD/agency/settlement,
  *     processing and valuation fees stay separate and follow edited numbers, exact loan is kept.
- *  2. Eligibility cash needed = proposal upfront cash for the same bank and fees.
+ *  2. Eligibility cash needed = proposal upfront cash for the same bank and fees; the pass/fail
+ *     checklist and recommendations agree with the verdict and carry the exact figures.
  *  3. Bank reply reading: declines, negated/future wording, rejected documents.
  *  4. Case workflow: coordinator on every case, per-case notifications, one record per bank
  *     (name alias or sender domain), non-regressing bank status with timeline, bank document
  *     requests closed by uploads, coordinator hand-over and SLA reminders.
+ *  5. Live alerts: tasks given by the owner or a colleague, reassignment, completion, owner notes
+ *     and owner decisions reach the right person on the live stream; only allowed people edit tasks.
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -22,7 +25,7 @@ const uploadsDir = path.join(tmpDir, 'uploads')
 fs.mkdirSync(uploadsDir, { recursive: true })
 
 const { calculateProposal, bankOptionDefaults, DEFAULT_FEES, maxLtvPct } = await import('../src/shared/mortgage/proposal-sheet')
-const { evaluateBanks, buildEligibilitySummary } = await import('../src/shared/mortgage/eligibility')
+const { evaluateBanks, buildEligibilitySummary, buildEligibilityAssessment } = await import('../src/shared/mortgage/eligibility')
 const { analyzeBankMailDeterministic } = await import('../src/server/domain/case-logins')
 const { canonicalBankKey, applyBankStatus, docMatchesRequest, runCaseLoginSlaSweep } = await import(
   '../src/server/domain/case-workflow'
@@ -32,6 +35,10 @@ const { syncSchema } = await import('../src/server/schema')
 const { seedReference } = await import('../src/server/seed')
 const { setLocalStorageRootForTests } = await import('../src/server/integrations/storage')
 const { buildApp, COOKIE } = await import('../src/server/app')
+const { pgPubSub } = await import('../src/server/lib/pg-pubsub')
+const { liveScope } = await import('../src/server/notify')
+const { setSettings } = await import('../src/server/settings')
+const { stageEvidenceGaps } = await import('../src/server/domain/case-workflow')
 
 setLocalStorageRootForTests(uploadsDir)
 const testDb = isPg ? openPg(`bw_test_workflow_${Date.now().toString(36)}`) : openDatabase(path.join(tmpDir, 'wf.db'))
@@ -151,6 +158,59 @@ try {
     assert.equal(maxLtvPct({ residency: 'Non-Resident', employment: 'Non-Resident (Salaried)', propertyValueAed: 2e6, firstProperty: true }), 60)
   }
 
+  // ---------------------------------------------------------------- 2b. eligibility checklist and recommendations
+  {
+    const baseInput: any = {
+      monthlyIncomeAed: 30_000, propertyValueAed: 2_000_000, existingEmisAed: 2_000, creditCardLimitsAed: 50_000,
+      residency: 'expat_resident', employment: 'salaried', firstProperty: true, preference: 'all', tenureYears: 25, ageYears: 40,
+    }
+    const assess = (patch: Record<string, unknown>) => {
+      const input = { ...baseInput, ...patch }
+      const rows = evaluateBanks(input)
+      const summary = buildEligibilitySummary(input, rows)
+      return { a: buildEligibilityAssessment(input, rows, summary), summary }
+    }
+    const statusOf = (a: any, key: string) => a.checks.find((c: any) => c.key === key)?.status
+
+    const ok = assess({})
+    assert.equal(ok.a.status, 'eligible')
+    assert.equal(ok.a.failCount, 0, JSON.stringify(ok.a.checks))
+    for (const key of ['inputs', 'age', 'min_salary', 'existing_dbr', 'stressed_dbr', 'ltv', 'banks']) assert.equal(statusOf(ok.a, key), 'pass', key)
+    assert.ok(ok.a.recommendations.some((r: any) => r.key === 'apply' && r.tone === 'go'))
+    const cash = ok.a.recommendations.find((r: any) => r.key === 'cash')!
+    assert.ok(cash.title.includes(Math.round(ok.summary.handover.totalCashAtHandoverAed).toLocaleString('en-US')), 'Cash step uses the handover total')
+
+    const limited = assess({ monthlyIncomeAed: 18_000, tenureYears: 15 })
+    assert.equal(limited.a.status, 'limited')
+    assert.equal(statusOf(limited.a, 'ltv'), 'warn')
+    const down = limited.a.recommendations.find((r: any) => r.key === 'extra_down')!
+    assert.ok(down.title.includes(limited.summary.shortfallVsLtvAed.toLocaleString('en-US')), 'Extra down payment = shortfall vs LTV')
+    const tenure = limited.a.recommendations.find((r: any) => r.key === 'tenure')
+    assert.ok(tenure && tenure.title.includes('25 years'), 'Longer tenure suggested when age allows')
+    const longer = evaluateBanks({ ...baseInput, monthlyIncomeAed: 18_000, tenureYears: 25 })
+    assert.ok(tenure.detail.includes(longer.find((r: any) => r.verdict !== 'Not eligible')!.maxLoanAed.toLocaleString('en-US')), 'Tenure step quotes the re-run loan')
+
+    const broken = assess({ monthlyIncomeAed: 9_000, existingEmisAed: 6_000 })
+    assert.equal(broken.a.status, 'not_eligible')
+    assert.equal(statusOf(broken.a, 'existing_dbr'), 'fail')
+    assert.equal(statusOf(broken.a, 'min_salary'), 'fail')
+    assert.ok(broken.a.recommendations.some((r: any) => r.key === 'clear_emis' && r.detail.includes('back within the 50% cap')))
+    assert.ok(!broken.a.recommendations.some((r: any) => r.key === 'cash'), 'No cash plan when nothing can be lent')
+
+    const old = assess({ ageYears: 66 })
+    assert.equal(statusOf(old.a, 'age'), 'fail')
+    assert.ok(evaluateBanks({ ...baseInput, ageYears: 66 }).every((r: any) => r.verdict !== 'Eligible'))
+
+    const missing = assess({ propertyValueAed: 0 })
+    assert.equal(statusOf(missing.a, 'inputs'), 'fail')
+    assert.equal(missing.a.recommendations[0].key, 'inputs')
+
+    // The bank count covers every bank shown, not only the rate sheet.
+    const shown = assess({}).a
+    const withPanel = buildEligibilityAssessment(baseInput, evaluateBanks(baseInput), undefined, [...evaluateBanks(baseInput).map((r: any) => r.verdict), 'Eligible', 'Not offered'])
+    assert.notEqual(shown.checks.find((c: any) => c.key === 'banks')!.value, withPanel.checks.find((c: any) => c.key === 'banks')!.value)
+  }
+
   // ---------------------------------------------------------------- 3. bank reply reading
   {
     const cases: Array<[string, string, string]> = [
@@ -175,6 +235,16 @@ try {
     assert.equal(applyBankStatus(bl, 'Bank Revert — Docs Requested', { by: 'bank', event: 'docs', auto: true }).to, 'Pre-Approved', 'Auto status never goes backwards')
     assert.equal(applyBankStatus(bl, 'Declined', { by: 'bank', event: 'declined', auto: true }).to, 'Declined', 'Decline always applies')
     assert.equal((bl.history as unknown[]).length, 2, 'Each bank event is on the bank timeline')
+    assert.deepEqual(stageEvidenceGaps('04_COLLECT_PAPERS', [], []), [], 'Early stages need nothing extra')
+    const noAip = stageEvidenceGaps('06_PRE_APPROVAL', [{ doc_name: 'Passport', status: 'uploaded', mandatory: 1 }], [{ status: 'Emailed to Bank' }])
+    assert.ok(noAip.some(g => g.startsWith('No pre-approval')), JSON.stringify(noAip))
+    assert.deepEqual(stageEvidenceGaps('06_PRE_APPROVAL', [{ doc_name: 'Passport', status: 'uploaded', mandatory: 1 }], [{ status: 'Pre-Approved' }]), [])
+    assert.deepEqual(
+      stageEvidenceGaps('06_PRE_APPROVAL', [{ doc_name: 'AIP letter', status: 'verified', mandatory: 0 }], [{ status: 'Underwriting' }]),
+      [],
+      'An uploaded AIP counts even before the bank status is updated',
+    )
+    assert.ok(stageEvidenceGaps('11_COMMISSION', [], [{ status: 'FOL Issued' }]).includes('No bank shows the loan as disbursed'))
     assert.ok(docMatchesRequest('Salary Certificate (Main Applicant)', 'Salary Certificate'))
     assert.ok(!docMatchesRequest('Passport Copy', 'Salary Certificate'))
   }
@@ -230,7 +300,24 @@ try {
       payload: JSON.stringify({ direction: 'OUTBOUND_TO_BANK', bankName: 'Emirates NBD', toEmail: 'rm@emiratesnbd.com', subject: 'Submission', body: 'Pack attached' }),
     })
     assert.equal(out.statusCode, 200, out.body)
+    assert.equal(out.json().delivery.sent, false, 'Without SMTP the email is logged, not sent')
+    assert.equal(out.json().caseLogin.bankMailThread[0].delivery, 'logged')
     assert.ok(notesFor(advisorId).some(n => n.title.startsWith('Email to Emirates NBD')), 'Advisor sees the coordinator emailed the bank')
+
+    // With SMTP set, a send that does not go out (here: the test database counts as the demo workspace,
+    // which never emails banks) is still logged and marked as failed with the reason.
+    setSettings({ smtp_host: '127.0.0.1', smtp_port: 1, smtp_from: 'desk@betterwaymortgages.ae' })
+    const failed = await app.inject({
+      method: 'POST',
+      url: `/api/v1/case-logins/${cl.id}/bank-mail`,
+      headers: opsH,
+      payload: JSON.stringify({ direction: 'OUTBOUND_TO_BANK', bankName: 'Emirates NBD', toEmail: 'rm@emiratesnbd.com', subject: 'Follow-up', body: 'Any update?' }),
+    })
+    assert.equal(failed.statusCode, 200, failed.body)
+    assert.equal(failed.json().delivery.sent, false)
+    assert.equal(failed.json().caseLogin.bankMailThread[0].delivery, 'failed')
+    assert.match(failed.json().caseLogin.bankMailThread[0].deliveryError, /demo workspace/, 'Reason for the failed send is kept')
+    setSettings({ smtp_host: '', smtp_from: '' })
 
     const hook = (body: Record<string, unknown>) =>
       app.inject({
@@ -288,6 +375,20 @@ try {
     })
     assert.equal(sent.statusCode, 200, sent.body)
 
+    // Moving ahead without the evidence is allowed, but the coordinator is told what is missing.
+    const jump = await app.inject({ method: 'PATCH', url: `/api/v1/case-logins/${cl.id}`, headers: opsH, payload: JSON.stringify({ pipelineStage: '08_FOL' }) })
+    assert.equal(jump.statusCode, 200, jump.body)
+    const warnings: string[] = jump.json().warnings
+    assert.ok(warnings.includes('No valuation recorded') && warnings.includes('No final offer letter (FOL) recorded'), JSON.stringify(warnings))
+    assert.ok(!warnings.some(w => w.startsWith('No pre-approval')), 'The ENBD pre-approval counts')
+    const hist = JSON.parse(q.get<Record<string, any>>(`SELECT stage_history_json FROM case_logins WHERE id = ?`, Number(cl.id))!.stage_history_json)
+    assert.deepEqual(hist[hist.length - 1].evidenceMissing, warnings, 'Missing evidence is kept on the stage history')
+
+    // Case list finds the advisor's case even when it is not among the newest company-wide.
+    const listed = await app.inject({ method: 'GET', url: '/api/v1/case-logins?limit=5', headers: advisorH })
+    assert.equal(listed.statusCode, 200, listed.body)
+    assert.ok(listed.json().caseLogins.some((c: any) => c.id === cl.id), 'Advisor sees their own case')
+
     // Advisors cannot hand the case over; the operations desk can.
     const denied = await app.inject({ method: 'PATCH', url: `/api/v1/case-logins/${cl.id}`, headers: advisorH, payload: JSON.stringify({ coordinatorUserId: advisor2Id }) })
     assert.equal(denied.statusCode, 403)
@@ -306,6 +407,71 @@ try {
     const before = notesFor(advisor2Id).length
     runCaseLoginSlaSweep(future)
     assert.equal(notesFor(advisor2Id).length, before, 'Re-running the sweep the same day does not repeat reminders')
+
+    // ---------------------------------------------------------------- 5. live alerts for tasks and owner items
+    const ownerH = await login('warda@betterwaymortgages.ae')
+    const ownerId = userId('warda@betterwaymortgages.ae')
+    const liveEvents: any[] = []
+    const unsub = pgPubSub.subscribe(`notify:${liveScope()}:${advisorId}`, (ev: any) => liveEvents.push(ev))
+    const lastFor = (uid: number) =>
+      q.get<{ kind: string; title: string; body: string; link: string }>(`SELECT kind, title, body, link FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 1`, uid)!
+    const waitFor = async (pred: () => boolean) => {
+      for (let i = 0; i < 50 && !pred(); i++) await new Promise(r => setTimeout(r, 20))
+      return pred()
+    }
+
+    const ownerTask = await app.inject({ method: 'POST', url: '/api/home/tasks', headers: ownerH, payload: JSON.stringify({ title: 'Call the client about the AIP', assignee_id: advisorId, priority: 'High' }) })
+    assert.equal(ownerTask.statusCode, 201, ownerTask.body)
+    const taskId = ownerTask.json().task.id
+    const alert = lastFor(advisorId)
+    assert.equal(alert.kind, 'owner', 'A task from the owner is flagged as an owner item')
+    assert.ok(alert.title.startsWith('Owner task from'), alert.title)
+    assert.ok(alert.body.includes('High priority'), alert.body)
+    assert.ok(await waitFor(() => liveEvents.some(e => e.title === alert.title)), 'Assignee receives it on the live stream')
+
+    const intruder = await app.inject({ method: 'PATCH', url: `/api/home/tasks/${taskId}`, headers: advisor2H, payload: JSON.stringify({ status: 'Done' }) })
+    assert.equal(intruder.statusCode, 403, 'Someone else cannot change the task')
+    const done = await app.inject({ method: 'PATCH', url: `/api/home/tasks/${taskId}`, headers: advisorH, payload: JSON.stringify({ status: 'Done' }) })
+    assert.equal(done.statusCode, 200, done.body)
+    assert.ok(lastFor(ownerId).title.startsWith('Task done: Call the client'), 'Owner hears when the task is done')
+
+    const mine = await app.inject({ method: 'POST', url: '/api/home/tasks', headers: advisorH, payload: JSON.stringify({ title: 'Self reminder' }) })
+    assert.equal(mine.statusCode, 201)
+    assert.notEqual(lastFor(advisorId).title, 'Task assigned by Advisor', 'No alert for a task you give yourself')
+
+    // Generic record screen: assignment and re-assignment alert the new assignee.
+    const generic = await app.inject({ method: 'POST', url: '/api/e/tasks', headers: ownerH, payload: JSON.stringify({ title: 'Chase valuation report', assignee_id: advisor2Id }) })
+    assert.equal(generic.statusCode, 201, generic.body)
+    assert.ok(lastFor(advisor2Id).title.startsWith('Owner task from'), 'Generic task assignment alerts the assignee')
+    assert.equal(lastFor(advisor2Id).link, `/e/tasks/${generic.json().id}`)
+    const reassigned = await app.inject({ method: 'PATCH', url: `/api/e/tasks/${generic.json().id}`, headers: ownerH, payload: JSON.stringify({ assignee_id: advisorId }) })
+    assert.equal(reassigned.statusCode, 200, reassigned.body)
+    assert.ok(lastFor(advisorId).body.startsWith('Chase valuation report'), 'Re-assignment alerts the new assignee')
+
+    // Owner note to one person, then an owner broadcast.
+    const note = await app.inject({ method: 'POST', url: '/api/home/notes', headers: ownerH, payload: JSON.stringify({ title: 'Bank visit', body: 'Meet ENBD at 3pm', for_user_id: advisor2Id }) })
+    assert.equal(note.statusCode, 201, note.body)
+    assert.ok(lastFor(advisor2Id).title.startsWith('Note from') && lastFor(advisor2Id).kind === 'owner')
+    const broadcast = await app.inject({ method: 'POST', url: '/api/home/notes', headers: ownerH, payload: JSON.stringify({ title: 'Office closed Friday', broadcast: true }) })
+    assert.equal(broadcast.statusCode, 201, broadcast.body)
+    assert.ok(lastFor(opsId).body.includes('Office closed Friday'), 'Owner broadcast reaches all staff')
+
+    // Owner decision goes back to whoever asked.
+    const now = new Date().toISOString()
+    const apprId = q.insert(
+      `INSERT INTO owner_approvals(approval_kind, approval_mode, requires_dual_owner, reference_table, reference_id, title, requested_by, status, created_at, updated_at)
+       VALUES ('expense', '1_OF_2', 0, 'expenses', '1', 'Client gift voucher', ?, 'PENDING', ?, ?)`,
+      advisorId, now, now,
+    )
+    const decided = await app.inject({ method: 'POST', url: `/api/decisions/${apprId}/decide`, headers: ownerH, payload: JSON.stringify({ decision: 'REJECTED', note: 'Over budget' }) })
+    assert.equal(decided.statusCode, 200, decided.body)
+    assert.ok(lastFor(advisorId).title.startsWith('Rejected by') && lastFor(advisorId).body === 'Over budget', JSON.stringify(lastFor(advisorId)))
+
+    // The browser gets a one-time ticket for the live stream.
+    const ticket = await app.inject({ method: 'POST', url: '/api/auth/stream-ticket', headers: advisorH, payload: '{}' })
+    assert.equal(ticket.statusCode, 200, ticket.body)
+    assert.ok(String(ticket.json().ticket || '').includes('.'))
+    unsub()
 
     await app.close()
   })

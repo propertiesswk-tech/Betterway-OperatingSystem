@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
+  AlertTriangle,
   ArrowUpRight,
   Award,
+  CheckCircle2,
   Building2,
   Calculator,
   ChevronDown,
@@ -18,13 +20,16 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Trash2,
+  XCircle,
 } from 'lucide-react';
 import { EIBOR_SNAPSHOT, UAE_BANKS } from '@shared/mortgage/banks';
 import type { ResolvedLiveBank } from '@shared/mortgage/live-rates';
 import {
   annuityPayment,
+  buildEligibilityAssessment,
   buildEligibilitySummary,
   evaluateBanks,
+  type EligibilityCheckStatus,
   type EligibilityDetailedSummary,
   type EligibilityInput,
   type EligibilityRow,
@@ -218,6 +223,59 @@ type LoanBasis = 'eligible' | 'max_ltv' | 'custom';
 type ProposalOutcomeView =
   | { ok: true; result: BankOptionResult }
   | { ok: false; bankCode: string; errors: string[] };
+
+const CHECK_TONE: Record<EligibilityCheckStatus, { box: string; icon: typeof CheckCircle2; icon_class: string }> = {
+  pass: {
+    box: 'border-emerald-300 border-l-emerald-500 bg-emerald-50/80 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100',
+    icon: CheckCircle2,
+    icon_class: 'text-emerald-600',
+  },
+  warn: {
+    box: 'border-amber-300 border-l-amber-500 bg-amber-50/80 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100',
+    icon: AlertTriangle,
+    icon_class: 'text-amber-600',
+  },
+  fail: {
+    box: 'border-red-300 border-l-red-500 bg-red-50/80 text-red-950 dark:border-red-800 dark:bg-red-950/30 dark:text-red-100',
+    icon: XCircle,
+    icon_class: 'text-red-600',
+  },
+};
+
+const REC_TONE: Record<'go' | 'fix' | 'option', { label: string; box: string; dot: string; chip: string }> = {
+  go: {
+    label: 'Next step',
+    box: 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/20',
+    dot: 'bg-emerald-600',
+    chip: 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-200',
+  },
+  fix: {
+    label: 'Fix',
+    box: 'border-red-200 bg-red-50/60 dark:border-red-900 dark:bg-red-950/20',
+    dot: 'bg-red-600',
+    chip: 'bg-red-600/15 text-red-800 dark:text-red-200',
+  },
+  option: {
+    label: 'Option',
+    box: 'border-sky-200 bg-sky-50/60 dark:border-sky-900 dark:bg-sky-950/20',
+    dot: 'bg-sky-600',
+    chip: 'bg-sky-600/15 text-sky-800 dark:text-sky-200',
+  },
+};
+
+/** Green for banks that lend (full or reduced), red for banks that cannot, grey where the rate must be asked. */
+function verdictRowClass(verdict: EligibilityRow['verdict']): string {
+  if (verdict === 'Eligible' || verdict === 'Limited by DBR') return 'bg-emerald-50/70 hover:bg-emerald-100/70 dark:bg-emerald-950/20';
+  if (verdict === 'Rate not in sheet') return 'hover:bg-black/[0.02]';
+  return 'bg-red-50/70 hover:bg-red-100/70 dark:bg-red-950/20';
+}
+
+function verdictEdgeClass(verdict: EligibilityRow['verdict']): string {
+  if (verdict === 'Eligible') return 'shadow-[inset_4px_0_0_#059669]';
+  if (verdict === 'Limited by DBR') return 'shadow-[inset_4px_0_0_#d97706]';
+  if (verdict === 'Rate not in sheet') return 'shadow-[inset_4px_0_0_#94a3b8]';
+  return 'shadow-[inset_4px_0_0_#dc2626]';
+}
 
 export function MortgageDeskPage() {
   const toast = useToast();
@@ -504,6 +562,10 @@ export function MortgageDeskPage() {
 
     const months = Math.max(12, activeSummary.effectiveTenureYears * 12);
     const liveByCode = new Map(livePanelBanks.map((b) => [b.code.toUpperCase(), b]));
+    // Rules that stop every bank (age, missing property value or income) stop the panel banks too.
+    const blockedBy = activeCoreRows.find((r) => r.failReason === 'age' || r.failReason === 'property' || r.failReason === 'income');
+    const panelMinIncome = residency === 'non_resident' ? 15_000 : employment === 'salaried' ? 10_000 : 0;
+    const assessedIncome = activeSummary.monthlyIncomeAed;
     const activeProf: LoanProfile = residency === 'non_resident' ? 'NR' : loanProfile;
     const extraRows = extraBanks.map((ub) => {
       const k = ub.short.toUpperCase().replace('RAKBANK', 'RAK').replace('EI', 'EIB').replace('SC', 'SCB');
@@ -521,7 +583,9 @@ export function MortgageDeskPage() {
       const unit = annuityPayment(1, stressRate, months);
       const byDbr = unit > 0 ? Math.min(Math.floor(activeSummary.emiRoomAed / unit), activeSummary.maxLoanByIncomeMultipleAed) : 0;
       const byLtv = activeSummary.maxLoanByLtvAed;
-      const maxLoan = supported ? Math.max(0, Math.min(byLtv, byDbr)) : 0;
+      const belowMinIncome = assessedIncome > 0 && panelMinIncome > 0 && assessedIncome < panelMinIncome;
+      const lendable = supported && !blockedBy && !belowMinIncome;
+      const maxLoan = lendable ? Math.max(0, Math.min(byLtv, byDbr)) : 0;
       const emi = maxLoan > 0 ? Math.round(annuityPayment(maxLoan, rate, months)) : 0;
       const stressedEmi = maxLoan > 0 ? Math.round(annuityPayment(maxLoan, stressRate, months)) : 0;
       const stressedDbr =
@@ -530,7 +594,7 @@ export function MortgageDeskPage() {
           : 100;
       const verdict: EligibilityRow['verdict'] = !supported
         ? 'Not offered'
-        : maxLoan <= 0
+        : !lendable || maxLoan <= 0
           ? 'Not eligible'
           : byDbr < byLtv
             ? 'Limited by DBR'
@@ -545,11 +609,19 @@ export function MortgageDeskPage() {
         maxLoanAed: maxLoan,
         emiAed: emi,
         stressedDbrPct: stressedDbr,
-        note: supported
-          ? liveRev != null
-            ? `${ub.note} · Live Revert ${liveRev.toFixed(2)}%`
-            : ub.note
-          : 'Profile not offered on this bank panel',
+        note: !supported
+          ? 'Profile not offered on this bank panel'
+          : blockedBy
+            ? blockedBy.note
+            : belowMinIncome
+              ? `Assessed monthly income (${fmtMoney(assessedIncome)}) is below the ${fmtMoney(panelMinIncome)}/mo minimum threshold.`
+              : maxLoan <= 0
+                ? `DBR broken: existing debts already use the ${activeSummary.appliedRules.dbrCapPct}% cap.`
+                : byDbr < byLtv
+                  ? `DBR caps the loan at ${fmtMoney(maxLoan)} vs ${fmtMoney(byLtv)} full LTV. ${ub.note}`
+                  : liveRev != null
+                    ? `${ub.note} · Live Revert ${liveRev.toFixed(2)}%`
+                    : ub.note,
         proposalCode: `CUSTOM_${ub.short.toUpperCase().replace(/[^A-Z0-9]/g, '')}`,
       };
     });
@@ -570,7 +642,26 @@ export function MortgageDeskPage() {
       })),
       ...extraRows,
     ];
-  }, [activeCoreRows, activeSummary, preference, residency, loanProfile, stressMode, customStressRatePct, stressAddPct, livePanelBanks]);
+  }, [activeCoreRows, activeSummary, preference, residency, employment, loanProfile, stressMode, customStressRatePct, stressAddPct, livePanelBanks]);
+
+  // Pass / warn / fail checklist and recommendations, from the same live rows as the grid.
+  const eligAssessment = useMemo(
+    () => buildEligibilityAssessment(localElig.input, localElig.core, localElig.summary, all24EligRows.map((r) => r.verdict)),
+    [localElig, all24EligRows],
+  );
+
+  // Blind mode hides lender names in the advice text too, matching the grid's "UAE Bank Option N".
+  const maskBankNames = useCallback(
+    (text: string) => {
+      if (!blindMode || !text) return text;
+      const pairs = all24EligRows
+        .map((r, idx) => [r.name, `UAE Bank Option ${idx + 1}`] as const)
+        .filter(([name]) => name.length > 1)
+        .sort((a, b) => b[0].length - a[0].length);
+      return pairs.reduce((out, [name, alias]) => out.split(name).join(alias), text);
+    },
+    [blindMode, all24EligRows],
+  );
 
   function resolveEiborTenor(tenor: '1' | '3' | '6'): number {
     if (tenor === '1') return eibor1m ?? EIBOR_SNAPSHOT.latest.oneMonth;
@@ -796,7 +887,7 @@ export function MortgageDeskPage() {
       blindModeSupported: true,
       blindMode,
       bankAliases: aliases,
-      executiveSummary: activeSummary.advisorRemark,
+      executiveSummary: `${eligAssessment.status === 'not_eligible' ? 'NOT ELIGIBLE' : 'ELIGIBLE'} — ${eligAssessment.headline}. ${activeSummary.advisorRemark}`,
       metrics: [
         { label: 'Max Loan Sizing', value: fmtMoney(activeSummary.recommendedLoanAed), hint: `${activeSummary.eligibleCount} full-LTV banks` },
         { label: 'CBUAE LTV Cap', value: fmtPct(activeSummary.ltvCapPct, 0), hint: `Max ${fmtMoney(activeSummary.maxLoanByLtvAed)}` },
@@ -804,6 +895,26 @@ export function MortgageDeskPage() {
         { label: 'Est. Monthly EMI', value: fmtMoney(activeSummary.recommendedEmiAed), hint: `Handover Cash: ${fmtMoney(activeSummary.handover.totalCashAtHandoverAed)}` },
       ],
       sections: [
+        {
+          id: 'elig-checks',
+          title: `Eligibility Checks (${eligAssessment.passCount} passed · ${eligAssessment.warnCount} to watch · ${eligAssessment.failCount} failed)`,
+          type: 'table',
+          headers: ['Check', 'Status', 'Result', 'Detail'],
+          rows: eligAssessment.checks.map((c) => [
+            c.label,
+            c.status === 'pass' ? '✔ PASS' : c.status === 'warn' ? '! CHECK' : '✘ FAIL',
+            c.value,
+            c.detail,
+          ]),
+        },
+        {
+          id: 'recommendations',
+          title: 'Recommendations',
+          type: 'bullets',
+          bullets: eligAssessment.recommendations.map(
+            (r, idx) => `${idx + 1}. [${r.tone === 'go' ? 'Next step' : r.tone === 'fix' ? 'Fix' : 'Option'}] ${r.title} — ${r.detail}`,
+          ),
+        },
         {
           id: 'calc-steps',
           title: 'Step-by-Step CBUAE Underwriting Calculation',
@@ -830,29 +941,24 @@ export function MortgageDeskPage() {
         },
         {
           id: 'lender-grid',
-          title: `24-Bank UAE Qualification Grid (${all24EligRows.length} Banks)`,
+          title: `UAE Bank Qualification Grid (${all24EligRows.length} banks)`,
           type: 'table',
-          headers: ['UAE Bank', 'Type', 'Verdict', 'Rate %', 'Max Loan', 'Est. EMI', 'Stressed DBR'],
+          headers: ['UAE Bank', 'Type', 'Verdict', 'Rate %', 'Max Loan', 'Est. EMI', 'Stressed DBR', 'Reason / Advice'],
           rows: all24EligRows.map((r, i) => [
-            blindMode ? `Bank Option ${i + 1}` : r.name,
+            blindMode ? `UAE Bank Option ${i + 1}` : r.name,
             r.islamic ? 'Islamic' : 'Conventional',
-            r.verdict,
+            r.verdict === 'Eligible' || r.verdict === 'Limited by DBR' ? `✔ ${r.verdict}` : r.verdict === 'Rate not in sheet' ? r.verdict : `✘ ${r.verdict}`,
             r.ratePct != null ? fmtPct(r.ratePct) : 'Manual',
             fmtMoney(r.maxLoanAed),
             fmtMoney(r.emiAed),
             fmtPct(r.stressedDbrPct),
+            maskBankNames(r.note),
           ]),
-        },
-        {
-          id: 'remediation',
-          title: 'Advisor Action Plan & Underwriting Notes',
-          type: 'bullets',
-          bullets: activeSummary.remediationSteps,
         },
       ],
       csvExport: {
         filename: `Betterway-Eligibility-${ref}.csv`,
-        headers: ['Bank', 'Type', 'Verdict', 'Rate %', 'Max Loan AED', 'EMI AED', 'Stressed DBR %'],
+        headers: ['Bank', 'Type', 'Verdict', 'Rate %', 'Max Loan AED', 'EMI AED', 'Stressed DBR %', 'Reason / Advice'],
         rows: all24EligRows.map((r) => [
           r.name,
           r.islamic ? 'Islamic' : 'Conventional',
@@ -861,6 +967,7 @@ export function MortgageDeskPage() {
           r.maxLoanAed,
           r.emiAed,
           r.stressedDbrPct,
+          r.note,
         ]),
       },
     });
@@ -1632,7 +1739,10 @@ export function MortgageDeskPage() {
               label="Existing DBR"
               value={fmtPct(activeSummary.existingDbrPct)}
               hint={`Debt Room: ${fmtMoney(activeSummary.emiRoomAed)}/mo (Cap ${activeSummary.appliedRules.dbrCapPct}%)`}
-              tone={activeSummary.overallStatus === 'Eligible' ? 'emerald' : 'red'}
+              tone={(() => {
+                const st = eligAssessment.checks.find((c) => c.key === 'existing_dbr')?.status;
+                return st === 'fail' ? 'red' : st === 'warn' ? 'gold' : 'emerald';
+              })()}
             />
             <MetricTile
               label="Est. Monthly EMI"
@@ -1642,21 +1752,111 @@ export function MortgageDeskPage() {
             />
           </div>
 
-          <SpotlightSurface className="rounded-2xl border border-[#0E6954]/25 bg-[#EDF7F4] dark:bg-[#08392d]/50 p-4 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-              <strong className="text-[#0A4A3E] dark:text-[#8ADBC4] uppercase tracking-wider text-[10.5px]">
-                Underwriting Verdict & Advisor Guidance
-              </strong>
-              <StatusPill
-                label={activeSummary.overallStatus}
-                tone={activeSummary.overallStatus === 'Eligible' ? 'emerald' : activeSummary.overallStatus === 'Limited by DBR' ? 'gold' : 'red'}
-              />
+          <div
+            data-testid="eligibility-verdict"
+            data-status={eligAssessment.status}
+            className={`rounded-2xl border-2 p-4 ${
+              eligAssessment.status === 'not_eligible'
+                ? 'border-red-500/70 bg-red-50 text-red-950 dark:bg-red-950/40 dark:text-red-100'
+                : 'border-emerald-500/70 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-100'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {eligAssessment.status === 'not_eligible' ? (
+                  <XCircle className="w-8 h-8 shrink-0 text-red-600" aria-hidden />
+                ) : (
+                  <CheckCircle2 className="w-8 h-8 shrink-0 text-emerald-600" aria-hidden />
+                )}
+                <div className="min-w-0">
+                  <div className="text-[10.5px] font-bold uppercase tracking-wider opacity-80">
+                    Underwriting Verdict · {eligAssessment.status === 'not_eligible' ? 'Not eligible' : 'Eligible'}
+                  </div>
+                  <div className="text-base font-extrabold leading-snug">{eligAssessment.headline}</div>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                <span className="rounded-full bg-emerald-600 px-2.5 py-1 text-white">{eligAssessment.passCount} passed</span>
+                {eligAssessment.warnCount > 0 && (
+                  <span className="rounded-full bg-amber-500 px-2.5 py-1 text-white">{eligAssessment.warnCount} to watch</span>
+                )}
+                {eligAssessment.failCount > 0 && (
+                  <span className="rounded-full bg-red-600 px-2.5 py-1 text-white">{eligAssessment.failCount} failed</span>
+                )}
+              </div>
             </div>
-            <p className="font-medium text-[var(--bwos-ink,#070E1A)]">{activeSummary.advisorRemark}</p>
-          </SpotlightSurface>
+            <p className="mt-2 text-xs font-medium opacity-90">{maskBankNames(activeSummary.advisorRemark)}</p>
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <SectionCard
+              title="Eligibility Checks"
+              subtitle="Green passes · amber needs attention · red blocks the loan. Updates as you edit any input."
+            >
+              <div data-testid="eligibility-checks" className="grid gap-2.5 sm:grid-cols-2">
+                {eligAssessment.checks.map((c) => {
+                  const tone = CHECK_TONE[c.status];
+                  const Icon = tone.icon;
+                  return (
+                    <div
+                      key={c.key}
+                      data-testid={`elig-check-${c.key}`}
+                      data-status={c.status}
+                      className={`rounded-xl border border-l-4 p-3 ${tone.box}`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${tone.icon_class}`} aria-hidden />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                            <span className="text-xs font-bold">{c.label}</span>
+                            <span className="font-mono text-[11px] font-semibold">{c.value}</span>
+                          </div>
+                          <p className="mt-0.5 text-[11.5px] leading-snug opacity-90">{maskBankNames(c.detail)}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </SectionCard>
+
+            <SectionCard
+              title="Recommendations"
+              subtitle={
+                eligAssessment.status === 'eligible'
+                  ? 'Next steps to pre-approval'
+                  : 'Each step with the exact figure needed; any one option closes the gap unless it says to combine'
+              }
+            >
+              <ol data-testid="eligibility-recommendations" className="space-y-2">
+                {eligAssessment.recommendations.map((r, idx) => (
+                  <li
+                    key={r.key}
+                    data-testid={`elig-rec-${r.key}`}
+                    className={`flex gap-3 rounded-xl border p-3 ${REC_TONE[r.tone].box}`}
+                  >
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold text-white ${REC_TONE[r.tone].dot}`}
+                    >
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wider ${REC_TONE[r.tone].chip}`}>
+                          {REC_TONE[r.tone].label}
+                        </span>
+                        <strong className="text-xs">{maskBankNames(r.title)}</strong>
+                      </div>
+                      <p className="mt-0.5 text-[11.5px] leading-snug opacity-90">{maskBankNames(r.detail)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </SectionCard>
+          </div>
 
           <SectionCard
-            title={`24-Bank UAE Qualification Grid (${all24EligRows.length} Banks Evaluated)`}
+            title={`UAE Bank Qualification Grid (${all24EligRows.length} banks evaluated)`}
             subtitle={blindMode ? 'Blind-Bank mode active — lender names masked' : 'Live CBUAE LTV, DBR & +Stress sizing across all UAE partner lenders'}
             actions={
               <div className="flex flex-wrap items-center gap-2">
@@ -1687,13 +1887,19 @@ export function MortgageDeskPage() {
                     <th className="py-2 px-2.5">Max Loan</th>
                     <th className="py-2 px-2.5">Monthly EMI</th>
                     <th className="py-2 px-2.5">Stressed DBR</th>
+                    <th className="py-2 px-2.5 min-w-[220px]">Reason / Advice</th>
                     <ExtraTh c={eligColumns} />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
                   {all24EligRows.map((row, idx) => (
-                    <tr key={`${row.code}-${idx}`} className="hover:bg-black/[0.02]">
-                      <td className="py-2.5 px-2.5 font-bold">
+                    <tr
+                      key={`${row.code}-${idx}`}
+                      data-testid="elig-grid-row"
+                      data-verdict={row.verdict}
+                      className={verdictRowClass(row.verdict)}
+                    >
+                      <td className={`py-2.5 px-2.5 font-bold ${verdictEdgeClass(row.verdict)}`}>
                         {blindMode ? `UAE Bank Option ${idx + 1}` : row.name}
                       </td>
                       <td className="py-2.5 px-2.5">
@@ -1706,9 +1912,18 @@ export function MortgageDeskPage() {
                         />
                       </td>
                       <td className="py-2.5 px-2.5 font-mono">{row.ratePct !== null ? fmtPct(row.ratePct) : 'Manual'}</td>
-                      <td className="py-2.5 px-2.5 font-mono font-semibold text-[#0E6954]">{fmtMoney(row.maxLoanAed)}</td>
+                      <td
+                        className={`py-2.5 px-2.5 font-mono font-semibold ${row.maxLoanAed > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-300'}`}
+                      >
+                        {fmtMoney(row.maxLoanAed)}
+                      </td>
                       <td className="py-2.5 px-2.5 font-mono">{fmtMoney(row.emiAed)}</td>
-                      <td className="py-2.5 px-2.5 font-mono">{fmtPct(row.stressedDbrPct)}</td>
+                      <td
+                        className={`py-2.5 px-2.5 font-mono ${row.maxLoanAed > 0 && row.stressedDbrPct <= activeSummary.appliedRules.dbrCapPct + 0.05 ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-300'}`}
+                      >
+                        {fmtPct(row.stressedDbrPct)}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-[11px] leading-snug text-[var(--bwos-muted,#516075)]">{maskBankNames(row.note)}</td>
                       <ExtraTd c={eligColumns} rowId={row.code} />
                     </tr>
                   ))}
@@ -2090,7 +2305,7 @@ export function MortgageDeskPage() {
                 {txType === 'Resale'
                   ? 'Resale: DLD transfer fee and agency fee apply.'
                   : txType === 'Handover'
-                    ? 'Handover: the 4% DLD fee was paid at Oqood registration, so DLD transfer and agency fees are not charged again.'
+                    ? 'Handover: the 4% DLD fee was paid at Oqood registration, so DLD transfer and agency fees are not charged again. The trustee office fee stays on by default; untick "Charge trustee fee" if the bank\'s trustee centre does not charge it.'
                     : 'Refinance: no DLD transfer or agency fee; the current bank settlement fee is added instead.'}{' '}
                 The same fees feed the eligibility cash figure, the preview, the studio and the Excel export.
               </div>
@@ -2112,6 +2327,15 @@ export function MortgageDeskPage() {
                     onChange={(e) => setTrusteeFeeOverride(e.target.value)}
                     className="w-full h-8 px-2 rounded-lg font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]"
                   />
+                  <label className="mt-1 flex items-center gap-1 text-[10px] opacity-80 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      data-testid="charge-trustee-fee"
+                      checked={trusteeFeeOverride.trim() !== '0'}
+                      onChange={(e) => setTrusteeFeeOverride(e.target.checked ? '' : '0')}
+                    />
+                    Charge trustee fee
+                  </label>
                 </div>
                 <div>
                   <label className="block text-[10.5px] opacity-75">Mortgage Reg %</label>

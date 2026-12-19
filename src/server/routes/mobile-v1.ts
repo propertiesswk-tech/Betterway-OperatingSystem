@@ -14,9 +14,10 @@ import {
   listRecords,
   SYSTEM_CTX,
 } from '../engine'
+import { alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
 import { pgPubSub } from '../lib/pg-pubsub'
 import { dubaiDateString, timingSafeStringEqual } from '../lib/website-security'
-import { liveScope, notify } from '../notify'
+import { liveScope } from '../notify'
 import { hmacWithAppSecret, loadSettings } from '../settings'
 import { bad, forbidden, fromCents, notFound, nowIso, nowLocal, safeJson, todayStr } from '../util'
 
@@ -893,11 +894,9 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
       now,
       now,
     )
-    if (assigneeId !== user.id) {
-      notify(assigneeId, `Task assigned by ${user.name}`, title, '/home', 'task', `task:${id}:${assigneeId}`)
-    }
     const names = loadUserNameMap()
     const row = q.get<any>(`SELECT * FROM tasks WHERE id = ?`, id)
+    if (row) alertTaskAssigned(row, user)
     reply.code(201)
     return { ok: true, task: normalizeTaskDto(row, names) }
   })
@@ -906,6 +905,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
     const id = idOf((req.params as { id: string }).id)
+    const before = assertCanChangeTask(id, user)
     const b = body<{ status?: string; priority?: string; title?: string; due_date?: string; dueDate?: string }>(req)
     q.run(
       `UPDATE tasks
@@ -925,6 +925,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const names = loadUserNameMap()
     const row = q.get<any>(`SELECT * FROM tasks WHERE id = ?`, id)
     if (!row) throw notFound('Task not found')
+    alertTaskStatus(row, before.status, user)
     return { ok: true, task: normalizeTaskDto(row, names) }
   })
 
