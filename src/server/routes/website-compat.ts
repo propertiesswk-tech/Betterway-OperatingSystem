@@ -254,6 +254,7 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       teamManagerUserId: tm?.id ?? actorUserId,
       sourceLeadId: leadRes.lead.id,
       leadChannel: 'Website Online Application',
+      systemCreated: true,
       partnerRef: parsed.partnerRef,
       pipelineStage: '02_ELIGIBILITY',
       propertyDetails: parsed.property,

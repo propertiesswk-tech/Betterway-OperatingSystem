@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs'
 import {
   calculateProposal,
+  describeOptionTerms,
   LOAN_PROFILE_LABELS,
   PROPOSAL_DOCUMENTS,
   type BankOptionResult,
@@ -151,12 +152,13 @@ export async function buildProposalWorkbook(
 
   addRow(ws, [])
   addRow(ws, ['Lender terms as quoted'], { section: true })
-  line('Rate terms', r => scrub(r.terms.rateTermsText))
-  line('Follow-on rate', r => scrub(r.terms.followOnText))
-  line('Processing fee', r => scrub(r.costLines.find(l => l.key === 'processing')?.basis ?? r.terms.processingText))
-  line('Valuation fee', r => scrub(r.bank.valuationText))
-  line('Life insurance', r => scrub(r.bank.lifeInsuranceText))
-  line('Property insurance', r => scrub(r.bank.propertyInsuranceText))
+  // Written from the figures used above, so an edited rate or fee is never contradicted by the rate sheet's text.
+  line('Rate terms', r => scrub(describeOptionTerms(r).rate))
+  line('Follow-on rate', r => scrub(describeOptionTerms(r).followOn))
+  line('Processing fee', r => scrub(describeOptionTerms(r).processing))
+  line('Valuation fee', r => scrub(describeOptionTerms(r).valuation))
+  line('Life insurance', r => scrub(describeOptionTerms(r).lifeInsurance))
+  line('Property insurance', r => scrub(describeOptionTerms(r).propertyInsurance))
   line('Early settlement', r => scrub(r.bank.earlySettlementText))
   line('Partial payment', r => scrub(r.bank.partialPaymentText))
 

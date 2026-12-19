@@ -5,6 +5,17 @@ import { hashPassword } from '../auth'
 import { bad, conflict, notFound, nowIso, safeJson } from '../util'
 import { notifyByEmail, notifyOwners } from '../notify'
 import {
+  applyBankStatus,
+  caseLoginLink,
+  closeBankDocRequestsOnUpload,
+  DOC_REQUEST_STATUSES,
+  findBankLogin,
+  newBankLogin,
+  normalizeBankStatus,
+  notifyCaseParticipants,
+  pushBankHistory,
+} from './case-workflow'
+import {
   buildDualApplicantChecklist,
   PIPELINE_STAGES,
   STAGE_ORDER_MAP,
@@ -268,6 +279,8 @@ export interface CreateCaseLoginParams {
   clientProvidedPassword?: string
   initialClientNote?: string
   internalStaffNote?: string
+  /** Created by the system on someone's behalf (website application): notify the actor seat too. */
+  systemCreated?: boolean
 }
 
 export function createCaseLoginRecord(params: CreateCaseLoginParams): {
@@ -283,19 +296,21 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
   const dubaiDate = dubaiDateString(now)
   const year = dubaiDate.slice(0, 4)
 
+  // Never invent property figures: unknown value/loan stay 0 and community stays "To be confirmed",
+  // so the coordinator sees what still has to be collected instead of a made-up AED 2.5M deal.
   const propVal = parseFiniteNumber(params.propertyDetails?.propertyValueAed, {
-    fallback: 2_500_000,
-    min: 100_000,
+    fallback: 0,
+    min: 0,
     max: 500_000_000,
   })
   const reqLoan = parseFiniteNumber(params.propertyDetails?.requestedLoanAed, {
-    fallback: Math.round(propVal * 0.8),
+    fallback: 0,
     min: 0,
-    max: propVal,
+    max: propVal > 0 ? propVal : 500_000_000,
   })
   const propertyDetails = {
     emirate: clampString(params.propertyDetails?.emirate, 60) || 'Dubai',
-    community: clampString(params.propertyDetails?.community, 120) || 'Dubai Hills Estate',
+    community: clampString(params.propertyDetails?.community, 120) || 'To be confirmed',
     projectOrBuilding: clampString(params.propertyDetails?.projectOrBuilding, 140),
     propertyType: clampString(params.propertyDetails?.propertyType, 40) || 'Apartment',
     transactionType: clampString(params.propertyDetails?.transactionType, 60) || 'Resale Purchase (Secondary)',
@@ -524,8 +539,9 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
           SYSTEM_CTX,
         )
       }
-    } catch {
-      /* non-fatal pipeline sync */
+    } catch (err) {
+      // Non-fatal, but never silent: a case missing from the 12-step pipeline must be visible in logs.
+      console.error(`[case-logins] mortgage_cases sync failed for ${refId}:`, err instanceof Error ? err.message : err)
     }
 
     const row = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, id)!
@@ -534,22 +550,25 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
     return { row, docs, notes, tempPasswordIssuedOnce: oneTimeTemp }
   })
 
-  notifyByEmail(
-    ops?.email || 'operations@betterwaymortgages.ae',
-    `Case Login Opened · ${result.row.ref_id}`,
-    `${params.mainApplicant.fullName ?? 'Client'} (${propertyDetails.community}, AED ${reqLoan.toLocaleString('en-US')})`,
-    `/case-logins/${result.row.id}`,
-    'info',
-    `case-login-opened:${result.row.id}`,
+  const loanText = reqLoan > 0 ? `AED ${reqLoan.toLocaleString('en-US')}` : 'loan amount to be confirmed'
+  // Coordinator (operations) takes over for review and pre-approval; advisor and team manager stay informed.
+  notifyCaseParticipants(
+    result.row,
+    params.systemCreated ? null : params.actorUserId,
+    `New Case Login · ${result.row.ref_id}`,
+    `${params.mainApplicant.fullName ?? 'Client'} (${propertyDetails.community}, ${loanText}) logged by ${params.actorName}. Coordinator: review documents and start bank submissions.`,
+    { kind: 'approval', dedupe: `case-login-opened:${result.row.id}` },
   )
-  notifyByEmail(
-    tm?.email || 'manager@betterwaymortgages.ae',
-    `Case Login Active · ${result.row.ref_id}`,
-    `${params.mainApplicant.fullName ?? 'Client'} assigned to advisory desk`,
-    `/case-logins/${result.row.id}`,
-    'info',
-    `case-login-tm:${result.row.id}`,
-  )
+  if (!result.row.operations_manager_id) {
+    notifyByEmail(
+      'operations@betterwaymortgages.ae',
+      `New Case Login · ${result.row.ref_id}`,
+      `${params.mainApplicant.fullName ?? 'Client'} (${propertyDetails.community}, ${loanText}) has no coordinator assigned.`,
+      caseLoginLink(result.row),
+      'approval',
+      `case-login-opened-ops:${result.row.id}`,
+    )
+  }
 
   return result
 }
@@ -665,6 +684,11 @@ export function sanitizeCaseLoginForStaff(
     createdByRole: row.created_by_role,
     teamManagerUserId: row.team_manager_user_id,
     operationsManagerId: row.operations_manager_id,
+    /** The coordinator who takes the case from review to disbursal (the operations desk owner of this case). */
+    coordinatorUserId: row.operations_manager_id,
+    coordinatorName: row.operations_manager_id
+      ? (q.get<{ name: string }>(`SELECT name FROM users WHERE id = ?`, row.operations_manager_id)?.name ?? null)
+      : null,
     createdDateDubai: row.created_date_dubai,
     sourceLeadId: row.source_lead_id,
     leadChannel: row.lead_channel,
@@ -741,6 +765,50 @@ const DOC_EXTRACTION_RULES: Array<{ label: string; pattern: RegExp }> = [
   { label: 'Developer SOA / NOC', pattern: /\bsoa\b|statement\s+of\s+account|\bnoc\b/i },
 ]
 
+/**
+ * A negating or conditional word up to three words before a phrase ("has not yet been pre-approved",
+ * "once disbursed", "if approved"). Punctuation ends the look-back, so an earlier sentence never counts.
+ */
+const NEGATING_CONTEXT =
+  /\b(?:not|no|never|yet\s+to|pending|awaiting|await|once|until|upon|prior\s+to|if|when|whether)\b(?:\s+[\w-]+){0,3}\s*$/i
+/** Future or negated wording inside the phrase itself ("AIP will be issued", "AIP not issued"). */
+const NEGATING_INSIDE = /\b(?:not|yet\s+to|pending|will|shall|would|could|can|to\s+be|once)\b/i
+
+/** True when `re` matches somewhere that is neither negated, conditional nor future tense. */
+function positiveMatch(text: string, re: RegExp): boolean {
+  const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`)
+  let m: RegExpExecArray | null
+  while ((m = g.exec(text))) {
+    const before = text.slice(Math.max(0, m.index - 40), m.index)
+    if (!NEGATING_CONTEXT.test(before) && !NEGATING_INSIDE.test(m[0])) return true
+    if (m[0].length === 0) g.lastIndex++
+  }
+  return false
+}
+
+const DECLINE_RE =
+  /\b(?:declined|rejected|regret\s+to\s+inform|unable\s+to\s+(?:proceed|approve|offer|consider|support)|cannot\s+(?:be\s+)?approv\w*|not\s+(?:been\s+)?approved|unsuccessful|does\s+not\s+meet\s+(?:our\s+)?(?:credit\s+)?(?:policy|criteria))\b/i
+/** A rejected document ("salary certificate rejected") is a re-submission request, not a declined application. */
+const DOC_SCOPED_DECLINE_RE =
+  /\b(?:certificate|statement|statements|document|documents|payslip|payslips|passport|copy|letter|report|form|deed|license|licence)\s+(?:was\s+|is\s+|has\s+been\s+|have\s+been\s+)?(?:rejected|declined|not\s+accepted)\b/gi
+const DOC_ASK_RE =
+  /\b(?:please|kindly|pls)\s+(?:provide|submit|share|send|arrange|upload|resubmit|re-submit|forward|furnish)\b|\badditional\s+(?:doc|document|info|information)|\bdocuments?\s+(?:are\s+|is\s+)?(?:required|pending|missing|outstanding|awaited|needed)\b|\bpending\s+documents?\b|\bresubmi|\bre-submi|\bwe\s+(?:require|need)\b|\bfollowing\s+(?:documents?|items?)\b|\boutstanding\s+(?:documents?|items?|requirements?)\b|\b(?:upon|on|after)\s+receipt\s+of\b|\bonce\s+we\s+receive\b/i
+const DISBURSAL_RE =
+  /\b(?:has|have|was|were|been|successfully)\s+disbursed\b|\bdisbursed\s+(?:today|on|successfully|to)\b|\bdisburs(?:al|ement)\s+(?:is\s+|has\s+been\s+|was\s+)?(?:completed|done|confirmed|processed|effected)\b|\bmanager['’]?s?\s+cheques?\s+(?:has\s+been\s+|have\s+been\s+|is\s+|are\s+)?(?:issued|ready|released)\b|\btrustee\s+(?:transfer\s+)?(?:is\s+|has\s+been\s+|was\s+)?completed\b|\btransfer\s+(?:is\s+|has\s+been\s+|was\s+)?completed\b/i
+const FOL_RE =
+  /\b(?:fol|final\s+offer(?:\s+letter)?|offer\s+letter)\b[^.\n]{0,40}\b(?:issued|attached|enclosed|released|approved|generated|ready|sent)\b|\b(?:issued|attached|enclosed|released|approved|generated)\b[^.\n]{0,25}\b(?:fol|final\s+offer(?:\s+letter)?)\b/i
+const VALUATION_RE =
+  /\bvaluation\s+(?:has\s+been\s+|is\s+|was\s+)?(?:scheduled|booked|completed|done|received|initiated|arranged|conducted)\b|\bvaluation\s+report\s+(?:is\s+|has\s+been\s+)?(?:received|attached|enclosed|completed|issued|ready)\b|\b(?:panel\s+)?valuer\s+(?:has\s+been\s+|is\s+)?(?:assigned|appointed)\b|\bvaluer\s+will\s+(?:visit|contact|inspect)\b/i
+const PRE_APPROVAL_RE =
+  /\b(?:pre[-\s]?approval|aip|approval\s+in\s+principle)\b[^.\n]{0,40}\b(?:issued|approved|granted|attached|enclosed|released|confirmed|sanctioned)\b|\b(?:issued|approved|granted|sanctioned)\b[^.\n]{0,20}\b(?:pre[-\s]?approval|aip|approval\s+in\s+principle)\b|\bpre[-\s]?approved\b|\bconditionally\s+approved\b|\bpre[-\s]?approval\s+letter\b[^.\n]{0,20}\b(?:attached|enclosed)\b/i
+
+/**
+ * Reads a bank reply and decides what happened at that bank.
+ * Order: decline first (unless only a document was rejected), then confirmed milestones from the
+ * furthest (disbursal) back to pre-approval, each needing positive wording that is not negated
+ * ("not yet approved", "once disbursed"), then document requests. Documents are only recorded as
+ * requested when the mail actually asks for them.
+ */
 export function analyzeBankMailDeterministic(input: {
   subject: string
   body: string
@@ -755,45 +823,49 @@ export function analyzeBankMailDeterministic(input: {
   summary: string
 } {
   const combined = `${input.subject}\n${input.body}`
-  const requestedDocuments = DOC_EXTRACTION_RULES.filter(r => r.pattern.test(combined)).map(r => r.label)
+  const asksForDocs = DOC_ASK_RE.test(combined)
+  const withoutDocDeclines = combined.replace(DOC_SCOPED_DECLINE_RE, ' ')
+  const docWasRejected = withoutDocDeclines !== combined
 
   let intent: BankMailIntent = 'CLARIFICATION_NEEDED'
   let targetStage: StageCode | undefined
   let targetBankStatus: string | undefined
   let urgency: 'LOW' | 'MEDIUM' | 'HIGH' = 'MEDIUM'
 
-  if (/disburs(?:ed|al)|manager['’]?s?\s+cheque\s+issued|trustee\s+completed/i.test(combined)) {
+  if (positiveMatch(withoutDocDeclines, DECLINE_RE)) {
+    intent = 'DECLINED_OR_RISK'
+    targetBankStatus = 'Declined'
+    urgency = 'HIGH'
+  } else if (positiveMatch(combined, DISBURSAL_RE)) {
     intent = 'DISBURSAL_CONFIRMED'
     targetStage = '10_DISBURSAL'
     targetBankStatus = 'Disbursed'
     urgency = 'HIGH'
-  } else if (/\bfol\b|final\s+offer\s+letter/i.test(combined)) {
+  } else if (positiveMatch(combined, FOL_RE)) {
     intent = 'FOL_ISSUED'
     targetStage = '08_FOL'
     targetBankStatus = 'FOL Issued'
     urgency = 'HIGH'
-  } else if (/valuation\s+(?:scheduled|booked|report|completed)|panel\s+valuer/i.test(combined)) {
+  } else if (positiveMatch(combined, VALUATION_RE)) {
     intent = 'VALUATION_SCHEDULED'
     targetStage = '07_VALUATION'
     targetBankStatus = 'Valuation'
     urgency = 'MEDIUM'
-  } else if (/pre[-\s]?approv|aip\s+(?:issued|approved)|approval\s+in\s+principle/i.test(combined)) {
+  } else if (positiveMatch(combined, PRE_APPROVAL_RE)) {
     intent = 'PRE_APPROVAL_ISSUED'
     targetStage = '06_PRE_APPROVAL'
     targetBankStatus = 'Pre-Approved'
     urgency = 'HIGH'
-  } else if (/\bdeclined\b|\brejected\b|unable\s+to\s+proceed|policy\s+exception\s+declined/i.test(combined)) {
-    intent = 'DECLINED_OR_RISK'
-    targetBankStatus = 'Declined'
-    urgency = 'HIGH'
-  } else if (
-    requestedDocuments.length > 0 ||
-    /additional\s+doc|please\s+provide|kindly\s+submit|pending\s+document|revert/i.test(combined)
-  ) {
+  } else if (asksForDocs || docWasRejected) {
     intent = 'ADDITIONAL_DOCS_REQUESTED'
     targetBankStatus = 'Bank Revert — Docs Requested'
     urgency = 'HIGH'
   }
+
+  const requestedDocuments =
+    asksForDocs || docWasRejected || intent === 'ADDITIONAL_DOCS_REQUESTED'
+      ? DOC_EXTRACTION_RULES.filter(r => r.pattern.test(combined)).map(r => r.label)
+      : []
 
   const bankLabel = input.bankName || 'Partner Bank'
   const summary =
@@ -856,10 +928,14 @@ export function ingestBankMailWebhook(input: {
     })
 
     const msgId = `bmail-${crypto.randomUUID().slice(0, 10)}`
+    // Match the bank this reply belongs to by name/alias ("ENBD" = "Emirates NBD") or by the sender's
+    // email domain, so replies land on the right bank even when the name is typed differently.
+    const matchedBank = findBankLogin(bankLogins, { bankName: input.bankName, email: input.fromEmail })
+    const bankLabel = matchedBank?.bankName || input.bankName || 'Partner Bank'
     const msg = {
       id: msgId,
       direction: 'INBOUND_FROM_BANK',
-      bankName: input.bankName || 'Partner Bank',
+      bankName: bankLabel,
       fromName: input.fromName || input.bankName || 'Bank Underwriting',
       fromEmail: input.fromEmail,
       subject: input.subject,
@@ -871,11 +947,12 @@ export function ingestBankMailWebhook(input: {
     }
     thread.unshift(msg)
 
+    const sameBank = (a: unknown) => findBankLogin([{ bankName: String(a ?? '') }], { bankName: bankLabel }) !== undefined
     for (const docName of analysis.requestedDocuments) {
-      if (!docReqs.some(r => r.docName === docName && r.status === 'PENDING')) {
+      if (!docReqs.some(r => r.docName === docName && r.status === 'PENDING' && sameBank(r.bankName))) {
         docReqs.push({
           id: `breq-${crypto.randomUUID().slice(0, 8)}`,
-          bankName: input.bankName || 'Partner Bank',
+          bankName: bankLabel,
           mailMessageId: msgId,
           docName,
           requestedAt: now,
@@ -884,20 +961,18 @@ export function ingestBankMailWebhook(input: {
       }
     }
 
-    if (input.bankName) {
-      const existingBl = bankLogins.find(b => String(b.bankName || '').toLowerCase() === input.bankName!.toLowerCase())
-      if (existingBl) {
-        if (analysis.targetBankStatus) existingBl.status = analysis.targetBankStatus
-        existingBl.updatedAt = now
-      } else {
-        bankLogins.push({
-          id: `bl-${crypto.randomUUID().slice(0, 8)}`,
-          bankName: input.bankName,
-          bankEmail: input.fromEmail,
-          status: analysis.targetBankStatus || 'Underwriting',
-          appliedAt: now,
-        })
-      }
+    let bankStatusChange: { changed: boolean; from: string; to: string } | null = null
+    if (matchedBank || input.bankName) {
+      const bl = matchedBank ?? newBankLogin(bankLabel, { bankEmail: input.fromEmail, status: 'Underwriting' }, now)
+      if (!matchedBank) bankLogins.push(bl)
+      if (!bl.bankEmail) bl.bankEmail = input.fromEmail
+      bankStatusChange = applyBankStatus(bl, analysis.targetBankStatus || bl.status || 'Underwriting', {
+        by: input.fromName || bankLabel,
+        event: `Bank reply: ${analysis.intent.replace(/_/g, ' ').toLowerCase()}`,
+        note: analysis.summary,
+        auto: true,
+        at: now,
+      })
     }
 
     let nextPipelineStage = row.pipeline_stage
@@ -910,7 +985,7 @@ export function ingestBankMailWebhook(input: {
         stageHistory.push({
           stage: analysis.targetStage,
           updatedAt: now,
-          updatedBy: input.bankName || 'Bank Mail Webhook',
+          updatedBy: bankLabel || 'Bank Mail Webhook',
           note: analysis.summary,
         })
       }
@@ -963,28 +1038,30 @@ export function ingestBankMailWebhook(input: {
       }
     }
 
-    const tmDesk = resolveDeskUserByRole('TEAM_MANAGER', 'manager@betterwaymortgages.ae')
-    const opsDesk = resolveDeskUserByRole('OPERATIONS_MANAGER', 'operations@betterwaymortgages.ae')
-    notifyByEmail(
-      tmDesk?.email || 'manager@betterwaymortgages.ae',
-      `Bank Mail (${row.ref_id}) · ${analysis.intent}`,
-      analysis.summary,
-      `/case-logins/${row.id}`,
-      'info',
-      `bank-mail-tm:${msgId}`,
+    // The case team (advisor, coordinator, team manager) hears about every bank reply on this case.
+    const statusText = bankStatusChange?.changed ? ` Status ${bankStatusChange.from} → ${bankStatusChange.to}.` : ''
+    const caseTeamNotified = notifyCaseParticipants(
+      row,
+      null,
+      `${bankLabel} replied · ${row.ref_id} · ${analysis.intent.replace(/_/g, ' ')}`,
+      `${analysis.summary}.${statusText}`,
+      { kind: analysis.urgency === 'HIGH' ? 'approval' : 'info', dedupe: `bank-mail:${msgId}` },
     )
-    notifyByEmail(
-      opsDesk?.email || 'operations@betterwaymortgages.ae',
-      `Bank Mail (${row.ref_id}) · ${analysis.intent}`,
-      analysis.summary,
-      `/case-logins/${row.id}`,
-      'info',
-      `bank-mail-ops:${msgId}`,
-    )
+    if (!caseTeamNotified || !row.operations_manager_id) {
+      const opsDesk = resolveDeskUserByRole('OPERATIONS_MANAGER', 'operations@betterwaymortgages.ae')
+      notifyByEmail(
+        opsDesk?.email || 'operations@betterwaymortgages.ae',
+        `${bankLabel} replied · ${row.ref_id} · ${analysis.intent.replace(/_/g, ' ')}`,
+        analysis.summary,
+        caseLoginLink(row),
+        'info',
+        `bank-mail-ops:${msgId}`,
+      )
+    }
     notifyOwners(
       `Owner Briefing · ${row.ref_id} (${analysis.intent})`,
       analysis.summary,
-      `/case-logins/${row.id}`,
+      caseLoginLink(row),
       'audit',
       `bank-mail-owner:${msgId}`,
     )
@@ -1015,9 +1092,15 @@ export function updateCaseLoginStaff(
       folDate?: string
       notes?: string
     }
+    /** Close (or re-open) one bank document request: received from client, sent to bank, or waived by the bank. */
+    bankDocRequest?: { id: string; status: string; note?: string }
+    /** Hand the case to a coordinator (staff user id). */
+    coordinatorUserId?: number | null
   },
 ): { row: Record<string, any>; docs: Array<Record<string, any>>; notes: Array<Record<string, any>> } {
-  return tx(() => {
+  // Notifications are collected inside the transaction and sent once it has committed.
+  const events: Array<{ title: string; body: string; kind?: string; extraUserIds?: number[] }> = []
+  const result = tx(() => {
     const row = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ? AND deleted_at IS NULL`, caseId)
     if (!row) throw notFound('Case Login not found')
 
@@ -1025,6 +1108,9 @@ export function updateCaseLoginStaff(
     let stage = row.pipeline_stage
     const stageHistory = safeJson<Array<Record<string, any>>>(row.stage_history_json, [])
     const bankLogins = safeJson<Array<Record<string, any>>>(row.bank_logins_json, [])
+    const docReqs = safeJson<Array<Record<string, any>>>(row.bank_doc_requests_json, [])
+    let coordinatorId: number | null = row.operations_manager_id ?? null
+    const ref = row.ref_id
 
     if (patch.pipelineStage && patch.pipelineStage !== row.pipeline_stage) {
       if (!VALID_STAGES.has(patch.pipelineStage)) throw bad('Invalid pipeline stage')
@@ -1034,12 +1120,67 @@ export function updateCaseLoginStaff(
         throw bad(`Cannot regress pipeline stage (${row.pipeline_stage} -> ${patch.pipelineStage}) without Owner rollback`)
       }
       stage = patch.pipelineStage
+      const stageNote = clampString(patch.stageNote ?? '', 400) || `Stage updated to ${stage}`
       stageHistory.push({
         stage,
         updatedAt: now,
         updatedBy: actor.name,
-        note: clampString(patch.stageNote ?? '', 400) || `Stage updated to ${stage}`,
+        note: stageNote,
       })
+      const label = PIPELINE_STAGES.find(p => p.code === stage)?.label ?? stage
+      events.push({
+        title: `${ref} moved to ${label}`,
+        body: `${actor.name}: ${stageNote}`,
+        kind: nextOrd < curOrd ? 'approval' : 'info',
+      })
+    }
+
+    if (patch.coordinatorUserId !== undefined && (patch.coordinatorUserId ?? null) !== coordinatorId) {
+      const nextId = patch.coordinatorUserId ?? null
+      if (nextId !== null) {
+        const u = q.get<{ id: number; name: string }>(
+          `SELECT id, name FROM users WHERE id = ? AND active = 1 AND deleted_at IS NULL AND party_id IS NULL`,
+          nextId,
+        )
+        if (!u) throw bad('Coordinator must be an active staff user')
+        events.push({
+          title: `Coordinator for ${ref}: ${u.name}`,
+          body: `${actor.name} handed this case to ${u.name} for review, bank submissions and follow-up to disbursal.`,
+          kind: 'approval',
+          extraUserIds: coordinatorId ? [coordinatorId] : [],
+        })
+      } else {
+        events.push({ title: `Coordinator removed · ${ref}`, body: `${actor.name} unassigned the coordinator.`, kind: 'approval' })
+      }
+      stageHistory.push({
+        stage,
+        updatedAt: now,
+        updatedBy: actor.name,
+        note: nextId ? `Coordinator assigned (user ${nextId})` : 'Coordinator unassigned',
+      })
+      coordinatorId = nextId
+    }
+
+    if (patch.bankDocRequest?.id) {
+      const req = docReqs.find(r => r.id === patch.bankDocRequest!.id)
+      if (!req) throw notFound('Bank document request not found')
+      const nextStatus = String(patch.bankDocRequest.status || '').toUpperCase()
+      if (!(DOC_REQUEST_STATUSES as readonly string[]).includes(nextStatus)) throw bad('Invalid bank document request status')
+      if (req.status !== nextStatus) {
+        const prev = req.status
+        req.status = nextStatus
+        req.resolvedAt = nextStatus === 'PENDING' ? undefined : now
+        req.resolvedBy = nextStatus === 'PENDING' ? undefined : actor.name
+        if (patch.bankDocRequest.note) req.note = clampString(patch.bankDocRequest.note, 400)
+        const bl = findBankLogin(bankLogins, { bankName: req.bankName })
+        const label =
+          nextStatus === 'SENT_TO_BANK' ? 'sent to bank' : nextStatus === 'WAIVED' ? 'waived by bank' : nextStatus.toLowerCase()
+        if (bl) pushBankHistory(bl, { at: now, by: actor.name, event: `Document request "${req.docName}" ${label}`, note: req.note })
+        events.push({
+          title: `${req.bankName} · ${req.docName} ${label} · ${ref}`,
+          body: `${actor.name} changed the bank document request from ${prev} to ${nextStatus}.`,
+        })
+      }
     }
 
     if (patch.documentUpdate?.docId) {
@@ -1057,6 +1198,13 @@ export function updateCaseLoginStaff(
       if (!targetDoc) throw notFound('Document checklist item not found')
       const validStatuses = new Set(['pending', 'uploaded', 'verified', 'rejected'])
       if (!validStatuses.has(patch.documentUpdate.status)) throw bad('Invalid document status')
+      if (targetDoc.status !== patch.documentUpdate.status) {
+        events.push({
+          title: `${targetDoc.doc_name} ${patch.documentUpdate.status} · ${ref}`,
+          body: `${actor.name}${patch.documentUpdate.notes ? `: ${clampString(patch.documentUpdate.notes, 160)}` : ''}`,
+          kind: patch.documentUpdate.status === 'rejected' ? 'approval' : 'info',
+        })
+      }
       q.run(
         `UPDATE case_login_documents SET status = ?, notes = COALESCE(?, notes), updated_at = ? WHERE id = ?`,
         patch.documentUpdate.status,
@@ -1079,13 +1227,29 @@ export function updateCaseLoginStaff(
         msg,
         now,
       )
+      events.push({
+        title: `${patch.addNote.clientVisible ? 'Client message' : 'Team note'} · ${ref}`,
+        body: `${actor.name}: ${msg.slice(0, 160)}`,
+      })
     }
 
     if (patch.bankLogin?.bankName) {
       const bankName = clampString(patch.bankLogin.bankName, 80)
-      const existing = bankLogins.find(b => String(b.bankName || '').toLowerCase() === bankName.toLowerCase())
+      const existing = findBankLogin(bankLogins, { bankName })
+      const nextStatus = normalizeBankStatus(clampString(patch.bankLogin.status || existing?.status || 'Emailed to Bank', 60))
       if (existing) {
-        existing.status = clampString(patch.bankLogin.status || existing.status, 60)
+        const change = applyBankStatus(existing, nextStatus, {
+          by: actor.name,
+          event: patch.bankLogin.notes ? `Updated: ${clampString(patch.bankLogin.notes, 120)}` : 'Application details updated',
+          at: now,
+        })
+        if (change.changed) {
+          events.push({
+            title: `${existing.bankName}: ${change.to} · ${ref}`,
+            body: `${actor.name} changed ${existing.bankName} from ${change.from} to ${change.to}.`,
+            kind: change.to === 'Declined' || change.to === 'Disbursed' || change.to === 'FOL Issued' ? 'approval' : 'info',
+          })
+        }
         if (patch.bankLogin.bankPortalRef !== undefined) existing.bankPortalRef = clampString(patch.bankLogin.bankPortalRef, 80)
         if (patch.bankLogin.rmName !== undefined) existing.rmName = clampString(patch.bankLogin.rmName, 100)
         if (patch.bankLogin.rmEmail !== undefined) existing.rmEmail = clampString(patch.bankLogin.rmEmail, 160)
@@ -1093,12 +1257,18 @@ export function updateCaseLoginStaff(
         if (patch.bankLogin.folAmountAed !== undefined) existing.folAmountAed = Number(patch.bankLogin.folAmountAed) || 0
         if (patch.bankLogin.folDate !== undefined) existing.folDate = clampString(patch.bankLogin.folDate, 40)
         if (patch.bankLogin.notes !== undefined) existing.notes = clampString(patch.bankLogin.notes, 400)
+        if (patch.bankLogin.appliedAt) existing.appliedAt = clampString(patch.bankLogin.appliedAt, 40)
         existing.updatedAt = now
       } else {
+        events.push({
+          title: `Applied to ${bankName} · ${ref}`,
+          body: `${actor.name} added ${bankName} (${nextStatus}).`,
+        })
         bankLogins.push({
           id: `bl-${crypto.randomUUID().slice(0, 8)}`,
           bankName,
-          status: clampString(patch.bankLogin.status || 'Emailed to Bank', 60),
+          status: nextStatus,
+          history: [{ at: now, by: actor.name, event: 'Bank application added', toStatus: nextStatus }],
           bankPortalRef: patch.bankLogin.bankPortalRef ? clampString(patch.bankLogin.bankPortalRef, 80) : undefined,
           rmName: patch.bankLogin.rmName ? clampString(patch.bankLogin.rmName, 100) : undefined,
           rmEmail: patch.bankLogin.rmEmail ? clampString(patch.bankLogin.rmEmail, 160) : undefined,
@@ -1113,14 +1283,30 @@ export function updateCaseLoginStaff(
 
     q.run(
       `UPDATE case_logins
-       SET pipeline_stage = ?, stage_history_json = ?, bank_logins_json = ?, updated_at = ?
+       SET pipeline_stage = ?, stage_history_json = ?, bank_logins_json = ?, bank_doc_requests_json = ?,
+           operations_manager_id = ?, updated_at = ?
        WHERE id = ?`,
       stage,
       JSON.stringify(stageHistory),
       JSON.stringify(bankLogins),
+      JSON.stringify(docReqs),
+      coordinatorId,
       now,
       caseId,
     )
+    if (coordinatorId !== (row.operations_manager_id ?? null)) {
+      try {
+        q.run(
+          `UPDATE mortgage_cases SET ops_manager_id = ?, updated_at = ? WHERE (upper(case_no) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL`,
+          coordinatorId,
+          now,
+          String(row.ref_id).toUpperCase(),
+          String(row.permanent_ref || row.ref_id).toUpperCase(),
+        )
+      } catch (err) {
+        console.error(`[case-logins] coordinator sync to mortgage_cases failed for ${row.ref_id}:`, err instanceof Error ? err.message : err)
+      }
+    }
 
     if (stage !== row.pipeline_stage) {
       try {
@@ -1141,7 +1327,13 @@ export function updateCaseLoginStaff(
       { key: 'case_logins', label: 'Case Login' } as any,
       caseId,
       'update',
-      { stage, doc: patch.documentUpdate?.docId },
+      {
+        stage,
+        doc: patch.documentUpdate?.docId,
+        bank: patch.bankLogin?.bankName,
+        bankDocRequest: patch.bankDocRequest?.id,
+        coordinatorUserId: patch.coordinatorUserId,
+      },
       row.ref_id,
     )
 
@@ -1149,6 +1341,12 @@ export function updateCaseLoginStaff(
     const { docs, notes } = loadCaseLoginChildren(caseId)
     return { row: updated, docs, notes }
   })
+
+  // Everyone on the case (advisor, coordinator, team manager) is told, except the person who made the change.
+  for (const e of events) {
+    notifyCaseParticipants(result.row, actor.id, e.title, e.body, { kind: e.kind, extraUserIds: e.extraUserIds })
+  }
+  return result
 }
 
 export function appendOutboundBankMail(
@@ -1191,30 +1389,79 @@ export function appendOutboundBankMail(
     }
     thread.unshift(message)
 
-    const existingBl = bankLogins.find(b => String(b.bankName || '').toLowerCase() === bankName.toLowerCase())
-    if (existingBl) {
-      existingBl.updatedAt = now
-      if (input.toEmail && !existingBl.rmEmail) existingBl.rmEmail = clampString(input.toEmail, 160)
-    } else {
-      bankLogins.push({
-        id: `bl-${crypto.randomUUID().slice(0, 8)}`,
-        bankName,
-        rmEmail: input.toEmail ? clampString(input.toEmail, 160) : undefined,
-        status: 'Emailed to Bank',
-        appliedAt: now,
-      })
+    const existingBl = findBankLogin(bankLogins, { bankName, email: input.toEmail })
+    const bl = existingBl ?? newBankLogin(bankName, { rmEmail: input.toEmail ? clampString(input.toEmail, 160) : undefined }, now)
+    if (!existingBl) bankLogins.push(bl)
+    if (input.toEmail && !bl.rmEmail) bl.rmEmail = clampString(input.toEmail, 160)
+    applyBankStatus(bl, existingBl ? bl.status : 'Emailed to Bank', {
+      by: actor.name,
+      event: `Email to bank: ${stampedSubject.slice(0, 120)}`,
+      auto: true,
+      at: now,
+    })
+    // Bank asked for documents, we received them, and this email attaches them: mark those requests as sent.
+    const docReqs = safeJson<Array<Record<string, any>>>(row.bank_doc_requests_json, [])
+    const attachmentText = (input.attachments ?? []).join(' ').toLowerCase()
+    for (const r of docReqs) {
+      if (r.status !== 'RECEIVED' || !attachmentText) continue
+      if (!findBankLogin([{ bankName: String(r.bankName ?? '') }], { bankName: bl.bankName })) continue
+      const keyWords = String(r.docName ?? '')
+        .toLowerCase()
+        .split(/[^a-z]+/)
+        .filter(w => w.length > 3 && !['last', 'months', 'copy'].includes(w))
+      if (keyWords.some(w => attachmentText.includes(w))) {
+        r.status = 'SENT_TO_BANK'
+        r.resolvedAt = now
+        r.resolvedBy = actor.name
+      }
     }
 
     q.run(
-      `UPDATE case_logins SET bank_mail_thread_json = ?, bank_logins_json = ?, updated_at = ? WHERE id = ?`,
+      `UPDATE case_logins SET bank_mail_thread_json = ?, bank_logins_json = ?, bank_doc_requests_json = ?, updated_at = ? WHERE id = ?`,
       JSON.stringify(thread.slice(0, 100)),
       JSON.stringify(bankLogins),
+      JSON.stringify(docReqs),
       now,
       caseId,
     )
 
     const updated = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, caseId)!
     const { docs, notes } = loadCaseLoginChildren(caseId)
+    notifyCaseParticipants(
+      updated,
+      actor.id,
+      `Email to ${bl.bankName} logged · ${updated.ref_id}`,
+      `${actor.name}: ${stampedSubject.slice(0, 140)}`,
+      { dedupe: `bank-mail-out:${message.id}` },
+    )
     return { row: updated, docs, notes, message }
+  })
+}
+
+/** After any document upload (staff desk or client portal): close the bank requests it answers and tell the case team. */
+export function afterCaseDocumentUploaded(
+  caseLoginId: number,
+  docName: string,
+  uploadedBy: { userId: number | null; name: string; viaPortal: boolean },
+): void {
+  const closed = closeBankDocRequestsOnUpload(caseLoginId, docName, uploadedBy.name)
+  const row = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, caseLoginId)
+  if (!row) return
+  const closedText = closed.length
+    ? ` Closes bank request${closed.length > 1 ? 's' : ''}: ${closed.map(r => `${r.bankName} – ${r.docName}`).join(', ')}.`
+    : ''
+  notifyCaseParticipants(
+    row,
+    uploadedBy.userId,
+    `${uploadedBy.viaPortal ? 'Client uploaded' : 'Document uploaded'} · ${row.ref_id}`,
+    `${uploadedBy.name} uploaded ${docName}.${closedText}`,
+    { kind: closed.length ? 'approval' : 'info' },
+  )
+}
+
+/** A client message from the portal reaches the whole case team. */
+export function afterClientPortalNote(row: Record<string, any>, authorName: string, message: string): void {
+  notifyCaseParticipants(row, null, `Client message · ${row.ref_id}`, `${authorName}: ${message.slice(0, 160)}`, {
+    kind: 'approval',
   })
 }

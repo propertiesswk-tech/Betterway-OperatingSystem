@@ -7,13 +7,20 @@
 // Non-resident LTV and the stress test are bank practice, not CBUAE rules (see NON_RESIDENT_LTV_PCT, STRESS_ADD_PCT).
 import {
   calculateAssessedMonthlyIncome,
-  calculateDldClosingCosts,
   type CbuaeBorrowerProfile,
   type IncomeAssessmentResult,
   type SelfEmployedIndustryKey,
   type SelfEmployedMethod,
 } from './cbuae-math';
 import { PROPOSAL_BANKS, type LoanProfile, type ProposalBank } from './proposal-rates';
+import {
+  buildClosingCostLines,
+  DEFAULT_FEES,
+  isPurchase,
+  type CostLine,
+  type ProposalFees,
+  type TransactionType,
+} from './proposal-sheet';
 
 export type Residency = 'uae_national' | 'expat_resident' | 'non_resident';
 export type Employment = 'salaried' | 'self_employed';
@@ -93,6 +100,53 @@ export interface EligibilityInput {
   rentalCreditPct?: number;
   customProcessingFeePct?: number | null;
   customVatPct?: number;
+  /** Transaction type (Resale / Handover / Buyout ...). Decides which DLD and agency fees apply. Default Resale. */
+  transactionType?: TransactionType;
+  /** Closing fees as edited on the proposal desk, so eligibility and proposal show the same cash figures. */
+  closingFees?: Partial<ProposalFees>;
+}
+
+/**
+ * Closing costs for one bank, from the same model the proposal uses (buildClosingCostLines).
+ * Returns the fee lines without the down payment, plus the down payment on its own.
+ */
+function eligibilityClosing(
+  i: EligibilityInput,
+  propVal: number,
+  loan: number,
+  bank: { valuationFeeAed: number } | null,
+  processing: { pct: number; minAed: number },
+  vatPct: number,
+) {
+  const tx: TransactionType = i.transactionType ?? 'Resale';
+  const fees: ProposalFees = { ...DEFAULT_FEES, ...(i.closingFees ?? {}), vatPct: i.closingFees?.vatPct ?? vatPct };
+  const vatMult = 1 + Math.max(0, fees.vatPct) / 100;
+  const processingFeeAed = loan > 0 ? Math.round(Math.max(loan * (processing.pct / 100), processing.minAed) * vatMult * 100) / 100 : 0;
+  const valuationFeeAed = loan > 0 ? (bank?.valuationFeeAed ?? 0) : 0;
+  const lines: CostLine[] = buildClosingCostLines({
+    propertyValueAed: propVal,
+    loanAmountAed: loan,
+    transactionType: tx,
+    fees,
+    processingFee: { amountAed: processingFeeAed, basis: `${processing.pct}% of loan + ${fees.vatPct}% VAT` },
+    valuationFee: { amountAed: valuationFeeAed, basis: 'Bank valuation fee' },
+  });
+  const pick = (key: string) => lines.find(l => l.key === key)?.amountAed ?? 0;
+  const feeLines = lines.filter(l => l.key !== 'down');
+  const totalFees = Math.round(feeLines.reduce((sum, l) => sum + l.amountAed, 0) * 100) / 100;
+  const downPaymentAed = isPurchase(tx) ? Math.max(0, propVal - loan) : 0;
+  return {
+    lines,
+    feeLines,
+    downPaymentAed,
+    dld: pick('dld'),
+    agency: pick('agency'),
+    trustee: pick('trustee'),
+    mreg: pick('mreg'),
+    processing: pick('processing'),
+    valuation: pick('valuation'),
+    totalFees,
+  };
 }
 
 export interface EligibilityRow {
@@ -171,10 +225,13 @@ export interface EligibilityDetailedSummary {
     loanAmountAed: number;
     downPaymentAed: number;
     dldTransferFeeAed: number;
+    agencyFeeAed: number;
     trusteeFeeAed: number;
     mortgageRegFeeAed: number;
     valuationFeeAed: number;
     bankProcessingFeeAed: number;
+    /** Every fee line (excl. down payment) exactly as the proposal would list it. */
+    feeLines: CostLine[];
     totalFeesAed: number;
     totalCashAtHandoverAed: number;
     estimatedMonthlyEmiAed: number;
@@ -357,7 +414,7 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
   const rows = PROPOSAL_BANKS.filter((b) => i.preference === 'all' || (i.preference === 'islamic' ? b.islamic : !b.islamic)).map(
     (bank): EligibilityRow => {
       const terms = bank.profiles[profile];
-      const emptyClosing = calculateDldClosingCosts(propVal, 0);
+      const emptyClosing = eligibilityClosing(i, propVal, 0, null, { pct: 0, minAed: 0 }, rules.customVatPct);
       const base: Omit<EligibilityRow, 'verdict' | 'ratePct' | 'stressRatePct' | 'note'> = {
         bank,
         profile,
@@ -373,9 +430,9 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
         targetStressedDbrPct: existingDbrPct,
         excessMonthlyDebtAed: rawRoom < 0 ? Math.ceil(Math.abs(rawRoom)) : 0,
         requiredCardReductionAed: rawRoom < 0 && rules.cardFactor > 0 ? Math.ceil(Math.abs(rawRoom) / rules.cardFactor) : 0,
-        downPaymentAed: propVal,
-        estimatedFeesAed: emptyClosing.total,
-        totalHandoverCashAed: propVal + emptyClosing.total,
+        downPaymentAed: emptyClosing.downPaymentAed,
+        estimatedFeesAed: emptyClosing.totalFees,
+        totalHandoverCashAed: emptyClosing.downPaymentAed + emptyClosing.totalFees,
       };
       if (!terms) {
         return { ...base, verdict: 'Not offered', ratePct: null, stressRatePct: null, note: 'No product for this client type in the rate sheet.' };
@@ -440,17 +497,11 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
       const cardCutNeeded = monthlyExcessForFullLtv > 0 && rules.cardFactor > 0 ? Math.ceil(monthlyExcessForFullLtv / rules.cardFactor) : 0;
       const shortfallAed = Math.max(0, byLtv - maxLoan);
 
-      const closing = calculateDldClosingCosts(propVal, maxLoan);
       const pfPct = rules.customProcessingFeePct ?? terms.processingFeePct;
       const pfMin = rules.customProcessingFeePct != null ? 0 : terms.processingFeeMinAed;
-      const bankPf = maxLoan > 0 ? Math.round(Math.max(maxLoan * (pfPct / 100), pfMin) * vatMult) : 0;
-      const estFees =
-        closing.dldTransferFee +
-        closing.trusteeFee +
-        closing.mortgageRegFee +
-        (maxLoan > 0 ? bank.valuationFeeAed : 0) +
-        bankPf;
-      const downPaymentAed = Math.max(0, propVal - maxLoan);
+      const closing = eligibilityClosing(i, propVal, maxLoan, bank, { pct: pfPct, minAed: pfMin }, rules.customVatPct);
+      const estFees = closing.totalFees;
+      const downPaymentAed = closing.downPaymentAed;
 
       if (propVal <= 0) {
         return {
@@ -488,9 +539,9 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
           targetStressedDbrPct: Math.round(targetStressed * 10) / 10,
           excessMonthlyDebtAed: monthlyExcessForFullLtv,
           requiredCardReductionAed: cardCutNeeded,
-          downPaymentAed: propVal,
+          downPaymentAed: closing.downPaymentAed,
           estimatedFeesAed: estFees,
-          totalHandoverCashAed: propVal + estFees,
+          totalHandoverCashAed: closing.downPaymentAed + estFees,
           note: `DBR broken (${existingDbrPct}% existing vs ${rules.dbrCapPct}% cap). Reduce monthly debt by ${fmt(Math.ceil(Math.abs(rawRoom)))}/mo${rules.cardFactor > 0 ? ` (or cut card limits by ${fmt(Math.ceil(Math.abs(rawRoom) / rules.cardFactor))})` : ''} to restore eligibility; full ${ltvCap}% LTV needs ${targetStressed.toFixed(1)}% DBR.`,
         };
       }
@@ -608,19 +659,22 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
   const overallStatus: EligibilityDetailedSummary['overallStatus'] =
     eligibleCount > 0 ? 'Eligible' : limitedCount > 0 ? 'Limited by DBR' : 'Not Eligible';
 
-  const closing = calculateDldClosingCosts(propVal, recommendedLoanAed);
-  const valFee = recommendedLoanAed > 0 ? (benchmarkBank?.bank.valuationFeeAed ?? 3150) : 0;
   const terms = benchmarkBank ? benchmarkBank.bank.profiles[benchmarkBank.profile] : null;
-  const vatMult = 1 + rules.customVatPct / 100;
   const pfPct = rules.customProcessingFeePct ?? (terms?.processingFeePct ?? 0);
   const pfMin = rules.customProcessingFeePct != null ? 0 : (terms?.processingFeeMinAed ?? 0);
-  const bankPf =
-    recommendedLoanAed > 0 && (terms || rules.customProcessingFeePct != null)
-      ? Math.round(Math.max(recommendedLoanAed * (pfPct / 100), pfMin) * vatMult)
-      : 0;
-  const downPaymentAed = Math.max(0, propVal - recommendedLoanAed);
-  const totalFeesAed = closing.dldTransferFee + closing.trusteeFee + closing.mortgageRegFee + valFee + bankPf;
-  const totalCashAtHandoverAed = downPaymentAed + totalFeesAed;
+  const closing = eligibilityClosing(
+    i,
+    propVal,
+    recommendedLoanAed,
+    benchmarkBank ? benchmarkBank.bank : { valuationFeeAed: 3150 },
+    terms || rules.customProcessingFeePct != null ? { pct: pfPct, minAed: pfMin } : { pct: 0, minAed: 0 },
+    rules.customVatPct,
+  );
+  const valFee = closing.valuation;
+  const bankPf = closing.processing;
+  const downPaymentAed = closing.downPaymentAed;
+  const totalFeesAed = closing.totalFees;
+  const totalCashAtHandoverAed = Math.round((downPaymentAed + totalFeesAed) * 100) / 100;
 
   const remediationSteps: string[] = [...incomeAssessment.policyWarnings];
   let advisorRemark = '';
@@ -706,7 +760,7 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
     },
     {
       label: '6. Final Handover Cash Required',
-      formula: `${fmt(downPaymentAed)} Down Payment + ${fmt(totalFeesAed)} DLD, Trustee & Bank Fees`,
+      formula: `${fmt(downPaymentAed)} Down Payment + ${fmt(totalFeesAed)} ${closing.feeLines.filter(l => l.amountAed > 0).map(l => l.label.replace(/ fee$/i, '')).join(', ') || 'fees'}`,
       result: `${fmt(totalCashAtHandoverAed)} total cash at handover`,
     },
   );
@@ -762,11 +816,13 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
       propertyValueAed: propVal,
       loanAmountAed: recommendedLoanAed,
       downPaymentAed,
-      dldTransferFeeAed: closing.dldTransferFee,
-      trusteeFeeAed: closing.trusteeFee,
-      mortgageRegFeeAed: closing.mortgageRegFee,
+      dldTransferFeeAed: closing.dld,
+      agencyFeeAed: closing.agency,
+      trusteeFeeAed: closing.trustee,
+      mortgageRegFeeAed: closing.mreg,
       valuationFeeAed: valFee,
       bankProcessingFeeAed: bankPf,
+      feeLines: closing.feeLines,
       totalFeesAed,
       totalCashAtHandoverAed,
       estimatedMonthlyEmiAed: recommendedEmiAed,

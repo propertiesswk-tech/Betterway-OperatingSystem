@@ -616,13 +616,24 @@ export function filterFastTrackForActor<T extends { private_to_owner_id?: number
  * Non-overridable row-level scoping for `case_logins` (cannot be relaxed via `/admin/roles`).
  */
 export function canAccessCaseLoginRow(
-  row: { created_by_user_id?: number | string | null; team_manager_user_id?: number | string | null } | null | undefined,
+  row:
+    | {
+        created_by_user_id?: number | string | null
+        team_manager_user_id?: number | string | null
+        operations_manager_id?: number | string | null
+      }
+    | null
+    | undefined,
   actor: SessionUser | BwAccessUser | null | undefined,
 ): boolean {
   if (!row || !actor) return false
   const scope = getCaseLoginScope(actor)
   if (scope === 'OWNER_ALL_COMPANY' || scope === 'OPERATIONS_TEAM_DESK') return true
   const actorIds = resolveActorIdentitySet(actor)
+  // The coordinator assigned to this case can always open it.
+  if (row.operations_manager_id !== null && row.operations_manager_id !== undefined && actorIds.has(String(row.operations_manager_id))) {
+    return true
+  }
   if (scope === 'TEAM_MANAGER_DESK') {
     if (row.team_manager_user_id === null || row.team_manager_user_id === undefined || String(row.team_manager_user_id) === '') {
       return true
@@ -633,7 +644,10 @@ export function canAccessCaseLoginRow(
 }
 
 export function assertCaseLoginAccess(
-  row: { created_by_user_id?: number | string | null; team_manager_user_id?: number | string | null } | null | undefined,
+  row:
+    | { created_by_user_id?: number | string | null; team_manager_user_id?: number | string | null; operations_manager_id?: number | string | null }
+    | null
+    | undefined,
   actor: SessionUser | BwAccessUser | null | undefined,
 ): void {
   if (!row) throw notFound('Case Login not found')
@@ -643,7 +657,11 @@ export function assertCaseLoginAccess(
 }
 
 export function filterCaseLoginsForActor<
-  T extends { created_by_user_id?: number | string | null; team_manager_user_id?: number | string | null },
+  T extends {
+    created_by_user_id?: number | string | null
+    team_manager_user_id?: number | string | null
+    operations_manager_id?: number | string | null
+  },
 >(rows: T[], actor: SessionUser | BwAccessUser | null | undefined): T[] {
   return rows.filter(r => canAccessCaseLoginRow(r, actor))
 }

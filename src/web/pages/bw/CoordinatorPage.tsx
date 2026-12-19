@@ -71,7 +71,36 @@ export interface BankLoginEntry {
   folDate?: string;
   appliedAt?: string;
   notes?: string;
+  lastEvent?: string;
+  lastEventAt?: string;
+  /** Timeline of everything that happened at this bank (newest first). */
+  history?: Array<{ at: string; by: string; event: string; fromStatus?: string; toStatus?: string; note?: string }>;
 }
+
+/** Canonical bank statuses (same list the server uses). */
+const BANK_STATUS_OPTIONS = [
+  'Prepared',
+  'Emailed to Bank',
+  'Underwriting',
+  'Bank Revert — Docs Requested',
+  'Pre-Approved',
+  'Valuation',
+  'FOL Issued',
+  'Disbursed',
+  'Declined',
+  'Withdrawn',
+  'Client Moved to Another Bank',
+] as const;
+
+type BankDocRequest = {
+  id: string;
+  bankName: string;
+  docName: string;
+  status: string;
+  requestedAt: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+};
 
 export interface BankMailItem {
   id: string;
@@ -132,7 +161,10 @@ export interface CaseLoginItem {
   documents?: CaseLoginDoc[];
   bankLogins?: BankLoginEntry[];
   bankMailThread?: BankMailItem[];
-  bankAdditionalDocRequests?: Array<{ id: string; bankName: string; docName: string; status: string; requestedAt: string }>;
+  bankAdditionalDocRequests?: BankDocRequest[];
+  coordinatorUserId?: number | null;
+  coordinatorName?: string | null;
+  createdByUserId?: number;
   stageHistory?: Array<{ stage: string; updatedAt: string; updatedBy: string; note?: string }>;
   clientPortal?: { refId: string; activated: boolean; portalUrl: string };
 }
@@ -155,11 +187,29 @@ function computeNextStepGuidance(c: CaseLoginItem): { tone: 'emerald' | 'gold' |
   const pendingRevertReqs = (c.bankAdditionalDocRequests || []).filter((r) => r.status === 'PENDING');
   const bankLogins = c.bankLogins || [];
 
+  if (!c.coordinatorUserId) {
+    return {
+      tone: 'red',
+      title: 'Assign a Coordinator',
+      detail: 'No coordinator owns this case yet. Assign one in Overview so review, bank submissions and follow-up are tracked.',
+    };
+  }
   if (pendingRevertReqs.length > 0) {
     return {
       tone: 'red',
       title: `Action Required: Bank Revert Requested ${pendingRevertReqs.length} Document(s)`,
       detail: `Upload & reply on Bank Mail thread for: ${pendingRevertReqs.map((r) => r.docName).slice(0, 3).join(', ')}.`,
+    };
+  }
+  const receivedNotSent = (c.bankAdditionalDocRequests || []).filter((r) => r.status === 'RECEIVED');
+  if (receivedNotSent.length > 0) {
+    return {
+      tone: 'gold',
+      title: `Send ${receivedNotSent.length} Received Document(s) to the Bank`,
+      detail: receivedNotSent
+        .slice(0, 3)
+        .map((r) => `${r.bankName}: ${r.docName}`)
+        .join(' · '),
     };
   }
   if (rejected.length > 0) {
@@ -218,11 +268,11 @@ export function CoordinatorPage() {
   const [preferredRefId, setPreferredRefId] = useState(() => (searchParams.get('ref') || '').trim().toUpperCase());
   const [sourceLeadId, setSourceLeadId] = useState<number | null>(null);
   const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('+971 50 555 0199');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [community, setCommunity] = useState('Dubai Hills Estate');
-  const [propertyValueAed, setPropertyValueAed] = useState('2750000');
-  const [requestedLoanAed, setRequestedLoanAed] = useState('2200000');
+  const [community, setCommunity] = useState('');
+  const [propertyValueAed, setPropertyValueAed] = useState('');
+  const [requestedLoanAed, setRequestedLoanAed] = useState('');
   const [preferredBank, setPreferredBank] = useState('Emirates NBD');
   const [includeCoBorrower, setIncludeCoBorrower] = useState(false);
   const [coName, setCoName] = useState('');
@@ -231,7 +281,8 @@ export function CoordinatorPage() {
 
   // Tab 3: Multi-Bank Application Tracker Form
   const [blBank, setBlBank] = useState('Emirates NBD');
-  const [blStatus, setBlStatus] = useState('Submitted to Bank');
+  const [blStatus, setBlStatus] = useState<string>('Emailed to Bank');
+  const [teamMembers, setTeamMembers] = useState<Array<{ id: number; name: string; role?: string }>>([]);
   const [blRef, setBlRef] = useState('');
   const [blRmName, setBlRmName] = useState('');
   const [blRmEmail, setBlRmEmail] = useState('');
@@ -241,17 +292,15 @@ export function CoordinatorPage() {
 
   // Tab 4: Outbound Bank Mail Composer + Inbound Revert Mail Analyzer
   const [outBank, setOutBank] = useState('Emirates NBD');
-  const [outToEmail, setOutToEmail] = useState('mortgages.rm@emiratesnbd.com');
+  const [outToEmail, setOutToEmail] = useState('');
   const [outSubject, setOutSubject] = useState('New UAE Mortgage Application Submission');
   const [outBody, setOutBody] = useState(
     'Dear Mortgage Desk,\n\nPlease find attached the complete CBUAE underwriting pack and corporate information sheet for pre-approval review.\n\nRegards,\nBetterway Mortgage Broker L.L.C',
   );
   const [inBank, setInBank] = useState('Emirates NBD');
-  const [inFromEmail, setInFromEmail] = useState('underwriting@emiratesnbd.com');
-  const [inSubject, setInSubject] = useState('RE: Additional Documents Requested');
-  const [inBody, setInBody] = useState(
-    'Dear Team, please provide updated Salary Certificate addressed to Emirates NBD, last 6 months bank statements, and signed Form F / MOU to issue Pre-Approval.',
-  );
+  const [inFromEmail, setInFromEmail] = useState('');
+  const [inSubject, setInSubject] = useState('');
+  const [inBody, setInBody] = useState('');
   const [lastRevertAnalysis, setLastRevertAnalysis] = useState<{
     intent: string;
     requestedDocuments: string[];
@@ -290,8 +339,19 @@ export function CoordinatorPage() {
       .catch(() => {});
   }, [load]);
 
-  // Auto-load ?ref= permanent reference
   useEffect(() => {
+    apiGet<{ members?: Array<{ id: number; name: string; role?: string; party_id?: number | null; active?: number }> }>('/api/team')
+      .then((res) => {
+        const staff = (res?.members || []).filter((m) => !m.party_id && m.active !== 0);
+        setTeamMembers(staff.map((m) => ({ id: m.id, name: m.name, role: m.role })));
+      })
+      .catch(() => {});
+  }, []);
+
+  // Auto-load ?case=<id> (links from notifications) and ?ref= permanent reference
+  useEffect(() => {
+    const caseParam = (searchParams.get('case') || '').trim();
+    if (caseParam) setActiveCaseId(caseParam);
     const urlRef = (searchParams.get('ref') || '').trim().toUpperCase();
     if (!urlRef) return;
     setPreferredRefId(urlRef);
@@ -335,6 +395,16 @@ export function CoordinatorPage() {
   async function createLogin(e: React.FormEvent) {
     e.preventDefault();
     if (!fullName.trim()) return;
+    const propVal = Number(propertyValueAed);
+    const loanVal = Number(requestedLoanAed);
+    if (!Number.isFinite(propVal) || propVal <= 0) {
+      toast.warn('Enter the property value (AED) — it drives LTV and every bank submission');
+      return;
+    }
+    if (!Number.isFinite(loanVal) || loanVal < 0 || loanVal > propVal) {
+      toast.warn('Enter the requested loan (AED), not more than the property value');
+      return;
+    }
     setBusy(true);
     try {
       const res = await apiPost<{ ok?: boolean; caseLogin?: CaseLoginItem; tempPassword?: string }>('/api/v1/case-logins', {
@@ -343,9 +413,9 @@ export function CoordinatorPage() {
         sourceLeadId: sourceLeadId ?? undefined,
         propertyDetails: {
           emirate: 'Dubai',
-          community: community.trim() || 'Dubai',
-          propertyValueAed: Number(propertyValueAed) || 2500000,
-          requestedLoanAed: Number(requestedLoanAed) || 2000000,
+          community: community.trim() || undefined,
+          propertyValueAed: propVal,
+          requestedLoanAed: loanVal,
           preferredBanks: [preferredBank],
           tenureYears: 25,
           isFirstHome: true,
@@ -416,6 +486,32 @@ export function CoordinatorPage() {
     }
   }
 
+  async function assignCoordinator(row: CaseLoginItem, userId: number | null) {
+    setBusy(true);
+    try {
+      await apiPatch(`/api/v1/case-logins/${row.id}`, { coordinatorUserId: userId });
+      toast.success(userId ? 'Coordinator assigned — the case team has been notified' : 'Coordinator removed');
+      await load();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateBankDocRequest(row: CaseLoginItem, req: BankDocRequest, status: 'PENDING' | 'RECEIVED' | 'SENT_TO_BANK' | 'WAIVED') {
+    setBusy(true);
+    try {
+      await apiPatch(`/api/v1/case-logins/${row.id}`, { bankDocRequest: { id: req.id, status } });
+      toast.success(`${req.bankName} · ${req.docName}: ${status.replace(/_/g, ' ').toLowerCase()}`);
+      await load();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveBankApplication(e: React.FormEvent) {
     e.preventDefault();
     if (!activeCase) return;
@@ -456,7 +552,7 @@ export function CoordinatorPage() {
         subject: outSubject.trim(),
         body: outBody.trim(),
       });
-      toast.success(`Stamped [${activeCase.refId}] outbound bank mail logged`);
+      toast.success(`Stamped [${activeCase.refId}] mail logged to the case. Send it from your mailbox (Open in Mail) — the OS does not send email itself.`);
       await load();
     } catch (err) {
       toast.error(err);
@@ -655,8 +751,8 @@ export function CoordinatorPage() {
                 <option key={b.id} value={b.name}>{b.name}</option>
               ))}
             </select>
-            <input type="number" value={propertyValueAed} onChange={(e) => setPropertyValueAed(e.target.value)} placeholder="Property AED" className="h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-            <input type="number" value={requestedLoanAed} onChange={(e) => setRequestedLoanAed(e.target.value)} placeholder="Loan AED" className="h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border" />
+            <input required min={1} type="number" value={propertyValueAed} onChange={(e) => setPropertyValueAed(e.target.value)} placeholder="Property AED" className="h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border" />
+            <input required min={0} type="number" value={requestedLoanAed} onChange={(e) => setRequestedLoanAed(e.target.value)} placeholder="Loan AED" className="h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border" />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -814,6 +910,35 @@ export function CoordinatorPage() {
               {/* TAB 1: Overview & Corporate Info Sheet */}
               {drawerTab === 'overview' && (
                 <div className="space-y-4 text-xs">
+                  <div className="p-3 rounded-xl border bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center gap-2" data-testid="case-coordinator">
+                    <span className="font-bold text-[#0E6954] uppercase text-[10.5px]">Coordinator</span>
+                    <strong>{activeCase.coordinatorName || 'Not assigned'}</strong>
+                    <span className="opacity-70">· Advisor: {activeCase.createdByName || '—'}</span>
+                    {(scope === 'OWNER_ALL_COMPANY' || scope === 'OPERATIONS_TEAM_DESK' || scope === 'TEAM_MANAGER_DESK') && (
+                      <div className="flex flex-wrap items-center gap-2 ml-auto">
+                        {user?.id && Number(activeCase.coordinatorUserId) !== Number(user.id) && (
+                          <CorporateActionButton variant="secondary" size="sm" loading={busy} onClick={() => assignCoordinator(activeCase, Number(user.id))}>
+                            Take over as coordinator
+                          </CorporateActionButton>
+                        )}
+                        {teamMembers.length > 0 && (
+                          <select
+                            value={activeCase.coordinatorUserId ? String(activeCase.coordinatorUserId) : ''}
+                            onChange={(e) => assignCoordinator(activeCase, e.target.value ? Number(e.target.value) : null)}
+                            className="h-8 px-2 rounded-lg bg-white border"
+                            aria-label="Assign coordinator"
+                          >
+                            <option value="">— Unassigned —</option>
+                            {teamMembers.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name}{m.role ? ` (${m.role})` : ''}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    )}
+                  </div>
                   <div className="flex flex-wrap justify-end">
                     <CorporateActionButton
                       variant="obsidian"
@@ -989,7 +1114,7 @@ export function CoordinatorPage() {
                         ))}
                       </select>
                       <select value={blStatus} onChange={(e) => setBlStatus(e.target.value)} className="h-8 px-2 rounded-lg bg-white border">
-                        {['Submitted to Bank', 'Underwriting', 'Bank Revert — Docs Requested', 'Pre-Approved', 'Valuation Ordered', 'FOL Issued', 'Disbursed', 'Declined'].map((st) => (
+                        {BANK_STATUS_OPTIONS.map((st) => (
                           <option key={st} value={st}>{st}</option>
                         ))}
                       </select>
@@ -1011,26 +1136,87 @@ export function CoordinatorPage() {
                         No parallel bank submissions logged yet for {activeCase.refId}.
                       </div>
                     ) : (
-                      (activeCase.bankLogins || []).map((b, i) => (
-                        <div key={b.id || i} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <div className="font-bold text-sm">{b.bankName}</div>
-                            <div className="text-[11px] opacity-75">
-                              Ref: <strong className="font-mono">{b.bankPortalRef || 'Pending'}</strong>
-                              {b.rmName ? ` · RM: ${b.rmName}` : ''}
-                              {b.rmEmail ? ` (${b.rmEmail})` : ''}
+                      (activeCase.bankLogins || []).map((b, i) => {
+                        const bankKey = b.bankName.toLowerCase();
+                        const reqs = (activeCase.bankAdditionalDocRequests || []).filter((r) => r.bankName.toLowerCase() === bankKey);
+                        const openReqs = reqs.filter((r) => r.status === 'PENDING' || r.status === 'RECEIVED');
+                        const mails = (activeCase.bankMailThread || []).filter((m) => m.bankName.toLowerCase() === bankKey);
+                        return (
+                          <div key={b.id || i} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border space-y-2" data-testid="bank-tracker-card">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <div className="font-bold text-sm">{b.bankName}</div>
+                                <div className="text-[11px] opacity-75">
+                                  Ref: <strong className="font-mono">{b.bankPortalRef || 'Pending'}</strong>
+                                  {b.rmName ? ` · RM: ${b.rmName}` : ''}
+                                  {b.rmEmail ? ` (${b.rmEmail})` : ''}
+                                  {` · ${mails.length} email(s)`}
+                                  {b.lastEvent ? ` · Last: ${b.lastEvent} (${String(b.lastEventAt || '').slice(0, 10)})` : ''}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {b.folAmountAed ? (
+                                  <span className="font-mono font-bold text-[#0E6954]">
+                                    FOL: {fmtMoney(b.folAmountAed)} {b.folDate ? `(${b.folDate})` : ''}
+                                  </span>
+                                ) : null}
+                                <StatusPill
+                                  label={b.status}
+                                  tone={
+                                    b.status.includes('FOL') || b.status.includes('Pre-Approved') || b.status === 'Disbursed'
+                                      ? 'emerald'
+                                      : b.status.includes('Revert') || b.status === 'Declined' || b.status === 'Withdrawn'
+                                        ? 'red'
+                                        : 'gold'
+                                  }
+                                />
+                              </div>
                             </div>
+                            {openReqs.length > 0 && (
+                              <div className="space-y-1">
+                                <div className="font-semibold text-[11px]">Documents this bank asked for</div>
+                                {openReqs.map((r) => (
+                                  <div key={r.id} className="flex flex-wrap items-center gap-2 text-[11px]">
+                                    <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${r.status === 'PENDING' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>
+                                      {r.status === 'PENDING' ? 'Waiting for client' : 'Received — send to bank'}
+                                    </span>
+                                    <span>{r.docName}</span>
+                                    <span className="opacity-60">asked {String(r.requestedAt || '').slice(0, 10)}</span>
+                                    <span className="ml-auto flex gap-1">
+                                      {r.status === 'PENDING' && (
+                                        <button type="button" className="underline cursor-pointer" onClick={() => updateBankDocRequest(activeCase, r, 'RECEIVED')}>
+                                          Received
+                                        </button>
+                                      )}
+                                      <button type="button" className="underline cursor-pointer" onClick={() => updateBankDocRequest(activeCase, r, 'SENT_TO_BANK')}>
+                                        Sent to bank
+                                      </button>
+                                      <button type="button" className="underline cursor-pointer opacity-70" onClick={() => updateBankDocRequest(activeCase, r, 'WAIVED')}>
+                                        Waived
+                                      </button>
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            {(b.history || []).length > 0 && (
+                              <details className="text-[11px]">
+                                <summary className="cursor-pointer font-semibold">Timeline ({(b.history || []).length})</summary>
+                                <ul className="mt-1 space-y-0.5">
+                                  {(b.history || []).slice(0, 20).map((h, hi) => (
+                                    <li key={hi} className="flex flex-wrap gap-2">
+                                      <span className="font-mono opacity-60">{String(h.at || '').slice(0, 16).replace('T', ' ')}</span>
+                                      <span>{h.event}</span>
+                                      {h.toStatus ? <strong>{h.fromStatus} → {h.toStatus}</strong> : null}
+                                      <span className="opacity-60">by {h.by}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </details>
+                            )}
                           </div>
-                          <div className="flex items-center gap-2">
-                            {b.folAmountAed ? (
-                              <span className="font-mono font-bold text-[#0E6954]">
-                                FOL: {fmtMoney(b.folAmountAed)} {b.folDate ? `(${b.folDate})` : ''}
-                              </span>
-                            ) : null}
-                            <StatusPill label={b.status} tone={b.status.includes('FOL') || b.status.includes('Pre-Approved') ? 'emerald' : b.status.includes('Revert') || b.status.includes('Declined') ? 'red' : 'gold'} />
-                          </div>
-                        </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 </div>
@@ -1052,9 +1238,22 @@ export function CoordinatorPage() {
                       <input value={outToEmail} onChange={(e) => setOutToEmail(e.target.value)} placeholder="Bank RM Email" className="w-full h-8 px-2.5 rounded-lg bg-white border" />
                       <input value={outSubject} onChange={(e) => setOutSubject(e.target.value)} placeholder="Subject" className="w-full h-8 px-2.5 rounded-lg bg-white border" />
                       <textarea rows={4} value={outBody} onChange={(e) => setOutBody(e.target.value)} className="w-full p-2 rounded-lg bg-white border" />
-                      <CorporateActionButton type="submit" variant="primary" size="sm" loading={busy} icon={<Send className="w-3.5 h-3.5" />}>
-                        Log Stamped Outbound Mail
-                      </CorporateActionButton>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <CorporateActionButton type="submit" variant="primary" size="sm" loading={busy} icon={<Send className="w-3.5 h-3.5" />}>
+                          Log Stamped Outbound Mail
+                        </CorporateActionButton>
+                        <a
+                          className="underline text-[11px]"
+                          href={`mailto:${encodeURIComponent(outToEmail.trim())}?subject=${encodeURIComponent(
+                            outSubject.toUpperCase().includes(activeCase.refId.toUpperCase()) ? outSubject : `[${activeCase.refId}] ${outSubject}`,
+                          )}&body=${encodeURIComponent(outBody)}`}
+                        >
+                          Open in Mail
+                        </a>
+                      </div>
+                      <p className="text-[10.5px] opacity-70">
+                        Logging records the email on this case and on the bank's timeline. Send it from your mailbox with the [{activeCase.refId}] tag so the bank's reply is matched back to this case.
+                      </p>
                     </form>
 
                     {/* Inbound Bank Revert Mail Analyzer */}
@@ -1068,7 +1267,7 @@ export function CoordinatorPage() {
                         <input value={inFromEmail} onChange={(e) => setInFromEmail(e.target.value)} placeholder="From Email" className="h-8 px-2 rounded-lg bg-white border" />
                       </div>
                       <input value={inSubject} onChange={(e) => setInSubject(e.target.value)} placeholder="Revert Subject" className="w-full h-8 px-2.5 rounded-lg bg-white border" />
-                      <textarea rows={3} value={inBody} onChange={(e) => setInBody(e.target.value)} className="w-full p-2 rounded-lg bg-white border" />
+                      <textarea rows={3} value={inBody} onChange={(e) => setInBody(e.target.value)} placeholder="Paste the bank's email text" className="w-full p-2 rounded-lg bg-white border" />
                       <div className="flex flex-wrap gap-2">
                         <CorporateActionButton variant="secondary" size="sm" loading={busy} onClick={() => analyzeInboundBankRevert(false)}>
                           Analyze Only

@@ -13,6 +13,7 @@ import {
   timingSafeStringEqual,
 } from '../lib/website-security'
 import {
+  afterCaseDocumentUploaded,
   analyzeBankMailDeterministic,
   appendOutboundBankMail,
   createCaseLoginRecord,
@@ -103,6 +104,14 @@ const patchCaseLoginSchema = z.object({
       notes: z.string().trim().max(400).optional(),
     })
     .optional(),
+  bankDocRequest: z
+    .object({
+      id: z.string().trim().min(1).max(40),
+      status: z.enum(['PENDING', 'RECEIVED', 'SENT_TO_BANK', 'WAIVED']),
+      note: z.string().trim().max(400).optional(),
+    })
+    .optional(),
+  coordinatorUserId: z.coerce.number().int().positive().nullable().optional(),
 })
 
 const bankMailWebhookSchema = z.object({
@@ -230,6 +239,12 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
     assertCaseLoginAccess(row, actor)
 
     const parsed = patchCaseLoginSchema.parse(req.body ?? {})
+    if (parsed.coordinatorUserId !== undefined) {
+      const role = actor.bw_role ?? actor.role_name
+      if (!(actor.isOwner || role === 'OPERATIONS_MANAGER' || role === 'TEAM_MANAGER' || role === 'OFFICE_ADMIN')) {
+        throw forbidden('Only Owners, the Operations desk or the Team Manager can assign a coordinator')
+      }
+    }
     const updated = updateCaseLoginStaff(row.id, actor, parsed)
     return {
       ok: true,
@@ -333,6 +348,7 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
       row.id,
     )
     q.run(`UPDATE case_logins SET updated_at = ? WHERE id = ?`, now, row.id)
+    afterCaseDocumentUploaded(row.id, String(docRow.doc_name || cleanName), { userId: actor.id, name: actor.name, viaPortal: false })
 
     const updated = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, row.id)!
     const { docs, notes } = loadCaseLoginChildren(row.id)

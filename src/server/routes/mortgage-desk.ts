@@ -16,6 +16,7 @@ import {
   PROPOSAL_BANKS,
   type BankOptionInput,
   type BankOptionResult,
+  type ProposalFees,
   type ProposalInput,
 } from '../../shared/mortgage/proposal-sheet'
 import { calculateCtoAndAvgBalance } from '../../shared/mortgage/cbuae-math'
@@ -41,6 +42,8 @@ const eligibilitySchema = z
     offPlan: z.boolean().optional(),
     loanProfile: z.enum(['STL', 'NSTL', 'SE_FULL', 'SE_LOW', 'NR']).optional(),
     ageYears: z.coerce.number().min(18).max(75).optional(),
+    transactionType: z.enum(['Resale', 'Handover', 'Buyout', 'Equity Release', 'Buyout + Equity']).optional(),
+    closingFees: z.record(z.string(), z.any()).optional(),
   })
   .passthrough()
 
@@ -50,6 +53,7 @@ const proposalOptionSchema = z
     customBankName: z.string().trim().max(100).optional(),
     loanProfile: z.enum(['STL', 'NSTL', 'SE_FULL', 'SE_LOW', 'NR']).default('STL'),
     financePct: z.coerce.number().min(1).max(90).default(80),
+    loanAmountAed: z.coerce.number().min(0).max(500_000_000).nullish(),
     tenureMonths: z.coerce.number().int().min(12).max(300).default(300),
     fixedRatePct: z.coerce.number().positive().max(20).nullish(),
     fixedMonths: z.coerce.number().int().min(0).max(300).optional(),
@@ -68,7 +72,7 @@ const proposalOptionSchema = z
   })
   .passthrough()
 
-const proposalRequestSchema = z.object({
+export const proposalRequestSchema = z.object({
   clientName: z.string().trim().min(2).max(120).optional(),
   leadRef: z.string().trim().max(40).optional(),
   permanentRef: z.string().trim().max(40).optional(),
@@ -97,6 +101,87 @@ const proposalRequestSchema = z.object({
   fees: z.record(z.string(), z.any()).optional(),
   options: z.array(proposalOptionSchema).min(1).max(6),
 })
+
+const FEE_NUMBER_KEYS = [
+  'dldPct',
+  'dldAdminAed',
+  'agencyPct',
+  'mortgageRegistrationPct',
+  'mortgageRegistrationAdminAed',
+  'arrangementFeeAed',
+  'vatPct',
+] as const
+
+/** Keeps only known, finite, non-negative fee values; anything else falls back to the DLD defaults. */
+function sanitizeProposalFees(raw: Record<string, unknown> | undefined): ProposalFees {
+  const out: ProposalFees = { ...DEFAULT_FEES, customFees: [] }
+  if (!raw) return out
+  for (const key of FEE_NUMBER_KEYS) {
+    const v = Number(raw[key])
+    if (raw[key] !== undefined && raw[key] !== null && raw[key] !== '' && Number.isFinite(v) && v >= 0) out[key] = v
+  }
+  for (const key of ['trusteeFeeAed', 'existingBankSettlementAed'] as const) {
+    const rawVal = raw[key]
+    if (rawVal === null || rawVal === undefined || rawVal === '') out[key] = null
+    else if (Number.isFinite(Number(rawVal)) && Number(rawVal) >= 0) out[key] = Number(rawVal)
+  }
+  if (Array.isArray(raw.customFees)) {
+    out.customFees = raw.customFees
+      .slice(0, 20)
+      .map((cf: any, i: number) => ({
+        id: String(cf?.id ?? i).slice(0, 40),
+        label: String(cf?.label ?? '').trim().slice(0, 80),
+        mode: cf?.mode === 'pct_property' || cf?.mode === 'pct_loan' ? cf.mode : 'fixed',
+        value: Math.max(0, Number(cf?.value) || 0),
+        addVat: Boolean(cf?.addVat),
+      }))
+      .filter(cf => cf.label && cf.value > 0)
+  }
+  return out
+}
+
+/**
+ * Builds the ProposalInput the same way for saving, the Excel workbook and any other export, so every
+ * output shows exactly the figures the advisor sees on screen. Unknown bank codes are rejected instead of
+ * being dropped silently.
+ */
+export function buildProposalInputFromRequest(
+  parsed: z.infer<typeof proposalRequestSchema>,
+  eibor?: { oneMonth?: number; threeMonth?: number; sixMonth?: number; oneYear?: number },
+): ProposalInput {
+  const options: BankOptionInput[] = parsed.options.map(opt => {
+    const def = bankOptionDefaults(opt.bankCode, opt.loanProfile, opt.financePct, opt.tenureMonths, { eibor })
+    if (!def.bankCode) throw bad(`Unknown proposal bank code: ${opt.bankCode}`)
+    return {
+      ...def,
+      customBankName: opt.customBankName ?? def.customBankName,
+      loanAmountAed: opt.loanAmountAed ?? null,
+      fixedRatePct: opt.fixedRatePct ?? def.fixedRatePct,
+      fixedMonths: opt.fixedMonths ?? def.fixedMonths,
+      followOnRatePct: opt.followOnRatePct ?? def.followOnRatePct,
+      lifeInsurancePaPct: opt.lifeInsurancePaPct ?? def.lifeInsurancePaPct,
+      propertyInsurancePaPct: opt.propertyInsurancePaPct ?? def.propertyInsurancePaPct,
+      processingFeePct: opt.processingFeePct ?? def.processingFeePct,
+      processingFeeMinAed: opt.processingFeeMinAed ?? def.processingFeeMinAed,
+      processingFeeMode: opt.processingFeeMode ?? def.processingFeeMode,
+      processingFeeCustomAed: opt.processingFeeCustomAed ?? def.processingFeeCustomAed,
+      processingFeeVatMode: opt.processingFeeVatMode ?? def.processingFeeVatMode,
+      valuationFeeAed: opt.valuationFeeAed ?? def.valuationFeeAed,
+    }
+  })
+  return {
+    propertyValueAed: parsed.propertyValueAed,
+    residency: parsed.residency,
+    employment: parsed.employment,
+    transactionType: parsed.transactionType,
+    firstProperty: parsed.firstProperty,
+    fees: sanitizeProposalFees(parsed.fees as Record<string, unknown> | undefined),
+    partPaymentAed: parsed.partPaymentAed,
+    partPaymentMonth: parsed.partPaymentMonth,
+    otherLoanEmiAed: parsed.otherLoanEmiAed,
+    options,
+  }
+}
 
 const dbrRequestSchema = z.object({
   cards: z
@@ -151,6 +236,9 @@ export const mortgageDeskRoutes: FastifyPluginAsync = async app => {
       firstProperty: parsed.firstProperty,
       preference: parsed.preference,
       tenureYears: parsed.tenureYears,
+      transactionType: parsed.transactionType,
+      // Same closing fee clean-up as the proposal, so the eligibility cash figure matches the proposal's upfront cash.
+      closingFees: parsed.closingFees ? sanitizeProposalFees(parsed.closingFees) : undefined,
     }
     const banks = evaluateBanks(input)
     const summary = buildEligibilitySummary(input, banks)
@@ -187,40 +275,8 @@ export const mortgageDeskRoutes: FastifyPluginAsync = async app => {
       need(req, 'proposals', 'create')
     }
     const snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
-
-    const options: BankOptionInput[] = parsed.options.map(opt => {
-      const def = bankOptionDefaults(opt.bankCode, opt.loanProfile, opt.financePct, opt.tenureMonths, {
-        eibor: snap.eibor,
-      })
-      return {
-        ...def,
-        customBankName: opt.customBankName ?? def.customBankName,
-        fixedRatePct: opt.fixedRatePct ?? def.fixedRatePct,
-        fixedMonths: opt.fixedMonths ?? def.fixedMonths,
-        followOnRatePct: opt.followOnRatePct ?? def.followOnRatePct,
-        lifeInsurancePaPct: opt.lifeInsurancePaPct ?? def.lifeInsurancePaPct,
-        propertyInsurancePaPct: opt.propertyInsurancePaPct ?? def.propertyInsurancePaPct,
-        processingFeePct: opt.processingFeePct ?? def.processingFeePct,
-        processingFeeMinAed: opt.processingFeeMinAed ?? def.processingFeeMinAed,
-        processingFeeMode: opt.processingFeeMode ?? def.processingFeeMode,
-        processingFeeCustomAed: opt.processingFeeCustomAed ?? def.processingFeeCustomAed,
-        processingFeeVatMode: opt.processingFeeVatMode ?? def.processingFeeVatMode,
-        valuationFeeAed: opt.valuationFeeAed ?? def.valuationFeeAed,
-      }
-    })
-
-    const proposalInput: ProposalInput = {
-      propertyValueAed: parsed.propertyValueAed,
-      residency: parsed.residency,
-      employment: parsed.employment,
-      transactionType: parsed.transactionType,
-      firstProperty: parsed.firstProperty,
-      fees: { ...DEFAULT_FEES, ...(parsed.fees ?? {}) },
-      partPaymentAed: parsed.partPaymentAed,
-      partPaymentMonth: parsed.partPaymentMonth,
-      otherLoanEmiAed: parsed.otherLoanEmiAed,
-      options,
-    }
+    const proposalInput = buildProposalInputFromRequest(parsed, snap.eibor)
+    const options = proposalInput.options
 
     const proposal = calculateProposal(proposalInput)
 

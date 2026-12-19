@@ -130,9 +130,33 @@ export function defaultLoanProfile(status: EmploymentStatus): LoanProfile {
   return 'STL';
 }
 
-/** Purchases have a down payment, DLD transfer and agency fee; refinances (buyout / equity) do not. */
+/** Purchases have a down payment (client equity); refinances (buyout / equity) do not. */
 export function isPurchase(tx: TransactionType): boolean {
   return tx === 'Resale' || tx === 'Handover';
+}
+
+/**
+ * The 4% DLD transfer fee is charged when a ready property is transferred (resale). On a handover the
+ * buyer already paid it when the off-plan sale was registered (Oqood), so it is not charged again.
+ */
+export function chargesTransferFee(tx: TransactionType): boolean {
+  return tx === 'Resale';
+}
+
+/** Agency commission applies to a resale through a broker; a developer handover or a refinance has none. */
+export function chargesAgencyFee(tx: TransactionType): boolean {
+  return tx === 'Resale';
+}
+
+/** A buyout moves an existing mortgage from another bank, so that bank's early settlement fee is due. */
+export function isBuyout(tx: TransactionType): boolean {
+  return tx === 'Buyout' || tx === 'Buyout + Equity';
+}
+
+/** CBUAE cap on early settlement: 1% of the amount settled, at most AED 10,000, plus VAT. */
+export function earlySettlementCapAed(outstandingAed: number, vatPct = 5): number {
+  const base = Math.min(Math.max(0, outstandingAed) * 0.01, 10_000);
+  return Math.round(base * (1 + Math.max(0, vatPct) / 100) * 100) / 100;
 }
 
 /**
@@ -240,6 +264,8 @@ export interface BankOptionInput {
   customBankName?: string;
   loanProfile: LoanProfile;
   financePct: number; // loan as % of property value
+  /** Exact loan amount. When set (> 0) it wins over financePct, so an edited loan is never re-rounded. */
+  loanAmountAed?: number | null;
   tenureMonths: number;
   fixedRatePct: number | null;
   fixedMonths: number;
@@ -327,6 +353,11 @@ export interface ProposalFees {
   trusteeFeeAed: number | null;
   arrangementFeeAed: number;
   vatPct: number;
+  /**
+   * Buyouts only: early settlement fee charged by the client's current bank, incl. VAT.
+   * null / undefined = estimate at the CBUAE cap (1% of the loan, max AED 10,000, + VAT).
+   */
+  existingBankSettlementAed?: number | null;
   /** Optional custom extra fee lines added by the advisor. */
   customFees?: CustomProposalFeeLine[];
 }
@@ -349,12 +380,107 @@ export const DEFAULT_FEES: ProposalFees = {
   trusteeFeeAed: null,
   arrangementFeeAed: 0,
   vatPct: 5,
+  existingBankSettlementAed: null,
   customFees: [],
 };
 
 /** DLD registration trustee scale (incl. VAT). */
 export function trusteeFeeForValue(propertyValueAed: number): number {
   return propertyValueAed >= 500_000 ? 4_200 : 2_100;
+}
+
+/**
+ * The one closing-cost model used by the proposal, the eligibility handover summary, the Excel workbook
+ * and the preview, so every screen shows the same figures for the same inputs.
+ * The bank's own processing and valuation fees are passed in (they differ per bank).
+ */
+export function buildClosingCostLines(params: {
+  propertyValueAed: number;
+  loanAmountAed: number;
+  transactionType: TransactionType;
+  fees: ProposalFees;
+  processingFee: { amountAed: number; basis: string };
+  valuationFee: { amountAed: number; basis: string };
+}): CostLine[] {
+  const value = Math.max(0, Number(params.propertyValueAed) || 0);
+  const loan = Math.max(0, Number(params.loanAmountAed) || 0);
+  const tx = params.transactionType;
+  const f = params.fees;
+  const vatPct = Math.max(0, Number(f.vatPct) || 0);
+  const vat = 1 + vatPct / 100;
+  const pctLabel = (n: number) => `${round2(n)}%`;
+  const lines: CostLine[] = [];
+
+  if (isPurchase(tx)) {
+    const downPct = value > 0 ? ((value - loan) / value) * 100 : 0;
+    lines.push({
+      key: 'down',
+      label: tx === 'Handover' ? 'Client equity (incl. amounts already paid to developer)' : 'Down payment',
+      basis: `${pctLabel(downPct)} of property value`,
+      amountAed: value - loan,
+    });
+  }
+  if (chargesTransferFee(tx) && (f.dldPct > 0 || f.dldAdminAed > 0))
+    lines.push({
+      key: 'dld',
+      label: 'DLD transfer fee',
+      basis: `${pctLabel(f.dldPct)} of property value + AED ${f.dldAdminAed.toLocaleString('en-US')}`,
+      amountAed: (value * f.dldPct) / 100 + f.dldAdminAed,
+    });
+  if (chargesAgencyFee(tx) && f.agencyPct > 0)
+    lines.push({
+      key: 'agency',
+      label: 'Real estate agency fee',
+      basis: `${pctLabel(f.agencyPct)} + ${pctLabel(vatPct)} VAT`,
+      amountAed: ((value * f.agencyPct) / 100) * vat,
+    });
+  if (loan > 0 && (f.mortgageRegistrationPct > 0 || f.mortgageRegistrationAdminAed > 0))
+    lines.push({
+      key: 'mreg',
+      label: 'Mortgage registration (DLD)',
+      basis: `${pctLabel(f.mortgageRegistrationPct)} of loan + AED ${f.mortgageRegistrationAdminAed.toLocaleString('en-US')}`,
+      amountAed: (loan * f.mortgageRegistrationPct) / 100 + f.mortgageRegistrationAdminAed,
+    });
+  lines.push({ key: 'processing', label: 'Bank processing fee', basis: params.processingFee.basis, amountAed: params.processingFee.amountAed });
+  lines.push({ key: 'valuation', label: 'Valuation fee', basis: params.valuationFee.basis, amountAed: params.valuationFee.amountAed });
+  const trustee = f.trusteeFeeAed ?? trusteeFeeForValue(value);
+  if (trustee > 0)
+    lines.push({
+      key: 'trustee',
+      label: 'Registration trustee fee',
+      basis: f.trusteeFeeAed == null ? `DLD scale, incl. VAT (${value >= 500_000 ? 'AED 500,000 or more' : 'below AED 500,000'})` : 'Entered amount',
+      amountAed: trustee,
+    });
+  if (isBuyout(tx)) {
+    const entered = f.existingBankSettlementAed;
+    const settlement = entered != null && Number.isFinite(entered) ? Math.max(0, entered) : earlySettlementCapAed(loan, vatPct);
+    if (settlement > 0)
+      lines.push({
+        key: 'settlement',
+        label: 'Current bank early settlement fee',
+        basis: entered != null ? 'Entered amount' : `Estimate at CBUAE cap: 1% (max AED 10,000) + ${pctLabel(vatPct)} VAT`,
+        amountAed: settlement,
+      });
+  }
+  if (f.arrangementFeeAed > 0) lines.push({ key: 'arrangement', label: 'Mortgage arrangement fee', basis: 'Fixed', amountAed: f.arrangementFeeAed });
+
+  for (const cf of f.customFees ?? []) {
+    const val = Math.max(0, Number(cf.value) || 0);
+    if (!cf.label?.trim() || val <= 0) continue;
+    const baseAmt = cf.mode === 'pct_property' ? (value * val) / 100 : cf.mode === 'pct_loan' ? (loan * val) / 100 : val;
+    const basis =
+      cf.mode === 'pct_property'
+        ? `${pctLabel(val)} of property${cf.addVat ? ` + ${pctLabel(vatPct)} VAT` : ''}`
+        : cf.mode === 'pct_loan'
+          ? `${pctLabel(val)} of loan${cf.addVat ? ` + ${pctLabel(vatPct)} VAT` : ''}`
+          : cf.addVat
+            ? `Custom fixed + ${pctLabel(vatPct)} VAT`
+            : 'Custom fixed fee';
+    lines.push({ key: `custom_${cf.id}`, label: cf.label.trim(), basis, amountAed: cf.addVat ? baseAmt * vat : baseAmt });
+  }
+
+  for (const l of lines) l.amountAed = round2(l.amountAed);
+  return lines;
 }
 
 export interface ProposalInput {
@@ -418,13 +544,26 @@ export type OptionOutcome = { ok: true; result: BankOptionResult } | { ok: false
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Loan for an option: the exact amount when one was entered, otherwise finance % of the property value. */
+export function optionLoanAmount(input: Pick<BankOptionInput, 'loanAmountAed' | 'financePct'>, propertyValueAed: number): number {
+  const exact = Number(input.loanAmountAed);
+  if (Number.isFinite(exact) && exact > 0) return Math.round(exact);
+  const pct = Number(input.financePct);
+  return Number.isFinite(pct) && pct > 0 ? Math.round((Math.max(0, propertyValueAed) * pct) / 100) : 0;
+}
+
 function validateOption(input: BankOptionInput, p: ProposalInput, ltvCap: number, bank: ProposalBank | undefined): string[] {
   const errors: string[] = [];
   if (!bank) return ['Choose a bank.'];
   const terms = bank.profiles[input.loanProfile];
   if (!terms) errors.push(`${bank.name} does not offer ${LOAN_PROFILE_LABELS[input.loanProfile]}.`);
-  if (!(input.financePct > 0)) errors.push('Enter the finance %.');
-  else if (input.financePct > ltvCap) errors.push(`Finance ${input.financePct}% is above the ${ltvCap}% maximum for this client.`);
+  const value = Math.max(0, Number(p.propertyValueAed) || 0);
+  const loan = optionLoanAmount(input, value);
+  // Compare amounts, not rounded percentages, so a finance % equal to the cap never fails on rounding.
+  const maxLoan = Math.round((value * ltvCap) / 100);
+  if (!(loan > 0)) errors.push('Enter the finance % or loan amount.');
+  else if (value > 0 && loan > maxLoan)
+    errors.push(`Finance ${round2((loan / value) * 100)}% (AED ${loan.toLocaleString('en-US')}) is above the ${ltvCap}% maximum (AED ${maxLoan.toLocaleString('en-US')}) for this client.`);
   if (!Number.isInteger(input.tenureMonths) || input.tenureMonths < 12 || input.tenureMonths > MAX_TENURE_MONTHS)
     errors.push(`Tenure must be 12 to ${MAX_TENURE_MONTHS} months.`);
   if (input.fixedRatePct == null || !(input.fixedRatePct > 0) || input.fixedRatePct > 20) errors.push('Enter the fixed rate.');
@@ -448,9 +587,8 @@ function validateOption(input: BankOptionInput, p: ProposalInput, ltvCap: number
 
 export function calculateOption(input: BankOptionInput, p: ProposalInput): OptionOutcome {
   if (!input.bankCode) return null;
-  const bank = isCustomBankCode(input.bankCode)
-    ? buildSyntheticCustomBank(input.bankCode, input.customBankName)
-    : findBank(input.bankCode);
+  const isCustom = isCustomBankCode(input.bankCode);
+  const bank = isCustom ? buildSyntheticCustomBank(input.bankCode, input.customBankName) : findBank(input.bankCode);
   const ltvCap = maxLtvPct(p);
   const errors = validateOption(input, p, ltvCap, bank);
   if (!(p.propertyValueAed > 0)) errors.push('Enter the property value.');
@@ -458,7 +596,9 @@ export function calculateOption(input: BankOptionInput, p: ProposalInput): Optio
   const terms = bank.profiles[input.loanProfile]!;
 
   const value = p.propertyValueAed;
-  const loan = Math.round((value * input.financePct) / 100);
+  const loan = optionLoanAmount(input, value);
+  // Keep the shown finance % in step with the loan actually used.
+  const effectiveInput: BankOptionInput = { ...input, financePct: round2((loan / value) * 100) };
   const fixedRate = input.fixedRatePct!;
   const followOn = input.followOnRatePct ?? fixedRate;
   const propertyMonthly = (value * input.propertyInsurancePaPct) / 100 / 12;
@@ -508,20 +648,27 @@ export function calculateOption(input: BankOptionInput, p: ProposalInput): Optio
   const vat = 1 + vatRate;
   const purchase = isPurchase(p.transactionType);
   const pctLabel = (n: number) => `${round2(n)}%`;
+  const minLabel = input.processingFeeMinAed > 0 ? ` (min AED ${input.processingFeeMinAed.toLocaleString('en-US')})` : '';
 
-  // Processing fee mode (% of loan / Custom Flat AED / Waived) + VAT mode (+VAT / VAT Inclusive / No VAT)
+  // Processing fee mode (% of loan / Custom Flat AED / Waived) + VAT mode (+VAT / VAT Inclusive / No VAT).
+  // The rate sheet's own wording is only used while the advisor has not changed the fee; once edited, the
+  // label is built from the entered figures so the text never contradicts the amount.
   const pfMode: ProcessingFeeMode = input.processingFeeMode ?? 'percent';
   const pfVatMode: ProcessingFeeVatMode = input.processingFeeVatMode ?? 'add_vat';
+  const feeMatchesSheet =
+    !isCustom &&
+    pfMode === 'percent' &&
+    pfVatMode === 'add_vat' &&
+    input.processingFeePct === terms.processingFeePct &&
+    input.processingFeeMinAed === terms.processingFeeMinAed &&
+    Boolean(terms.processingText);
   let processingFeeBaseAed = 0;
   let processingFeeVatAed = 0;
   let processingFeeAed = 0;
-  let processingBasis = terms.processingText || `${pctLabel(input.processingFeePct)} + ${pctLabel(p.fees.vatPct)} VAT`;
+  let processingBasis = '';
 
   if (pfMode === 'waived') {
-    processingFeeBaseAed = 0;
-    processingFeeVatAed = 0;
-    processingFeeAed = 0;
-    processingBasis = 'Waived (0 AED promo / custom)';
+    processingBasis = 'Waived';
   } else {
     const rawFee =
       pfMode === 'custom_flat'
@@ -530,83 +677,45 @@ export function calculateOption(input: BankOptionInput, p: ProposalInput): Optio
 
     if (pfVatMode === 'no_vat' || vatRate === 0) {
       processingFeeBaseAed = round2(rawFee);
-      processingFeeVatAed = 0;
       processingFeeAed = round2(rawFee);
       processingBasis =
-        pfMode === 'custom_flat'
-          ? 'Custom flat AED (No VAT)'
-          : `${pctLabel(input.processingFeePct)} of loan${input.processingFeeMinAed > 0 ? ` (min AED ${input.processingFeeMinAed.toLocaleString('en-US')})` : ''} · No VAT`;
+        pfMode === 'custom_flat' ? `AED ${processingFeeBaseAed.toLocaleString('en-US')} flat · No VAT` : `${pctLabel(input.processingFeePct)} of loan${minLabel} · No VAT`;
     } else if (pfVatMode === 'vat_inclusive') {
       processingFeeAed = round2(rawFee);
       processingFeeBaseAed = round2(rawFee / vat);
       processingFeeVatAed = round2(processingFeeAed - processingFeeBaseAed);
       processingBasis =
         pfMode === 'custom_flat'
-          ? `Custom flat AED (incl. ${pctLabel(p.fees.vatPct)} VAT)`
-          : `${pctLabel(input.processingFeePct)} of loan (incl. ${pctLabel(p.fees.vatPct)} VAT)`;
+          ? `AED ${processingFeeAed.toLocaleString('en-US')} flat (incl. ${pctLabel(p.fees.vatPct)} VAT)`
+          : `${pctLabel(input.processingFeePct)} of loan${minLabel} (incl. ${pctLabel(p.fees.vatPct)} VAT)`;
     } else {
       processingFeeBaseAed = round2(rawFee);
       processingFeeAed = round2(rawFee * vat);
       processingFeeVatAed = round2(processingFeeAed - processingFeeBaseAed);
       processingBasis =
         pfMode === 'custom_flat'
-          ? `Custom AED ${processingFeeBaseAed.toLocaleString('en-US')} + ${pctLabel(p.fees.vatPct)} VAT`
-          : terms.processingText || `${pctLabel(input.processingFeePct)} + ${pctLabel(p.fees.vatPct)} VAT`;
+          ? `AED ${processingFeeBaseAed.toLocaleString('en-US')} flat + ${pctLabel(p.fees.vatPct)} VAT`
+          : feeMatchesSheet
+            ? terms.processingText
+            : `${pctLabel(input.processingFeePct)} of loan${minLabel} + ${pctLabel(p.fees.vatPct)} VAT`;
     }
   }
 
-  const costLines: CostLine[] = [];
-  if (purchase) costLines.push({ key: 'down', label: 'Down payment', basis: `${pctLabel(100 - input.financePct)} of property value`, amountAed: value - loan });
-  if (purchase && p.fees.dldPct > 0)
-    costLines.push({
-      key: 'dld',
-      label: 'DLD transfer fee',
-      basis: `${pctLabel(p.fees.dldPct)} of property value + AED ${p.fees.dldAdminAed.toLocaleString('en-US')}`,
-      amountAed: (value * p.fees.dldPct) / 100 + p.fees.dldAdminAed,
-    });
-  if (purchase && p.fees.agencyPct > 0)
-    costLines.push({ key: 'agency', label: 'Real estate agency fee', basis: `${pctLabel(p.fees.agencyPct)} + VAT`, amountAed: ((value * p.fees.agencyPct) / 100) * vat });
-  costLines.push({
-    key: 'mreg',
-    label: 'Mortgage registration (DLD)',
-    basis: `${pctLabel(p.fees.mortgageRegistrationPct)} of loan + AED ${p.fees.mortgageRegistrationAdminAed.toLocaleString('en-US')}`,
-    amountAed: (loan * p.fees.mortgageRegistrationPct) / 100 + p.fees.mortgageRegistrationAdminAed,
+  const valuationBasis =
+    !isCustom && input.valuationFeeAed === bank.valuationFeeAed && bank.valuationText
+      ? bank.valuationText
+      : input.valuationFeeAed > 0
+        ? `AED ${input.valuationFeeAed.toLocaleString('en-US')} as quoted`
+        : 'Waived';
+
+  const costLines = buildClosingCostLines({
+    propertyValueAed: value,
+    loanAmountAed: loan,
+    transactionType: p.transactionType,
+    fees: p.fees,
+    processingFee: { amountAed: processingFeeAed, basis: processingBasis },
+    valuationFee: { amountAed: input.valuationFeeAed, basis: valuationBasis },
   });
-  costLines.push({ key: 'processing', label: 'Bank processing fee', basis: processingBasis, amountAed: processingFeeAed });
-  costLines.push({ key: 'valuation', label: 'Valuation fee', basis: bank.valuationText || 'Fixed', amountAed: input.valuationFeeAed });
-  const trustee = p.fees.trusteeFeeAed ?? trusteeFeeForValue(value);
-  if (trustee > 0)
-    costLines.push({
-      key: 'trustee',
-      label: 'Registration trustee fee',
-      basis: p.fees.trusteeFeeAed == null ? `DLD scale, incl. VAT (${value >= 500_000 ? 'AED 500,000 or more' : 'below AED 500,000'})` : 'Entered amount',
-      amountAed: trustee,
-    });
-  if (p.fees.arrangementFeeAed > 0) costLines.push({ key: 'arrangement', label: 'Mortgage arrangement fee', basis: 'Fixed', amountAed: p.fees.arrangementFeeAed });
-
-  // Optional advisor-defined custom fee lines
-  for (const cf of p.fees.customFees ?? []) {
-    const val = Math.max(0, Number(cf.value) || 0);
-    if (!cf.label?.trim() || val <= 0) continue;
-    const baseAmt =
-      cf.mode === 'pct_property'
-        ? (value * val) / 100
-        : cf.mode === 'pct_loan'
-          ? (loan * val) / 100
-          : val;
-    const finalAmt = cf.addVat ? baseAmt * vat : baseAmt;
-    const basis =
-      cf.mode === 'pct_property'
-        ? `${pctLabel(val)} of property${cf.addVat ? ` + ${pctLabel(p.fees.vatPct)} VAT` : ''}`
-        : cf.mode === 'pct_loan'
-          ? `${pctLabel(val)} of loan${cf.addVat ? ` + ${pctLabel(p.fees.vatPct)} VAT` : ''}`
-          : cf.addVat
-            ? `Custom fixed + ${pctLabel(p.fees.vatPct)} VAT`
-            : 'Custom fixed fee';
-    costLines.push({ key: `custom_${cf.id}`, label: cf.label.trim(), basis, amountAed: finalAmt });
-  }
-
-  for (const l of costLines) l.amountAed = round2(l.amountAed);
 
   const customerPaysAed = round2(costLines.reduce((s, l) => s + l.amountAed, 0));
   const feesOnly = customerPaysAed - (purchase ? value - loan : 0);
@@ -614,7 +723,7 @@ export function calculateOption(input: BankOptionInput, p: ProposalInput): Optio
   return {
     ok: true,
     result: {
-      input,
+      input: effectiveInput,
       bank,
       terms,
       errors: [],
@@ -635,6 +744,34 @@ export function calculateOption(input: BankOptionInput, p: ProposalInput): Optio
       totalCostAed: round2((purchase ? value : 0) + feesOnly),
       schedule,
     },
+  };
+}
+
+/** Terms as quoted to the client, written from the figures actually used (not the rate sheet's text). */
+export function describeOptionTerms(r: BankOptionResult): {
+  rate: string;
+  followOn: string;
+  processing: string;
+  valuation: string;
+  lifeInsurance: string;
+  propertyInsurance: string;
+} {
+  const i = r.input;
+  const fixedYears = i.fixedMonths % 12 === 0 ? `${i.fixedMonths / 12} yr${i.fixedMonths === 12 ? '' : 's'}` : `${i.fixedMonths} months`;
+  const custom = isCustomBankCode(r.bank.code);
+  return {
+    rate: i.fixedMonths >= i.tenureMonths ? `${i.fixedRatePct}% fixed for the full tenure` : `${i.fixedRatePct}% fixed for ${fixedYears}`,
+    followOn: i.fixedMonths >= i.tenureMonths ? 'n/a' : `${i.followOnRatePct}% from month ${i.fixedMonths + 1}`,
+    processing: r.costLines.find((l) => l.key === 'processing')?.basis ?? '',
+    valuation: r.costLines.find((l) => l.key === 'valuation')?.basis ?? '',
+    lifeInsurance:
+      !custom && i.lifeInsurancePaPct === r.bank.lifeInsurancePaPct && r.bank.lifeInsuranceText
+        ? r.bank.lifeInsuranceText
+        : `${round2(i.lifeInsurancePaPct)}% p.a. of outstanding balance`,
+    propertyInsurance:
+      !custom && i.propertyInsurancePaPct === r.bank.propertyInsurancePaPct && r.bank.propertyInsuranceText
+        ? r.bank.propertyInsuranceText
+        : `${round2(i.propertyInsurancePaPct)}% p.a. of property value`,
   };
 }
 
