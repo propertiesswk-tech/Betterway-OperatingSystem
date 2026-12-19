@@ -6,6 +6,12 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Mortgage workflow review (`docs/MORTGAGE-WORKFLOW-REVIEW.md`):**
+  - One fee model everywhere: eligibility, proposal, calculators, partner tools and document tools use the proposal fee builder, with valuation and bank processing fees as separate lines, so cash-needed figures match.
+  - Eligibility shows a green ELIGIBLE / red NOT ELIGIBLE verdict, a pass / watch / fail checklist and numbered recommendations (`buildEligibilityAssessment` in `src/shared/mortgage/eligibility.ts`); each bank row is green or red with its reason.
+  - Live task alerts: assigning or finishing a task, owner notes and owner approval decisions notify the right person, shown as a centre-screen pop-up on the web (`LiveNotifications.tsx`). Only the assignee, creator, owners or managers can change a task.
+  - Bank emails can be sent by SMTP from the Coordinator desk with the matching case documents attached (`src/server/integrations/mailer.ts`, `SMTP_*` or Settings); each message records sent, failed or logged only. Moving a case stage warns about missing evidence.
+  - Betterway OS mobile: the app's live connection called a `/api/v1/live` route that never existed; it now reads `GET /api/inside/stream` while open. New tasks and owner instructions pop up in the centre of the screen, and the quick quote uses the shared eligibility engine with the same verdict, checks and advice. `GET /api/v1/notifications` returns `kind`; task alerts link to `/home?open=tasks`. Phones need a new store build.
 - **Release lookup picks the newest APK (`src/server/routes/app-download.ts`):** `mobile-latest` and `inside-latest` keep older APK/AAB files, and the server took the first one listed, so after the 4.3.2 / 1.3.2 builds it still offered the 4.3.1 / 1.3.1 download. It now picks the highest version.
 - **App version bump for the new icons:** Betterway OS mobile goes to v4.3.2 (build 55) and Betterway Inside to v1.3.2 (build 11), so installed phones see the new iPhone-style icons as an update. Pins updated in `app.json`, `package.json`, the Android build workflows, `app-download.ts` defaults, download pages and tests.
 - **Hub news retry (`src/server/lib/dubai-news.ts`):** when a server instance has no headlines yet (for example its first fetch timed out on a cold start), it retries after 2 minutes instead of 30.

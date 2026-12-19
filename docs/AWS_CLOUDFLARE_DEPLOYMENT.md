@@ -46,7 +46,7 @@ Create one **Other** secret named `betterway-os/production` containing JSON key/
 | `CRON_SECRET` | Shared Bearer secret for `.github/workflows/scheduled-jobs.yml` |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Private `client-vault` and `daily-backups` bucket access |
 
-Add optional integration keys as needed (`BW_INTAKE_HMAC_SECRET`, `BW_CMS_REVALIDATE_SECRET`, `BW_CLIENT_PORTAL_SECRET`, `BW_PARTNER_PORTAL_SECRET`, `BW_HIKVISION_HMAC_SECRET`, `BW_BANK_MAIL_WEBHOOK_SECRET`, `RESEND_API_KEY`, `GEMINI_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `ZADARMA_*`, `WHATSAPP_*`, `FCM_SERVICE_ACCOUNT_JSON`, `VAPID_*`, `BW_MOHRE_EMPLOYER_ID`).
+Add optional integration keys as needed (`BW_INTAKE_HMAC_SECRET`, `BW_CMS_REVALIDATE_SECRET`, `BW_CLIENT_PORTAL_SECRET`, `BW_PARTNER_PORTAL_SECRET`, `BW_HIKVISION_HMAC_SECRET`, `BW_BANK_MAIL_WEBHOOK_SECRET`, `SMTP_*` (outgoing bank emails; also editable in Settings), `RESEND_API_KEY`, `GEMINI_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `ZADARMA_*`, `WHATSAPP_*`, `FCM_SERVICE_ACCOUNT_JSON`, `VAPID_*`, `BW_MOHRE_EMPLOYER_ID`).
 
 Copy the secret **ARN**.
 
