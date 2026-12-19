@@ -1,9 +1,9 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { Button, Card, EmptyState, ErrorBanner, Row, success, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -11,14 +11,31 @@ import { timeAgo } from '@/lib/format';
 import { useLive } from '@/lib/live';
 import {
   mapWebHrefToNativeRoute,
+  onPopupPreferenceChange,
+  popupAlertsEnabled,
   registerDeviceForPushNotifications,
   sendInstantTestNotification,
+  setPopupAlertsEnabled,
+  syncLiveNotificationsAndBadge,
 } from '@/lib/notifications-engine';
 import { Brand, fontFor, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import type { NotificationItem } from '@/lib/types';
 
 type FilterTab = 'all' | 'unread' | 'urgent';
+
+const isUrgent = (n: NotificationItem) => n.severity === 'critical' || n.severity === 'warning' || n.kind === 'owner';
+
+/** Label, icon and colour for one alert: owner instructions in gold, tasks and approvals named. */
+function alertLook(n: NotificationItem, dark: boolean): { label: string; icon: IconName; accent: string; pill: string } {
+  if (n.severity === 'critical') return { label: 'URGENT', icon: 'warning', accent: dark ? '#f87171' : '#dc2626', pill: '#dc2626' };
+  if (n.kind === 'owner') return { label: 'FROM OWNER', icon: 'crown', accent: dark ? Brand.goldGleam : Brand.goldDeep, pill: Brand.goldDeep };
+  if (n.severity === 'warning') return { label: 'ACTION', icon: 'warning', accent: dark ? '#fbbf24' : '#b45309', pill: '#b45309' };
+  const green = dark ? '#3fc79e' : '#0e6954';
+  if (n.kind === 'task') return { label: 'TASK', icon: 'tasks', accent: green, pill: '#0e6954' };
+  if (n.kind === 'approval') return { label: 'APPROVAL', icon: 'approvals', accent: green, pill: '#0e6954' };
+  return { label: 'UPDATE', icon: 'bell', accent: green, pill: '#0e6954' };
+}
 
 export default function NotificationsScreen() {
   const t = useTheme();
@@ -28,8 +45,9 @@ export default function NotificationsScreen() {
     pollMs: 8_000,
   });
   useLive((e) => {
-    if (e.event === 'chat' || e.event === 'data') reload();
+    if (e.event === 'notification' || e.event === 'chat' || e.event === 'data') reload();
   });
+  const popupsOn = useSyncExternalStore(onPopupPreferenceChange, popupAlertsEnabled, popupAlertsEnabled);
   const [filter, setFilter] = useState<FilterTab>('all');
   const [pushStatus, setPushStatus] = useState('Checking push permissions…');
   const [pushGranted, setPushGranted] = useState<boolean | null>(null);
@@ -44,13 +62,26 @@ export default function NotificationsScreen() {
 
   const items = useMemo(() => data?.notifications ?? [], [data?.notifications]);
   const unreadCount = useMemo(() => items.filter((n) => !n.is_read).length, [items]);
-  const urgentCount = useMemo(() => items.filter((n) => n.severity === 'critical' || n.severity === 'warning').length, [items]);
+  const urgentCount = useMemo(() => items.filter(isUrgent).length, [items]);
 
   const filtered = useMemo(() => {
     if (filter === 'unread') return items.filter((n) => !n.is_read);
-    if (filter === 'urgent') return items.filter((n) => n.severity === 'critical' || n.severity === 'warning');
+    if (filter === 'urgent') return items.filter(isUrgent);
     return items;
   }, [filter, items]);
+
+  const openItem = (n: NotificationItem) => {
+    if (!n.is_read) {
+      void api('/notifications', { body: { id: n.id } })
+        .catch(() => {})
+        .finally(() => {
+          reload();
+          void syncLiveNotificationsAndBadge(user?.id);
+        });
+    }
+    const target = mapWebHrefToNativeRoute(n.href, user?.id);
+    if (target !== '/notifications') router.push(target as never);
+  };
 
   const markAllRead = async () => {
     await api('/notifications', { body: {} }).catch(() => {});
@@ -124,6 +155,24 @@ export default function NotificationsScreen() {
                 />
               ) : null}
             </Row>
+            <Row style={{ alignItems: 'center', gap: space.md, marginTop: space.md }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt variant="bodyStrong" tone="heroText">
+                  Pop-up alerts
+                </Txt>
+                <Txt variant="caption" tone="heroMuted">
+                  New tasks and owner instructions open in the middle of the screen while the app is open.
+                </Txt>
+              </View>
+              <Switch
+                testID="notification-popup-toggle"
+                accessibilityLabel="Pop-up alerts"
+                value={popupsOn}
+                onValueChange={(v) => void setPopupAlertsEnabled(v)}
+                trackColor={{ false: 'rgba(255,255,255,0.25)', true: Brand.gold }}
+                thumbColor="#ffffff"
+              />
+            </Row>
           </Card>
 
           {/* Horizontal Scrollable Filter Pills — never overflows narrow 360px screens */}
@@ -162,10 +211,11 @@ export default function NotificationsScreen() {
       ListEmptyComponent={data ? <EmptyState icon="bell" title="You're all caught up" /> : undefined}
       renderItem={({ item: n }) => {
         const isCritical = n.severity === 'critical';
-        const isWarning = n.severity === 'warning';
-        const accent = isCritical ? (dark ? '#f87171' : '#dc2626') : isWarning ? (dark ? '#fbbf24' : '#b45309') : (dark ? '#3fc79e' : '#0e6954');
-        const pillBg = isCritical ? '#dc2626' : isWarning ? '#b45309' : '#0e6954';
-        const severityLabel = isCritical ? 'URGENT' : isWarning ? 'ACTION' : 'UPDATE';
+        const isWarning = n.severity === 'warning' || n.kind === 'owner';
+        const look = alertLook(n, dark);
+        const accent = look.accent;
+        const pillBg = look.pill;
+        const severityLabel = look.label;
         const unreadBg = isCritical
           ? (dark ? '#2a1215' : '#fef2f2')
           : isWarning
@@ -178,11 +228,7 @@ export default function NotificationsScreen() {
             : (dark ? '#179373' : '#0e6954');
 
         return (
-          <Pressable
-            onPress={() => {
-              const target = mapWebHrefToNativeRoute(n.href, user?.id);
-              if (target !== '/notifications') router.push(target as never);
-            }}>
+          <Pressable accessibilityRole="button" onPress={() => openItem(n)}>
             <View
               style={[
                 styles.notifCard,
@@ -195,7 +241,7 @@ export default function NotificationsScreen() {
               ]}>
               <Row style={{ alignItems: 'flex-start', gap: space.md }}>
                 <View style={[styles.iconCircle, { backgroundColor: !n.is_read ? pillBg : `${accent}22` }]}>
-                  <Icon name={n.severity === 'info' ? 'bell' : 'warning'} size={17} color={!n.is_read ? '#ffffff' : accent} />
+                  <Icon name={look.icon} size={17} color={!n.is_read ? '#ffffff' : accent} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                   <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>

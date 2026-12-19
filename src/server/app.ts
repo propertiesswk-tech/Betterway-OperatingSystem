@@ -23,6 +23,7 @@ import {
   timingSafeStringEqual,
 } from './lib/website-security'
 import { ensureLiveRatesPersistenceRegistered } from './domain/live-rates-db'
+import { registerTaskAlerts } from './domain/task-alerts'
 import { HttpError } from './util'
 import { websiteCompatRoutes } from './routes/website-compat'
 import { clientPortalRoutes } from './routes/client-portal'
@@ -319,6 +320,7 @@ export async function buildApp(
   let explicitMainDb: Database.Database | undefined
   let getDemoDb: (() => Database.Database | null) | undefined = getDemoDbArg
   let extraRoutes: FastifyPluginAsync[] = extraRoutesArg ?? []
+  registerTaskAlerts()
 
   if (
     mainDbOrOpts &&

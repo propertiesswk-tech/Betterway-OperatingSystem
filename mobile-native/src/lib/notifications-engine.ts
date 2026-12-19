@@ -2,11 +2,13 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { api } from './api';
 import { CHANNELS, dmChannel } from './channels';
 import { CALL_ANSWER, CALL_CATEGORY, CALL_DECLINE, CHAT_CATEGORY, CHAT_READ, CHAT_REPLY, isActiveThread } from './chat-notify';
+import type { LiveNotification } from './live';
+import { secure } from './secure';
 import type { ChannelSummary, NotificationItem } from './types';
 
 export type NativeChannelId =
@@ -90,6 +92,99 @@ const seenNotificationIds = new Set<string>();
 const seenChatMessageByChannel = new Map<string, string>();
 let initialSyncDone = false;
 
+// ---------------------------------------------------------------------------
+// Centre-screen pop-up alerts (tasks, owner instructions, approvals) while the app is open
+// ---------------------------------------------------------------------------
+
+/** One alert for the centre-screen pop-up. */
+export interface PopupAlert {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  href: string;
+  createdAt?: string;
+}
+
+const POPUP_PREF_KEY = 'bw.notifyPopups';
+const popupListeners = new Set<(a: PopupAlert) => void>();
+const popupPrefListeners = new Set<() => void>();
+let popupsEnabled = true;
+
+/** The pop-up component subscribes here; returns the unsubscribe function. */
+export function onPopupAlert(fn: (a: PopupAlert) => void): () => void {
+  popupListeners.add(fn);
+  return () => popupListeners.delete(fn);
+}
+
+export const popupAlertsEnabled = () => popupsEnabled;
+
+export function onPopupPreferenceChange(fn: () => void): () => void {
+  popupPrefListeners.add(fn);
+  return () => popupPrefListeners.delete(fn);
+}
+
+/** Reads the saved on/off choice (default on). */
+export async function loadPopupPreference(): Promise<boolean> {
+  try {
+    const saved = await secure.get(POPUP_PREF_KEY);
+    popupsEnabled = saved !== '0';
+  } catch {
+    popupsEnabled = true;
+  }
+  popupPrefListeners.forEach((l) => l());
+  return popupsEnabled;
+}
+
+export async function setPopupAlertsEnabled(on: boolean): Promise<void> {
+  popupsEnabled = on;
+  popupPrefListeners.forEach((l) => l());
+  await secure.set(POPUP_PREF_KEY, on ? '1' : '0').catch(() => {});
+}
+
+/** Chat has its own banners with Reply, and a call rings on its own screen: neither pops up here. */
+function isPopupKind(kind: string, title: string): boolean {
+  if (kind === 'call') return false;
+  return !title.startsWith('Inside · ');
+}
+
+/** Pop up in the app when it is open and someone is listening; otherwise the phone banner does the job. */
+function shouldPopup(kind: string, title: string): boolean {
+  return popupsEnabled && popupListeners.size > 0 && AppState.currentState === 'active' && isPopupKind(kind, title);
+}
+
+function toPopup(n: { id: string; kind?: string; severity?: string; title: string; body?: string; href?: string; created_at?: string }): PopupAlert {
+  const kind = n.kind || (n.severity === 'critical' ? 'sos' : n.severity === 'warning' ? 'warn' : 'info');
+  return { id: n.id, kind, title: n.title, body: n.body || '', href: n.href || '/notifications', createdAt: n.created_at };
+}
+
+/**
+ * A new alert pushed over the live stream: pops it up at once (no waiting for the next poll),
+ * then refreshes the badge. The id is remembered so the next sync does not announce it twice.
+ */
+export async function handleLiveNotification(row: LiveNotification, currentUserId?: string): Promise<void> {
+  const id = String(row.id);
+  if (seenNotificationIds.has(id)) return;
+  seenNotificationIds.add(id);
+  const alert = toPopup({ id, kind: row.kind, title: row.title, body: row.body, href: row.link, created_at: row.created_at });
+  if (shouldPopup(alert.kind, alert.title)) {
+    popupListeners.forEach((l) => l(alert));
+  } else if (Platform.OS !== 'web' && isPopupKind(alert.kind, alert.title)) {
+    const urgent = alert.kind === 'sos' || alert.kind === 'owner' || alert.kind === 'warn';
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: alert.title,
+        body: alert.body || 'Tap to view inside Betterway OS',
+        sound: 'default',
+        categoryIdentifier: 'bw_case_action',
+        data: { url: mapWebHrefToNativeRoute(alert.href, currentUserId), notificationId: id },
+      },
+      trigger: Platform.OS === 'android' ? { channelId: urgent ? 'urgent-alerts' : 'case-handoffs' } : null,
+    }).catch(() => {});
+  }
+  void syncLiveNotificationsAndBadge(currentUserId);
+}
+
 /** Maps web OS hrefs (/os/coordinator, /os/approvals, /inside?group=..., /os/inside?tab=..., etc.) to native Expo Router paths. */
 export function mapWebHrefToNativeRoute(href: string | undefined | null, currentUserId?: string): string {
   const clean = String(href || '').trim();
@@ -143,7 +238,10 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null, current
   if (clean.startsWith('/os/field-reports') || clean.startsWith('/field-report')) return '/field-report';
   if (clean.startsWith('/os/digital-cards') || clean.startsWith('/digital-card')) return '/digital-card';
   if (clean.startsWith('/os/calculator') || clean.startsWith('/os/mortgage-desk') || clean.startsWith('/calculator')) return '/calculator';
-  if (clean.startsWith('/os/tasks') || clean.startsWith('/tasks')) return '/tasks';
+  if (clean.startsWith('/os/tasks') || clean.startsWith('/tasks') || clean.startsWith('/e/tasks') || clean.startsWith('/home?open=tasks')) {
+    return '/tasks';
+  }
+  if (clean.startsWith('/home?open=office-notes')) return '/office/notes';
   if (clean.startsWith('/os/employees') || clean.startsWith('/os/staff-master') || clean.startsWith('/team')) return '/team';
   if (clean.startsWith('/os/executive') || clean.startsWith('/os/place') || clean.startsWith('/os/corner')) return '/approvals';
   if (clean.startsWith('/os/utilities') || clean.startsWith('/os/master-log') || clean.startsWith('/os/ai') || clean.startsWith('/os/documents')) {
@@ -389,8 +487,14 @@ export async function syncLiveNotificationsAndBadge(currentUserId?: string): Pro
       if (n.title.startsWith('Inside · ') && firedChatChannels.size > 0) {
         continue;
       }
+      // App open: show the centre-screen pop-up instead of a banner on top of it.
+      const popup = toPopup(n);
+      if (shouldPopup(popup.kind, popup.title)) {
+        popupListeners.forEach((l) => l(popup));
+        continue;
+      }
       const channelId: NativeChannelId =
-        n.severity === 'critical' || n.severity === 'warning' ? 'urgent-alerts' : 'case-handoffs';
+        n.severity === 'critical' || n.severity === 'warning' || n.kind === 'owner' ? 'urgent-alerts' : 'case-handoffs';
       await Notifications.scheduleNotificationAsync({
         content: {
           title: n.title,

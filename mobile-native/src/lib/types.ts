@@ -86,6 +86,8 @@ export interface TeamMemberSummary {
 export interface NotificationItem {
   id: string;
   severity: 'info' | 'warning' | 'critical';
+  /** Server kind: owner, task, approval, sos, call, info… Decides the pop-up style. */
+  kind?: string;
   title: string;
   body: string;
   href: string;

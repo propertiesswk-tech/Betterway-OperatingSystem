@@ -4,7 +4,8 @@ import { syncSchema } from './schema'
 import { seedReference } from './seed'
 import { buildApp } from './app'
 import { triggerBackgroundCbuaeSync } from './domain/live-rates-db'
-import { startScheduler, stopScheduler } from './scheduler'
+import { registerScheduledJob, startScheduler, stopScheduler } from './scheduler'
+import { runCaseLoginSlaSweep } from './domain/case-workflow'
 import { pgPubSub } from './lib/pg-pubsub'
 import { validateMeta } from '../shared/entities'
 
@@ -26,6 +27,10 @@ async function main() {
     await seedReference()
     app = await buildApp(mainDb)
     await app.listen({ port: config.port, host: config.host })
+    // Hourly: stage SLA breaches and bank document requests left open > 48h, sent to each case's team.
+    registerScheduledJob('case-login-sla-sweep', () => {
+      runCaseLoginSlaSweep()
+    })
     const schedStarted = startScheduler()
     triggerBackgroundCbuaeSync(mainDb, 6, 'Server Boot Live CBUAE Sync')
     console.log(

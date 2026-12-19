@@ -113,18 +113,17 @@ export function MortgageToolsView() {
             <StatTile label="Total cash needed" value={aed(r.cashNeeded, { compact: true })} hint="Down payment + buying costs" icon={<Receipt className="h-4 w-4" />} />
           </div>
 
-          <Card title="Buying costs" subtitle="Typical Dubai fees on a mortgaged purchase, VAT included where it applies.">
+          <Card title="Buying costs" subtitle="Typical Dubai fees on a mortgaged resale purchase, VAT included where it applies. Same fee model as the Betterway proposal.">
             <dl className="divide-y text-[14px]" style={{ borderColor: PP.line }}>
-              {[
-                ['DLD transfer fee (4% + AED 580)', r.costs.dldTransferFee],
-                ['Trustee office fee', r.costs.trusteeFee],
-                ['Mortgage registration (0.25% + AED 290)', r.costs.mortgageRegFee],
-                ['Bank valuation', r.costs.bankValuationFee],
-                ['Bank arrangement fee (up to 1%, shown at 0.5%)', r.costs.bankArrangementFee],
-              ].map(([k, v]) => (
-                <div key={String(k)} className="flex items-center justify-between py-2.5" style={{ borderColor: PP.line }}>
-                  <dt style={{ color: PP.body }}>{k}</dt>
-                  <dd className="tabular-nums font-medium" style={{ color: PP.ink }}>{aed(Number(v))}</dd>
+              {r.costs.lines.map((l) => (
+                <div key={l.key} className="flex items-center justify-between gap-3 py-2.5" style={{ borderColor: PP.line }}>
+                  <dt style={{ color: PP.body }}>
+                    {l.label}
+                    <span className="block text-[12px]" style={{ color: PP.muted }}>
+                      {l.basis}
+                    </span>
+                  </dt>
+                  <dd className="tabular-nums font-medium" style={{ color: PP.ink }}>{aed(l.amountAed)}</dd>
                 </div>
               ))}
               <div className="flex items-center justify-between py-2.5 font-semibold" style={{ borderColor: PP.line }}>

@@ -3,6 +3,7 @@ import { q } from '../db'
 import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { bad, forbidden, nowIso, safeJson, todayStr } from '../util'
+import { alertStickyNote, alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
 import { body, idOf } from './helpers'
 
 export const homeBoardRoutes: FastifyPluginAsync = async app => {
@@ -65,12 +66,15 @@ export const homeBoardRoutes: FastifyPluginAsync = async app => {
       now,
       now,
     )
+    const task = q.get<Record<string, any>>(`SELECT * FROM tasks WHERE id = ?`, id)
+    if (task) alertTaskAssigned(task, user)
     reply.code(201)
-    return { ok: true, task: q.get(`SELECT * FROM tasks WHERE id = ?`, id) }
+    return { ok: true, task }
   })
 
   app.patch('/api/home/tasks/:id', async req => {
     const id = idOf((req.params as { id: string }).id)
+    const before = assertCanChangeTask(id, req.user!)
     const b = body<{ status?: string; priority?: string; title?: string; due_date?: string }>(req)
     q.run(
       `UPDATE tasks
@@ -87,11 +91,14 @@ export const homeBoardRoutes: FastifyPluginAsync = async app => {
       nowIso(),
       id,
     )
-    return { ok: true, task: q.get(`SELECT * FROM tasks WHERE id = ?`, id) }
+    const task = q.get<Record<string, any>>(`SELECT * FROM tasks WHERE id = ?`, id)
+    if (task) alertTaskStatus(task, before.status, req.user!)
+    return { ok: true, task }
   })
 
   app.post('/api/home/tasks/:id/followups', async (req, reply) => {
     const taskId = idOf((req.params as { id: string }).id)
+    assertCanChangeTask(taskId, req.user!)
     const b = body<{ note?: string; channel?: string; outcome?: string; next_action?: string; next_followup_date?: string }>(req)
     const note = String(b.note ?? '').trim()
     if (!note) throw bad('Follow-up note is required')
@@ -141,8 +148,10 @@ export const homeBoardRoutes: FastifyPluginAsync = async app => {
       now,
       now,
     )
+    const note = q.get<Record<string, any>>(`SELECT * FROM sticky_notes WHERE id = ?`, id)
+    if (note) alertStickyNote(note, user)
     reply.code(201)
-    return { ok: true, note: q.get(`SELECT * FROM sticky_notes WHERE id = ?`, id) }
+    return { ok: true, note }
   })
 
   app.patch('/api/home/notes/:id', async req => {

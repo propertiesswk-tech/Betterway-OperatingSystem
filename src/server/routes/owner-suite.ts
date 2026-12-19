@@ -16,6 +16,7 @@ import { getSetting, setSettings } from '../settings'
 import { bad, forbidden, fromCents, notFound, nowIso, r2, todayStr, toCents } from '../util'
 import { listPendingOwnerDecisions } from './owner-home'
 import { body, idOf, logAudit, reqCtx } from './helpers'
+import { alertDecisionOutcome } from '../domain/task-alerts'
 
 function syncPairedOwnerApproval(
   refTable: string,
@@ -200,6 +201,12 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
   app.get('/api/owner-suite/decisions', handleListDecisions)
 
   const handleDecide = async (req: any) => {
+    const result: any = await decideOnce(req)
+    alertDecisionOutcome(result?.approval, req.user!, String((req.body as any)?.note || ''))
+    return result
+  }
+
+  const decideOnce = async (req: any) => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners can approve or reject executive decisions')
     const id = idOf((req.params as { id: string }).id)
     const b = body<{ decision?: 'APPROVED' | 'REJECTED'; note?: string; kind?: string }>(req)

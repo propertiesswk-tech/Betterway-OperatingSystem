@@ -5,7 +5,6 @@ import { verifyPassword } from '../auth'
 import { checkDbRateLimit } from '../lib/pg-pubsub'
 import { storage } from '../integrations/storage'
 import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
-import { notify, notifyByEmail } from '../notify'
 import {
   attachClientPortalCookie,
   checkDbLockout,
@@ -20,6 +19,8 @@ import {
   validateClientPortalFile,
 } from '../lib/website-security'
 import {
+  afterCaseDocumentUploaded,
+  afterClientPortalNote,
   getCaseLoginByIdOrRef,
   loadCaseLoginChildren,
   sanitizeCaseLoginForClient,
@@ -192,21 +193,8 @@ export const clientPortalRoutes: FastifyPluginAsync = async app => {
     )
     q.run(`UPDATE case_logins SET updated_at = ? WHERE id = ?`, now, row.id)
 
-    notify(
-      row.created_by_user_id,
-      `Client Note · ${row.ref_id}`,
-      `${authorName}: ${parsed.message.slice(0, 120)}`,
-      `/case-logins/${row.id}`,
-      'info',
-      `portal-note:${row.id}:${Date.now()}`,
-    )
-    notifyByEmail(
-      'manager@betterwaymortgages.ae',
-      `Client Note · ${row.ref_id}`,
-      `${authorName}: ${parsed.message.slice(0, 120)}`,
-      `/case-logins/${row.id}`,
-      'info',
-    )
+    // Advisor, coordinator and team manager on this case all see the client's message.
+    afterClientPortalNote(row, authorName, parsed.message)
 
     const { docs, notes } = loadCaseLoginChildren(row.id)
     return reply.code(200).send({
@@ -332,14 +320,8 @@ export const clientPortalRoutes: FastifyPluginAsync = async app => {
     )
     q.run(`UPDATE case_logins SET updated_at = ? WHERE id = ?`, now, row.id)
 
-    notify(
-      row.created_by_user_id,
-      `Document Uploaded · ${row.ref_id}`,
-      `${uploaderName} uploaded ${docRow.doc_name} (${cleanName})`,
-      `/case-logins/${row.id}`,
-      'info',
-      `portal-doc:${docRow.id}:${Date.now()}`,
-    )
+    // Tell the case team and close any bank request this document answers.
+    afterCaseDocumentUploaded(row.id, String(docRow.doc_name || cleanName), { userId: null, name: uploaderName, viaPortal: true })
 
     const updated = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, row.id)!
     const { docs, notes } = loadCaseLoginChildren(row.id)

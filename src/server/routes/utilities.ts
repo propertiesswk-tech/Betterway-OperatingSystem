@@ -3,7 +3,10 @@ import { z } from 'zod'
 import { q } from '../db'
 import { buildMasterBackupWorkbook } from '../domain/master-workbook'
 import { buildProposalWorkbook } from '../domain/proposal-workbook'
-import { bankOptionDefaults, DEFAULT_FEES, type ProposalInput } from '../../shared/mortgage/proposal-sheet'
+import { calculateProposal } from '../../shared/mortgage/proposal-sheet'
+import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
+import { latestDbEiborSnapshot } from '../domain/live-rates-db'
+import { buildProposalInputFromRequest, proposalRequestSchema } from './mortgage-desk'
 import { scrubPiiForLlm } from '../lib/pii-shield'
 import { renderHtmlPdf } from '../lib/pdf-chromium'
 import { can } from '../engine'
@@ -12,31 +15,13 @@ import { cleanDocumentHtml } from './studio'
 import { bad, forbidden, notFound, nowIso } from '../util'
 import { body, idOf } from './helpers'
 
-const proposalExcelSchema = z.object({
-  clientName: z.string().trim().min(1).default('Valued Client'),
-  leadRef: z.string().trim().optional(),
+// Same request shape as POST /api/mortgage-desk/proposal, so the workbook carries every edited fee,
+// insurance, valuation and loan figure from the desk (older callers that only send bank codes still work).
+const proposalExcelSchema = proposalRequestSchema.extend({
+  clientName: z.string().trim().min(1).max(120).default('Valued Client'),
   emirate: z.string().trim().default('Dubai'),
   mortgageType: z.string().trim().default('Resale Purchase'),
-  employment: z.enum(['Salaried', 'Self Employed (Full Doc)', 'Self Employed (Low Doc)', 'Non-Resident (Salaried)', 'Non-Resident (Self Employed)']).default('Salaried'),
-  residency: z.enum(['UAE Resident (Expat)', 'UAE National', 'Non-Resident']).default('UAE Resident (Expat)'),
-  transactionType: z.enum(['Resale', 'Handover', 'Buyout', 'Equity Release', 'Buyout + Equity']).default('Resale'),
-  propertyValueAed: z.coerce.number().positive(),
-  otherLoanEmiAed: z.coerce.number().min(0).default(0),
-  hideBankNames: z.boolean().default(false),
-  options: z
-    .array(
-      z.object({
-        bankCode: z.string().trim().min(1),
-        loanProfile: z.enum(['STL', 'NSTL', 'SE_FULL', 'SE_LOW', 'NR']).default('STL'),
-        financePct: z.coerce.number().min(1).max(90).default(80),
-        tenureMonths: z.coerce.number().int().min(12).max(300).default(300),
-        fixedRatePct: z.coerce.number().positive().max(20).optional(),
-        fixedMonths: z.coerce.number().int().min(0).max(300).optional(),
-        followOnRatePct: z.coerce.number().positive().max(20).optional(),
-      }),
-    )
-    .min(1)
-    .max(6),
+  hideBankNames: z.boolean().optional(),
 })
 
 export const utilitiesRoutes: FastifyPluginAsync = async app => {
@@ -63,32 +48,16 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
 
   app.post('/api/utilities/proposal-excel', async (req, reply) => {
     const p = proposalExcelSchema.parse(req.body ?? {})
-    const resolvedOptions = p.options.map(opt => {
-      const def = bankOptionDefaults(opt.bankCode, opt.loanProfile, opt.financePct, opt.tenureMonths)
-      if (!def.bankCode) throw bad(`Unknown proposal bank code: ${opt.bankCode}`)
-      return {
-        ...def,
-        loanProfile: opt.loanProfile,
-        financePct: opt.financePct,
-        tenureMonths: opt.tenureMonths,
-        fixedRatePct: opt.fixedRatePct ?? def.fixedRatePct,
-        fixedMonths: opt.fixedMonths ?? def.fixedMonths,
-        followOnRatePct: opt.followOnRatePct ?? def.followOnRatePct,
-      }
+    const snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
+    const proposalInput = buildProposalInputFromRequest(p, snap.eibor)
+    const check = calculateProposal(proposalInput)
+    if (!check.ready) throw bad(check.problems.join(' '))
+    const hideBankNames = Boolean(p.hideBankNames ?? p.blindBankMode)
+    const bankAliases: Record<string, string> = {}
+    check.outcomes.forEach((o, i) => {
+      const alias = p.options[i]?.blindAlias
+      if (o?.ok && alias) bankAliases[o.result.bank.name] = alias
     })
-
-    const proposalInput: ProposalInput = {
-      employment: p.employment,
-      residency: p.residency,
-      firstProperty: true,
-      transactionType: p.transactionType,
-      propertyValueAed: p.propertyValueAed,
-      otherLoanEmiAed: p.otherLoanEmiAed,
-      fees: { ...DEFAULT_FEES },
-      partPaymentAed: 0,
-      partPaymentMonth: 0,
-      options: resolvedOptions,
-    }
 
     const buf = await buildProposalWorkbook(
       {
@@ -97,7 +66,8 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
         advisorName: req.user!.name,
         emirate: p.emirate,
         mortgageType: p.mortgageType,
-        hideBankNames: p.hideBankNames,
+        hideBankNames,
+        bankAliases,
       },
       proposalInput,
     )

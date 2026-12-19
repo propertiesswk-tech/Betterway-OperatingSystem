@@ -74,7 +74,12 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
     const user = req.user!
     assertStaffOrExternalInside(user)
     reply.hijack()
+    // Keep the CORS headers set for allowed origins: writing to the raw response would otherwise drop them.
+    const corsHeaders = Object.fromEntries(
+      Object.entries(reply.getHeaders()).filter(([k, v]) => v !== undefined && (k.toLowerCase().startsWith('access-control-') || k.toLowerCase() === 'vary')),
+    ) as Record<string, string | number | string[]>
     reply.raw.writeHead(200, {
+      ...corsHeaders,
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',

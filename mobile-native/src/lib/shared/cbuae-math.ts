@@ -1,3 +1,6 @@
+
+import { buildClosingCostLines, DEFAULT_FEES, type CostLine, type ProposalFees, type TransactionType } from './proposal-sheet';
+
 export type CbuaeResidency = 'uae_national' | 'expat_resident' | 'non_resident';
 export type CbuaeBorrowerProfile =
   | 'salaried'
@@ -207,7 +210,7 @@ export function calculateAssessedMonthlyIncome(input: IncomeAssessmentInput): In
       if (directorSal > 0) policyWarnings.push('Director salary is not added on the turnover method: the margin already covers it.');
       grossMonthlyBeforeHaircutAed = Math.round(bizMonthly + rentalMonthlyAddBackAed);
       formulaHeadline = 'Self-Employed 12M Company Credit Turnover (CTO)';
-      formulaDetail = `(AED ${Math.round(turnover).toLocaleString('en-US')} × ${marginPct}% margin × ${sharePct}% share) ÷ 12${rentalMonthlyAddBackAed > 0 ? ` + AED ${rentalMonthlyAddBackAed.toLocaleString('en-US')} (80% rent)` : ''}`;
+      formulaDetail = `(AED ${Math.round(turnover).toLocaleString('en-US')} × ${marginPct}% margin × ${sharePct}% share) ÷ 12${rentalMonthlyAddBackAed > 0 ? ` + AED ${rentalMonthlyAddBackAed.toLocaleString('en-US')} (${rentalPct}% rent/12)` : ''}`;
     } else if (seMethod === 'audited_net_profit' && hasAuditInput) {
       usedFormulaDerivation = true;
       const rawY1 = input.netProfitYear1Aed != null ? Number(input.netProfitYear1Aed) : NaN;
@@ -262,7 +265,7 @@ export function calculateAssessedMonthlyIncome(input: IncomeAssessmentInput): In
       formulaHeadline = 'Self-Employed 2-Year Audited Net Profit';
       formulaDetail = `((${profitNote}${dep > 0 ? ` + AED ${Math.round(dep).toLocaleString('en-US')} depr.` : ''}) × ${sharePct}% share) ÷ 12${
         directorSal > 0 ? ` + AED ${Math.round(directorSal).toLocaleString('en-US')} dir. salary` : ''
-      }${rentalMonthlyAddBackAed > 0 ? ` + AED ${rentalMonthlyAddBackAed.toLocaleString('en-US')} (80% rent)` : ''}`;
+      }${rentalMonthlyAddBackAed > 0 ? ` + AED ${rentalMonthlyAddBackAed.toLocaleString('en-US')} (${rentalPct}% rent/12)` : ''}`;
     } else if (seMethod === 'bank_credits_low_doc' && hasLowDocInput) {
       usedFormulaDerivation = true;
       const avgCredits = Math.max(0, Number(input.avgMonthlyBankCreditsAed) || 0);
@@ -291,8 +294,8 @@ export function calculateAssessedMonthlyIncome(input: IncomeAssessmentInput): In
     if (bonusMonthlyAddBackAed > 0 || rentalMonthlyAddBackAed > 0) {
       usedFormulaDerivation = true;
       formulaDetail = `AED ${Math.round(Number(input.monthlyIncomeAed) || 0).toLocaleString('en-US')} base${
-        bonusMonthlyAddBackAed > 0 ? ` + AED ${bonusMonthlyAddBackAed.toLocaleString('en-US')} (50% bonus/12)` : ''
-      }${rentalMonthlyAddBackAed > 0 ? ` + AED ${rentalMonthlyAddBackAed.toLocaleString('en-US')} (80% rent/12)` : ''}`;
+        bonusMonthlyAddBackAed > 0 ? ` + AED ${bonusMonthlyAddBackAed.toLocaleString('en-US')} (${bonusPct}% bonus/12)` : ''
+      }${rentalMonthlyAddBackAed > 0 ? ` + AED ${rentalMonthlyAddBackAed.toLocaleString('en-US')} (${rentalPct}% rent/12)` : ''}`;
     }
   }
 
@@ -363,10 +366,15 @@ export interface CbuaeEligibilityInput {
 
 export interface CbuaeClosingBreakdown {
   dldTransferFee: number;
+  /** Real estate agency fee (2% + VAT on a resale). */
+  agencyFee: number;
   trusteeFee: number;
   mortgageRegFee: number;
   bankValuationFee: number;
+  /** Bank processing fee incl. VAT (kept under its old name for existing callers). */
   bankArrangementFee: number;
+  /** Every fee line with its basis, as the Mortgage Desk shows it. */
+  lines: CostLine[];
   total: number;
 }
 
@@ -457,22 +465,48 @@ export function calculateMaxPrincipalFromEmi(maxEmiAed: number, annualRatePct: n
   return Math.floor(pv);
 }
 
-export function calculateDldClosingCosts(propertyPriceAed: number, loanAmountAed: number): CbuaeClosingBreakdown {
+/**
+ * Buying costs for the quick calculators, from the same fee model as the Mortgage Desk proposal
+ * (buildClosingCostLines), so every screen shows the same DLD, agency, registration, bank and trustee figures.
+ * Defaults: resale purchase, standard Dubai fees, bank processing 0.5% + VAT, valuation AED 3,150.
+ */
+export function calculateDldClosingCosts(
+  propertyPriceAed: number,
+  loanAmountAed: number,
+  opts: {
+    transactionType?: TransactionType;
+    fees?: Partial<ProposalFees>;
+    processingFeePct?: number;
+    valuationFeeAed?: number;
+  } = {},
+): CbuaeClosingBreakdown {
   const price = Math.max(0, Number.isFinite(propertyPriceAed) ? propertyPriceAed : 0);
   const loan = Math.max(0, Number.isFinite(loanAmountAed) ? loanAmountAed : 0);
-  const dldTransferFee = price > 0 ? Math.round(price * 0.04) + 580 : 0;
-  const trusteeFee = price <= 0 ? 0 : price >= 500_000 ? 4_200 : 2_100; // incl. 5% VAT
-  const mortgageRegFee = loan > 0 ? Math.round(loan * 0.0025) + 290 : 0;
-  const bankValuationFee = loan > 0 ? 3_150 : 0; // typical incl. VAT
-  const bankArrangementFee = loan > 0 ? Math.round(loan * 0.00525) : 0; // 0.5% + 5% VAT
-  const total = dldTransferFee + trusteeFee + mortgageRegFee + bankValuationFee + bankArrangementFee;
+  const fees: ProposalFees = { ...DEFAULT_FEES, ...(opts.fees ?? {}) };
+  const vat = 1 + Math.max(0, fees.vatPct) / 100;
+  const pfPct = opts.processingFeePct ?? 0.5;
+  const processing = loan > 0 ? Math.round(loan * (pfPct / 100) * vat) : 0;
+  const valuation = loan > 0 ? Math.round(opts.valuationFeeAed ?? 3_150) : 0;
+  const lines = buildClosingCostLines({
+    propertyValueAed: price,
+    loanAmountAed: loan,
+    transactionType: opts.transactionType ?? 'Resale',
+    fees,
+    processingFee: { amountAed: processing, basis: `${pfPct}% of loan + ${fees.vatPct}% VAT` },
+    valuationFee: { amountAed: valuation, basis: 'Typical bank valuation, incl. VAT' },
+  })
+    .filter((l) => l.key !== 'down')
+    .map((l) => ({ ...l, amountAed: Math.round(l.amountAed) }));
+  const pick = (key: string) => lines.find((l) => l.key === key)?.amountAed ?? 0;
   return {
-    dldTransferFee,
-    trusteeFee,
-    mortgageRegFee,
-    bankValuationFee,
-    bankArrangementFee,
-    total,
+    dldTransferFee: pick('dld'),
+    agencyFee: pick('agency'),
+    trusteeFee: pick('trustee'),
+    mortgageRegFee: pick('mreg'),
+    bankValuationFee: pick('valuation'),
+    bankArrangementFee: pick('processing'),
+    lines,
+    total: lines.reduce((sum, l) => sum + l.amountAed, 0),
   };
 }
 

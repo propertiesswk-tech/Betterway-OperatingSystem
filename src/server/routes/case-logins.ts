@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { q } from '../db'
 import { assertCaseLoginAccess, filterCaseLoginsForActor } from '../engine'
 import { storage } from '../integrations/storage'
+import { mailConfigured, sendMail } from '../integrations/mailer'
+import { docMatchesRequest } from '../domain/case-workflow'
 import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
 import { assertCookieCsrfIfBrowser } from './helpers'
 import {
@@ -13,9 +15,11 @@ import {
   timingSafeStringEqual,
 } from '../lib/website-security'
 import {
+  afterCaseDocumentUploaded,
   analyzeBankMailDeterministic,
   appendOutboundBankMail,
   createCaseLoginRecord,
+  recordOutboundDelivery,
   getCaseLoginByIdOrRef,
   ingestBankMailWebhook,
   loadCaseLoginChildren,
@@ -103,6 +107,14 @@ const patchCaseLoginSchema = z.object({
       notes: z.string().trim().max(400).optional(),
     })
     .optional(),
+  bankDocRequest: z
+    .object({
+      id: z.string().trim().min(1).max(40),
+      status: z.enum(['PENDING', 'RECEIVED', 'SENT_TO_BANK', 'WAIVED']),
+      note: z.string().trim().max(400).optional(),
+    })
+    .optional(),
+  coordinatorUserId: z.coerce.number().int().positive().nullable().optional(),
 })
 
 const bankMailWebhookSchema = z.object({
@@ -155,14 +167,29 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
 
     const qObj = (req.query ?? {}) as Record<string, unknown>
     const stageFilter = String(qObj.stage ?? '').trim()
-    const rows = stageFilter
-      ? q.all<Record<string, any>>(
-          `SELECT * FROM case_logins WHERE deleted_at IS NULL AND pipeline_stage = ? ORDER BY id DESC LIMIT 200`,
-          stageFilter,
-        )
-      : q.all<Record<string, any>>(`SELECT * FROM case_logins WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 200`)
-
-    const visible = filterCaseLoginsForActor(rows, actor)
+    const want = Math.min(500, Math.max(1, Number(qObj.limit) || 200))
+    // Filter by access while reading, newest first, so a user's own cases are found however old they are
+    // (reading only the newest 200 company-wide used to hide older cases from advisors).
+    const BATCH = 500
+    let visible: Record<string, any>[] = []
+    let cursor = Number.MAX_SAFE_INTEGER
+    for (let page = 0; page < 400 && visible.length < want; page++) {
+      const batch = stageFilter
+        ? q.all<Record<string, any>>(
+            `SELECT * FROM case_logins WHERE deleted_at IS NULL AND pipeline_stage = ? AND id < ? ORDER BY id DESC LIMIT ${BATCH}`,
+            stageFilter,
+            cursor,
+          )
+        : q.all<Record<string, any>>(
+            `SELECT * FROM case_logins WHERE deleted_at IS NULL AND id < ? ORDER BY id DESC LIMIT ${BATCH}`,
+            cursor,
+          )
+      if (!batch.length) break
+      visible.push(...filterCaseLoginsForActor(batch, actor))
+      cursor = Number(batch[batch.length - 1]!.id)
+      if (batch.length < BATCH) break
+    }
+    visible = visible.slice(0, want)
     return {
       ok: true,
       count: visible.length,
@@ -230,10 +257,17 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
     assertCaseLoginAccess(row, actor)
 
     const parsed = patchCaseLoginSchema.parse(req.body ?? {})
+    if (parsed.coordinatorUserId !== undefined) {
+      const role = actor.bw_role ?? actor.role_name
+      if (!(actor.isOwner || role === 'OPERATIONS_MANAGER' || role === 'TEAM_MANAGER' || role === 'OFFICE_ADMIN')) {
+        throw forbidden('Only Owners, the Operations desk or the Team Manager can assign a coordinator')
+      }
+    }
     const updated = updateCaseLoginStaff(row.id, actor, parsed)
     return {
       ok: true,
       caseLogin: sanitizeCaseLoginForStaff(updated.row, updated.docs, updated.notes),
+      warnings: updated.warnings,
     }
   })
 
@@ -333,6 +367,7 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
       row.id,
     )
     q.run(`UPDATE case_logins SET updated_at = ? WHERE id = ?`, now, row.id)
+    afterCaseDocumentUploaded(row.id, String(docRow.doc_name || cleanName), { userId: actor.id, name: actor.name, viaPortal: false })
 
     const updated = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, row.id)!
     const { docs, notes } = loadCaseLoginChildren(row.id)
@@ -371,11 +406,43 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
         body: mailBody,
         attachments: b.attachments,
       })
+      // Send it for real when SMTP is set up; otherwise it stays logged and the coordinator uses "Open in Mail".
+      let delivery: { sent: boolean; error?: string } = { sent: false, error: 'SMTP is not set up: email logged only' }
+      if (mailConfigured() && b.toEmail) {
+        const wanted = (b.attachments ?? []).map(a => String(a))
+        const attachments: Array<{ filename: string; content: Buffer; contentType?: string }> = []
+        let bytes = 0
+        if (wanted.length) {
+          const docRows = q.all<Record<string, any>>(
+            `SELECT doc_name, file_name, mime_type, storage_path FROM case_login_documents WHERE case_login_id = ? AND storage_path IS NOT NULL`,
+            row.id,
+          )
+          for (const d of docRows) {
+            if (!wanted.some(w => docMatchesRequest(String(d.doc_name), w) || w === d.file_name)) continue
+            const content = await storage.getObject(String(d.storage_path)).catch(() => null)
+            if (!content || bytes + content.length > 20 * 1024 * 1024) continue
+            bytes += content.length
+            attachments.push({ filename: safeFileName(String(d.file_name || d.doc_name)), content, contentType: d.mime_type || undefined })
+          }
+        }
+        delivery = await sendMail({
+          to: b.toEmail,
+          subject: String(res.message.subject),
+          text: mailBody,
+          replyTo: actor.email,
+          fromName: `${actor.name} (Betterway)`,
+          attachments,
+        })
+        recordOutboundDelivery(row.id, String(res.message.id), delivery)
+      }
+      const fresh = getCaseLoginByIdOrRef(String(row.id)) ?? res.row
+      const children = loadCaseLoginChildren(row.id)
       return {
         ok: true,
         direction,
         message: res.message,
-        caseLogin: sanitizeCaseLoginForStaff(res.row, res.docs, res.notes),
+        delivery,
+        caseLogin: sanitizeCaseLoginForStaff(fresh, children.docs, children.notes),
       }
     }
 

@@ -1,5 +1,5 @@
 import React, { Component, Suspense, lazy } from 'react';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { canAccessAdminLogic, isOwnerBwUser } from '@shared/bw-staff-access';
 import { canAccessRoutePath } from '@shared/rbac-matrix';
@@ -26,6 +26,12 @@ import { PrintPage } from './print/PrintPage';
 import { Launcher } from './pages/Launcher';
 import { OwnerHome } from './pages/OwnerHome';
 import { DecisionsPage } from './pages/DecisionsPage';
+
+/** Old notification links (/case-logins/:id) open the case on the coordinator desk. */
+function CaseLoginRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/coordinator?case=${encodeURIComponent(id || '')}`} replace />;
+}
 
 // Lazy-loaded Workspace & Mortgage Desks
 const InsideApp = lazy(() => import('./pages/inside/InsideApp').then((m) => ({ default: m.InsideApp })));
@@ -312,6 +318,8 @@ export function App() {
           <Route path="/advisor-desk" element={<WrappedShellRoute><AdvisorDeskPage /></WrappedShellRoute>} />
           <Route path="/mortgage-desk" element={<WrappedShellRoute><MortgageDeskPage /></WrappedShellRoute>} />
           <Route path="/coordinator" element={<WrappedShellRoute><CoordinatorPage /></WrappedShellRoute>} />
+          {/* Older notifications linked to /case-logins/:id — open that case on the coordinator desk */}
+          <Route path="/case-logins/:id" element={<CaseLoginRedirect />} />
           <Route path="/pipeline" element={<WrappedShellRoute><PipelinePage /></WrappedShellRoute>} />
           <Route path="/sales" element={<WrappedShellRoute><SalesDisbursalPage /></WrappedShellRoute>} />
           <Route path="/sales-disbursal" element={<WrappedShellRoute><SalesDisbursalPage /></WrappedShellRoute>} />
