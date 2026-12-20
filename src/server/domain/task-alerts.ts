@@ -6,6 +6,7 @@ import { registerEngineCallbacks, registerEntityHooks, type Rec } from '../engin
 import { notify, notifyLeadership } from '../notify'
 import { forbidden, notFound } from '../util'
 import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import { assertCanAssignTask } from './task-hierarchy'
 
 type Actor = Parameters<typeof isOwnerBwUser>[0] & { id: number; name?: string | null; isOwner?: boolean }
 
@@ -117,6 +118,12 @@ export function registerTaskAlerts(): void {
     notifyLeadership: (title, body, link, kind) => notifyLeadership(title, body, link, kind),
   })
   registerEntityHooks('tasks', {
+    // Nobody gives a task to an Owner or to someone senior to them; system jobs are exempt.
+    beforeSave({ rec, old, isNew, ctx }) {
+      const actor = ctx.user as Actor | null
+      if (!actor || ctx.system || !rec.assignee_id) return
+      if (isNew || Number(old?.assignee_id) !== Number(rec.assignee_id)) assertCanAssignTask(actor, rec.assignee_id)
+    },
     afterSave({ rec, old, isNew, ctx }) {
       const actor = ctx.user as Actor | null
       if (!actor) return

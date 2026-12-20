@@ -7,10 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { Avatar, Button, Card, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api, uploadAttachments, type PickedMobileFile } from '@/lib/api';
-import { isSupervisor, useAuth } from '@/lib/auth';
+import { useAuth } from '@/lib/auth';
 import { todayDubai } from '@/lib/format';
 import { radius, space, useTheme } from '@/lib/theme';
-import { useDashboardOverview } from '@/lib/use-dashboard';
+import { useApi } from '@/lib/use-api';
 import type { TaskPriority } from '@/lib/types';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
 
@@ -34,13 +34,15 @@ export default function NewTask() {
   const insets = useSafeAreaInsets();
   const { assignee, caseId, caseLabel } = useLocalSearchParams<{ assignee?: string; caseId?: string; caseLabel?: string }>();
   const { user } = useAuth();
-  const canAssign = isSupervisor(user);
-  const team = useDashboardOverview().data?.teamTaskSummary ?? [];
+  // Only people this user may give work to: never the Owners, never anyone senior or in their line-manager chain.
+  const assignees = useApi<{ assignees: { id: number | string; name: string; designation: string; self: boolean }[] }>('/tasks/assignees');
+  const team = (assignees.data?.assignees ?? []).map((a) => ({ userId: String(a.id), name: a.name, designation: a.designation, self: a.self }));
+  const canAssign = team.length > 1;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('Normal');
   const [due, setDue] = useState(todayDubai());
-  const [to, setTo] = useState(assignee ?? user?.id ?? '');
+  const [to, setTo] = useState(String(assignee ?? user?.id ?? ''));
   const [files, setFiles] = useState<PickedMobileFile[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -88,7 +90,7 @@ export default function NewTask() {
           description: description.trim(),
           priority,
           dueDate: due,
-          assignedTo: canAssign ? to : undefined,
+          assignedTo: to || undefined,
           caseId,
         },
       });
@@ -163,20 +165,23 @@ export default function NewTask() {
             {team.map((m) => (
               <Chip
                 key={m.userId}
-                label={m.userId === user?.id ? 'Me' : m.name.split(' ')[0]}
+                label={m.self ? 'Me' : m.name.split(' ')[0]}
                 selected={to === m.userId}
                 onPress={() => setTo(m.userId)}
               />
             ))}
           </Row>
-          {to && to !== user?.id ? (
+          {to && to !== String(user?.id) ? (
             <Row>
-              <Avatar size={24} name={team.find((m) => m.userId === to)?.name} url={team.find((m) => m.userId === to)?.avatarUrl} />
+              <Avatar size={24} name={targetName} />
               <Txt variant="caption" tone="muted">
                 From {user?.name?.split(' ')[0]} → to {targetName}
               </Txt>
             </Row>
           ) : null}
+          <Txt variant="caption" tone="faint">
+            Tasks cannot be given to the Owners or to anyone senior to you.
+          </Txt>
         </View>
       ) : null}
 

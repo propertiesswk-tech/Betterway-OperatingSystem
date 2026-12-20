@@ -241,6 +241,11 @@ export function resolveRequiredApiPermission(
     pathOnly === '/api/v1/office/board' ||
     matchPrefix(pathOnly, '/api/v1/office/notes') ||
     matchPrefix(pathOnly, '/api/v1/day-log') ||
+    matchPrefix(pathOnly, '/api/v1/daily-work') ||
+    matchPrefix(pathOnly, '/api/v1/day-plan') ||
+    pathOnly === '/api/v1/team-day' ||
+    pathOnly === '/api/v1/attendance/history' ||
+    pathOnly === '/api/v1/my-day' ||
     matchPrefix(pathOnly, '/api/v1/mobile') ||
     pathOnly === '/api/v1/bootstrap' ||
     pathOnly === '/api/v1/dashboard' ||
@@ -321,8 +326,11 @@ export function resolveRequiredApiPermission(
   ) {
     return ['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all']
   }
-  if (matchPrefix(pathOnly, '/api/v1/leads')) {
+  if (matchPrefix(pathOnly, '/api/v1/leads') || matchPrefix(pathOnly, '/api/v1/follow-ups') || matchPrefix(pathOnly, '/api/v1/enquiries')) {
     return ['crm.leads_create_edit', 'crm.leads_view_all']
+  }
+  if (pathOnly === '/api/v1/bank-logins') {
+    return ['cases.login_create', 'cases.login_view_all']
   }
   if (pathOnly === '/api/v1/inside/lead-vault') {
     return ['cases.crm_vault_assign', 'crm.phone_unmask_direct', 'crm.leads_create_edit']

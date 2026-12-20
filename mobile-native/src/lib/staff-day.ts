@@ -1,0 +1,175 @@
+// The staff day in the phone app: what was done (daily work), what is planned for the next working day,
+// and how the two match. Same kinds as the server (src/server/routes/staff-day.ts).
+import type { IconName } from '@/components/icon';
+
+export const WORK_KINDS = ['CALL', 'VISIT', 'MEETING', 'BANK', 'DOCS', 'LOGIN', 'FOLLOW_UP', 'ENQUIRY', 'B2B', 'OTHER'] as const;
+export type WorkKind = (typeof WORK_KINDS)[number];
+
+export const WORK_KIND_META: Record<WorkKind, { label: string; one: string; icon: IconName; hint: string }> = {
+  CALL: { label: 'Calls', one: 'Call', icon: 'call', hint: 'Client, bank or developer calls' },
+  VISIT: { label: 'Visits', one: 'Visit', icon: 'pin', hint: 'Site, client or office visits' },
+  MEETING: { label: 'Meetings', one: 'Meeting', icon: 'team', hint: 'Meetings and presentations' },
+  BANK: { label: 'Bank work', one: 'Bank work', icon: 'bank', hint: 'Bank submissions, valuations, RM follow-up' },
+  DOCS: { label: 'Documents', one: 'Documents', icon: 'doc', hint: 'Documents collected or sent' },
+  LOGIN: { label: 'Case logins', one: 'Case login', icon: 'desk', hint: 'Case files opened or logged in' },
+  FOLLOW_UP: { label: 'Follow-ups', one: 'Follow-up', icon: 'clock', hint: 'Follow-ups on enquiries' },
+  ENQUIRY: { label: 'Enquiries', one: 'Enquiry', icon: 'personAdd', hint: 'New contacts and enquiries' },
+  B2B: { label: 'Partners', one: 'Partner work', icon: 'building', hint: 'Agencies, developers and tie-ups' },
+  OTHER: { label: 'Other work', one: 'Other', icon: 'note', hint: 'Anything else done today' },
+};
+
+export const kindMeta = (k: string) => WORK_KIND_META[(WORK_KINDS as readonly string[]).includes(k) ? (k as WorkKind) : 'OTHER'];
+
+export type WorkEntry = {
+  id: string;
+  date: string;
+  kind: WorkKind;
+  title: string;
+  contactName: string;
+  contactPhone: string;
+  company: string;
+  caseRef: string;
+  outcome: string;
+  notes: string;
+  planItemId: string | null;
+  source: string;
+  createdAt: string;
+};
+
+export type PlanState = 'done' | 'missed' | 'due' | 'planned';
+
+export type PlanItem = {
+  id: string;
+  date: string;
+  kind: WorkKind;
+  title: string;
+  contactName: string;
+  contactPhone: string;
+  company: string;
+  caseRef: string;
+  notes: string;
+  status: string;
+  state: PlanState;
+  doneEntryId: string | null;
+  doneAt: string | null;
+  missReason: string;
+  createdAt: string;
+};
+
+export const PLAN_STATE_META: Record<PlanState, { label: string; tone: 'success' | 'danger' | 'warning' | 'info' }> = {
+  done: { label: 'Done', tone: 'success' },
+  missed: { label: 'Not done', tone: 'danger' },
+  due: { label: 'Due today', tone: 'warning' },
+  planned: { label: 'Planned', tone: 'info' },
+};
+
+/** One line for a work entry or plan item: what, who, which case (without repeating what the headline already says). */
+export function itemLine(i: { kind: string; title: string; contactName: string; company: string; caseRef: string }): string {
+  const head = i.title || i.contactName || i.company || kindMeta(i.kind).one;
+  const lower = head.toLowerCase();
+  const rest = [i.contactName, i.company, i.caseRef].filter((x) => x && !lower.includes(x.trim().toLowerCase()));
+  return rest.length ? `${head} — ${rest.join(' · ')}` : head;
+}
+
+export type Attendance = {
+  checkIn: string | null;
+  checkOut: string | null;
+  status: string;
+  lateMinutes: number;
+  dailyClose: boolean;
+};
+
+export type MyDay = {
+  today: string;
+  working: boolean;
+  leader: boolean;
+  attendance: { today: Attendance & { date: string; working: boolean }; week: (Attendance & { date: string; working: boolean })[] };
+  tasks: { open: number; overdue: number; dueToday: number; assignedByMe: number };
+  enquiries: { open: number; filedToday: number } | null;
+  cases: { visible: number; byStage: Record<string, number> } | null;
+  work: { total: number; byKind: Record<string, number>; enquiries: number; caseLogins: number; tasksDone: number };
+  plan: {
+    today: { total: number; done: number; open: number };
+    next: { date: string; count: number };
+    missedWithoutReason: number;
+  };
+  followUps: { overdue: number; dueToday: number; upcoming: number; unscheduled: number } | null;
+  bankLogins: { total: number; active: number; byStatus: Record<string, number>; withoutBank: number } | null;
+  team: {
+    staff: number;
+    checkedIn: number;
+    late: number;
+    planned: number;
+    planDone: number;
+    planMissed: number;
+    planPending: number;
+    workLogged: number;
+  } | null;
+};
+
+export type WorkField = 'title' | 'contactName' | 'contactPhone' | 'company' | 'caseRef';
+export type WorkValues = Record<WorkField | 'outcome' | 'notes', string>;
+export const EMPTY_WORK: WorkValues = { title: '', contactName: '', contactPhone: '', company: '', caseRef: '', outcome: '', notes: '' };
+
+/** The details asked for each kind of work, in order. */
+export const KIND_FIELDS: Record<WorkKind, WorkField[]> = {
+  CALL: ['contactName', 'contactPhone', 'caseRef'],
+  VISIT: ['title', 'company', 'contactName'],
+  MEETING: ['title', 'company', 'contactName'],
+  BANK: ['company', 'caseRef', 'title'],
+  DOCS: ['contactName', 'caseRef', 'title'],
+  LOGIN: ['contactName', 'caseRef', 'company'],
+  FOLLOW_UP: ['contactName', 'contactPhone', 'caseRef'],
+  ENQUIRY: ['contactName', 'contactPhone', 'company'],
+  B2B: ['company', 'contactName', 'contactPhone'],
+  OTHER: ['title'],
+};
+
+export function fieldLabel(kind: WorkKind, field: WorkField): string {
+  if (field === 'company') return kind === 'BANK' || kind === 'LOGIN' ? 'Bank' : kind === 'VISIT' ? 'Place / company' : 'Company';
+  if (field === 'title') return kind === 'VISIT' ? 'Purpose of visit' : kind === 'MEETING' ? 'Meeting about' : kind === 'OTHER' ? 'What was it' : 'What for';
+  return { contactName: 'Client / contact name', contactPhone: 'Phone', caseRef: 'Case or enquiry reference' }[field];
+}
+
+// Same statuses as the web OS bank-login tracker (BANK_LOGIN_STATUSES in src/shared/entities/mortgage.ts).
+export const BANK_STATUSES = [
+  'Prepared',
+  'Emailed to Bank',
+  'Bank Revert — Docs Requested',
+  'Underwriting',
+  'Pre-Approved',
+  'Valuation',
+  'FOL Issued',
+  'Disbursed',
+  'Declined',
+  'Withdrawn',
+  'Client Moved to Another Bank',
+];
+export const CLOSED_BANK_STATUSES = new Set(['Disbursed', 'Declined', 'Withdrawn', 'Client Moved to Another Bank']);
+export const bankStatusTone = (s: string): 'success' | 'danger' | 'warning' | 'info' =>
+  s === 'Disbursed' || s === 'FOL Issued' || s === 'Pre-Approved'
+    ? 'success'
+    : s === 'Declined' || s === 'Withdrawn' || s === 'Client Moved to Another Bank'
+      ? 'danger'
+      : s.startsWith('Bank Revert')
+        ? 'warning'
+        : 'info';
+
+/** A case file (case login) as /case-logins returns it. */
+export type CaseFile = {
+  id: string;
+  refId: string;
+  permanentRef: string;
+  createdByName: string;
+  coordinatorName: string | null;
+  createdDateDubai: string;
+  pipelineStage: string;
+  propertyDetails: Record<string, any>;
+  mainApplicant: Record<string, any>;
+  coBorrower: Record<string, any> | null;
+  bankLogins: { bankName: string; status: string }[];
+  documents: { id: string; name: string; status: string; mandatory: boolean; category: string }[];
+  notes: { id: string; authorName: string; message: string; createdAt: string }[];
+  stageHistory: { stage: string; updatedAt: string; updatedBy?: string; note?: string }[];
+  updatedAt: string;
+};

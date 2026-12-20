@@ -13,12 +13,11 @@ import {
   SirenTopBar,
   type SirenAvatarPeer,
 } from '@/components/siren-ui';
-import { TaskRow } from '@/components/task-row';
+import { StaffDayHome } from '@/components/staff-day-home';
 import {
   Avatar,
   Card,
   Divider,
-  EmptyState,
   ErrorBanner,
   IconBubble,
   KpiTile,
@@ -186,6 +185,15 @@ export default function Home() {
         <AppUpdateBanner />
         {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
 
+        {/* THE STAFF DAY, IN ORDER: attendance, tasks, enquiry, cases, daily work, next-day plan, follow-ups, bank logins */}
+        <StaffDayHome dashboard={data ?? undefined} onTask={updateTask} />
+
+        <View style={{ marginTop: space.xl, marginBottom: space.sm }}>
+          <Txt variant="label" tone="faint">
+            More
+          </Txt>
+        </View>
+
         <SirenReminderHero
           icon={reminderProps.icon}
           title={reminderProps.title}
@@ -327,9 +335,9 @@ export default function Home() {
             {/* ROLE WORKFLOWS, TASKS, TEAM PULSE & DEADLINES */}
             {filter === 'all' || filter === 'priority' || filter === 'pipeline' ? (
               owner ? (
-                <OwnerSections data={data} onTask={updateTask} showTeamPulse={filter !== 'priority'} />
+                <OwnerSections data={data} showTeamPulse={filter !== 'priority'} />
               ) : (
-                <StaffSections data={data} onTask={updateTask} />
+                <StaffSections data={data} />
               )
             ) : null}
 
@@ -424,15 +432,7 @@ function LatestActivitySection({
   );
 }
 
-function OwnerSections({
-  data,
-  onTask,
-  showTeamPulse,
-}: {
-  data: DashboardOverview;
-  onTask: (t: Task) => void;
-  showTeamPulse: boolean;
-}) {
+function OwnerSections({ data, showTeamPulse }: { data: DashboardOverview; showTeamPulse: boolean }) {
   const t = useTheme();
   const k = data.kpis;
   const critical = data.teamTasks.filter(
@@ -543,38 +543,16 @@ function OwnerSections({
       ) : null}
 
       <Deadlines data={data} />
-      <MyTasks data={data} onTask={onTask} />
     </View>
   );
 }
 
-function StaffSections({ data, onTask }: { data: DashboardOverview; onTask: (t: Task) => void }) {
+// Tasks now sit in section 2 of the staff day at the top of Home.
+function StaffSections({ data }: { data: DashboardOverview }) {
   return (
     <View>
-      <MyTasks data={data} onTask={onTask} />
       <Deadlines data={data} />
     </View>
-  );
-}
-
-function MyTasks({ data, onTask }: { data: DashboardOverview; onTask: (t: Task) => void }) {
-  const open = data.myTasks.filter((x) => x.status !== 'Done').slice(0, 6);
-  return (
-    <>
-      <SectionHeader title="My tasks" action="Add +" onAction={() => router.push('/new-task')} />
-      <Card padded={false}>
-        {open.length ? (
-          open.map((task, i) => (
-            <View key={task.id}>
-              {i ? <Divider inset={52} /> : null}
-              <TaskRow task={task} onChange={onTask} />
-            </View>
-          ))
-        ) : (
-          <EmptyState icon="checkCircle" title="All clear" body="No open tasks. Nice work." />
-        )}
-      </Card>
-    </>
   );
 }
 
