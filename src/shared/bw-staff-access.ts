@@ -518,6 +518,32 @@ export function getOwnerSuiteTitle(user: BwAccessUser | null | undefined): strin
   return 'Co-Owner Executive Suite'
 }
 
+/**
+ * Job seniority for giving out work, higher is more senior. Follows the tiers at the top of this file:
+ * Co-Owners, then Office Administration, then the managers and the Marketing & IT lead, then advisors.
+ */
+export const BW_ROLE_SENIORITY: Readonly<Record<BwRole, number>> = {
+  OWNER: 4,
+  OFFICE_ADMIN: 3,
+  TEAM_MANAGER: 2,
+  OPERATIONS_MANAGER: 2,
+  HR_MANAGER: 2,
+  IT_MARKETING: 2,
+  ADVISOR: 1,
+}
+
+/**
+ * Whether a person in role `from` may give a task to a person in role `to`.
+ * Nobody gives a task to a Co-Owner, and nobody gives a task to a more senior role;
+ * colleagues at the same level and juniors are fine. A task for yourself is always fine (the caller checks that).
+ * Unknown roles fail closed.
+ */
+export function canAssignTaskByRole(from: BwRole | null | undefined, to: BwRole | null | undefined): boolean {
+  if (!from || !to) return false
+  if (to === 'OWNER') return false
+  return BW_ROLE_SENIORITY[from] >= BW_ROLE_SENIORITY[to]
+}
+
 export function isExemptFromOperationalTracking(user: BwAccessUser | null | undefined): boolean {
   const role = resolveBwRole(user)
   return role === 'OWNER' || role === 'OFFICE_ADMIN'

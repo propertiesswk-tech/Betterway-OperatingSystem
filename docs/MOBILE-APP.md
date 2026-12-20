@@ -17,6 +17,15 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
   - **Management (`TEAM_MANAGER`, `OPERATIONS_MANAGER`, `OFFICE_ADMIN`):** `Today` · `Tasks` · `Pipeline` · `Team`
   - **Advisor / Staff (`ADVISOR`, `HR_MANAGER`, `IT_MARKETING`):** `Today` · `Tasks` · `Pipeline` · `Me`
   - *Note:* Team Inbox is hidden in `mobile-native/` because messaging and PBX calling live in **Betterway Inside** (`betterwayinside://`).
+- **Staff day on Home (`src/components/staff-day-home.tsx`, `GET /api/v1/my-day`):** numbered sections in this order:
+  1. **Attendance:** check in / close day, the last 7 days, day off; leaders see a team line. Owners are not tracked.
+  2. **Tasks:** assigned to me, given by me and still open, assign a task (`new-task.tsx`, people from `GET /api/v1/tasks/assignees`: never an Owner, never anyone senior).
+  3. **File an enquiry (`new-lead.tsx`):** client details, contact, source, employment and income, liabilities, property, co-borrower, with a required checklist and a live DBR card.
+  4. **My cases (`my-cases.tsx`, `case-file/[id].tsx`, `enquiry/[id].tsx`):** the person's own case files and enquiries only; managers see the cases they manage.
+  5. **Daily work (`day-log.tsx`):** calls, visits, meetings, bank, documents, logins, follow-ups, enquiries, B2B, other, per day.
+  6. **Next-day plan (`day-plan.tsx`):** planned in the same sections, ticked off by matching work; missed items need a reason. Leaders check plan against work in `team-day.tsx` (juniors only).
+  7. **Follow-ups (`follow-ups.tsx`):** overdue, today and upcoming, with call / WhatsApp and a log form.
+  8. **Bank logins (`bank-logins.tsx`):** every bank login with its status and history, and cases not yet sent to a bank.
 - **Byte-Identical Mortgage Math (`src/lib/shared/`):** `types.ts`, `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, and `workflow.ts` remain byte-for-byte identical to `src/shared/mortgage/` (enforced in CI by `tests/mobile-native-parity.ts`).
 - **Update Detection:** Sends `X-BW-Client: native` and `X-BW-App-Build: 50`, polling `GET /api/v1/mobile/update-status` and `/api/v1/public/mobile-release`.
 - **Store Checklist:** See [`mobile-native/LAUNCH.md`](../mobile-native/LAUNCH.md).

@@ -52,3 +52,29 @@ export function greeting(): string {
 export const firstName = (name: string | undefined) => (name || '').split(' ')[0];
 
 export const humanize = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+
+/** A YYYY-MM-DD date moved by n calendar days. */
+export function shiftDate(date: string, n: number): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** "Mon 21 Dec" for a YYYY-MM-DD date. */
+export function dayLabel(date: string | null | undefined): string {
+  if (!date || !/^\d{4}-\d{2}-\d{2}/.test(date)) return '';
+  return new Date(`${date.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
+/** "14:05" in Dubai time for an ISO timestamp. */
+export function clockDubai(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const ts = new Date(iso);
+  if (Number.isNaN(ts.getTime())) return '';
+  return ts.toLocaleTimeString('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit' });
+}

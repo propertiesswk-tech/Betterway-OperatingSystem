@@ -1,67 +1,78 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, RefreshControl, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Badge, Button, Card, Chip, EmptyState, Field, Row, success, Txt, warn } from '@/components/ui';
+import { Icon } from '@/components/icon';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
+import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, IconBubble, Row, SectionHeader, Skeleton, success, Txt, warn } from '@/components/ui';
+import { WorkItemForm } from '@/components/work-item-form';
 import { api } from '@/lib/api';
-import { timeAgo } from '@/lib/format';
+import { useAuth } from '@/lib/auth';
+import { clockDubai, dayLabel, shiftDate, timeAgo } from '@/lib/format';
+import {
+  EMPTY_WORK,
+  itemLine,
+  kindMeta,
+  PLAN_STATE_META,
+  WORK_KIND_META,
+  WORK_KINDS,
+  type PlanItem,
+  type WorkEntry,
+  type WorkKind,
+  type WorkValues,
+} from '@/lib/staff-day';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
-// Mirrors DAY_LOG_KINDS in the web OS (src/lib/day-log/types.ts).
-const KINDS = [
-  ['BRIEFING', 'Briefing'],
-  ['PRESENTATION', 'Presentation'],
-  ['B2B_TIEUP', 'B2B tie-up'],
-  ['DOCS_COLLECTED', 'Documents'],
-  ['LOGIN', 'Case login'],
-  ['VISIT', 'Visit'],
-  ['CALL', 'Call'],
-  ['NEW_CONTACT', 'New contact'],
-] as const;
-type Kind = (typeof KINDS)[number][0];
-
-const NEEDS: Record<Kind, ('title' | 'contactName' | 'contactPhone' | 'company' | 'caseRef')[]> = {
-  BRIEFING: ['title'],
-  PRESENTATION: ['title', 'company'],
-  B2B_TIEUP: ['company', 'contactName', 'contactPhone'],
-  DOCS_COLLECTED: ['contactName', 'caseRef'],
-  LOGIN: ['contactName', 'caseRef'],
-  VISIT: ['title', 'company', 'contactName'],
-  CALL: ['contactName', 'contactPhone'],
-  NEW_CONTACT: ['contactName', 'contactPhone', 'company'],
-};
-const LABEL = { title: 'Title', contactName: 'Name', contactPhone: 'Phone number', company: 'Company', caseRef: 'Case or lead reference' } as const;
-
-interface Entry {
-  id: string;
-  userName: string;
+type DailyWork = {
+  today: string;
   date: string;
-  kind: Kind;
-  title: string;
-  contactName: string;
-  contactPhone: string;
-  company: string;
-  context: string;
-  createdAt: string;
-}
+  user: { id: string; name: string };
+  self: boolean;
+  canLog: boolean;
+  entries: WorkEntry[];
+  plan: PlanItem[];
+  counts: { byKind: Record<string, number>; enquiries: number; caseLogins: number; tasksDone: number };
+  team: boolean;
+  staff: { id: string; name: string }[];
+};
 
-export default function DayLog() {
+/** Daily work: what each person did today, section by section, checked against the plan made for today. */
+export default function DailyWorkScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const log = useApi<{ entries: Entry[]; team: boolean; today: string }>('/day-log', { areas: ['daylog'], pollMs: 120_000 });
-  const [kind, setKind] = useState<Kind>('CALL');
-  const [f, setF] = useState({ title: '', contactName: '', contactPhone: '', company: '', caseRef: '', context: '' });
+  const { user } = useAuth();
+  const params = useLocalSearchParams<{ userId?: string; date?: string; kind?: string }>();
+  const [who, setWho] = useState(params.userId ?? '');
+  const [date, setDate] = useState(params.date ?? '');
+  const qs = [who ? `userId=${encodeURIComponent(who)}` : '', date ? `date=${encodeURIComponent(date)}` : ''].filter(Boolean).join('&');
+  const day = useApi<DailyWork>(`/daily-work${qs ? `?${qs}` : ''}`, { pollMs: 120_000 });
+  const d = day.data;
+
+  const startKind = (WORK_KINDS as readonly string[]).includes(params.kind ?? '') ? (params.kind as WorkKind) : 'CALL';
+  const [kind, setKind] = useState<WorkKind>(startKind);
+  const [values, setValues] = useState<WorkValues>(EMPTY_WORK);
+  const [planItem, setPlanItem] = useState<PlanItem | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const logFromPlan = (p: PlanItem) => {
+    setPlanItem(p);
+    setKind(p.kind);
+    setValues({ ...EMPTY_WORK, title: p.title, contactName: p.contactName, contactPhone: p.contactPhone, company: p.company, caseRef: p.caseRef });
+    setNotice('');
+  };
 
   const save = async () => {
     setBusy(true);
     try {
-      await api('/day-log', { body: { kind, ...f } });
+      const res = await api<{ planItem: PlanItem | null }>('/daily-work', { body: { kind, ...values, planItemId: planItem?.id } });
       success();
-      setF({ title: '', contactName: '', contactPhone: '', company: '', caseRef: '', context: '' });
-      await log.reload();
+      setValues(EMPTY_WORK);
+      setPlanItem(null);
+      setNotice(res.planItem ? `Matched your plan: “${itemLine(res.planItem)}” is done.` : 'Added to today’s work.');
+      await day.reload();
     } catch (err) {
       warn();
       Alert.alert('Could not save', (err as Error).message);
@@ -70,58 +81,214 @@ export default function DayLog() {
     }
   };
 
-  const today = log.data?.today;
-  const entries = log.data?.entries ?? [];
+  const remove = (e: WorkEntry) =>
+    Alert.alert('Remove this entry?', itemLine(e), [
+      { text: 'Keep', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api(`/daily-work/${e.id}`, { method: 'DELETE' });
+            await day.reload();
+          } catch (err) {
+            Alert.alert('Could not remove', (err as Error).message);
+          }
+        },
+      },
+    ]);
+
+  const today = d?.today ?? '';
+  const dates = today ? Array.from({ length: 7 }, (_, i) => shiftDate(today, -i)) : [];
+  const byKind = WORK_KINDS.map((k) => ({ k, items: (d?.entries ?? []).filter((e) => e.kind === k) })).filter((g) => g.items.length);
+  const openPlan = (d?.plan ?? []).filter((p) => p.state !== 'done');
+
   return (
     <KeyboardScroll
       style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: space.xl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xxl, gap: space.xl }}
+      contentContainerStyle={{ padding: space.xl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xxl, gap: space.lg }}
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={log.refreshing} onRefresh={log.refresh} tintColor={t.primary} />}>
-      <Txt variant="title">My day</Txt>
-      <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
-        {KINDS.map(([k, l]) => (
-          <Chip key={k} label={l} selected={kind === k} onPress={() => setKind(k)} count={entries.filter((e) => e.date === today && e.kind === k).length} />
-        ))}
-      </Row>
-      <View style={{ gap: space.lg }}>
-        {NEEDS[kind].map((n) => (
-          <Field key={n} label={LABEL[n]} value={f[n]} onChangeText={(v) => setF({ ...f, [n]: v })} keyboardType={n === 'contactPhone' ? 'phone-pad' : 'default'} maxLength={140} />
-        ))}
-        <Field label="What happened and what is next" value={f.context} onChangeText={(v) => setF({ ...f, context: v })} multiline maxLength={2000} />
-        <Button title="Add to today" loading={busy} onPress={save} />
+      refreshControl={<RefreshControl refreshing={day.refreshing} onRefresh={day.refresh} tintColor={t.primary} />}>
+      <View>
+        <Txt variant="title">Daily work</Txt>
+        <Txt variant="caption" tone="muted">
+          {d ? `${d.self ? 'My' : `${d.user.name}’s`} work · ${d.date === today ? 'Today' : dayLabel(d.date)}` : 'Calls, visits and work done, section by section'}
+        </Txt>
       </View>
-      <View style={{ gap: space.md }}>
-        <Txt variant="bodyStrong">{log.data?.team ? 'Team log' : 'Logged'}</Txt>
-        {entries.length === 0 ? (
-          <EmptyState icon="tasks" title="Nothing logged yet" body="Add your first entry above." />
-        ) : (
-          entries.slice(0, 60).map((e) => (
-            <Card key={e.id}>
-              <View style={{ gap: 4 }}>
-                <Row style={{ justifyContent: 'space-between', gap: 8 }}>
-                  <Badge label={KINDS.find((k) => k[0] === e.kind)?.[1] ?? e.kind} tone="info" />
-                  <Txt variant="caption" tone="faint">
-                    {e.date === today ? timeAgo(e.createdAt) : e.date}
+
+      {d?.team && d.staff.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+          {d.staff.map((s) => (
+            <Chip key={s.id} label={s.id === String(user?.id) ? 'Me' : s.name.split(' ')[0]} selected={d.user.id === s.id} onPress={() => setWho(s.id)} />
+          ))}
+        </ScrollView>
+      ) : null}
+      {dates.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+          {dates.map((x, i) => (
+            <Chip key={x} label={i === 0 ? 'Today' : i === 1 ? 'Yesterday' : dayLabel(x)} selected={(d?.date ?? today) === x} onPress={() => setDate(x === today ? '' : x)} />
+          ))}
+        </ScrollView>
+      ) : null}
+
+      {day.error ? <ErrorBanner message={day.error.message} onRetry={day.reload} /> : null}
+      {!d ? (
+        <View style={{ gap: space.md }}>
+          <Skeleton height={140} />
+          <Skeleton height={220} />
+        </View>
+      ) : (
+        <>
+          <Card>
+            <Row style={{ flexWrap: 'wrap', rowGap: space.md, columnGap: space.md }}>
+              {WORK_KINDS.map((k) => (
+                <View key={k} style={{ width: '30%', minWidth: 92, gap: 2 }}>
+                  <Row style={{ gap: 6 }}>
+                    <Icon name={WORK_KIND_META[k].icon} size={14} color={d.counts.byKind[k] ? t.primary : t.textFaint} />
+                    <Txt variant="numeral" style={{ fontSize: 20 }} tone={d.counts.byKind[k] ? 'text' : 'faint'}>
+                      {d.counts.byKind[k] ?? 0}
+                    </Txt>
+                  </Row>
+                  <Txt variant="caption" tone="muted" numberOfLines={1}>
+                    {WORK_KIND_META[k].label}
+                  </Txt>
+                </View>
+              ))}
+            </Row>
+            <Txt variant="caption" tone="faint" style={{ marginTop: space.md }}>
+              Also recorded in the system: {d.counts.enquiries} enquir{d.counts.enquiries === 1 ? 'y' : 'ies'} filed · {d.counts.caseLogins} case login
+              {d.counts.caseLogins === 1 ? '' : 's'} opened · {d.counts.tasksDone} task{d.counts.tasksDone === 1 ? '' : 's'} completed
+            </Txt>
+          </Card>
+
+          <SectionHeader
+            title={`Plan for ${d.date === today ? 'today' : dayLabel(d.date)}`}
+            action={d.self ? 'Next-day plan »' : undefined}
+            onAction={d.self ? () => router.push('/day-plan') : undefined}
+          />
+          {d.plan.length ? (
+            <Card padded={false}>
+              {d.plan.map((p, i) => (
+                <View key={p.id} style={{ padding: space.md, gap: 4, borderTopWidth: i ? 1 : 0, borderColor: t.border }}>
+                  <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
+                    <Row style={{ gap: 6, flex: 1 }}>
+                      <Icon name={kindMeta(p.kind).icon} size={14} color={t.textMuted} />
+                      <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={2}>
+                        {itemLine(p)}
+                      </Txt>
+                    </Row>
+                    <Badge label={PLAN_STATE_META[p.state].label} tone={PLAN_STATE_META[p.state].tone} />
+                  </Row>
+                  {p.notes ? (
+                    <Txt variant="caption" tone="muted">
+                      {p.notes}
+                    </Txt>
+                  ) : null}
+                  {p.missReason ? (
+                    <Txt variant="caption" tone="danger">
+                      Reason: {p.missReason}
+                    </Txt>
+                  ) : null}
+                  {d.canLog && p.state === 'due' ? (
+                    <Row style={{ marginTop: 4 }}>
+                      <Button small kind="secondary" icon="check" title="Log as done" onPress={() => logFromPlan(p)} />
+                    </Row>
+                  ) : null}
+                </View>
+              ))}
+            </Card>
+          ) : (
+            <Txt variant="caption" tone="faint">
+              No plan was made for this day.
+            </Txt>
+          )}
+          {d.plan.length ? (
+            <Txt variant="caption" tone={openPlan.length ? 'warning' : 'success'}>
+              {d.plan.length - openPlan.length} of {d.plan.length} planned items done
+              {openPlan.length && d.date < today ? ` · ${openPlan.length} not done` : ''}
+            </Txt>
+          ) : null}
+
+          {d.canLog ? (
+            <>
+              <SectionHeader title="Log work done" />
+              {planItem ? (
+                <Card>
+                  <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
+                    <Txt variant="caption" style={{ flex: 1 }}>
+                      Logging your planned item: {itemLine(planItem)}
+                    </Txt>
+                    <Pressable hitSlop={10} onPress={() => setPlanItem(null)} accessibilityLabel="Stop linking to the plan item">
+                      <Icon name="close" size={14} color={t.textMuted} />
+                    </Pressable>
+                  </Row>
+                </Card>
+              ) : null}
+              <WorkItemForm kind={kind} onKind={setKind} values={values} onChange={setValues} counts={d.counts.byKind} withOutcome notesLabel="What happened and what is next" />
+              <Button title="Add to today’s work" loading={busy} onPress={save} />
+              {notice ? (
+                <Txt variant="caption" tone="success">
+                  {notice}
+                </Txt>
+              ) : (
+                <Txt variant="caption" tone="faint">
+                  Work that matches an item in today’s plan (same section and the same client, phone, company or reference) marks it done.
+                </Txt>
+              )}
+            </>
+          ) : null}
+
+          <SectionHeader title="Work done, by section" />
+          {byKind.length === 0 ? (
+            <EmptyState icon="tasks" title="Nothing logged" body={d.canLog ? 'Add your first entry above.' : 'No work was logged on this day.'} />
+          ) : (
+            byKind.map((g) => (
+              <View key={g.k} style={{ gap: space.sm }}>
+                <Row style={{ gap: space.sm }}>
+                  <IconBubble name={WORK_KIND_META[g.k].icon} color={t.primary} size={28} />
+                  <Txt variant="bodyStrong">
+                    {WORK_KIND_META[g.k].label} · {g.items.length}
                   </Txt>
                 </Row>
-                <Txt variant="bodyStrong">{e.title}</Txt>
-                {[e.contactName, e.contactPhone, e.company].filter(Boolean).length ? (
-                  <Txt variant="caption" tone="muted">
-                    {[e.contactName, e.contactPhone, e.company].filter(Boolean).join(' · ')}
-                  </Txt>
-                ) : null}
-                {e.context ? <Txt variant="body">{e.context}</Txt> : null}
-                {log.data?.team ? (
-                  <Txt variant="caption" tone="faint">
-                    {e.userName}
-                  </Txt>
-                ) : null}
+                <Card padded={false}>
+                  {g.items.map((e, i) => (
+                    <View key={e.id} style={{ padding: space.md, gap: 3, borderTopWidth: i ? 1 : 0, borderColor: t.border }}>
+                      <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
+                        <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={2}>
+                          {itemLine(e)}
+                        </Txt>
+                        <Txt variant="caption" tone="faint">
+                          {d.date === today ? timeAgo(e.createdAt) : clockDubai(e.createdAt)}
+                        </Txt>
+                      </Row>
+                      {e.contactPhone ? (
+                        <Txt variant="caption" tone="muted">
+                          {e.contactPhone}
+                        </Txt>
+                      ) : null}
+                      {e.outcome ? <Txt variant="body">Result: {e.outcome}</Txt> : null}
+                      {e.notes ? (
+                        <Txt variant="caption" tone="muted">
+                          {e.notes}
+                        </Txt>
+                      ) : null}
+                      <Row style={{ gap: space.sm, marginTop: 2 }}>
+                        {e.planItemId ? <Badge label="From plan" tone="success" /> : null}
+                        {e.source === 'follow-up' ? <Badge label="Follow-up log" tone="info" /> : null}
+                        {d.canLog ? (
+                          <Pressable hitSlop={10} onPress={() => remove(e)} accessibilityLabel="Remove entry" style={{ marginLeft: 'auto' }}>
+                            <Icon name="trash" size={15} color={t.textFaint} />
+                          </Pressable>
+                        ) : null}
+                      </Row>
+                    </View>
+                  ))}
+                </Card>
               </View>
-            </Card>
-          ))
-        )}
-      </View>
+            ))
+          )}
+        </>
+      )}
     </KeyboardScroll>
   );
 }

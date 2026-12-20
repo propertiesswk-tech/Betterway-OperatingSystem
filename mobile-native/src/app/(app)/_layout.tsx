@@ -26,7 +26,15 @@ export default function AppLayout() {
       <Stack.Screen name="new-task" options={sheet} />
       <Stack.Screen name="new-lead" options={sheet} />
       <Stack.Screen name="day-close" options={sheet} />
-      <Stack.Screen name="day-log" options={{ title: 'My day' }} />
+      {/* The staff day: big titles sit in each screen, so the header only carries Back. */}
+      <Stack.Screen name="day-log" options={{ title: '' }} />
+      <Stack.Screen name="day-plan" options={{ title: '' }} />
+      <Stack.Screen name="team-day" options={{ title: '' }} />
+      <Stack.Screen name="follow-ups" options={{ title: '' }} />
+      <Stack.Screen name="bank-logins" options={{ title: '' }} />
+      <Stack.Screen name="my-cases" options={{ title: '' }} />
+      <Stack.Screen name="enquiry/[id]" options={{ title: '' }} />
+      <Stack.Screen name="case-file/[id]" options={{ title: '' }} />
       <Stack.Screen name="bio-setup" options={{ ...sheet, sheetAllowedDetents: [0.5] }} />
       <Stack.Screen name="advance" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
       <Stack.Screen name="check-in" options={{ presentation: 'fullScreenModal', headerShown: false }} />

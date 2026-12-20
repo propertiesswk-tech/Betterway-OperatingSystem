@@ -1340,6 +1340,57 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
     CREATE INDEX IF NOT EXISTS ix_csvd_staff ON company_staff_vault_docs(staff_user_id, id);
     `,
   },
+  {
+    // Daily work (what each person did, by kind, on the day) and the next-day plan it is checked against.
+    // A plan item turns Done only when a daily work entry is logged against it; one left open after its date is "not done".
+    id: '025_daily_work_and_day_plans',
+    sql: `
+    CREATE TABLE IF NOT EXISTS daily_work_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL DEFAULT '',
+      work_date TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      title TEXT NOT NULL DEFAULT '',
+      contact_name TEXT NOT NULL DEFAULT '',
+      contact_phone TEXT NOT NULL DEFAULT '',
+      company TEXT NOT NULL DEFAULT '',
+      case_ref TEXT NOT NULL DEFAULT '',
+      outcome TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      plan_item_id INTEGER,
+      source TEXT NOT NULL DEFAULT 'manual',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_dwe_user_date ON daily_work_entries(user_id, work_date);
+    CREATE INDEX IF NOT EXISTS ix_dwe_date ON daily_work_entries(work_date);
+
+    CREATE TABLE IF NOT EXISTS daily_plan_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL DEFAULT '',
+      plan_date TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      title TEXT NOT NULL DEFAULT '',
+      contact_name TEXT NOT NULL DEFAULT '',
+      contact_phone TEXT NOT NULL DEFAULT '',
+      company TEXT NOT NULL DEFAULT '',
+      case_ref TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Planned',
+      done_entry_id INTEGER,
+      done_at TEXT,
+      miss_reason TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_dpi_user_date ON daily_plan_items(user_id, plan_date);
+    CREATE INDEX IF NOT EXISTS ix_dpi_date ON daily_plan_items(plan_date, status);
+    `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */

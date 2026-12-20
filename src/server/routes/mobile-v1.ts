@@ -15,6 +15,8 @@ import {
   SYSTEM_CTX,
 } from '../engine'
 import { alertStickyNote, alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
+import { assertCanAssignTask, assignableStaff } from '../domain/task-hierarchy'
+import { importLegacyDayLog, logDailyWork } from './staff-day'
 import { pgPubSub } from '../lib/pg-pubsub'
 import { dubaiDateString, timingSafeStringEqual } from '../lib/website-security'
 import { liveScope } from '../notify'
@@ -862,6 +864,13 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     return { ok: true, tasks: rows.map(r => normalizeTaskDto(r, names)) }
   })
 
+  // People this user may give a task to: never the Owners, never anyone senior to them.
+  app.get('/api/v1/tasks/assignees', async req => {
+    const user = req.user!
+    if (user.party_id) throw forbidden('Staff only')
+    return { ok: true, assignees: assignableStaff(user) }
+  })
+
   app.post('/api/v1/tasks', async (req, reply) => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
@@ -878,6 +887,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const title = String(b.title ?? '').trim()
     if (!title) throw bad('Task title is required')
     const assigneeId = Number(b.assignedTo ?? b.assignee_id ?? user.id) || user.id
+    assertCanAssignTask(user, assigneeId)
     const caseId = b.caseId && Number(b.caseId) > 0 ? Number(b.caseId) : null
     const now = nowIso()
     const id = q.insert(
@@ -1786,44 +1796,52 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     return { ok: true }
   })
 
-  // Day Log (/api/v1/day-log)
+  // Day Log (/api/v1/day-log): kept for phones on older builds; reads and writes the daily work table.
   app.get('/api/v1/day-log', async req => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
+    importLegacyDayLog()
     const today = todayStr()
     const role = resolveBwRole(user)
     const isTeam = isOwnerBwUser(user) || role === 'TEAM_MANAGER' || role === 'OPERATIONS_MANAGER' || role === 'OFFICE_ADMIN'
-    const raw = readKvJson<unknown>('mobile_day_log_v1', [])
-    const all = Array.isArray(raw) ? (raw as Array<Record<string, any>>) : []
-    const entries = isTeam ? all : all.filter(e => String(e.userId) === String(user.id))
-    return { ok: true, entries: entries.slice(0, 100), team: isTeam, today }
+    const rows = isTeam
+      ? q.all<Record<string, any>>(`SELECT * FROM daily_work_entries WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 100`)
+      : q.all<Record<string, any>>(
+          `SELECT * FROM daily_work_entries WHERE deleted_at IS NULL AND user_id = ? ORDER BY id DESC LIMIT 100`,
+          user.id,
+        )
+    const entries = rows.map(r => ({
+      id: String(r.id),
+      userId: String(r.user_id),
+      userName: r.user_name || '',
+      date: r.work_date,
+      kind: r.kind,
+      title: r.title || '',
+      contactName: r.contact_name || '',
+      contactPhone: r.contact_phone || '',
+      company: r.company || '',
+      caseRef: r.case_ref || '',
+      context: r.notes || '',
+      createdAt: r.created_at,
+    }))
+    return { ok: true, entries, team: isTeam, today }
   })
 
   app.post('/api/v1/day-log', async (req, reply) => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
     const b = body<Record<string, any>>(req)
-    const today = todayStr()
-    const now = nowIso()
-    const entry = {
-      id: `dl-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
-      userId: String(user.id),
-      userName: user.name,
-      date: today,
-      kind: String(b.kind || 'CALL'),
-      title: String(b.title || b.contactName || b.company || b.kind || 'Activity').slice(0, 160),
-      contactName: String(b.contactName || '').slice(0, 140),
-      contactPhone: String(b.contactPhone || '').slice(0, 40),
-      company: String(b.company || '').slice(0, 140),
-      caseRef: String(b.caseRef || '').slice(0, 60),
-      context: String(b.context || '').slice(0, 2000),
-      createdAt: now,
-    }
-    const raw = readKvJson<unknown>('mobile_day_log_v1', [])
-    const all = Array.isArray(raw) ? (raw as Array<Record<string, any>>) : []
-    writeKvJson('mobile_day_log_v1', [entry, ...all].slice(0, 500))
+    const { entry } = logDailyWork(user, {
+      kind: b.kind || 'CALL',
+      title: b.title,
+      contactName: b.contactName,
+      contactPhone: b.contactPhone,
+      company: b.company,
+      caseRef: b.caseRef,
+      notes: b.context,
+    })
     reply.code(201)
-    return { ok: true, entry }
+    return { ok: true, entry: { ...entry, context: entry.notes } }
   })
 
   // Field GPS & Field Reports (/api/v1/field-gps & /api/v1/field-reports)

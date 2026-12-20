@@ -4,6 +4,7 @@ import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { bad, forbidden, nowIso, safeJson, todayStr } from '../util'
 import { alertStickyNote, alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
+import { assertCanAssignTask } from '../domain/task-hierarchy'
 import { body, idOf } from './helpers'
 
 export const homeBoardRoutes: FastifyPluginAsync = async app => {
@@ -52,6 +53,7 @@ export const homeBoardRoutes: FastifyPluginAsync = async app => {
     const b = body<{ title?: string; priority?: string; due_date?: string; assignee_id?: number; link_entity?: string; link_id?: number }>(req)
     const title = String(b.title ?? '').trim()
     if (!title) throw bad('Task title is required')
+    assertCanAssignTask(user, b.assignee_id ? Number(b.assignee_id) : user.id)
     const now = nowIso()
     const id = q.insert(
       `INSERT INTO tasks(title, status, priority, due_date, assignee_id, link_entity, link_id, created_by, created_at, updated_at)
