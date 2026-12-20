@@ -27,7 +27,7 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
   7. **Follow-ups (`follow-ups.tsx`):** overdue, today and upcoming, with call / WhatsApp and a log form.
   8. **Bank logins (`bank-logins.tsx`):** every bank login with its status and history, and cases not yet sent to a bank.
 - **Byte-Identical Mortgage Math (`src/lib/shared/`):** `types.ts`, `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, and `workflow.ts` remain byte-for-byte identical to `src/shared/mortgage/` (enforced in CI by `tests/mobile-native-parity.ts`).
-- **Update Detection:** Sends `X-BW-Client: native` and `X-BW-App-Build` (the Android `versionCode`, 56 in v4.4.0), polling `GET /api/v1/mobile/update-status` and `/api/v1/public/mobile-release`.
+- **Update Detection:** Sends `X-BW-Client: native` and `X-BW-App-Build` (the Android `versionCode`, 56 in v4.4.0), polling `GET /api/v1/mobile/update-status` (Home banner) and `/api/v1/public/mobile-release` (Apps screen). Both report the same latest build: the published `mobile-latest` release.
 - **Store Checklist:** See [`mobile-native/LAUNCH.md`](../mobile-native/LAUNCH.md).
 
 ---

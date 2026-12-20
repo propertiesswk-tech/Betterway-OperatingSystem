@@ -228,12 +228,26 @@ function verifyReleaseWebhookOrOwner(req: FastifyRequest): { ok: true } | { ok: 
   return { ok: true }
 }
 
+async function resolveLatestRelease(channel: ReleaseChannel): Promise<StoredReleaseInfo | null> {
+  const stored = readStoredRelease(channel)
+  if (stored) return stored
+  return fetchLatestGithubRelease(channel)
+}
+
+/**
+ * The latest Betterway OS phone release: BW_APP_VERSION / BW_APP_BUILD when set, else the published
+ * `mobile-latest` release, else the built-in defaults. The download page and the phone's update check share it.
+ */
+export async function latestMobileAppRelease(): Promise<{ version: string; build: number; notes: string }> {
+  const meta = CHANNEL_DEFAULTS.mobile
+  const resolved = await resolveLatestRelease('mobile')
+  const version = (process.env.BW_APP_VERSION?.trim() || resolved?.version || meta.defaultVersion).trim()
+  const parsed = Number(process.env.BW_APP_BUILD?.trim() || resolved?.build || meta.defaultBuild)
+  const build = Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : meta.defaultBuild
+  return { version, build, notes: resolved?.notes || meta.defaultNotes }
+}
+
 export const appDownloadRoutes: FastifyPluginAsync = async app => {
-  const resolveLatestRelease = async (channel: ReleaseChannel): Promise<StoredReleaseInfo | null> => {
-    const stored = readStoredRelease(channel)
-    if (stored) return stored
-    return fetchLatestGithubRelease(channel)
-  }
 
   const buildManifest = async (channel: ReleaseChannel) => {
     const meta = CHANNEL_DEFAULTS[channel]

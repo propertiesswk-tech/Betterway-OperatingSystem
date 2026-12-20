@@ -561,6 +561,23 @@ try {
       })
       assert.equal(mobNew.statusCode, 200)
       assert.equal(mobNew.json().updateRequired, false)
+
+      // The update check follows the published release, so the previous build is told to update.
+      const info = (await app.inject({ method: 'GET', url: '/api/public/app/info' })).json()
+      const mobPrev = await app.inject({
+        method: 'GET',
+        url: '/api/v1/mobile/update-status',
+        headers: { 'x-bw-client': 'native', 'x-bw-app-build': String(info.build - 1) },
+      })
+      assert.equal(mobPrev.json().latestBuild, info.build, 'update-status must report the same latest build as the download page')
+      assert.equal(mobPrev.json().latestVersion, info.version)
+      assert.equal(mobPrev.json().updateRequired, true, 'the previous build must be told to update')
+      const mobCurrent = await app.inject({
+        method: 'GET',
+        url: '/api/v1/mobile/update-status',
+        headers: { 'x-bw-client': 'native', 'x-bw-app-build': String(info.build) },
+      })
+      assert.equal(mobCurrent.json().updateRequired, false, 'the current build must not be told to update')
     }
 
     // -----------------------------------------------------------------------

@@ -6,6 +6,7 @@ import { checkDbRateLimit } from '../lib/pg-pubsub'
 import { bad, notFound, nowIso, safeJson } from '../util'
 import { extractProxyClientIp } from '../app'
 import { safePublicBaseUrl } from './helpers'
+import { latestMobileAppRelease } from './app-download'
 import {
   BW_COMPANY_ADDRESS,
   BW_COMPANY_EMAIL,
@@ -452,9 +453,14 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
     const rawBuild = req.headers['x-bw-app-build'] ?? qObj.build ?? '0'
     const myBuild = Number.parseInt(String(rawBuild), 10)
     const normalizedBuild = Number.isFinite(myBuild) && myBuild > 0 ? myBuild : 0
-    const latestBuild = Number(process.env.BW_MOBILE_LATEST_BUILD || process.env.MOBILE_LATEST_BUILD || 50)
+    // Latest build = the published release (as on the download page). BW_MOBILE_LATEST_BUILD can raise it,
+    // never lower it, so a stale setting cannot hide a newer build from installed phones.
+    const latest = await latestMobileAppRelease()
+    const envBuild = Number(process.env.BW_MOBILE_LATEST_BUILD || process.env.MOBILE_LATEST_BUILD || 0)
+    const envWins = Number.isFinite(envBuild) && envBuild > latest.build
+    const latestBuild = envWins ? envBuild : latest.build
     const minSupportedBuild = Number(process.env.BW_MOBILE_MIN_BUILD || 49)
-    const latestVersion = String(process.env.BW_MOBILE_LATEST_VERSION || '5.0.0')
+    const latestVersion = String((envWins && process.env.BW_MOBILE_LATEST_VERSION) || latest.version)
     const currentVersion = clampString(req.headers['x-bw-app-version'] ?? qObj.version ?? '', 40)
     const updateRequired = normalizedBuild > 0 ? normalizedBuild < latestBuild : true
     const forceUpdate = normalizedBuild > 0 && normalizedBuild < minSupportedBuild
@@ -485,7 +491,7 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       needsUpdate: updateRequired,
       forceUpdate,
       downloadUrl: `${baseUrl}/api/public/app/apk`,
-      releaseNotes: 'Betterway OS V5.0 — Live CBUAE EIBOR, Eligibility Desk, Case Logins & Dual-Owner Governance',
+      releaseNotes: latest.notes,
     }
   })
 }
