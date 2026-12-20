@@ -2,7 +2,7 @@
   "expo": {
     "name": "Betterway OS",
     "slug": "betterway-mortgages",
-    "version": "4.3.2",
+    "version": "4.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "betterwayos",
@@ -11,7 +11,7 @@
     "primaryColor": "#0E6954",
     "android": {
       "package": "com.betterwaymortgages.os",
-      "versionCode": 55,
+      "versionCode": 56,
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {

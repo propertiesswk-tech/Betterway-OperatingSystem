@@ -6,6 +6,7 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Betterway OS phone app v4.4.0 (build 56) for the staff day:** the version and Android `versionCode` go up so installed phones see the new Home (attendance, tasks, enquiry file, my cases, daily work vs next-day plan, follow-ups, bank logins) as an update. Pins updated in `mobile-native/app.json`, `package.json`, `src/lib/api.ts`, `apps.tsx`, `mobile-android.yml` (and its release notes), `app-download.ts` and `onboarding-kits.ts` defaults, the download and onboarding pages, and tests. Betterway Inside is unchanged.
 - **Staff day in the phone app (`mobile-native/`, new app build needed):**
   - Home now runs top to bottom: 1 Attendance (check in / close day, 7-day strip) → 2 Tasks (assigned to me, given by me, assign a task) → 3 File an enquiry → 4 My cases (own case files and enquiries only) → 5 Daily work → 6 Next-day plan → 7 Follow-ups → 8 Bank logins. Each section reads `GET /api/v1/my-day`; the earlier Home content follows under "More".
   - Task hierarchy (`src/server/domain/task-hierarchy.ts`, `canAssignTaskByRole` in `src/shared/bw-staff-access.ts`): nobody can give a task to an Owner (an Owner included) or to anyone senior to them by role or in their line-manager chain. Enforced on `POST /api/v1/tasks`, `POST /api/home/tasks` and generic task saves; `GET /api/v1/tasks/assignees` lists who the person may assign to.

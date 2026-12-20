@@ -65,12 +65,12 @@ const CHANNEL_DEFAULTS: Record<
   mobile: {
     appName: 'Betterway Mortgages OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.3.2',
-    defaultBuild: 55,
+    defaultVersion: '4.4.0',
+    defaultBuild: 56,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Betterway OS v4.3.2 — New iPhone-style app icon, Zero-Glitch Check-In & QR Badge, Full Mobile Suite Parity',
+    defaultNotes: 'Betterway OS v4.4.0 — Staff Day Home: attendance, tasks, full enquiry file, daily work vs next-day plan, follow-ups and bank logins',
   },
   inside: {
     appName: 'Betterway Inside',
