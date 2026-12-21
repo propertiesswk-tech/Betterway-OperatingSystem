@@ -95,6 +95,18 @@ function writeExternalWaStore(store: Record<string, StoredExternalWaThread>): vo
   writeKvJson('ext_wa_threads_v1', store)
 }
 
+/** Attachment ids shared on client WhatsApp lines. Those lines are open to all staff, so their files are too. */
+export function externalWhatsAppFileIds(): Set<number> {
+  const ids = new Set<number>()
+  for (const t of Object.values(readExternalWaStore())) {
+    for (const m of t.messages ?? []) {
+      const id = Number(m.attachment?.file_id ?? 0)
+      if (id > 0) ids.add(id)
+    }
+  }
+  return ids
+}
+
 export function listExternalWhatsAppThreadsForUser(user: { id: number; isOwner?: boolean; party_id?: number | null }) {
   if (user.party_id) return []
   const store = readExternalWaStore()
@@ -1094,10 +1106,15 @@ export const chatRoutes: FastifyPluginAsync = async app => {
       fileMime = stored.mimeType
       fileSize = stored.sizeBytes
     } else if (b.file_id && Number(b.file_id) > 0) {
-      const att = q.get<{ id: number; file_name: string; mime: string | null; size: number | null }>(
-        `SELECT id, file_name, mime, size FROM attachments WHERE id = ? AND deleted_at IS NULL`,
+      const att = q.get<{ id: number; file_name: string; mime: string | null; size: number | null; created_by: number | null }>(
+        `SELECT id, file_name, mime, size, created_by FROM attachments WHERE id = ? AND deleted_at IS NULL`,
         Number(b.file_id),
       )
+      // Sharing a file into a chat lets every member open it, so only its uploader or an Owner may share it by id.
+      // (Forwarding a message that already carries a file goes through the forward route.)
+      if (att && Number(att.created_by) !== Number(user.id) && (user.party_id || !user.isOwner)) {
+        throw forbidden('You can only share files you added yourself')
+      }
       if (att) {
         fileStored = String(att.id)
         fileName = att.file_name

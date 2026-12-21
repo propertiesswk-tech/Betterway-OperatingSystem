@@ -245,6 +245,77 @@ try {
     assert.equal(liveDataArea('/api/v1/files'), 'files')
     assert.equal(liveDataArea('/api/v1/files/12'), 'files')
 
+    // ---- 10. The web file link /api/files/:id follows the same rules (it used to open any file for any login) ----
+    const webUp = async (who: Who, fields: Record<string, string>, file = pdf('note.pdf')) => upload(who, fields, file, '/api/files/upload')
+    const loose = await webUp(advisor, { entity: 'attachments', category: 'General' })
+    assert.equal(loose.status, 201, loose.body)
+    const looseUrl = `/api/files/${loose.json.id}`
+    assert.equal((await call(advisor, 'GET', looseUrl)).status, 200, 'the person who added it')
+    assert.equal((await call(owner, 'GET', looseUrl)).status, 200, 'an Owner')
+    assert.equal((await call(advisor2, 'GET', looseUrl)).status, 404, 'anyone else: not found')
+    assert.equal((await call(manager, 'GET', looseUrl)).status, 404)
+
+    // Chat: members of a chat where the file was shared may open it; nobody else.
+    const at = new Date().toISOString()
+    const threadId = q.insert(`INSERT INTO chat_threads (title, kind, created_by, created_at) VALUES (?,?,?,?)`, 'Files test', 'group', advisor.id, at)
+    for (const u of [advisor, advisor2]) q.run(`INSERT INTO chat_members (thread_id, user_id, joined_at) VALUES (?,?,?)`, threadId, u.id, at)
+    const sent = await call(advisor, 'POST', `/api/chat/threads/${threadId}/messages`, { body: 'Payslip attached', file_id: loose.json.id })
+    assert.ok(sent.status < 300, sent.body)
+    assert.equal((await call(advisor2, 'GET', looseUrl)).status, 200, 'a member of the chat')
+    assert.equal((await call(manager, 'GET', looseUrl)).status, 404, 'not in the chat')
+    // Sharing a file into a chat by id: only the person who added it (or an Owner).
+    const mgrFileUp = await webUp(manager, { entity: 'attachments' }, pdf('manager-only.pdf'))
+    const hijack = await call(advisor, 'POST', `/api/chat/threads/${threadId}/messages`, { body: 'look', file_id: mgrFileUp.json.id })
+    assert.equal(hijack.status, 403, 'cannot share another person’s file into a chat')
+    assert.equal((await call(advisor, 'GET', `/api/files/${mgrFileUp.json.id}`)).status, 404)
+    // Removing: the uploader or an Owner; a chat member who can open it cannot remove it.
+    assert.equal((await call(advisor2, 'DELETE', looseUrl)).status, 403)
+    assert.equal((await call(manager, 'DELETE', `/api/files/${mgrFileUp.json.id}`)).status, 200)
+
+    // Files on a record: whoever can open the record. Advisors only see their own enquiries.
+    const leadFile = await webUp(advisor, { entity: 'leads', record_id: leadId }, pdf('salary.pdf'))
+    assert.equal(leadFile.status, 201, leadFile.body)
+    const leadUrl = `/api/files/${leadFile.json.id}`
+    assert.equal((await call(advisor2, 'GET', leadUrl)).status, 404, 'another advisor')
+    assert.equal((await call(manager, 'GET', leadUrl)).status, 200, 'a manager who can open the enquiry')
+    const before2 = fileRows()
+    assert.equal((await webUp(advisor2, { entity: 'leads', record_id: leadId })).status, 404, 'cannot add to someone else’s enquiry')
+    assert.equal(fileRows(), before2, 'nothing stored')
+    // Phone-app files open on the web link with the phone's rules.
+    const phoneFile = await upload(advisor, { type: 'task', id: taskId }, pdf('task-note.pdf'))
+    assert.equal((await call(advisor, 'GET', `/api/files/${phoneFile.json.file.id}`)).status, 200)
+    assert.equal((await call(advisor2, 'GET', `/api/files/${phoneFile.json.file.id}`)).status, 404)
+    // HR records stay with HR and the Owners.
+    const hrFile = q.insert(
+      `INSERT INTO attachments(file_name, category, link_entity, link_id, size, mime, stored_name, doc_version, created_at, updated_at, created_by)
+       VALUES ('visa.pdf', 'HR', 'employees', 1, 10, 'application/pdf', 'missing-key', 1, ?, ?, ?)`,
+      at,
+      at,
+      owner.id,
+    )
+    assert.equal((await call(advisor, 'GET', `/api/files/${hrFile}`)).status, 404)
+    assert.equal((await call(manager, 'GET', `/api/files/${hrFile}`)).status, 404)
+
+    // A file stored as a web page is downloaded, never shown on this site; such uploads are refused.
+    assert.equal((await webUp(advisor, { entity: 'attachments' }, { name: 'invoice.pdf', type: 'text/html', body: Buffer.from('<script>x</script>') })).status, 400)
+    assert.equal((await webUp(advisor, { entity: 'attachments' }, { name: 'logo.svg', type: 'image/svg+xml', body: Buffer.from('<svg/>') })).status, 400)
+    const { storage } = await import('../src/server/integrations/storage')
+    const htmlKey = `attachments/test-${Date.now()}.html`
+    await storage.putObject(htmlKey, Buffer.from('<script>alert(1)</script>'), 'text/html')
+    const htmlId = q.insert(
+      `INSERT INTO attachments(file_name, category, link_entity, link_id, size, mime, stored_name, doc_version, created_at, updated_at, created_by)
+       VALUES ('page.html', 'Chat Attachment', 'attachments', NULL, 25, 'text/html', ?, 1, ?, ?, ?)`,
+      htmlKey,
+      at,
+      at,
+      advisor.id,
+    )
+    const htmlView = await call(advisor, 'GET', `/api/files/${htmlId}`)
+    assert.equal(htmlView.status, 200, htmlView.body)
+    assert.equal(htmlView.headers['content-type'], 'application/octet-stream')
+    assert.match(String(htmlView.headers['content-disposition']), /^attachment;/)
+    assert.equal(htmlView.headers['x-content-type-options'], 'nosniff')
+
     await app.close()
   })
   console.log('PASS: record files (task, enquiry, case, case file and approval files: access, file types, inline view, removal)')
