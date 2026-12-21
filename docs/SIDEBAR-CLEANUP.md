@@ -2,7 +2,7 @@
 
 The sidebar now follows the mortgage pipeline step by step, then the company folders. Every desk appears once, defined in `src/shared/sidebar-catalog.ts` (checked by `tests/sidebar-pipeline.ts`).
 
-Items below were taken off the sidebar, the `/home` launcher, Ctrl+K and *New*. Their pages still open by address. Deleting their code is a separate decision.
+Items below were taken off the sidebar, the `/home` launcher, Ctrl+K and *New*. Their pages still open by address. Deleting their code is a separate decision. What each remaining desk does, and why it is needed, is in `SIDEBAR-GUIDE.md`.
 
 ## 1. Items that appeared twice
 

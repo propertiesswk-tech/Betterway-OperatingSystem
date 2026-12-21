@@ -1,0 +1,117 @@
+# Sidebar Guide: Every Desk and Why It Is Needed
+
+The sidebar has 7 folders and 69 desks, each listed once (`src/shared/sidebar-catalog.ts`). It starts with your own day, then follows a mortgage from the first call to client care, then the company folders. Each role sees only the desks its permissions open (Settings › Roles & Access). Desks marked **Owners** are shown to the Co-Owners only.
+
+What was removed, and why, is in `SIDEBAR-CLEANUP.md`.
+
+---
+
+## 1. My Day
+
+Where every person starts the day. These desks gather each person's own work, so nobody has to search the company folders to find what is due.
+
+| Desk | What you do there | Why it is needed |
+|---|---|---|
+| **Owner Home** (Owners) | See today's approvals waiting, who is in, and how each desk is doing. | The Co-Owners approve seals, deletions and withdrawals. This page shows what is waiting for them before work stalls. Other staff see *Home* in its place. |
+| **Home** | Your follow-ups, notifications and the shortcuts your role uses. | One start page for every staff member, so calls, callbacks and alerts are not missed. |
+| **Advisor Desk** | Today's borrower calls, follow-ups and desk tasks. | Advisors bring in every case. This desk turns the pipeline into a list of what to do today. |
+| **My Team** | Who is in, each person's plan against work done, and team updates. | Team leaders check their team's day here, and team members see each other's work (without client phone numbers). |
+
+## 2. Mortgage Pipeline
+
+The procedure, in order. The number on each desk is the stage of the 12-stage Deals Board it serves. A case moves down this list from top to bottom.
+
+| Step | Desk | What you do there | Why it is needed |
+|---|---|---|---|
+| 1–12 | **Deals Board** | Every case on the 12-stage board, with the evidence each stage needs before it can move on. | The single view of all live cases. Managers see where each case is stuck, and each stage lists the evidence it needs before the case moves on. |
+| 01 | **Cold Calling** | The call sheet, follow-ups and callbacks. A good call becomes a lead. | Most enquiries start with a call. Without a call sheet, callbacks are forgotten and the same person is called twice. |
+| 01 | **Leads & Enquiries** | Every enquiry with its permanent BW-REF number, source, assigned advisor and message templates. | The BW-REF number given here follows the client to the end. Leads are routed to an advisor here, and the source (website, partner, call) is recorded. |
+| 02 | **Consultations** | Meetings with the client (and the bank, where needed) for the fact-find. | Stage 02 needs the client's income, debts and property facts. The meeting record is the evidence for that stage. |
+| 02–03 | **Mortgage Desk** | The CBUAE eligibility check (loan-to-value, 50% debt-burden limit with the stress rate), then a 2 to 3 bank proposal for the client. | Shows whether the client qualifies and for how much before any bank is approached, and gives the client a written comparison to choose from. |
+| 03 | **Mandate & KFS** | The client signs the mandate and the bank's Key Facts Statement for the chosen bank. | The broker needs the client's signed mandate to act for them, and CBUAE requires the client to receive the Key Facts Statement before applying. |
+| 04 | **Client Documents** | Collect and check the papers of the main applicant, each co-applicant and the property: upload, verify or reject, with recency rules. | Banks refuse incomplete or expired papers. This is where every document is checked before submission. |
+| 04 | **Bank Forms** | Each bank's current application forms, filled in and signed in the PDF editor. | Each bank has its own forms, and they change. The library checks the bank websites daily so the latest version is used. |
+| 05–06 | **Case Logins** | Open the case file (with any co-applicants), submit it to one or more banks, track bank emails and document requests, and give the client their portal login. | The working file from submission to pre-approval. It records what was sent to which bank and when, and what each bank asked for. |
+| 07 | **Valuations** | Book the bank's valuation and record the valued amount. | The bank lends on the valued amount, not the price. A low valuation changes the loan, so it is recorded before the final offer. |
+| 08 | **Final Offer (FOL)** | Final Offer Letters, when they were signed and when they expire. | The final offer is the bank's binding offer, and it expires. Tracking the date stops a case from losing its offer. |
+| 09 | **Developer NOC** | The developer's statement of account and the mortgage NOC. | The transfer cannot happen without the developer's NOC, and the statement shows what is still owed. |
+| 10 | **Manager Cheques** | The bank's manager's cheques prepared for transfer day. | Transfer day needs the right cheques for the seller, the bank and DLD. Recording each one avoids a failed transfer. |
+| 10 | **DLD Transfer** | The DLD transfer and mortgage registration, then the bank's disbursal. | The deal completes here: ownership moves and the mortgage is registered. Disbursal is what triggers the bank's commission. |
+| 11 | **Commissions** | The commission the bank paid, the advisor's share and partner payouts. | The company's income comes from here. It ties each payment to its case and pays advisors and partners correctly. |
+| 12 | **Rate-Reset Watch** | Client care: when each client's fixed rate ends, and reviews for a buy-out or switch. | Contacting clients before their rate resets keeps them with Betterway and brings repeat business. |
+| — | **Withdrawals & Refunds** | Cases withdrawn or declined at any stage: client refunds and commission clawbacks. | A case can stop at any step. This records why, settles any refund, and claws back commission already paid. It has no stage number because it can happen at any stage. |
+
+## 3. Company Operations
+
+Running the company after the pipeline: approvals, reports, calendar, communication, partners and marketing.
+
+| Desk | What you do there | Why it is needed |
+|---|---|---|
+| **Decisions** (Owners) | Approvals that need both Co-Owners: company seals, deletions, owner withdrawals, and the master log. The pending count is shown on the desk. | Sensitive actions need two-of-two Co-Owner approval. This is the one place where they are approved and recorded. |
+| **Owner Suite** (Owners) | The executive overview, next-day report, field visits and closing files. | Gives the Co-Owners the full company picture in one page. |
+| **Dashboard** | Pipeline volume, bank mix and turnaround times. | Managers see how many cases are moving, with which banks, and how fast. |
+| **Reports & MIS** | Excel MIS reports, VAT summaries and case login tables. | The reports management, accountants and banks ask for, exported in a fixed format. |
+| **Calendar** | Valuations, signings, final-offer expiries and transfer dates. | The pipeline has fixed dates. The calendar shows them together so nothing is missed. |
+| **Betterway Inside** | Calls, team chat and the WhatsApp lines. | The company's own phone and chat system, so client conversations stay on company lines and on record. |
+| **Team Meetings** | Video rooms and case review meetings. | Case reviews and team meetings with notes kept next to the work. |
+| **Automations** | Reminders and escalations that run on their own. | Sends reminders and escalations on a schedule, so follow-ups do not depend on someone remembering. |
+| **Partner Agents** | Referring real estate agencies, their plans and payouts. | Many cases come from agents. Their agreements and payouts are kept here, and payouts go only to verified company accounts. |
+| **Website Studio** | The public website: banners, rates and the application form intake. | Website applications arrive as cases. The rates and offers shown to the public are controlled here. |
+| **Social Media Hub** | Post packs and staff posting across social networks. | Keeps marketing posts on-brand and planned. |
+| **Agreements** | Bank DSA agreements, partner referral agreements and service agreements, with renewal dates. | The company can only place cases with banks it holds a valid agreement with. Renewal dates are tracked here. |
+| **Company Records** | Licences, registrations and governance records. | The trade licence and regulatory registrations must stay valid for the company to trade. |
+| **Delete Requests** | Deleted records waiting for Co-Owner purge or restore. | Nothing is lost by mistake: a deletion waits here until the Co-Owners confirm it. |
+
+## 4. HR & Team
+
+| Desk | What you do there | Why it is needed |
+|---|---|---|
+| **Team & HR 360°** | Staff files, WPS payroll and end-of-service. | UAE labour rules require WPS salary payment and correct end-of-service pay. Staff records are kept here. |
+| **Positions & Teams** | Positions, who holds each one, who reports to whom, and teams. | Teams are built from positions, so when someone joins or leaves only the holder changes, and team leaders see the right people. |
+| **Attendance QR** | Reception QR check-in and its printable poster. | Records arrival times for attendance and the late rule. |
+| **Field Visits GPS** | GPS check-in at banks, valuations and trustee offices. | Much of the work happens outside the office. This records where staff were and when. |
+| **Warnings & Notices** | Confidential staff warnings and HR notices. | HR actions need a dated, private record. |
+| **Company & Staff Vault** | Company licences and staff documents (visas, IDs) with expiry alerts. | Expired visas or licences cause fines. The vault warns before they expire. |
+| **Onboarding & Brand Kits** | Each role's onboarding kit, manuals and personal brand assets. | New staff learn the procedure and the brand rules from one kit. |
+| **Digital Business Cards** | QR business cards and email signatures. | Every staff member presents the same company details. |
+| **Mortgage Academy** | Training courses, videos and quizzes. | Advisors must know the CBUAE rules and the procedure. New and existing staff train here. |
+
+## 5. Accounts & Compliance
+
+| Desk | What you do there | Why it is needed |
+|---|---|---|
+| **Tax Invoices** | VAT tax invoices and UAE e-invoicing. | Commission invoices to banks must be valid VAT tax invoices. |
+| **Invoice Studio** | Bilingual invoice, proforma and credit note layouts. | Sets how the invoices look in English and Arabic. |
+| **Receipts** | Money received. | Every payment received needs a receipt and a record. |
+| **Payments** | Bank commission settlements in, partner payments out. | Ties each payment to its invoice or payout. |
+| **Bills** | Supplier bills to pay. | Tracks what the company owes and when it is due. |
+| **Expenses & Petty Cash** | Company expenses, petty cash and their receipts. | Every expense needs a receipt for the accounts and for VAT. |
+| **Bank Matching** | Match bank statement lines to records. | Confirms that every receipt and payment really reached the bank account. |
+| **P&L & VAT 201** | Profit and loss, the VAT 201 return and the year end. | The company must file VAT returns and close its books each year. |
+| **Owner Withdrawals** (Owners) | Capital and profit withdrawal requests, approved by both Co-Owners. | Money taken out by the owners needs two-of-two approval and a record. |
+| **KYC / AML Compliance** | KYC, source-of-wealth screening and goAML reports. | UAE anti-money-laundering law requires client checks and reporting of suspicious cases. |
+
+## 6. Tools
+
+| Desk | What you do there | Why it is needed |
+|---|---|---|
+| **Document Studio** | Company and mortgage templates filled in from a case, as PDF or Word. | Letters, proposals and forms are produced from the case data, without retyping. |
+| **Word Studio** | Free-form letters and memos, with Word import and PDF export. | For documents that have no template. |
+| **PDF & OCR Tools** | Merge, split and watermark PDFs; read IDs and IBANs from images. | Bank packs often need merged or split PDFs, and reading IDs saves typing. |
+| **All Files & E-Signatures** | Every uploaded file and e-signature in one place. | Find any file without knowing which case or desk it belongs to. |
+| **Mortgage Calculators** | EMI, DLD fees, buy-out, equity release and more. | Quick figures for client questions on calls and at meetings. |
+| **In-House AI** | An AI assistant that masks client details. | Helps draft and summarise without sending client personal data out. |
+| **Custom Lists** | Your own trackers, such as bank RM contacts. | Small lists that do not need a desk of their own. |
+| **Mobile Apps** | Install the Betterway OS and Inside phone apps. | Staff work from their phones on the road and at banks. |
+
+## 7. Settings
+
+| Desk | What you do there | Why it is needed |
+|---|---|---|
+| **Company Settings** | Company details, work hours, HR and VAT policies. | The values every other desk uses, such as office hours and VAT details. |
+| **Staff Accounts** | Staff logins, roles and passwords. | Creates and removes staff access. |
+| **Roles & Access** | What each role and person can open. | Controls which desks each role sees, which keeps the sidebar right for each person. |
+| **Integrations** | Phone system, WhatsApp, email, Google and AI providers. | Connects the outside services the desks rely on. |
+| **Customise UI** | Rename or hide desks, sections, form fields and columns. | Lets the company adjust the screens without code changes. |
+| **Backups & Excel Export** | Database snapshots and the master Excel workbook. | A copy of all company data that can be restored or opened in Excel. |
+| **Change History** | Who logged in, approved, printed or exported what. | The audit record for compliance and for resolving disputes. |
