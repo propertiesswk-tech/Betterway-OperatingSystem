@@ -63,6 +63,7 @@ import { utilitiesRoutes } from './routes/utilities'
 import { websiteRoutes } from './routes/website'
 import { mobileV1Routes } from './routes/mobile-v1'
 import { staffDayRoutes } from './routes/staff-day'
+import { registerLiveDataPings } from './lib/live-data'
 import { coldCallingRoutes } from './routes/cold-calling'
 import { permanentRefRoutes } from './routes/permanent-ref'
 import { meetingsRoutes } from './routes/meetings'
@@ -643,6 +644,8 @@ export async function buildApp(
   })
 
   ensureLiveRatesPersistenceRegistered()
+  // Phones refresh Home the moment tasks, enquiries, cases or day plans change (see lib/live-data.ts).
+  registerLiveDataPings(app)
 
   await app.register(websiteCompatRoutes)
   await app.register(clientPortalRoutes)

@@ -65,22 +65,22 @@ const CHANNEL_DEFAULTS: Record<
   mobile: {
     appName: 'Betterway Mortgages OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.4.0',
-    defaultBuild: 56,
+    defaultVersion: '4.5.0',
+    defaultBuild: 57,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Betterway OS v4.4.0 — Staff Day Home: attendance, tasks, full enquiry file, daily work vs next-day plan, follow-ups and bank logins',
+    defaultNotes: 'Betterway OS v4.5.0 — Calm Home: desk shortcuts first with Betterway Inside, live updates and the new brand app icons',
   },
   inside: {
     appName: 'Betterway Inside',
     packageId: 'com.betterwaymortgages.inside',
-    defaultVersion: '1.3.2',
-    defaultBuild: 11,
+    defaultVersion: '1.3.3',
+    defaultBuild: 12,
     settingKey: 'release:inside_latest',
     tag: 'inside-latest',
     iconUrl: '/brand/betterway-inside-ios-icon-3d.png',
-    defaultNotes: 'Betterway Inside v1.3.2 — New Messenger app icon, WhatsApp-Grade Internal & External Partner Messenger',
+    defaultNotes: 'Betterway Inside v1.3.3 — New brand app icon from the Betterway brand kit',
   },
 }
 

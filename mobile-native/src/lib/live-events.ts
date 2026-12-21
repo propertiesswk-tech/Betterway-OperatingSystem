@@ -29,6 +29,11 @@ export function toLiveEvent(name: string, data: unknown): LiveEvent | null {
     if (d.id == null || typeof d.title !== 'string') return null;
     return { event: 'notification', notification: d as LiveNotification };
   }
+  // A record area changed (tasks, leads, cases, day, attendance, office, approvals): refetch what shows it.
+  if (name === 'data') {
+    const areas = typeof d.areas === 'string' ? d.areas.trim() : '';
+    return areas ? { event: 'data', areas } : null;
+  }
   if (name !== 'chat') return null;
   const channel = typeof d.channel === 'string' ? d.channel : undefined;
   if (d.type === 'call') {

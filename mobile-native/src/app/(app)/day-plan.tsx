@@ -37,7 +37,7 @@ export default function DayPlanScreen() {
   const params = useLocalSearchParams<{ userId?: string; date?: string }>();
   const [date, setDate] = useState(params.date ?? '');
   const qs = [params.userId ? `userId=${encodeURIComponent(params.userId)}` : '', date ? `date=${encodeURIComponent(date)}` : ''].filter(Boolean).join('&');
-  const plan = useApi<DayPlan>(`/day-plan${qs ? `?${qs}` : ''}`);
+  const plan = useApi<DayPlan>(`/day-plan${qs ? `?${qs}` : ''}`, { areas: ['day'] });
   const p = plan.data;
 
   const [kind, setKind] = useState<WorkKind>('CALL');

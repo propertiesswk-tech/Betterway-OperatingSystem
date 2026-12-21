@@ -6,6 +6,18 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Calm phone Home with Betterway Inside as a shortcut (`mobile-native/`, OS v4.5.0 build 57):** Home now opens with *Desk shortcuts*, then the working day in the same order: tasks, file an enquiry, my cases, daily work, next-day plan, follow-ups and bank logins.
+  - The attendance section and the section numbers are gone. Check in / Close day is a shortcut tile, and leaders see *Team today* under the next-day plan.
+  - The Betterway Inside chat card (`quick-inside-home.tsx`) is removed. Inside is now a shortcut tile with its app icon and unread count, opened through `src/lib/inside.ts`.
+  - Removed from Home: the reminder hero, filter pills, recommended carousel and latest-activity cards. Cards use short labels, and notifications are plain rows.
+  - Covered in `tests/mobile-siren-ui-redesign.ts`; see `docs/MOBILE-APP.md`.
+- **Live updates for phone screens (`src/server/lib/live-data.ts`, `GET /api/inside/stream`):** after a successful change to tasks, enquiries, cases, day work or plans, attendance, office notes or approvals, the stream sends `event: data` naming the areas that changed.
+  - Pings are grouped every 0.7 s and carry no record data. Partners and external collaborators do not get them.
+  - In the phone app, `useApi` refetches only screens that list a matching area: Home, tasks, approvals, pipeline, my cases, daily work, plan, team day, follow-ups, bank logins and notes. A screen with no areas no longer refetches on every ping.
+  - Covered in `tests/staff-day-desk.ts`.
+- **New app icons from the Betterway brand kit (OS v4.5.0 build 57, Inside v1.3.3 build 12):** OS uses the "b with house" mark and Inside the calling mark, on the kit navy (`#0B1A2F`) with the gold ring.
+  - `scripts/build-app-icons.mjs` renders the launcher, adaptive, monochrome, splash, notification, favicon and web icons from `mobile-native/assets/brand/kit/`.
+  - The sign-in logos and the lock-screen mark also come from the kit. Version pins are updated in both apps, both workflows, `app-download.ts`, `onboarding-kits.ts`, the download and onboarding pages, and tests.
 - **Phone update banner follows the published release (`GET /api/v1/mobile/update-status`, `src/server/routes/website-compat.ts`):** the check had a built-in latest build of 50, so phones on build 51 or later were never told about newer builds. It now uses the same release lookup as the download page (`latestMobileAppRelease` in `app-download.ts`): `BW_APP_VERSION` / `BW_APP_BUILD`, else the `mobile-latest` release, else the defaults. `BW_MOBILE_LATEST_BUILD` can still raise the latest build but no longer hide a newer release. Release notes come from the release. Covered in `tests/website-compat.ts`.
 - **Betterway OS phone app v4.4.0 (build 56) for the staff day:** the version and Android `versionCode` go up so installed phones see the new Home (attendance, tasks, enquiry file, my cases, daily work vs next-day plan, follow-ups, bank logins) as an update. Pins updated in `mobile-native/app.json`, `package.json`, `src/lib/api.ts`, `apps.tsx`, `mobile-android.yml` (and its release notes), `app-download.ts` and `onboarding-kits.ts` defaults, the download and onboarding pages, and tests. Betterway Inside is unchanged.
 - **Staff day in the phone app (`mobile-native/`, new app build needed):**

@@ -4,8 +4,8 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
 
 | Platform / App | Package ID & Version | Workflow & Portal | Core Purpose |
 |---|---|---|---|
-| **Betterway OS** (`mobile-native/`) | `com.betterwaymortgages.os` · v`4.2.0` (`versionCode: 50`) | `.github/workflows/mobile-android.yml` (`mobile-latest`, `/get-app`) | Full brokerage operations: Command / Today, 2-of-2 Biometric Owner Approvals, 12-stage Pipeline, Advisor Desk, 12 CBUAE Calculators, Document Studio & Scan-to-PDF, Reception QR Check-in, Field Duty GPS/SOS, Mortgage Academy |
-| **Betterway Inside** (`mobile-inside/`) | `com.betterwaymortgages.inside` · v`1.2.1` (`versionCode: 5`) | `.github/workflows/inside-native-build.yml` (`inside-latest`, `/get-inside`) | Always-on messenger & dialer: Kotlin `BwLiveService` foreground SSE + live-ack, LiveKit voice/video calling (`IncomingCallActivity`), Zadarma Cloud PBX dialer, WhatsApp Business inbox, masked Client Vault with `FLAG_SECURE`, Advisor Desk, Mortgage Academy |
+| **Betterway OS** (`mobile-native/`) | `com.betterwaymortgages.os` · v`4.5.0` (`versionCode: 57`) | `.github/workflows/mobile-android.yml` (`mobile-latest`, `/get-app`) | Full brokerage operations: Command / Today, 2-of-2 Biometric Owner Approvals, 12-stage Pipeline, Advisor Desk, 12 CBUAE Calculators, Document Studio & Scan-to-PDF, Reception QR Check-in, Field Duty GPS/SOS, Mortgage Academy |
+| **Betterway Inside** (`mobile-inside/`) | `com.betterwaymortgages.inside` · v`1.3.3` (`versionCode: 12`) | `.github/workflows/inside-native-build.yml` (`inside-latest`, `/get-inside`) | Always-on messenger & dialer: Kotlin `BwLiveService` foreground SSE + live-ack, LiveKit voice/video calling (`IncomingCallActivity`), Zadarma Cloud PBX dialer, WhatsApp Business inbox, masked Client Vault with `FLAG_SECURE`, Advisor Desk, Mortgage Academy |
 | **iPhone / iPad PWA** | Safari → `https://os.betterwaymortgages.ae` → **Add to Home Screen** | Served directly from `public/manifest.webmanifest` & `public/inside-manifest.webmanifest` | Instant web-pushed mobile workspace with zero App Store binary |
 
 ---
@@ -17,17 +17,26 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
   - **Management (`TEAM_MANAGER`, `OPERATIONS_MANAGER`, `OFFICE_ADMIN`):** `Today` · `Tasks` · `Pipeline` · `Team`
   - **Advisor / Staff (`ADVISOR`, `HR_MANAGER`, `IT_MARKETING`):** `Today` · `Tasks` · `Pipeline` · `Me`
   - *Note:* Team Inbox is hidden in `mobile-native/` because messaging and PBX calling live in **Betterway Inside** (`betterwayinside://`).
-- **Staff day on Home (`src/components/staff-day-home.tsx`, `GET /api/v1/my-day`):** numbered sections in this order:
-  1. **Attendance:** check in / close day, the last 7 days, day off; leaders see a team line. Owners are not tracked.
-  2. **Tasks:** assigned to me, given by me and still open, assign a task (`new-task.tsx`, people from `GET /api/v1/tasks/assignees`: never an Owner, never anyone senior).
-  3. **File an enquiry (`new-lead.tsx`):** client details, contact, source, employment and income, liabilities, property, co-borrower, with a required checklist and a live DBR card.
-  4. **My cases (`my-cases.tsx`, `case-file/[id].tsx`, `enquiry/[id].tsx`):** the person's own case files and enquiries only; managers see the cases they manage.
-  5. **Daily work (`day-log.tsx`):** calls, visits, meetings, bank, documents, logins, follow-ups, enquiries, B2B, other, per day.
-  6. **Next-day plan (`day-plan.tsx`):** planned in the same sections, ticked off by matching work; missed items need a reason. Leaders check plan against work in `team-day.tsx` (juniors only).
-  7. **Follow-ups (`follow-ups.tsx`):** overdue, today and upcoming, with call / WhatsApp and a log form.
-  8. **Bank logins (`bank-logins.tsx`):** every bank login with its status and history, and cases not yet sent to a bank.
+- **Home (`src/app/(app)/(tabs)/index.tsx`), top to bottom.** No section numbers; each section is a title, one text action and a card.
+  - **Top bar:** the date, a greeting and the bell.
+  - **Desk shortcuts (first):** Staff see Check in / Close day, **Betterway Inside**, Advisor desk, Calculator, Academy, Field duty, Utilities and Search. Owners see Approvals, Betterway Inside, Team, Advisor desk, Calculator, Academy, Utilities and Search. Each tile is shown only with the matching permission.
+    - The check-in tile shows a dot on a working day before check-in. There is no separate attendance section.
+    - The Inside tile uses the Inside app icon (`assets/brand/inside-icon.png`) and shows the unread chat count. It opens the Inside app (`betterwayinside://`), or `/get-inside` if Inside is not installed (`src/lib/inside.ts`).
+  - **The working day (`src/components/staff-day-home.tsx`, `GET /api/v1/my-day`), in this order:**
+    - **Tasks:** open, overdue, today and "by me", up to three tasks to me, then *All my tasks*. Assign opens `new-task.tsx` (people from `GET /api/v1/tasks/assignees`: never an Owner, never anyone senior).
+    - **File an enquiry (`new-lead.tsx`):** client details, contact, source, employment and income, liabilities, property, co-borrower, with a required checklist and a live DBR card.
+    - **My cases (`my-cases.tsx`, `case-file/[id].tsx`, `enquiry/[id].tsx`):** the person's own case files and enquiries only; managers see the cases they manage.
+    - **Daily work (`day-log.tsx`):** calls, visits, meetings, bank, documents and follow-ups today, with today's plan as a progress bar.
+    - **Next-day plan (`day-plan.tsx`):** the next working day's plan, missed items that need a reason and, for leaders, a *Team today* line that opens `team-day.tsx` (juniors only).
+    - **Follow-ups (`follow-ups.tsx`):** overdue, today, later and no date.
+    - **Bank logins (`bank-logins.tsx`):** live at banks, in all, and a badge per status.
+  - **Below the working day:** unread notifications, then the owner block (needs you now, business today, team) or *Coming up* for staff, and the office desk.
+- **Live updates:** After a successful change to tasks, enquiries, cases, day work or plans, attendance, office notes or approvals, the server sends `event: data` with the changed areas on `GET /api/inside/stream` (`src/server/lib/live-data.ts`).
+  - Pings are grouped every 0.7 s and carry no record data. Only staff receive them; partners and external collaborators do not.
+  - Screens that name their `areas` in `useApi` refetch at once while they are open. Polling stays as a fallback.
+- **App icons:** Both apps use the Betterway brand kit marks: the "b with house" for OS and the calling mark for Inside. `scripts/build-app-icons.mjs` renders every launcher, adaptive, splash, notification and web icon from `mobile-native/assets/brand/kit/`.
 - **Byte-Identical Mortgage Math (`src/lib/shared/`):** `types.ts`, `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, and `workflow.ts` remain byte-for-byte identical to `src/shared/mortgage/` (enforced in CI by `tests/mobile-native-parity.ts`).
-- **Update Detection:** Sends `X-BW-Client: native` and `X-BW-App-Build` (the Android `versionCode`, 56 in v4.4.0), polling `GET /api/v1/mobile/update-status` (Home banner) and `/api/v1/public/mobile-release` (Apps screen). Both report the same latest build: the published `mobile-latest` release.
+- **Update Detection:** Sends `X-BW-Client: native` and `X-BW-App-Build` (the Android `versionCode`, 57 in v4.5.0), polling `GET /api/v1/mobile/update-status` (Home banner) and `/api/v1/public/mobile-release` (Apps screen). Both report the same latest build: the published `mobile-latest` release.
 - **Store Checklist:** See [`mobile-native/LAUNCH.md`](../mobile-native/LAUNCH.md).
 
 ---

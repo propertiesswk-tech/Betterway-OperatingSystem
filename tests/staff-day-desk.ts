@@ -291,6 +291,32 @@ try {
     assert.equal(leaderDay.json.leader, true)
     assert.ok(leaderDay.json.team.staff >= 1)
 
+    // ---- 7. Live refresh: a saved record pings open phones with the area that changed, never the record ----
+    const { liveDataArea, liveDataChannel } = await import('../src/server/lib/live-data')
+    assert.equal(liveDataArea('/api/v1/daily-work'), 'day')
+    assert.equal(liveDataArea('/api/v1/tasks/12?x=1'), 'tasks')
+    assert.equal(liveDataArea('/api/e/leads'), 'leads')
+    assert.equal(liveDataArea('/api/v1/case-logins/5'), 'cases')
+    assert.equal(liveDataArea('/api/v1/attendance/checkin'), 'attendance')
+    assert.equal(liveDataArea('/api/decisions/9/decide'), 'approvals')
+    assert.equal(liveDataArea('/api/v1/office/notes'), 'office')
+    assert.equal(liveDataArea('/api/auth/login'), null, 'unrelated writes send nothing')
+    await new Promise(r => setTimeout(r, 1_100)) // let pings from the saves above go out first
+    const pings: { areas?: string }[] = []
+    const off = pgPubSub.subscribe(liveDataChannel(), ev => pings.push(ev as { areas?: string }))
+    await call(advisor, 'GET', '/api/v1/daily-work')
+    const bad = await call(advisor, 'POST', '/api/v1/daily-work', { kind: 'NOPE' })
+    assert.ok(bad.status >= 400, 'an invalid entry is refused')
+    await new Promise(r => setTimeout(r, 1_100))
+    assert.equal(pings.length, 0, 'reads and refused writes send no ping')
+    const logged = await call(advisor, 'POST', '/api/v1/daily-work', { kind: 'DOCS', title: 'Salary certificate collected' })
+    assert.equal(logged.status, 201, logged.body)
+    await new Promise(r => setTimeout(r, 1_100))
+    off()
+    assert.equal(pings.length, 1, 'one ping per burst')
+    assert.equal(pings[0]?.areas, 'day')
+    assert.deepEqual(Object.keys(pings[0] ?? {}).sort(), ['areas', 'at'], 'the ping carries no record data')
+
     await app.close()
   })
   console.log('PASS: staff day desk (task hierarchy, enquiry file, daily work vs plan, team day, follow-ups, bank logins)')

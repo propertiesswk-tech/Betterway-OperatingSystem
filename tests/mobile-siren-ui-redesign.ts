@@ -55,12 +55,28 @@ const insideTabsLayout = read('mobile-inside/src/app/(app)/(tabs)/_layout.tsx')
 assert.match(insideTabsLayout, /SirenFloatingDock/, 'mobile-inside (tabs)/_layout.tsx must render SirenFloatingDock')
 
 // ---------------------------------------------------------------------------
-// 3. Home / Discovery Screens: Top Bar + 3-Tile Countdown Hero + Featured Carousel + Activity Cards
+// 3. Home screens. OS Home is calm: top bar, desk shortcuts first (Betterway Inside is a shortcut, not a chat card),
+//    then the working day with no attendance block and no numbered headers. Inside keeps its discovery Home.
 // ---------------------------------------------------------------------------
 const nativeHome = read('mobile-native/src/app/(app)/(tabs)/index.tsx')
-for (const sym of ['SirenTopBar', 'SirenReminderHero', 'SirenFilterPills', 'SirenFeaturedCard', 'SirenActivityCard']) {
-  assert.match(nativeHome, new RegExp(sym), `mobile-native Home (index.tsx) must render ${sym}`)
+assert.match(nativeHome, /SirenTopBar/, 'mobile-native Home must render SirenTopBar')
+const homeBody = nativeHome.slice(nativeHome.indexOf('export default function Home'), nativeHome.indexOf('function DeskShortcuts'))
+assert.ok(
+  homeBody.indexOf('<DeskShortcuts') > 0 && homeBody.indexOf('<DeskShortcuts') < homeBody.indexOf('<StaffDayHome'),
+  'mobile-native Home must show Desk shortcuts first, before the working day',
+)
+assert.match(nativeHome, /inside-icon\.png/, 'the Betterway Inside shortcut must use the Inside app icon')
+assert.match(nativeHome, /openInside\(\)/, 'the Betterway Inside shortcut must open the Inside app')
+for (const gone of ['QuickInsideHome', 'SirenReminderHero', 'SirenFilterPills', 'SirenFeaturedCard', 'LatestActivitySection']) {
+  assert.doesNotMatch(nativeHome, new RegExp(gone), `mobile-native Home must not render ${gone} any more`)
 }
+assert.ok(!exists('mobile-native/src/components/quick-inside-home.tsx'), 'the Home Inside chat card is removed')
+const staffDay = read('mobile-native/src/components/staff-day-home.tsx')
+assert.doesNotMatch(staffDay, /AttendanceBody|NumberedHeader/, 'the working day on Home has no attendance block and no numbered headers')
+const order = ['title="Tasks"', '<EnquiryCard', 'title="My cases"', 'title="Daily work"', 'title="Next-day plan"', 'title="Follow-ups"', 'title="Bank logins"']
+const at = order.map((k) => staffDay.indexOf(k))
+assert.ok(at.every((i, n) => i > 0 && (n === 0 || i > at[n - 1])), `the working day keeps its order: ${order.join(' → ')}`)
+assert.match(staffDay, /areas: MY_DAY_AREAS/, 'the working day refreshes live when a record it counts is saved')
 
 const insideHome = read('mobile-inside/src/app/(app)/(tabs)/index.tsx')
 for (const sym of ['SirenTopBar', 'SirenReminderHero', 'SirenFilterPills', 'SirenFeaturedCard']) {
@@ -83,16 +99,16 @@ for (const detailRel of [
 }
 
 // ---------------------------------------------------------------------------
-// 5. Version Bumps: Betterway OS v4.4.0 (build 56) & Betterway Inside v1.3.2 (build 11)
+// 5. Version Bumps: Betterway OS v4.5.0 (build 57) & Betterway Inside v1.3.3 (build 12)
 // ---------------------------------------------------------------------------
 const nativeAppJson = JSON.parse(read('mobile-native/app.json'))
-assert.equal(nativeAppJson.expo.version, '4.4.0')
-assert.equal(nativeAppJson.expo.android.versionCode, 56)
+assert.equal(nativeAppJson.expo.version, '4.5.0')
+assert.equal(nativeAppJson.expo.android.versionCode, 57)
 
 const insideAppJson = JSON.parse(read('mobile-inside/app.json'))
-assert.equal(insideAppJson.expo.version, '1.3.2')
-assert.equal(insideAppJson.expo.android.versionCode, 11)
+assert.equal(insideAppJson.expo.version, '1.3.3')
+assert.equal(insideAppJson.expo.android.versionCode, 12)
 
 console.log(
-  'PASS: Frosted Sovereign Mobile UI Redesign verified across Betterway OS v4.4.0 (build 56) and Betterway Inside v1.3.2 (build 11)!',
+  'PASS: Frosted Sovereign Mobile UI Redesign verified across Betterway OS v4.5.0 (build 57) and Betterway Inside v1.3.3 (build 12)!',
 )

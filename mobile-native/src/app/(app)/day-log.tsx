@@ -47,7 +47,7 @@ export default function DailyWorkScreen() {
   const [who, setWho] = useState(params.userId ?? '');
   const [date, setDate] = useState(params.date ?? '');
   const qs = [who ? `userId=${encodeURIComponent(who)}` : '', date ? `date=${encodeURIComponent(date)}` : ''].filter(Boolean).join('&');
-  const day = useApi<DailyWork>(`/daily-work${qs ? `?${qs}` : ''}`, { pollMs: 120_000 });
+  const day = useApi<DailyWork>(`/daily-work${qs ? `?${qs}` : ''}`, { pollMs: 120_000, areas: ['day', 'tasks', 'leads', 'cases'] });
   const d = day.data;
 
   const startKind = (WORK_KINDS as readonly string[]).includes(params.kind ?? '') ? (params.kind as WorkKind) : 'CALL';

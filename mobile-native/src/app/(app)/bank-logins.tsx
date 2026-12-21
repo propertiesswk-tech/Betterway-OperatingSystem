@@ -44,7 +44,7 @@ type BankLogins = { logins: BankLogin[]; withoutBank: (CaseBase & { createdDateD
 export default function BankLoginsScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const res = useApi<BankLogins>('/bank-logins', { pollMs: 120_000 });
+  const res = useApi<BankLogins>('/bank-logins', { pollMs: 120_000, areas: ['cases'] });
   const d = res.data;
   const [filter, setFilter] = useState<string>('active');
   const [q, setQ] = useState('');

@@ -147,6 +147,8 @@ export interface SirenTopBarProps {
   onPressAvatar?: () => void;
   eyebrow?: string;
   locationLabel: string;
+  /** Icon before the main line; null shows the line alone (e.g. a greeting). */
+  locationIcon?: IconName | null;
   onPressLocation?: () => void;
   unreadCount?: number;
   onPressBell?: () => void;
@@ -160,6 +162,7 @@ export function SirenTopBar({
   onPressAvatar,
   eyebrow = 'My Office ▾',
   locationLabel,
+  locationIcon = 'pin',
   onPressLocation,
   unreadCount = 0,
   onPressBell,
@@ -193,7 +196,7 @@ export function SirenTopBar({
           {eyebrow}
         </Text>
         <View style={styles.topLocationRow}>
-          <Icon name="pin" size={15} color="#0E6954" />
+          {locationIcon ? <Icon name={locationIcon} size={15} color="#0E6954" /> : null}
           <Text style={styles.topLocationText} numberOfLines={1}>
             {locationLabel}
           </Text>

@@ -23,8 +23,8 @@ export default function MyCases() {
   const params = useLocalSearchParams<{ view?: string }>();
   const [view, setView] = useState<View_>(params.view === 'enquiries' ? 'enquiries' : 'cases');
   const [q, setQ] = useState('');
-  const cases = useApi<{ caseLogins: CaseFile[] }>(view === 'cases' ? '/case-logins?limit=150' : null, { pollMs: 120_000 });
-  const leads = useApi<{ leads: EnquiryRow[] }>(view === 'enquiries' ? '/leads' : null, { pollMs: 120_000 });
+  const cases = useApi<{ caseLogins: CaseFile[] }>(view === 'cases' ? '/case-logins?limit=150' : null, { pollMs: 120_000, areas: ['cases'] });
+  const leads = useApi<{ leads: EnquiryRow[] }>(view === 'enquiries' ? '/leads' : null, { pollMs: 120_000, areas: ['leads'] });
   const active = view === 'cases' ? cases : leads;
   const leader = isSupervisor(user);
 
