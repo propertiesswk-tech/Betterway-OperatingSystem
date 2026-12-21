@@ -74,6 +74,41 @@ try {
     assert.equal(status.cases[caseId].statements, 1)
     assert.equal(status.cases[caseId].avgMonthlyCreditsAed, 27500)
 
+    // The statements are matched against the case and the enquiry it came from, with amounts in dirhams.
+    const leadRes = await app.inject({
+      method: 'POST',
+      url: '/api/e/leads',
+      headers,
+      payload: { company: 'CTO Client', phone: '+971500000009', monthly_income_aed: 25000, employer_name: 'Acme LLC', salary_bank: 'ENBD', personal_loan_emi_aed: 1000, credit_card_limits_aed: 20000 },
+    })
+    assert.equal(leadRes.statusCode, 201, leadRes.body)
+    const leadId = JSON.parse(leadRes.body).id
+    assert.equal((await app.inject({ method: 'PATCH', url: `/api/e/mortgage_cases/${caseId}`, headers, payload: { lead_id: leadId } })).statusCode, 200)
+    const listed = JSON.parse((await app.inject({ method: 'GET', url: `/api/pipeline/cases/${caseId}/statements`, headers })).body)
+    assert.deepEqual(
+      {
+        income: listed.requirements.declaredIncomeAed,
+        loan: listed.requirements.loanAmountAed,
+        property: listed.requirements.propertyValueAed,
+        emis: listed.requirements.declaredEmisAed,
+        cards: listed.requirements.creditCardLimitsAed,
+        employer: listed.requirements.employerName,
+      },
+      { income: 25000, loan: 1500000, property: 2000000, emis: 1000, cards: 20000, employer: 'Acme LLC' },
+    )
+    assert.equal(listed.statements[0].holder, 'not_found', 'pasted lines carry no account holder name')
+    const matched = JSON.parse((await app.inject({ method: 'GET', url: '/api/pipeline/cto-status', headers })).body).cases[caseId]
+    assert.ok(matched.requirementsFailedLabels.includes('Months covered'), 'two months is short of six')
+    assert.equal(matched.requirementsFailed, matched.requirementsFailedLabels.length)
+    assert.ok(matched.requirementsToCheck >= 1)
+
+    // The Mortgage Desk fills from a reference: dirhams, not the fils they are stored in.
+    const leadNo = JSON.parse((await app.inject({ method: 'GET', url: `/api/e/leads/${leadId}`, headers })).body).lead_no
+    const ref = JSON.parse((await app.inject({ method: 'GET', url: `/api/v1/permanent-ref/${encodeURIComponent(leadNo)}`, headers })).body)
+    assert.equal(ref.lead.monthly_income_aed, 25000)
+    assert.equal(ref.mortgageCase.loan_amount_aed, 1500000)
+    assert.equal(ref.mortgageCase.property_value_aed, 2000000)
+
     // Bank forms: first check downloads, second finds no change, a changed file becomes version 2.
     let r = await runBankFormsCheck()
     assert.equal(r.updated, 2, JSON.stringify(r))

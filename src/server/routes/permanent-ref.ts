@@ -2,7 +2,21 @@ import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
 import { assertCaseLoginAccess } from '../engine'
 import { loadCaseLoginChildren, sanitizeCaseLoginForStaff } from '../domain/case-logins'
-import { bad, forbidden } from '../util'
+import { bad, forbidden, fromCents } from '../util'
+import { ENTITIES } from '../../shared/entities'
+
+/**
+ * Money is stored in fils (cents); records here are read straight from their tables, so turn money fields
+ * back into dirhams, as every other API does. Without this a property of AED 3,000,000 reached the
+ * Mortgage Desk as 300,000,000.
+ */
+function inAed<T extends Record<string, any> | null>(table: string, row: T): T {
+  const def = ENTITIES[table]
+  if (!row || !def) return row
+  const out: Record<string, any> = { ...row }
+  for (const f of def.fields) if (f.type === 'money' && out[f.name] != null) out[f.name] = fromCents(out[f.name])
+  return out as T
+}
 
 export interface PermanentRefTimelineEvent {
   at: string
@@ -22,18 +36,22 @@ export const permanentRefRoutes: FastifyPluginAsync = async app => {
       throw bad('Invalid permanent reference number')
     }
 
-    const coldCall =
+    const coldCall = inAed(
+      'cold_calls',
       q.get<Record<string, any>>(
         `SELECT * FROM cold_calls WHERE upper(permanent_ref) = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`,
         rawRef,
-      ) ?? null
+      ) ?? null,
+    )
 
-    const lead =
+    const lead = inAed(
+      'leads',
       q.get<Record<string, any>>(
         `SELECT * FROM leads WHERE (upper(lead_no) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`,
         rawRef,
         rawRef,
-      ) ?? null
+      ) ?? null,
+    )
 
     const caseLoginRow =
       q.get<Record<string, any>>(
@@ -49,25 +67,28 @@ export const permanentRefRoutes: FastifyPluginAsync = async app => {
       caseLogin = sanitizeCaseLoginForStaff(caseLoginRow, docs, notes)
     }
 
-    const mortgageCase =
+    const mortgageCase = inAed(
+      'mortgage_cases',
       q.get<Record<string, any>>(
         `SELECT * FROM mortgage_cases
          WHERE (upper(case_no) = ? OR upper(permanent_ref) = ? ${lead ? 'OR lead_id = ?' : ''})
            AND deleted_at IS NULL
          ORDER BY id DESC LIMIT 1`,
         ...(lead ? [rawRef, rawRef, lead.id] : [rawRef, rawRef]),
-      ) ?? null
+      ) ?? null,
+    )
 
     const caseId = mortgageCase?.id ? Number(mortgageCase.id) : null
     const leadId = lead?.id ? Number(lead.id) : null
 
-    const proposals = q.all<Record<string, any>>(
+    const proposalRows = q.all<Record<string, any>>(
       `SELECT * FROM mortgage_proposals
        WHERE deleted_at IS NULL
          AND (upper(lead_ref) = ? ${leadId ? 'OR lead_id = ?' : ''} ${caseId ? 'OR mortgage_case_id = ?' : ''})
        ORDER BY id DESC LIMIT 25`,
       ...[rawRef, ...(leadId ? [leadId] : []), ...(caseId ? [caseId] : [])],
     )
+    const proposals = proposalRows.map(r => inAed('mortgage_proposals', r))
 
     const queryByCaseOrRef = (table: string, hasCaseFk = true) => {
       try {
@@ -77,7 +98,7 @@ export const permanentRefRoutes: FastifyPluginAsync = async app => {
              AND (upper(permanent_ref) = ? ${hasCaseFk && caseId ? 'OR mortgage_case_id = ?' : ''})
            ORDER BY id DESC LIMIT 25`,
           ...(hasCaseFk && caseId ? [rawRef, caseId] : [rawRef]),
-        )
+        ).map(r => inAed(table, r))
       } catch {
         return []
       }

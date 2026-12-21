@@ -318,7 +318,8 @@ const USD_PEG = 3.6725;
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-function counterparty(desc: string): string {
+/** Short payer / payee key from a transaction description (numbers and banking words removed). */
+export function counterparty(desc: string): string {
   return desc
     .toLowerCase()
     .replace(/[\d/\\:#*-]+/g, ' ')

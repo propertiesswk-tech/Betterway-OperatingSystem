@@ -2,8 +2,14 @@
 // Upload a PDF or photo in any language (or paste the text); every transaction is listed with debit / credit / balance.
 // Leave a credit out or fix a line and the monthly CTO, average daily balance and checks update at once.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Trash2, Upload, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, RotateCcw, Trash2, Upload, XCircle } from 'lucide-react';
 import { analyzeStatement, type StatementTxn } from '@shared/mortgage/statement-analysis';
+import {
+  matchStatementRequirements,
+  type RequirementStatus,
+  type StatementHolder,
+  type StatementRequirements,
+} from '@shared/mortgage/statement-requirements';
 import { apiDelete, apiGet, apiPost, apiPut, uploadFile } from '../../lib/api';
 import { fmtMoney } from '../../lib/format';
 import { useToast } from '../../lib/toast';
@@ -20,6 +26,143 @@ interface Statement {
   transactions: StatementTxn[];
   warnings: string[];
   attachmentUrl: string;
+  holder: StatementHolder | null;
+}
+
+const PROFILE_LABEL: Record<string, string> = {
+  salaried: 'Salaried',
+  self_employed_full: 'Self-employed',
+  self_employed_low_doc: 'Self-employed (low-doc)',
+  non_resident_salaried: 'Non-resident salaried',
+  non_resident_self_employed: 'Non-resident self-employed',
+};
+
+const STATUS_STYLE: Record<RequirementStatus, { row: string; icon: React.ReactNode; word: string }> = {
+  pass: { row: '', icon: <CheckCircle2 className="w-4 h-4 text-emerald-600" />, word: 'Met' },
+  check: { row: 'bg-amber-50/70', icon: <AlertTriangle className="w-4 h-4 text-amber-600" />, word: 'Check' },
+  fail: { row: 'bg-red-50/70', icon: <XCircle className="w-4 h-4 text-red-600" />, word: 'Not met' },
+};
+
+/**
+ * Do the case's statements show what the case needs? Declared figures come from the enquiry and the case;
+ * they can be changed here to test (not saved: update the enquiry to keep them).
+ */
+function RequirementMatchCard({ statements, base }: { statements: Statement[]; base: StatementRequirements }) {
+  const [edit, setEdit] = useState<Partial<StatementRequirements>>({});
+  const req = { ...base, ...edit };
+  const match = useMemo(
+    () =>
+      matchStatementRequirements(
+        statements.map((s) => ({
+          label: s.bankName || s.fileName,
+          bankName: s.bankName,
+          transactions: s.transactions,
+          openingBalance: s.openingBalance,
+          currency: s.currency,
+          holder: s.holder,
+        })),
+        req,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [statements, base, edit],
+  );
+  const numField = (key: 'declaredIncomeAed' | 'declaredEmisAed' | 'creditCardLimitsAed', label: string) => (
+    <label className="block">
+      <span className="block text-[10px] font-semibold opacity-70 mb-0.5">{label}</span>
+      <input
+        type="number"
+        min={0}
+        value={req[key] ?? ''}
+        onChange={(e) => setEdit((p) => ({ ...p, [key]: e.target.value === '' ? (key === 'creditCardLimitsAed' ? 0 : null) : Number(e.target.value) }))}
+        className="h-7 w-full px-1.5 rounded-md border border-black/10 bg-white text-[11px] font-mono"
+      />
+    </label>
+  );
+  return (
+    <div className="p-3 rounded-xl border border-[#0E6954]/25 bg-white space-y-3" data-testid="cto-requirement-match">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="font-bold text-sm">Does the statement match the case?</div>
+          <div className="opacity-70">
+            {PROFILE_LABEL[req.employmentProfile] || req.employmentProfile} · needs {match.monthsRequired} months
+            {req.loanAmountAed > 0 ? ` · loan ${fmtMoney(req.loanAmountAed)} over ${req.tenorYears || 25} yrs` : ' · no loan amount on the case'}
+            {req.propertyValueAed > 0 ? ` · property ${fmtMoney(req.propertyValueAed)}` : ''}
+            {req.transactionType ? ` · ${req.transactionType}` : ''}
+          </div>
+        </div>
+        <div className="flex gap-1.5 font-bold">
+          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">{match.passed} met</span>
+          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">{match.toCheck} to check</span>
+          <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-800">{match.failed} not met</span>
+        </div>
+      </div>
+
+      <div className="p-2 rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)]">
+        <div className="flex items-center justify-between mb-1">
+          <span className="font-semibold">What the client declared (from the enquiry and the case)</span>
+          {Object.keys(edit).length > 0 && (
+            <button type="button" onClick={() => setEdit({})} className="flex items-center gap-1 text-[#0E6954] font-semibold">
+              <RotateCcw className="w-3 h-3" /> Reset
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+          {numField('declaredIncomeAed', 'Monthly income (AED)')}
+          <label className="block md:col-span-2">
+            <span className="block text-[10px] font-semibold opacity-70 mb-0.5">Employer</span>
+            <input
+              value={req.employerName}
+              onChange={(e) => setEdit((p) => ({ ...p, employerName: e.target.value }))}
+              placeholder="As on the salary certificate"
+              className="h-7 w-full px-1.5 rounded-md border border-black/10 bg-white text-[11px]"
+            />
+          </label>
+          {numField('declaredEmisAed', 'Loan EMIs / month (AED)')}
+          {numField('creditCardLimitsAed', 'Card limits (AED)')}
+        </div>
+        {Object.keys(edit).length > 0 && <div className="mt-1 opacity-70">Changed here to test only. Update the enquiry to keep these figures.</div>}
+      </div>
+
+      {match.salaryByMonth.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold">Salary by month:</span>
+          {match.salaryByMonth.map((m) => (
+            <span
+              key={m.month}
+              className={`px-2 py-0.5 rounded-md font-mono ${m.notYetDue ? 'bg-black/5 opacity-60' : m.amount > 0 ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-700'}`}
+              title={m.payer ? `Paid by ${m.payer}${m.day ? ` on day ${m.day}` : ''}` : undefined}
+            >
+              {m.label} {m.notYetDue ? 'not yet due' : m.amount > 0 ? Math.round(m.amount).toLocaleString() : 'none'}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <table className="w-full text-[11px]">
+        <thead className="text-left opacity-70">
+          <tr>
+            <th className="w-6" />
+            <th className="py-1">Requirement</th>
+            <th>Required</th>
+            <th>Statement shows</th>
+          </tr>
+        </thead>
+        <tbody>
+          {match.checks.map((c) => (
+            <tr key={c.key} className={`border-t border-black/5 align-top ${STATUS_STYLE[c.status].row}`}>
+              <td className="py-1.5 pl-1" title={STATUS_STYLE[c.status].word}>{STATUS_STYLE[c.status].icon}</td>
+              <td className="py-1.5 pr-2 font-semibold whitespace-nowrap">{c.label}</td>
+              <td className="py-1.5 pr-2">{c.required}</td>
+              <td className="py-1.5">
+                {c.found}
+                {c.action && <div className="mt-0.5 font-semibold text-[#5B4300]">→ {c.action}</div>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 const money = (n: number | null | undefined, cur = 'AED') => (n == null ? '—' : `${cur} ${Math.round(n).toLocaleString()}`);
@@ -37,6 +180,7 @@ export function StatementCtoPanel({
 }) {
   const toast = useToast();
   const [list, setList] = useState<Statement[]>([]);
+  const [requirements, setRequirements] = useState<StatementRequirements | null>(null);
   const [active, setActive] = useState<number | null>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,8 +189,9 @@ export function StatementCtoPanel({
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function load(selectId?: number) {
-    const res = await apiGet<{ statements: Statement[] }>(`/api/pipeline/cases/${encodeURIComponent(caseId)}/statements`);
+    const res = await apiGet<{ statements: Statement[]; requirements?: StatementRequirements }>(`/api/pipeline/cases/${encodeURIComponent(caseId)}/statements`);
     setList(res.statements || []);
+    if (res.requirements) setRequirements(res.requirements);
     setActive(selectId ?? res.statements?.[0]?.id ?? null);
     setDirty(false);
   }
@@ -184,6 +329,8 @@ export function StatementCtoPanel({
           </div>
         </div>
 
+        {list.length > 0 && requirements && <RequirementMatchCard statements={list} base={requirements} />}
+
         {cur && analysis && (
           <>
             {cur.warnings.length > 0 && (
@@ -239,7 +386,7 @@ export function StatementCtoPanel({
                 )}
               </div>
               <div>
-                <div className="font-bold mb-1">Checks</div>
+                <div className="font-bold mb-1">Statement checks ({cur.bankName || cur.fileName})</div>
                 <ul className="space-y-1">
                   {analysis.checks.map((c) => (
                     <li key={c.key} className="flex gap-1.5">

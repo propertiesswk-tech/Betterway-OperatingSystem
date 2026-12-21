@@ -11,6 +11,8 @@ import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
 import { body, logAudit, reqCtx } from './helpers'
 import { MAX_RECORD_FILE_BYTES, resolveRecord } from './record-files'
 import { analyzeStatement, parseStatementText, type StatementTxn } from '../../shared/mortgage/statement-analysis'
+import { matchStatementRequirements, statementHolder, type StatementRequirements } from '../../shared/mortgage/statement-requirements'
+import { getDef, rowToApi } from '../engine'
 
 function staff(req: FastifyRequest) {
   const user = req.user
@@ -27,8 +29,49 @@ const parseJson = <T>(raw: unknown, fallback: T): T => {
   }
 }
 
-function dto(r: Record<string, any>) {
+const num = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
+
+/** Text searched for the account holder's name: the first pages, where banks print it. */
+const NAME_TEXT_CHARS = 20_000
+
+/**
+ * What a case needs its statements to show: the loan from the case, and what the client declared on the
+ * enquiry it came from (income, employer, salary bank, EMIs, card limits, funds available).
+ */
+export function requirementsForCase(caseId: number): StatementRequirements {
+  // Through rowToApi so money comes back in dirhams (it is stored in fils).
+  const caseRow = q.get<Record<string, any>>(`SELECT * FROM mortgage_cases WHERE id = ?`, caseId)
+  const c: Record<string, any> = caseRow ? rowToApi(getDef('mortgage_cases'), caseRow) : {}
+  const leadRow = c.lead_id ? q.get<Record<string, any>>(`SELECT * FROM leads WHERE id = ?`, c.lead_id) : undefined
+  const lead: Record<string, any> = leadRow ? rowToApi(getDef('leads'), leadRow) : {}
+  const profile = String(c.employment_profile || lead.employment_type || 'salaried')
+  const leadIncome = num(lead.monthly_income_aed)
+  const assessed = num(c.assessed_income_aed)
+  // Salaried: the base salary the client declared. Self-employed: the income assessed on the case, else the declared one.
+  const declaredIncome = /self_employed/.test(profile) ? (assessed && assessed > 0 ? assessed : leadIncome) : leadIncome && leadIncome > 0 ? leadIncome : assessed
+  const emis = [lead.personal_loan_emi_aed, lead.car_loan_emi_aed, lead.existing_mortgage_emi_aed, lead.other_emi_aed].map(num)
   return {
+    clientName: String(c.client_name || lead.company || ''),
+    coBorrowerName: String(c.co_borrower_name || ''),
+    employmentProfile: profile,
+    residency: String(c.residency || lead.residency || 'expat_resident'),
+    declaredIncomeAed: declaredIncome && declaredIncome > 0 ? declaredIncome : null,
+    employerName: String(lead.employer_name || ''),
+    salaryBank: String(lead.salary_bank || ''),
+    declaredEmisAed: emis.some(v => v != null) ? emis.reduce<number>((s, v) => s + (v ?? 0), 0) : null,
+    creditCardLimitsAed: num(lead.credit_card_limits_aed) ?? 0,
+    propertyValueAed: num(c.property_value_aed) ?? 0,
+    loanAmountAed: num(c.loan_amount_aed) ?? 0,
+    tenorYears: num(c.tenor_years) ?? num(lead.tenure_years) ?? 25,
+    ratePct: num(c.rate_pct),
+    transactionType: String(c.transaction_type || ''),
+    downPaymentAvailableAed: num(lead.down_payment_aed),
+  }
+}
+
+function dto(r: Record<string, any>, req?: StatementRequirements) {
+  return {
+    holder: req && r.raw_text != null ? statementHolder(String(r.raw_text).slice(0, NAME_TEXT_CHARS), req.clientName, req.coBorrowerName) : null,
     id: Number(r.id),
     caseId: Number(r.case_id),
     fileName: String(r.file_name || ''),
@@ -84,7 +127,7 @@ function saveNew(user: { id: number }, caseId: number, fields: { fileName: strin
     now,
     now,
   )
-  return dto(q.get<Record<string, any>>(`SELECT * FROM statement_analyses WHERE id = ?`, id)!)
+  return dto(q.get<Record<string, any>>(`SELECT * FROM statement_analyses WHERE id = ?`, id)!, requirementsForCase(caseId))
 }
 
 function rowFor(req: FastifyRequest) {
@@ -105,14 +148,30 @@ export const statementCtoRoutes: FastifyPluginAsync = async app => {
     const user = staff(req)
     const ref = resolveRecord(user, 'case', (req.params as { id: string }).id)
     const rows = q.all<Record<string, any>>(`SELECT * FROM statement_analyses WHERE case_id = ? AND deleted_at IS NULL ORDER BY id`, ref.linkId)
-    return { ok: true, statements: rows.map(dto) }
+    const requirements = requirementsForCase(ref.linkId)
+    return { ok: true, statements: rows.map(r => dto(r, requirements)), requirements }
   })
 
   // CTO status of every case the user can see, for the pipeline board.
   app.get('/api/pipeline/cto-status', async req => {
     const user = staff(req)
-    const rows = q.all<Record<string, any>>(`SELECT id, case_id, summary_json FROM statement_analyses WHERE deleted_at IS NULL ORDER BY id`)
-    const out: Record<string, { statements: number; avgMonthlyCreditsAed: number; avgBalanceAed: number; checksFailed: number }> = {}
+    const rows = q.all<Record<string, any>>(
+      `SELECT id, case_id, file_name, bank_name, currency, opening_balance, transactions_json, summary_json, SUBSTR(raw_text, 1, ${NAME_TEXT_CHARS}) AS name_text
+         FROM statement_analyses WHERE deleted_at IS NULL ORDER BY id`,
+    )
+    const out: Record<
+      string,
+      {
+        statements: number
+        avgMonthlyCreditsAed: number
+        avgBalanceAed: number
+        checksFailed: number
+        requirementsFailed: number
+        requirementsToCheck: number
+        requirementsFailedLabels: string[]
+      }
+    > = {}
+    const byCase = new Map<number, Array<Record<string, any>>>()
     const allowed = new Map<number, boolean>()
     for (const r of rows) {
       const cid = Number(r.case_id)
@@ -126,13 +185,33 @@ export const statementCtoRoutes: FastifyPluginAsync = async app => {
       }
       if (!allowed.get(cid)) continue
       const s = parseJson<Record<string, any>>(r.summary_json, {})
-      const cur = out[cid] ?? { statements: 0, avgMonthlyCreditsAed: 0, avgBalanceAed: 0, checksFailed: 0 }
+      byCase.set(cid, [...(byCase.get(cid) ?? []), r])
+      const cur = out[cid] ?? { statements: 0, avgMonthlyCreditsAed: 0, avgBalanceAed: 0, checksFailed: 0, requirementsFailed: 0, requirementsToCheck: 0, requirementsFailedLabels: [] }
       // Several accounts: turnover and balances add up across them.
       cur.statements += 1
       cur.avgMonthlyCreditsAed += Number(s.avgMonthlyCreditsAed || 0)
       cur.avgBalanceAed += Number(s.avgBalanceAed || 0)
       cur.checksFailed += Array.isArray(s.checksFailed) ? s.checksFailed.length : 0
       out[cid] = cur
+    }
+    // Does each case's set of statements meet what the case needs (salary, months, DBR, funds…)?
+    for (const [cid, list] of byCase) {
+      const req = requirementsForCase(cid)
+      const match = matchStatementRequirements(
+        list.map(r => ({
+          label: String(r.bank_name || r.file_name || 'Statement'),
+          bankName: String(r.bank_name || ''),
+          transactions: parseJson<StatementTxn[]>(r.transactions_json, []),
+          openingBalance: r.opening_balance == null ? null : Number(r.opening_balance),
+          currency: String(r.currency || 'AED'),
+          holder: r.name_text == null ? null : statementHolder(String(r.name_text), req.clientName, req.coBorrowerName),
+        })),
+        req,
+      )
+      const cur = out[cid]!
+      cur.requirementsFailed = match.failed
+      cur.requirementsToCheck = match.toCheck
+      cur.requirementsFailedLabels = match.checks.filter(c => c.status === 'fail').map(c => c.label)
     }
     return { ok: true, cases: out }
   })
@@ -248,7 +327,7 @@ export const statementCtoRoutes: FastifyPluginAsync = async app => {
       row.id,
     )
     logAudit(reqCtx(req), 'statement_analyses', Number(row.id), 'update', { transactions: clean.length })
-    return { ok: true, statement: dto(q.get<Record<string, any>>(`SELECT * FROM statement_analyses WHERE id = ?`, row.id)!) }
+    return { ok: true, statement: dto(q.get<Record<string, any>>(`SELECT * FROM statement_analyses WHERE id = ?`, row.id)!, requirementsForCase(Number(row.case_id))) }
   })
 
   app.delete('/api/pipeline/statements/:sid', async req => {

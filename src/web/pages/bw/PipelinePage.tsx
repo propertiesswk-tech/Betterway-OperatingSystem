@@ -25,7 +25,19 @@ import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge } from '../../ui/kit';
 import { StatementCtoPanel } from '../../components/mortgage/StatementCtoPanel';
 
-type CtoStatus = Record<string, { statements: number; avgMonthlyCreditsAed: number; avgBalanceAed: number; checksFailed: number }>;
+type CtoStatus = Record<
+  string,
+  {
+    statements: number;
+    avgMonthlyCreditsAed: number;
+    avgBalanceAed: number;
+    checksFailed: number;
+    /** Case requirements the statements do not meet (salary, months, DBR, returned cheques…). */
+    requirementsFailed?: number;
+    requirementsToCheck?: number;
+    requirementsFailedLabels?: string[];
+  }
+>;
 
 interface StageLogEntry {
   from: string;
@@ -365,13 +377,18 @@ export function PipelinePage() {
                               className={`w-full text-left px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
                                 !cto[d.id]
                                   ? 'bg-amber-100 text-amber-900'
-                                  : cto[d.id]!.checksFailed
+                                  : cto[d.id]!.requirementsFailed
                                     ? 'bg-red-50 text-red-700'
-                                    : 'bg-emerald-50 text-emerald-800'
+                                    : cto[d.id]!.requirementsToCheck || cto[d.id]!.checksFailed
+                                      ? 'bg-amber-50 text-amber-900'
+                                      : 'bg-emerald-50 text-emerald-800'
                               }`}
+                              title={cto[d.id]?.requirementsFailedLabels?.length ? `Not met: ${cto[d.id]!.requirementsFailedLabels!.join(', ')}` : undefined}
                             >
                               {cto[d.id]
-                                ? `CTO ${fmtMoney(cto[d.id]!.avgMonthlyCreditsAed)}/mo · Avg bal ${fmtMoney(cto[d.id]!.avgBalanceAed)}${cto[d.id]!.checksFailed ? ` · ${cto[d.id]!.checksFailed} check(s) failed` : ''}`
+                                ? `CTO ${fmtMoney(cto[d.id]!.avgMonthlyCreditsAed)}/mo · Avg bal ${fmtMoney(cto[d.id]!.avgBalanceAed)}${
+                                    cto[d.id]!.requirementsFailed ? ` · ${cto[d.id]!.requirementsFailed} not met` : ''
+                                  }${cto[d.id]!.requirementsToCheck ? ` · ${cto[d.id]!.requirementsToCheck} to check` : ''}`
                                 : 'CTO: add bank statements'}
                             </button>
                           )}
@@ -543,6 +560,20 @@ export function PipelinePage() {
               !cto[moveModal.deal.id] && (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
                   <span>No bank statements analysed yet: CTO and average balance are not checked.</span>
+                  <ActionButton type="button" size="sm" variant="secondary" onClick={() => setCtoCase(moveModal.deal)}>
+                    Open CTO
+                  </ActionButton>
+                </div>
+              )}
+
+            {(STAGE_ORDER_MAP[moveModal.deal.stage_code] ?? 1) < 5 &&
+              (STAGE_ORDER_MAP[moveModal.targetStage] ?? 1) >= 5 &&
+              (cto[moveModal.deal.id]?.requirementsFailed ?? 0) > 0 && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 flex items-center justify-between gap-2">
+                  <span>
+                    The bank statements do not meet {cto[moveModal.deal.id]!.requirementsFailed} requirement(s):{' '}
+                    {(cto[moveModal.deal.id]!.requirementsFailedLabels ?? []).join(', ')}.
+                  </span>
                   <ActionButton type="button" size="sm" variant="secondary" onClick={() => setCtoCase(moveModal.deal)}>
                     Open CTO
                   </ActionButton>
