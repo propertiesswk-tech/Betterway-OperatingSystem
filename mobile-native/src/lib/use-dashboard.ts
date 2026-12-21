@@ -64,6 +64,9 @@ function normalizeTaskRow(r: Record<string, any>): Task {
     created_by: String(r.created_by ?? ''),
     case_id: r.case_id != null ? String(r.case_id) : null,
     completed_at: r.completed_at ? String(r.completed_at) : null,
+    fromName: r.fromName ? String(r.fromName) : undefined,
+    toName: r.toName ? String(r.toName) : undefined,
+    attachmentCount: Number(r.attachmentCount ?? 0) || 0,
   };
 }
 

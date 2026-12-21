@@ -38,6 +38,7 @@ import { metaRoutes } from './routes/meta'
 import { crudRoutes } from './routes/crud'
 import { panelRoutes } from './routes/panel'
 import { fileRoutes } from './routes/files'
+import { recordFileRoutes } from './routes/record-files'
 import { syncRoutes } from './routes/sync'
 import { layoutRoutes } from './routes/layout'
 import { adminRoutes } from './routes/admin'
@@ -660,6 +661,7 @@ export async function buildApp(
   await app.register(crudRoutes)
   await app.register(panelRoutes)
   await app.register(fileRoutes)
+  await app.register(recordFileRoutes)
   await app.register(syncRoutes)
   await app.register(layoutRoutes)
   await app.register(adminRoutes)

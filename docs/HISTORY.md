@@ -6,6 +6,12 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **See and add files on any task, enquiry, case, case file or Owner approval (`mobile-native/`, ships in OS v4.5.0 build 57):**
+  - A *Files* section shows each file with its type, size and who added it. Photos open full screen in the app; PDF, Word, Excel and other files open in the phone's own viewer (Android `VIEW` intent, share sheet on iOS, new tab on the web).
+  - Files are added from the camera, photos or documents (25 MB each). Case files show their checklist documents as rows: tap to open, tap a missing one to add it.
+  - Tasks now open a task screen (`task/[id].tsx`) with details, *Mark as done* and files. Files attached while assigning a task were sent to a record type the server did not know, so they failed after the task was made; they now upload to the task.
+  - Server: `/api/v1/files` (list, add, open inline, remove) in `src/server/routes/record-files.ts`, with the same access as each record's screen and "not found" for anyone else. Web pages, SVG, scripts and installers are refused, and files open with `nosniff` and a sandbox policy. `GET /api/v1/tasks/:id` is new; task rows carry `attachmentCount`. Saved files ping open screens (live area `files`).
+  - New native modules `expo-image-picker` and `expo-intent-launcher`. Covered in `tests/record-files.ts`; see `docs/MOBILE-APP.md`.
 - **Calm phone Home with Betterway Inside as a shortcut (`mobile-native/`, OS v4.5.0 build 57):** Home now opens with *Desk shortcuts*, then the working day in the same order: tasks, file an enquiry, my cases, daily work, next-day plan, follow-ups and bank logins.
   - The attendance section and the section numbers are gone. Check in / Close day is a shortcut tile, and leaders see *Team today* under the next-day plan.
   - The Betterway Inside chat card (`quick-inside-home.tsx`) is removed. Inside is now a shortcut tile with its app icon and unread count, opened through `src/lib/inside.ts`.

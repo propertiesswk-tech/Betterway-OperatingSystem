@@ -168,7 +168,19 @@ export type CaseFile = {
   mainApplicant: Record<string, any>;
   coBorrower: Record<string, any> | null;
   bankLogins: { bankName: string; status: string }[];
-  documents: { id: string; name: string; status: string; mandatory: boolean; category: string }[];
+  documents: {
+    id: string;
+    name: string;
+    status: string;
+    mandatory: boolean;
+    category: string;
+    hasFile?: boolean;
+    fileName?: string;
+    mimeType?: string;
+    fileSizeBytes?: number;
+    uploadedAt?: string;
+    uploadedBy?: string;
+  }[];
   notes: { id: string; authorName: string; message: string; createdAt: string }[];
   stageHistory: { stage: string; updatedAt: string; updatedBy?: string; note?: string }[];
   updatedAt: string;

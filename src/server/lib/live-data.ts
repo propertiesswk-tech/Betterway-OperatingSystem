@@ -6,7 +6,7 @@ import { pgPubSub } from './pg-pubsub'
 
 /**
  * Real-time refresh for the phone apps: after a successful change to the records staff watch on Home
- * (tasks, enquiries, cases, day work and plans, attendance, office notes, approvals), every open live
+ * (tasks, enquiries, cases, day work and plans, attendance, office notes, approvals, record files), every open live
  * stream gets an `event: data` ping naming the areas that changed. The ping carries no record data:
  * each app refetches with its own session, so access rules are unchanged.
  */
@@ -18,6 +18,7 @@ const AREAS: [RegExp, string][] = [
   [/^\/api\/(v1\/attendance|e\/attendance)(\/|$)/, 'attendance'],
   [/^\/api\/(v1\/office|home\/notes)(\/|$)/, 'office'],
   [/^\/api\/(seal-approvals|decisions|owner-suite\/decisions|e\/approvals)(\/|$)/, 'approvals'],
+  [/^\/api\/v1\/files(\/|$)/, 'files'],
 ]
 
 /** Areas a write to `path` changes, or null when phones need no refresh. */

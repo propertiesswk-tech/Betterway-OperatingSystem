@@ -450,7 +450,7 @@ const LEAD_STATUSES = [
   'Cancelled',
 ]
 
-function leadVisible(user: SessionUser, lead: Record<string, any>): boolean {
+export function leadVisible(user: SessionUser, lead: Record<string, any>): boolean {
   if (canSeeAllLeads(user)) return true
   return Number(lead.owner_id) === Number(user.id) || Number(lead.created_by) === Number(user.id)
 }

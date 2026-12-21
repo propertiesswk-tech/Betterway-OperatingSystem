@@ -68,6 +68,9 @@ const ICONS = {
   book: ['book.fill', 'menu_book'],
   calendar: ['calendar', 'calendar_month'],
   dialpad: ['circle.grid.3x3.fill', 'dialpad'],
+  camera: ['camera.fill', 'photo_camera'],
+  photo: ['photo.fill', 'image'],
+  folder: ['folder.fill', 'folder'],
 } satisfies Record<string, [SFSymbol, AndroidSymbol]>;
 
 export type IconName = keyof typeof ICONS;

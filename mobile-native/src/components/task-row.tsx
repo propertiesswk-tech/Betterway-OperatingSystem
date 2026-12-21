@@ -1,4 +1,5 @@
-import { Pressable, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable } from 'react-native';
 
 import { api } from '@/lib/api';
 import { dueLabel } from '@/lib/format';
@@ -7,7 +8,7 @@ import type { Task, TaskStatus } from '@/lib/types';
 import { Icon } from './icon';
 import { Badge, priorityTone, Row, success, Txt } from './ui';
 
-/** One-tap completable unified task row; optimistic, reverts on failure. */
+/** One-tap completable task row (optimistic, reverts on failure); tapping the text opens the task with its files. */
 export function TaskRow({ task, assignee, onChange }: { task: Task; assignee?: string; onChange: (next: Task) => void }) {
   const t = useTheme();
   const done = task.status === 'Done';
@@ -42,7 +43,11 @@ export function TaskRow({ task, assignee, onChange }: { task: Task; assignee?: s
         style={{ paddingTop: 1 }}>
         <Icon name={done ? 'checkCircle' : 'circle'} size={24} color={done ? t.success : t.textFaint} />
       </Pressable>
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+      <Pressable
+        onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
+        accessibilityRole="button"
+        accessibilityLabel={`Open task ${task.title}`}
+        style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Txt variant="bodyStrong" style={done && { textDecorationLine: 'line-through', color: t.textFaint }} numberOfLines={2}>
           {task.title}
         </Txt>
@@ -73,7 +78,7 @@ export function TaskRow({ task, assignee, onChange }: { task: Task; assignee?: s
             </Row>
           ) : null}
         </Row>
-      </View>
+      </Pressable>
     </Row>
   );
 }

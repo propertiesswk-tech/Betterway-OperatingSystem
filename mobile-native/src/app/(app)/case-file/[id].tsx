@@ -1,8 +1,12 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Badge, Button, Card, Divider, ErrorBanner, Row, SectionHeader, Skeleton, Txt } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { chooseAndPick, FileThumb, openRecordFile, RecordFiles } from '@/components/record-files';
+import { Badge, Button, Card, Divider, ErrorBanner, Row, SectionHeader, Skeleton, Txt, success, warn } from '@/components/ui';
+import { uploadCaseFileDocument } from '@/lib/api';
 import { aed, dayLabel, timeAgo } from '@/lib/format';
 import { bankStatusTone, type CaseFile } from '@/lib/staff-day';
 import { stageOf } from '@/lib/stages';
@@ -61,12 +65,90 @@ function Facts({ obj, skip = [] }: { obj: Record<string, unknown> | null | undef
   );
 }
 
+const DOC_TONE: Record<string, 'success' | 'info' | 'warning' | 'danger' | 'neutral'> = {
+  verified: 'success',
+  uploaded: 'info',
+  pending: 'warning',
+  rejected: 'danger',
+};
+
+/** The case file's document checklist: an uploaded document opens in its own format; a missing one can be added. */
+function ChecklistDocs({ caseId, docs, onChanged }: { caseId: string; docs: CaseFile['documents']; onChanged: () => void }) {
+  const t = useTheme();
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!docs.length) return null;
+  const fileUrl = (docId: string) => `/api/v1/case-logins/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(docId)}/file`;
+
+  const add = async (d: CaseFile['documents'][number]) => {
+    const [file] = await chooseAndPick(d.name);
+    if (!file) return;
+    setBusy(d.id);
+    try {
+      await uploadCaseFileDocument(caseId, d.id, file);
+      success();
+      onChanged();
+    } catch (e) {
+      warn();
+      Alert.alert('Upload failed', (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const open = async (d: CaseFile['documents'][number]) => {
+    setBusy(d.id);
+    try {
+      await openRecordFile({ url: fileUrl(d.id), name: d.fileName || d.name, mimeType: d.mimeType || 'application/octet-stream' });
+    } catch (e) {
+      Alert.alert('Could not open the document', (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Card padded={false}>
+      {docs.map((d, i) => (
+        <View key={d.id}>
+          {i ? <Divider inset={72} /> : null}
+          <Pressable
+            onPress={() => void (d.hasFile ? open(d) : add(d))}
+            onLongPress={d.hasFile ? () => void add(d) : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={d.hasFile ? `Open ${d.name}` : `Add ${d.name}`}
+            accessibilityHint={d.hasFile ? 'Long press to replace it' : undefined}
+            style={({ pressed }) => [{ paddingHorizontal: space.lg, paddingVertical: space.md }, pressed && { backgroundColor: t.surfaceAlt }]}>
+            <Row style={{ gap: space.md }}>
+              {d.hasFile ? (
+                <FileThumb name={d.fileName || d.name} mimeType={d.mimeType || ''} url={fileUrl(d.id)} />
+              ) : (
+                <View style={{ width: 44, height: 44, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="plus" size={18} color={t.textFaint} />
+                </View>
+              )}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt variant="bodyStrong" numberOfLines={2}>
+                  {d.name}
+                  {d.mandatory ? '' : ' (optional)'}
+                </Txt>
+                <Txt variant="caption" tone="muted" numberOfLines={1}>
+                  {d.hasFile ? [d.fileName, d.uploadedAt ? timeAgo(d.uploadedAt) : ''].filter(Boolean).join(' · ') : 'Tap to add'}
+                </Txt>
+              </View>
+              {busy === d.id ? <ActivityIndicator color={t.brand} /> : <Badge label={d.status.charAt(0).toUpperCase() + d.status.slice(1)} tone={DOC_TONE[d.status] ?? 'neutral'} />}
+            </Row>
+          </Pressable>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 /** One case file in detail: client, co-borrower, property, bank logins, documents, notes and stage history. */
 export default function CaseFileScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const res = useApi<{ caseLogin: CaseFile }>(id ? `/case-logins/${encodeURIComponent(id)}` : null);
+  const res = useApi<{ caseLogin: CaseFile }>(id ? `/case-logins/${encodeURIComponent(id)}` : null, { areas: ['cases'] });
   const c = res.data?.caseLogin;
   const stage = c ? stageOf(c.pipelineStage) : null;
   const docs = c?.documents ?? [];
@@ -134,23 +216,18 @@ export default function CaseFileScreen() {
             {docCount('verified')} verified · {docCount('uploaded')} uploaded · {docCount('pending')} pending
             {docCount('rejected') ? ` · ${docCount('rejected')} rejected` : ''}
           </Txt>
+          <ChecklistDocs caseId={c.id} docs={docs} onChanged={res.reload} />
           {missing.length ? (
-            <Card>
-              <Txt variant="bodyStrong" tone="warning">
-                {missing.length} required document{missing.length === 1 ? '' : 's'} still missing
-              </Txt>
-              {missing.slice(0, 12).map((d) => (
-                <Txt key={d.id} variant="caption" tone="muted">
-                  • {d.name}
-                  {d.status === 'rejected' ? ' (rejected)' : ''}
-                </Txt>
-              ))}
-            </Card>
-          ) : (
+            <Txt variant="caption" tone="warning" style={{ fontWeight: '700' }}>
+              {missing.length} required document{missing.length === 1 ? '' : 's'} still missing. Tap one to add it.
+            </Txt>
+          ) : docs.length ? (
             <Txt variant="caption" tone="success">
               All required documents are in.
             </Txt>
-          )}
+          ) : null}
+
+          <RecordFiles type="case_file" id={c.id} title="Other files" excludeChecklist />
 
           {c.notes.length ? (
             <>

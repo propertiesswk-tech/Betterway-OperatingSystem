@@ -104,6 +104,13 @@
       "./plugins/with-release-signing.js",
       "expo-sharing",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Attach photos to cases, tasks and enquiries.",
+          "cameraPermission": "Photograph documents to attach to cases, tasks and enquiries."
+        }
+      ],
+      [
         "expo-audio",
         {
           "microphonePermission": "Record voice messages and talk on Betterway OS calls."
