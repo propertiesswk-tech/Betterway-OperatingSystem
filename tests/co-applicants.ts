@@ -264,13 +264,113 @@ try {
     const tooBig = await upload(Buffer.alloc(26 * 1024 * 1024, 0x41))
     assert.equal(tooBig.statusCode, 413, tooBig.body)
 
+    // ---- 14. A case opened from an enquiry fills the enquiry in with the details entered ----
+    const advisor2 = await login('advisor2@betterwaymortgages.ae')
+    const leadRes = await call('POST', '/api/e/leads', {
+      company: 'Fatima Noor',
+      phone: '+971504445566',
+      source: 'WhatsApp',
+      marketing_consent: 'Opted in',
+      residency: 'expat_resident',
+      employment_type: 'salaried',
+      monthly_income_aed: 20_000,
+    })
+    assert.ok([200, 201].includes(leadRes.status), leadRes.body)
+    const leadId = Number(leadRes.json.row?.id ?? leadRes.json.id ?? leadRes.json.item?.id)
+    assert.ok(leadId > 0, leadRes.body)
+    const getLead = async () => {
+      const r = await call('GET', `/api/e/leads/${leadId}`)
+      return (r.json.row ?? r.json.item ?? r.json) as Record<string, any>
+    }
+    const fromLead = {
+      sourceLeadId: leadId,
+      mainApplicant: {
+        fullName: 'Fatima Noor',
+        phone: '', // hidden on the account: the case takes the enquiry's number
+        nationality: 'Emirati',
+        residency: 'UAE national',
+        employmentType: 'self_employed_full',
+        employerOrCompanyName: 'Noor Trading LLC',
+        monthlyIncomeAed: 52_000,
+        creditCardLimitsAed: 25_000,
+        aecbStatus: 'Clean',
+      },
+      propertyDetails: {
+        emirate: 'Dubai',
+        community: 'Arabian Ranches',
+        propertyType: 'Villa',
+        transactionType: 'Buyout / Refinance',
+        propertyStatus: 'Ready',
+        propertyValueAed: 4_000_000,
+        requestedLoanAed: 3_000_000,
+        downPaymentAed: 1_000_000,
+        tenureYears: 20,
+        isFirstHome: false,
+        preferredBanks: ['Emirates NBD', 'ADCB'],
+      },
+      coApplicants: [
+        { fullName: 'Hamad Noor', relationshipToMain: 'Spouse', monthlyIncomeAed: 10_000, existingEmisAed: 1_000 },
+        { fullName: 'Mariam Noor', monthlyIncomeAed: 5_000 },
+      ],
+      leadChannel: 'Referral',
+      referredBy: 'Agent Omar',
+      marketingConsent: 'Unknown',
+    }
+    // Someone who may not open the enquiry: the case opens, the enquiry is left alone, and its number is not used.
+    const notTheirs = await call('POST', '/api/v1/case-logins', { ...fromLead, mainApplicant: { ...fromLead.mainApplicant, phone: '+971509990000' } }, advisor2)
+    assert.equal(notTheirs.status, 201, notTheirs.body)
+    assert.equal(notTheirs.json.leadUpdated, null, "another advisor's enquiry is not changed")
+    assert.equal((await getLead()).nationality ?? null, null)
+    assert.equal((await call('POST', '/api/v1/case-logins', fromLead, advisor2)).status, 400, "an enquiry number this person may not open is not used")
+
+    const opened = await call('POST', '/api/v1/case-logins', fromLead)
+    assert.equal(opened.status, 201, opened.body)
+    assert.equal(opened.json.caseLogin.mainApplicant.phone, '+971504445566', 'a hidden number is taken from the enquiry')
+    assert.equal(opened.json.leadUpdated?.id, leadId)
+    assert.ok(opened.json.leadUpdated.fields.includes('nationality'), JSON.stringify(opened.json.leadUpdated))
+    const lead = await getLead()
+    const expected: Record<string, unknown> = {
+      nationality: 'Emirati',
+      residency: 'uae_national',
+      employment_type: 'self_employed_full',
+      employer_name: 'Noor Trading LLC',
+      monthly_income_aed: 52_000,
+      credit_card_limits_aed: 25_000,
+      aecb_status: 'Clean',
+      interest: 'Buyout / Refinance',
+      property_status: 'Ready',
+      property_type: 'Villa',
+      target_community: 'Arabian Ranches',
+      property_value_aed: 4_000_000,
+      est_value: 3_000_000,
+      down_payment_aed: 1_000_000,
+      tenure_years: 20,
+      first_property: 'No',
+      preferred_banks: 'Emirates NBD, ADCB',
+      source: 'Referral',
+      referred_by: 'Agent Omar',
+      contact_name: 'Hamad Noor, Mariam Noor',
+      co_borrower_relation: 'Spouse',
+      co_borrower_income_aed: 15_000,
+      co_borrower_emi_aed: 1_000,
+      phone: '+971504445566',
+      marketing_consent: 'Opted in', // "Not asked" on the case does not replace the recorded consent
+      status: 'Case Logged In',
+    }
+    for (const [k, v] of Object.entries(expected)) assert.equal(lead[k], v, `enquiry ${k}`)
+    const audited = q.get<{ user_id: number; changes: string }>(
+      `SELECT user_id, changes FROM audit_log WHERE entity = 'leads' AND record_id = ? AND action = 'update' ORDER BY id DESC LIMIT 1`,
+      leadId,
+    )
+    assert.ok(audited && Number(audited.user_id) > 0 && audited.changes.includes('Filled in from the new case'), 'the update is audited to the person')
+
     assert.equal(employmentProfileLabel('self_employed_low_doc'), 'Self-employed (low-doc)')
     assert.equal(employmentProfileLabel('Salaried'), 'Salaried', 'older free-text values show as saved')
     assert.equal(employmentProfileLabel(undefined), 'Salaried')
 
     await app.close()
   })
-  console.log(`PASS: co-applicants (up to ${MAX_CO_APPLICANTS} per case, each with the main applicant's documents for their employment type and residency, step-by-step details, 25 MB documents, portal, deals board, studio, older single co-borrower)`)
+  console.log(`PASS: co-applicants (up to ${MAX_CO_APPLICANTS} per case, each with the main applicant's documents for their employment type and residency, step-by-step details written back to the enquiry, 25 MB documents, portal, deals board, studio, older single co-borrower)`)
 } finally {
   await pgPubSub.close()
   if (isPg) (testDb as any).dropSchema?.()

@@ -373,6 +373,58 @@ try {
   assert.equal(dealUpload.status(), 201, `Deal file upload must succeed, got ${dealUpload.status()}`)
   await dealFiles.getByText('valuation.pdf').waitFor({ timeout: 10000 })
 
+  // 7a-3. A case opened from an enquiry fills in every step and writes the details back to the enquiry
+  const enquiryId = await page.evaluate(async () => {
+    const res = await fetch('/api/e/leads', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-BW-Client': 'web' },
+      body: JSON.stringify({
+        company: 'Playwright Enquiry Client',
+        phone: '+971500000202',
+        nationality: 'Indian',
+        residency: 'expat_resident',
+        source: 'WhatsApp',
+        employment_type: 'salaried',
+        employer_name: 'Playwright Employer',
+        monthly_income_aed: 30000,
+        aecb_status: 'Clean',
+        interest: 'Residential Purchase (Ready)',
+        property_status: 'Ready',
+        emirate: 'Dubai',
+        property_value_aed: 1800000,
+        est_value: 1400000,
+        liabilities_notes: 'No loans or credit cards',
+      }),
+    })
+    const body = await res.json()
+    return body.row?.id ?? body.id ?? body.item?.id ?? null
+  })
+  assert.ok(enquiryId, 'Test enquiry must be created')
+  await page.goto(`${baseUrl}/coordinator`, { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Open a new case' }).click()
+  const leadForm = page.getByRole('form', { name: 'Open a new case, step by step' })
+  await leadForm.getByLabel('Start from an enquiry').selectOption(String(enquiryId))
+  assert.equal(await leadForm.getByLabel('Client full name').inputValue(), 'Playwright Enquiry Client', 'Picking the enquiry fills step 1')
+  assert.equal(await leadForm.getByLabel('Employer / company').inputValue(), 'Playwright Employer', 'Picking the enquiry fills step 3')
+  await leadForm.getByLabel('Job title').fill('Site Engineer')
+  assert.equal(await leadForm.getByLabel('Total credit card limits (AED)').count(), 0, 'An enquiry with no loans fills step 4 ("No loans or credit cards")')
+  const [fromLeadRes] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/case-logins') && r.request().method() === 'POST'),
+    leadForm.getByRole('button', { name: 'Create Case Login', exact: true }).click(),
+  ])
+  assert.equal(fromLeadRes.status(), 201, `Case from an enquiry must be created, got ${fromLeadRes.status()}`)
+  const fromLeadBody = await fromLeadRes.json()
+  assert.equal(fromLeadBody.leadUpdated?.id, enquiryId, 'The enquiry the case came from must be updated')
+  await page.getByText('Enquiry updated').first().waitFor({ timeout: 10000 })
+  const enquiryAfter = await page.evaluate(async (id) => {
+    const res = await fetch(`/api/e/leads/${id}`, { credentials: 'include' })
+    const body = await res.json()
+    return body.row ?? body.item ?? body
+  }, enquiryId)
+  assert.equal(enquiryAfter.job_title, 'Site Engineer', 'A detail added on the case must reach the enquiry')
+  assert.equal(enquiryAfter.status, 'Case Logged In')
+
   // 7b. /client-vault (Standalone 18-Doc CBUAE Client Document Vault)
   await page.goto(`${baseUrl}/client-vault`, { waitUntil: 'networkidle' })
   const vaultText = await page.locator('body').innerText()

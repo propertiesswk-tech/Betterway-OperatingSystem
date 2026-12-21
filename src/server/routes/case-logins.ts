@@ -2,12 +2,13 @@ import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
 import { MAX_CO_APPLICANTS } from '../../shared/mortgage/workflow'
 import { q } from '../db'
-import { assertCaseLoginAccess, filterCaseLoginsForActor } from '../engine'
+import { assertCaseLoginAccess, filterCaseLoginsForActor, MASK } from '../engine'
 import { storage } from '../integrations/storage'
 import { mailConfigured, sendMail } from '../integrations/mailer'
 import { docMatchesRequest } from '../domain/case-workflow'
 import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
-import { assertCookieCsrfIfBrowser } from './helpers'
+import { assertCookieCsrfIfBrowser, reqCtx } from './helpers'
+import { leadVisible } from './staff-day'
 import { MAX_RECORD_FILE_BYTES } from './record-files'
 import {
   clampString,
@@ -27,6 +28,7 @@ import {
   loadCaseLoginChildren,
   sanitizeCaseLoginForStaff,
   updateCaseLoginStaff,
+  updateLeadFromCase,
 } from '../domain/case-logins'
 import type { StageCode } from '../../shared/mortgage/types'
 
@@ -68,7 +70,8 @@ const createCaseLoginSchema = z.object({
     fullName: z.string().trim().min(2).max(120),
     workEmail: z.string().trim().email().max(160).optional(),
     email: z.string().trim().email().max(160).optional(),
-    phone: z.string().trim().min(6).max(40),
+    // May be left out when the case is opened from an enquiry whose number is hidden on this account.
+    phone: z.string().trim().max(40).default(''),
     whatsapp: text(40),
     nationality: text(60),
     dateOfBirth: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date of birth: YYYY-MM-DD').optional(),
@@ -237,6 +240,16 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
     if (actor.party_id) throw forbidden('Staff access required')
 
     const parsed = createCaseLoginSchema.parse(req.body ?? {})
+    // The enquiry the form was filled in from, if this person may open it.
+    const sourceLead = parsed.sourceLeadId
+      ? q.get<Record<string, any>>(`SELECT id, owner_id, created_by, phone FROM leads WHERE id = ? AND deleted_at IS NULL`, parsed.sourceLeadId)
+      : undefined
+    const sourceLeadOpen = Boolean(sourceLead && leadVisible(actor, sourceLead))
+    if (parsed.mainApplicant.phone.length < 6 || parsed.mainApplicant.phone === MASK) {
+      const leadPhone = sourceLeadOpen ? String(sourceLead!.phone ?? '').trim() : ''
+      if (leadPhone.replace(/\D/g, '').length < 6) throw bad("Enter the client's UAE mobile")
+      parsed.mainApplicant.phone = leadPhone
+    }
     const created = createCaseLoginRecord({
       actorUserId: actor.id,
       actorName: actor.name,
@@ -262,10 +275,36 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
       internalStaffNote: parsed.internalStaffNote,
     })
 
+    // Opened from an enquiry: the enquiry gets the details entered, so the two agree (phone app and web).
+    let leadUpdated: { id: number; ref: string; fields: string[] } | null = null
+    const linkedLeadId = Number(created.row.source_lead_id || 0)
+    if (sourceLeadOpen && linkedLeadId === Number(parsed.sourceLeadId)) {
+      try {
+        const fields = updateLeadFromCase(
+          linkedLeadId,
+          {
+            mainApplicant: parsed.mainApplicant,
+            propertyDetails: parsed.propertyDetails,
+            coApplicants: created.row.co_borrower_json,
+            leadChannel: parsed.leadChannel,
+            partnerRef: parsed.partnerRef,
+            referral: { referredBy: parsed.referredBy, referrerPhone: parsed.referrerPhone, marketingConsent: parsed.marketingConsent },
+          },
+          { ...reqCtx(req), system: true },
+        )
+        const ref = q.get<{ permanent_ref: string | null; lead_no: string | null }>(`SELECT permanent_ref, lead_no FROM leads WHERE id = ?`, linkedLeadId)
+        leadUpdated = { id: linkedLeadId, ref: String(ref?.permanent_ref || ref?.lead_no || ''), fields }
+      } catch (err) {
+        // The case is open either way; a value the enquiry refuses is left as it was.
+        req.log.warn({ err, leadId: linkedLeadId }, 'case login: enquiry not updated from the new case')
+      }
+    }
+
     return reply.code(201).send({
       ok: true,
       caseLogin: sanitizeCaseLoginForStaff(created.row, created.docs, created.notes),
       tempPassword: created.tempPasswordIssuedOnce,
+      leadUpdated,
     })
   })
 

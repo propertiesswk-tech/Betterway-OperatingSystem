@@ -6,6 +6,12 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **A case opened from an enquiry updates the enquiry (`updateLeadFromCase`, `src/server/domain/case-logins.ts`):** when *Open a new case* is filled in from an enquiry (picked in the form, or opened with `?ref=`), the enquiry gets the details entered: client details, residency, employment and income, each liability and AECB, source and referrer, mortgage purpose and property, down payment, tenure, preferred banks, and the co-applicants (every name in *Co-Borrower / Contact*, the first one's relationship, their incomes and EMIs added together). Rules:
+  - Only when the person may open that enquiry (its advisor, the person who created it, managers, Office Admin, Owners).
+  - A blank answer keeps what the enquiry has; a choice the enquiry does not offer is skipped; a hidden (masked) value is never written; consent "Not asked" never replaces a recorded consent.
+  - The change is saved in the audit log under the person's name ("Filled in from the new case").
+  - If the enquiry's number is hidden on the person's account, the mobile can be left empty and the case takes the enquiry's number. Before, such a case could not be created.
+  - `POST /api/v1/case-logins` returns `leadUpdated` (`id`, `ref`, changed `fields`), and the web shows *Enquiry updated*. Covered in `tests/co-applicants.ts` and `tests/web-ui-playwright.mjs`.
 - **Web uploads fixed and Files on records, as in the phone app (`src/web/lib/api.ts`, `src/web/components/RecordFiles.tsx`):**
   - **All Files (`/documents`) upload did not work:** it posted to `/api/files`, a route that does not exist, so every upload failed. It now uploads to `/api/files/upload` (the library) with a category, takes several files at once, and each file opens in the viewer or downloads. The form file field (`FormAttachmentField.tsx`) had the same fault and is fixed.
   - **Large files gave up:** every web upload stopped after 45 seconds, so a large scan on a slow connection failed. Uploads now wait up to 10 minutes (`UPLOAD_TIMEOUT_MS`), and the upload helper sends the record fields before the file, as `/api/v1/files` needs.

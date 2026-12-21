@@ -123,7 +123,9 @@ const num = (s: string): number | undefined => {
   return String(s).trim() && Number.isFinite(n) ? n : undefined;
 };
 const text = (s: string): string | undefined => s.trim() || undefined;
-const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
+/** What the server shows instead of a value hidden on this account (masked fields). */
+const HIDDEN = '••••';
+const str = (v: unknown): string => (v === null || v === undefined || v === HIDDEN ? '' : String(v));
 const amount = (v: unknown): string => (Number(v) > 0 ? String(Math.round(Number(v))) : '');
 const pickFrom = (options: readonly string[], v: unknown): string => {
   const s = str(v).trim().toLowerCase();
@@ -144,7 +146,7 @@ function banksFromText(raw: unknown): string[] {
   return out.slice(0, MAX_BANKS);
 }
 
-function formFromLead(l: LeadForCase): { form: Form; coApplicants: CoApplicantDraft[]; banks: string[] } {
+function formFromLead(l: LeadForCase): { form: Form; coApplicants: CoApplicantDraft[]; banks: string[]; phoneHidden: boolean } {
   const residency = residencyValue(str(l.residency));
   const employment = EMPLOYMENT_PROFILE_OPTIONS.some((o) => o.value === l.employment_type)
     ? employmentForResidency(str(l.employment_type), residency)
@@ -209,6 +211,7 @@ function formFromLead(l: LeadForCase): { form: Form; coApplicants: CoApplicantDr
     },
     coApplicants,
     banks: banksFromText(l.preferred_banks),
+    phoneHidden: l.phone === HIDDEN,
   };
 }
 
@@ -336,6 +339,8 @@ const STEPS = [
 export interface CreatedCaseLogin {
   caseLogin?: { id?: string; refId?: string };
   tempPassword?: string;
+  /** The enquiry the case was opened from, now filled in with the case's details. */
+  leadUpdated?: { id: number; ref: string; fields: string[] } | null;
 }
 
 /**
@@ -364,6 +369,8 @@ export function NewCaseLoginForm({
   const [sourceLeadId, setSourceLeadId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [showMissing, setShowMissing] = useState(false);
+  /** The enquiry's number is hidden on this account; left empty, the case takes it from the enquiry. */
+  const [phoneHidden, setPhoneHidden] = useState(false);
 
   const set = (k: keyof Form) => (v: string) => setF((p) => ({ ...p, [k]: v }));
   const input = (k: keyof Form) => ({ value: f[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set(k)(e.target.value) });
@@ -378,6 +385,7 @@ export function NewCaseLoginForm({
     );
     setNoLiabilities(!anyLiability && /no loans/i.test(next.form.liabilitiesNotes));
     setSourceLeadId(l.id);
+    setPhoneHidden(next.phoneHidden);
     const ref = str(l.permanent_ref || l.lead_no).toUpperCase();
     if (ref) setPreferredRefId(ref);
     if (announce) toast.success(`Filled in from enquiry ${ref || next.form.name}`);
@@ -397,6 +405,7 @@ export function NewCaseLoginForm({
     setPreferredRefId('');
     setSourceLeadId(null);
     setShowMissing(false);
+    setPhoneHidden(false);
   }
 
   const residency = residencyValue(f.residency);
@@ -414,7 +423,7 @@ export function NewCaseLoginForm({
   // What each step still needs (as the phone app's enquiry form).
   const required: Array<{ step: number; label: string; ok: boolean }> = [
     { step: 1, label: 'Client name', ok: f.name.trim().length > 1 },
-    { step: 1, label: 'UAE mobile', ok: f.phone.replace(/\D/g, '').length >= 7 },
+    { step: 1, label: 'UAE mobile', ok: f.phone.replace(/\D/g, '').length >= 7 || (phoneHidden && sourceLeadId !== null && !f.phone.trim()) },
     { step: 1, label: 'Nationality', ok: Boolean(f.nationality.trim()) },
     { step: 1, label: 'Residency', ok: Boolean(f.residency) },
     { step: 2, label: 'Source', ok: Boolean(f.source) },
@@ -661,8 +670,17 @@ export function NewCaseLoginForm({
             <Field label="Client full name" required>
               {(id) => <input id={id} {...input('name')} maxLength={120} autoComplete="off" className={inputCls} />}
             </Field>
-            <Field label="UAE mobile" required>
-              {(id) => <input id={id} {...input('phone')} type="tel" placeholder="+971 5x xxx xxxx" maxLength={40} className={inputCls} />}
+            <Field label="UAE mobile" required hint={phoneHidden && !f.phone.trim() ? "Hidden on your account: the enquiry's number is used." : undefined}>
+              {(id) => (
+                <input
+                  id={id}
+                  {...input('phone')}
+                  type="tel"
+                  placeholder={phoneHidden ? 'From the enquiry (hidden)' : '+971 5x xxx xxxx'}
+                  maxLength={40}
+                  className={inputCls}
+                />
+              )}
             </Field>
             <Field label="WhatsApp (if different)">
               {(id) => <input id={id} {...input('whatsapp')} type="tel" maxLength={40} className={inputCls} />}

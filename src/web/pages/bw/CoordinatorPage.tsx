@@ -370,6 +370,12 @@ export function CoordinatorPage() {
     setNewCaseOpen(false);
     setCreatedNotice(`Created ${res.caseLogin?.refId || 'Case Login'}${res.tempPassword ? ` · Client Portal Temp Password: ${res.tempPassword}` : ''}`);
     toast.success(`Case Login ${res.caseLogin?.refId || ''} registered`);
+    if (res.leadUpdated?.fields.length) {
+      toast.success(
+        `Enquiry ${res.leadUpdated.ref || `#${res.leadUpdated.id}`} now has the case details (${res.leadUpdated.fields.length} field${res.leadUpdated.fields.length === 1 ? '' : 's'} updated).`,
+        'Enquiry updated',
+      );
+    }
     await load();
   }
 
