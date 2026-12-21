@@ -175,6 +175,29 @@ try {
     assert.equal(byPeer.json.team.totals.workLogged, 1)
     assert.equal(byPeer.json.team.totals.enquiries, 1)
 
+    // ---- 5b. Owners and managers by role see every team, in full, without holding a position in it ----
+    const byOwner = await call(owner, 'GET', '/api/v1/my-team')
+    assert.equal(byOwner.status, 200, byOwner.body)
+    const ownerSales = byOwner.json.teams.find((t: { name: string }) => t.name === 'Sales Team')
+    assert.ok(ownerSales, 'an owner sees the team without holding a position in it')
+    assert.equal(ownerSales.viewerOversees, true)
+    assert.equal(ownerSales.viewerLeads, false, 'seeing a team by role is not leading it')
+    const ownerBoard = await call(owner, 'GET', `/api/v1/my-team?team=${ownerSales.id}`)
+    assert.equal(ownerBoard.json.team.name, 'Sales Team')
+    const a2Owner = ownerBoard.json.team.positions.find((p: { userId: string }) => p.userId === String(advisor2.id))
+    assert.equal(a2Owner.canOpenDay, true)
+    assert.equal(a2Owner.entries[0].contactPhone, '+971501112233', 'owners see the full day')
+    assert.equal((await call(owner, 'GET', '/api/v1/my-day')).json.myTeam?.name, 'Sales Team', 'the Home shortcut opens the team for an owner')
+    const opsTeams = (await call(ops, 'GET', '/api/v1/my-team')).json.teams
+    assert.ok(opsTeams.some((t: { name: string }) => t.name === 'Sales Team'), 'operations sees the team by role')
+    assert.equal(byOwner.json.everyone, true, 'the owner page shows everyone')
+    assert.equal(mine.json.everyone, false, 'a member is not offered everyone (no refused request)')
+    assert.equal((await call(owner, 'GET', '/api/v1/team-day')).json.scope, 'all', 'owners see everyone')
+    assert.equal((await call(manager, 'GET', '/api/v1/team-day')).json.scope, 'team', 'a Team Manager by position sees their own team')
+    const mgrTeams = (await call(manager, 'GET', '/api/v1/my-team')).json.teams
+    assert.equal((await call(manager, 'GET', '/api/v1/my-team')).json.everyone, false, 'a Team Manager by position is not offered everyone')
+    assert.ok(mgrTeams.length >= 1 && mgrTeams.every((t: { viewerOversees: boolean }) => !t.viewerOversees), 'a Team Manager by position is not shown other teams')
+
     // ---- 6. Line manager by position: a team member cannot give the leader a task ----
     assert.ok(lineManagerUserIds(advisor1.id).has(manager.id), 'leader is above the member by position')
 

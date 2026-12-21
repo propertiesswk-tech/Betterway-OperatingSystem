@@ -370,7 +370,7 @@ export function PipelinePage() {
                             </span>
                           </div>
 
-                          {st.order >= 4 && (
+                          {st.order >= 2 && (
                             <button
                               type="button"
                               onClick={() => setCtoCase(d)}

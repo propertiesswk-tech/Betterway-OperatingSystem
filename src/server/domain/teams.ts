@@ -32,6 +32,8 @@ export interface TeamInfo {
   members: TeamMember[]
   /** The viewer holds the leading position (or one above it). */
   viewerLeads: boolean
+  /** The viewer is not in this team but sees it by role (Owners, Office Admin, Operations and HR managers). */
+  viewerOversees?: boolean
 }
 
 const num = (v: unknown): number | null => {
@@ -199,4 +201,19 @@ export function teamsForUser(userId: number): TeamInfo[] {
   }
   // Teams the user leads come first.
   return [...teams.values()].sort((a, b) => Number(b.viewerLeads) - Number(a.viewerLeads) || a.name.localeCompare(b.name))
+}
+
+/** Every team in the chart: each active position that has positions below it, by team name. */
+export function allTeams(): TeamInfo[] {
+  const chart = loadChart()
+  return [...chart.byId.values()]
+    .filter(p => (chart.children.get(p.id) ?? []).length > 0)
+    .map(lead => ({
+      id: String(lead.id),
+      name: lead.teamName || lead.title,
+      leader: member(chart, lead, 0),
+      members: below(chart, lead.id).map(({ node, depth }) => member(chart, node, depth)),
+      viewerLeads: false,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 }

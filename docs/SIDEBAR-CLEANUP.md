@@ -65,7 +65,7 @@ Items below were taken off the sidebar, the `/home` launcher, Ctrl+K and *New*. 
 ## 6. New sidebar order
 
 1. **My Day:** Owner Home (Owners) or Home, Advisor Desk, My Team
-2. **Mortgage Pipeline:** Deals Board (1–12) · 01 Cold Calling, Leads & Enquiries · 02 Consultations · 02–03 Mortgage Desk · 03 Mandate & KFS · 04 Client Documents, Bank Forms · 05–06 Case Logins · 07 Valuations · 08 Final Offer (FOL) · 09 Developer NOC · 10 Manager Cheques, DLD Transfer · 11 Commissions · 12 Rate-Reset Watch · Withdrawals & Refunds
+2. **Mortgage Pipeline:** Deals Board (1–12) · 01 Cold Calling, Leads & Enquiries · 02 Consultations · 02–03 Mortgage Desk · 03 Mandate & KFS · 04 Client Documents, CTO Statement Check, Bank Forms · 05–06 Case Logins · 07 Valuations · 08 Final Offer (FOL) · 09 Developer NOC · 10 Manager Cheques, DLD Transfer · 11 Commissions · 12 Rate-Reset Watch · Withdrawals & Refunds
 3. **Company Operations:** Decisions (Owners), Owner Suite (Owners), Dashboard, Reports & MIS, Calendar, Betterway Inside, Team Meetings, Automations, Partner Agents, Website Studio, Social Media Hub, Agreements, Company Records, Delete Requests
 4. **HR & Team:** Team & HR 360°, Positions & Teams, Attendance QR, Field Visits GPS, Warnings & Notices, Company & Staff Vault, Onboarding & Brand Kits, Digital Business Cards, Mortgage Academy
 5. **Accounts & Compliance:** Tax Invoices, Invoice Studio, Receipts, Payments, Bills, Expenses & Petty Cash, Bank Matching, P&L & VAT 201, Owner Withdrawals (Owners), KYC / AML Compliance

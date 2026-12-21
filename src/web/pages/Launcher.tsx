@@ -6,6 +6,7 @@ import { launcherApps } from '../bw/nav';
 import { Animated3dAppIcon } from '../components/motion/Animated3dAppIcon';
 import { CorporatePageTransition, DIFC_EASE, SpotlightSurface } from '../components/motion/CorporatePrimitives21';
 import { HomeBoard } from '../components/HomeBoard';
+import { HomeTeamCard } from '../components/HomeTeamCard';
 import { HomeExpenseSheet } from '../components/HomeExpenseSheet';
 import { HomeNotificationsCard } from '../components/HomeNotificationsCard';
 import { MobileAppHomeCard } from '../components/MobileAppHomeCard';
@@ -44,6 +45,8 @@ export function Launcher() {
   return (
     <CorporatePageTransition className="space-y-6">
       <SovereignWelcomeBanner />
+
+      <HomeTeamCard />
 
       {/* Search & Customise Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

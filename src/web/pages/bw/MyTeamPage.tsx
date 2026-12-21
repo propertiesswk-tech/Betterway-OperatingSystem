@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronRight, RefreshCw, Users } from 'lucide-react';
 import { apiGet } from '../../lib/api';
 import { extractErrorMessage } from '../../lib/http-messages';
 import { ActionButton, EmptyState, ErrorBox, PageHeader, SectionCard, SkeletonRows, StatTile } from '../../ui/kit';
 
 // A team is a position and every position that reports to it (Positions & Teams). Everyone in the team sees this
-// board; the leader also sees client phone numbers and notes, and can open each person's full day.
+// board; the leader also sees client phone numbers and notes, and can open each person's full day. Owners and
+// managers who see staff by role also see every team, and everyone's day under "Everyone today".
 
 type PlanState = 'done' | 'missed' | 'due' | 'planned';
 
@@ -77,6 +79,7 @@ interface TeamBoard {
   id: string;
   name: string;
   viewerLeads: boolean;
+  viewerOversees?: boolean;
   positions: PositionRow[];
   totals: {
     positions: number;
@@ -99,8 +102,28 @@ interface MyTeamResponse {
   today: string;
   date: string;
   working: boolean;
-  teams: Array<{ id: string; name: string; viewerLeads: boolean; leaderTitle: string; leaderName: string; size: number }>;
+  /** Sees every junior's day by role: the page also shows "Everyone today". */
+  everyone?: boolean;
+  teams: Array<{ id: string; name: string; viewerLeads: boolean; viewerOversees?: boolean; leaderTitle: string; leaderName: string; size: number }>;
   team: TeamBoard | null;
+}
+
+interface StaffDay {
+  userId: string;
+  name: string;
+  designation: string;
+  attendance: Attendance;
+  work: { total: number; byKind: Record<string, number>; enquiries: number; caseLogins: number; tasksDone: number };
+  plan: { total: number; done: number; notDone: number; items: PlanItem[] };
+}
+
+interface TeamDayResponse {
+  today: string;
+  date: string;
+  working: boolean;
+  scope?: 'all' | 'team';
+  staff: StaffDay[];
+  totals: { staff: number; checkedIn: number; late: number; planned: number; planDone: number; planMissed: number; planPending: number; workLogged: number };
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -288,12 +311,122 @@ function PositionCard({ row, past, working }: { row: PositionRow; past: boolean;
   );
 }
 
+/** Everyone's day for Owners and managers (as on the phone's Team day): attendance, work logged and the plan. */
+function EveryoneToday({ day, past }: { day: TeamDayResponse; past: boolean }) {
+  const [onlyGaps, setOnlyGaps] = useState(false);
+  const working = day.working;
+  const staff = day.staff.filter((s) => !onlyGaps || s.plan.notDone > 0 || (working && (!s.attendance.checkIn || s.work.total === 0)));
+  return (
+    <SectionCard
+      title={past ? 'Everyone that day' : 'Everyone today'}
+      subtitle={`${day.totals.checkedIn} of ${day.totals.staff} checked in${day.totals.late ? ` · ${day.totals.late} late` : ''} · ${count(day.totals.workLogged, 'piece of work', 'pieces of work')} logged · plan ${day.totals.planDone} of ${day.totals.planned} done`}
+      actions={
+        <div className="flex gap-1.5" role="group" aria-label="Show">
+          {[
+            { v: false, label: 'Everyone' },
+            { v: true, label: 'Only gaps' },
+          ].map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              aria-pressed={onlyGaps === o.v}
+              onClick={() => setOnlyGaps(o.v)}
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
+                onlyGaps === o.v
+                  ? 'bg-[#070E1A] text-[#D7B158] border-[#D7B158]'
+                  : 'bg-[var(--bwos-surface,#FFFFFF)] border-[var(--bwos-border,rgba(7,14,26,0.1))]'
+              }`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      {staff.length === 0 ? (
+        <p className="text-xs text-[var(--bwos-muted,#516075)]">
+          {onlyGaps ? 'No gaps: everyone checked in, logged work and finished their plan.' : 'No staff to show.'}
+        </p>
+      ) : (
+        <div className="overflow-x-auto" data-testid="everyone-today">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left text-[11px] uppercase tracking-wider text-[var(--bwos-muted,#516075)]">
+                <th className="py-2 pr-3 font-semibold">Name</th>
+                <th className="py-2 pr-3 font-semibold">Attendance</th>
+                <th className="py-2 pr-3 font-semibold">Work logged</th>
+                <th className="py-2 font-semibold">Plan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {staff.map((s) => (
+                <tr key={s.userId} className="border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] align-top">
+                  <td className="py-2 pr-3">
+                    <div className="font-semibold text-[var(--bwos-ink,#070E1A)]">{s.name}</div>
+                    {s.designation ? <div className="text-[11px] text-[var(--bwos-muted,#516075)]">{s.designation}</div> : null}
+                  </td>
+                  <td className="py-2 pr-3">
+                    <div className="flex flex-wrap gap-1">
+                      {s.attendance.checkIn ? (
+                        <Pill tone="emerald">{`In ${s.attendance.checkIn}${s.attendance.checkOut ? ` · Out ${s.attendance.checkOut}` : ''}`}</Pill>
+                      ) : working ? (
+                        <Pill tone="crimson">{s.attendance.status || 'Not checked in'}</Pill>
+                      ) : (
+                        <Pill tone="slate">Day off</Pill>
+                      )}
+                      {s.attendance.lateMinutes > 0 ? <Pill tone="amber">{`Late ${s.attendance.lateMinutes} min`}</Pill> : null}
+                    </div>
+                  </td>
+                  <td className="py-2 pr-3 text-[var(--bwos-muted,#516075)]">
+                    {workSummary(s.work.byKind)}
+                    {s.work.enquiries || s.work.caseLogins || s.work.tasksDone
+                      ? ` — ${count(s.work.enquiries, 'enquiry', 'enquiries')} filed, ${count(s.work.caseLogins, 'case login', 'case logins')}, ${count(s.work.tasksDone, 'task', 'tasks')} done`
+                      : ''}
+                  </td>
+                  <td className="py-2">
+                    <span
+                      className={`font-semibold ${
+                        s.plan.notDone ? (past ? 'text-rose-600' : 'text-amber-600') : s.plan.total ? 'text-emerald-700 dark:text-emerald-300' : 'text-[var(--bwos-muted,#516075)]'
+                      }`}
+                    >
+                      {s.plan.total ? `${s.plan.done} of ${s.plan.total} done${s.plan.notDone ? ` · ${s.plan.notDone} ${past ? 'not done' : 'open'}` : ''}` : 'No plan'}
+                    </span>
+                    {s.plan.items.length ? (
+                      <ul className="mt-1 space-y-0.5">
+                        {s.plan.items.map((p) => (
+                          <li key={p.id} className="text-[11px] text-[var(--bwos-muted,#516075)]">
+                            {KIND_LABEL[p.kind] ?? p.kind}: {lineFor(p)}
+                            {p.missReason ? ` (reason: ${p.missReason})` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </SectionCard>
+  );
+}
+
 export function MyTeamPage() {
+  const [params, setParams] = useSearchParams();
   const [data, setData] = useState<MyTeamResponse | null>(null);
+  const [everyone, setEveryone] = useState<TeamDayResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [date, setDate] = useState('');
-  const [teamId, setTeamId] = useState('');
+  const teamId = params.get('team') ?? '';
   const [loading, setLoading] = useState(false);
+
+  const chooseTeam = (id: string) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set('team', id);
+    else next.delete('team');
+    setParams(next, { replace: true });
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -302,7 +435,13 @@ export function MyTeamPage() {
       if (date) qs.set('date', date);
       if (teamId) qs.set('team', teamId);
       const res = await apiGet<MyTeamResponse>(`/api/v1/my-team${qs.toString() ? `?${qs}` : ''}`);
+      // Everyone's day only for those who see all staff by role; a Team Manager who leads by position already sees
+      // those people on the team board.
+      const all = res.everyone
+        ? await apiGet<TeamDayResponse>(`/api/v1/team-day${date ? `?date=${date}` : ''}`).catch(() => null)
+        : null;
       setData(res);
+      setEveryone(all && Array.isArray(all.staff) && all.scope !== 'team' ? all : null);
       setErr(null);
     } catch (e) {
       setErr(extractErrorMessage(e, 'Could not load your team'));
@@ -324,6 +463,8 @@ export function MyTeamPage() {
   const working = data?.working ?? true;
   const leader = team?.positions.find((p) => p.isLeader);
   const dates = today ? Array.from({ length: 7 }, (_, i) => addDays(today, -i)) : [];
+  // Some teammates' phone numbers and notes are hidden from this viewer.
+  const someHidden = !!team?.positions.some((p) => p.userId && !p.self && !p.canOpenDay);
 
   return (
     <div className="space-y-5">
@@ -340,14 +481,14 @@ export function MyTeamPage() {
             {data && data.teams.length > 1 ? (
               <select
                 value={team?.id ?? ''}
-                onChange={(e) => setTeamId(e.target.value)}
+                onChange={(e) => chooseTeam(e.target.value)}
                 className="min-h-8 rounded-lg border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-[var(--bwos-surface,#FFFFFF)] px-2 text-xs"
                 aria-label="Team"
               >
                 {data.teams.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
-                    {t.viewerLeads ? ' (you lead)' : ''}
+                    {t.viewerLeads ? ' (you lead)' : t.viewerOversees ? ` (${t.leaderName && t.leaderName !== 'Vacant' ? t.leaderName : t.leaderTitle})` : ''}
                   </option>
                 ))}
               </select>
@@ -361,35 +502,50 @@ export function MyTeamPage() {
 
       {err ? <ErrorBox message={err} /> : null}
 
-      {!data && !err ? (
-        <SkeletonRows rows={6} />
-      ) : data && !team ? (
+      {!data && !err ? <SkeletonRows rows={6} /> : null}
+
+      {data && (team || everyone) ? (
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Day">
+          {dates.map((d, i) => (
+            <button
+              key={d}
+              type="button"
+              role="tab"
+              aria-selected={shown === d}
+              onClick={() => setDate(i === 0 ? '' : d)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                shown === d
+                  ? 'bg-[#070E1A] text-[#D7B158] border-[#D7B158]'
+                  : 'bg-[var(--bwos-surface,#FFFFFF)] border-[var(--bwos-border,rgba(7,14,26,0.1))]'
+              }`}
+            >
+              {dayChip(d, i)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {data && !team ? (
         <EmptyState
           icon={<Users className="w-6 h-6" />}
-          title="You are not in a team yet"
-          description="Teams come from positions. Ask HR or Office Admin to set your position, and the position it reports to, under Positions & Teams."
+          title={everyone ? 'No teams set up yet' : 'You are not in a team yet'}
+          description={
+            everyone
+              ? 'Teams come from positions: give each position its holder and the position it reports to under Positions & Teams. Everyone’s day is below.'
+              : 'Teams come from positions. Ask HR or Office Admin to set your position, and the position it reports to, under Positions & Teams.'
+          }
+          action={
+            everyone ? (
+              <Link to="/e/positions" className="text-xs font-semibold text-[#0E6954] hover:underline">
+                Open Positions & Teams
+              </Link>
+            ) : undefined
+          }
         />
-      ) : team ? (
-        <>
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Day">
-            {dates.map((d, i) => (
-              <button
-                key={d}
-                type="button"
-                role="tab"
-                aria-selected={shown === d}
-                onClick={() => setDate(i === 0 ? '' : d)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-                  shown === d
-                    ? 'bg-[#070E1A] text-[#D7B158] border-[#D7B158]'
-                    : 'bg-[var(--bwos-surface,#FFFFFF)] border-[var(--bwos-border,rgba(7,14,26,0.1))]'
-                }`}
-              >
-                {dayChip(d, i)}
-              </button>
-            ))}
-          </div>
+      ) : null}
 
+      {team ? (
+        <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatTile
               label="Checked in"
@@ -416,7 +572,7 @@ export function MyTeamPage() {
               {team.positions.map((row) => (
                 <PositionCard key={row.positionId} row={row} past={past} working={working} />
               ))}
-              {!team.viewerLeads ? (
+              {someHidden ? (
                 <p className="text-xs text-[var(--bwos-muted,#516075)]">
                   Client phone numbers and private notes of your teammates are shown only to the team leader.
                 </p>
@@ -448,6 +604,8 @@ export function MyTeamPage() {
           </div>
         </>
       ) : null}
+
+      {everyone ? <EveryoneToday day={everyone} past={past || everyone.date < everyone.today} /> : null}
     </div>
   );
 }
