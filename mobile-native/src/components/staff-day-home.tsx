@@ -55,6 +55,11 @@ export function StaffDayHome({ dashboard, onTask }: { dashboard?: DashboardOverv
       <Section title="Next-day plan" action="Plan" onAction={() => router.push('/day-plan')}>
         <PlanCard d={d} />
       </Section>
+      {d.myTeam ? (
+        <Section title="My team" action="Open" onAction={() => router.push('/my-team')}>
+          <MyTeamCard team={d.myTeam} />
+        </Section>
+      ) : null}
       {d.followUps ? (
         <Section title="Follow-ups" action="Open" onAction={() => router.push('/follow-ups')}>
           <FollowUpsCard d={d} />
@@ -295,6 +300,28 @@ function PlanCard({ d }: { d: MyDay }) {
           />
         </>
       ) : null}
+    </Card>
+  );
+}
+
+/** The team built from positions: name, who leads it and how many positions, one tap to the team's day. */
+function MyTeamCard({ team }: { team: NonNullable<MyDay['myTeam']> }) {
+  const t = useTheme();
+  const led = team.leaderName && team.leaderName !== 'Vacant' ? ` · ${team.leaderName}` : '';
+  return (
+    <Card onPress={() => router.push('/my-team')} style={{ paddingVertical: space.md }}>
+      <Row style={{ gap: space.md }}>
+        <IconBubble name="team" color={t.primary} size={40} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt variant="bodyStrong" numberOfLines={1}>
+            {team.name}
+          </Txt>
+          <Txt variant="caption" tone="muted" numberOfLines={2}>
+            {team.viewerLeads ? `You lead · ${team.size} positions` : `Led by ${team.leaderTitle}${led} · ${team.size} positions`}
+          </Txt>
+        </View>
+        <Icon name="chevron" size={14} color={t.textFaint} />
+      </Row>
     </Card>
   );
 }

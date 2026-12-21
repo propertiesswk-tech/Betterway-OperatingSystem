@@ -70,6 +70,36 @@ export const people: EntityDef[] = [
     ],
   },
   {
+    // The organisation chart by position, not by person: a team is a position and every position that reports to it.
+    // People move in and out of a position (its holder); the team, and who sees whose day, follows the position.
+    key: 'positions',
+    label: 'Position',
+    plural: 'Positions & Teams',
+    module: 'hr',
+    icon: 'Network',
+    title: ['title'],
+    fields: [
+      T('code', 'Position code', { required: true, unique: true, list: true, search: true, section: 'Position' }),
+      T('title', 'Position title', { required: true, list: true, search: true, span: 2 }),
+      R('department_id', 'Department', 'departments', { list: true }),
+      R('reports_to_id', 'Reports to (position)', 'positions', {
+        list: true,
+        help: 'The position this one reports to. Every position reporting to a position forms its team.',
+      }),
+      T('team_name', 'Team name (if this position leads a team)', {
+        list: true,
+        help: 'Shown to the team, e.g. Sales Team. Leave blank to use the position title.',
+      }),
+      R('holder_user_id', 'Current holder', 'users', {
+        list: true,
+        help: 'The person in this position now. Change it when someone joins, moves or leaves; the team stays.',
+      }),
+      B('active', 'Active', { default: true, list: true }),
+      TA('notes', 'Notes'),
+    ],
+    defaultSort: { field: 'code', dir: 'asc' },
+  },
+  {
     key: 'attendance',
     label: 'Attendance',
     plural: 'Attendance',
@@ -117,9 +147,9 @@ export const people: EntityDef[] = [
       S(
         'shift_name',
         'Shift schedule',
-        ['Mon–Fri 09:00–18:00 · Sat 10:00–16:00', 'Saturday 10:00–16:00', 'Client-Based Variable Hours', 'Field Bank Duty'],
+        ['Mon–Fri 09:30–18:30 · Sat 10:00–16:00', 'Saturday 10:00–16:00', 'Client-Based Variable Hours', 'Field Bank Duty'],
         {
-          default: 'Mon–Fri 09:00–18:00 · Sat 10:00–16:00',
+          default: 'Mon–Fri 09:30–18:30 · Sat 10:00–16:00',
           list: true,
         },
       ),

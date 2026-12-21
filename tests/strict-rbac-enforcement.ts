@@ -314,7 +314,7 @@ try {
     assert.equal(advKits.companyStandards.dulNumber, 'CC5804')
     assert.equal(advKits.companyStandards.domain, 'betterwaymortgages.ae')
     assert.equal(advKits.companyStandards.osUrl, 'https://os.betterwaymortgages.ae')
-    assert.ok(advKits.companyStandards.dutySchedule.summary.includes('Mon–Fri 09:00–18:00'))
+    assert.ok(advKits.companyStandards.dutySchedule.summary.includes('Mon–Fri 09:30–18:30'))
     assert.ok(advKits.companyStandards.dutySchedule.summary.includes('Sat 10:00–16:00'))
     assert.equal(advKits.companyStandards.mobileApps.betterwayOs.iconUrl, '/brand/betterway-os-ios-icon-3d.png')
     assert.equal(advKits.companyStandards.mobileApps.betterwayInside.iconUrl, '/brand/betterway-inside-ios-icon-3d.png')

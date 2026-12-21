@@ -28,6 +28,7 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
     - **My cases (`my-cases.tsx`, `case-file/[id].tsx`, `enquiry/[id].tsx`):** the person's own case files and enquiries only; managers see the cases they manage.
     - **Daily work (`day-log.tsx`):** calls, visits, meetings, bank, documents and follow-ups today, with today's plan as a progress bar.
     - **Next-day plan (`day-plan.tsx`):** the next working day's plan, missed items that need a reason and, for leaders, a *Team today* line that opens `team-day.tsx` (juniors only).
+    - **My team (`my-team.tsx`, `GET /api/v1/my-team`):** shown once the person's position sits in a team in *Positions & Teams*. The team leader's position sees each position's attendance, work logged, plan against work done and a team updates feed, and can open each member's day. Members see the same team without teammates' client phone numbers or private notes. Vacant positions show as *Vacant*.
     - **Follow-ups (`follow-ups.tsx`):** overdue, today, later and no date.
     - **Bank logins (`bank-logins.tsx`):** live at banks, in all, and a badge per status.
   - **Below the working day:** unread notifications, then the owner block (needs you now, business today, team) or *Coming up* for staff, and the office desk.

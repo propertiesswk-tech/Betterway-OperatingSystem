@@ -20,7 +20,7 @@ export const BW_COMPANY_ADDRESS = `${BW_COMPANY_ADDRESS_LINE1}, ${BW_COMPANY_ADD
 export const BW_COMPANY_PHONE = '+971 55 155 4680'
 export const BW_COMPANY_EMAIL = 'info@betterwaymortgages.ae'
 export const BW_COMPANY_PRIMARY_WEBSITE = 'betterwaymortgages.ae'
-export const BW_COMPANY_HOURS = 'Mon–Sat 09:25 AM – 6:30 PM GST · Sun closed'
+export const BW_COMPANY_HOURS = 'Mon–Fri 9:30 AM – 6:30 PM · Sat 10:00 AM – 4:00 PM GST · Sun closed'
 export const BW_FEE_POLICY = 'AED 0 Client Broker Fee'
 
 /** Locked Sovereign DIFC Corporate Letterhead & Brand Identity Palette. */

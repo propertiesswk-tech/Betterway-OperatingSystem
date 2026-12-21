@@ -19,8 +19,8 @@ export const UAE_STANDARD_SETTINGS = {
   company_vat_filing: 'Quarterly (FTA VAT 201)',
   company_pint_ae_enabled: 'true',
   company_work_week: 'Mon-Sat (Sun Off)',
-  duty_mon_fri_start: '09:00',
-  duty_mon_fri_end: '18:00',
+  duty_mon_fri_start: '09:30',
+  duty_mon_fri_end: '18:30',
   duty_sat_start: '10:00',
   duty_sat_end: '16:00',
   duty_sun_off: 'true',
@@ -37,9 +37,9 @@ export const UAE_STANDARD_SETTINGS = {
 
 export type UaeStandardSettingKey = keyof typeof UAE_STANDARD_SETTINGS;
 
-export const UAE_DUTY_SHIFT_STANDARD = 'Mon–Fri 09:00–18:00 · Sat 10:00–16:00';
+export const UAE_DUTY_SHIFT_STANDARD = 'Mon–Fri 09:30–18:30 · Sat 10:00–16:00';
 export const UAE_DUTY_SHIFT_SATURDAY = 'Saturday 10:00–16:00';
-export const UAE_OFFICE_HOURS_DISPLAY = 'Mon–Fri 9:00 AM – 6:00 PM · Sat 10:00 AM – 4:00 PM GST · Sun Closed';
+export const UAE_OFFICE_HOURS_DISPLAY = 'Mon–Fri 9:30 AM – 6:30 PM · Sat 10:00 AM – 4:00 PM GST · Sun Closed';
 
 export interface UaePublicHolidayRef {
   id: string;
@@ -230,7 +230,7 @@ export function getDubaiTimeParts(date: Date = new Date()): {
 
 /**
  * Returns the exact Dubai-timezone (`Asia/Dubai`) corporate duty schedule for a given Date:
- * - Mon–Fri: 09:00–18:00 GST (9 hrs)
+ * - Mon–Fri: 09:30–18:30 GST (9 hrs)
  * - Saturday: 10:00–16:00 GST (6 hrs — 10:00 AM to 4:00 PM)
  * - Sunday: Weekly Off (Closed)
  */

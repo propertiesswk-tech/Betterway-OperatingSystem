@@ -80,7 +80,7 @@ export const COMPANY = {
   address: 'Office 603, B1, Abdulla Ali Hamad Saeed Bu Haleeba Building, Umm Hurair 2, Dubai, UAE',
   licence: 'DET 1193921 · DUL CC5804',
   officeWifi: 'Betterway_Mortgage',
-  hours: 'Mon–Sat 09:25–18:30 GST',
+  hours: 'Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST',
   owners: [
     { name: 'Shabib Siraj', phone: '+971 55 155 4680', tel: 'tel:+971551554680', whatsapp: '971551554680' },
     { name: 'Warda Kapadia', phone: '+971 58 585 7900', tel: 'tel:+971585857900', whatsapp: '971585857900' },
