@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Edit3, Heart, MessageSquarePlus, Printer, Tag, Trash2 } from 'lucide-react';
+import { ArrowLeft, Edit3, FileSearch, Heart, MessageSquarePlus, Printer, Tag, Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../lib/api';
 import { fmtDateTime, fmtMoney, fmtRelativeTime } from '../lib/format';
 import { useMeta } from '../lib/meta';
@@ -24,8 +24,10 @@ interface PanelData {
 }
 
 export function RecordView({ entity, id }: { entity: string; id: string }) {
-  const { entities } = useMeta();
+  const { entities, hasPerm } = useMeta();
   const navigate = useNavigate();
+  // The case's bank statements against its requirements (CTO Statement Check, step 04).
+  const canCto = entity === 'mortgage_cases' && ['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all'].some((p) => hasPerm(p));
   const toast = useToast();
   const def = entities[entity];
 
@@ -145,6 +147,13 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
             >
               List
             </ActionButton>
+            {canCto && (
+              <Link to={`/statement-check?case=${encodeURIComponent(id)}`}>
+                <ActionButton variant="secondary" size="sm" icon={<FileSearch className="w-3.5 h-3.5" />}>
+                  Bank statements (CTO)
+                </ActionButton>
+              </Link>
+            )}
             <Link to={`/print/${encodeURIComponent(entity)}/${encodeURIComponent(id)}`}>
               <ActionButton variant="secondary" size="sm" icon={<Printer className="w-3.5 h-3.5" />}>
                 Print Packet

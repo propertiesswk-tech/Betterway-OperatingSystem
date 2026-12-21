@@ -1,6 +1,6 @@
 # Sidebar Guide: Every Desk and Why It Is Needed
 
-The sidebar has 7 folders and 69 desks, each listed once (`src/shared/sidebar-catalog.ts`). It starts with your own day, then follows a mortgage from the first call to client care, then the company folders. Each role sees only the desks its permissions open (Settings › Roles & Access). Desks marked **Owners** are shown to the Co-Owners only.
+The sidebar has 7 folders and 70 desks, each listed once (`src/shared/sidebar-catalog.ts`). It starts with your own day, then follows a mortgage from the first call to client care, then the company folders. Each role sees only the desks its permissions open (Settings › Roles & Access). Desks marked **Owners** are shown to the Co-Owners only.
 
 What was removed, and why, is in `SIDEBAR-CLEANUP.md`.
 
@@ -15,7 +15,7 @@ Where every person starts the day. These desks gather each person's own work, so
 | **Owner Home** (Owners) | See today's approvals waiting, who is in, and how each desk is doing. | The Co-Owners approve seals, deletions and withdrawals. This page shows what is waiting for them before work stalls. Other staff see *Home* in its place. |
 | **Home** | Your follow-ups, notifications and the shortcuts your role uses. | One start page for every staff member, so calls, callbacks and alerts are not missed. |
 | **Advisor Desk** | Today's borrower calls, follow-ups and desk tasks. | Advisors bring in every case. This desk turns the pipeline into a list of what to do today. |
-| **My Team** | Who is in, each person's plan against work done, and team updates. | Team leaders check their team's day here, and team members see each other's work (without client phone numbers). |
+| **My Team** | Who is in, each person's plan against work done, and team updates. Owners and managers also see every team and everyone's day. | Team leaders check their team's day here, and team members see each other's work (without client phone numbers). Owners and managers see each team without holding a position in it. |
 
 ## 2. Mortgage Pipeline
 
@@ -30,6 +30,7 @@ The procedure, in order. The number on each desk is the stage of the 12-stage De
 | 02–03 | **Mortgage Desk** | The CBUAE eligibility check (loan-to-value, 50% debt-burden limit with the stress rate), then a 2 to 3 bank proposal for the client. | Shows whether the client qualifies and for how much before any bank is approached, and gives the client a written comparison to choose from. |
 | 03 | **Mandate & KFS** | The client signs the mandate and the bank's Key Facts Statement for the chosen bank. | The broker needs the client's signed mandate to act for them, and CBUAE requires the client to receive the Key Facts Statement before applying. |
 | 04 | **Client Documents** | Collect and check the papers of the main applicant, each co-applicant and the property: upload, verify or reject, with recency rules. | Banks refuse incomplete or expired papers. This is where every document is checked before submission. |
+| 04 | **CTO Statement Check** | Add the client's bank statements to a case and see whether they meet its requirements: salary each month and its amount, employer, months covered, existing debts, DBR, returned cheques, cash turnover and the down payment. | Banks decline cases whose statements do not match what the client declared. Checking before submission finds the gap while it can still be fixed, and the Deals Board warns before a case with unmet requirements moves to the bank. |
 | 04 | **Bank Forms** | Each bank's current application forms, filled in and signed in the PDF editor. | Each bank has its own forms, and they change. The library checks the bank websites daily so the latest version is used. |
 | 05–06 | **Case Logins** | Open the case file step by step, as in the phone app (client details and residency, source, employment and income, liabilities, property, co-applicants, then the documents each person is asked for), submit it to one or more banks, track bank emails and document requests, keep other case files, and give the client their portal login. | The working file from submission to pre-approval. It records what was sent to which bank and when, and what each bank asked for. |
 | 07 | **Valuations** | Book the bank's valuation and record the valued amount. | The bank lends on the valued amount, not the price. A low valuation changes the loan, so it is recorded before the final offer. |

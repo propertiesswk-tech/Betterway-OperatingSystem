@@ -16,7 +16,7 @@ import { addDays, bad, forbidden, fromCents, notFound, nowIso, nowLocal, safeJso
 import { idOf, reqCtx } from './helpers'
 import { BW_ROLE_SENIORITY, isOwnerBwUser, resolveBwRole, type BwRole } from '../../shared/bw-staff-access'
 import { getDutyScheduleForDate } from '../../shared/uae-company-standards'
-import { ledUserIds, teamsForUser, type TeamInfo, type TeamMember } from '../domain/teams'
+import { allTeams, ledUserIds, teamsForUser, type TeamInfo, type TeamMember } from '../domain/teams'
 
 // ----------------------------------------------------------------------------- kinds
 export const WORK_KINDS = ['CALL', 'VISIT', 'MEETING', 'BANK', 'DOCS', 'LOGIN', 'FOLLOW_UP', 'ENQUIRY', 'B2B', 'OTHER'] as const
@@ -50,6 +50,25 @@ function roleSeesTeamDay(user: SessionUser): boolean {
   return role === 'OWNER' || (!!role && TEAM_VIEW_ROLES.has(role))
 }
 
+/**
+ * Sees every junior's day by role. A Team Manager who leads a team by position sees that team only,
+ * as on the team day and in visibleStaff.
+ */
+function seesStaffByRole(user: SessionUser, led = ledUserIds(user.id)): boolean {
+  return roleSeesTeamDay(user) && !(roleOf(user) === 'TEAM_MANAGER' && led.size > 0)
+}
+
+/**
+ * The teams on My Team: the viewer's own teams by position first (the one they lead first), then, for those who
+ * see staff by role, every other team in the chart.
+ */
+function teamsForViewer(viewer: SessionUser): TeamInfo[] {
+  const own = teamsForUser(viewer.id)
+  if (!seesStaffByRole(viewer)) return own
+  const ids = new Set(own.map(t => t.id))
+  return [...own, ...allTeams().filter(t => !ids.has(t.id)).map(t => ({ ...t, viewerOversees: true }))]
+}
+
 /** Leaders by role, and anyone holding a position that has positions below it, see their people's day. */
 export function canSeeTeamDay(user: SessionUser): boolean {
   return roleSeesTeamDay(user) || ledUserIds(user.id).size > 0
@@ -80,7 +99,7 @@ function visibleStaff(viewer: SessionUser): StaffLite[] {
   const viewerRole = roleOf(viewer)
   const viewerRank = viewerRole ? BW_ROLE_SENIORITY[viewerRole] : 0
   const led = ledUserIds(viewer.id)
-  const byRole = roleSeesTeamDay(viewer) && !(viewerRole === 'TEAM_MANAGER' && led.size > 0)
+  const byRole = seesStaffByRole(viewer, led)
   const out: StaffLite[] = []
   for (const r of rows) {
     if (Number(r.id) === Number(viewer.id)) {
@@ -566,6 +585,8 @@ function teamDay(viewer: SessionUser, date: string) {
     today,
     date,
     working: getDutyScheduleForDate(new Date(`${date}T09:00:00+04:00`), loadSettings()).isWorkingDay,
+    /** 'all': every junior by role; 'team': only the people this viewer leads by position. */
+    scope: seesStaffByRole(viewer) ? ('all' as const) : ('team' as const),
     staff: rows,
     totals: {
       staff: rows.length,
@@ -713,6 +734,7 @@ function teamBoard(viewer: SessionUser, team: TeamInfo, date: string) {
     id: team.id,
     name: team.name,
     viewerLeads: team.viewerLeads,
+    viewerOversees: !!team.viewerOversees,
     positions: rows,
     totals: {
       positions: rows.length,
@@ -737,6 +759,7 @@ function teamSummary(team: TeamInfo) {
     id: team.id,
     name: team.name,
     viewerLeads: team.viewerLeads,
+    viewerOversees: !!team.viewerOversees,
     leaderTitle: team.leader.positionTitle,
     leaderName: team.leader.name,
     size: 1 + team.members.length,
@@ -915,7 +938,7 @@ function myDay(user: SessionUser) {
     team: canSeeTeamDay(user) ? teamDay(user, today).totals : null,
     // The team this person is in by position (the one they lead first), for the Home shortcut.
     myTeam: (() => {
-      const first = teamsForUser(user.id)[0]
+      const first = teamsForViewer(user)[0]
       return first ? teamSummary(first) : null
     })(),
   }
@@ -1101,13 +1124,15 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
     const asked = cleanDate(qs.date, today)
     const date = asked > today ? today : asked
     const working = getDutyScheduleForDate(new Date(`${date}T09:00:00+04:00`), loadSettings()).isWorkingDay
-    const teams = teamsForUser(viewer.id)
+    const teams = teamsForViewer(viewer)
     const chosen = teams.find(t => t.id === String(qs.team ?? '')) ?? teams[0]
     return {
       ok: true,
       today,
       date,
       working,
+      // Sees every junior's day (/api/v1/team-day with scope 'all'), so the page can show "Everyone today".
+      everyone: seesStaffByRole(viewer),
       teams: teams.map(teamSummary),
       team: chosen ? teamBoard(viewer, chosen, date) : null,
     }

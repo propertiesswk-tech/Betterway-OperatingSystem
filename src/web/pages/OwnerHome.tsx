@@ -24,6 +24,7 @@ import { OwnerDecisionList } from '../components/OwnerDecisionList';
 import { OwnerStaffManager } from '../components/admin/OwnerStaffManager';
 import { SovereignWelcomeBanner } from '../components/os/SovereignWelcomeBanner';
 import { HomeBoard } from '../components/HomeBoard';
+import { HomeTeamCard } from '../components/HomeTeamCard';
 import { NoticePanel } from '../components/NoticePanel';
 import { ActionButton, SectionCard, SkeletonRows, StatTile } from '../ui/kit';
 
@@ -107,6 +108,8 @@ export function OwnerHome() {
           )}
         </EditableUiBlock>
       )}
+
+      <HomeTeamCard />
 
       {/* Calm Owner Today Strip */}
       <EditableUiBlock

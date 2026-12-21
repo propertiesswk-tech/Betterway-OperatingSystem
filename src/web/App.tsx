@@ -65,6 +65,7 @@ const AdvisorDeskPage = lazy(() => import('./pages/bw/AdvisorDeskPage').then((m)
 const MortgageDeskPage = lazy(() => import('./pages/bw/MortgageDeskPage').then((m) => ({ default: m.MortgageDeskPage })));
 const CoordinatorPage = lazy(() => import('./pages/bw/CoordinatorPage').then((m) => ({ default: m.CoordinatorPage })));
 const PipelinePage = lazy(() => import('./pages/bw/PipelinePage').then((m) => ({ default: m.PipelinePage })));
+const StatementCheckPage = lazy(() => import('./pages/bw/StatementCheckPage').then((m) => ({ default: m.StatementCheckPage })));
 const SalesDisbursalPage = lazy(() => import('./pages/bw/SalesDisbursalPage').then((m) => ({ default: m.SalesDisbursalPage })));
 const CalculatorsPage = lazy(() => import('./pages/bw/CalculatorsPage').then((m) => ({ default: m.CalculatorsPage })));
 const DemoScenariosPage = lazy(() => import('./pages/bw/DemoScenariosPage').then((m) => ({ default: m.DemoScenariosPage })));
@@ -322,6 +323,7 @@ export function App() {
           {/* Older notifications linked to /case-logins/:id — open that case on the coordinator desk */}
           <Route path="/case-logins/:id" element={<CaseLoginRedirect />} />
           <Route path="/pipeline" element={<WrappedShellRoute><PipelinePage /></WrappedShellRoute>} />
+          <Route path="/statement-check" element={<WrappedShellRoute><StatementCheckPage /></WrappedShellRoute>} />
           <Route path="/sales" element={<WrappedShellRoute><SalesDisbursalPage /></WrappedShellRoute>} />
           <Route path="/sales-disbursal" element={<WrappedShellRoute><SalesDisbursalPage /></WrappedShellRoute>} />
           <Route path="/calculators" element={<WrappedShellRoute><CalculatorsPage /></WrappedShellRoute>} />

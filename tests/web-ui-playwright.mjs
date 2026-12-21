@@ -175,12 +175,13 @@ try {
   const pipelineLinks = await page
     .locator(`${sidebar} a[href]`)
     .evaluateAll(els => els.map(el => el.getAttribute('href')))
-  for (const step of ['/pipeline', '/cold-calling', '/crm', '/mortgage-desk', '/coordinator', '/e/fol_records', '/commissions']) {
+  for (const step of ['/pipeline', '/cold-calling', '/crm', '/mortgage-desk', '/statement-check', '/coordinator', '/e/fol_records', '/commissions']) {
     assert.ok(pipelineLinks.includes(step), `Pipeline folder must link ${step}`)
   }
   assert.ok(
     pipelineLinks.indexOf('/cold-calling') < pipelineLinks.indexOf('/mortgage-desk') &&
-      pipelineLinks.indexOf('/mortgage-desk') < pipelineLinks.indexOf('/coordinator') &&
+      pipelineLinks.indexOf('/mortgage-desk') < pipelineLinks.indexOf('/statement-check') &&
+      pipelineLinks.indexOf('/statement-check') < pipelineLinks.indexOf('/coordinator') &&
       pipelineLinks.indexOf('/coordinator') < pipelineLinks.indexOf('/e/fol_records') &&
       pipelineLinks.indexOf('/e/fol_records') < pipelineLinks.indexOf('/commissions'),
     `Pipeline desks must run in step order, got: ${JSON.stringify(pipelineLinks)}`,
