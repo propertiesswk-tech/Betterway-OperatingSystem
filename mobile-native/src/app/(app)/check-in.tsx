@@ -121,7 +121,7 @@ export default function CheckIn() {
 
   const ssidLabel = office.branch?.wifi_ssid || OFFICE_WIFI_SSID;
   const scheduleDisplay =
-    office.schedule?.display || 'Mon–Fri 09:00–18:00 · Sat 10:00–16:00 GST (15m grace)';
+    office.schedule?.display || 'Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST (15m grace)';
   const branchAddress =
     office.branch?.address || 'Office 102, Metha Plaza Building B, Oud Metha, Dubai';
   const cameraActive =

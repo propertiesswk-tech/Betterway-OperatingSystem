@@ -58,12 +58,12 @@ try {
   const wedSched = getDutyScheduleForDate(wedMorningDubai)
   assert.equal(wedSched.dayOfWeek, 'Wed')
   assert.equal(wedSched.isWorkingDay, true)
-  assert.equal(wedSched.start, '09:00')
-  assert.equal(wedSched.end, '18:00')
+  assert.equal(wedSched.start, '09:30')
+  assert.equal(wedSched.end, '18:30')
   assert.equal(wedSched.expectedHours, 9)
   assert.equal(isWithinDubaiDutyHours(wedMorningDubai), true)
-  assert.equal(isLateArrivalDubai(new Date('2026-12-16T05:10:00.000Z')), false, 'Wed 09:10 GST is within 15m grace')
-  assert.equal(isLateArrivalDubai(new Date('2026-12-16T05:25:00.000Z')), true, 'Wed 09:25 GST is late past 09:15 cutoff')
+  assert.equal(isLateArrivalDubai(new Date('2026-12-16T05:40:00.000Z')), false, 'Wed 09:40 GST is within 15m grace')
+  assert.equal(isLateArrivalDubai(new Date('2026-12-16T05:50:00.000Z')), true, 'Wed 09:50 GST is late past 09:45 cutoff')
 
   // 2026-12-19 is Saturday; 10:00 GST = 06:00 UTC, 16:00 GST = 12:00 UTC
   const satOnTimeDubai = new Date('2026-12-19T06:10:00.000Z') // Sat 10:10 GST

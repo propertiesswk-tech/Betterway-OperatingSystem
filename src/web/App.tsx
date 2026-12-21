@@ -79,6 +79,7 @@ const CrmVaultPage = lazy(() => import('./pages/bw/CrmVaultPage').then((m) => ({
 const ClientVaultPage = lazy(() => import('./pages/bw/ClientVaultPage').then((m) => ({ default: m.ClientVaultPage })));
 const MyAssignedDealsPage = lazy(() => import('./pages/bw/MyAssignedDealsPage').then((m) => ({ default: m.MyAssignedDealsPage })));
 const CommandCenterPage = lazy(() => import('./pages/bw/CommandCenterPage').then((m) => ({ default: m.CommandCenterPage })));
+const MyTeamPage = lazy(() => import('./pages/bw/MyTeamPage').then((m) => ({ default: m.MyTeamPage })));
 const MasterLogPage = lazy(() => import('./pages/bw/MasterLogPage').then((m) => ({ default: m.MasterLogPage })));
 const ExpensesPage = lazy(() => import('./pages/bw/ExpensesPage').then((m) => ({ default: m.ExpensesPage })));
 const CommissionsPage = lazy(() => import('./pages/bw/CommissionsPage').then((m) => ({ default: m.CommissionsPage })));
@@ -341,6 +342,7 @@ export function App() {
           <Route path="/crm-vault" element={<WrappedShellRoute><CrmVaultPage /></WrappedShellRoute>} />
           <Route path="/client-vault" element={<WrappedShellRoute><ClientVaultPage /></WrappedShellRoute>} />
           <Route path="/my-deals" element={<WrappedShellRoute><MyAssignedDealsPage /></WrappedShellRoute>} />
+          <Route path="/my-team" element={<WrappedShellRoute><MyTeamPage /></WrappedShellRoute>} />
           <Route path="/command" element={<WrappedShellRoute><CommandCenterPage /></WrappedShellRoute>} />
           <Route path="/command-center" element={<WrappedShellRoute><CommandCenterPage /></WrappedShellRoute>} />
           <Route path="/master-log" element={<WrappedShellRoute><MasterLogPage /></WrappedShellRoute>} />

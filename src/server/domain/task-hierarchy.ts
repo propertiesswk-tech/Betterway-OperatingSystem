@@ -1,11 +1,12 @@
 // Who may give a task to whom.
 // Nobody assigns a task to a Co-Owner, nor to anyone senior to them: a more senior role, or anyone above them
-// in their reporting line (employees.manager_id). A task for yourself is always allowed.
+// in their reporting line (employees.manager_id, or a position above theirs). A task for yourself is always allowed.
 // Every path that creates or reassigns a task (phone app, web home board, generic records) checks this.
 import { q } from '../db'
 import { loadUser } from '../auth'
 import { forbidden } from '../util'
 import { canAssignTaskByRole, isOwnerBwUser, resolveBwRole, type BwAccessUser, type BwRole } from '../../shared/bw-staff-access'
+import { positionLineManagerUserIds } from './teams'
 
 type Actor = BwAccessUser & { id: number; isOwner?: boolean | null }
 
@@ -14,9 +15,9 @@ function actorRole(actor: Actor): BwRole | null {
   return resolveBwRole(actor)
 }
 
-/** User ids above this user in their reporting line (employees.manager_id chain). */
+/** User ids above this user in their reporting line (employees.manager_id chain and positions above theirs). */
 export function lineManagerUserIds(userId: number): Set<number> {
-  const out = new Set<number>()
+  const out = positionLineManagerUserIds(userId)
   let emp = q.get<{ id: number; manager_id: number | null }>(
     `SELECT id, manager_id FROM employees WHERE user_id = ? AND deleted_at IS NULL ORDER BY id ASC LIMIT 1`,
     userId,
