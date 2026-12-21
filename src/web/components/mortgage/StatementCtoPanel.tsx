@@ -235,7 +235,7 @@ export function StatementCtoPanel({
                   </tbody>
                 </table>
                 {analysis.topPayer && (
-                  <div className="mt-1 opacity-80">Top payer: {analysis.topPayer.name} ({Math.round(analysis.topPayer.share * 100)}% of credits)</div>
+                  <div className="mt-1 opacity-80">Top payer: {analysis.topPayer.name} ({Math.round(analysis.topPayer.share)}% of credits)</div>
                 )}
               </div>
               <div>

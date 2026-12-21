@@ -100,6 +100,7 @@ const MarketPage = lazy(() => import('./pages/bw/MarketPage').then((m) => ({ def
 const SidebarPage = lazy(() => import('./pages/bw/SidebarPage').then((m) => ({ default: m.SidebarPage })));
 const WithdrawalsPage = lazy(() => import('./pages/bw/WithdrawalsPage').then((m) => ({ default: m.WithdrawalsPage })));
 const DocumentToolsPage = lazy(() => import('./pages/bw/DocumentToolsPage').then((m) => ({ default: m.DocumentToolsPage })));
+const BankFormsPage = lazy(() => import('./pages/bw/BankFormsPage').then((m) => ({ default: m.BankFormsPage })));
 const ReceptionQrPosterPage = lazy(() => import('./pages/bw/ReceptionQrPosterPage').then((m) => ({ default: m.ReceptionQrPosterPage })));
 const QrApprovePage = lazy(() => import('./pages/bw/QrApprovePage').then((m) => ({ default: m.QrApprovePage })));
 const MeetingsPage = lazy(() => import('./pages/bw/MeetingsPage').then((m) => ({ default: m.MeetingsPage })));
@@ -380,6 +381,7 @@ export function App() {
           <Route path="/documents" element={<WrappedShellRoute><DocumentsPage /></WrappedShellRoute>} />
           <Route path="/documents-tools" element={<WrappedShellRoute><DocumentToolsPage /></WrappedShellRoute>} />
           <Route path="/document-tools" element={<WrappedShellRoute><DocumentToolsPage /></WrappedShellRoute>} />
+          <Route path="/bank-forms" element={<WrappedShellRoute><BankFormsPage /></WrappedShellRoute>} />
           <Route path="/profile" element={<WrappedShellRoute><ProfilePage /></WrappedShellRoute>} />
           <Route path="/ai" element={<WrappedShellRoute><AiPage /></WrappedShellRoute>} />
           <Route path="/whatsapp" element={<WrappedShellRoute><WhatsAppPage /></WrappedShellRoute>} />

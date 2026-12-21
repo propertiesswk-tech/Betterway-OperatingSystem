@@ -14,6 +14,7 @@ const SUITES = auditOnly
       'tests/cbuae-mortgage-math.ts',
       'tests/studio-recalc.ts',
       'tests/statement-analysis.ts',
+      'tests/cto-and-bank-forms-api.ts',
       'tests/mortgage-workflow-consistency.ts',
       'tests/dual-owner-isolation.ts',
       'tests/ecs-multitask-state.ts',

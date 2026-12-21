@@ -5,6 +5,7 @@ import { seedReference } from './seed'
 import { buildApp } from './app'
 import { triggerBackgroundCbuaeSync } from './domain/live-rates-db'
 import { registerScheduledJob, startScheduler, stopScheduler } from './scheduler'
+import { runBankFormsCheck } from './routes/bank-forms'
 import { runCaseLoginSlaSweep } from './domain/case-workflow'
 import { pgPubSub } from './lib/pg-pubsub'
 import { validateMeta } from '../shared/entities'
@@ -31,6 +32,15 @@ async function main() {
     registerScheduledJob('case-login-sla-sweep', () => {
       runCaseLoginSlaSweep()
     })
+    // Daily: re-download every tracked bank form and keep a new version when the bank changed it.
+    registerScheduledJob(
+      'bank-forms-check',
+      async () => {
+        const r = await runBankFormsCheck()
+        console.log(`[bank-forms] checked ${r.checked}, updated ${r.updated}, errors ${r.errors}`)
+      },
+      { daily: true },
+    )
     const schedStarted = startScheduler()
     triggerBackgroundCbuaeSync(mainDb, 6, 'Server Boot Live CBUAE Sync')
     console.log(
