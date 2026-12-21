@@ -142,12 +142,126 @@ export function normalizeBorrowerProfileForChecklist(profile: string): BorrowerP
   return 'salaried';
 }
 
+/** Employment types a case is filed under (the values leads and the deals board use), in form order. */
+export const EMPLOYMENT_PROFILE_OPTIONS = [
+  { value: 'salaried', label: 'Salaried' },
+  { value: 'self_employed_full', label: 'Self-employed (full documents)' },
+  { value: 'self_employed_low_doc', label: 'Self-employed (low-doc)' },
+  { value: 'non_resident_salaried', label: 'Non-resident, salaried' },
+  { value: 'non_resident_self_employed', label: 'Non-resident, self-employed' },
+] as const;
+
+/** The label for a saved employment type; older free-text values are shown as saved. */
+export function employmentProfileLabel(raw: string | null | undefined): string {
+  return EMPLOYMENT_PROFILE_OPTIONS.find((o) => o.value === raw)?.label ?? (raw || 'Salaried');
+}
+
+/** Residency of an applicant (the values leads and the deals board use), in form order. */
+export const RESIDENCY_OPTIONS = [
+  { value: 'expat_resident', label: 'UAE resident (expat)' },
+  { value: 'uae_national', label: 'UAE national' },
+  { value: 'non_resident', label: 'Non-resident' },
+] as const;
+
+export type ResidencyValue = (typeof RESIDENCY_OPTIONS)[number]['value'];
+
+/**
+ * The residency a saved value means. Older cases saved free text such as "UAE Resident (Expat)" or
+ * "Non-Resident"; anything not recognised is a UAE resident (expat), the usual case.
+ */
+export function residencyValue(raw: string | null | undefined): ResidencyValue {
+  const v = String(raw ?? '').trim().toLowerCase();
+  // "national" as its own word ("UAE National", "uae_national"), not inside "international".
+  if (v === 'uae_national' || /(^|[\s_(-])national/.test(v) || v.includes('emirati')) return 'uae_national';
+  if (v === 'non_resident' || /^non[\s_-]?res/.test(v) || v.includes('non-resident') || v.includes('non resident')) return 'non_resident';
+  return 'expat_resident';
+}
+
+export function residencyLabel(raw: string | null | undefined): string {
+  const value = residencyValue(raw);
+  return RESIDENCY_OPTIONS.find((o) => o.value === value)!.label;
+}
+
+/**
+ * The employment type that fits a residency: a non-resident is filed as non-resident salaried or
+ * self-employed, a UAE resident or national as salaried or self-employed. Keeps the two choices agreeing.
+ */
+export function employmentForResidency(employment: string, residency: string): string {
+  const nonResident = residencyValue(residency) === 'non_resident';
+  const selfEmployed = employment.includes('self_employed');
+  if (nonResident) return selfEmployed ? 'non_resident_self_employed' : 'non_resident_salaried';
+  if (employment === 'non_resident_salaried') return 'salaried';
+  if (employment === 'non_resident_self_employed') return 'self_employed_full';
+  return employment || 'salaried';
+}
+
+/** The document profile for an employment type and residency. A non-resident always gets the non-resident set. */
+export function checklistProfileFor(employment: string, residency?: string | null): BorrowerProfileType {
+  if (residency && residencyValue(residency) === 'non_resident') {
+    return employment.includes('self_employed') ? 'non_resident_self_employed' : 'non_resident';
+  }
+  return normalizeBorrowerProfileForChecklist(employment);
+}
+
+/** A UAE national has no residency visa; banks ask for the family book instead. */
+export const UAE_NATIONAL_VISA_DOC = 'UAE Residency Visa Page';
+export const UAE_NATIONAL_FAMILY_BOOK: CoreDocRequirement = {
+  category: 'Identity',
+  name: 'Family Book (Khulasat Al Qaid)',
+  mandatory: false,
+  recencyDays: 365,
+  profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc'],
+};
+
 export function getChecklistForProfile(profile: BorrowerProfileType): CoreDocRequirement[] {
   return CORE_DOCUMENT_CHECKLIST.filter((d) => d.profiles.includes(profile));
 }
 
+/** Most co-applicants one Case Login takes, besides the main applicant. */
+export const MAX_CO_APPLICANTS = 5;
+
+/**
+ * Document owner for co-applicant n (1, 2…). Co-applicant 1 is 'co_borrower', the name cases and the
+ * website used before more than one was allowed; the next are 'co_borrower_2', 'co_borrower_3'…
+ */
+export function coApplicantOwnerRole(n: number): string {
+  return n <= 1 ? 'co_borrower' : `co_borrower_${n}`;
+}
+
+/** The co-applicant number a document owner names, or null for the main applicant and the property. */
+export function coApplicantNumber(owner: string): number | null {
+  if (owner === 'co_borrower') return 1;
+  const m = /^co_borrower_(\d+)$/.exec(owner);
+  return m ? Number(m[1]) : null;
+}
+
+/** "Main applicant", "Co-applicant 2" or "Property", for a document owner. */
+export function applicantOwnerLabel(owner: string): string {
+  if (owner === 'main_applicant') return 'Main applicant';
+  if (owner === 'property') return 'Property';
+  const n = coApplicantNumber(owner);
+  return n ? `Co-applicant ${n}` : owner.replace(/_/g, ' ');
+}
+
+/** Co-applicants saved on a Case Login: a list, or the one co-borrower object older cases kept. */
+export function readCoApplicants(saved: unknown): Array<Record<string, any>> {
+  let value = saved;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  const list: unknown[] = Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : [];
+  return list.filter(
+    (c): c is Record<string, any> => Boolean(c) && typeof c === 'object' && String((c as any).fullName ?? '').trim().length > 0,
+  );
+}
+
 export interface DualChecklistEntry {
-  owner: 'main_applicant' | 'co_borrower' | 'property';
+  /** 'main_applicant', 'property', or a co-applicant (see coApplicantOwnerRole). */
+  owner: string;
   category: string;
   name: string;
   mandatory: boolean;
@@ -155,37 +269,44 @@ export interface DualChecklistEntry {
 }
 
 /**
- * Generates checklists for Main Applicant, optional Co-Borrower (omitted when coBorrowerProfileRaw is null/empty),
- * plus shared Property documents for every Case Login.
+ * Document checklist for a Case Login: the main applicant's documents for their employment and
+ * residency, the same documents again for every co-applicant (each applicant gives the bank the full
+ * set), then the property documents once.
+ *
+ * `coApplicants` is a count, or the co-applicants themselves: a co-applicant who is a UAE national is
+ * not asked for a residency visa (the family book instead), as for a main applicant who is one.
+ * A co-applicant with no residency of their own takes the main applicant's.
  */
-export function buildDualApplicantChecklist(
+export function buildApplicantChecklist(
   mainProfileRaw: string,
-  coBorrowerProfileRaw?: string | null,
+  coApplicants: number | ReadonlyArray<{ residency?: string | null }> = 0,
+  mainResidency?: string | null,
 ): DualChecklistEntry[] {
-  const mainProfile = normalizeBorrowerProfileForChecklist(mainProfileRaw);
-  const hasCoBorrower = Boolean(coBorrowerProfileRaw && coBorrowerProfileRaw.trim().length > 0);
-  const coProfile = hasCoBorrower ? normalizeBorrowerProfileForChecklist(coBorrowerProfileRaw!) : null;
+  const profile = checklistProfileFor(mainProfileRaw, mainResidency);
+  const personal = getChecklistForProfile(profile)
+    .filter((d) => d.category !== 'Property')
+    .map((d) => ({ category: d.category, name: d.name, mandatory: d.mandatory, recencyDays: d.recencyDays }));
+  personal.push({
+    category: 'Employment Verification',
+    name: 'Official Work Email Confirmation / HR Verification Contact',
+    mandatory: true,
+    recencyDays: 30,
+  });
 
-  const personalFor = (profile: BorrowerProfileType, owner: 'main_applicant' | 'co_borrower'): DualChecklistEntry[] => {
-    const base = getChecklistForProfile(profile)
-      .filter((d) => d.category !== 'Property')
-      .map((d) => ({
-        owner,
-        category: d.category,
-        name: d.name,
-        mandatory: d.mandatory,
-        recencyDays: d.recencyDays,
-      }));
-    base.push({
-      owner,
-      category: 'Employment Verification',
-      name: 'Official Work Email Confirmation / HR Verification Contact',
-      mandatory: true,
-      recencyDays: 30,
-    });
-    return base;
+  const forPerson = (residency: string | null | undefined) => {
+    if (residencyValue(residency) !== 'uae_national' || !personal.some((d) => d.name === UAE_NATIONAL_VISA_DOC)) return personal;
+    const { category, name, mandatory, recencyDays } = UAE_NATIONAL_FAMILY_BOOK;
+    return personal.map((d) => (d.name === UAE_NATIONAL_VISA_DOC ? { category, name, mandatory, recencyDays } : d));
   };
 
+  const list = typeof coApplicants === 'number' ? Array.from({ length: Math.max(0, Math.floor(coApplicants)) }, () => ({})) : [...coApplicants];
+  const people: Array<{ owner: string; residency: string | null | undefined }> = [
+    { owner: 'main_applicant', residency: mainResidency },
+    ...list.slice(0, MAX_CO_APPLICANTS).map((c: { residency?: string | null }, i) => ({
+      owner: coApplicantOwnerRole(i + 1),
+      residency: c.residency || mainResidency,
+    })),
+  ];
   const propertyDocs: DualChecklistEntry[] = CORE_DOCUMENT_CHECKLIST.filter((d) => d.category === 'Property').map((d) => ({
     owner: 'property',
     category: d.category,
@@ -194,11 +315,7 @@ export function buildDualApplicantChecklist(
     recencyDays: d.recencyDays,
   }));
 
-  return [
-    ...personalFor(mainProfile, 'main_applicant'),
-    ...(coProfile ? personalFor(coProfile, 'co_borrower') : []),
-    ...propertyDocs,
-  ];
+  return [...people.flatMap((p) => forPerson(p.residency).map((d) => ({ owner: p.owner, ...d }))), ...propertyDocs];
 }
 
 export const FORBIDDEN_PAYMENT_TERMS = [

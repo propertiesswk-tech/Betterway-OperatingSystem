@@ -562,6 +562,12 @@ export function CrmHubPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Link
+                        to={`/e/leads/${l.id}`}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-black/15 font-bold text-[11px]"
+                      >
+                        Open &amp; files
+                      </Link>
+                      <Link
                         to={`/mortgage-desk?ref=${encodeURIComponent(refCode)}`}
                         className="px-2.5 py-1 rounded-lg bg-[#0E6954] text-white font-bold text-[11px]"
                       >

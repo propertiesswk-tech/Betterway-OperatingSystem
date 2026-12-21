@@ -14,6 +14,7 @@ import { canAccessDocumentTemplates, isOwnerBwUser, resolveBwRole } from '../../
 import { renderHtmlPdf, type DocumentCustomization } from '../lib/pdf-chromium'
 import { publicSettings } from '../settings'
 import { bad, forbidden, notFound, nowIso, safeJson, todayStr } from '../util'
+import { readCoApplicants } from '../../shared/mortgage/workflow'
 import { body, idOf, logAudit, reqCtx } from './helpers'
 
 function fillTemplateText(template: string, fields: Record<string, string | number | undefined>): string {
@@ -236,12 +237,10 @@ export const studioRoutes: FastifyPluginAsync = async app => {
   // Workspace-wide UI Customisation (Sidebar folders/items, Page sections/KPIs, FormCustomiser, CustomSectionBlocks, CustomColumns)
   const LOCKED_NAV_ITEM_IDS = new Set([
     'sb-pin-owner',
-    'sb-op-owner',
     'sb-op-decisions',
     'sb-ts-customise',
     'sb-ts-company-settings',
     'sb-ts-roles',
-    'sb-ts-sections',
   ])
 
   app.get('/api/office/ui-customisation', async req => {
@@ -283,7 +282,7 @@ export const studioRoutes: FastifyPluginAsync = async app => {
     }
 
     const sanitized = {
-      hiddenFolders: strArr(src.hiddenFolders, 40).filter(id => id !== 'pinned' && id !== 'tools_settings'),
+      hiddenFolders: strArr(src.hiddenFolders, 40).filter(id => id !== 'my_day' && id !== 'settings'),
       renamedFolders: strMap(src.renamedFolders, 80),
       hiddenNavItems: strArr(src.hiddenNavItems, 300).filter(id => !LOCKED_NAV_ITEM_IDS.has(id)),
       renamedNavItems: strMap(src.renamedNavItems, 80),
@@ -384,14 +383,13 @@ export const studioRoutes: FastifyPluginAsync = async app => {
     )
     const scopedLogins = filterCaseLoginsForActor(rawLogins, actor).map(cl => {
       const main = safeJson<Record<string, any>>(cl.main_applicant_json, {})
-      const co = safeJson<Record<string, any>>(cl.co_borrower_json, {})
       const prop = safeJson<Record<string, any>>(cl.property_details_json, {})
       return {
         kind: 'case_login' as const,
         id: cl.id,
         ref: String(cl.permanent_ref || cl.ref_id || `BW-REF-${new Date().getFullYear()}-${String(cl.id).padStart(6, '0')}`),
         clientName: String(main.fullName || ''),
-        coBorrowerName: String(co.fullName || ''),
+        coBorrowerName: readCoApplicants(cl.co_borrower_json).map(c => String(c.fullName)).join(', '),
         email: String(main.workEmail || main.email || ''),
         phone: String(main.phone || ''),
         property: [prop.community, prop.projectOrBuilding, prop.emirate].filter(Boolean).join(' — '),

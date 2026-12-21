@@ -28,6 +28,7 @@ import { DocumentPreviewStudio, type StudioDocumentPayload } from '../../compone
 import { CaseDocPreviewModal, type PreviewDocTarget } from '../../components/vault/CaseDocPreviewModal';
 import { PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../../ui/kit';
 import type { CaseLoginDoc, CaseLoginItem } from './CoordinatorPage';
+import { documentOwnerLabel, documentOwnerTabs } from '../../lib/applicants';
 
 function getRecencyLabel(docName: string): string {
   const lower = docName.toLowerCase();
@@ -54,7 +55,8 @@ export function ClientVaultPage() {
   const [search, setSearch] = useState('');
   const [completionFilter, setCompletionFilter] = useState<'all' | 'incomplete' | 'ready'>('all');
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
-  const [ownerTab, setOwnerTab] = useState<'all' | 'main_applicant' | 'co_borrower' | 'property'>('all');
+  /** 'all', or the document owner to show: main_applicant, co_borrower (co-applicant 1), co_borrower_2…, property. */
+  const [ownerTab, setOwnerTab] = useState<string>('all');
   const [rejectReasonMap, setRejectReasonMap] = useState<Record<string, string>>({});
   const [rejectingDocId, setRejectingDocId] = useState<string | null>(null);
 
@@ -120,10 +122,9 @@ export function ClientVaultPage() {
   );
 
   const activeDocs = activeCase?.documents || [];
-  const mainDocs = activeDocs.filter((d) => d.owner === 'main_applicant');
-  const coDocs = activeDocs.filter((d) => d.owner === 'co_borrower');
-  const propDocs = activeDocs.filter((d) => d.owner === 'property');
-  const visibleDocs = activeDocs.filter((d) => ownerTab === 'all' || d.owner === ownerTab);
+  const ownerTabs = documentOwnerTabs(activeDocs);
+  const shownOwner = ownerTabs.some((t) => t.owner === ownerTab) ? ownerTab : 'all';
+  const visibleDocs = activeDocs.filter((d) => shownOwner === 'all' || d.owner === shownOwner);
 
   const totalMandatoryVerified = enrichedCases.reduce((s, c) => s + c.mandatoryVerified, 0);
   const totalPendingReview = enrichedCases.reduce((s, c) => s + c.uploadedPendingReview, 0);
@@ -177,13 +178,13 @@ export function ClientVaultPage() {
   function exportVaultComplianceSheet() {
     if (!activeCase) return;
     setStudioDoc({
-      title: `18-Doc CBUAE Client Document Vault Audit — ${activeCase.mainApplicant?.fullName || 'Client'}`,
+      title: `CBUAE Client Document Vault Audit — ${activeCase.mainApplicant?.fullName || 'Client'}`,
       docCategory: 'CLIENT DOCUMENT VAULT COMPLIANCE',
       referenceCode: activeCase.refId,
       clientName: activeCase.mainApplicant?.fullName,
       advisorName: activeCase.createdByName || user?.name || 'Betterway Compliance Desk',
       advisorEmail: user?.email || 'info@betterwaymortgages.ae',
-      executiveSummary: `CBUAE 18-Document Vault compliance audit for ${activeCase.refId}. Mandatory completion: ${activeCase.mandatoryVerified}/${activeCase.mandatoryCount} (${activeCase.completionPct}%).`,
+      executiveSummary: `CBUAE Document Vault compliance audit for ${activeCase.refId}. Mandatory completion: ${activeCase.mandatoryVerified}/${activeCase.mandatoryCount} (${activeCase.completionPct}%).`,
       metrics: [
         { label: 'Completion', value: `${activeCase.completionPct}%`, hint: `${activeCase.mandatoryVerified}/${activeCase.mandatoryCount} mandatory` },
         { label: 'Total Docs', value: String(activeDocs.length), hint: 'Main / Co / Property' },
@@ -197,7 +198,7 @@ export function ClientVaultPage() {
           type: 'table',
           headers: ['Owner', 'Category', 'Document', 'Recency Rule', 'Status', 'File / Notes'],
           rows: activeDocs.map((d) => [
-            d.owner.replace('_', ' '),
+            documentOwnerLabel(d.owner, activeCase),
             d.category,
             d.name,
             getRecencyLabel(d.name),
@@ -211,7 +212,7 @@ export function ClientVaultPage() {
         headers: ['Ref', 'Owner', 'Category', 'Document', 'Mandatory', 'Recency', 'Status', 'FileName', 'Notes'],
         rows: activeDocs.map((d) => [
           activeCase.refId,
-          d.owner,
+          documentOwnerLabel(d.owner, activeCase),
           d.category,
           d.name,
           d.mandatory ? 'Yes' : 'No',
@@ -227,7 +228,7 @@ export function ClientVaultPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="18-Doc CBUAE Compliance Workspace"
+        eyebrow="CBUAE Document Compliance Workspace"
         title="Client Document Vault"
         subtitle="Encrypted borrower, co-borrower & property KYC vault with CBUAE recency rules, live file upload, inline PDF/image preview & compliance sign-off."
         actions={
@@ -334,7 +335,7 @@ export function ClientVaultPage() {
           )}
         </SectionCard>
 
-        {/* Right 18-Doc CBUAE Compliance Workspace */}
+        {/* Right CBUAE Document Compliance Workspace */}
         <SectionCard
           className="lg:col-span-8"
           title={
@@ -366,19 +367,17 @@ export function ClientVaultPage() {
 
               <AnimatedTabRail
                 layoutIdPrefix="client-vault-owner-tabs"
-                value={ownerTab}
+                value={shownOwner}
                 onChange={setOwnerTab}
                 tabs={[
                   { id: 'all', label: 'All Checklist Docs', count: activeDocs.length },
-                  { id: 'main_applicant', label: 'Main Applicant', count: mainDocs.length },
-                  { id: 'co_borrower', label: 'Co-Borrower', count: coDocs.length },
-                  { id: 'property', label: 'Property', count: propDocs.length },
+                  ...ownerTabs.map((t) => ({ id: t.owner, label: t.label, count: t.count })),
                 ]}
               />
 
               {visibleDocs.length === 0 ? (
                 <div className="p-6 text-center text-xs opacity-70 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                  No documents in this category (e.g. single-applicant case has no co-borrower documents).
+                  No documents in this category.
                 </div>
               ) : (
                 <div className="space-y-2.5 text-xs">
@@ -404,7 +403,7 @@ export function ClientVaultPage() {
                               </span>
                             </div>
                             <div className="text-[11px] opacity-75 mt-1">
-                              {doc.owner.replace('_', ' ')} · {doc.category}
+                              {documentOwnerLabel(doc.owner, activeCase)} · {doc.category}
                               {doc.fileName ? ` · Uploaded: ${doc.fileName}` : ' · No file uploaded yet'}
                               {doc.uploadedAt ? ` (${String(doc.uploadedAt).slice(0, 10)})` : ''}
                             </div>
@@ -422,6 +421,7 @@ export function ClientVaultPage() {
                               <input
                                 type="file"
                                 className="hidden"
+                                aria-label={`Upload ${doc.name} for ${documentOwnerLabel(doc.owner, activeCase)}`}
                                 disabled={busy}
                                 onChange={(ev) => {
                                   const f = ev.target.files?.[0];

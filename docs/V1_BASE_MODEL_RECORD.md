@@ -23,13 +23,14 @@
 1. **Core Runtime Engine:** `Vite 7 + React 19 + Fastify 5` with SQLite WAL / PostgreSQL dual persistence (`PG_SCHEMA=betterway`).
 2. **Corporate Visual Identity:** `Sovereign DIFC` palette (`#F1EFE9` Warm Alabaster, `#FFFFFF` Pure White, `#070E1A` Midnight Banking Navy, `#0E6954` Sovereign Emerald, `#D7B158` Champagne Gold) paired exclusively with canonical sculpted emerald-gold logo assets under `/brand/`.
 3. **Permanent Reference Numbering:** Immutable `BW-REF` prefix convention across borrower ledgers, mortgage cases, and audit logs.
-4. **Canonical Collapsible Sidebar Folder Order:**
-   1. `pinned` — Pinned
-   2. `crm_leads` — CRM & Leads
-   3. `mortgage_workflow` — Mortgage Workflow
-   4. `operations_owner` — Operations & Owner
-   5. `accounts_compliance` — Accounts & Compliance
-   6. `tools_settings` — Tools & Settings
+4. **Canonical Collapsible Sidebar Folder Order** (defined once in `src/shared/sidebar-catalog.ts`; replaced the v1 six-folder order in December 2026, see `HISTORY.md`):
+   1. `my_day` — My Day
+   2. `pipeline` — Mortgage Pipeline (desks in 12-stage order, 01 Enquiry to 12 Client Care)
+   3. `operations` — Company Operations
+   4. `hr` — HR & Team
+   5. `accounts` — Accounts & Compliance
+   6. `tools` — Tools
+   7. `settings` — Settings
 5. **Governance & Role Isolation:** Strictly role-scoped access across all seven brokerage tiers (`OWNER`, `OFFICE_ADMIN`, `TEAM_MANAGER`, `OPERATIONS_MANAGER`, `HR_MANAGER`, `IT_MARKETING`, `ADVISOR`) with dual Co-Owner (`2-of-2`) approval quorum for sensitive financial and deletion actions.
 
 ---

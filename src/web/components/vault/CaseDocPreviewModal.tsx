@@ -9,6 +9,15 @@ export interface PreviewDocTarget {
   docName: string;
   fileName?: string;
   mimeType?: string;
+  /** Any other signed-in file path (record files, library files); the case document path is used when not set. */
+  url?: string;
+}
+
+function previewPath(target: PreviewDocTarget): string {
+  return (
+    target.url ||
+    `/api/v1/case-logins/${encodeURIComponent(String(target.caseId))}/documents/${encodeURIComponent(String(target.docId))}/file`
+  );
 }
 
 /** Authenticated inline PDF / Image preview modal for Case Login Vault files. */
@@ -39,7 +48,7 @@ export function CaseDocPreviewModal({
     const token = getToken();
     if (token) headers.set('Authorization', `Bearer ${token}`);
 
-    const url = `/api/v1/case-logins/${encodeURIComponent(String(target.caseId))}/documents/${encodeURIComponent(String(target.docId))}/file`;
+    const url = previewPath(target);
     fetch(url, { method: 'GET', headers, credentials: 'include' })
       .then(async (res) => {
         if (!res.ok) throw new Error(`File preview failed (HTTP ${res.status})`);
@@ -67,7 +76,7 @@ export function CaseDocPreviewModal({
 
   const isImage = mime.startsWith('image/');
   const isPdf = mime.includes('pdf');
-  const fileEndpoint = `/api/v1/case-logins/${encodeURIComponent(String(target.caseId))}/documents/${encodeURIComponent(String(target.docId))}/file`;
+  const fileEndpoint = previewPath(target);
 
   return (
     <div

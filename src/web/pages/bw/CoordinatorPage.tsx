@@ -19,18 +19,23 @@ import {
   Send,
   Sparkles,
   Upload,
-  Users,
   X,
   XCircle,
 } from 'lucide-react';
 import { UAE_BANKS } from '@shared/mortgage/banks';
-import { CORE_DOCUMENT_CHECKLIST, PIPELINE_STAGES } from '@shared/mortgage/workflow';
+import {
+  CORE_DOCUMENT_CHECKLIST,
+  employmentProfileLabel,
+  PIPELINE_STAGES,
+  residencyLabel,
+} from '@shared/mortgage/workflow';
 import { getCaseLoginScope } from '@shared/bw-staff-access';
 import { BW_COMPANY_NAME, BW_COMPANY_PRIMARY_WEBSITE } from '@shared/corporate-footer';
 import { apiGet, apiPatch, apiPost, downloadAuthFile, uploadFile } from '../../lib/api';
 import { fmtMoney } from '../../lib/format';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
+import { coApplicantsOf, documentOwnerLabel, documentOwnerTabs, type CoApplicantInfo } from '../../lib/applicants';
 import {
   AnimatedTabRail,
   CorporateActionButton,
@@ -40,12 +45,16 @@ import {
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { DocumentPreviewStudio, type StudioDocumentPayload } from '../../components/studio/DocumentPreviewStudio';
 import { CaseDocPreviewModal, type PreviewDocTarget } from '../../components/vault/CaseDocPreviewModal';
+import { NewCaseLoginForm, type CreatedCaseLogin, type LeadForCase } from '../../components/mortgage/NewCaseLoginForm';
+import { RecordFiles } from '../../components/RecordFiles';
+import { CaseFacts } from '../../components/mortgage/CaseFacts';
 import { PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../../ui/kit';
 
 export interface CaseLoginDoc {
   id: string;
   docKey: string;
-  owner: 'main_applicant' | 'co_borrower' | 'property' | string;
+  /** main_applicant, co_borrower (co-applicant 1), co_borrower_2…, or property. */
+  owner: string;
   category: string;
   name: string;
   mandatory: boolean;
@@ -142,8 +151,10 @@ export interface CaseLoginItem {
     ltvPct?: number;
     tenureYears?: number;
     preferredBanks?: string[];
+    [key: string]: unknown;
   };
   mainApplicant: {
+    [key: string]: unknown;
     fullName: string;
     phone: string;
     email?: string;
@@ -153,14 +164,13 @@ export interface CaseLoginItem {
     employerOrCompanyName?: string;
     monthlyIncomeAed?: number;
   };
-  coBorrower?: {
-    fullName?: string;
-    relationshipToMain?: string;
-    phone?: string;
-    email?: string;
-    employmentType?: string;
-    monthlyIncomeAed?: number;
-  } | null;
+  /** Everyone applying with the main applicant; each has the main applicant's documents. */
+  coApplicants?: CoApplicantInfo[] | null;
+  /** First co-applicant (older API answers carry only this). */
+  coBorrower?: CoApplicantInfo | null;
+  leadChannel?: string | null;
+  partnerRef?: string | null;
+  informationSheet?: { referredBy?: string; referrerPhone?: string; marketingConsent?: string } | null;
   documents?: CaseLoginDoc[];
   bankLogins?: BankLoginEntry[];
   bankMailThread?: BankMailItem[];
@@ -252,34 +262,13 @@ export function CoordinatorPage() {
   const [loading, setLoading] = useState(true);
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'overview' | 'vault' | 'banks' | 'mail' | 'portal'>('overview');
-  const [vaultOwnerFilter, setVaultOwnerFilter] = useState<'all' | 'main_applicant' | 'co_borrower' | 'property'>('all');
+  const [vaultOwnerFilter, setVaultOwnerFilter] = useState<string>('all');
 
-  // Lead Picker & New Case Form
-  const [leadsList, setLeadsList] = useState<
-    Array<{
-      id: number;
-      lead_no?: string;
-      permanent_ref?: string;
-      company?: string;
-      phone?: string;
-      email?: string;
-      target_community?: string;
-      property_value_aed?: number;
-      est_value?: number;
-    }>
-  >([]);
-  const [preferredRefId, setPreferredRefId] = useState(() => (searchParams.get('ref') || '').trim().toUpperCase());
-  const [sourceLeadId, setSourceLeadId] = useState<number | null>(null);
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [community, setCommunity] = useState('');
-  const [propertyValueAed, setPropertyValueAed] = useState('');
-  const [requestedLoanAed, setRequestedLoanAed] = useState('');
-  const [preferredBank, setPreferredBank] = useState('Emirates NBD');
-  const [includeCoBorrower, setIncludeCoBorrower] = useState(false);
-  const [coName, setCoName] = useState('');
-  const [coRelation, setCoRelation] = useState('Spouse');
+  // New case, step by step (the enquiry list fills every step in)
+  const [leadsList, setLeadsList] = useState<LeadForCase[]>([]);
+  /** The enquiry this page was opened for (?ref=), filled into the new case form. */
+  const [refLead, setRefLead] = useState<LeadForCase | null>(null);
+  const [newCaseOpen, setNewCaseOpen] = useState(() => Boolean((searchParams.get('ref') || '').trim()));
   const [createdNotice, setCreatedNotice] = useState<string | null>(null);
 
   // Tab 3: Multi-Bank Application Tracker Form
@@ -335,7 +324,7 @@ export function CoordinatorPage() {
 
   useEffect(() => {
     load();
-    apiGet<{ rows?: typeof leadsList }>('/api/e/leads?limit=80')
+    apiGet<{ rows?: LeadForCase[] }>('/api/e/leads?limit=80')
       .then((res) => {
         if (res?.rows) setLeadsList(res.rows);
       })
@@ -357,35 +346,15 @@ export function CoordinatorPage() {
     if (caseParam) setActiveCaseId(caseParam);
     const urlRef = (searchParams.get('ref') || '').trim().toUpperCase();
     if (!urlRef) return;
-    setPreferredRefId(urlRef);
-    apiGet<{
-      found?: boolean;
-      lead?: {
-        id?: number;
-        company?: string;
-        phone?: string;
-        email?: string;
-        target_community?: string;
-        property_value_aed?: number;
-        est_value?: number;
-      };
-      caseLogin?: { id?: string };
-    }>(`/api/v1/permanent-ref/${encodeURIComponent(urlRef)}`)
+    apiGet<{ found?: boolean; lead?: LeadForCase; caseLogin?: { id?: string } }>(`/api/v1/permanent-ref/${encodeURIComponent(urlRef)}`)
       .then((res) => {
         if (!res?.found) return;
-        if (res.caseLogin?.id) setActiveCaseId(String(res.caseLogin.id));
-        if (!res.lead) return;
-        if (res.lead.id) setSourceLeadId(res.lead.id);
-        if (res.lead.company) setFullName(res.lead.company);
-        if (res.lead.phone) setPhone(res.lead.phone);
-        if (res.lead.email) setEmail(res.lead.email);
-        if (res.lead.target_community) setCommunity(res.lead.target_community);
-        if (res.lead.property_value_aed && Number(res.lead.property_value_aed) > 0) {
-          setPropertyValueAed(String(Math.round(Number(res.lead.property_value_aed))));
+        if (res.caseLogin?.id) {
+          setActiveCaseId(String(res.caseLogin.id));
+          setNewCaseOpen(false);
+          return;
         }
-        if (res.lead.est_value && Number(res.lead.est_value) > 0) {
-          setRequestedLoanAed(String(Math.round(Number(res.lead.est_value))));
-        }
+        if (res.lead?.id) setRefLead(res.lead);
       })
       .catch(() => {});
   }, [searchParams]);
@@ -395,63 +364,19 @@ export function CoordinatorPage() {
     [rows, activeCaseId],
   );
 
-  async function createLogin(e: React.FormEvent) {
-    e.preventDefault();
-    if (!fullName.trim()) return;
-    const propVal = Number(propertyValueAed);
-    const loanVal = Number(requestedLoanAed);
-    if (!Number.isFinite(propVal) || propVal <= 0) {
-      toast.warn('Enter the property value (AED) — it drives LTV and every bank submission');
-      return;
-    }
-    if (!Number.isFinite(loanVal) || loanVal < 0 || loanVal > propVal) {
-      toast.warn('Enter the requested loan (AED), not more than the property value');
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await apiPost<{ ok?: boolean; caseLogin?: CaseLoginItem; tempPassword?: string }>('/api/v1/case-logins', {
-        preferredRefId: preferredRefId.trim().toUpperCase() || undefined,
-        permanentRef: preferredRefId.trim().toUpperCase() || undefined,
-        sourceLeadId: sourceLeadId ?? undefined,
-        propertyDetails: {
-          emirate: 'Dubai',
-          community: community.trim() || undefined,
-          propertyValueAed: propVal,
-          requestedLoanAed: loanVal,
-          preferredBanks: [preferredBank],
-          tenureYears: 25,
-          isFirstHome: true,
-          isOffPlan: false,
-        },
-        mainApplicant: {
-          fullName: fullName.trim(),
-          phone: phone.trim(),
-          email: email.trim() || undefined,
-          residency: 'UAE Resident (Expat)',
-          employmentType: 'Salaried',
-        },
-        coBorrower:
-          includeCoBorrower && coName.trim()
-            ? { fullName: coName.trim(), relationshipToMain: coRelation, employmentType: 'Salaried' }
-            : null,
-        pipelineStage: '04_COLLECT_PAPERS',
-      });
-      setFullName('');
-      setCoName('');
-      setPreferredRefId('');
-      setSourceLeadId(null);
-      if (res?.caseLogin?.id) setActiveCaseId(String(res.caseLogin.id));
-      setCreatedNotice(
-        `Created ${res?.caseLogin?.refId || 'Case Login'}${res?.tempPassword ? ` · Client Portal Temp Password: ${res.tempPassword}` : ''}`,
+  async function onCaseCreated(res: CreatedCaseLogin) {
+    if (res.caseLogin?.id) setActiveCaseId(String(res.caseLogin.id));
+    setRefLead(null);
+    setNewCaseOpen(false);
+    setCreatedNotice(`Created ${res.caseLogin?.refId || 'Case Login'}${res.tempPassword ? ` · Client Portal Temp Password: ${res.tempPassword}` : ''}`);
+    toast.success(`Case Login ${res.caseLogin?.refId || ''} registered`);
+    if (res.leadUpdated?.fields.length) {
+      toast.success(
+        `Enquiry ${res.leadUpdated.ref || `#${res.leadUpdated.id}`} now has the case details (${res.leadUpdated.fields.length} field${res.leadUpdated.fields.length === 1 ? '' : 's'} updated).`,
+        'Enquiry updated',
       );
-      toast.success(`Case Login ${res?.caseLogin?.refId || ''} registered`);
-      await load();
-    } catch (err) {
-      toast.error(err);
-    } finally {
-      setBusy(false);
     }
+    await load();
   }
 
   async function advanceStage(row: CaseLoginItem, pipelineStage: string) {
@@ -610,18 +535,23 @@ export function CoordinatorPage() {
         { label: 'Property Value', value: fmtMoney(c.propertyDetails?.propertyValueAed || 0), hint: c.propertyDetails?.emirate || 'Dubai' },
         { label: 'Requested Loan', value: fmtMoney(c.propertyDetails?.requestedLoanAed || 0), hint: `LTV ${c.propertyDetails?.ltvPct ?? 80}%` },
         { label: 'Pipeline Stage', value: c.pipelineStage.replace(/^\d+_/, ''), hint: `${(c.bankLogins || []).length} bank(s)` },
-        { label: '18-Doc Vault', value: `${verified}/${docs.length}`, hint: 'Verified papers' },
+        { label: 'Document Vault', value: `${verified}/${docs.length}`, hint: 'Verified papers' },
       ],
       sections: [
         {
           id: 'borrower-details',
-          title: 'Main Applicant & Co-Borrower Profile',
+          title: 'Main Applicant & Co-Applicants',
           type: 'kv',
           kv: [
             { label: 'Main Applicant Full Name', value: c.mainApplicant?.fullName || '—' },
             { label: 'Mobile / Email', value: `${c.mainApplicant?.phone || '—'} · ${c.mainApplicant?.email || c.mainApplicant?.workEmail || '—'}` },
-            { label: 'Residency & Employment', value: `${c.mainApplicant?.residency || 'UAE Resident'} · ${c.mainApplicant?.employmentType || 'Salaried'}` },
-            { label: 'Co-Borrower', value: c.coBorrower?.fullName ? `${c.coBorrower.fullName} (${c.coBorrower.relationshipToMain || 'Joint'})` : 'Single Applicant' },
+            { label: 'Residency & Employment', value: `${residencyLabel(c.mainApplicant?.residency)} · ${employmentProfileLabel(c.mainApplicant?.employmentType)}` },
+            ...(coApplicantsOf(c).length
+              ? coApplicantsOf(c).map((co, i) => ({
+                  label: `Co-Applicant ${i + 1}`,
+                  value: `${co.fullName} (${co.relationshipToMain || 'Joint'})${co.phone ? ` · ${co.phone}` : ''}`,
+                }))
+              : [{ label: 'Co-Applicants', value: 'Single Applicant' }]),
             { label: 'Community / Building', value: `${c.propertyDetails?.community || 'Dubai'} ${c.propertyDetails?.projectOrBuilding || ''}`.trim() },
             { label: 'Transaction & Tenure', value: `${c.propertyDetails?.transactionType || 'Resale'} · ${c.propertyDetails?.tenureYears || 25} Years` },
           ],
@@ -644,10 +574,10 @@ export function CoordinatorPage() {
         },
         {
           id: 'doc-vault',
-          title: '18-Document CBUAE Compliance Checklist',
+          title: 'CBUAE Document Checklist (All Applicants)',
           type: 'table',
           headers: ['Owner', 'Category', 'Document', 'Mandatory', 'Status'],
-          rows: docs.map((d) => [d.owner.replace('_', ' '), d.category, d.name, d.mandatory ? 'Yes' : 'Optional', d.status.toUpperCase()]),
+          rows: docs.map((d) => [documentOwnerLabel(d.owner, c), d.category, d.name, d.mandatory ? 'Yes' : 'Optional', d.status.toUpperCase()]),
         },
       ],
     });
@@ -683,7 +613,8 @@ export function CoordinatorPage() {
 
   const activeGuidance = activeCase ? computeNextStepGuidance(activeCase) : null;
   const activeDocs = activeCase?.documents || [];
-  const filteredDocs = activeDocs.filter((d) => vaultOwnerFilter === 'all' || d.owner === vaultOwnerFilter);
+  const shownVaultOwner = activeDocs.some((d) => d.owner === vaultOwnerFilter) ? vaultOwnerFilter : 'all';
+  const filteredDocs = activeDocs.filter((d) => shownVaultOwner === 'all' || d.owner === shownVaultOwner);
   const verifiedDocsTotal = rows.reduce((s, r) => s + (r.documents || []).filter((d) => d.status === 'verified').length, 0);
   const pendingRevertsTotal = rows.reduce(
     (s, r) => s + (r.bankAdditionalDocRequests || []).filter((x) => x.status === 'PENDING').length,
@@ -720,77 +651,32 @@ export function CoordinatorPage() {
         </div>
       )}
 
-      {/* New Case Login Form with Permanent BW-REF Lead Picker */}
+      {/* New case, step by step as in the phone app (keeps the enquiry's permanent BW-REF) */}
       <SectionCard
-        title="Open New Case Login (Preserving Permanent BW-REF)"
+        testId="new-case-login"
+        title="Open New Case Login"
+        subtitle="Step by step: client details, source, employment and income, liabilities, property, co-applicants, then the documents the case will ask for."
         actions={
-          <select
-            value=""
-            onChange={(e) => {
-              const l = leadsList.find((x) => String(x.id) === e.target.value);
-              if (!l) return;
-              const ref = (l.permanent_ref || l.lead_no || '').toUpperCase();
-              setPreferredRefId(ref);
-              setSourceLeadId(l.id);
-              if (l.company) setFullName(l.company);
-              if (l.phone) setPhone(l.phone);
-              if (l.email) setEmail(l.email);
-              if (l.target_community) setCommunity(l.target_community);
-              if (l.property_value_aed) setPropertyValueAed(String(Math.round(Number(l.property_value_aed))));
-              if (l.est_value) setRequestedLoanAed(String(Math.round(Number(l.est_value))));
-              toast.success(`Loaded lead ${ref || l.company}`);
-            }}
-            className="h-8 max-w-[230px] px-2.5 rounded-lg text-xs border bg-[var(--bwos-surface-2,#F6F4EF)]"
+          <CorporateActionButton
+            type="button"
+            variant={newCaseOpen ? 'secondary' : 'primary'}
+            size="sm"
+            icon={newCaseOpen ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+            onClick={() => setNewCaseOpen((v) => !v)}
+            aria-expanded={newCaseOpen}
           >
-            <option value="">Pick Lead by Permanent Ref #…</option>
-            {leadsList.map((l) => (
-              <option key={l.id} value={l.id}>
-                {(l.permanent_ref || l.lead_no || `L-${l.id}`) + ' — ' + (l.company || 'Lead')}
-              </option>
-            ))}
-          </select>
+            {newCaseOpen ? 'Hide form' : 'Open a new case'}
+          </CorporateActionButton>
         }
       >
-        <form onSubmit={createLogin} className="space-y-3 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-            <input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Main Applicant Full Name" className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-            <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="UAE Mobile" className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (optional)" className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-            <select value={preferredBank} onChange={(e) => setPreferredBank(e.target.value)} className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border">
-              {UAE_BANKS.map((b) => (
-                <option key={b.id} value={b.name}>{b.name}</option>
-              ))}
-            </select>
-            <input required min={1} type="number" value={propertyValueAed} onChange={(e) => setPropertyValueAed(e.target.value)} placeholder="Property AED" className="h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-            <input required min={0} type="number" value={requestedLoanAed} onChange={(e) => setRequestedLoanAed(e.target.value)} placeholder="Loan AED" className="h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <input
-                value={preferredRefId}
-                onChange={(e) => setPreferredRefId(e.target.value.toUpperCase())}
-                placeholder="Permanent Ref # (BW-REF-…)"
-                aria-label="Permanent Ref #"
-                className="h-9 w-48 px-3 rounded-xl font-mono font-bold bg-[#070E1A] text-[#D7B158] border border-[#D7B158]/50 placeholder:text-[#D7B158]/50"
-              />
-              <input value={community} onChange={(e) => setCommunity(e.target.value)} placeholder="Community / Project" className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-              <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
-                <input type="checkbox" checked={includeCoBorrower} onChange={(e) => setIncludeCoBorrower(e.target.checked)} className="accent-[#0E6954]" />
-                <Users className="w-3.5 h-3.5 text-[#0E6954]" /> Co-Borrower
-              </label>
-              {includeCoBorrower && (
-                <>
-                  <input required value={coName} onChange={(e) => setCoName(e.target.value)} placeholder="Co-Borrower Name" className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-                  <input value={coRelation} onChange={(e) => setCoRelation(e.target.value)} placeholder="Relationship" className="h-9 w-28 px-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-                </>
-              )}
-            </div>
-            <CorporateActionButton type="submit" variant="primary" size="sm" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
-              Create Case Login
-            </CorporateActionButton>
-          </div>
-        </form>
+        {newCaseOpen ? (
+          <NewCaseLoginForm leads={leadsList} initialRef={(searchParams.get('ref') || '').trim()} prefillLead={refLead} onCreated={onCaseCreated} />
+        ) : (
+          <p className="text-xs opacity-75">
+            Pick the enquiry and the form fills itself in; the case keeps the enquiry's permanent BW-REF and asks every applicant
+            for their documents.
+          </p>
+        )}
       </SectionCard>
 
       {/* Master-Detail Coordinator Workspace */}
@@ -859,7 +745,9 @@ export function CoordinatorPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2 py-0.5 rounded bg-[#070E1A] text-[#D7B158] font-mono text-xs">{activeCase.refId}</span>
                   <span>{activeCase.mainApplicant?.fullName}</span>
-                  {activeCase.coBorrower?.fullName && <span className="text-xs opacity-75">+ {activeCase.coBorrower.fullName}</span>}
+                  {coApplicantsOf(activeCase).length > 0 && (
+                    <span className="text-xs opacity-75">+ {coApplicantsOf(activeCase).map((co) => co.fullName).join(', ')}</span>
+                  )}
                 </div>
               }
               subtitle={`${activeCase.propertyDetails?.community || 'Dubai'} · Loan ${fmtMoney(activeCase.propertyDetails?.requestedLoanAed || 0)} / Value ${fmtMoney(activeCase.propertyDetails?.propertyValueAed || 0)}`}
@@ -909,7 +797,7 @@ export function CoordinatorPage() {
                   onChange={setDrawerTab}
                   tabs={[
                     { id: 'overview', label: '1. Overview & Info Sheet' },
-                    { id: 'vault', label: '2. 18-Doc Vault', count: activeDocs.length },
+                    { id: 'vault', label: '2. Document Vault', count: activeDocs.length },
                     { id: 'banks', label: '3. Multi-Bank Tracker', count: (activeCase.bankLogins || []).length },
                     { id: 'mail', label: '4. Bank Mail & Reverts', count: (activeCase.bankMailThread || []).length },
                     { id: 'portal', label: '5. Client Portal & WA' },
@@ -959,27 +847,23 @@ export function CoordinatorPage() {
                       Printable Corporate Info Sheet
                     </CorporateActionButton>
                   </div>
+                  {/* Everything the case was opened with, step by step as on the form and the phone app. */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1.5">
-                      <div className="font-bold text-[#0E6954] uppercase text-[10.5px]">Main Applicant & Co-Borrower</div>
-                      <div><strong>Name:</strong> {activeCase.mainApplicant?.fullName}</div>
-                      <div><strong>Phone:</strong> {activeCase.mainApplicant?.phone}</div>
-                      <div><strong>Email:</strong> {activeCase.mainApplicant?.email || activeCase.mainApplicant?.workEmail || '—'}</div>
-                      <div><strong>Employment:</strong> {activeCase.mainApplicant?.employmentType || 'Salaried'} ({activeCase.mainApplicant?.residency || 'UAE Resident'})</div>
-                      {activeCase.coBorrower?.fullName && (
-                        <div className="pt-1.5 border-t border-black/10">
-                          <strong>Co-Borrower:</strong> {activeCase.coBorrower.fullName} ({activeCase.coBorrower.relationshipToMain || 'Joint'})
-                        </div>
-                      )}
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1.5">
-                      <div className="font-bold text-[#0E6954] uppercase text-[10.5px]">Property & Facility Terms</div>
-                      <div><strong>Location:</strong> {activeCase.propertyDetails?.community || 'Dubai'}, {activeCase.propertyDetails?.emirate || 'Dubai'}</div>
-                      <div><strong>Property Value:</strong> <span className="font-mono font-bold">{fmtMoney(activeCase.propertyDetails?.propertyValueAed || 0)}</span></div>
-                      <div><strong>Requested Loan:</strong> <span className="font-mono font-bold text-[#0E6954]">{fmtMoney(activeCase.propertyDetails?.requestedLoanAed || 0)}</span></div>
-                      <div><strong>Tenure / LTV:</strong> {activeCase.propertyDetails?.tenureYears || 25} yrs · {activeCase.propertyDetails?.ltvPct ?? 80}% LTV</div>
-                      <div><strong>Preferred Banks:</strong> {(activeCase.propertyDetails?.preferredBanks || []).join(', ') || 'TBD'}</div>
-                    </div>
+                    <CaseFacts title="1–4. Main applicant" obj={activeCase.mainApplicant} testId="case-facts-main" />
+                    <CaseFacts title="5. Property & requirement" obj={activeCase.propertyDetails} testId="case-facts-property" />
+                    {coApplicantsOf(activeCase).map((co, i) => (
+                      <CaseFacts key={i} title={`6. Co-applicant ${i + 1}`} obj={co as Record<string, unknown>} />
+                    ))}
+                    <CaseFacts
+                      title="2. Source"
+                      obj={{
+                        source: activeCase.leadChannel,
+                        partnerReferralCode: activeCase.partnerRef,
+                        referredBy: activeCase.informationSheet?.referredBy,
+                        referrerPhone: activeCase.informationSheet?.referrerPhone,
+                        marketingConsent: activeCase.informationSheet?.marketingConsent,
+                      }}
+                    />
                   </div>
                   {(activeCase.stageHistory || []).length > 0 && (
                     <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1.5">
@@ -995,25 +879,18 @@ export function CoordinatorPage() {
                 </div>
               )}
 
-              {/* TAB 2: 18-Doc Case Vault */}
+              {/* TAB 2: Document Vault (main applicant, each co-applicant, property) */}
               {drawerTab === 'vault' && (
                 <div className="space-y-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap gap-1.5">
-                      {(
-                        [
-                          ['all', 'All Docs'],
-                          ['main_applicant', 'Main Applicant'],
-                          ['co_borrower', 'Co-Borrower'],
-                          ['property', 'Property'],
-                        ] as const
-                      ).map(([k, lbl]) => (
+                      {[['all', 'All Docs'] as const, ...documentOwnerTabs(activeDocs).map((t) => [t.owner, t.label] as const)].map(([k, lbl]) => (
                         <button
                           key={k}
                           type="button"
                           onClick={() => setVaultOwnerFilter(k)}
                           className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
-                            vaultOwnerFilter === k ? 'bg-[#0E6954] text-white border-[#0E6954]' : 'bg-[var(--bwos-surface-2,#F6F4EF)] border-black/10'
+                            shownVaultOwner === k ? 'bg-[#0E6954] text-white border-[#0E6954]' : 'bg-[var(--bwos-surface-2,#F6F4EF)] border-black/10'
                           }`}
                         >
                           {lbl}
@@ -1041,7 +918,7 @@ export function CoordinatorPage() {
                               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/5">≤ {recDays}d</span>
                             </div>
                             <div className="text-[10.5px] opacity-75 mt-0.5">
-                              {doc.owner.replace('_', ' ')} · {doc.category}
+                              {documentOwnerLabel(doc.owner, activeCase)} · {doc.category}
                               {doc.fileName ? ` · File: ${doc.fileName}` : ''}
                             </div>
                           </div>
@@ -1053,6 +930,7 @@ export function CoordinatorPage() {
                               <input
                                 type="file"
                                 className="hidden"
+                                aria-label={`Upload ${doc.name} for ${documentOwnerLabel(doc.owner, activeCase)}`}
                                 onChange={(ev) => {
                                   const f = ev.target.files?.[0];
                                   if (f) handleStaffDocUpload(activeCase, doc, f);
@@ -1107,6 +985,14 @@ export function CoordinatorPage() {
                       );
                     })}
                   </div>
+                  {/* Anything else for the case (bank emails, extra statements, photos), as the phone app's "Other files". */}
+                  <RecordFiles
+                    type="case_file"
+                    id={activeCase.id}
+                    title="Other files"
+                    excludeChecklist
+                    hint="Extra papers for this case that are not on the checklist: bank emails, extra statements, photos. Up to 25 MB each."
+                  />
                 </div>
               )}
 

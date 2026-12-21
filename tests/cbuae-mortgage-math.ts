@@ -17,7 +17,8 @@ import {
   bankOptionDefaults,
   calculateProposal,
   PIPELINE_STAGES,
-  buildDualApplicantChecklist,
+  buildApplicantChecklist,
+  MAX_CO_APPLICANTS,
   validateCorporateAccountChannel,
   isValidUaeIban,
   generatePintAeXml,
@@ -486,11 +487,19 @@ function collectFiles(relDir: string): string[] {
   assert.equal(DEMO_MORTGAGE_SCENARIOS.length, 16, 'Must contain exactly 16 niche demo scenarios')
   assert.ok(EXCEL_SPECS.length >= 1, 'EXCEL_SPECS must be populated')
 
-  // Co-borrower dual-applicant checklist
-  const dual = buildDualApplicantChecklist('salaried', 'self_employed_full')
-  assert.ok(dual.some((d) => d.owner === 'main_applicant'))
-  assert.ok(dual.some((d) => d.owner === 'co_borrower'))
-  assert.ok(dual.some((d) => d.owner === 'property'))
+  // Co-applicants: each one needs the same documents as the main applicant; property documents once
+  const single = buildApplicantChecklist('salaried')
+  assert.ok(single.every((d) => d.owner === 'main_applicant' || d.owner === 'property'))
+  const three = buildApplicantChecklist('self_employed_full', 3)
+  const docsOf = (owner: string) => three.filter((d) => d.owner === owner).map((d) => d.name)
+  const mainDocs = docsOf('main_applicant')
+  assert.ok(mainDocs.includes('Trade License (Min 2 Years), MOA & Share Certificate'))
+  for (const owner of ['co_borrower', 'co_borrower_2', 'co_borrower_3']) assert.deepEqual(docsOf(owner), mainDocs, `${owner} must match the main applicant`)
+  assert.equal(docsOf('co_borrower_4').length, 0)
+  assert.equal(three.filter((d) => d.owner === 'property').length, single.filter((d) => d.owner === 'property').length)
+  const capped = buildApplicantChecklist('salaried', 99)
+  const cappedMain = capped.filter((d) => d.owner === 'main_applicant').length
+  assert.equal(capped.filter((d) => d.owner.startsWith('co_borrower')).length, MAX_CO_APPLICANTS * cappedMain, 'Co-applicants are capped')
 
   // Live rates & bank rate sheet pure helpers + decoupled persistence adapter
   const snap = getDefaultLiveRatesSnapshot()

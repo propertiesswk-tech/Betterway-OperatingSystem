@@ -121,7 +121,10 @@ function tokens(s: string, stop: Set<string>, min = 3): string[] {
     .filter((t) => t.length >= min && !stop.has(t) && !/^\d+$/.test(t));
 }
 
-/** Whose name the statement shows: the main applicant's, the co-borrower's, or neither (first and last name both present). */
+/**
+ * Whose name the statement shows: the main applicant's, a co-applicant's, or neither (first and last name
+ * both present). coBorrowerName may list several co-applicants separated by commas.
+ */
 export function statementHolder(text: string, clientName: string, coBorrowerName = ''): StatementHolder {
   const hay = fold(text);
   const found = (name: string) => {
@@ -131,7 +134,7 @@ export function statementHolder(text: string, clientName: string, coBorrowerName
     return need.every((x) => hay.includes(x));
   };
   if (found(clientName)) return 'client';
-  if (coBorrowerName && found(coBorrowerName)) return 'co_borrower';
+  if (coBorrowerName.split(',').some((name) => found(name))) return 'co_borrower';
   return 'not_found';
 }
 
@@ -226,7 +229,7 @@ export function matchStatementRequirements(
       found: missing.length
         ? `Name not found on ${missing.map((s) => s.label).join(', ')}`
         : co.length
-          ? `Client's name on ${statements.length - co.length}, co-borrower's on ${co.map((s) => s.label).join(', ')}`
+          ? `Client's name on ${statements.length - co.length}, a co-applicant's on ${co.map((s) => s.label).join(', ')}`
           : `Client's name on ${statements.length === 1 ? 'the statement' : `all ${statements.length} statements`}`,
       status: missing.length ? 'check' : 'pass',
       action: missing.length ? "Check the account holder on the original: banks only count the applicant's own (or a joint) account." : undefined,

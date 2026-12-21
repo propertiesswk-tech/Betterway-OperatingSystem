@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import { q, tx } from '../db'
-import { audit, createRecord, getDef, SYSTEM_CTX, type SessionUser } from '../engine'
+import { audit, createRecord, getDef, MASK, SYSTEM_CTX, updateRecord, type Ctx, type SessionUser } from '../engine'
 import { hashPassword } from '../auth'
 import { bad, conflict, notFound, nowIso, safeJson } from '../util'
 import { notifyByEmail, notifyOwners } from '../notify'
@@ -17,8 +17,12 @@ import {
   stageEvidenceGaps,
 } from './case-workflow'
 import {
-  buildDualApplicantChecklist,
+  buildApplicantChecklist,
+  EMPLOYMENT_PROFILE_OPTIONS,
+  MAX_CO_APPLICANTS,
   PIPELINE_STAGES,
+  readCoApplicants,
+  residencyValue,
   STAGE_ORDER_MAP,
 } from '../../shared/mortgage/workflow'
 import type { StageCode } from '../../shared/mortgage/types'
@@ -275,13 +279,116 @@ export interface CreateCaseLoginParams {
   pipelineStage?: StageCode
   propertyDetails: Record<string, any>
   mainApplicant: Record<string, any>
-  coBorrower?: Record<string, any> | null
+  /** Everyone applying with the main applicant; each gets the main applicant's document checklist. */
+  coApplicants?: Array<Record<string, any>> | null
+  /** Who referred the client, kept on the staff information sheet. */
+  referral?: { referredBy?: string; referrerPhone?: string; marketingConsent?: string } | null
   onlineConsent?: Record<string, any> | null
   clientProvidedPassword?: string
   initialClientNote?: string
   internalStaffNote?: string
   /** Created by the system on someone's behalf (website application): notify the actor seat too. */
   systemCreated?: boolean
+}
+
+/** What a new case was opened with, for writing back to the enquiry it came from. */
+export interface CaseDetailsForLead {
+  mainApplicant: Record<string, any>
+  propertyDetails: Record<string, any>
+  coApplicants?: Array<Record<string, any>> | null
+  leadChannel?: string
+  partnerRef?: string
+  referral?: { referredBy?: string; referrerPhone?: string; marketingConsent?: string } | null
+}
+
+/**
+ * The enquiry fields a new case fills in, from what the case was opened with: the same fields the phone
+ * app's enquiry form saves. A value left empty is not sent, so it keeps what the enquiry already has.
+ * Co-applicants: every name in "Co-Borrower / Contact", the first one's relationship, and their incomes
+ * and EMIs added together (what the enquiry's eligibility uses).
+ */
+export function leadFieldsFromCase(src: CaseDetailsForLead): Record<string, unknown> {
+  const m = src.mainApplicant ?? {}
+  const p = src.propertyDetails ?? {}
+  const cos = readCoApplicants(src.coApplicants ?? [])
+  const total = (key: string) =>
+    cos.some(c => Number(c[key]) > 0) ? cos.reduce((sum, c) => sum + (Number(c[key]) > 0 ? Number(c[key]) : 0), 0) : undefined
+  const consent = src.referral?.marketingConsent
+  return {
+    company: m.fullName,
+    phone: m.phone,
+    whatsapp: m.whatsapp,
+    email: m.email || m.workEmail,
+    nationality: m.nationality,
+    date_of_birth: m.dateOfBirth,
+    marital_status: m.maritalStatus,
+    dependents: m.dependents,
+    residency: m.residency ? residencyValue(m.residency) : undefined,
+    employment_type: EMPLOYMENT_PROFILE_OPTIONS.some(o => o.value === m.employmentType) ? m.employmentType : undefined,
+    employer_name: m.employerOrCompanyName,
+    job_title: m.jobTitle,
+    years_in_job: m.yearsInJob,
+    monthly_income_aed: m.monthlyIncomeAed,
+    other_income_aed: m.otherIncomeAed,
+    salary_bank: m.salaryBank,
+    personal_loan_emi_aed: m.personalLoanEmiAed,
+    car_loan_emi_aed: m.carLoanEmiAed,
+    existing_mortgage_emi_aed: m.existingMortgageEmiAed,
+    other_emi_aed: m.otherEmiAed,
+    credit_card_limits_aed: m.creditCardLimitsAed,
+    aecb_status: m.aecbStatus,
+    liabilities_notes: m.liabilitiesNotes,
+    source: src.leadChannel,
+    partner_ref: src.partnerRef ? String(src.partnerRef).toUpperCase() : undefined,
+    referred_by: src.referral?.referredBy,
+    referrer_phone: src.referral?.referrerPhone,
+    // "Not asked" never replaces a consent the enquiry already recorded.
+    marketing_consent: consent && consent !== 'Unknown' ? consent : undefined,
+    interest: p.transactionType,
+    property_status: p.propertyStatus,
+    emirate: p.emirate,
+    property_type: p.propertyType,
+    target_community: p.community,
+    project_building: p.projectOrBuilding,
+    property_value_aed: p.propertyValueAed,
+    est_value: p.requestedLoanAed,
+    down_payment_aed: p.downPaymentAed,
+    tenure_years: p.tenureYears,
+    first_property: typeof p.isFirstHome === 'boolean' ? (p.isFirstHome ? 'Yes' : 'No') : undefined,
+    preferred_banks: Array.isArray(p.preferredBanks) && p.preferredBanks.length ? p.preferredBanks.join(', ') : undefined,
+    contact_name: cos.length ? clampString(cos.map(c => String(c.fullName)).join(', '), 400) : undefined,
+    co_borrower_relation: cos[0]?.relationshipToMain,
+    co_borrower_income_aed: total('monthlyIncomeAed'),
+    co_borrower_emi_aed: total('existingEmisAed'),
+  }
+}
+
+/**
+ * Writes what a new case was opened with back to its enquiry, so the enquiry and the case agree.
+ * Only fields the enquiry has, values given, choices the enquiry offers, and never a hidden (masked)
+ * value. Returns the names of the fields that changed.
+ */
+export function updateLeadFromCase(leadId: number, src: CaseDetailsForLead, ctx: Ctx): string[] {
+  const def = getDef('leads')
+  const before = q.get<Record<string, any>>(`SELECT * FROM leads WHERE id = ? AND deleted_at IS NULL`, leadId)
+  if (!before) return []
+  const payload: Record<string, unknown> = {}
+  for (const [name, raw] of Object.entries(leadFieldsFromCase(src))) {
+    if (raw === undefined || raw === null) continue
+    const value = typeof raw === 'string' ? raw.trim() : raw
+    if (value === '' || value === MASK || (typeof value === 'number' && !Number.isFinite(value))) continue
+    const field = def.fields.find(f => f.name === name)
+    if (!field || field.readonly || field.computed || field.virtual || field.secret) continue
+    if (field.type === 'select' && field.options?.length) {
+      const allowed = field.options.map(o => (typeof o === 'string' ? o : o.value))
+      if (!allowed.includes(String(value))) continue
+    }
+    payload[name] = value
+  }
+  if (!Object.keys(payload).length) return []
+  updateRecord(def, leadId, { ...payload, __reason: 'Filled in from the new case' }, ctx)
+  const after = q.get<Record<string, any>>(`SELECT * FROM leads WHERE id = ?`, leadId)!
+  return Object.keys(payload).filter(k => String(after[k] ?? '') !== String(before[k] ?? ''))
 }
 
 export function createCaseLoginRecord(params: CreateCaseLoginParams): {
@@ -324,10 +431,17 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
     preferredBanks: Array.isArray(params.propertyDetails?.preferredBanks)
       ? params.propertyDetails.preferredBanks.map((b: unknown) => clampString(b, 80)).filter(Boolean).slice(0, 5)
       : [],
+    // Filled in on the step-by-step form; left out when not given.
+    ...(clampString(params.propertyDetails?.propertyStatus, 40)
+      ? { propertyStatus: clampString(params.propertyDetails?.propertyStatus, 40) }
+      : {}),
+    ...(Number(params.propertyDetails?.downPaymentAed) > 0
+      ? { downPaymentAed: parseFiniteNumber(params.propertyDetails?.downPaymentAed, { fallback: 0, min: 0, max: 500_000_000 }) }
+      : {}),
   }
 
   const stage = params.pipelineStage && VALID_STAGES.has(params.pipelineStage) ? params.pipelineStage : '04_COLLECT_PAPERS'
-  const coBorrower = params.coBorrower && Object.keys(params.coBorrower).length > 0 ? params.coBorrower : null
+  const coApplicants = readCoApplicants(params.coApplicants ?? []).slice(0, MAX_CO_APPLICANTS)
 
   const providedPw = typeof params.clientProvidedPassword === 'string' && params.clientProvidedPassword.trim().length > 0
     ? params.clientProvidedPassword.trim()
@@ -377,6 +491,9 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       preparedAt: nowStr,
       updatedAt: nowStr,
       onlineConsent: params.onlineConsent ?? null,
+      ...(params.referral?.referredBy ? { referredBy: clampString(params.referral.referredBy, 140) } : {}),
+      ...(params.referral?.referrerPhone ? { referrerPhone: clampString(params.referral.referrerPhone, 40) } : {}),
+      ...(params.referral?.marketingConsent ? { marketingConsent: clampString(params.referral.marketingConsent, 20) } : {}),
     }
     const opsHandoff = {
       status: 'ALERTED_TO_OPS',
@@ -413,7 +530,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       'CASE_LOGIN_OPENED',
       JSON.stringify(propertyDetails),
       JSON.stringify(params.mainApplicant),
-      coBorrower ? JSON.stringify(coBorrower) : null,
+      coApplicants.length ? JSON.stringify(coApplicants) : null,
       JSON.stringify(stageHistory),
       JSON.stringify(infoSheet),
       JSON.stringify(opsHandoff),
@@ -431,8 +548,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
     )
 
     const mainProfile = String(params.mainApplicant?.employmentType || 'salaried')
-    const coProfile = coBorrower ? String(coBorrower.employmentType || mainProfile) : null
-    const checklist = buildDualApplicantChecklist(mainProfile, coProfile)
+    const checklist = buildApplicantChecklist(mainProfile, coApplicants, params.mainApplicant?.residency)
 
     checklist.forEach((item, idx) => {
       const docKey = `${refId}-doc-${String(idx + 1).padStart(2, '0')}`
@@ -498,17 +614,15 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       )
       if (!existingMc) {
         const resVal = String(params.mainApplicant?.residency || '').toLowerCase()
-        const normResidency = resVal.includes('national')
-          ? 'uae_national'
-          : resVal.includes('non')
-            ? 'non_resident'
-            : 'expat_resident'
         const empVal = String(params.mainApplicant?.employmentType || '').toLowerCase()
-        const normEmp = empVal.includes('low')
-          ? 'self_employed_low_doc'
-          : empVal.includes('self')
-            ? 'self_employed_full'
-            : 'salaried'
+        const normResidency = empVal.startsWith('non_resident') ? 'non_resident' : residencyValue(resVal)
+        const normEmp = EMPLOYMENT_PROFILE_OPTIONS.some(o => o.value === empVal)
+          ? empVal
+          : empVal.includes('low')
+            ? 'self_employed_low_doc'
+            : empVal.includes('self')
+              ? 'self_employed_full'
+              : 'salaried'
         const validPropTypes = new Set(['Apartment', 'Villa', 'Townhouse', 'Commercial', 'Land'])
         const propType = validPropTypes.has(propertyDetails.propertyType) ? propertyDetails.propertyType : 'Apartment'
         createRecord(
@@ -518,8 +632,10 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
             permanent_ref: refId,
             lead_id: resolvedLeadId,
             client_name: clampString(params.mainApplicant?.fullName, 120) || 'Borrower',
-            co_borrower_name: coBorrower ? clampString(coBorrower.fullName, 120) : null,
-            has_co_borrower: Boolean(coBorrower),
+            co_borrower_name: coApplicants.length
+              ? clampString(coApplicants.map(c => clampString(c.fullName, 120)).join(', '), 800)
+              : null,
+            has_co_borrower: coApplicants.length > 0,
             advisor_id: params.actorUserId,
             team_manager_id: params.teamManagerUserId ?? tm?.id ?? null,
             ops_manager_id: ops?.id ?? null,
@@ -621,7 +737,7 @@ export function sanitizeCaseLoginForClient(
   }))
   const propertyDetails = safeJson<Record<string, any>>(row.property_details_json, {})
   const mainApplicant = safeJson<Record<string, any>>(row.main_applicant_json, {})
-  const coBorrower = row.co_borrower_json ? safeJson<Record<string, any> | null>(row.co_borrower_json, null) : null
+  const coApplicants = readCoApplicants(row.co_borrower_json)
   const bankLogins = safeJson<Array<Record<string, any>>>(row.bank_logins_json, [])
 
   return {
@@ -636,7 +752,8 @@ export function sanitizeCaseLoginForClient(
     stageHistory,
     propertyDetails,
     mainApplicant,
-    coBorrower,
+    coApplicants,
+    coBorrower: coApplicants[0] ?? null,
     documents: docs.map(d => ({
       id: String(d.id),
       docKey: d.doc_key ?? undefined,
@@ -676,6 +793,7 @@ export function sanitizeCaseLoginForStaff(
   docs: Array<Record<string, any>>,
   notes: Array<Record<string, any>>,
 ) {
+  const coApplicants = readCoApplicants(row.co_borrower_json)
   return {
     id: String(row.id),
     refId: row.ref_id,
@@ -698,7 +816,9 @@ export function sanitizeCaseLoginForStaff(
     corporateStage: row.corporate_stage,
     propertyDetails: safeJson(row.property_details_json, {}),
     mainApplicant: safeJson(row.main_applicant_json, {}),
-    coBorrower: row.co_borrower_json ? safeJson(row.co_borrower_json, null) : null,
+    coApplicants,
+    /** First co-applicant, for phone app builds that know only one. */
+    coBorrower: coApplicants[0] ?? null,
     stageHistory: safeJson(row.stage_history_json, []),
     informationSheet: safeJson(row.information_sheet_json, null),
     opsHandoff: safeJson(row.ops_handoff_json, null),

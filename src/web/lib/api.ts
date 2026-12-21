@@ -148,6 +148,13 @@ export function apiDelete<T = unknown>(path: string, opts?: ApiRequestOptions): 
   return api<T>(path, { ...opts, method: 'DELETE' });
 }
 
+/** Longest wait for one upload: a large scan on a slow mobile connection can take minutes, not 45 seconds. */
+export const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+
+/**
+ * Sends one file as multipart form data. The fields go before the file: some routes (record files)
+ * check which record the file is for before reading it, and every route reads fields in either order.
+ */
 export async function uploadFile<T = unknown>(
   path: string,
   file: File,
@@ -155,13 +162,13 @@ export async function uploadFile<T = unknown>(
   fieldName = 'file',
 ): Promise<T> {
   const fd = new FormData();
-  fd.append(fieldName, file);
   if (extraFields) {
     for (const [k, v] of Object.entries(extraFields)) {
       fd.append(k, v);
     }
   }
-  return api<T>(path, { method: 'POST', body: fd });
+  fd.append(fieldName, file, file.name);
+  return api<T>(path, { method: 'POST', body: fd, timeoutMs: UPLOAD_TIMEOUT_MS });
 }
 
 function triggerBlobDownload(blob: Blob, filename: string): void {

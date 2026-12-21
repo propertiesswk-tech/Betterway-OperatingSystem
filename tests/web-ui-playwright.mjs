@@ -157,48 +157,62 @@ try {
   assert.ok(ownerText.includes('Today') || ownerText.includes('Staff'), '/owner must render Today KPIs')
   assertNoForbiddenText(ownerText, '/owner')
 
-  // 2b. Verify exact 6 collapsible sidebar folders exist in locked order and expand/collapse cleanly
-  const folderIds = await page.locator('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id]').evaluateAll(
+  // 2b. Sidebar runs My Day, the mortgage pipeline step by step, then the company; folders expand/collapse cleanly
+  const sidebar = 'aside[aria-label="Primary Workspace Sidebar"]'
+  const folderIds = await page.locator(`${sidebar} button[data-folder-id]`).evaluateAll(
     els => els.map(el => el.getAttribute('data-folder-id')),
   )
   assert.deepEqual(
     folderIds,
-    ['pinned', 'crm_leads', 'mortgage_workflow', 'operations_owner', 'accounts_compliance', 'tools_settings'],
-    `Sidebar folders must match locked 6-folder order, got: ${JSON.stringify(folderIds)}`,
+    ['my_day', 'pipeline', 'operations', 'hr', 'accounts', 'tools', 'settings'],
+    `Sidebar folders must follow the working order, got: ${JSON.stringify(folderIds)}`,
   )
-  const crmFolderBtn = page.locator('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id="crm_leads"]')
-  const initialCrmExpanded = await crmFolderBtn.getAttribute('aria-expanded')
-  assert.equal(initialCrmExpanded, 'false', 'Inactive crm_leads folder must start collapsed by default')
-  await crmFolderBtn.click()
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id="crm_leads"]')
-        ?.getAttribute('aria-expanded') === 'true',
-    { timeout: 5000 },
+  assert.equal(
+    await page.locator(`${sidebar} button[data-folder-id="pipeline"]`).getAttribute('aria-expanded'),
+    'true',
+    'The pipeline folder starts open',
   )
+  const pipelineLinks = await page
+    .locator(`${sidebar} a[href]`)
+    .evaluateAll(els => els.map(el => el.getAttribute('href')))
+  for (const step of ['/pipeline', '/cold-calling', '/crm', '/mortgage-desk', '/coordinator', '/e/fol_records', '/commissions']) {
+    assert.ok(pipelineLinks.includes(step), `Pipeline folder must link ${step}`)
+  }
   assert.ok(
-    await page.locator('aside[aria-label="Primary Workspace Sidebar"] a[href="/cold-calling/followups"]').isVisible(),
-    'Expanding crm_leads folder must reveal Follow-Ups subsection link',
+    pipelineLinks.indexOf('/cold-calling') < pipelineLinks.indexOf('/mortgage-desk') &&
+      pipelineLinks.indexOf('/mortgage-desk') < pipelineLinks.indexOf('/coordinator') &&
+      pipelineLinks.indexOf('/coordinator') < pipelineLinks.indexOf('/e/fol_records') &&
+      pipelineLinks.indexOf('/e/fol_records') < pipelineLinks.indexOf('/commissions'),
+    `Pipeline desks must run in step order, got: ${JSON.stringify(pipelineLinks)}`,
   )
-  await crmFolderBtn.click()
+  const hrFolderBtn = page.locator(`${sidebar} button[data-folder-id="hr"]`)
+  assert.equal(await hrFolderBtn.getAttribute('aria-expanded'), 'false', 'Inactive HR folder must start collapsed by default')
+  await hrFolderBtn.click()
   await page.waitForFunction(
-    () =>
-      document
-        .querySelector('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id="crm_leads"]')
-        ?.getAttribute('aria-expanded') === 'false',
+    sel => document.querySelector(`${sel} button[data-folder-id="hr"]`)?.getAttribute('aria-expanded') === 'true',
+    sidebar,
     { timeout: 5000 },
   )
+  assert.ok(await page.locator(`${sidebar} a[href="/team"]`).isVisible(), 'Expanding HR must reveal Team & HR 360°')
+  await hrFolderBtn.click()
+  await page.waitForFunction(
+    sel => document.querySelector(`${sel} button[data-folder-id="hr"]`)?.getAttribute('aria-expanded') === 'false',
+    sidebar,
+    { timeout: 5000 },
+  )
+  const expandAllBtn = page.locator(`${sidebar} button:has-text("Expand all")`)
+  if (await expandAllBtn.isVisible()) await expandAllBtn.click()
+  await page.waitForTimeout(250)
+  const allSidebarLinks = await page.locator(`${sidebar} a[href]`).evaluateAll(els => els.map(el => el.getAttribute('href')))
+  const repeated = allSidebarLinks.filter((href, i) => allSidebarLinks.indexOf(href) !== i)
+  assert.deepEqual(repeated, [], `Every page must appear once in the sidebar, repeated: ${JSON.stringify(repeated)}`)
 
   // 3. Navigate to /home + verify Dark Mode (#070e1a) & Arabic RTL toggle
   await page.goto(`${baseUrl}/home`, { waitUntil: 'networkidle' })
   const homeText = await page.locator('body').innerText()
-  assert.ok(homeText.includes('Mortgage Workflow'), '/home must include Mortgage Workflow launcher category')
-  assert.ok(homeText.includes('Executive Dashboard'), '/home must include Executive Dashboard launcher category')
-  assert.ok(homeText.includes('Money, Documents & Compliance'), '/home must include Money, Documents & Compliance category')
-  assert.ok(homeText.includes('Team & Field'), '/home must include Team & Field category')
-  assert.ok(homeText.includes('Website & Partners'), '/home must include Website & Partners category')
-  assert.ok(homeText.includes('Tools, AI & Settings'), '/home must include Tools, AI & Settings category')
+  for (const folder of ['Mortgage Pipeline', 'Company Operations', 'HR & Team', 'Accounts & Compliance', 'Tools', 'Settings']) {
+    assert.ok(homeText.includes(folder), `/home launcher must show the sidebar folder "${folder}"`)
+  }
   assertNoForbiddenText(homeText, '/home')
 
   await page.click('[aria-label="Toggle Light or Dark Theme"]')
@@ -256,6 +270,160 @@ try {
   const coordText = await page.locator('body').innerText()
   assert.ok(coordText.includes('Case Logins') || coordText.includes('Coordinator'), '/coordinator must render Case Logins workbench')
   assertNoForbiddenText(coordText, '/coordinator')
+
+  // 7a. New case, step by step as in the phone app: a self-employed UAE national with two co-applicants
+  await page.getByRole('button', { name: 'Open a new case' }).click()
+  const caseForm = page.getByRole('form', { name: 'Open a new case, step by step' })
+  await caseForm.waitFor({ timeout: 10000 })
+  for (const step of ['1. Client details', '2. Source', '3. Employment & income', '4. Liabilities', '5. Property & requirement', '6. Co-applicants (if any)', '7. Documents & notes']) {
+    assert.equal(await caseForm.getByRole('region', { name: step }).count(), 1, `New case form must show step "${step}"`)
+  }
+  // Nothing is sent until every required answer is in; the form lists what is missing.
+  let earlyPost = false
+  const onEarlyPost = (r) => {
+    if (r.url().endsWith('/api/v1/case-logins') && r.method() === 'POST') earlyPost = true
+  }
+  page.on('request', onEarlyPost)
+  await caseForm.getByRole('button', { name: /Create Case Login \(\d+ required left\)/ }).click()
+  await caseForm.getByRole('alert').filter({ hasText: 'Still needed' }).waitFor({ timeout: 5000 })
+  page.off('request', onEarlyPost)
+  assert.equal(earlyPost, false, 'An incomplete case must not be sent')
+
+  const chip = (group, name) => caseForm.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true }).click()
+  await caseForm.getByLabel('Client full name').fill('Playwright Main Applicant')
+  await caseForm.getByLabel('UAE mobile').fill('+971500000101')
+  await caseForm.getByLabel('Nationality').fill('Emirati')
+  await chip('Residency', 'UAE national')
+  await chip('Where did the enquiry come from?', 'WhatsApp')
+  await chip('Employment', 'Self-employed (full documents)')
+  await caseForm.getByLabel('Employer / company').fill('Playwright Trading LLC')
+  await caseForm.getByLabel(/^Monthly income \(AED\)/).fill('45000')
+  await caseForm.getByRole('button', { name: 'No loans or credit cards' }).click()
+  await chip('Credit history (AECB)', 'Clean')
+  await chip('Mortgage purpose', 'Residential Purchase (Ready)')
+  await chip('Property status', 'Ready')
+  await caseForm.getByLabel('Property value (AED)').fill('2000000')
+  await caseForm.getByLabel('Loan amount wanted (AED)').fill('1500000')
+  await caseForm.getByRole('button', { name: 'Add Co-Applicant' }).click()
+  await caseForm.getByRole('button', { name: 'Add Co-Applicant' }).click()
+  await caseForm.getByLabel('Co-applicant 1 full name').fill('Playwright Co One')
+  await caseForm.getByLabel('Co-applicant 2 full name').fill('Playwright Co Two')
+  await caseForm.getByLabel('Co-applicant 2 residency').selectOption('expat_resident')
+  const previewText = await caseForm.getByTestId('nc-doc-preview').innerText()
+  assert.ok(previewText.includes('Family Book') && previewText.includes('Co-applicant 2 · Playwright Co Two'), 'Step 7 must preview each applicant\'s documents')
+  const [createdRes] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/case-logins') && r.request().method() === 'POST'),
+    caseForm.getByRole('button', { name: 'Create Case Login', exact: true }).click(),
+  ])
+  assert.equal(createdRes.status(), 201, 'Case Login with co-applicants must be created')
+  const createdCase = (await createdRes.json()).caseLogin
+  const docNames = (owner) => createdCase.documents.filter((d) => d.owner === owner).map((d) => d.name)
+  assert.deepEqual(createdCase.coApplicants.map((c) => c.fullName), ['Playwright Co One', 'Playwright Co Two'])
+  assert.deepEqual(docNames('co_borrower'), docNames('main_applicant'), 'Co-applicant 1 must need the main applicant documents')
+  assert.ok(docNames('main_applicant').includes('Trade License (Min 2 Years), MOA & Share Certificate'), 'Self-employed choice must set the documents')
+  assert.ok(!docNames('main_applicant').includes('UAE Residency Visa Page'), 'A UAE national is not asked for a residency visa')
+  assert.ok(docNames('main_applicant').includes('Family Book (Khulasat Al Qaid)'), 'A UAE national is asked for the family book')
+  assert.ok(docNames('co_borrower_2').includes('UAE Residency Visa Page'), 'An expat co-applicant is asked for the residency visa')
+  assert.equal(createdCase.mainApplicant.employmentType, 'self_employed_full')
+  assert.equal(createdCase.mainApplicant.residency, 'UAE national')
+  assert.equal(createdCase.mainApplicant.nationality, 'Emirati')
+  assert.equal(createdCase.mainApplicant.aecbStatus, 'Clean')
+  assert.equal(createdCase.propertyDetails.transactionType, 'Residential Purchase (Ready)')
+  assert.equal(createdCase.leadChannel, 'WhatsApp')
+  await page.getByText('6. Co-applicant 2').first().waitFor({ timeout: 10000 })
+  assert.ok((await page.getByTestId('case-facts-main').innerText()).includes('Playwright Trading LLC'), 'Overview must show the details entered')
+  assert.equal(await page.getByLabel('Co-applicant 1 full name').count(), 0, 'Form must close and clear after create')
+
+  // 7a-2. Files upload on the web as in the phone app: a checklist document, other case files, the files library, a deal
+  const tinyPdf = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% Betterway upload check\n') })
+  await page.getByRole('tab', { name: /Document Vault/ }).click()
+  const [docUpload] = await Promise.all([
+    page.waitForResponse((r) => /\/api\/v1\/case-logins\/[^/]+\/documents$/.test(r.url()) && r.request().method() === 'POST'),
+    page.locator('input[aria-label^="Upload Passport Copy"]').first().setInputFiles(tinyPdf('passport.pdf')),
+  ])
+  assert.equal(docUpload.status(), 200, `Checklist document upload must succeed, got ${docUpload.status()}`)
+  const otherFiles = page.getByTestId('record-files-case_file')
+  const [otherUpload] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/files') && r.request().method() === 'POST'),
+    otherFiles.getByLabel('Add files to Other files').setInputFiles(tinyPdf('bank-email.pdf')),
+  ])
+  assert.equal(otherUpload.status(), 201, `Other case files upload must succeed, got ${otherUpload.status()}`)
+  await otherFiles.getByText('bank-email.pdf').waitFor({ timeout: 10000 })
+
+  await page.goto(`${baseUrl}/documents`, { waitUntil: 'networkidle' })
+  const [libUpload] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/files/upload') && r.request().method() === 'POST'),
+    page.getByLabel('Upload files').setInputFiles([tinyPdf('library-one.pdf'), tinyPdf('library-two.pdf')]),
+  ])
+  assert.equal(libUpload.status(), 201, `All Files upload must succeed, got ${libUpload.status()}`)
+  await page.getByTestId('documents-library').getByText('library-two.pdf').waitFor({ timeout: 10000 })
+
+  const dealId = await page.evaluate(async (ref) => {
+    const res = await fetch('/api/e/mortgage_cases?limit=200', { credentials: 'include' })
+    const rows = (await res.json()).rows || []
+    return rows.find((r) => r.case_no === ref)?.id ?? null
+  }, createdCase.refId)
+  assert.ok(dealId, 'The new case must be on the deals board')
+  await page.goto(`${baseUrl}/e/mortgage_cases/${dealId}`, { waitUntil: 'networkidle' })
+  const dealFiles = page.getByTestId('record-files-case')
+  const [dealUpload] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/files') && r.request().method() === 'POST'),
+    dealFiles.getByLabel('Add files to Files').setInputFiles(tinyPdf('valuation.pdf')),
+  ])
+  assert.equal(dealUpload.status(), 201, `Deal file upload must succeed, got ${dealUpload.status()}`)
+  await dealFiles.getByText('valuation.pdf').waitFor({ timeout: 10000 })
+
+  // 7a-3. A case opened from an enquiry fills in every step and writes the details back to the enquiry
+  const enquiryId = await page.evaluate(async () => {
+    const res = await fetch('/api/e/leads', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-BW-Client': 'web' },
+      body: JSON.stringify({
+        company: 'Playwright Enquiry Client',
+        phone: '+971500000202',
+        nationality: 'Indian',
+        residency: 'expat_resident',
+        source: 'WhatsApp',
+        employment_type: 'salaried',
+        employer_name: 'Playwright Employer',
+        monthly_income_aed: 30000,
+        aecb_status: 'Clean',
+        interest: 'Residential Purchase (Ready)',
+        property_status: 'Ready',
+        emirate: 'Dubai',
+        property_value_aed: 1800000,
+        est_value: 1400000,
+        liabilities_notes: 'No loans or credit cards',
+      }),
+    })
+    const body = await res.json()
+    return body.row?.id ?? body.id ?? body.item?.id ?? null
+  })
+  assert.ok(enquiryId, 'Test enquiry must be created')
+  await page.goto(`${baseUrl}/coordinator`, { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Open a new case' }).click()
+  const leadForm = page.getByRole('form', { name: 'Open a new case, step by step' })
+  await leadForm.getByLabel('Start from an enquiry').selectOption(String(enquiryId))
+  assert.equal(await leadForm.getByLabel('Client full name').inputValue(), 'Playwright Enquiry Client', 'Picking the enquiry fills step 1')
+  assert.equal(await leadForm.getByLabel('Employer / company').inputValue(), 'Playwright Employer', 'Picking the enquiry fills step 3')
+  await leadForm.getByLabel('Job title').fill('Site Engineer')
+  assert.equal(await leadForm.getByLabel('Total credit card limits (AED)').count(), 0, 'An enquiry with no loans fills step 4 ("No loans or credit cards")')
+  const [fromLeadRes] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/case-logins') && r.request().method() === 'POST'),
+    leadForm.getByRole('button', { name: 'Create Case Login', exact: true }).click(),
+  ])
+  assert.equal(fromLeadRes.status(), 201, `Case from an enquiry must be created, got ${fromLeadRes.status()}`)
+  const fromLeadBody = await fromLeadRes.json()
+  assert.equal(fromLeadBody.leadUpdated?.id, enquiryId, 'The enquiry the case came from must be updated')
+  await page.getByText('Enquiry updated').first().waitFor({ timeout: 10000 })
+  const enquiryAfter = await page.evaluate(async (id) => {
+    const res = await fetch(`/api/e/leads/${id}`, { credentials: 'include' })
+    const body = await res.json()
+    return body.row ?? body.item ?? body
+  }, enquiryId)
+  assert.equal(enquiryAfter.job_title, 'Site Engineer', 'A detail added on the case must reach the enquiry')
+  assert.equal(enquiryAfter.status, 'Case Logged In')
 
   // 7b. /client-vault (Standalone 18-Doc CBUAE Client Document Vault)
   await page.goto(`${baseUrl}/client-vault`, { waitUntil: 'networkidle' })
@@ -533,7 +701,7 @@ try {
       .locator('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id]')
       .evaluateAll(els => els.map(el => el.getAttribute('data-folder-id')))
     assert.equal(
-      advFolderIds.includes('accounts_compliance'),
+      advFolderIds.includes('accounts'),
       false,
       `Restricted ADVISOR must NOT see Accounts & Compliance folder in sidebar, got: ${JSON.stringify(advFolderIds)}`,
     )

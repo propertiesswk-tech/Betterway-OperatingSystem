@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FilePlus2, Globe, PenLine, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { UAE_BANKS } from '@shared/mortgage/banks';
-import { apiDelete, apiGet, apiPost, api, fetchAuthBytes, downloadAuthFile } from '../../lib/api';
+import { apiDelete, apiGet, apiPost, api, fetchAuthBytes, downloadAuthFile, UPLOAD_TIMEOUT_MS } from '../../lib/api';
 import { fmtRelativeTime } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard } from '../../ui/kit';
@@ -83,7 +83,7 @@ export function BankFormsPage() {
       fd.append('title', title || file.name.replace(/\.pdf$/i, ''));
     }
     fd.append('file', file);
-    void run(() => api('/api/bank-forms/upload', { method: 'POST', body: fd }), 'Form uploaded');
+    void run(() => api('/api/bank-forms/upload', { method: 'POST', body: fd, timeoutMs: UPLOAD_TIMEOUT_MS }), 'Form uploaded');
   }
 
   async function openInEditor(f: BankForm) {
@@ -103,7 +103,7 @@ export function BankFormsPage() {
     fd.append('id', id.trim());
     fd.append('category', 'Bank Application Form');
     fd.append('file', new File([pdf as BlobPart], name, { type: 'application/pdf' }));
-    await api('/api/v1/files', { method: 'POST', body: fd });
+    await api('/api/v1/files', { method: 'POST', body: fd, timeoutMs: UPLOAD_TIMEOUT_MS });
     toast.success('Saved to the case files');
   }
 

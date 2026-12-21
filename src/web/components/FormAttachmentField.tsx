@@ -7,7 +7,7 @@ export function FormAttachmentField({
   label,
   value,
   onChange,
-  entity = 'documents',
+  entity = 'attachments',
 }: {
   label?: string;
   value?: string;
@@ -22,13 +22,10 @@ export function FormAttachmentField({
     if (!file) return;
     setUploading(true);
     try {
-      const res = await uploadFile<{ ok?: boolean; url?: string; id?: string; file?: { id?: string; url?: string } }>(
-        '/api/files',
-        file,
-        { entity },
-      );
-      const val = res?.url || res?.file?.url || res?.id || res?.file?.id || file.name;
-      onChange(String(val));
+      // Stored as a library file; the field keeps the path that opens it with the signed-in session.
+      const res = await uploadFile<{ ok?: boolean; id?: number | string }>('/api/files/upload', file, { entity });
+      if (!res?.id) throw new Error('The server did not return the uploaded file');
+      onChange(`/api/files/${res.id}`);
       toast.success(`Uploaded ${file.name}`);
     } catch (err) {
       toast.error(err, 'File upload failed');
@@ -47,10 +44,15 @@ export function FormAttachmentField({
           <input type="file" onChange={handleFile} className="sr-only" />
         </label>
         {value && (
-          <span className="inline-flex items-center gap-1 text-xs text-[#0E6954] dark:text-[#D7B158] truncate max-w-xs">
+          <a
+            href={value.startsWith('/api/files/') ? value : undefined}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-xs text-[#0E6954] dark:text-[#D7B158] truncate max-w-xs"
+          >
             <Paperclip className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{value}</span>
-          </span>
+            <span className="truncate">{value.startsWith('/api/files/') ? 'Open attached file' : value}</span>
+          </a>
         )}
       </div>
     </div>
