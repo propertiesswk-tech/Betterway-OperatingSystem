@@ -48,6 +48,24 @@ export function cbuaeMaxLtvPct(p: {
   return p.propertyValueAed <= 5_000_000 ? 80 : 70;
 }
 
+/** Why this case gets its LTV cap, in plain words (residency, first or second home, price band, off-plan, low-doc). */
+export function cbuaeLtvCapBasis(p: {
+  residency: Residency;
+  propertyValueAed: number;
+  firstProperty: boolean;
+  offPlan?: boolean;
+  selfEmployedMethod?: SelfEmployedMethod;
+  customLtvCapPct?: number | null;
+}): string {
+  if (p.customLtvCapPct != null && p.customLtvCapPct > 0) return `Custom cap ${p.customLtvCapPct}% (override)`;
+  if (p.offPlan) return 'Off-plan property: 50% cap';
+  const who = p.residency === 'uae_national' ? 'UAE National' : p.residency === 'non_resident' ? 'Non-resident' : 'Expat resident';
+  const parts = [who, p.firstProperty ? '1st property' : '2nd+ property'];
+  if (p.selfEmployedMethod === 'bank_credits_low_doc') parts.push('Low-doc self-employed');
+  else if (p.residency !== 'non_resident' && p.firstProperty) parts.push(p.propertyValueAed <= 5_000_000 ? 'price ≤ AED 5M' : 'price > AED 5M');
+  return parts.join(' · ');
+}
+
 export function annuityPayment(principal: number, annualPct: number, months: number): number {
   if (!Number.isFinite(principal) || !Number.isFinite(annualPct) || !Number.isFinite(months) || principal <= 0 || months <= 0) return 0;
   const r = annualPct / 100 / 12;

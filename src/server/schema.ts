@@ -1391,6 +1391,71 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
     CREATE INDEX IF NOT EXISTS ix_dpi_date ON daily_plan_items(plan_date, status);
     `,
   },
+  {
+    // Bank statements read for a mortgage case (CTO and average balance) and the bank application form library.
+    id: '026_statement_cto_and_bank_forms',
+    sql: `
+    CREATE TABLE IF NOT EXISTS statement_analyses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      case_id INTEGER NOT NULL,
+      attachment_id INTEGER,
+      file_name TEXT NOT NULL DEFAULT '',
+      bank_name TEXT NOT NULL DEFAULT '',
+      account_hint TEXT NOT NULL DEFAULT '',
+      extract_method TEXT NOT NULL DEFAULT '',
+      currency TEXT NOT NULL DEFAULT 'AED',
+      opening_balance REAL,
+      raw_text TEXT NOT NULL DEFAULT '',
+      transactions_json TEXT NOT NULL DEFAULT '[]',
+      summary_json TEXT NOT NULL DEFAULT '{}',
+      warnings_json TEXT NOT NULL DEFAULT '[]',
+      created_by INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_stmt_case ON statement_analyses(case_id, id);
+
+    CREATE TABLE IF NOT EXISTS bank_forms (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      bank_code TEXT NOT NULL,
+      bank_name TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL DEFAULT '',
+      form_type TEXT NOT NULL DEFAULT 'application',
+      source_url TEXT NOT NULL DEFAULT '',
+      stored_name TEXT NOT NULL DEFAULT '',
+      file_name TEXT NOT NULL DEFAULT '',
+      mime TEXT NOT NULL DEFAULT 'application/pdf',
+      size INTEGER NOT NULL DEFAULT 0,
+      sha256 TEXT NOT NULL DEFAULT '',
+      version INTEGER NOT NULL DEFAULT 0,
+      check_status TEXT NOT NULL DEFAULT 'pending',
+      check_note TEXT NOT NULL DEFAULT '',
+      last_checked_at TEXT,
+      last_changed_at TEXT,
+      created_by INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_bank_forms_bank ON bank_forms(bank_code, id);
+
+    CREATE TABLE IF NOT EXISTS bank_form_versions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      form_id INTEGER NOT NULL,
+      version INTEGER NOT NULL,
+      stored_name TEXT NOT NULL,
+      file_name TEXT NOT NULL DEFAULT '',
+      mime TEXT NOT NULL DEFAULT 'application/pdf',
+      size INTEGER NOT NULL DEFAULT 0,
+      sha256 TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'web',
+      created_by INTEGER,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_bank_form_versions ON bank_form_versions(form_id, version);
+    `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */

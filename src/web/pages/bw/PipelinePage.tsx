@@ -23,6 +23,9 @@ import { apiGet, apiPost } from '../../lib/api';
 import { fmtMoney, fmtRelativeTime } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge } from '../../ui/kit';
+import { StatementCtoPanel } from '../../components/mortgage/StatementCtoPanel';
+
+type CtoStatus = Record<string, { statements: number; avgMonthlyCreditsAed: number; avgBalanceAed: number; checksFailed: number }>;
 
 interface StageLogEntry {
   from: string;
@@ -61,6 +64,8 @@ export function PipelinePage() {
     exceptionApproved: boolean;
   } | null>(null);
   const [submittingMove, setSubmittingMove] = useState(false);
+  const [cto, setCto] = useState<CtoStatus>({});
+  const [ctoCase, setCtoCase] = useState<PipelineCaseRow | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -87,6 +92,9 @@ export function PipelinePage() {
     } catch (err) {
       toast.error(err);
     }
+    apiGet<{ cases?: CtoStatus }>('/api/pipeline/cto-status')
+      .then((r) => setCto(r?.cases ?? {}))
+      .catch(() => undefined);
   }, [toast]);
 
   useEffect(() => {
@@ -350,6 +358,23 @@ export function PipelinePage() {
                             </span>
                           </div>
 
+                          {st.order >= 4 && (
+                            <button
+                              type="button"
+                              onClick={() => setCtoCase(d)}
+                              className={`w-full text-left px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
+                                !cto[d.id]
+                                  ? 'bg-amber-100 text-amber-900'
+                                  : cto[d.id]!.checksFailed
+                                    ? 'bg-red-50 text-red-700'
+                                    : 'bg-emerald-50 text-emerald-800'
+                              }`}
+                            >
+                              {cto[d.id]
+                                ? `CTO ${fmtMoney(cto[d.id]!.avgMonthlyCreditsAed)}/mo · Avg bal ${fmtMoney(cto[d.id]!.avgBalanceAed)}${cto[d.id]!.checksFailed ? ` · ${cto[d.id]!.checksFailed} check(s) failed` : ''}`
+                                : 'CTO: add bank statements'}
+                            </button>
+                          )}
                           <div className="flex items-center gap-1.5 pt-1">
                             <select
                               value={st.code}
@@ -513,6 +538,17 @@ export function PipelinePage() {
                 </div>
               )}
 
+            {(STAGE_ORDER_MAP[moveModal.deal.stage_code] ?? 1) < 5 &&
+              (STAGE_ORDER_MAP[moveModal.targetStage] ?? 1) >= 5 &&
+              !cto[moveModal.deal.id] && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
+                  <span>No bank statements analysed yet: CTO and average balance are not checked.</span>
+                  <ActionButton type="button" size="sm" variant="secondary" onClick={() => setCtoCase(moveModal.deal)}>
+                    Open CTO
+                  </ActionButton>
+                </div>
+              )}
+
             <form onSubmit={confirmStageMove} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold mb-1">
@@ -552,6 +588,15 @@ export function PipelinePage() {
             </form>
           </div>
         </div>
+      )}
+
+      {ctoCase && (
+        <StatementCtoPanel
+          caseId={ctoCase.id}
+          caseLabel={`${ctoCase.case_code} · ${ctoCase.borrower_name}`}
+          onClose={() => setCtoCase(null)}
+          onChanged={() => void load()}
+        />
       )}
     </div>
   );

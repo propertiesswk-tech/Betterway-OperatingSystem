@@ -12,6 +12,8 @@ const SUITES = auditOnly
   : [
       'tests/brand-governance.ts',
       'tests/cbuae-mortgage-math.ts',
+      'tests/studio-recalc.ts',
+      'tests/statement-analysis.ts',
       'tests/mortgage-workflow-consistency.ts',
       'tests/dual-owner-isolation.ts',
       'tests/ecs-multitask-state.ts',

@@ -112,12 +112,18 @@ export function MetricTile({
   value,
   hint,
   tone = 'default',
+  status,
+  statusText,
 }: {
   label: string;
   value: React.ReactNode;
   hint?: string;
   tone?: 'default' | 'navy' | 'emerald' | 'gold' | 'red';
+  /** Pass / fail for this case: paints the tile green or red and shows a pill (statusText, or Eligible / Not eligible). */
+  status?: 'ok' | 'fail';
+  statusText?: string;
 }) {
+  if (status) tone = status === 'ok' ? 'emerald' : 'red';
   const styles: Record<string, { wrap: string; bar: string; dot: string; val: string; sub: string; lbl: string }> = {
     navy: {
       wrap: 'bw-glossy-black border-[rgba(215,177,88,0.34)]',
@@ -170,7 +176,20 @@ export function MetricTile({
       <div className="relative z-10 flex flex-col justify-between gap-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className={`text-[10.5px] font-bold uppercase tracking-[0.12em] ${s.lbl}`}>{label}</span>
-          <span className={`size-2 rounded-full ${s.dot}`} aria-hidden="true" />
+          {status ? (
+            <span
+              data-testid="metric-status"
+              data-status={status}
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white ${
+                status === 'ok' ? 'bg-emerald-600' : 'bg-red-600'
+              }`}
+            >
+              {status === 'ok' ? '✔ ' : '✘ '}
+              {statusText || (status === 'ok' ? 'Eligible' : 'Not eligible')}
+            </span>
+          ) : (
+            <span className={`size-2 rounded-full ${s.dot}`} aria-hidden="true" />
+          )}
         </div>
         <div className={`font-display text-2xl sm:text-[28px] font-bold font-mono-num tracking-[-0.03em] leading-none ${s.val}`}>
           {value}

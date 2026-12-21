@@ -28,6 +28,7 @@ import {
   annuityPayment,
   buildEligibilityAssessment,
   buildEligibilitySummary,
+  cbuaeLtvCapBasis,
   evaluateBanks,
   type EligibilityCheckStatus,
   type EligibilityDetailedSummary,
@@ -71,6 +72,7 @@ import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { CreditStatementDesk } from '../../components/mortgage/CreditStatementDesk';
 import { LiveRatesAdminDesk, type LiveRatesApiPayload } from '../../components/mortgage/LiveRatesAdminDesk';
 import { DocumentPreviewStudio, type StudioDocumentPayload } from '../../components/studio/DocumentPreviewStudio';
+import type { StudioCalcRules } from '@shared/studio-recalc';
 import { FormCustomiser, useFormCustomisation } from '../../components/office/FormCustomiser';
 import { CustomColumnsManager, ExtraTd, ExtraTh, useCustomColumns } from '../../components/office/CustomColumns';
 import { CustomSectionBlocks } from '../../components/office/CustomSectionBlocks';
@@ -275,6 +277,35 @@ function verdictEdgeClass(verdict: EligibilityRow['verdict']): string {
   if (verdict === 'Limited by DBR') return 'shadow-[inset_4px_0_0_#d97706]';
   if (verdict === 'Rate not in sheet') return 'shadow-[inset_4px_0_0_#94a3b8]';
   return 'shadow-[inset_4px_0_0_#dc2626]';
+}
+
+
+/**
+ * Live recalculation rules for the cash table in the eligibility preview: fees stay the same % of the
+ * price / loan they were opened with, the down payment is price − loan, and the total follows every
+ * hidden or edited line.
+ */
+function handoverCashCalcRules(
+  h: { downPaymentAed: number; propertyValueAed: number; loanAmountAed: number; feeLines: Array<{ key: string; label: string; basis: string }> },
+  txType: string,
+): StudioCalcRules {
+  const prop = 'Property Value';
+  const loan = 'Recommended Mortgage Loan';
+  const down = txType === 'Handover' ? 'Client Equity (incl. amounts already paid to developer)' : 'Down Payment Required';
+  const fixedOf = (basis: string) => Number(basis.match(/\+\s*AED\s*([\d,]+)/i)?.[1]?.replace(/,/g, '') ?? 0);
+  const pct: NonNullable<StudioCalcRules['pct']> = [];
+  for (const l of h.feeLines) {
+    const row = `${l.label} (${l.basis})`;
+    if (l.key === 'dld' || l.key === 'agency') pct.push({ row, of: prop, fixed: fixedOf(l.basis) });
+    else if (l.key === 'mreg' || l.key === 'processing') pct.push({ row, of: loan, fixed: fixedOf(l.basis) });
+  }
+  const purchaseDown = h.downPaymentAed > 0 && Math.abs(h.downPaymentAed - (h.propertyValueAed - h.loanAmountAed)) < 1;
+  return {
+    total: 'Total Cash Required',
+    exclude: [prop, loan],
+    pct,
+    diff: purchaseDown ? [{ row: down, a: prop, b: loan }] : [],
+  };
 }
 
 export function MortgageDeskPage() {
@@ -892,7 +923,14 @@ export function MortgageDeskPage() {
         { label: 'Max Loan Sizing', value: fmtMoney(activeSummary.recommendedLoanAed), hint: `${activeSummary.eligibleCount} full-LTV banks` },
         { label: 'CBUAE LTV Cap', value: fmtPct(activeSummary.ltvCapPct, 0), hint: `Max ${fmtMoney(activeSummary.maxLoanByLtvAed)}` },
         { label: 'Existing DBR', value: fmtPct(activeSummary.existingDbrPct), hint: `Room: ${fmtMoney(activeSummary.emiRoomAed)}/mo` },
-        { label: 'Est. Monthly EMI', value: fmtMoney(activeSummary.recommendedEmiAed), hint: `Handover Cash: ${fmtMoney(activeSummary.handover.totalCashAtHandoverAed)}` },
+        {
+          label: 'Est. Monthly EMI',
+          value: fmtMoney(activeSummary.recommendedEmiAed),
+          hint: `Handover Cash: ${fmtMoney(activeSummary.handover.totalCashAtHandoverAed)}`,
+          // Follows the cash table below: hiding or editing a fee there updates this card at once.
+          hintBind: { section: 'handover-cash', row: 'Total Cash Required' },
+          hintTemplate: 'Handover Cash: {value}',
+        },
       ],
       sections: [
         {
@@ -926,6 +964,7 @@ export function MortgageDeskPage() {
           id: 'handover-cash',
           title: `Estimated Cash Needed & Closing Breakdown (${txType})`,
           type: 'kv',
+          calc: handoverCashCalcRules(activeSummary.handover, txType),
           kv: [
             { label: 'Property Value', value: fmtMoney(activeSummary.handover.propertyValueAed) },
             { label: 'Recommended Mortgage Loan', value: fmtMoney(activeSummary.handover.loanAmountAed) },
@@ -1083,6 +1122,8 @@ export function MortgageDeskPage() {
                 id: 'closing-costs',
                 title: 'Closing Fee Schedule per Bank (DLD, registration, bank processing, valuation and other fees)',
                 type: 'table' as const,
+                // Hiding or editing a fee row updates every bank's Total Upfront Cash in the preview.
+                calc: { total: 'Total Upfront Cash' },
                 headers: ['Fee Item', ...validPairs.map(({ out, slot, idx }) => nameFor(out, slot, idx))],
                 rows: [
                   ...feeKeys.map(({ key, label }) => [
@@ -1723,33 +1764,48 @@ export function MortgageDeskPage() {
       {tab === 'eligibility' && (
         <div data-testid="eligibility-results" className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <MetricTile
-              label="Recommended Max Loan"
-              value={<AnimatedNumber value={activeSummary.recommendedLoanAed} prefix="AED " />}
-              hint={`${activeSummary.eligibleCount} core full-LTV lenders`}
-              tone="emerald"
-            />
-            <MetricTile
-              label="CBUAE Max LTV"
-              value={fmtPct(activeSummary.ltvCapPct, 0)}
-              hint={`Cap: ${fmtMoney(activeSummary.maxLoanByLtvAed)}`}
-              tone="gold"
-            />
-            <MetricTile
-              label="Existing DBR"
-              value={fmtPct(activeSummary.existingDbrPct)}
-              hint={`Debt Room: ${fmtMoney(activeSummary.emiRoomAed)}/mo (Cap ${activeSummary.appliedRules.dbrCapPct}%)`}
-              tone={(() => {
-                const st = eligAssessment.checks.find((c) => c.key === 'existing_dbr')?.status;
-                return st === 'fail' ? 'red' : st === 'warn' ? 'gold' : 'emerald';
-              })()}
-            />
-            <MetricTile
-              label="Est. Monthly EMI"
-              value={<AnimatedNumber value={activeSummary.recommendedEmiAed} prefix="AED " />}
-              hint={`Handover Cash: ${fmtMoney(activeSummary.handover.totalCashAtHandoverAed)}`}
-              tone="navy"
-            />
+            {(() => {
+              // Each tile is green or red for THIS case, from the same checks as the verdict below.
+              const st = (key: string) => eligAssessment.checks.find((c) => c.key === key)?.status;
+              const eligible = eligAssessment.status !== 'not_eligible';
+              const ltvSt = st('ltv');
+              const dbrSt = st('existing_dbr');
+              const stressSt = st('stressed_dbr');
+              const stressCheck = eligAssessment.checks.find((c) => c.key === 'stressed_dbr');
+              const prop = activeSummary.handover.propertyValueAed;
+              const loanLtvPct = prop > 0 ? Math.floor((activeSummary.recommendedLoanAed / prop) * 100) : 0;
+              return (
+                <>
+                  <MetricTile
+                    label="Recommended Max Loan"
+                    value={<AnimatedNumber value={activeSummary.recommendedLoanAed} prefix="AED " />}
+                    hint={`${activeSummary.eligibleCount} core full-LTV lenders`}
+                    status={eligible ? 'ok' : 'fail'}
+                  />
+                  <MetricTile
+                    label="CBUAE Max LTV (this case)"
+                    value={fmtPct(activeSummary.ltvCapPct, 0)}
+                    hint={`${cbuaeLtvCapBasis(localElig.input)} · Cap ${fmtMoney(activeSummary.maxLoanByLtvAed)} · Loan ${loanLtvPct}%`}
+                    status={ltvSt === 'pass' ? 'ok' : 'fail'}
+                    statusText={ltvSt === 'pass' ? 'Full LTV' : ltvSt === 'warn' ? `Only ${loanLtvPct}%` : 'No loan'}
+                  />
+                  <MetricTile
+                    label="Existing DBR"
+                    value={fmtPct(activeSummary.existingDbrPct)}
+                    hint={`Debt Room: ${fmtMoney(activeSummary.emiRoomAed)}/mo (Cap ${activeSummary.appliedRules.dbrCapPct}%)`}
+                    status={dbrSt === 'fail' ? 'fail' : 'ok'}
+                    statusText={dbrSt === 'fail' ? 'Over cap' : `Within ${activeSummary.appliedRules.dbrCapPct}%`}
+                  />
+                  <MetricTile
+                    label="Est. Monthly EMI"
+                    value={<AnimatedNumber value={activeSummary.recommendedEmiAed} prefix="AED " />}
+                    hint={`Handover Cash: ${fmtMoney(activeSummary.handover.totalCashAtHandoverAed)} · Stress DBR ${stressCheck?.value ?? '—'}`}
+                    status={stressSt === 'pass' ? 'ok' : 'fail'}
+                    statusText={stressSt === 'pass' ? 'Stress pass' : 'Stress fail'}
+                  />
+                </>
+              );
+            })()}
           </div>
 
           <div
