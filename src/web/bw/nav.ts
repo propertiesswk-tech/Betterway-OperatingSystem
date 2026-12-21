@@ -1208,6 +1208,7 @@ const SIDEBAR_FOLDER_DEFS: ReadonlyArray<{
       makeSidebarItem('sb-ts-demo', '16 Niche Demo Scenarios', '/demo-scenarios', Sparkles, 'mortgage-workflow', { badge: '16' }),
       makeSidebarItem('sb-ts-word', 'Word Studio', '/word-studio', BookOpen, 'tools-settings'),
       makeSidebarItem('sb-ts-pdf-ocr', 'PDF / Image / OCR Tools', '/document-tools', FileCheck2, 'money-compliance'),
+      makeSidebarItem('sb-ts-bank-forms', 'Bank Forms & PDF Editor', '/bank-forms', FileCheck2, 'money-compliance'),
       makeSidebarItem('sb-ts-translator', 'Translator', '/translator', Languages, 'tools-settings'),
       makeSidebarItem('sb-ts-search', 'Unified Search', '/search', Search, 'tools-settings'),
       makeSidebarItem('sb-ts-ai', 'In-House AI', '/ai', Sparkles, 'tools-settings'),

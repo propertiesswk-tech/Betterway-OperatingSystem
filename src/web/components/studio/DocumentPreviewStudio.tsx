@@ -43,11 +43,17 @@ import {
   type StandaloneHtmlVisibility,
 } from './CorporateLetterheadShell';
 import { CorporateActionButton } from '../motion/CorporatePrimitives21';
+import { captureCalcBase, lookupBoundValue, recalcSections, type StudioCalcRules } from '@shared/studio-recalc';
 
 export interface StudioMetricItem {
   label: string;
   value: string;
   hint?: string;
+  /** Live value: taken from a kv row / table cell, so hiding or editing that row updates the card. */
+  bind?: { section: string; row: string; col?: number };
+  /** Live hint: `hintTemplate` with {value} replaced by the bound row's value. */
+  hintBind?: { section: string; row: string; col?: number };
+  hintTemplate?: string;
 }
 
 export interface StudioSectionItem {
@@ -60,6 +66,8 @@ export interface StudioSectionItem {
   bullets?: string[];
   text?: string;
   defaultVisible?: boolean;
+  /** Derived rows (fees as % of price/loan, differences, totals) recomputed live on hide/edit. */
+  calc?: StudioCalcRules;
 }
 
 export interface StudioDocumentPayload {
@@ -189,6 +197,9 @@ export function saveStudioPresetLocal(data: StudioSavedPreset): void {
 interface EditableMetric extends StudioMetricItem {
   id: string;
   visible: boolean;
+  /** Typed over by the user: stop following the bound row. */
+  manualValue?: boolean;
+  manualHint?: boolean;
 }
 
 interface EditableSection extends StudioSectionItem {
@@ -198,6 +209,8 @@ interface EditableSection extends StudioSectionItem {
   hiddenRows: number[];
   hiddenKvRows: number[];
   hiddenBullets: number[];
+  calcBase?: Record<string, number>;
+  manualCells?: string[];
 }
 
 function triggerDownload(blob: Blob, filename: string) {
@@ -485,7 +498,10 @@ export function DocumentPreviewStudio({
 
   // Editable KPI Metrics & Sections
   const [metricsState, setMetricsState] = useState<EditableMetric[]>([]);
-  const [sectionsState, setSectionsState] = useState<EditableSection[]>([]);
+  const [sectionsState, setSectionsRaw] = useState<EditableSection[]>([]);
+  // Every change goes through the live recalculation, so totals and % fees follow hidden / edited rows.
+  const setSectionsState = (u: EditableSection[] | ((prev: EditableSection[]) => EditableSection[])) =>
+    setSectionsRaw((prev) => recalcSections(typeof u === 'function' ? u(prev) : u, prev));
   const [newSectionTitle, setNewSectionTitle] = useState('');
   const [newSectionType, setNewSectionType] = useState<StudioSectionItem['type']>('text');
   const [expandedSectionCtrl, setExpandedSectionCtrl] = useState<string | null>(null);
@@ -539,10 +555,13 @@ export function DocumentPreviewStudio({
         label: m.label,
         value: m.value,
         hint: m.hint,
+        bind: m.bind,
+        hintBind: m.hintBind,
+        hintTemplate: m.hintTemplate,
         visible: true,
       })),
     );
-    setSectionsState(
+    setSectionsRaw(
       doc.sections.map((s) => ({
         ...s,
         headers: s.headers ? [...s.headers] : undefined,
@@ -554,6 +573,8 @@ export function DocumentPreviewStudio({
         hiddenRows: [],
         hiddenKvRows: [],
         hiddenBullets: [],
+        calcBase: s.calc ? captureCalcBase({ ...s, hiddenKvRows: [], hiddenRows: [] }) : undefined,
+        manualCells: [],
       })),
     );
 
@@ -596,16 +617,33 @@ export function DocumentPreviewStudio({
 
   const applyMask = (s: string) => (blindMode && doc?.bankAliases ? maskBankText(s, doc.bankAliases) : s);
 
+  const liveMetrics = useMemo<EditableMetric[]>(
+    () =>
+      metricsState.map((m) => {
+        let next = m;
+        if (m.bind && !m.manualValue) {
+          const v = lookupBoundValue(sectionsState, m.bind);
+          if (v != null) next = { ...next, value: v.split(' — ')[0]! };
+        }
+        if (m.hintBind && m.hintTemplate && !m.manualHint) {
+          const v = lookupBoundValue(sectionsState, m.hintBind);
+          if (v != null) next = { ...next, hint: m.hintTemplate.replace('{value}', v.split(' — ')[0]!) };
+        }
+        return next;
+      }),
+    [metricsState, sectionsState],
+  );
+
   const resolvedMetrics = useMemo<StudioMetricItem[]>(() => {
     if (!vis.showKpiStrip) return [];
-    return metricsState
+    return liveMetrics
       .filter((m) => m.visible)
       .map((m) => ({
         label: applyMask(m.label),
         value: applyMask(m.value),
         hint: m.hint ? applyMask(m.hint) : undefined,
       }));
-  }, [metricsState, vis.showKpiStrip, blindMode, doc?.bankAliases]);
+  }, [liveMetrics, vis.showKpiStrip, blindMode, doc?.bankAliases]);
 
   const resolvedSections = useMemo<StudioSectionItem[]>(() => {
     return sectionsState
@@ -1742,9 +1780,9 @@ export function DocumentPreviewStudio({
                 footerNote={footerNote}
               >
                 {/* KPI Cards Strip (Inline Editable + Hide/Unhide) */}
-                {vis.showKpiStrip && metricsState.some((m) => m.visible) && (
+                {vis.showKpiStrip && liveMetrics.some((m) => m.visible) && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {metricsState.map((m) => {
+                    {liveMetrics.map((m) => {
                       if (!m.visible) return null;
                       return (
                         <div
@@ -1783,7 +1821,7 @@ export function DocumentPreviewStudio({
                                 value={m.value}
                                 onChange={(e) =>
                                   setMetricsState((prev) =>
-                                    prev.map((x) => (x.id === m.id ? { ...x, value: e.target.value } : x)),
+                                    prev.map((x) => (x.id === m.id ? { ...x, value: e.target.value, manualValue: true } : x)),
                                   )
                                 }
                                 aria-label="KPI Value"
@@ -1793,7 +1831,7 @@ export function DocumentPreviewStudio({
                                 value={m.hint || ''}
                                 onChange={(e) =>
                                   setMetricsState((prev) =>
-                                    prev.map((x) => (x.id === m.id ? { ...x, hint: e.target.value } : x)),
+                                    prev.map((x) => (x.id === m.id ? { ...x, hint: e.target.value, manualHint: true } : x)),
                                   )
                                 }
                                 placeholder="Optional subtext"

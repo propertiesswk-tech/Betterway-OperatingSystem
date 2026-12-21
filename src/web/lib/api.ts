@@ -192,6 +192,19 @@ export async function downloadAuthFile(path: string, filename: string): Promise<
   triggerBlobDownload(blob, filename);
 }
 
+/** Bytes of a signed-in file (e.g. a PDF to open in the editor). */
+export async function fetchAuthBytes(path: string): Promise<ArrayBuffer> {
+  const headers = new Headers({ 'X-BW-Client': 'web', 'X-BW-Device': getDeviceId() });
+  const token = getToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const res = await fetch(path, { method: 'GET', headers, credentials: 'include' });
+  if (!res.ok) {
+    const payload = await res.json().catch(() => ({} as ApiErrorPayload));
+    throw new ApiHttpError(res.status, payload.error || friendlyStatusMessage(res.status), payload);
+  }
+  return res.arrayBuffer();
+}
+
 export async function downloadAuthPostFile(path: string, body: unknown, filename: string): Promise<void> {
   const headers = new Headers({
     'Content-Type': 'application/json',
