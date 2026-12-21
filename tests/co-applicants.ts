@@ -15,7 +15,7 @@ const { syncSchema } = await import('../src/server/schema')
 const { seedReference } = await import('../src/server/seed')
 const { setLocalStorageRootForTests } = await import('../src/server/integrations/storage')
 const { buildApp, COOKIE } = await import('../src/server/app')
-const { CORE_DOCUMENT_CHECKLIST, MAX_CO_APPLICANTS, readCoApplicants } = await import('../src/shared/mortgage/workflow')
+const { CORE_DOCUMENT_CHECKLIST, MAX_CO_APPLICANTS, employmentProfileLabel, readCoApplicants } = await import('../src/shared/mortgage/workflow')
 const { statementHolder } = await import('../src/shared/mortgage/statement-requirements')
 
 setLocalStorageRootForTests(path.join(tmpDir, 'uploads'))
@@ -139,9 +139,42 @@ try {
     assert.deepEqual(readCoApplicants('{}'), [], 'an empty saved object is no co-applicant')
     assert.deepEqual(readCoApplicants('not json'), [])
 
+    // ---- 10. The main applicant's employment sets everyone's documents, and the deals board keeps it ----
+    const caseRow = (ref: string) =>
+      q.get<{ employment_profile: string; residency: string }>(
+        `SELECT employment_profile, residency FROM mortgage_cases WHERE case_no = ? AND deleted_at IS NULL`,
+        ref,
+      )
+    const selfEmployed = await create({
+      mainApplicant: { ...MAIN, employmentType: 'self_employed_full' },
+      coApplicants: CO.slice(0, 2),
+    })
+    assert.equal(selfEmployed.status, 201, selfEmployed.body)
+    const seDocs = selfEmployed.json.caseLogin.documents
+    const tradeLicence = 'Trade License (Min 2 Years), MOA & Share Certificate'
+    assert.ok(namesOf(seDocs, 'main_applicant').includes(tradeLicence))
+    assert.ok(!namesOf(seDocs, 'main_applicant').includes('Last 6 Months Payslips'), 'self-employed is not asked for payslips')
+    assert.deepEqual(namesOf(seDocs, 'co_borrower_2'), namesOf(seDocs, 'main_applicant'), 'co-applicants follow the main applicant')
+    assert.deepEqual(caseRow(selfEmployed.json.caseLogin.refId), { employment_profile: 'self_employed_full', residency: 'expat_resident' })
+
+    const nonResident = await create({
+      mainApplicant: { ...MAIN, employmentType: 'non_resident_salaried', residency: 'Non-Resident' },
+      coApplicants: CO.slice(0, 1),
+    })
+    assert.equal(nonResident.status, 201, nonResident.body)
+    const nrDocs = nonResident.json.caseLogin.documents
+    assert.ok(namesOf(nrDocs, 'co_borrower').includes('Home Country National ID, Utility Bill & HR Verification Email'))
+    assert.ok(!namesOf(nrDocs, 'co_borrower').includes('Emirates ID (Front & Back)'), 'non-residents are not asked for an Emirates ID')
+    assert.deepEqual(namesOf(nrDocs, 'co_borrower'), namesOf(nrDocs, 'main_applicant'))
+    assert.deepEqual(caseRow(nonResident.json.caseLogin.refId), { employment_profile: 'non_resident_salaried', residency: 'non_resident' })
+
+    assert.equal(employmentProfileLabel('self_employed_low_doc'), 'Self-employed (low-doc)')
+    assert.equal(employmentProfileLabel('Salaried'), 'Salaried', 'older free-text values show as saved')
+    assert.equal(employmentProfileLabel(undefined), 'Salaried')
+
     await app.close()
   })
-  console.log(`PASS: co-applicants (up to ${MAX_CO_APPLICANTS} per case, each with the main applicant's documents, portal, deals board, studio, older single co-borrower)`)
+  console.log(`PASS: co-applicants (up to ${MAX_CO_APPLICANTS} per case, each with the main applicant's documents for their employment type, portal, deals board, studio, older single co-borrower)`)
 } finally {
   await pgPubSub.close()
   if (isPg) (testDb as any).dropSchema?.()

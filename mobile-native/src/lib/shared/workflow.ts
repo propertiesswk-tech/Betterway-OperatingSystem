@@ -142,6 +142,20 @@ export function normalizeBorrowerProfileForChecklist(profile: string): BorrowerP
   return 'salaried';
 }
 
+/** Employment types a case is filed under (the values leads and the deals board use), in form order. */
+export const EMPLOYMENT_PROFILE_OPTIONS = [
+  { value: 'salaried', label: 'Salaried' },
+  { value: 'self_employed_full', label: 'Self-employed (full documents)' },
+  { value: 'self_employed_low_doc', label: 'Self-employed (low-doc)' },
+  { value: 'non_resident_salaried', label: 'Non-resident, salaried' },
+  { value: 'non_resident_self_employed', label: 'Non-resident, self-employed' },
+] as const;
+
+/** The label for a saved employment type; older free-text values are shown as saved. */
+export function employmentProfileLabel(raw: string | null | undefined): string {
+  return EMPLOYMENT_PROFILE_OPTIONS.find((o) => o.value === raw)?.label ?? (raw || 'Salaried');
+}
+
 export function getChecklistForProfile(profile: BorrowerProfileType): CoreDocRequirement[] {
   return CORE_DOCUMENT_CHECKLIST.filter((d) => d.profiles.includes(profile));
 }

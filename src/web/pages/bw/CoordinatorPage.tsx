@@ -25,7 +25,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import { UAE_BANKS } from '@shared/mortgage/banks';
-import { CORE_DOCUMENT_CHECKLIST, MAX_CO_APPLICANTS, PIPELINE_STAGES } from '@shared/mortgage/workflow';
+import {
+  buildApplicantChecklist,
+  CORE_DOCUMENT_CHECKLIST,
+  EMPLOYMENT_PROFILE_OPTIONS,
+  employmentProfileLabel,
+  MAX_CO_APPLICANTS,
+  PIPELINE_STAGES,
+} from '@shared/mortgage/workflow';
 import { getCaseLoginScope } from '@shared/bw-staff-access';
 import { BW_COMPANY_NAME, BW_COMPANY_PRIMARY_WEBSITE } from '@shared/corporate-footer';
 import { apiGet, apiPatch, apiPost, downloadAuthFile, uploadFile } from '../../lib/api';
@@ -263,6 +270,7 @@ export function CoordinatorPage() {
       phone?: string;
       email?: string;
       target_community?: string;
+      employment_type?: string;
       property_value_aed?: number;
       est_value?: number;
     }>
@@ -270,6 +278,8 @@ export function CoordinatorPage() {
   const [preferredRefId, setPreferredRefId] = useState(() => (searchParams.get('ref') || '').trim().toUpperCase());
   const [sourceLeadId, setSourceLeadId] = useState<number | null>(null);
   const [fullName, setFullName] = useState('');
+  /** Sets the document list for the main applicant and every co-applicant. */
+  const [employmentType, setEmploymentType] = useState<string>('salaried');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [community, setCommunity] = useState('');
@@ -425,8 +435,8 @@ export function CoordinatorPage() {
           fullName: fullName.trim(),
           phone: phone.trim(),
           email: email.trim() || undefined,
-          residency: 'UAE Resident (Expat)',
-          employmentType: 'Salaried',
+          residency: employmentType.startsWith('non_resident') ? 'Non-Resident' : 'UAE Resident (Expat)',
+          employmentType,
         },
         coApplicants: coApplicants
           .filter((c) => c.fullName.trim())
@@ -438,6 +448,7 @@ export function CoordinatorPage() {
         pipelineStage: '04_COLLECT_PAPERS',
       });
       setFullName('');
+      setEmploymentType('salaried');
       setCoApplicants([]);
       setPreferredRefId('');
       setSourceLeadId(null);
@@ -620,7 +631,7 @@ export function CoordinatorPage() {
           kv: [
             { label: 'Main Applicant Full Name', value: c.mainApplicant?.fullName || '—' },
             { label: 'Mobile / Email', value: `${c.mainApplicant?.phone || '—'} · ${c.mainApplicant?.email || c.mainApplicant?.workEmail || '—'}` },
-            { label: 'Residency & Employment', value: `${c.mainApplicant?.residency || 'UAE Resident'} · ${c.mainApplicant?.employmentType || 'Salaried'}` },
+            { label: 'Residency & Employment', value: `${c.mainApplicant?.residency || 'UAE Resident'} · ${employmentProfileLabel(c.mainApplicant?.employmentType)}` },
             ...(coApplicantsOf(c).length
               ? coApplicantsOf(c).map((co, i) => ({
                   label: `Co-Applicant ${i + 1}`,
@@ -739,6 +750,7 @@ export function CoordinatorPage() {
               setPreferredRefId(ref);
               setSourceLeadId(l.id);
               if (l.company) setFullName(l.company);
+              if (EMPLOYMENT_PROFILE_OPTIONS.some((o) => o.value === l.employment_type)) setEmploymentType(String(l.employment_type));
               if (l.phone) setPhone(l.phone);
               if (l.email) setEmail(l.email);
               if (l.target_community) setCommunity(l.target_community);
@@ -816,7 +828,9 @@ export function CoordinatorPage() {
                 );
               })}
               <p className="text-[11px] opacity-75">
-                Each co-applicant is asked for the same documents as the main applicant. Property documents are asked once for the case.
+                Each co-applicant is asked for the same{' '}
+                {buildApplicantChecklist(employmentType).filter((d) => d.owner === 'main_applicant').length} documents as the main applicant, set by
+                the employment choice. Property documents are asked once for the case.
               </p>
             </div>
           )}
@@ -831,6 +845,20 @@ export function CoordinatorPage() {
                 className="h-9 w-48 px-3 rounded-xl font-mono font-bold bg-[#070E1A] text-[#D7B158] border border-[#D7B158]/50 placeholder:text-[#D7B158]/50"
               />
               <input value={community} onChange={(e) => setCommunity(e.target.value)} placeholder="Community / Project" className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border" />
+              <label className="inline-flex items-center gap-2 font-semibold">
+                Employment
+                <select
+                  value={employmentType}
+                  onChange={(e) => setEmploymentType(e.target.value)}
+                  aria-label="Main applicant employment"
+                  title="Sets the documents asked from the main applicant and every co-applicant"
+                  className="h-9 px-3 rounded-xl font-normal bg-[var(--bwos-surface-2,#F6F4EF)] border"
+                >
+                  {EMPLOYMENT_PROFILE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 disabled={coApplicants.length >= MAX_CO_APPLICANTS}
@@ -1024,7 +1052,7 @@ export function CoordinatorPage() {
                       <div><strong>Name:</strong> {activeCase.mainApplicant?.fullName}</div>
                       <div><strong>Phone:</strong> {activeCase.mainApplicant?.phone}</div>
                       <div><strong>Email:</strong> {activeCase.mainApplicant?.email || activeCase.mainApplicant?.workEmail || '—'}</div>
-                      <div><strong>Employment:</strong> {activeCase.mainApplicant?.employmentType || 'Salaried'} ({activeCase.mainApplicant?.residency || 'UAE Resident'})</div>
+                      <div><strong>Employment:</strong> {employmentProfileLabel(activeCase.mainApplicant?.employmentType)} ({activeCase.mainApplicant?.residency || 'UAE Resident'})</div>
                       {coApplicantsOf(activeCase).map((co, i) => (
                         <div key={i} className="pt-1.5 border-t border-black/10">
                           <strong>Co-Applicant {i + 1}:</strong> {co.fullName} ({co.relationshipToMain || 'Joint'})

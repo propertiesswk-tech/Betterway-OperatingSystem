@@ -18,6 +18,7 @@ import {
 } from './case-workflow'
 import {
   buildApplicantChecklist,
+  EMPLOYMENT_PROFILE_OPTIONS,
   MAX_CO_APPLICANTS,
   PIPELINE_STAGES,
   readCoApplicants,
@@ -500,17 +501,19 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       )
       if (!existingMc) {
         const resVal = String(params.mainApplicant?.residency || '').toLowerCase()
+        const empVal = String(params.mainApplicant?.employmentType || '').toLowerCase()
         const normResidency = resVal.includes('national')
           ? 'uae_national'
-          : resVal.includes('non')
+          : resVal.includes('non') || empVal.startsWith('non_resident')
             ? 'non_resident'
             : 'expat_resident'
-        const empVal = String(params.mainApplicant?.employmentType || '').toLowerCase()
-        const normEmp = empVal.includes('low')
-          ? 'self_employed_low_doc'
-          : empVal.includes('self')
-            ? 'self_employed_full'
-            : 'salaried'
+        const normEmp = EMPLOYMENT_PROFILE_OPTIONS.some(o => o.value === empVal)
+          ? empVal
+          : empVal.includes('low')
+            ? 'self_employed_low_doc'
+            : empVal.includes('self')
+              ? 'self_employed_full'
+              : 'salaried'
         const validPropTypes = new Set(['Apartment', 'Villa', 'Townhouse', 'Commercial', 'Land'])
         const propType = validPropTypes.has(propertyDetails.propertyType) ? propertyDetails.propertyType : 'Apartment'
         createRecord(
