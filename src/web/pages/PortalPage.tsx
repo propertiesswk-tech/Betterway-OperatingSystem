@@ -6,6 +6,7 @@ import { extractErrorMessage } from '../lib/http-messages';
 import { fmtMoney } from '../lib/format';
 import { ActionButton, CorporateFooterBar, SectionCard, StatusBadge } from '../ui/kit';
 import { NoticePanel } from '../components/NoticePanel';
+import { documentOwnerLabel, type CoApplicantInfo } from '../lib/applicants';
 
 interface PortalDocument {
   id: number;
@@ -27,6 +28,8 @@ interface PortalApplication {
     requestedLoanAed?: number;
   };
   mainApplicant?: { fullName?: string };
+  coApplicants?: CoApplicantInfo[];
+  coBorrower?: CoApplicantInfo | null;
   bankLogins?: Array<{ bankName?: string; status?: string }>;
   documents?: PortalDocument[];
   notes?: Array<{ id?: number; authorName?: string; message?: string; createdAt?: string }>;
@@ -190,6 +193,7 @@ export function PortalPage() {
                   >
                     {(application.documents || []).map((doc) => (
                       <option key={doc.id} value={String(doc.id)}>
+                        {doc.owner ? `${documentOwnerLabel(doc.owner, application)} — ` : ''}
                         {doc.name} ({doc.status})
                       </option>
                     ))}

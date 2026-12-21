@@ -271,6 +271,27 @@ try {
   assert.ok(coordText.includes('Case Logins') || coordText.includes('Coordinator'), '/coordinator must render Case Logins workbench')
   assertNoForbiddenText(coordText, '/coordinator')
 
+  // 7a. New case with two co-applicants: each gets the main applicant's documents
+  await page.getByPlaceholder('Main Applicant Full Name').fill('Playwright Main Applicant')
+  await page.getByPlaceholder('UAE Mobile', { exact: true }).fill('+971500000101')
+  await page.getByPlaceholder('Property AED').fill('2000000')
+  await page.getByPlaceholder('Loan AED').fill('1500000')
+  await page.getByRole('button', { name: 'Add Co-Applicant' }).click()
+  await page.getByRole('button', { name: 'Add Co-Applicant' }).click()
+  await page.getByLabel('Co-applicant 1 full name').fill('Playwright Co One')
+  await page.getByLabel('Co-applicant 2 full name').fill('Playwright Co Two')
+  const [createdRes] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/case-logins') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Create Case Login' }).click(),
+  ])
+  assert.equal(createdRes.status(), 201, 'Case Login with co-applicants must be created')
+  const createdCase = (await createdRes.json()).caseLogin
+  const docNames = (owner) => createdCase.documents.filter((d) => d.owner === owner).map((d) => d.name)
+  assert.deepEqual(createdCase.coApplicants.map((c) => c.fullName), ['Playwright Co One', 'Playwright Co Two'])
+  assert.deepEqual(docNames('co_borrower_2'), docNames('main_applicant'), 'Co-applicant 2 must need the main applicant documents')
+  await page.getByText('Co-Applicant 2:').first().waitFor({ timeout: 10000 })
+  assert.equal(await page.getByLabel('Co-applicant 1 full name').count(), 0, 'Form must clear co-applicants after create')
+
   // 7b. /client-vault (Standalone 18-Doc CBUAE Client Document Vault)
   await page.goto(`${baseUrl}/client-vault`, { waitUntil: 'networkidle' })
   const vaultText = await page.locator('body').innerText()

@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
+import { MAX_CO_APPLICANTS } from '../../shared/mortgage/workflow'
 import { q } from '../db'
 import { assertCaseLoginAccess, filterCaseLoginsForActor } from '../engine'
 import { storage } from '../integrations/storage'
@@ -28,6 +29,18 @@ import {
 } from '../domain/case-logins'
 import type { StageCode } from '../../shared/mortgage/types'
 
+/** A person applying with the main applicant. */
+const coApplicantSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  relationshipToMain: z.string().trim().max(60).optional().or(z.literal('')).transform(v => v || undefined),
+  workEmail: z.string().trim().email().max(160).optional().or(z.literal('')).transform(v => v || undefined),
+  email: z.string().trim().email().max(160).optional().or(z.literal('')).transform(v => v || undefined),
+  phone: z.string().trim().max(40).optional().or(z.literal('')).transform(v => v || undefined),
+  residency: z.string().trim().max(40).optional(),
+  employmentType: z.string().trim().max(40).optional(),
+  monthlyIncomeAed: z.coerce.number().min(0).max(50_000_000).optional(),
+})
+
 const createCaseLoginSchema = z.object({
   propertyDetails: z.object({
     emirate: z.string().trim().min(2).max(60).default('Dubai'),
@@ -53,18 +66,9 @@ const createCaseLoginSchema = z.object({
     monthlyIncomeAed: z.coerce.number().min(0).max(50_000_000).optional(),
     existingEmisAed: z.coerce.number().min(0).max(50_000_000).optional(),
   }),
-  coBorrower: z
-    .object({
-      fullName: z.string().trim().min(2).max(120),
-      relationshipToMain: z.string().trim().max(60).optional().or(z.literal('')).transform(v => v || undefined),
-      workEmail: z.string().trim().email().max(160).optional().or(z.literal('')).transform(v => v || undefined),
-      email: z.string().trim().email().max(160).optional().or(z.literal('')).transform(v => v || undefined),
-      phone: z.string().trim().max(40).optional().or(z.literal('')).transform(v => v || undefined),
-      residency: z.string().trim().max(40).optional(),
-      employmentType: z.string().trim().max(40).optional(),
-      monthlyIncomeAed: z.coerce.number().min(0).max(50_000_000).optional(),
-    })
-    .nullish(),
+  coApplicants: z.array(coApplicantSchema).max(MAX_CO_APPLICANTS).optional(),
+  /** One co-applicant, as older clients send it; ignored when coApplicants is sent. */
+  coBorrower: coApplicantSchema.nullish(),
   sourceLeadId: z.coerce.number().int().positive().nullish(),
   preferredRefId: z.string().trim().max(40).optional(),
   permanentRef: z.string().trim().max(40).optional(),
@@ -220,12 +224,10 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
         ...parsed.mainApplicant,
         workEmail: parsed.mainApplicant.workEmail || parsed.mainApplicant.email || '',
       },
-      coBorrower: parsed.coBorrower
-        ? {
-            ...parsed.coBorrower,
-            workEmail: parsed.coBorrower.workEmail || parsed.coBorrower.email || '',
-          }
-        : null,
+      coApplicants: (parsed.coApplicants?.length ? parsed.coApplicants : parsed.coBorrower ? [parsed.coBorrower] : []).map(c => ({
+        ...c,
+        workEmail: c.workEmail || c.email || '',
+      })),
       clientProvidedPassword: parsed.clientProvidedPassword,
       initialClientNote: parsed.initialClientNote,
       internalStaffNote: parsed.internalStaffNote,

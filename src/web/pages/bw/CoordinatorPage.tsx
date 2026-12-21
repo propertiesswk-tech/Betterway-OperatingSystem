@@ -19,18 +19,20 @@ import {
   Send,
   Sparkles,
   Upload,
+  UserPlus,
   Users,
   X,
   XCircle,
 } from 'lucide-react';
 import { UAE_BANKS } from '@shared/mortgage/banks';
-import { CORE_DOCUMENT_CHECKLIST, PIPELINE_STAGES } from '@shared/mortgage/workflow';
+import { CORE_DOCUMENT_CHECKLIST, MAX_CO_APPLICANTS, PIPELINE_STAGES } from '@shared/mortgage/workflow';
 import { getCaseLoginScope } from '@shared/bw-staff-access';
 import { BW_COMPANY_NAME, BW_COMPANY_PRIMARY_WEBSITE } from '@shared/corporate-footer';
 import { apiGet, apiPatch, apiPost, downloadAuthFile, uploadFile } from '../../lib/api';
 import { fmtMoney } from '../../lib/format';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
+import { coApplicantsOf, documentOwnerLabel, documentOwnerTabs, type CoApplicantInfo } from '../../lib/applicants';
 import {
   AnimatedTabRail,
   CorporateActionButton,
@@ -45,7 +47,8 @@ import { PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../../ui/kit
 export interface CaseLoginDoc {
   id: string;
   docKey: string;
-  owner: 'main_applicant' | 'co_borrower' | 'property' | string;
+  /** main_applicant, co_borrower (co-applicant 1), co_borrower_2…, or property. */
+  owner: string;
   category: string;
   name: string;
   mandatory: boolean;
@@ -153,14 +156,10 @@ export interface CaseLoginItem {
     employerOrCompanyName?: string;
     monthlyIncomeAed?: number;
   };
-  coBorrower?: {
-    fullName?: string;
-    relationshipToMain?: string;
-    phone?: string;
-    email?: string;
-    employmentType?: string;
-    monthlyIncomeAed?: number;
-  } | null;
+  /** Everyone applying with the main applicant; each has the main applicant's documents. */
+  coApplicants?: CoApplicantInfo[] | null;
+  /** First co-applicant (older API answers carry only this). */
+  coBorrower?: CoApplicantInfo | null;
   documents?: CaseLoginDoc[];
   bankLogins?: BankLoginEntry[];
   bankMailThread?: BankMailItem[];
@@ -252,7 +251,7 @@ export function CoordinatorPage() {
   const [loading, setLoading] = useState(true);
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'overview' | 'vault' | 'banks' | 'mail' | 'portal'>('overview');
-  const [vaultOwnerFilter, setVaultOwnerFilter] = useState<'all' | 'main_applicant' | 'co_borrower' | 'property'>('all');
+  const [vaultOwnerFilter, setVaultOwnerFilter] = useState<string>('all');
 
   // Lead Picker & New Case Form
   const [leadsList, setLeadsList] = useState<
@@ -277,9 +276,7 @@ export function CoordinatorPage() {
   const [propertyValueAed, setPropertyValueAed] = useState('');
   const [requestedLoanAed, setRequestedLoanAed] = useState('');
   const [preferredBank, setPreferredBank] = useState('Emirates NBD');
-  const [includeCoBorrower, setIncludeCoBorrower] = useState(false);
-  const [coName, setCoName] = useState('');
-  const [coRelation, setCoRelation] = useState('Spouse');
+  const [coApplicants, setCoApplicants] = useState<Array<{ fullName: string; relationshipToMain: string; phone: string }>>([]);
   const [createdNotice, setCreatedNotice] = useState<string | null>(null);
 
   // Tab 3: Multi-Bank Application Tracker Form
@@ -431,14 +428,17 @@ export function CoordinatorPage() {
           residency: 'UAE Resident (Expat)',
           employmentType: 'Salaried',
         },
-        coBorrower:
-          includeCoBorrower && coName.trim()
-            ? { fullName: coName.trim(), relationshipToMain: coRelation, employmentType: 'Salaried' }
-            : null,
+        coApplicants: coApplicants
+          .filter((c) => c.fullName.trim())
+          .map((c) => ({
+            fullName: c.fullName.trim(),
+            relationshipToMain: c.relationshipToMain.trim() || undefined,
+            phone: c.phone.trim() || undefined,
+          })),
         pipelineStage: '04_COLLECT_PAPERS',
       });
       setFullName('');
-      setCoName('');
+      setCoApplicants([]);
       setPreferredRefId('');
       setSourceLeadId(null);
       if (res?.caseLogin?.id) setActiveCaseId(String(res.caseLogin.id));
@@ -610,18 +610,23 @@ export function CoordinatorPage() {
         { label: 'Property Value', value: fmtMoney(c.propertyDetails?.propertyValueAed || 0), hint: c.propertyDetails?.emirate || 'Dubai' },
         { label: 'Requested Loan', value: fmtMoney(c.propertyDetails?.requestedLoanAed || 0), hint: `LTV ${c.propertyDetails?.ltvPct ?? 80}%` },
         { label: 'Pipeline Stage', value: c.pipelineStage.replace(/^\d+_/, ''), hint: `${(c.bankLogins || []).length} bank(s)` },
-        { label: '18-Doc Vault', value: `${verified}/${docs.length}`, hint: 'Verified papers' },
+        { label: 'Document Vault', value: `${verified}/${docs.length}`, hint: 'Verified papers' },
       ],
       sections: [
         {
           id: 'borrower-details',
-          title: 'Main Applicant & Co-Borrower Profile',
+          title: 'Main Applicant & Co-Applicants',
           type: 'kv',
           kv: [
             { label: 'Main Applicant Full Name', value: c.mainApplicant?.fullName || '—' },
             { label: 'Mobile / Email', value: `${c.mainApplicant?.phone || '—'} · ${c.mainApplicant?.email || c.mainApplicant?.workEmail || '—'}` },
             { label: 'Residency & Employment', value: `${c.mainApplicant?.residency || 'UAE Resident'} · ${c.mainApplicant?.employmentType || 'Salaried'}` },
-            { label: 'Co-Borrower', value: c.coBorrower?.fullName ? `${c.coBorrower.fullName} (${c.coBorrower.relationshipToMain || 'Joint'})` : 'Single Applicant' },
+            ...(coApplicantsOf(c).length
+              ? coApplicantsOf(c).map((co, i) => ({
+                  label: `Co-Applicant ${i + 1}`,
+                  value: `${co.fullName} (${co.relationshipToMain || 'Joint'})${co.phone ? ` · ${co.phone}` : ''}`,
+                }))
+              : [{ label: 'Co-Applicants', value: 'Single Applicant' }]),
             { label: 'Community / Building', value: `${c.propertyDetails?.community || 'Dubai'} ${c.propertyDetails?.projectOrBuilding || ''}`.trim() },
             { label: 'Transaction & Tenure', value: `${c.propertyDetails?.transactionType || 'Resale'} · ${c.propertyDetails?.tenureYears || 25} Years` },
           ],
@@ -644,10 +649,10 @@ export function CoordinatorPage() {
         },
         {
           id: 'doc-vault',
-          title: '18-Document CBUAE Compliance Checklist',
+          title: 'CBUAE Document Checklist (All Applicants)',
           type: 'table',
           headers: ['Owner', 'Category', 'Document', 'Mandatory', 'Status'],
-          rows: docs.map((d) => [d.owner.replace('_', ' '), d.category, d.name, d.mandatory ? 'Yes' : 'Optional', d.status.toUpperCase()]),
+          rows: docs.map((d) => [documentOwnerLabel(d.owner, c), d.category, d.name, d.mandatory ? 'Yes' : 'Optional', d.status.toUpperCase()]),
         },
       ],
     });
@@ -683,7 +688,8 @@ export function CoordinatorPage() {
 
   const activeGuidance = activeCase ? computeNextStepGuidance(activeCase) : null;
   const activeDocs = activeCase?.documents || [];
-  const filteredDocs = activeDocs.filter((d) => vaultOwnerFilter === 'all' || d.owner === vaultOwnerFilter);
+  const shownVaultOwner = activeDocs.some((d) => d.owner === vaultOwnerFilter) ? vaultOwnerFilter : 'all';
+  const filteredDocs = activeDocs.filter((d) => shownVaultOwner === 'all' || d.owner === shownVaultOwner);
   const verifiedDocsTotal = rows.reduce((s, r) => s + (r.documents || []).filter((d) => d.status === 'verified').length, 0);
   const pendingRevertsTotal = rows.reduce(
     (s, r) => s + (r.bankAdditionalDocRequests || []).filter((x) => x.status === 'PENDING').length,
@@ -765,6 +771,56 @@ export function CoordinatorPage() {
             <input required min={0} type="number" value={requestedLoanAed} onChange={(e) => setRequestedLoanAed(e.target.value)} placeholder="Loan AED" className="h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border" />
           </div>
 
+          {coApplicants.length > 0 && (
+            <div className="space-y-2 p-3 rounded-xl border border-[#0E6954]/20 bg-[#0E6954]/[0.03]" data-testid="co-applicant-rows">
+              {coApplicants.map((co, i) => {
+                const setField = (field: 'fullName' | 'relationshipToMain' | 'phone', value: string) =>
+                  setCoApplicants((list) => list.map((x, j) => (j === i ? { ...x, [field]: value } : x)));
+                return (
+                  <div key={i} className="flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 w-28 font-bold text-[#0E6954]">
+                      <Users className="w-3.5 h-3.5" /> Co-Applicant {i + 1}
+                    </span>
+                    <input
+                      required
+                      minLength={2}
+                      value={co.fullName}
+                      onChange={(e) => setField('fullName', e.target.value)}
+                      placeholder="Full Name"
+                      aria-label={`Co-applicant ${i + 1} full name`}
+                      className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border"
+                    />
+                    <input
+                      value={co.relationshipToMain}
+                      onChange={(e) => setField('relationshipToMain', e.target.value)}
+                      placeholder="Relationship"
+                      aria-label={`Co-applicant ${i + 1} relationship`}
+                      className="h-9 w-32 px-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border"
+                    />
+                    <input
+                      value={co.phone}
+                      onChange={(e) => setField('phone', e.target.value)}
+                      placeholder="UAE Mobile (optional)"
+                      aria-label={`Co-applicant ${i + 1} mobile`}
+                      className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCoApplicants((list) => list.filter((_, j) => j !== i))}
+                      aria-label={`Remove co-applicant ${i + 1}`}
+                      className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-black/15 hover:border-rose-500 hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+              <p className="text-[11px] opacity-75">
+                Each co-applicant is asked for the same documents as the main applicant. Property documents are asked once for the case.
+              </p>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <input
@@ -775,16 +831,17 @@ export function CoordinatorPage() {
                 className="h-9 w-48 px-3 rounded-xl font-mono font-bold bg-[#070E1A] text-[#D7B158] border border-[#D7B158]/50 placeholder:text-[#D7B158]/50"
               />
               <input value={community} onChange={(e) => setCommunity(e.target.value)} placeholder="Community / Project" className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-              <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
-                <input type="checkbox" checked={includeCoBorrower} onChange={(e) => setIncludeCoBorrower(e.target.checked)} className="accent-[#0E6954]" />
-                <Users className="w-3.5 h-3.5 text-[#0E6954]" /> Co-Borrower
-              </label>
-              {includeCoBorrower && (
-                <>
-                  <input required value={coName} onChange={(e) => setCoName(e.target.value)} placeholder="Co-Borrower Name" className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-                  <input value={coRelation} onChange={(e) => setCoRelation(e.target.value)} placeholder="Relationship" className="h-9 w-28 px-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border" />
-                </>
-              )}
+              <button
+                type="button"
+                disabled={coApplicants.length >= MAX_CO_APPLICANTS}
+                onClick={() =>
+                  setCoApplicants((list) => [...list, { fullName: '', relationshipToMain: list.length ? '' : 'Spouse', phone: '' }])
+                }
+                title={coApplicants.length >= MAX_CO_APPLICANTS ? `Up to ${MAX_CO_APPLICANTS} co-applicants` : undefined}
+                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border border-[#0E6954]/40 text-[#0E6954] font-semibold hover:bg-[#0E6954]/5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <UserPlus className="w-3.5 h-3.5" /> Add Co-Applicant
+              </button>
             </div>
             <CorporateActionButton type="submit" variant="primary" size="sm" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
               Create Case Login
@@ -859,7 +916,9 @@ export function CoordinatorPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2 py-0.5 rounded bg-[#070E1A] text-[#D7B158] font-mono text-xs">{activeCase.refId}</span>
                   <span>{activeCase.mainApplicant?.fullName}</span>
-                  {activeCase.coBorrower?.fullName && <span className="text-xs opacity-75">+ {activeCase.coBorrower.fullName}</span>}
+                  {coApplicantsOf(activeCase).length > 0 && (
+                    <span className="text-xs opacity-75">+ {coApplicantsOf(activeCase).map((co) => co.fullName).join(', ')}</span>
+                  )}
                 </div>
               }
               subtitle={`${activeCase.propertyDetails?.community || 'Dubai'} · Loan ${fmtMoney(activeCase.propertyDetails?.requestedLoanAed || 0)} / Value ${fmtMoney(activeCase.propertyDetails?.propertyValueAed || 0)}`}
@@ -909,7 +968,7 @@ export function CoordinatorPage() {
                   onChange={setDrawerTab}
                   tabs={[
                     { id: 'overview', label: '1. Overview & Info Sheet' },
-                    { id: 'vault', label: '2. 18-Doc Vault', count: activeDocs.length },
+                    { id: 'vault', label: '2. Document Vault', count: activeDocs.length },
                     { id: 'banks', label: '3. Multi-Bank Tracker', count: (activeCase.bankLogins || []).length },
                     { id: 'mail', label: '4. Bank Mail & Reverts', count: (activeCase.bankMailThread || []).length },
                     { id: 'portal', label: '5. Client Portal & WA' },
@@ -961,16 +1020,17 @@ export function CoordinatorPage() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1.5">
-                      <div className="font-bold text-[#0E6954] uppercase text-[10.5px]">Main Applicant & Co-Borrower</div>
+                      <div className="font-bold text-[#0E6954] uppercase text-[10.5px]">Main Applicant & Co-Applicants</div>
                       <div><strong>Name:</strong> {activeCase.mainApplicant?.fullName}</div>
                       <div><strong>Phone:</strong> {activeCase.mainApplicant?.phone}</div>
                       <div><strong>Email:</strong> {activeCase.mainApplicant?.email || activeCase.mainApplicant?.workEmail || '—'}</div>
                       <div><strong>Employment:</strong> {activeCase.mainApplicant?.employmentType || 'Salaried'} ({activeCase.mainApplicant?.residency || 'UAE Resident'})</div>
-                      {activeCase.coBorrower?.fullName && (
-                        <div className="pt-1.5 border-t border-black/10">
-                          <strong>Co-Borrower:</strong> {activeCase.coBorrower.fullName} ({activeCase.coBorrower.relationshipToMain || 'Joint'})
+                      {coApplicantsOf(activeCase).map((co, i) => (
+                        <div key={i} className="pt-1.5 border-t border-black/10">
+                          <strong>Co-Applicant {i + 1}:</strong> {co.fullName} ({co.relationshipToMain || 'Joint'})
+                          {co.phone ? ` · ${co.phone}` : ''}
                         </div>
-                      )}
+                      ))}
                     </div>
                     <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1.5">
                       <div className="font-bold text-[#0E6954] uppercase text-[10.5px]">Property & Facility Terms</div>
@@ -995,25 +1055,18 @@ export function CoordinatorPage() {
                 </div>
               )}
 
-              {/* TAB 2: 18-Doc Case Vault */}
+              {/* TAB 2: Document Vault (main applicant, each co-applicant, property) */}
               {drawerTab === 'vault' && (
                 <div className="space-y-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap gap-1.5">
-                      {(
-                        [
-                          ['all', 'All Docs'],
-                          ['main_applicant', 'Main Applicant'],
-                          ['co_borrower', 'Co-Borrower'],
-                          ['property', 'Property'],
-                        ] as const
-                      ).map(([k, lbl]) => (
+                      {[['all', 'All Docs'] as const, ...documentOwnerTabs(activeDocs).map((t) => [t.owner, t.label] as const)].map(([k, lbl]) => (
                         <button
                           key={k}
                           type="button"
                           onClick={() => setVaultOwnerFilter(k)}
                           className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
-                            vaultOwnerFilter === k ? 'bg-[#0E6954] text-white border-[#0E6954]' : 'bg-[var(--bwos-surface-2,#F6F4EF)] border-black/10'
+                            shownVaultOwner === k ? 'bg-[#0E6954] text-white border-[#0E6954]' : 'bg-[var(--bwos-surface-2,#F6F4EF)] border-black/10'
                           }`}
                         >
                           {lbl}
@@ -1041,7 +1094,7 @@ export function CoordinatorPage() {
                               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/5">≤ {recDays}d</span>
                             </div>
                             <div className="text-[10.5px] opacity-75 mt-0.5">
-                              {doc.owner.replace('_', ' ')} · {doc.category}
+                              {documentOwnerLabel(doc.owner, activeCase)} · {doc.category}
                               {doc.fileName ? ` · File: ${doc.fileName}` : ''}
                             </div>
                           </div>

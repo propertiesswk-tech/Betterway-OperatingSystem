@@ -14,6 +14,7 @@ import { canAccessDocumentTemplates, isOwnerBwUser, resolveBwRole } from '../../
 import { renderHtmlPdf, type DocumentCustomization } from '../lib/pdf-chromium'
 import { publicSettings } from '../settings'
 import { bad, forbidden, notFound, nowIso, safeJson, todayStr } from '../util'
+import { readCoApplicants } from '../../shared/mortgage/workflow'
 import { body, idOf, logAudit, reqCtx } from './helpers'
 
 function fillTemplateText(template: string, fields: Record<string, string | number | undefined>): string {
@@ -382,14 +383,13 @@ export const studioRoutes: FastifyPluginAsync = async app => {
     )
     const scopedLogins = filterCaseLoginsForActor(rawLogins, actor).map(cl => {
       const main = safeJson<Record<string, any>>(cl.main_applicant_json, {})
-      const co = safeJson<Record<string, any>>(cl.co_borrower_json, {})
       const prop = safeJson<Record<string, any>>(cl.property_details_json, {})
       return {
         kind: 'case_login' as const,
         id: cl.id,
         ref: String(cl.permanent_ref || cl.ref_id || `BW-REF-${new Date().getFullYear()}-${String(cl.id).padStart(6, '0')}`),
         clientName: String(main.fullName || ''),
-        coBorrowerName: String(co.fullName || ''),
+        coBorrowerName: readCoApplicants(cl.co_borrower_json).map(c => String(c.fullName)).join(', '),
         email: String(main.workEmail || main.email || ''),
         phone: String(main.phone || ''),
         property: [prop.community, prop.projectOrBuilding, prop.emirate].filter(Boolean).join(' — '),

@@ -146,8 +146,51 @@ export function getChecklistForProfile(profile: BorrowerProfileType): CoreDocReq
   return CORE_DOCUMENT_CHECKLIST.filter((d) => d.profiles.includes(profile));
 }
 
+/** Most co-applicants one Case Login takes, besides the main applicant. */
+export const MAX_CO_APPLICANTS = 5;
+
+/**
+ * Document owner for co-applicant n (1, 2…). Co-applicant 1 is 'co_borrower', the name cases and the
+ * website used before more than one was allowed; the next are 'co_borrower_2', 'co_borrower_3'…
+ */
+export function coApplicantOwnerRole(n: number): string {
+  return n <= 1 ? 'co_borrower' : `co_borrower_${n}`;
+}
+
+/** The co-applicant number a document owner names, or null for the main applicant and the property. */
+export function coApplicantNumber(owner: string): number | null {
+  if (owner === 'co_borrower') return 1;
+  const m = /^co_borrower_(\d+)$/.exec(owner);
+  return m ? Number(m[1]) : null;
+}
+
+/** "Main applicant", "Co-applicant 2" or "Property", for a document owner. */
+export function applicantOwnerLabel(owner: string): string {
+  if (owner === 'main_applicant') return 'Main applicant';
+  if (owner === 'property') return 'Property';
+  const n = coApplicantNumber(owner);
+  return n ? `Co-applicant ${n}` : owner.replace(/_/g, ' ');
+}
+
+/** Co-applicants saved on a Case Login: a list, or the one co-borrower object older cases kept. */
+export function readCoApplicants(saved: unknown): Array<Record<string, any>> {
+  let value = saved;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  const list: unknown[] = Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : [];
+  return list.filter(
+    (c): c is Record<string, any> => Boolean(c) && typeof c === 'object' && String((c as any).fullName ?? '').trim().length > 0,
+  );
+}
+
 export interface DualChecklistEntry {
-  owner: 'main_applicant' | 'co_borrower' | 'property';
+  /** 'main_applicant', 'property', or a co-applicant (see coApplicantOwnerRole). */
+  owner: string;
   category: string;
   name: string;
   mandatory: boolean;
@@ -155,37 +198,24 @@ export interface DualChecklistEntry {
 }
 
 /**
- * Generates checklists for Main Applicant, optional Co-Borrower (omitted when coBorrowerProfileRaw is null/empty),
- * plus shared Property documents for every Case Login.
+ * Document checklist for a Case Login: the main applicant's documents for their profile, the same
+ * documents again for every co-applicant (each applicant gives the bank the full set), then the
+ * property documents once.
  */
-export function buildDualApplicantChecklist(
-  mainProfileRaw: string,
-  coBorrowerProfileRaw?: string | null,
-): DualChecklistEntry[] {
-  const mainProfile = normalizeBorrowerProfileForChecklist(mainProfileRaw);
-  const hasCoBorrower = Boolean(coBorrowerProfileRaw && coBorrowerProfileRaw.trim().length > 0);
-  const coProfile = hasCoBorrower ? normalizeBorrowerProfileForChecklist(coBorrowerProfileRaw!) : null;
+export function buildApplicantChecklist(mainProfileRaw: string, coApplicantCount = 0): DualChecklistEntry[] {
+  const profile = normalizeBorrowerProfileForChecklist(mainProfileRaw);
+  const personal = getChecklistForProfile(profile)
+    .filter((d) => d.category !== 'Property')
+    .map((d) => ({ category: d.category, name: d.name, mandatory: d.mandatory, recencyDays: d.recencyDays }));
+  personal.push({
+    category: 'Employment Verification',
+    name: 'Official Work Email Confirmation / HR Verification Contact',
+    mandatory: true,
+    recencyDays: 30,
+  });
 
-  const personalFor = (profile: BorrowerProfileType, owner: 'main_applicant' | 'co_borrower'): DualChecklistEntry[] => {
-    const base = getChecklistForProfile(profile)
-      .filter((d) => d.category !== 'Property')
-      .map((d) => ({
-        owner,
-        category: d.category,
-        name: d.name,
-        mandatory: d.mandatory,
-        recencyDays: d.recencyDays,
-      }));
-    base.push({
-      owner,
-      category: 'Employment Verification',
-      name: 'Official Work Email Confirmation / HR Verification Contact',
-      mandatory: true,
-      recencyDays: 30,
-    });
-    return base;
-  };
-
+  const count = Math.max(0, Math.min(MAX_CO_APPLICANTS, Math.floor(coApplicantCount)));
+  const owners = ['main_applicant', ...Array.from({ length: count }, (_, i) => coApplicantOwnerRole(i + 1))];
   const propertyDocs: DualChecklistEntry[] = CORE_DOCUMENT_CHECKLIST.filter((d) => d.category === 'Property').map((d) => ({
     owner: 'property',
     category: d.category,
@@ -194,11 +224,7 @@ export function buildDualApplicantChecklist(
     recencyDays: d.recencyDays,
   }));
 
-  return [
-    ...personalFor(mainProfile, 'main_applicant'),
-    ...(coProfile ? personalFor(coProfile, 'co_borrower') : []),
-    ...propertyDocs,
-  ];
+  return [...owners.flatMap((owner) => personal.map((d) => ({ owner, ...d }))), ...propertyDocs];
 }
 
 export const FORBIDDEN_PAYMENT_TERMS = [

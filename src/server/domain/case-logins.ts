@@ -17,8 +17,10 @@ import {
   stageEvidenceGaps,
 } from './case-workflow'
 import {
-  buildDualApplicantChecklist,
+  buildApplicantChecklist,
+  MAX_CO_APPLICANTS,
   PIPELINE_STAGES,
+  readCoApplicants,
   STAGE_ORDER_MAP,
 } from '../../shared/mortgage/workflow'
 import type { StageCode } from '../../shared/mortgage/types'
@@ -275,7 +277,8 @@ export interface CreateCaseLoginParams {
   pipelineStage?: StageCode
   propertyDetails: Record<string, any>
   mainApplicant: Record<string, any>
-  coBorrower?: Record<string, any> | null
+  /** Everyone applying with the main applicant; each gets the main applicant's document checklist. */
+  coApplicants?: Array<Record<string, any>> | null
   onlineConsent?: Record<string, any> | null
   clientProvidedPassword?: string
   initialClientNote?: string
@@ -327,7 +330,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
   }
 
   const stage = params.pipelineStage && VALID_STAGES.has(params.pipelineStage) ? params.pipelineStage : '04_COLLECT_PAPERS'
-  const coBorrower = params.coBorrower && Object.keys(params.coBorrower).length > 0 ? params.coBorrower : null
+  const coApplicants = readCoApplicants(params.coApplicants ?? []).slice(0, MAX_CO_APPLICANTS)
 
   const providedPw = typeof params.clientProvidedPassword === 'string' && params.clientProvidedPassword.trim().length > 0
     ? params.clientProvidedPassword.trim()
@@ -413,7 +416,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       'CASE_LOGIN_OPENED',
       JSON.stringify(propertyDetails),
       JSON.stringify(params.mainApplicant),
-      coBorrower ? JSON.stringify(coBorrower) : null,
+      coApplicants.length ? JSON.stringify(coApplicants) : null,
       JSON.stringify(stageHistory),
       JSON.stringify(infoSheet),
       JSON.stringify(opsHandoff),
@@ -431,8 +434,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
     )
 
     const mainProfile = String(params.mainApplicant?.employmentType || 'salaried')
-    const coProfile = coBorrower ? String(coBorrower.employmentType || mainProfile) : null
-    const checklist = buildDualApplicantChecklist(mainProfile, coProfile)
+    const checklist = buildApplicantChecklist(mainProfile, coApplicants.length)
 
     checklist.forEach((item, idx) => {
       const docKey = `${refId}-doc-${String(idx + 1).padStart(2, '0')}`
@@ -518,8 +520,10 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
             permanent_ref: refId,
             lead_id: resolvedLeadId,
             client_name: clampString(params.mainApplicant?.fullName, 120) || 'Borrower',
-            co_borrower_name: coBorrower ? clampString(coBorrower.fullName, 120) : null,
-            has_co_borrower: Boolean(coBorrower),
+            co_borrower_name: coApplicants.length
+              ? clampString(coApplicants.map(c => clampString(c.fullName, 120)).join(', '), 800)
+              : null,
+            has_co_borrower: coApplicants.length > 0,
             advisor_id: params.actorUserId,
             team_manager_id: params.teamManagerUserId ?? tm?.id ?? null,
             ops_manager_id: ops?.id ?? null,
@@ -621,7 +625,7 @@ export function sanitizeCaseLoginForClient(
   }))
   const propertyDetails = safeJson<Record<string, any>>(row.property_details_json, {})
   const mainApplicant = safeJson<Record<string, any>>(row.main_applicant_json, {})
-  const coBorrower = row.co_borrower_json ? safeJson<Record<string, any> | null>(row.co_borrower_json, null) : null
+  const coApplicants = readCoApplicants(row.co_borrower_json)
   const bankLogins = safeJson<Array<Record<string, any>>>(row.bank_logins_json, [])
 
   return {
@@ -636,7 +640,8 @@ export function sanitizeCaseLoginForClient(
     stageHistory,
     propertyDetails,
     mainApplicant,
-    coBorrower,
+    coApplicants,
+    coBorrower: coApplicants[0] ?? null,
     documents: docs.map(d => ({
       id: String(d.id),
       docKey: d.doc_key ?? undefined,
@@ -676,6 +681,7 @@ export function sanitizeCaseLoginForStaff(
   docs: Array<Record<string, any>>,
   notes: Array<Record<string, any>>,
 ) {
+  const coApplicants = readCoApplicants(row.co_borrower_json)
   return {
     id: String(row.id),
     refId: row.ref_id,
@@ -698,7 +704,9 @@ export function sanitizeCaseLoginForStaff(
     corporateStage: row.corporate_stage,
     propertyDetails: safeJson(row.property_details_json, {}),
     mainApplicant: safeJson(row.main_applicant_json, {}),
-    coBorrower: row.co_borrower_json ? safeJson(row.co_borrower_json, null) : null,
+    coApplicants,
+    /** First co-applicant, for phone app builds that know only one. */
+    coBorrower: coApplicants[0] ?? null,
     stageHistory: safeJson(row.stage_history_json, []),
     informationSheet: safeJson(row.information_sheet_json, null),
     opsHandoff: safeJson(row.ops_handoff_json, null),

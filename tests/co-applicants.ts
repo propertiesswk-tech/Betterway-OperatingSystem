@@ -1,0 +1,150 @@
+// Co-applicants on a new Case Login: any number up to the limit, each asked for the same documents as the
+// main applicant, property documents once, shown to staff, the client portal, the deals board and the studio.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+process.env.BW_DEFAULT_STAFF_PASSWORD = 'BetterwayCoApplicants2026!'
+process.env.BW_SESSION_SECRET = 'bw-co-applicants-session-secret-2026'
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-co-applicants-'))
+const { isPg, openDatabase, openPg, q, runInDb } = await import('../src/server/db')
+const { pgPubSub } = await import('../src/server/lib/pg-pubsub')
+const { syncSchema } = await import('../src/server/schema')
+const { seedReference } = await import('../src/server/seed')
+const { setLocalStorageRootForTests } = await import('../src/server/integrations/storage')
+const { buildApp, COOKIE } = await import('../src/server/app')
+const { CORE_DOCUMENT_CHECKLIST, MAX_CO_APPLICANTS, readCoApplicants } = await import('../src/shared/mortgage/workflow')
+const { statementHolder } = await import('../src/shared/mortgage/statement-requirements')
+
+setLocalStorageRootForTests(path.join(tmpDir, 'uploads'))
+const testDb = isPg ? openPg(`bw_test_coapp_${Date.now().toString(36)}`) : openDatabase(path.join(tmpDir, 'co-applicants.db'))
+
+const PROPERTY = { emirate: 'Dubai', community: 'Dubai Hills', propertyValueAed: 2_500_000, requestedLoanAed: 2_000_000 }
+const MAIN = { fullName: 'Karim Haddad', phone: '+971501112233', employmentType: 'salaried', monthlyIncomeAed: 40_000 }
+const CO = [
+  { fullName: 'Lina Haddad', relationshipToMain: 'Spouse', phone: '+971501112234' },
+  { fullName: 'Sami Haddad', relationshipToMain: 'Brother' },
+  { fullName: 'Rana Haddad', relationshipToMain: 'Sister' },
+]
+
+try {
+  await runInDb(testDb, async () => {
+    syncSchema()
+    await seedReference()
+    const app = await buildApp()
+    const password = process.env.BW_DEFAULT_STAFF_PASSWORD!
+
+    const login = async (email: string) => {
+      const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password } })
+      assert.equal(res.statusCode, 200, res.body)
+      const raw = res.headers['set-cookie']
+      const cookie = (Array.isArray(raw) ? raw : [String(raw)]).map(l => l.split(';')[0] ?? '').find(c => c.startsWith(`${COOKIE}=`)) ?? ''
+      return { cookie, 'x-bw-client': 'web' }
+    }
+    const advisor = await login('advisor1@betterwaymortgages.ae')
+    const officeAdmin = await login('admin@betterwaymortgages.ae')
+    const call = async (method: string, url: string, payload?: object, headers = advisor) => {
+      const r = await app.inject({ method: method as 'GET', url, headers, ...(payload ? { payload } : {}) })
+      return { status: r.statusCode, json: JSON.parse(r.body || '{}'), body: r.body }
+    }
+    const create = (extra: object) => call('POST', '/api/v1/case-logins', { propertyDetails: PROPERTY, mainApplicant: MAIN, ...extra })
+    const namesOf = (docs: any[], owner: string) => docs.filter(d => d.owner === owner).map(d => d.name)
+    const propertyCount = CORE_DOCUMENT_CHECKLIST.filter(d => d.category === 'Property').length
+
+    // ---- 1. Three co-applicants: each gets exactly the main applicant's documents, property once ----
+    const created = await create({ coApplicants: CO, clientProvidedPassword: 'ClientPortalCoApp2026!' })
+    assert.equal(created.status, 201, created.body)
+    const cl = created.json.caseLogin
+    assert.deepEqual(cl.coApplicants.map((c: any) => c.fullName), CO.map(c => c.fullName))
+    assert.equal(cl.coApplicants[0].relationshipToMain, 'Spouse')
+    assert.equal(cl.coBorrower.fullName, 'Lina Haddad', 'first co-applicant stays readable as coBorrower for older phone builds')
+
+    const owners = [...new Set(cl.documents.map((d: any) => d.owner))]
+    assert.deepEqual(owners, ['main_applicant', 'co_borrower', 'co_borrower_2', 'co_borrower_3', 'property'])
+    const mainDocs = namesOf(cl.documents, 'main_applicant')
+    assert.ok(mainDocs.length >= 8, 'main applicant has the full personal list')
+    for (const owner of ['co_borrower', 'co_borrower_2', 'co_borrower_3']) {
+      assert.deepEqual(namesOf(cl.documents, owner), mainDocs, `${owner} needs the same documents as the main applicant`)
+      assert.deepEqual(
+        cl.documents.filter((d: any) => d.owner === owner).map((d: any) => d.mandatory),
+        cl.documents.filter((d: any) => d.owner === 'main_applicant').map((d: any) => d.mandatory),
+        `${owner} has the same mandatory documents`,
+      )
+    }
+    assert.equal(namesOf(cl.documents, 'property').length, propertyCount, 'property documents are asked once')
+    assert.equal(cl.documents.length, mainDocs.length * 4 + propertyCount)
+    assert.equal(new Set(cl.documents.map((d: any) => d.docKey)).size, cl.documents.length, 'every document has its own key')
+
+    // Reading the case back gives the same list
+    const fetched = await call('GET', `/api/v1/case-logins/${cl.id}`)
+    assert.equal(fetched.status, 200, fetched.body)
+    assert.equal(fetched.json.caseLogin.coApplicants.length, 3)
+
+    // ---- 2. The deals board case lists every co-applicant ----
+    const mc = q.get<{ co_borrower_name: string; has_co_borrower: number | boolean }>(
+      `SELECT co_borrower_name, has_co_borrower FROM mortgage_cases WHERE case_no = ? AND deleted_at IS NULL`,
+      cl.refId,
+    )
+    assert.equal(mc?.co_borrower_name, 'Lina Haddad, Sami Haddad, Rana Haddad')
+    assert.ok(Boolean(mc?.has_co_borrower))
+
+    // ---- 3. Client portal: the client sees every co-applicant and whose document each slot is ----
+    const portal = await app.inject({
+      method: 'POST',
+      url: '/api/v1/portal/auth',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ refId: cl.refId, password: 'ClientPortalCoApp2026!' }),
+    })
+    assert.equal(portal.statusCode, 200, portal.body)
+    const application = JSON.parse(portal.body).application
+    assert.equal(application.coApplicants.length, 3)
+    assert.ok(application.documents.some((d: any) => d.owner === 'co_borrower_3'))
+
+    // ---- 4. Document Studio autofill names every co-applicant ----
+    const sources = await call('GET', '/api/studio/autofill-sources', undefined, officeAdmin)
+    assert.equal(sources.status, 200, sources.body)
+    const src = sources.json.caseLogins.find((c: any) => c.id === Number(cl.id))
+    assert.equal(src?.coBorrowerName, 'Lina Haddad, Sami Haddad, Rana Haddad')
+
+    // ---- 5. A bank statement in any co-applicant's name counts as theirs ----
+    assert.equal(statementHolder('Account holder: SAMI HADDAD', 'Karim Haddad', mc!.co_borrower_name), 'co_borrower')
+    assert.equal(statementHolder('Account holder: KARIM HADDAD', 'Karim Haddad', mc!.co_borrower_name), 'client')
+    assert.equal(statementHolder('Account holder: OTHER PERSON', 'Karim Haddad', mc!.co_borrower_name), 'not_found')
+
+    // ---- 6. Older clients sending one coBorrower still work ----
+    const single = await create({ coBorrower: { fullName: 'Maya Haddad', relationshipToMain: 'Spouse' } })
+    assert.equal(single.status, 201, single.body)
+    assert.deepEqual(single.json.caseLogin.coApplicants.map((c: any) => c.fullName), ['Maya Haddad'])
+    assert.deepEqual([...new Set(single.json.caseLogin.documents.map((d: any) => d.owner))], ['main_applicant', 'co_borrower', 'property'])
+
+    // ---- 7. No co-applicant: main applicant and property only ----
+    const solo = await create({})
+    assert.equal(solo.status, 201, solo.body)
+    assert.deepEqual(solo.json.caseLogin.coApplicants, [])
+    assert.equal(solo.json.caseLogin.coBorrower, null)
+    assert.deepEqual([...new Set(solo.json.caseLogin.documents.map((d: any) => d.owner))], ['main_applicant', 'property'])
+
+    // ---- 8. More than the limit is refused; a name is required ----
+    const tooMany = Array.from({ length: MAX_CO_APPLICANTS + 1 }, (_, i) => ({ fullName: `Applicant Number ${i + 1}` }))
+    assert.equal((await create({ coApplicants: tooMany })).status, 400)
+    assert.equal((await create({ coApplicants: [{ fullName: '' }] })).status, 400)
+
+    // ---- 9. A case saved before lists were allowed (one object) still reads as one co-applicant ----
+    q.run(`UPDATE case_logins SET co_borrower_json = ? WHERE id = ?`, JSON.stringify({ fullName: 'Old Style Co', relationshipToMain: 'Spouse' }), Number(solo.json.caseLogin.id))
+    const legacy = await call('GET', `/api/v1/case-logins/${solo.json.caseLogin.id}`)
+    assert.deepEqual(legacy.json.caseLogin.coApplicants.map((c: any) => c.fullName), ['Old Style Co'])
+    assert.equal(legacy.json.caseLogin.coBorrower.fullName, 'Old Style Co')
+    assert.deepEqual(readCoApplicants('{}'), [], 'an empty saved object is no co-applicant')
+    assert.deepEqual(readCoApplicants('not json'), [])
+
+    await app.close()
+  })
+  console.log(`PASS: co-applicants (up to ${MAX_CO_APPLICANTS} per case, each with the main applicant's documents, portal, deals board, studio, older single co-borrower)`)
+} finally {
+  await pgPubSub.close()
+  if (isPg) (testDb as any).dropSchema?.()
+  testDb.close()
+  fs.rmSync(tmpDir, { recursive: true, force: true })
+}
