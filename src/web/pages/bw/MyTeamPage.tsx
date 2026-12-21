@@ -115,7 +115,20 @@ const KIND_LABEL: Record<string, string> = {
   B2B: 'Partner work',
   OTHER: 'Other',
 };
+const KIND_PLURAL: Record<string, string> = {
+  CALL: 'Calls',
+  VISIT: 'Visits',
+  MEETING: 'Meetings',
+  BANK: 'Bank work',
+  DOCS: 'Documents',
+  LOGIN: 'Case logins',
+  FOLLOW_UP: 'Follow-ups',
+  ENQUIRY: 'Enquiries',
+  B2B: 'Partner work',
+  OTHER: 'Other work',
+};
 const KIND_ORDER = Object.keys(KIND_LABEL);
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const PLAN_LABEL: Record<PlanState, { label: string; tone: Tone }> = {
   done: { label: 'Done', tone: 'emerald' },
@@ -159,7 +172,7 @@ function dubaiTime(iso: string): string {
 }
 
 function workSummary(byKind: Record<string, number>): string {
-  const parts = KIND_ORDER.filter((k) => byKind[k]).map((k) => `${byKind[k]} ${KIND_LABEL[k]!.toLowerCase()}`);
+  const parts = KIND_ORDER.filter((k) => byKind[k]).map((k) => `${byKind[k]} ${(byKind[k] === 1 ? KIND_LABEL[k]! : KIND_PLURAL[k]!).toLowerCase()}`);
   return parts.length ? parts.join(' · ') : 'No work logged';
 }
 
@@ -206,7 +219,7 @@ function PositionCard({ row, past, working }: { row: PositionRow; past: boolean;
           <p className="mt-2 text-xs text-[var(--bwos-muted,#516075)]">
             {workSummary(row.work.byKind)}
             {row.work.enquiries || row.work.caseLogins || row.work.tasksDone
-              ? ` — ${row.work.enquiries} enquiries filed, ${row.work.caseLogins} case logins, ${row.work.tasksDone} tasks done`
+              ? ` — ${count(row.work.enquiries, 'enquiry', 'enquiries')} filed, ${count(row.work.caseLogins, 'case login', 'case logins')}, ${count(row.work.tasksDone, 'task', 'tasks')} done`
               : ''}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
@@ -387,7 +400,7 @@ export function MyTeamPage() {
             <StatTile
               label="Work logged"
               value={team.totals.workLogged}
-              hint={`${team.totals.enquiries} enquiries · ${team.totals.caseLogins} case logins`}
+              hint={`${count(team.totals.enquiries, 'enquiry', 'enquiries')} · ${count(team.totals.caseLogins, 'case login', 'case logins')}`}
               tone="navy"
             />
             <StatTile label="Plan done" value={`${team.totals.planDone}/${team.totals.planned}`} tone="emerald" />

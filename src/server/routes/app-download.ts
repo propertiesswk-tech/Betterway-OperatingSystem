@@ -65,12 +65,12 @@ const CHANNEL_DEFAULTS: Record<
   mobile: {
     appName: 'Betterway Mortgages OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.5.0',
-    defaultBuild: 57,
+    defaultVersion: '4.6.0',
+    defaultBuild: 58,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Betterway OS v4.5.0 — Calm Home: desk shortcuts first with Betterway Inside, live updates and the new brand app icons',
+    defaultNotes: 'Betterway OS v4.6.0 — My Team: your team by position, with attendance, work, plan and live team updates; weekday hours 09:30–18:30',
   },
   inside: {
     appName: 'Betterway Inside',

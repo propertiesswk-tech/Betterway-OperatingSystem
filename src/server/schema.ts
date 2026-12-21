@@ -1456,6 +1456,20 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
     CREATE INDEX IF NOT EXISTS ix_bank_form_versions ON bank_form_versions(form_id, version);
     `,
   },
+  {
+    // Weekday duty hours moved from 09:00–18:00 to 09:30–18:30. Admin › Settings saves every field it shows, so an
+    // office that ever pressed Save there stored the old defaults, which would keep overriding the new ones. Only that
+    // exact pair moves; any other saved hours stay as they are. (The sub-select sees the rows as they were before the update.)
+    id: '027_weekday_duty_hours_0930_1830',
+    sql: `
+    UPDATE settings
+       SET value = CASE key WHEN 'duty_mon_fri_start' THEN '"09:30"' ELSE '"18:30"' END
+     WHERE key IN ('duty_mon_fri_start', 'duty_mon_fri_end')
+       AND 2 = (SELECT COUNT(*) FROM settings s2
+                 WHERE (s2.key = 'duty_mon_fri_start' AND s2.value = '"09:00"')
+                    OR (s2.key = 'duty_mon_fri_end' AND s2.value = '"18:00"'));
+    `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */
