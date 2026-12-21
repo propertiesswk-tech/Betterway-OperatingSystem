@@ -205,7 +205,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     day1: [
       'Activate @betterwaymortgages.ae login, enable 2FA in /profile, and upload mandatory HR documents in /company-vault.',
       'Verify Dubai HQ Reception Rotating QR Poster (/reception-qr/poster) and Hikvision biometric punch feed.',
-      'Review UAE Office Duty Schedule (Mon–Fri 09:00–18:00 · Sat 10:00–16:00 GST · Sun Off) in /admin/settings.',
+      'Review UAE Office Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST · Sun Off) in /admin/settings.',
       'Download personal NFC Metal card, Office ID Lanyard Badge, and paste Google Workspace HTML Email Signature.',
     ],
     week1: [
@@ -271,7 +271,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     day1: [
       'Sign in via @betterwaymortgages.ae, enable TOTP 2FA, and review /team 7-Tab 360° Staff HR Dossiers.',
       'Inspect /company-vault Staff HR Document Vault (11 statutory UAE slots per employee) & Unified Expiry Radar.',
-      'Verify Reception Rotating QR (/reception-qr) & UAE Duty Schedule (Mon–Fri 09:00–18:00 · Sat 10:00–16:00 GST).',
+      'Verify Reception Rotating QR (/reception-qr) & UAE Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST).',
       'Export your personal Digital Asset Suite from Tab 5 and configure Gmail signature.',
     ],
     week1: [
@@ -1033,7 +1033,7 @@ export function OnboardingKitsPage() {
           <MetricTile
             label="UAE Duty Schedule"
             value="Mon–Sat"
-            hint={std?.dutySchedule.summary || 'Mon–Fri 09:00–18:00 · Sat 10:00–16:00 GST · Sun Closed'}
+            hint={std?.dutySchedule.summary || 'Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST · Sun Closed'}
             tone="emerald"
           />
           <MetricTile
@@ -1259,7 +1259,7 @@ export function OnboardingKitsPage() {
                     UAE Office Duty Timings (GST)
                   </div>
                   <div className="font-semibold mt-1">
-                    Mon–Fri 09:00–18:00 · Saturday 10:00–16:00 GST
+                    Mon–Fri 09:30–18:30 · Saturday 10:00–16:00 GST
                   </div>
                   <div className="text-[11px] text-white/70 mt-0.5">
                     Sunday Weekly Off · {std?.dutySchedule.graceMinutes || 15}-Min Grace · {BW_COMPANY_ADDRESS}
@@ -1650,7 +1650,7 @@ export function OnboardingKitsPage() {
                 },
                 {
                   title: '7. Reception QR Attendance (150m Geofence)',
-                  body: 'Punch in on arrival by scanning the rotating Dubai HQ Reception QR within the 150m office geofence & verified office Wi-Fi (Mon–Fri 09:00–18:00 · Sat 10:00–16:00 GST).',
+                  body: 'Punch in on arrival by scanning the rotating Dubai HQ Reception QR within the 150m office geofence & verified office Wi-Fi (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST).',
                 },
                 {
                   title: '8. Field Duty GPS Check-In & SOS',

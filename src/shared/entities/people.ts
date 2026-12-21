@@ -117,9 +117,9 @@ export const people: EntityDef[] = [
       S(
         'shift_name',
         'Shift schedule',
-        ['Mon–Fri 09:00–18:00 · Sat 10:00–16:00', 'Saturday 10:00–16:00', 'Client-Based Variable Hours', 'Field Bank Duty'],
+        ['Mon–Fri 09:30–18:30 · Sat 10:00–16:00', 'Saturday 10:00–16:00', 'Client-Based Variable Hours', 'Field Bank Duty'],
         {
-          default: 'Mon–Fri 09:00–18:00 · Sat 10:00–16:00',
+          default: 'Mon–Fri 09:30–18:30 · Sat 10:00–16:00',
           list: true,
         },
       ),
