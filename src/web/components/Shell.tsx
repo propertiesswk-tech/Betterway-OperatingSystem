@@ -1,16 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronDown,
-  ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
   Clock,
   HelpCircle,
   Languages,
-  LayoutGrid,
   LogOut,
   Menu,
   Moon,
@@ -46,24 +43,21 @@ import { prefetchRoute } from '../lib/prefetch';
 import { NAV_LAYOUT_EVENT } from '../lib/navLayout';
 import {
   findActiveSidebarFolder,
-  findNav,
   getQuickCreateItems,
   navSections,
   type SidebarFolderId,
   type SidebarFolderSection,
 } from '../bw/nav';
 import { PENDING_DECISIONS_EVENT, fetchPendingDecisions } from '../lib/ownerDecisions';
-import { apiGet } from '../lib/api';
 
-const SIDEBAR_FOLDERS_STORAGE_KEY = 'bwos:sidebar-folders:v1';
+/** v2: the folders were rebuilt around the pipeline, so earlier open/closed states no longer apply. */
+const SIDEBAR_FOLDERS_STORAGE_KEY = 'bwos:sidebar-folders:v2';
 
-const WORKFLOW_STEPS = [
-  { key: 'ENQUIRY', label: 'Enquiry', path: '/e/leads' },
-  { key: 'PRE_APPROVAL', label: 'Eligibility & Pre-Approval', path: '/mortgage-desk' },
-  { key: 'PROPERTY_VALUATION', label: 'Case Login & Valuation', path: '/coordinator' },
-  { key: 'FOL_PROCESSING', label: 'FOL & Bank Signing', path: '/pipeline' },
-  { key: 'DLD_TRANSFER', label: 'DLD & Disbursal', path: '/sales' },
-];
+/** Folders shown as icons when the sidebar is collapsed: the day's start and the pipeline steps. */
+const COLLAPSED_RAIL_FOLDERS: readonly SidebarFolderId[] = ['my_day', 'pipeline'];
+
+/** The Decisions desk carries the live count of approvals waiting for the Co-Owners. */
+const DECISIONS_NAV_ID = 'sb-op-decisions';
 
 type FolderOpenMap = Partial<Record<SidebarFolderId, boolean>>;
 
@@ -90,7 +84,7 @@ function writeStoredFolders(next: FolderOpenMap): void {
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { user, isOwner, logout, bwRole, sessionError, refreshMeta, rbacPermissions, hasPerm } = useMeta();
+  const { user, isOwner, logout, bwRole, sessionError, refreshMeta, rbacPermissions } = useMeta();
   const { prefs, toggleTheme, updatePrefs, setDrawerOpen } = useUiCustomization();
   const {
     canEdit: canEditUi,
@@ -107,21 +101,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const [navigatorOpen, setNavigatorOpen] = useState(false);
-  const [navigatorCoords, setNavigatorCoords] = useState<{ top: number; left: number }>({ top: 64, left: 16 });
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [layoutTick, setLayoutTick] = useState(0);
   const [sidebarFilter, setSidebarFilter] = useState('');
   const [pendingDecisions, setPendingDecisions] = useState(0);
-  const [dealPulse, setDealPulse] = useState<{ totalCases: number; activeLogins: number }>({
-    totalCases: 0,
-    activeLogins: 0,
-  });
   const [clock, setClock] = useState(() => fmtDubaiClock());
 
-  const navTriggerRef = useRef<HTMLButtonElement>(null);
-  const navPopupRef = useRef<HTMLDivElement>(null);
   const qcRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
@@ -144,21 +130,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
     () => getQuickCreateItems(user, rbacPermissions),
     [user, rbacPermissions],
   );
-  const canViewDealPulse = hasPerm(['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all']);
-  const activeNav = useMemo(() => findNav(pathname), [pathname]);
   const activeFolderId = useMemo(() => findActiveSidebarFolder(pathname, sections), [pathname, sections]);
+  const railItems = useMemo(
+    () => sections.filter((folder) => COLLAPSED_RAIL_FOLDERS.includes(folder.id)).flatMap((folder) => folder.items),
+    [sections],
+  );
 
   const [openFolders, setOpenFolders] = useState<FolderOpenMap>(() => {
     const stored = readStoredFolders();
     if (stored) return stored;
-    const initial: FolderOpenMap = {
-      pinned: true,
-      crm_leads: false,
-      mortgage_workflow: false,
-      operations_owner: false,
-      accounts_compliance: false,
-      tools_settings: false,
-    };
+    const initial: FolderOpenMap = { my_day: true, pipeline: true };
     const active = findActiveSidebarFolder(pathname, sections);
     if (active) initial[active] = true;
     return initial;
@@ -227,7 +208,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMobileMenuOpen(false);
-    setNavigatorOpen(false);
     setQuickCreateOpen(false);
     setUserMenuOpen(false);
   }, [pathname]);
@@ -238,7 +218,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
         e.preventDefault();
         setCommandOpen((v) => !v);
       } else if (e.key === 'Escape') {
-        setNavigatorOpen(false);
         setQuickCreateOpen(false);
         setUserMenuOpen(false);
       }
@@ -247,65 +226,25 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const updateNavigatorCoords = useCallback(() => {
-    if (!navTriggerRef.current) return;
-    const rect = navTriggerRef.current.getBoundingClientRect();
-    const maxW = Math.min(680, window.innerWidth - 24);
-    const left = Math.max(12, Math.min(rect.left, window.innerWidth - maxW - 12));
-    setNavigatorCoords({ top: rect.bottom + 8, left });
-  }, []);
-
-  useEffect(() => {
-    if (!navigatorOpen) return;
-    updateNavigatorCoords();
-    window.addEventListener('resize', updateNavigatorCoords);
-    window.addEventListener('scroll', updateNavigatorCoords, true);
-    return () => {
-      window.removeEventListener('resize', updateNavigatorCoords);
-      window.removeEventListener('scroll', updateNavigatorCoords, true);
-    };
-  }, [navigatorOpen, updateNavigatorCoords]);
-
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (
-        navigatorOpen &&
-        navPopupRef.current &&
-        !navPopupRef.current.contains(target) &&
-        navTriggerRef.current &&
-        !navTriggerRef.current.contains(target)
-      ) {
-        setNavigatorOpen(false);
-      }
       if (qcRef.current && !qcRef.current.contains(target)) setQuickCreateOpen(false);
       if (userRef.current && !userRef.current.contains(target)) setUserMenuOpen(false);
     };
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
-  }, [navigatorOpen]);
+  }, []);
 
   useEffect(() => {
+    if (!isOwner) return;
     let active = true;
-    const loadCounts = async () => {
-      if (isOwner) {
-        fetchPendingDecisions()
-          .then((res) => {
-            if (active) setPendingDecisions(res.count || res.decisions?.length || 0);
-          })
-          .catch(() => undefined);
-      }
-      if (canViewDealPulse) {
-        apiGet<{ ok?: boolean; totalCases?: number; activeCaseLogins?: number }>('/api/bw-ops/dashboard')
-          .then((res) => {
-            if (!active) return;
-            setDealPulse({
-              totalCases: res?.totalCases ?? 0,
-              activeLogins: res?.activeCaseLogins ?? 0,
-            });
-          })
-          .catch(() => undefined);
-      }
+    const loadCounts = () => {
+      fetchPendingDecisions()
+        .then((res) => {
+          if (active) setPendingDecisions(res.count || res.decisions?.length || 0);
+        })
+        .catch(() => undefined);
     };
     loadCounts();
     window.addEventListener(PENDING_DECISIONS_EVENT, loadCounts);
@@ -313,13 +252,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       active = false;
       window.removeEventListener(PENDING_DECISIONS_EVENT, loadCounts);
     };
-  }, [isOwner, canViewDealPulse]);
-
-  const showStepper =
-    prefs.showWorkflowRibbon &&
-    ['/mortgage-desk', '/coordinator', '/pipeline', '/advisor-desk', '/sales', '/e/mortgage_cases', '/e/bank_submissions'].some(
-      (p) => pathname.startsWith(p),
-    );
+  }, [isOwner]);
 
   const isNavItemActive = useCallback(
     (itemPath: string) =>
@@ -386,6 +319,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       {folder.items.map((item) => {
                         const Icon = item.icon;
                         const active = isNavItemActive(item.path);
+                        const liveCount = item.id === DECISIONS_NAV_ID && pendingDecisions > 0 ? pendingDecisions : 0;
                         return (
                           <Link
                             key={item.id}
@@ -408,16 +342,26 @@ export function Shell({ children }: { children: React.ReactNode }) {
                               }`}
                             />
                             <span className="truncate flex-1 relative z-10">{item.label}</span>
-                            {item.badge && (
+                            {liveCount > 0 ? (
                               <span
-                                className={`relative z-10 text-[9.5px] px-1.5 py-0.2 rounded-full font-semibold font-mono-num shrink-0 ${
-                                  active
-                                    ? 'bg-white/20 text-[#ECD9A2]'
-                                    : 'bg-[#D7B158]/20 text-[#8F6B17] dark:text-[#D7B158]'
-                                }`}
+                                className="relative z-10 text-[9.5px] px-1.5 py-0.2 rounded-full font-bold font-mono-num shrink-0 bg-[#070E1A] text-[#D7B158]"
+                                title={`${liveCount} waiting for a decision`}
                               >
-                                {item.badge}
+                                {liveCount}
                               </span>
+                            ) : (
+                              item.step && (
+                                <span
+                                  className={`relative z-10 text-[9.5px] px-1.5 py-0.2 rounded-full font-semibold font-mono-num shrink-0 ${
+                                    active
+                                      ? 'bg-white/20 text-[#ECD9A2]'
+                                      : 'bg-[#0E6954]/10 text-[#0E6954] dark:bg-[#D7B158]/15 dark:text-[#D7B158]'
+                                  }`}
+                                  title={`Pipeline step ${item.step}`}
+                                >
+                                  {item.step}
+                                </span>
+                              )
                             )}
                           </Link>
                         );
@@ -469,26 +413,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <BwLogo variant="nav" style={{ height: 24 }} tone={prefs.theme === 'dark' ? 'dark' : 'light'} />
           </Link>
 
-          {/* Portaled Workspace Navigator Trigger */}
-          <button
-            ref={navTriggerRef}
-            type="button"
-            onClick={() => {
-              updateNavigatorCoords();
-              setNavigatorOpen((v) => !v);
-            }}
-            aria-expanded={navigatorOpen}
-            aria-haspopup="dialog"
-            className="hidden sm:inline-flex items-center gap-2 h-8 px-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] hover:bg-[var(--bwos-border,rgba(7,14,26,0.08))] border border-[var(--bwos-border,rgba(7,14,26,0.1))] text-xs font-semibold cursor-pointer transition-colors"
-          >
-            <span
-              className={`bw-status-pulse-dot ${sessionError ? 'is-alert' : 'is-live'}`}
-              title={sessionError ? 'Connection attention required' : 'Sovereign Workspace Live'}
-            />
-            <LayoutGrid className="w-3.5 h-3.5 text-[#0E6954] dark:text-[#D7B158]" />
-            <span className="max-w-36 truncate">{activeNav?.shortLabel || activeNav?.label || 'Workspace'}</span>
-            <ChevronDown className={`w-3.5 h-3.5 opacity-60 transition-transform ${navigatorOpen ? 'rotate-180' : ''}`} />
-          </button>
         </div>
 
         {/* Right Sovereign Action Cluster */}
@@ -609,16 +533,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            className="hidden md:inline-flex p-2 rounded-xl hover:bg-[var(--bwos-surface-2,#EAE6DC)] cursor-pointer"
-            title="Customise UI"
-            aria-label="Customise UI"
-          >
-            <Palette className="w-4 h-4" />
-          </button>
-
           {/* Profile Menu */}
           <div className="relative" ref={userRef}>
             <button
@@ -674,76 +588,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* Portaled Header Workspace Navigator Popup */}
-      {navigatorOpen &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            ref={navPopupRef}
-            role="dialog"
-            aria-label="Betterway Workspace Navigator"
-            style={{ top: `${navigatorCoords.top}px`, left: `${navigatorCoords.left}px` }}
-            className="bw-workspace-popup fixed z-[80] w-[680px] max-w-[calc(100vw-24px)] rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] text-[var(--bwos-ink,#070E1A)] border border-[var(--bwos-border,rgba(7,14,26,0.16))] shadow-2xl p-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--bwos-border,rgba(7,14,26,0.08))]">
-              <div className="flex items-center gap-2">
-                <span className={`bw-status-pulse-dot ${sessionError ? 'is-alert' : 'is-live'}`} />
-                <div className="text-xs font-bold uppercase tracking-wider text-[var(--bwos-muted,#5E6B7B)]">
-                  Betterway Workspace Navigator
-                </div>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] font-mono-num">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-semibold">
-                  <span className="bw-status-pulse-dot is-live" />
-                  Cases: {dealPulse.totalCases}
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/12 text-amber-800 dark:text-[#D7B158] font-semibold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#D7B158]" />
-                  Active Logins: {dealPulse.activeLogins}
-                </span>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[62vh] overflow-y-auto pr-1">
-              {sections.map((folder) => {
-                const FolderIcon = folder.icon;
-                return (
-                  <div key={folder.id} className="space-y-1">
-                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#0E6954] dark:text-[#D7B158] px-1">
-                      <FolderIcon className="w-3 h-3 shrink-0" />
-                      <span className="truncate">{folder.title}</span>
-                    </div>
-                    {folder.items.slice(0, 6).map((item) => {
-                      const Icon = item.icon;
-                      const active = isNavItemActive(item.path);
-                      return (
-                        <Link
-                          key={item.id}
-                          to={item.path}
-                          onMouseEnter={() => prefetchRoute(item.path)}
-                          onClick={() => setNavigatorOpen(false)}
-                          className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs transition-colors ${
-                            active
-                              ? 'bg-[#0E6954] text-white font-semibold'
-                              : 'hover:bg-[var(--bwos-surface-2,#F6F4EF)] text-[var(--bwos-ink,#070E1A)]'
-                          }`}
-                        >
-                          <Icon
-                            className={`w-3.5 h-3.5 shrink-0 ${
-                              active ? 'text-[#ECD9A2]' : 'text-[#0E6954] dark:text-[#D7B158]'
-                            }`}
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
-          </div>,
-          document.body,
-        )}
-
       {/* Body Layout */}
       <div className="bwos-body relative z-10 flex !flex-row flex-1 min-w-0">
         {/* Desktop Collapsible Sub-Folder Sidebar */}
@@ -792,21 +636,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           )}
 
           <div className="p-2.5 flex-1 overflow-y-auto space-y-2.5">
-            {isOwner && !prefs.sidebarCollapsed && pendingDecisions > 0 && (
-              <Link
-                to="/decisions"
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#D7B158]/16 border border-[#D7B158]/40 text-xs font-bold text-[#070E1A] dark:text-[#D7B158]"
-              >
-                <span>Owner Decisions</span>
-                <span className="font-mono-num px-2 py-0.5 rounded-full bg-[#070E1A] text-[#D7B158] text-[10px]">
-                  {pendingDecisions}
-                </span>
-              </Link>
-            )}
-
             {prefs.sidebarCollapsed ? (
               <div className="space-y-1">
-                {(sections[0]?.items || []).map((item) => {
+                {railItems.map((item) => {
                   const Icon = item.icon;
                   const active = isNavItemActive(item.path);
                   return (
@@ -814,7 +646,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       key={item.id}
                       to={item.path}
                       onMouseEnter={() => prefetchRoute(item.path)}
-                      title={item.label}
+                      title={item.step ? `${item.step} · ${item.label}` : item.label}
                       className={`flex items-center justify-center p-2.5 rounded-xl transition-colors ${
                         active
                           ? 'bg-[#0E6954] text-white shadow-xs'
@@ -914,31 +746,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 />
               </div>
             )}
-            {showStepper && (
-              <div className="mb-4 overflow-x-auto pb-1">
-                <div className="inline-flex min-w-full items-center gap-1.5 p-2 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.08))] text-xs">
-                  {WORKFLOW_STEPS.map((st, idx) => {
-                    const active = pathname.startsWith(st.path);
-                    return (
-                      <React.Fragment key={st.key}>
-                        {idx > 0 && <ChevronRight className="w-3.5 h-3.5 opacity-40 shrink-0" />}
-                        <Link
-                          to={st.path}
-                          className={`px-2.5 py-1 rounded-xl whitespace-nowrap transition-colors ${
-                            active
-                              ? 'bg-[#0E6954] text-white font-semibold'
-                              : 'text-[var(--bwos-muted,#5E6B7B)] hover:text-[var(--bwos-ink,#070E1A)]'
-                          }`}
-                        >
-                          {idx + 1}. {st.label}
-                        </Link>
-                      </React.Fragment>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
             <div className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto">{children}</div>
             <CorporateFooterBar />
           </main>

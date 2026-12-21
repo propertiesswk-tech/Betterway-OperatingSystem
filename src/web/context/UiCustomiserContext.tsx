@@ -54,15 +54,14 @@ export interface WorkspaceUiCustomisation {
   customColumnValues: Record<string, Record<string, Record<string, string>>>;
 }
 
-export const LOCKED_SIDEBAR_FOLDERS = new Set<string>(['pinned', 'tools_settings']);
+/** Folders and desks an owner cannot hide, so the way back to settings is never lost. */
+export const LOCKED_SIDEBAR_FOLDERS = new Set<string>(['my_day', 'settings']);
 export const LOCKED_SIDEBAR_ITEM_IDS = new Set<string>([
   'sb-pin-owner',
-  'sb-op-owner',
   'sb-op-decisions',
   'sb-ts-customise',
   'sb-ts-company-settings',
   'sb-ts-roles',
-  'sb-ts-sections',
 ]);
 
 export const DEFAULT_WORKSPACE_UI_CUSTOMISATION: WorkspaceUiCustomisation = {

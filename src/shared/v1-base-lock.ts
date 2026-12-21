@@ -5,22 +5,21 @@
  * v1.0.0-base-model release (branch `base/v1-locked`, commit `5d99a44`).
  */
 
+import { SIDEBAR_FOLDER_ORDER, type SidebarFolderId } from './sidebar-catalog';
+
 export const V1_BASE_MODEL_VERSION = '1.0.0' as const;
 export const V1_BASE_MODEL_TAG = 'v1.0.0-base-model' as const;
 export const V1_BASE_MODEL_BRANCH = 'base/v1-locked' as const;
 export const V1_BASE_MODEL_COMMIT = '5d99a44' as const;
 export const V1_BASE_MODEL_LOCKED_AT = '2026-12-15' as const;
 
-export const V1_SIDEBAR_FOLDER_ORDER = Object.freeze([
-  'pinned',
-  'crm_leads',
-  'mortgage_workflow',
-  'operations_owner',
-  'accounts_compliance',
-  'tools_settings',
-] as const);
+/**
+ * Sidebar folders in working order: the day's start, the mortgage pipeline step by step,
+ * then company operations, HR, accounts, tools and settings (see `sidebar-catalog.ts`).
+ */
+export const V1_SIDEBAR_FOLDER_ORDER = SIDEBAR_FOLDER_ORDER;
 
-export type V1SidebarFolderId = (typeof V1_SIDEBAR_FOLDER_ORDER)[number];
+export type V1SidebarFolderId = SidebarFolderId;
 
 export const V1_INVARIANTS = Object.freeze({
   engine: 'Vite 7 + React 19 + Fastify 5',
@@ -56,12 +55,13 @@ export const V1_BASE_MODEL_METADATA: V1BaseModelMetadata = Object.freeze({
 });
 
 const EXPECTED_FOLDERS: readonly string[] = [
-  'pinned',
-  'crm_leads',
-  'mortgage_workflow',
-  'operations_owner',
-  'accounts_compliance',
-  'tools_settings',
+  'my_day',
+  'pipeline',
+  'operations',
+  'hr',
+  'accounts',
+  'tools',
+  'settings',
 ];
 
 /**

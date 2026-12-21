@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Eye, EyeOff, Pin, Search } from 'lucide-react';
+import { Eye, EyeOff, Search } from 'lucide-react';
 import { launcherApps } from '../bw/nav';
 import { Animated3dAppIcon } from '../components/motion/Animated3dAppIcon';
 import { CorporatePageTransition, DIFC_EASE, SpotlightSurface } from '../components/motion/CorporatePrimitives21';
@@ -12,7 +12,7 @@ import { MobileAppHomeCard } from '../components/MobileAppHomeCard';
 import { PageSectionEditor } from '../components/PageSectionEditor';
 import { SovereignWelcomeBanner } from '../components/os/SovereignWelcomeBanner';
 import { useMeta } from '../lib/meta';
-import { readNavLayout, toggleHiddenApp, togglePinnedApp } from '../lib/navLayout';
+import { readNavLayout, toggleHiddenApp } from '../lib/navLayout';
 import { prefetchRoute } from '../lib/prefetch';
 import { ActionButton, SectionCard } from '../ui/kit';
 
@@ -69,7 +69,7 @@ export function Launcher() {
         </div>
       </div>
 
-      {/* 6 Sovereign App Launcher Categories */}
+      {/* The sidebar's folders and desks, in the same order */}
       <div className="space-y-6">
         {filteredCategories.map((cat, catIdx) => (
           <motion.div
@@ -81,7 +81,6 @@ export function Launcher() {
             <SectionCard title={cat.title} subtitle={cat.subtitle}>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {cat.items.map((item, idx) => {
-                  const pinned = layout.pinnedIds.includes(item.id);
                   const hidden = layout.hiddenIds.includes(item.id);
                   return (
                     <motion.div
@@ -123,32 +122,20 @@ export function Launcher() {
                             </div>
                           </Link>
 
-                          <div className="flex flex-col gap-1 shrink-0 opacity-60 group-hover:opacity-100 transition-opacity">
+                          {showHidden && (
                             <button
                               type="button"
                               onClick={() => {
-                                togglePinnedApp(item.id);
+                                toggleHiddenApp(item.id);
                                 setLayoutTick((t) => t + 1);
                               }}
-                              title={pinned ? 'Unpin from Sidebar' : 'Pin to Sidebar'}
-                              className={`p-1 rounded-lg cursor-pointer ${pinned ? 'text-[#0E6954] dark:text-[#D7B158]' : 'hover:bg-black/5'}`}
+                              title={hidden ? 'Unhide' : 'Hide'}
+                              aria-label={hidden ? `Unhide ${item.label}` : `Hide ${item.label}`}
+                              className="p-1 rounded-lg hover:bg-black/5 cursor-pointer shrink-0 opacity-60 group-hover:opacity-100 transition-opacity"
                             >
-                              <Pin className="w-3.5 h-3.5" />
+                              {hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                             </button>
-                            {showHidden && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  toggleHiddenApp(item.id);
-                                  setLayoutTick((t) => t + 1);
-                                }}
-                                title={hidden ? 'Unhide' : 'Hide'}
-                                className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
-                              >
-                                {hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                              </button>
-                            )}
-                          </div>
+                          )}
                         </div>
                       </SpotlightSurface>
                     </motion.div>

@@ -16,6 +16,7 @@ const SUITES = auditOnly
       'tests/statement-analysis.ts',
       'tests/cto-and-bank-forms-api.ts',
       'tests/mortgage-workflow-consistency.ts',
+      'tests/sidebar-pipeline.ts',
       'tests/dual-owner-isolation.ts',
       'tests/ecs-multitask-state.ts',
       'tests/website-compat.ts',

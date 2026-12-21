@@ -9,7 +9,6 @@ export interface UiPreferences {
   density: DensityMode;
   sidebarCollapsed: boolean;
   showClock: boolean;
-  showWorkflowRibbon: boolean;
   blindModeDefault: boolean;
   fontScale: 'normal' | 'large';
   uppercaseHeadings: boolean;
@@ -25,7 +24,6 @@ export const DEFAULT_UI_PREFS: UiPreferences = {
   density: 'comfortable',
   sidebarCollapsed: false,
   showClock: true,
-  showWorkflowRibbon: true,
   blindModeDefault: false,
   fontScale: 'normal',
   uppercaseHeadings: false,

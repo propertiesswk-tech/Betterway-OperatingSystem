@@ -1,7 +1,6 @@
 import { apiGet, apiPut } from './api';
 
 export interface NavLayoutConfig {
-  pinnedIds: string[];
   hiddenIds: string[];
   collapsedSections: string[];
   compactSidebar: boolean;
@@ -11,16 +10,6 @@ const STORAGE_KEY = 'bwos_nav_layout_v1';
 export const NAV_LAYOUT_EVENT = 'bwos:nav-layout-changed';
 
 const DEFAULT_LAYOUT: NavLayoutConfig = {
-  pinnedIds: [
-    'home',
-    'advisor-desk',
-    'mortgage-desk',
-    'coordinator',
-    'pipeline',
-    'calculators',
-    'academy',
-    'studio',
-  ],
   hiddenIds: [],
   collapsedSections: [],
   compactSidebar: false,
@@ -32,7 +21,6 @@ export function readNavLayout(): NavLayoutConfig {
     if (!raw) return { ...DEFAULT_LAYOUT };
     const parsed = JSON.parse(raw) as Partial<NavLayoutConfig>;
     return {
-      pinnedIds: Array.isArray(parsed.pinnedIds) ? parsed.pinnedIds : [...DEFAULT_LAYOUT.pinnedIds],
       hiddenIds: Array.isArray(parsed.hiddenIds) ? parsed.hiddenIds : [],
       collapsedSections: Array.isArray(parsed.collapsedSections) ? parsed.collapsedSections : [],
       compactSidebar: Boolean(parsed.compactSidebar),
@@ -51,17 +39,6 @@ export function writeNavLayout(next: NavLayoutConfig): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(NAV_LAYOUT_EVENT, { detail: next }));
   }
-}
-
-export function togglePinnedApp(appId: string): NavLayoutConfig {
-  const cur = readNavLayout();
-  const exists = cur.pinnedIds.includes(appId);
-  const next: NavLayoutConfig = {
-    ...cur,
-    pinnedIds: exists ? cur.pinnedIds.filter((id) => id !== appId) : [...cur.pinnedIds, appId],
-  };
-  writeNavLayout(next);
-  return next;
 }
 
 export function toggleHiddenApp(appId: string): NavLayoutConfig {

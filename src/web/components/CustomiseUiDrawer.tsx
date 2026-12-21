@@ -128,7 +128,7 @@ export function CustomiseUiDrawer() {
   } = useUiCustomiser();
 
   const [tab, setTab] = useState<'theme' | 'sidebar' | 'widgets'>('theme');
-  const [expandedFolder, setExpandedFolder] = useState<string>('pinned');
+  const [expandedFolder, setExpandedFolder] = useState<string>('my_day');
 
   if (!drawerOpen) return null;
 
@@ -386,15 +386,6 @@ export function CustomiseUiDrawer() {
                     type="checkbox"
                     checked={prefs.showClock}
                     onChange={(e) => updatePrefs({ showClock: e.target.checked })}
-                    className="accent-[#0E6954]"
-                  />
-                </label>
-                <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer">
-                  <span>Show Mortgage Stage Stepper</span>
-                  <input
-                    type="checkbox"
-                    checked={prefs.showWorkflowRibbon}
-                    onChange={(e) => updatePrefs({ showWorkflowRibbon: e.target.checked })}
                     className="accent-[#0E6954]"
                   />
                 </label>

@@ -98,7 +98,6 @@ const CustomiseUiPage = lazy(() => import('./pages/bw/CustomiseUiPage').then((m)
 const MobileAppsPage = lazy(() => import('./pages/bw/MobileAppsPage').then((m) => ({ default: m.MobileAppsPage })));
 const RecycleBinPage = lazy(() => import('./pages/bw/RecycleBinPage').then((m) => ({ default: m.RecycleBinPage })));
 const MarketPage = lazy(() => import('./pages/bw/MarketPage').then((m) => ({ default: m.MarketPage })));
-const SidebarPage = lazy(() => import('./pages/bw/SidebarPage').then((m) => ({ default: m.SidebarPage })));
 const WithdrawalsPage = lazy(() => import('./pages/bw/WithdrawalsPage').then((m) => ({ default: m.WithdrawalsPage })));
 const DocumentToolsPage = lazy(() => import('./pages/bw/DocumentToolsPage').then((m) => ({ default: m.DocumentToolsPage })));
 const BankFormsPage = lazy(() => import('./pages/bw/BankFormsPage').then((m) => ({ default: m.BankFormsPage })));
@@ -371,7 +370,7 @@ export function App() {
           <Route path="/mobile-apps" element={<WrappedShellRoute><MobileAppsPage /></WrappedShellRoute>} />
           <Route path="/recycle-bin" element={<WrappedShellRoute><RecycleBinPage /></WrappedShellRoute>} />
           <Route path="/market" element={<WrappedShellRoute><MarketPage /></WrappedShellRoute>} />
-          <Route path="/sidebar" element={<WrappedShellRoute><SidebarPage /></WrappedShellRoute>} />
+          <Route path="/sidebar" element={<Navigate to="/customise-ui" replace />} />
 
           <Route path="/studio" element={<WrappedShellRoute><StudioPage /></WrappedShellRoute>} />
           <Route path="/studio/:id" element={<WrappedShellRoute><StudioPage /></WrappedShellRoute>} />

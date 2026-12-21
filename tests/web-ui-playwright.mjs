@@ -157,48 +157,62 @@ try {
   assert.ok(ownerText.includes('Today') || ownerText.includes('Staff'), '/owner must render Today KPIs')
   assertNoForbiddenText(ownerText, '/owner')
 
-  // 2b. Verify exact 6 collapsible sidebar folders exist in locked order and expand/collapse cleanly
-  const folderIds = await page.locator('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id]').evaluateAll(
+  // 2b. Sidebar runs My Day, the mortgage pipeline step by step, then the company; folders expand/collapse cleanly
+  const sidebar = 'aside[aria-label="Primary Workspace Sidebar"]'
+  const folderIds = await page.locator(`${sidebar} button[data-folder-id]`).evaluateAll(
     els => els.map(el => el.getAttribute('data-folder-id')),
   )
   assert.deepEqual(
     folderIds,
-    ['pinned', 'crm_leads', 'mortgage_workflow', 'operations_owner', 'accounts_compliance', 'tools_settings'],
-    `Sidebar folders must match locked 6-folder order, got: ${JSON.stringify(folderIds)}`,
+    ['my_day', 'pipeline', 'operations', 'hr', 'accounts', 'tools', 'settings'],
+    `Sidebar folders must follow the working order, got: ${JSON.stringify(folderIds)}`,
   )
-  const crmFolderBtn = page.locator('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id="crm_leads"]')
-  const initialCrmExpanded = await crmFolderBtn.getAttribute('aria-expanded')
-  assert.equal(initialCrmExpanded, 'false', 'Inactive crm_leads folder must start collapsed by default')
-  await crmFolderBtn.click()
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id="crm_leads"]')
-        ?.getAttribute('aria-expanded') === 'true',
-    { timeout: 5000 },
+  assert.equal(
+    await page.locator(`${sidebar} button[data-folder-id="pipeline"]`).getAttribute('aria-expanded'),
+    'true',
+    'The pipeline folder starts open',
   )
+  const pipelineLinks = await page
+    .locator(`${sidebar} a[href]`)
+    .evaluateAll(els => els.map(el => el.getAttribute('href')))
+  for (const step of ['/pipeline', '/cold-calling', '/crm', '/mortgage-desk', '/coordinator', '/e/fol_records', '/commissions']) {
+    assert.ok(pipelineLinks.includes(step), `Pipeline folder must link ${step}`)
+  }
   assert.ok(
-    await page.locator('aside[aria-label="Primary Workspace Sidebar"] a[href="/cold-calling/followups"]').isVisible(),
-    'Expanding crm_leads folder must reveal Follow-Ups subsection link',
+    pipelineLinks.indexOf('/cold-calling') < pipelineLinks.indexOf('/mortgage-desk') &&
+      pipelineLinks.indexOf('/mortgage-desk') < pipelineLinks.indexOf('/coordinator') &&
+      pipelineLinks.indexOf('/coordinator') < pipelineLinks.indexOf('/e/fol_records') &&
+      pipelineLinks.indexOf('/e/fol_records') < pipelineLinks.indexOf('/commissions'),
+    `Pipeline desks must run in step order, got: ${JSON.stringify(pipelineLinks)}`,
   )
-  await crmFolderBtn.click()
+  const hrFolderBtn = page.locator(`${sidebar} button[data-folder-id="hr"]`)
+  assert.equal(await hrFolderBtn.getAttribute('aria-expanded'), 'false', 'Inactive HR folder must start collapsed by default')
+  await hrFolderBtn.click()
   await page.waitForFunction(
-    () =>
-      document
-        .querySelector('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id="crm_leads"]')
-        ?.getAttribute('aria-expanded') === 'false',
+    sel => document.querySelector(`${sel} button[data-folder-id="hr"]`)?.getAttribute('aria-expanded') === 'true',
+    sidebar,
     { timeout: 5000 },
   )
+  assert.ok(await page.locator(`${sidebar} a[href="/team"]`).isVisible(), 'Expanding HR must reveal Team & HR 360°')
+  await hrFolderBtn.click()
+  await page.waitForFunction(
+    sel => document.querySelector(`${sel} button[data-folder-id="hr"]`)?.getAttribute('aria-expanded') === 'false',
+    sidebar,
+    { timeout: 5000 },
+  )
+  const expandAllBtn = page.locator(`${sidebar} button:has-text("Expand all")`)
+  if (await expandAllBtn.isVisible()) await expandAllBtn.click()
+  await page.waitForTimeout(250)
+  const allSidebarLinks = await page.locator(`${sidebar} a[href]`).evaluateAll(els => els.map(el => el.getAttribute('href')))
+  const repeated = allSidebarLinks.filter((href, i) => allSidebarLinks.indexOf(href) !== i)
+  assert.deepEqual(repeated, [], `Every page must appear once in the sidebar, repeated: ${JSON.stringify(repeated)}`)
 
   // 3. Navigate to /home + verify Dark Mode (#070e1a) & Arabic RTL toggle
   await page.goto(`${baseUrl}/home`, { waitUntil: 'networkidle' })
   const homeText = await page.locator('body').innerText()
-  assert.ok(homeText.includes('Mortgage Workflow'), '/home must include Mortgage Workflow launcher category')
-  assert.ok(homeText.includes('Executive Dashboard'), '/home must include Executive Dashboard launcher category')
-  assert.ok(homeText.includes('Money, Documents & Compliance'), '/home must include Money, Documents & Compliance category')
-  assert.ok(homeText.includes('Team & Field'), '/home must include Team & Field category')
-  assert.ok(homeText.includes('Website & Partners'), '/home must include Website & Partners category')
-  assert.ok(homeText.includes('Tools, AI & Settings'), '/home must include Tools, AI & Settings category')
+  for (const folder of ['Mortgage Pipeline', 'Company Operations', 'HR & Team', 'Accounts & Compliance', 'Tools', 'Settings']) {
+    assert.ok(homeText.includes(folder), `/home launcher must show the sidebar folder "${folder}"`)
+  }
   assertNoForbiddenText(homeText, '/home')
 
   await page.click('[aria-label="Toggle Light or Dark Theme"]')
@@ -533,7 +547,7 @@ try {
       .locator('aside[aria-label="Primary Workspace Sidebar"] button[data-folder-id]')
       .evaluateAll(els => els.map(el => el.getAttribute('data-folder-id')))
     assert.equal(
-      advFolderIds.includes('accounts_compliance'),
+      advFolderIds.includes('accounts'),
       false,
       `Restricted ADVISOR must NOT see Accounts & Compliance folder in sidebar, got: ${JSON.stringify(advFolderIds)}`,
     )

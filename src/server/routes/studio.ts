@@ -236,12 +236,10 @@ export const studioRoutes: FastifyPluginAsync = async app => {
   // Workspace-wide UI Customisation (Sidebar folders/items, Page sections/KPIs, FormCustomiser, CustomSectionBlocks, CustomColumns)
   const LOCKED_NAV_ITEM_IDS = new Set([
     'sb-pin-owner',
-    'sb-op-owner',
     'sb-op-decisions',
     'sb-ts-customise',
     'sb-ts-company-settings',
     'sb-ts-roles',
-    'sb-ts-sections',
   ])
 
   app.get('/api/office/ui-customisation', async req => {
@@ -283,7 +281,7 @@ export const studioRoutes: FastifyPluginAsync = async app => {
     }
 
     const sanitized = {
-      hiddenFolders: strArr(src.hiddenFolders, 40).filter(id => id !== 'pinned' && id !== 'tools_settings'),
+      hiddenFolders: strArr(src.hiddenFolders, 40).filter(id => id !== 'my_day' && id !== 'settings'),
       renamedFolders: strMap(src.renamedFolders, 80),
       hiddenNavItems: strArr(src.hiddenNavItems, 300).filter(id => !LOCKED_NAV_ITEM_IDS.has(id)),
       renamedNavItems: strMap(src.renamedNavItems, 80),
