@@ -116,3 +116,24 @@ cd mobile-inside && npm run typecheck && npm test
 
 Verify on Android 12–16 devices: sign in, locked-screen incoming call, inline notification reply,
 `FLAG_SECURE` blocking screenshots on the Leads Vault tab, Advisor Desk entry creation, and sign-out cleanup.
+
+## 8. Automatic Upload to Internal Testing
+
+`.github/workflows/inside-native-build.yml` (job `play-internal`) uploads each signed `main` build's AAB to the
+**Internal testing** track. The job is skipped with a warning until the secret below exists.
+
+One-time setup, in this order:
+
+1. **Create the app** in Play Console (`com.betterwaymortgages.inside`). Google's API cannot create an app.
+2. **App signing:** choose *Use a different key* / *Export and upload a key from Java keystore* and upload the
+   existing `INSIDE_ANDROID_KEYSTORE` key, so Play keeps signing with the same certificate as the sideloaded APK.
+   With a Google-generated key, staff must uninstall the sideloaded app before installing from Play.
+3. **Upload the first AAB by hand** (*Testing → Internal testing → Create release*), using
+   `Betterway-Inside-Android-v<version>.aab` from the `inside-latest` GitHub release. Google requires a manual first upload.
+4. **Add testers:** create an email list of staff Google accounts and copy the opt-in link to them.
+5. **Service account:** in Google Cloud, create a service account and a JSON key; in Play Console
+   *Users and permissions*, invite its email with *Release to testing tracks* for this app.
+6. **GitHub:** add secret `PLAY_SERVICE_ACCOUNT_JSON` (the whole JSON key). While the app is still a draft in
+   Play Console, also set repository variable `PLAY_RELEASE_STATUS=draft`; remove it after the first rollout.
+
+Every later upload needs a higher `android.versionCode` in `mobile-inside/app.json` (and `APP_BUILD` in the workflow).

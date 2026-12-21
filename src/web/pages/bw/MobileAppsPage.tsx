@@ -79,7 +79,7 @@ export function MobileAppsPage() {
           manifest={insideRelease}
           subtitle="Dedicated always-on advisor dialer, LiveKit HD team calls, FLAG_SECURE Client Vault, Social Media Hub & instant borrower alerts."
           fallbackIcon="/brand/betterway-inside-ios-icon-3d.png"
-          fallbackVersion="1.3.4"
+          fallbackVersion="1.3.5"
           fallbackBuild={12}
           fallbackApkPath="/api/public/inside/apk"
           secondaryAction={
