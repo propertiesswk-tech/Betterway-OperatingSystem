@@ -317,7 +317,16 @@ try {
     assert.equal(pings[0]?.areas, 'day')
     assert.deepEqual(Object.keys(pings[0] ?? {}).sort(), ['areas', 'at'], 'the ping carries no record data')
 
+    // A ping still waiting when the server shuts down is dropped. Sent later, it reopened the PostgreSQL bus
+    // connections and kept the stopped process alive.
+    const late: unknown[] = []
+    const offLate = pgPubSub.subscribe(liveDataChannel(), ev => late.push(ev))
+    const lastSave = await call(advisor, 'POST', '/api/v1/daily-work', { kind: 'CALL', title: 'Called the client back' })
+    assert.equal(lastSave.status, 201, lastSave.body)
     await app.close()
+    await new Promise(r => setTimeout(r, 1_100))
+    offLate()
+    assert.equal(late.length, 0, 'no ping after the server has closed')
   })
   console.log('PASS: staff day desk (task hierarchy, enquiry file, daily work vs plan, team day, follow-ups, bank logins)')
 } finally {

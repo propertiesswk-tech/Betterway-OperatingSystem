@@ -32,7 +32,7 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
     - **Bank logins (`bank-logins.tsx`):** live at banks, in all, and a badge per status.
   - **Below the working day:** unread notifications, then the owner block (needs you now, business today, team) or *Coming up* for staff, and the office desk.
 - **Live updates:** After a successful change to tasks, enquiries, cases, day work or plans, attendance, office notes, approvals or record files, the server sends `event: data` with the changed areas on `GET /api/inside/stream` (`src/server/lib/live-data.ts`).
-  - Pings are grouped every 0.7 s and carry no record data. Only staff receive them; partners and external collaborators do not.
+  - Pings are grouped every 0.7 s and carry no record data. Only staff receive them; partners and external collaborators do not. A ping still waiting when the server shuts down is dropped.
   - Screens that name their `areas` in `useApi` refetch at once while they are open. Polling stays as a fallback.
 - **Files on every record (`src/components/record-files.tsx`, `src/lib/file-open.ts`):** task, enquiry, mortgage case, case file and Owner approval screens have a *Files* section. Tapping a task row opens `task/[id].tsx`, where its files are.
   - **See:** each file shows its type (PDF, Word, Excel, photo...), size and who added it. Photos open full screen in the app (`file-view.tsx`; tap to zoom). Other files download with the session and open in the phone's own viewer: an Android `VIEW` intent (`expo-intent-launcher`) with the share sheet as fallback, the share sheet on iOS, a new tab on the web.
