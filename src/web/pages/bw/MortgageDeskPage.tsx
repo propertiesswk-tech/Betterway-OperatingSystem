@@ -308,6 +308,13 @@ function handoverCashCalcRules(
   };
 }
 
+/** The typed amount with thousands separators under a number box, so 1000000 is not read as a billion. */
+function AmountHint({ value }: { value: string }) {
+  const n = Number(value);
+  if (!value.trim() || !Number.isFinite(n) || n === 0) return null;
+  return <div className="mt-1 text-[11px] font-mono text-[var(--bwos-muted,#5E6B7B)]">AED {n.toLocaleString('en-US', { maximumFractionDigits: 2 })}</div>;
+}
+
 export function MortgageDeskPage() {
   const toast = useToast();
   const { user } = useMeta();
@@ -333,12 +340,12 @@ export function MortgageDeskPage() {
   const [loanProfile, setLoanProfile] = useState<LoanProfile>('STL');
   const [propertyType, setPropertyType] = useState<'READY' | 'OFF_PLAN'>('READY');
   const [firstProperty, setFirstProperty] = useState(true);
-  const [propertyValue, setPropertyValue] = useState('3000000');
-  const [monthlyIncome, setMonthlyIncome] = useState('48000');
+  const [propertyValue, setPropertyValue] = useState('1000000');
+  const [monthlyIncome, setMonthlyIncome] = useState('10000');
   const [annualBonus, setAnnualBonus] = useState('0');
   const [annualRental, setAnnualRental] = useState('0');
-  const [existingEmis, setExistingEmis] = useState('3500');
-  const [creditCardLimits, setCreditCardLimits] = useState('60000');
+  const [existingEmis, setExistingEmis] = useState('0');
+  const [creditCardLimits, setCreditCardLimits] = useState('0');
   const [tenureYears, setTenureYears] = useState('25');
   const [ageYears, setAgeYears] = useState('35');
   const [preference, setPreference] = useState<'all' | 'conventional' | 'islamic'>('all');
@@ -1459,6 +1466,7 @@ export function MortgageDeskPage() {
                   onChange={(e) => setPropertyValue(e.target.value)}
                   className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
+                <AmountHint value={propertyValue} />
               </div>
             )}
             {profileFormCustom.isFieldVisible('monthlyIncome') && (
@@ -1470,6 +1478,7 @@ export function MortgageDeskPage() {
                   onChange={(e) => setMonthlyIncome(e.target.value)}
                   className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
+                <AmountHint value={monthlyIncome} />
               </div>
             )}
             {profileFormCustom.isFieldVisible('existingEmis') && (
@@ -1481,6 +1490,7 @@ export function MortgageDeskPage() {
                   onChange={(e) => setExistingEmis(e.target.value)}
                   className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
+                <AmountHint value={existingEmis} />
               </div>
             )}
             {profileFormCustom.isFieldVisible('creditCardLimits') && (
@@ -1492,6 +1502,7 @@ export function MortgageDeskPage() {
                   onChange={(e) => setCreditCardLimits(e.target.value)}
                   className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
+                <AmountHint value={creditCardLimits} />
               </div>
             )}
             {profileFormCustom.customFields.map((cf) => (
