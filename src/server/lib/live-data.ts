@@ -55,4 +55,11 @@ export function registerLiveDataPings(app: FastifyInstance): void {
     timer.unref?.()
     return payload
   })
+  // A ping still waiting when the server shuts down is dropped: publishing after the bus has closed would open new
+  // database connections and keep a stopping process (or a finished test) alive.
+  app.addHook('onClose', async () => {
+    if (timer) clearTimeout(timer)
+    timer = null
+    pending.clear()
+  })
 }

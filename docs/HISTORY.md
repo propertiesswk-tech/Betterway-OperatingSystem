@@ -6,6 +6,7 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Live update pings no longer keep a stopped server alive (`src/server/lib/live-data.ts`):** a ping still waiting (0.7 s batch) when the server closed was sent afterwards. On PostgreSQL that reopened the LISTEN/NOTIFY connections, and the process never exited. This stalled the PostgreSQL CI job on `main` after pull request 12 (about 1 run in 3 locally), which blocked the OS app build. Waiting pings are now dropped on close. `tests/staff-day-desk.ts` checks that no ping is sent after close, and the PostgreSQL CI job now also runs `tests/record-files.ts`.
 - **See and add files on any task, enquiry, case, case file or Owner approval (`mobile-native/`, ships in OS v4.5.0 build 57):**
   - A *Files* section shows each file with its type, size and who added it. Photos open full screen in the app; PDF, Word, Excel and other files open in the phone's own viewer (Android `VIEW` intent, share sheet on iOS, new tab on the web).
   - Files are added from the camera, photos or documents (25 MB each). Case files show their checklist documents as rows: tap to open, tap a missing one to add it.
