@@ -17,7 +17,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
-import { api, apiDelete, apiGet, apiPatch, apiPost } from '../../lib/api';
+import { api, apiDelete, apiGet, apiPatch, apiPost, UPLOAD_TIMEOUT_MS } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 import {
   AnimatedTabRail,
@@ -269,7 +269,7 @@ export function SocialMediaPage() {
     form.append('file', file, file.name);
     const res = await api<{ ok: boolean; url: string; name: string; mime: string; sizeBytes: number }>(
       '/api/v1/social-media/upload',
-      { method: 'POST', body: form, timeoutMs: 120_000 },
+      { method: 'POST', body: form, timeoutMs: UPLOAD_TIMEOUT_MS },
     );
     return { url: res.url, name: res.name, mime: res.mime, sizeBytes: res.sizeBytes };
   };

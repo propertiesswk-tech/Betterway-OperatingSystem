@@ -271,29 +271,107 @@ try {
   assert.ok(coordText.includes('Case Logins') || coordText.includes('Coordinator'), '/coordinator must render Case Logins workbench')
   assertNoForbiddenText(coordText, '/coordinator')
 
-  // 7a. New self-employed case with two co-applicants: each gets the main applicant's documents
-  await page.getByPlaceholder('Main Applicant Full Name').fill('Playwright Main Applicant')
-  await page.getByPlaceholder('UAE Mobile', { exact: true }).fill('+971500000101')
-  await page.getByLabel('Main applicant employment').selectOption('self_employed_full')
-  await page.getByPlaceholder('Property AED').fill('2000000')
-  await page.getByPlaceholder('Loan AED').fill('1500000')
-  await page.getByRole('button', { name: 'Add Co-Applicant' }).click()
-  await page.getByRole('button', { name: 'Add Co-Applicant' }).click()
-  await page.getByLabel('Co-applicant 1 full name').fill('Playwright Co One')
-  await page.getByLabel('Co-applicant 2 full name').fill('Playwright Co Two')
+  // 7a. New case, step by step as in the phone app: a self-employed UAE national with two co-applicants
+  await page.getByRole('button', { name: 'Open a new case' }).click()
+  const caseForm = page.getByRole('form', { name: 'Open a new case, step by step' })
+  await caseForm.waitFor({ timeout: 10000 })
+  for (const step of ['1. Client details', '2. Source', '3. Employment & income', '4. Liabilities', '5. Property & requirement', '6. Co-applicants (if any)', '7. Documents & notes']) {
+    assert.equal(await caseForm.getByRole('region', { name: step }).count(), 1, `New case form must show step "${step}"`)
+  }
+  // Nothing is sent until every required answer is in; the form lists what is missing.
+  let earlyPost = false
+  const onEarlyPost = (r) => {
+    if (r.url().endsWith('/api/v1/case-logins') && r.method() === 'POST') earlyPost = true
+  }
+  page.on('request', onEarlyPost)
+  await caseForm.getByRole('button', { name: /Create Case Login \(\d+ required left\)/ }).click()
+  await caseForm.getByRole('alert').filter({ hasText: 'Still needed' }).waitFor({ timeout: 5000 })
+  page.off('request', onEarlyPost)
+  assert.equal(earlyPost, false, 'An incomplete case must not be sent')
+
+  const chip = (group, name) => caseForm.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true }).click()
+  await caseForm.getByLabel('Client full name').fill('Playwright Main Applicant')
+  await caseForm.getByLabel('UAE mobile').fill('+971500000101')
+  await caseForm.getByLabel('Nationality').fill('Emirati')
+  await chip('Residency', 'UAE national')
+  await chip('Where did the enquiry come from?', 'WhatsApp')
+  await chip('Employment', 'Self-employed (full documents)')
+  await caseForm.getByLabel('Employer / company').fill('Playwright Trading LLC')
+  await caseForm.getByLabel(/^Monthly income \(AED\)/).fill('45000')
+  await caseForm.getByRole('button', { name: 'No loans or credit cards' }).click()
+  await chip('Credit history (AECB)', 'Clean')
+  await chip('Mortgage purpose', 'Residential Purchase (Ready)')
+  await chip('Property status', 'Ready')
+  await caseForm.getByLabel('Property value (AED)').fill('2000000')
+  await caseForm.getByLabel('Loan amount wanted (AED)').fill('1500000')
+  await caseForm.getByRole('button', { name: 'Add Co-Applicant' }).click()
+  await caseForm.getByRole('button', { name: 'Add Co-Applicant' }).click()
+  await caseForm.getByLabel('Co-applicant 1 full name').fill('Playwright Co One')
+  await caseForm.getByLabel('Co-applicant 2 full name').fill('Playwright Co Two')
+  await caseForm.getByLabel('Co-applicant 2 residency').selectOption('expat_resident')
+  const previewText = await caseForm.getByTestId('nc-doc-preview').innerText()
+  assert.ok(previewText.includes('Family Book') && previewText.includes('Co-applicant 2 · Playwright Co Two'), 'Step 7 must preview each applicant\'s documents')
   const [createdRes] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/case-logins') && r.request().method() === 'POST'),
-    page.getByRole('button', { name: 'Create Case Login' }).click(),
+    caseForm.getByRole('button', { name: 'Create Case Login', exact: true }).click(),
   ])
   assert.equal(createdRes.status(), 201, 'Case Login with co-applicants must be created')
   const createdCase = (await createdRes.json()).caseLogin
   const docNames = (owner) => createdCase.documents.filter((d) => d.owner === owner).map((d) => d.name)
   assert.deepEqual(createdCase.coApplicants.map((c) => c.fullName), ['Playwright Co One', 'Playwright Co Two'])
-  assert.deepEqual(docNames('co_borrower_2'), docNames('main_applicant'), 'Co-applicant 2 must need the main applicant documents')
-  assert.ok(docNames('co_borrower_2').includes('Trade License (Min 2 Years), MOA & Share Certificate'), 'Self-employed choice must set the documents')
+  assert.deepEqual(docNames('co_borrower'), docNames('main_applicant'), 'Co-applicant 1 must need the main applicant documents')
+  assert.ok(docNames('main_applicant').includes('Trade License (Min 2 Years), MOA & Share Certificate'), 'Self-employed choice must set the documents')
+  assert.ok(!docNames('main_applicant').includes('UAE Residency Visa Page'), 'A UAE national is not asked for a residency visa')
+  assert.ok(docNames('main_applicant').includes('Family Book (Khulasat Al Qaid)'), 'A UAE national is asked for the family book')
+  assert.ok(docNames('co_borrower_2').includes('UAE Residency Visa Page'), 'An expat co-applicant is asked for the residency visa')
   assert.equal(createdCase.mainApplicant.employmentType, 'self_employed_full')
-  await page.getByText('Co-Applicant 2:').first().waitFor({ timeout: 10000 })
-  assert.equal(await page.getByLabel('Co-applicant 1 full name').count(), 0, 'Form must clear co-applicants after create')
+  assert.equal(createdCase.mainApplicant.residency, 'UAE national')
+  assert.equal(createdCase.mainApplicant.nationality, 'Emirati')
+  assert.equal(createdCase.mainApplicant.aecbStatus, 'Clean')
+  assert.equal(createdCase.propertyDetails.transactionType, 'Residential Purchase (Ready)')
+  assert.equal(createdCase.leadChannel, 'WhatsApp')
+  await page.getByText('6. Co-applicant 2').first().waitFor({ timeout: 10000 })
+  assert.ok((await page.getByTestId('case-facts-main').innerText()).includes('Playwright Trading LLC'), 'Overview must show the details entered')
+  assert.equal(await page.getByLabel('Co-applicant 1 full name').count(), 0, 'Form must close and clear after create')
+
+  // 7a-2. Files upload on the web as in the phone app: a checklist document, other case files, the files library, a deal
+  const tinyPdf = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% Betterway upload check\n') })
+  await page.getByRole('tab', { name: /Document Vault/ }).click()
+  const [docUpload] = await Promise.all([
+    page.waitForResponse((r) => /\/api\/v1\/case-logins\/[^/]+\/documents$/.test(r.url()) && r.request().method() === 'POST'),
+    page.locator('input[aria-label^="Upload Passport Copy"]').first().setInputFiles(tinyPdf('passport.pdf')),
+  ])
+  assert.equal(docUpload.status(), 200, `Checklist document upload must succeed, got ${docUpload.status()}`)
+  const otherFiles = page.getByTestId('record-files-case_file')
+  const [otherUpload] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/files') && r.request().method() === 'POST'),
+    otherFiles.getByLabel('Add files to Other files').setInputFiles(tinyPdf('bank-email.pdf')),
+  ])
+  assert.equal(otherUpload.status(), 201, `Other case files upload must succeed, got ${otherUpload.status()}`)
+  await otherFiles.getByText('bank-email.pdf').waitFor({ timeout: 10000 })
+
+  await page.goto(`${baseUrl}/documents`, { waitUntil: 'networkidle' })
+  const [libUpload] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/files/upload') && r.request().method() === 'POST'),
+    page.getByLabel('Upload files').setInputFiles([tinyPdf('library-one.pdf'), tinyPdf('library-two.pdf')]),
+  ])
+  assert.equal(libUpload.status(), 201, `All Files upload must succeed, got ${libUpload.status()}`)
+  await page.getByTestId('documents-library').getByText('library-two.pdf').waitFor({ timeout: 10000 })
+
+  const dealId = await page.evaluate(async (ref) => {
+    const res = await fetch('/api/e/mortgage_cases?limit=200', { credentials: 'include' })
+    const rows = (await res.json()).rows || []
+    return rows.find((r) => r.case_no === ref)?.id ?? null
+  }, createdCase.refId)
+  assert.ok(dealId, 'The new case must be on the deals board')
+  await page.goto(`${baseUrl}/e/mortgage_cases/${dealId}`, { waitUntil: 'networkidle' })
+  const dealFiles = page.getByTestId('record-files-case')
+  const [dealUpload] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/files') && r.request().method() === 'POST'),
+    dealFiles.getByLabel('Add files to Files').setInputFiles(tinyPdf('valuation.pdf')),
+  ])
+  assert.equal(dealUpload.status(), 201, `Deal file upload must succeed, got ${dealUpload.status()}`)
+  await dealFiles.getByText('valuation.pdf').waitFor({ timeout: 10000 })
 
   // 7b. /client-vault (Standalone 18-Doc CBUAE Client Document Vault)
   await page.goto(`${baseUrl}/client-vault`, { waitUntil: 'networkidle' })

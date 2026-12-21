@@ -22,6 +22,7 @@ import {
   MAX_CO_APPLICANTS,
   PIPELINE_STAGES,
   readCoApplicants,
+  residencyValue,
   STAGE_ORDER_MAP,
 } from '../../shared/mortgage/workflow'
 import type { StageCode } from '../../shared/mortgage/types'
@@ -280,6 +281,8 @@ export interface CreateCaseLoginParams {
   mainApplicant: Record<string, any>
   /** Everyone applying with the main applicant; each gets the main applicant's document checklist. */
   coApplicants?: Array<Record<string, any>> | null
+  /** Who referred the client, kept on the staff information sheet. */
+  referral?: { referredBy?: string; referrerPhone?: string; marketingConsent?: string } | null
   onlineConsent?: Record<string, any> | null
   clientProvidedPassword?: string
   initialClientNote?: string
@@ -328,6 +331,13 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
     preferredBanks: Array.isArray(params.propertyDetails?.preferredBanks)
       ? params.propertyDetails.preferredBanks.map((b: unknown) => clampString(b, 80)).filter(Boolean).slice(0, 5)
       : [],
+    // Filled in on the step-by-step form; left out when not given.
+    ...(clampString(params.propertyDetails?.propertyStatus, 40)
+      ? { propertyStatus: clampString(params.propertyDetails?.propertyStatus, 40) }
+      : {}),
+    ...(Number(params.propertyDetails?.downPaymentAed) > 0
+      ? { downPaymentAed: parseFiniteNumber(params.propertyDetails?.downPaymentAed, { fallback: 0, min: 0, max: 500_000_000 }) }
+      : {}),
   }
 
   const stage = params.pipelineStage && VALID_STAGES.has(params.pipelineStage) ? params.pipelineStage : '04_COLLECT_PAPERS'
@@ -381,6 +391,9 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       preparedAt: nowStr,
       updatedAt: nowStr,
       onlineConsent: params.onlineConsent ?? null,
+      ...(params.referral?.referredBy ? { referredBy: clampString(params.referral.referredBy, 140) } : {}),
+      ...(params.referral?.referrerPhone ? { referrerPhone: clampString(params.referral.referrerPhone, 40) } : {}),
+      ...(params.referral?.marketingConsent ? { marketingConsent: clampString(params.referral.marketingConsent, 20) } : {}),
     }
     const opsHandoff = {
       status: 'ALERTED_TO_OPS',
@@ -435,7 +448,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
     )
 
     const mainProfile = String(params.mainApplicant?.employmentType || 'salaried')
-    const checklist = buildApplicantChecklist(mainProfile, coApplicants.length)
+    const checklist = buildApplicantChecklist(mainProfile, coApplicants, params.mainApplicant?.residency)
 
     checklist.forEach((item, idx) => {
       const docKey = `${refId}-doc-${String(idx + 1).padStart(2, '0')}`
@@ -502,11 +515,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       if (!existingMc) {
         const resVal = String(params.mainApplicant?.residency || '').toLowerCase()
         const empVal = String(params.mainApplicant?.employmentType || '').toLowerCase()
-        const normResidency = resVal.includes('national')
-          ? 'uae_national'
-          : resVal.includes('non') || empVal.startsWith('non_resident')
-            ? 'non_resident'
-            : 'expat_resident'
+        const normResidency = empVal.startsWith('non_resident') ? 'non_resident' : residencyValue(resVal)
         const normEmp = EMPLOYMENT_PROFILE_OPTIONS.some(o => o.value === empVal)
           ? empVal
           : empVal.includes('low')

@@ -7,6 +7,14 @@ import { useMeta } from '../lib/meta';
 import { useToast } from '../lib/toast';
 import { ActionButton, PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../ui/kit';
 import { RecordPhoneHero } from './RecordPhoneHero';
+import { RecordFiles, type RecordFileType } from './RecordFiles';
+
+/** Records whose files the phone app shows too: the same files list here. */
+const FILE_RECORD_TYPES: Record<string, RecordFileType | undefined> = {
+  leads: 'enquiry',
+  mortgage_cases: 'case',
+  tasks: 'task',
+};
 
 interface PanelData {
   comments?: Array<{ id: string; body: string; author_name?: string; created_at?: string }>;
@@ -192,6 +200,11 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
               );
             })}
           </dl>
+          {FILE_RECORD_TYPES[entity] && (
+            <div className="mt-4">
+              <RecordFiles type={FILE_RECORD_TYPES[entity]!} id={id} title={entity === 'leads' ? 'Enquiry files' : 'Files'} />
+            </div>
+          )}
         </SectionCard>
 
         <div className="space-y-4">

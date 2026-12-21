@@ -8,6 +8,7 @@ import { mailConfigured, sendMail } from '../integrations/mailer'
 import { docMatchesRequest } from '../domain/case-workflow'
 import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
 import { assertCookieCsrfIfBrowser } from './helpers'
+import { MAX_RECORD_FILE_BYTES } from './record-files'
 import {
   clampString,
   getBankMailWebhookSecret,
@@ -39,7 +40,12 @@ const coApplicantSchema = z.object({
   residency: z.string().trim().max(40).optional(),
   employmentType: z.string().trim().max(40).optional(),
   monthlyIncomeAed: z.coerce.number().min(0).max(50_000_000).optional(),
+  employerOrCompanyName: z.string().trim().max(160).optional(),
+  existingEmisAed: z.coerce.number().min(0).max(50_000_000).optional(),
 })
+
+const aed = () => z.coerce.number().min(0).max(50_000_000).optional()
+const text = (max: number) => z.string().trim().max(max).optional()
 
 const createCaseLoginSchema = z.object({
   propertyDetails: z.object({
@@ -54,17 +60,36 @@ const createCaseLoginSchema = z.object({
     isOffPlan: z.boolean().optional(),
     tenureYears: z.coerce.number().int().min(1).max(25).optional(),
     preferredBanks: z.array(z.string().trim().max(80)).max(5).optional(),
+    propertyStatus: text(40),
+    downPaymentAed: z.coerce.number().min(0).max(500_000_000).optional(),
   }),
+  // Step by step as the phone app's enquiry: client details, employment and income, liabilities.
   mainApplicant: z.object({
     fullName: z.string().trim().min(2).max(120),
     workEmail: z.string().trim().email().max(160).optional(),
     email: z.string().trim().email().max(160).optional(),
     phone: z.string().trim().min(6).max(40),
+    whatsapp: text(40),
+    nationality: text(60),
+    dateOfBirth: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date of birth: YYYY-MM-DD').optional(),
+    maritalStatus: text(20),
+    dependents: z.coerce.number().int().min(0).max(20).optional(),
     residency: z.string().trim().max(40).optional(),
     employmentType: z.string().trim().max(40).optional(),
     employerOrCompanyName: z.string().trim().max(160).optional(),
-    monthlyIncomeAed: z.coerce.number().min(0).max(50_000_000).optional(),
-    existingEmisAed: z.coerce.number().min(0).max(50_000_000).optional(),
+    jobTitle: text(100),
+    yearsInJob: z.coerce.number().min(0).max(60).optional(),
+    monthlyIncomeAed: aed(),
+    otherIncomeAed: aed(),
+    salaryBank: text(80),
+    personalLoanEmiAed: aed(),
+    carLoanEmiAed: aed(),
+    existingMortgageEmiAed: aed(),
+    otherEmiAed: aed(),
+    creditCardLimitsAed: aed(),
+    existingEmisAed: aed(),
+    aecbStatus: text(40),
+    liabilitiesNotes: text(2000),
   }),
   coApplicants: z.array(coApplicantSchema).max(MAX_CO_APPLICANTS).optional(),
   /** One co-applicant, as older clients send it; ignored when coApplicants is sent. */
@@ -74,6 +99,9 @@ const createCaseLoginSchema = z.object({
   permanentRef: z.string().trim().max(40).optional(),
   leadChannel: z.string().trim().max(60).optional(),
   partnerRef: z.string().trim().max(40).optional(),
+  referredBy: text(140),
+  referrerPhone: text(40),
+  marketingConsent: z.enum(['Opted in', 'Opted out', 'Unknown']).optional(),
   pipelineStage: z.string().trim().max(40).optional(),
   initialClientNote: z.string().trim().max(2000).optional(),
   internalStaffNote: z.string().trim().max(2000).optional(),
@@ -218,6 +246,7 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
       permanentRef: parsed.permanentRef ?? null,
       leadChannel: parsed.leadChannel || 'Direct Advisor Login',
       partnerRef: parsed.partnerRef,
+      referral: { referredBy: parsed.referredBy, referrerPhone: parsed.referrerPhone, marketingConsent: parsed.marketingConsent },
       pipelineStage: (parsed.pipelineStage as StageCode) || '04_COLLECT_PAPERS',
       propertyDetails: parsed.propertyDetails,
       mainApplicant: {
@@ -299,9 +328,9 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
           let totalBytes = 0
           for await (const chunk of part.file) {
             totalBytes += chunk.length
-            if (totalBytes > 12 * 1024 * 1024) {
+            if (totalBytes > MAX_RECORD_FILE_BYTES) {
               part.file.resume()
-              throw new HttpError(413, 'Document exceeds 12 MB limit')
+              throw new HttpError(413, 'Document is larger than 25 MB')
             }
             chunks.push(chunk)
           }
@@ -317,8 +346,8 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
       if (typeof b.base64 === 'string' && b.base64.trim()) {
         const raw = b.base64.includes(',') ? b.base64.split(',').pop()! : b.base64
         fileBuffer = Buffer.from(raw, 'base64')
-        if (fileBuffer.byteLength > 12 * 1024 * 1024) {
-          throw new HttpError(413, 'Document exceeds 12 MB limit')
+        if (fileBuffer.byteLength > MAX_RECORD_FILE_BYTES) {
+          throw new HttpError(413, 'Document is larger than 25 MB')
         }
       }
     }

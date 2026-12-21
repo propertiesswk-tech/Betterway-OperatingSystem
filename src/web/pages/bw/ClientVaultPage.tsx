@@ -421,6 +421,7 @@ export function ClientVaultPage() {
                               <input
                                 type="file"
                                 className="hidden"
+                                aria-label={`Upload ${doc.name} for ${documentOwnerLabel(doc.owner, activeCase)}`}
                                 disabled={busy}
                                 onChange={(ev) => {
                                   const f = ev.target.files?.[0];

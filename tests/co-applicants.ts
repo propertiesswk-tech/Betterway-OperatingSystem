@@ -15,7 +15,8 @@ const { syncSchema } = await import('../src/server/schema')
 const { seedReference } = await import('../src/server/seed')
 const { setLocalStorageRootForTests } = await import('../src/server/integrations/storage')
 const { buildApp, COOKIE } = await import('../src/server/app')
-const { CORE_DOCUMENT_CHECKLIST, MAX_CO_APPLICANTS, employmentProfileLabel, readCoApplicants } = await import('../src/shared/mortgage/workflow')
+const { CORE_DOCUMENT_CHECKLIST, MAX_CO_APPLICANTS, employmentForResidency, employmentProfileLabel, readCoApplicants, residencyLabel, residencyValue } =
+  await import('../src/shared/mortgage/workflow')
 const { statementHolder } = await import('../src/shared/mortgage/statement-requirements')
 
 setLocalStorageRootForTests(path.join(tmpDir, 'uploads'))
@@ -168,13 +169,108 @@ try {
     assert.deepEqual(namesOf(nrDocs, 'co_borrower'), namesOf(nrDocs, 'main_applicant'))
     assert.deepEqual(caseRow(nonResident.json.caseLogin.refId), { employment_profile: 'non_resident_salaried', residency: 'non_resident' })
 
+    // ---- 11. Residency: a UAE national has no visa (family book instead), a non-resident gets the non-resident set ----
+    const national = await create({
+      mainApplicant: { ...MAIN, residency: 'UAE national' },
+      coApplicants: [{ fullName: 'Noura Haddad' }, { fullName: 'Omar Haddad', residency: 'UAE resident (expat)' }],
+    })
+    assert.equal(national.status, 201, national.body)
+    const natDocs = national.json.caseLogin.documents
+    assert.ok(!namesOf(natDocs, 'main_applicant').includes('UAE Residency Visa Page'), 'a UAE national is not asked for a residency visa')
+    assert.ok(namesOf(natDocs, 'main_applicant').includes('Family Book (Khulasat Al Qaid)'), 'a UAE national is asked for the family book')
+    assert.ok(namesOf(natDocs, 'main_applicant').includes('Emirates ID (Front & Back)'))
+    assert.deepEqual(namesOf(natDocs, 'co_borrower'), namesOf(natDocs, 'main_applicant'), 'a co-applicant with no residency takes the main one')
+    assert.ok(namesOf(natDocs, 'co_borrower_2').includes('UAE Residency Visa Page'), 'an expat co-applicant needs the visa page')
+    assert.ok(!namesOf(natDocs, 'co_borrower_2').includes('Family Book (Khulasat Al Qaid)'))
+    assert.equal(caseRow(national.json.caseLogin.refId)?.residency, 'uae_national')
+
+    // Residency alone (employment left "salaried") gives a non-resident the non-resident documents
+    const nrByResidency = await create({ mainApplicant: { ...MAIN, residency: 'Non-resident' } })
+    assert.equal(nrByResidency.status, 201, nrByResidency.body)
+    const nrrDocs = namesOf(nrByResidency.json.caseLogin.documents, 'main_applicant')
+    assert.ok(nrrDocs.includes('Home Country National ID, Utility Bill & HR Verification Email'))
+    assert.ok(!nrrDocs.includes('Emirates ID (Front & Back)'))
+    assert.equal(caseRow(nrByResidency.json.caseLogin.refId)?.residency, 'non_resident')
+    assert.equal(residencyValue('UAE Resident (Expat)'), 'expat_resident', 'older saved text still reads')
+    assert.equal(residencyValue('International'), 'expat_resident', '"national" inside another word is not a UAE national')
+    assert.equal(residencyLabel('uae_national'), 'UAE national')
+    assert.equal(employmentForResidency('salaried', 'non_resident'), 'non_resident_salaried')
+    assert.equal(employmentForResidency('non_resident_self_employed', 'expat_resident'), 'self_employed_full')
+
+    // ---- 12. The step-by-step form's details are kept: client, income, liabilities, property, source ----
+    const detailed = await create({
+      mainApplicant: {
+        ...MAIN,
+        whatsapp: '+971501112299',
+        nationality: 'Jordanian',
+        dateOfBirth: '1988-04-23',
+        maritalStatus: 'Married',
+        dependents: 2,
+        residency: 'UAE resident (expat)',
+        employerOrCompanyName: 'Emaar',
+        jobTitle: 'Engineer',
+        yearsInJob: 4,
+        otherIncomeAed: 5_000,
+        salaryBank: 'ENBD',
+        personalLoanEmiAed: 2_000,
+        creditCardLimitsAed: 30_000,
+        existingEmisAed: 2_000,
+        aecbStatus: 'Clean',
+        liabilitiesNotes: 'One personal loan',
+      },
+      propertyDetails: { ...PROPERTY, transactionType: 'Off-Plan Mortgage', propertyStatus: 'Off-plan', downPaymentAed: 600_000, isOffPlan: true },
+      coApplicants: [{ fullName: 'Lina Haddad', residency: 'UAE resident (expat)', monthlyIncomeAed: 15_000, existingEmisAed: 1_000, employerOrCompanyName: 'DHA' }],
+      leadChannel: 'Referral',
+      referredBy: 'Agent Sara',
+      referrerPhone: '+971509998877',
+      marketingConsent: 'Opted in',
+    })
+    assert.equal(detailed.status, 201, detailed.body)
+    const dc = detailed.json.caseLogin
+    for (const [k, v] of Object.entries({ nationality: 'Jordanian', dateOfBirth: '1988-04-23', dependents: 2, jobTitle: 'Engineer', aecbStatus: 'Clean', creditCardLimitsAed: 30_000 })) {
+      assert.equal(dc.mainApplicant[k], v, `mainApplicant.${k} is kept`)
+    }
+    assert.equal(dc.propertyDetails.transactionType, 'Off-Plan Mortgage')
+    assert.equal(dc.propertyDetails.propertyStatus, 'Off-plan')
+    assert.equal(dc.propertyDetails.downPaymentAed, 600_000)
+    assert.equal(dc.coApplicants[0].monthlyIncomeAed, 15_000)
+    assert.equal(dc.coApplicants[0].employerOrCompanyName, 'DHA')
+    assert.equal(dc.leadChannel, 'Referral')
+    assert.equal(dc.informationSheet.referredBy, 'Agent Sara')
+    assert.equal(dc.informationSheet.marketingConsent, 'Opted in')
+    assert.equal((await create({ mainApplicant: { ...MAIN, dateOfBirth: '23/04/1988' } })).status, 400, 'a date of birth must be YYYY-MM-DD')
+
+    // ---- 13. Checklist documents up to 25 MB upload (a 13 MB scan used to be refused at 12 MB) ----
+    const boundary = '----bwCoAppUpload'
+    const bigScan = Buffer.alloc(13 * 1024 * 1024, 0x41)
+    const firstDoc = dc.documents.find((d: any) => d.owner === 'main_applicant')
+    const multipart = (docId: string, buf: Buffer) =>
+      Buffer.concat([
+        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="docId"\r\n\r\n${docId}\r\n`),
+        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="scan.pdf"\r\nContent-Type: application/pdf\r\n\r\n`),
+        buf,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ])
+    const upload = async (buf: Buffer) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/case-logins/${dc.id}/documents`,
+        headers: { ...advisor, 'content-type': `multipart/form-data; boundary=${boundary}` },
+        payload: multipart(firstDoc.id, buf),
+      })
+    const bigRes = await upload(bigScan)
+    assert.equal(bigRes.statusCode, 200, bigRes.body)
+    assert.equal(JSON.parse(bigRes.body).caseLogin.documents.find((d: any) => d.id === firstDoc.id).status, 'uploaded')
+    const tooBig = await upload(Buffer.alloc(26 * 1024 * 1024, 0x41))
+    assert.equal(tooBig.statusCode, 413, tooBig.body)
+
     assert.equal(employmentProfileLabel('self_employed_low_doc'), 'Self-employed (low-doc)')
     assert.equal(employmentProfileLabel('Salaried'), 'Salaried', 'older free-text values show as saved')
     assert.equal(employmentProfileLabel(undefined), 'Salaried')
 
     await app.close()
   })
-  console.log(`PASS: co-applicants (up to ${MAX_CO_APPLICANTS} per case, each with the main applicant's documents for their employment type, portal, deals board, studio, older single co-borrower)`)
+  console.log(`PASS: co-applicants (up to ${MAX_CO_APPLICANTS} per case, each with the main applicant's documents for their employment type and residency, step-by-step details, 25 MB documents, portal, deals board, studio, older single co-borrower)`)
 } finally {
   await pgPubSub.close()
   if (isPg) (testDb as any).dropSchema?.()
