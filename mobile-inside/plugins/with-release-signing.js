@@ -1,5 +1,5 @@
 // Signs Android release builds with the upload keystore supplied by CI env vars,
-// enforces arm64-v8a ABI filtering (stripping ~92 MB of dead x86/x86_64/32-bit binaries),
+// enforces ARM-only ABI filtering (arm64-v8a + armeabi-v7a for 32-bit phones; strips x86/x86_64 emulator binaries),
 // and ensures DEFLATE JNI compression (useLegacyPackaging).
 const { withAppBuildGradle } = require('expo/config-plugins');
 
@@ -15,7 +15,7 @@ const RELEASE_CONFIG = `
 
 const NDK_ABI_BLOCK = `
         ndk {
-            abiFilters "arm64-v8a"
+            abiFilters "arm64-v8a", "armeabi-v7a"
         }`;
 
 const LEGACY_JNI_BLOCK = `

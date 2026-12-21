@@ -42,7 +42,7 @@ export default function InsideLatestAppsScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const cfg = Constants.expoConfig;
-  const currentVersion = String(cfg?.version ?? '1.3.3');
+  const currentVersion = String(cfg?.version ?? '1.3.4');
   const currentBuild = Number(Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 9) || 9;
 
   const fetchReleases = useCallback(async () => {
@@ -144,8 +144,8 @@ export default function InsideLatestAppsScreen() {
           'Betterway Inside',
           'LiveKit HD Calling, Always-On Alerts, Social Media Hub & Client Vault',
           insideRel,
-          '1.3.3',
-          12,
+          '1.3.4',
+          13,
           '/api/public/inside/apk',
           true,
         )}

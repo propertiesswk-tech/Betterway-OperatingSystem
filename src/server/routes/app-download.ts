@@ -75,12 +75,12 @@ const CHANNEL_DEFAULTS: Record<
   inside: {
     appName: 'Betterway Inside',
     packageId: 'com.betterwaymortgages.inside',
-    defaultVersion: '1.3.3',
-    defaultBuild: 12,
+    defaultVersion: '1.3.4',
+    defaultBuild: 13,
     settingKey: 'release:inside_latest',
     tag: 'inside-latest',
     iconUrl: '/brand/betterway-inside-ios-icon-3d.png',
-    defaultNotes: 'Betterway Inside v1.3.3 — New brand app icon from the Betterway brand kit',
+    defaultNotes: 'Betterway Inside v1.3.4 — Installs on 32-bit Android phones too',
   },
 }
 
