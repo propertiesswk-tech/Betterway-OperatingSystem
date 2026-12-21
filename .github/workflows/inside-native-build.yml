@@ -30,9 +30,9 @@ permissions:
   contents: read
 
 env:
-  APP_VERSION: '1.3.4'
+  APP_VERSION: '1.3.5'
   # Android versionCode matching mobile-inside/app.json
-  APP_BUILD: '13'
+  APP_BUILD: '14'
 
 jobs:
   verify:
@@ -224,3 +224,37 @@ jobs:
             -H "Content-Type: application/json" \
             -H "x-betterway-signature: ${SIG}" \
             -d "${PAYLOAD}" || echo "::warning::Webhook notification failed."
+
+  play-internal:
+    name: Upload AAB to Google Play internal testing
+    needs: [verify, build-android]
+    if: always() && needs.verify.result == 'success' && needs.build-android.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - name: Check Play credentials
+        id: creds
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::warning::PLAY_SERVICE_ACCOUNT_JSON not set: skipped Google Play internal testing upload."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.creds.outputs.ok == 'true'
+        with:
+          name: Betterway-Inside-Android
+          path: dist
+      # v1.1.5, pinned by commit
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5
+        if: steps.creds.outputs.ok == 'true'
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.betterwaymortgages.inside
+          releaseFiles: dist/Betterway-Inside-Android-v${{ env.APP_VERSION }}.aab
+          track: internal
+          # 'draft' until the app's first release is rolled out in Play Console, then 'completed'
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+          releaseName: v${{ env.APP_VERSION }} (${{ env.APP_BUILD }})
