@@ -115,7 +115,11 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
     record[titleField] || record.title || record.client_name || record.full_name || record.reference_no || id,
   );
   const phoneVal = record.phone ? String(record.phone) : record.client_phone ? String(record.client_phone) : undefined;
-  const entries = Object.entries(record).filter(([k]) => !['password_hash', 'totp_secret'].includes(k));
+  // The server names each linked record in `_labels` (e.g. the person holding a position), so show that, not its id.
+  const labels = (record._labels && typeof record._labels === 'object' ? record._labels : {}) as Record<string, unknown>;
+  const entries = Object.entries(record).filter(
+    ([k]) => !['password_hash', 'totp_secret', '_labels', '_title', 'maskedFields'].includes(k),
+  );
 
   return (
     <div className="space-y-4">
@@ -169,6 +173,8 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
               const display =
                 v === null || v === undefined || v === ''
                   ? '—'
+                  : labels[k]
+                    ? String(labels[k])
                   : /amount|price|salary|loan|fee|aed|income/i.test(k) && !Number.isNaN(Number(v))
                     ? fmtMoney(Number(v))
                     : /_at$|date$/i.test(k) && typeof v === 'string'

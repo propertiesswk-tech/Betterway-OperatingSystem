@@ -12,6 +12,9 @@ import { FormAttachmentField } from './FormAttachmentField';
 import { FormProgressStrip } from './motion/CorporatePrimitives21';
 import { FormCustomiser, useFormCustomisation } from './office/FormCustomiser';
 
+/** Defaults the server resolves itself when a field is left out (see `defaultValue` in the engine). */
+const SERVER_FILLED_DEFAULTS = new Set(['me', 'today', 'now']);
+
 export function EntityForm({ entity, id }: { entity: string; id?: string }) {
   const isEdit = Boolean(id && id !== 'new');
   const { entities } = useMeta();
@@ -29,6 +32,14 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
 
   useEffect(() => {
     if (!isEdit || !id) {
+      // A new record starts with each field's default (e.g. Active ticked), as the server would save it.
+      // 'me', 'today' and 'now' stay blank: the server fills them with the signed-in person, date or time.
+      const defaults = (def?.fields || []).filter(
+        (f) => f.default !== undefined && f.default !== null && !SERVER_FILLED_DEFAULTS.has(String(f.default)),
+      );
+      if (defaults.length) {
+        setValues((prev) => ({ ...Object.fromEntries(defaults.map((f) => [f.name, f.default])), ...prev }));
+      }
       setLoading(false);
       return;
     }
@@ -42,7 +53,7 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
       })
       .catch((err) => setTopError(extractErrorMessage(err)))
       .finally(() => setLoading(false));
-  }, [entity, id, isEdit]);
+  }, [entity, id, isEdit, def]);
 
   const fields: WebEntityField[] = def?.fields || [
     { name: 'name', label: 'Title / Name', type: 'text', required: true },
@@ -157,9 +168,9 @@ export function EntityForm({ entity, id }: { entity: string; id?: string }) {
                           onChange={(v) => setVal(f.name, v)}
                           options={f.options}
                         />
-                      ) : f.type === 'ref' && f.refEntity ? (
+                      ) : f.type === 'ref' && (f.refEntity || f.ref) ? (
                         <RefSelect
-                          entity={f.refEntity}
+                          entity={(f.refEntity || f.ref)!}
                           value={String(val ?? '')}
                           onChange={(v) => setVal(f.name, v)}
                         />
