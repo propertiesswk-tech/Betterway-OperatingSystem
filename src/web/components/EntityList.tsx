@@ -72,7 +72,13 @@ export function EntityList({
 
   const columns = (def?.fields || []).filter((f) => f.listColumn !== false).slice(0, 6);
   const fallbackKeys =
-    rows[0] ? Object.keys(rows[0]).filter((k) => !['id', 'created_at', 'updated_at', 'deleted_at'].includes(k)).slice(0, 5) : [];
+    rows[0] ? Object.keys(rows[0]).filter((k) => !['id', 'created_at', 'updated_at', 'deleted_at', '_labels', '_title', 'maskedFields'].includes(k)).slice(0, 5) : [];
+
+  /** The server names each linked record in `_labels` (e.g. the person holding a position); show that, not its id. */
+  function labelOf(row: Record<string, unknown>, key: string): unknown {
+    const labels = row._labels;
+    return labels && typeof labels === 'object' ? (labels as Record<string, unknown>)[key] || undefined : undefined;
+  }
 
   function formatCell(key: string, value: unknown, type?: string) {
     if (value === null || value === undefined || value === '') return '—';
@@ -189,12 +195,12 @@ export function EntityList({
                       {columns.length > 0
                         ? columns.map((c) => (
                             <td key={c.name} className="px-4 py-3 whitespace-nowrap max-w-xs truncate">
-                              {formatCell(c.name, r[c.name], c.type)}
+                              {formatCell(c.name, labelOf(r, c.name) ?? r[c.name], c.type)}
                             </td>
                           ))
                         : fallbackKeys.map((k) => (
                             <td key={k} className="px-4 py-3 whitespace-nowrap max-w-xs truncate">
-                              {formatCell(k, r[k])}
+                              {formatCell(k, labelOf(r, k) ?? r[k])}
                             </td>
                           ))}
                       <td className="px-4 py-3 text-right whitespace-nowrap">

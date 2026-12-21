@@ -31,7 +31,11 @@ export interface WebEntityField {
   required?: boolean;
   options?: Array<string | { value: string; label: string }>;
   refEntity?: string;
+  /** The server's field definitions name the linked record type `ref`. */
+  ref?: string;
   refLabel?: string;
+  /** Value a new record starts with (e.g. Active ticked). */
+  default?: unknown;
   listColumn?: boolean;
   searchable?: boolean;
   readonly?: boolean;

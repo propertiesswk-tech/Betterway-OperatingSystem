@@ -79,6 +79,27 @@ try {
     const seat1Id = idOf(seat1)
     const seat2Id = idOf(seat2)
 
+    // ---- 2b. The web form can set positions up: people and positions are picked from lists, Active starts ticked,
+    //          and the list shows names, not record numbers ----
+    const meta = await call(admin, 'GET', '/api/meta')
+    const posFields: Array<{ name: string; type: string; ref?: string; default?: unknown }> = meta.json.entities?.positions?.fields ?? []
+    const fieldOf = (name: string) => posFields.find(f => f.name === name)
+    assert.equal(fieldOf('holder_user_id')?.type, 'ref')
+    assert.equal(fieldOf('holder_user_id')?.ref, 'users', 'the form learns the holder is picked from people')
+    assert.equal(fieldOf('reports_to_id')?.ref, 'positions')
+    assert.equal(fieldOf('active')?.default, true, 'a new position starts active')
+    const people = await call(admin, 'GET', '/api/e/users/lookup?limit=100')
+    assert.ok(people.json.items.some((i: { id: unknown }) => String(i.id) === String(manager.id)), 'the holder list offers staff')
+    const listed = await call(admin, 'GET', '/api/e/positions?limit=100')
+    const seat1Row = (listed.json.rows ?? listed.json.items).find((r: { id: unknown }) => String(r.id) === seat1Id)
+    assert.equal(seat1Row._labels?.reports_to_id, 'Team Manager — Sales & Business Development', 'the list names the position reported to')
+    assert.ok(seat1Row._labels?.holder_user_id, 'the list names the holder')
+    const webSrc = (file: string) => fs.readFileSync(path.join(process.cwd(), 'src/web/components', file), 'utf8')
+    assert.match(webSrc('EntityForm.tsx'), /f\.refEntity \|\| f\.ref/, 'the form shows a picker for linked records')
+    assert.match(webSrc('EntityForm.tsx'), /f\.default !== undefined/, 'the form starts new records with field defaults')
+    assert.match(webSrc('EntityList.tsx'), /_labels/, 'the list shows linked names')
+    assert.match(webSrc('RecordView.tsx'), /_labels/, 'the record page shows linked names')
+
     // ---- 3. The Team Manager now sees their own team only; other leaders keep seeing everyone ----
     const scoped = await call(manager, 'GET', '/api/v1/team-day')
     assert.ok(staffIds(scoped).includes(String(advisor1.id)), 'team member listed')
