@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { Badge, Card, Chip, EmptyState, ErrorBanner, KpiTile, Row, Skeleton, Txt } from '@/components/ui';
 import { clockDubai, dayLabel, shiftDate, todayDubai } from '@/lib/format';
-import { itemLine, kindMeta, PLAN_STATE_META, WORK_KINDS, type Attendance, type PlanItem, type WorkEntry } from '@/lib/staff-day';
+import { itemLine, kindCount, kindMeta, PLAN_STATE_META, WORK_KINDS, type Attendance, type PlanItem, type WorkEntry } from '@/lib/staff-day';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
@@ -57,6 +57,8 @@ type MyTeam = {
     updates: TeamUpdate[];
   } | null;
 };
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * The team built from positions (Positions & Teams in the web OS): the leader sees each position's day in full;
@@ -127,7 +129,7 @@ export default function MyTeamScreen() {
               value={`${team.totals.checkedIn}/${team.totals.people}`}
               hint={!d.working ? 'Day off' : team.totals.late ? `${team.totals.late} late` : undefined}
             />
-            <KpiTile icon="tasks" label="Work logged" value={String(team.totals.workLogged)} hint={`${team.totals.enquiries} enquiries · ${team.totals.caseLogins} case logins`} />
+            <KpiTile icon="tasks" label="Work logged" value={String(team.totals.workLogged)} hint={`${count(team.totals.enquiries, 'enquiry', 'enquiries')} · ${count(team.totals.caseLogins, 'case login', 'case logins')}`} />
             <KpiTile icon="checkCircle" label="Plan done" value={`${team.totals.planDone}/${team.totals.planned}`} tone={t.success} />
             <KpiTile
               icon="warning"
@@ -170,7 +172,10 @@ export default function MyTeamScreen() {
                   <Txt variant="caption" tone="faint" numberOfLines={1}>
                     {u.positionTitle}
                   </Txt>
-                  <Txt variant="caption">{u.text}</Txt>
+                  <Txt variant="caption">
+                    {u.type === 'work' && u.kind ? `${kindMeta(u.kind).one}: ` : ''}
+                    {u.text}
+                  </Txt>
                   {u.detail ? (
                     <Txt variant="caption" tone="muted">
                       {u.detail}
@@ -242,10 +247,10 @@ function PositionCard({ p, date, working, past }: { p: Position; date: string; w
       <Txt variant="caption" tone="muted" style={{ marginTop: space.sm }}>
         {w?.total
           ? WORK_KINDS.filter((k) => w.byKind[k])
-              .map((k) => `${w.byKind[k]} ${kindMeta(k).label.toLowerCase()}`)
+              .map((k) => kindCount(k, w.byKind[k]))
               .join(' · ')
           : 'No work logged'}
-        {w && (w.enquiries || w.caseLogins || w.tasksDone) ? ` — ${w.enquiries} enquiries filed, ${w.caseLogins} case logins, ${w.tasksDone} tasks done` : ''}
+        {w && (w.enquiries || w.caseLogins || w.tasksDone) ? ` — ${count(w.enquiries, 'enquiry', 'enquiries')} filed, ${count(w.caseLogins, 'case login', 'case logins')}, ${count(w.tasksDone, 'task', 'tasks')} done` : ''}
       </Txt>
       <Txt variant="caption" tone={plan?.notDone ? (past ? 'danger' : 'warning') : plan?.total ? 'success' : 'faint'} style={{ marginTop: 4 }}>
         {plan?.total ? `Plan: ${plan.done} of ${plan.total} done${plan.notDone ? ` · ${plan.notDone} ${past ? 'not done' : 'open'}` : ''}` : 'No plan made for this day'}

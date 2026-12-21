@@ -125,6 +125,33 @@ try {
     syncSchema()
     await seedReference()
 
+    // 2b. Migration 027: only the old saved weekday pair (09:00–18:00) moves to 09:30–18:30; other saved hours stay.
+    {
+      const { setSettings } = await import('../src/server/settings')
+      const setRaw = (k: string, v: string) =>
+        q.run(
+          'INSERT INTO settings(key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+          k,
+          JSON.stringify(v),
+          new Date().toISOString(),
+        )
+      const weekday = () =>
+        ['duty_mon_fri_start', 'duty_mon_fri_end'].map(k => JSON.parse(q.get<{ value: string }>('SELECT value FROM settings WHERE key = ?', k)!.value))
+      const rerun027 = (start: string, end: string) => {
+        setRaw('duty_mon_fri_start', start)
+        setRaw('duty_mon_fri_end', end)
+        q.run(`DELETE FROM schema_migrations WHERE id = '027_weekday_duty_hours_0930_1830'`)
+        syncSchema()
+        return weekday()
+      }
+      assert.deepEqual(rerun027('09:00', '18:00'), ['09:30', '18:30'], 'saved old defaults 09:00–18:00 move to 09:30–18:30')
+      assert.deepEqual(rerun027('09:00', '17:00'), ['09:00', '17:00'], 'other saved weekday hours stay as they are')
+      assert.deepEqual(rerun027('09:00', '18:30'), ['09:00', '18:30'], 'only the exact old pair moves')
+      assert.deepEqual(rerun027('08:30', '18:00'), ['08:30', '18:00'], 'only the exact old pair moves')
+      q.run(`DELETE FROM settings WHERE key IN ('duty_mon_fri_start', 'duty_mon_fri_end')`)
+      setSettings({}) // drop the cached settings so the rest of this test reads the defaults
+    }
+
     const app = await buildApp()
     const password = process.env.BW_DEFAULT_STAFF_PASSWORD!
 

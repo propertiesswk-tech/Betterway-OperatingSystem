@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { Badge, Card, Chip, EmptyState, ErrorBanner, KpiTile, Row, Skeleton, Txt } from '@/components/ui';
 import { dayLabel, shiftDate, todayDubai } from '@/lib/format';
-import { itemLine, kindMeta, PLAN_STATE_META, WORK_KINDS, type Attendance, type PlanItem } from '@/lib/staff-day';
+import { itemLine, kindCount, kindMeta, PLAN_STATE_META, WORK_KINDS, type Attendance, type PlanItem } from '@/lib/staff-day';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
@@ -113,7 +113,7 @@ export default function TeamDayScreen() {
                 <Txt variant="caption" tone="muted" style={{ marginTop: space.sm }}>
                   {s.work.total
                     ? WORK_KINDS.filter((k) => s.work.byKind[k])
-                        .map((k) => `${s.work.byKind[k]} ${kindMeta(k).label.toLowerCase()}`)
+                        .map((k) => kindCount(k, s.work.byKind[k]))
                         .join(' · ')
                     : 'No work logged'}
                   {s.work.enquiries || s.work.caseLogins || s.work.tasksDone

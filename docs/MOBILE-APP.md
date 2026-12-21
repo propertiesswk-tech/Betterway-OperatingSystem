@@ -4,7 +4,7 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
 
 | Platform / App | Package ID & Version | Workflow & Portal | Core Purpose |
 |---|---|---|---|
-| **Betterway OS** (`mobile-native/`) | `com.betterwaymortgages.os` · v`4.5.0` (`versionCode: 57`) | `.github/workflows/mobile-android.yml` (`mobile-latest`, `/get-app`) | Full brokerage operations: Command / Today, 2-of-2 Biometric Owner Approvals, 12-stage Pipeline, Advisor Desk, 12 CBUAE Calculators, Document Studio & Scan-to-PDF, Reception QR Check-in, Field Duty GPS/SOS, Mortgage Academy |
+| **Betterway OS** (`mobile-native/`) | `com.betterwaymortgages.os` · v`4.6.0` (`versionCode: 58`) | `.github/workflows/mobile-android.yml` (`mobile-latest`, `/get-app`) | Full brokerage operations: Command / Today, 2-of-2 Biometric Owner Approvals, 12-stage Pipeline, Advisor Desk, 12 CBUAE Calculators, Document Studio & Scan-to-PDF, Reception QR Check-in, Field Duty GPS/SOS, Mortgage Academy |
 | **Betterway Inside** (`mobile-inside/`) | `com.betterwaymortgages.inside` · v`1.3.3` (`versionCode: 12`) | `.github/workflows/inside-native-build.yml` (`inside-latest`, `/get-inside`) | Always-on messenger & dialer: Kotlin `BwLiveService` foreground SSE + live-ack, LiveKit voice/video calling (`IncomingCallActivity`), Zadarma Cloud PBX dialer, WhatsApp Business inbox, masked Client Vault with `FLAG_SECURE`, Advisor Desk, Mortgage Academy |
 | **iPhone / iPad PWA** | Safari → `https://os.betterwaymortgages.ae` → **Add to Home Screen** | Served directly from `public/manifest.webmanifest` & `public/inside-manifest.webmanifest` | Instant web-pushed mobile workspace with zero App Store binary |
 

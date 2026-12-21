@@ -20,6 +20,9 @@ export const WORK_KIND_META: Record<WorkKind, { label: string; one: string; icon
 
 export const kindMeta = (k: string) => WORK_KIND_META[(WORK_KINDS as readonly string[]).includes(k) ? (k as WorkKind) : 'OTHER'];
 
+/** "1 meeting", "3 meetings": a count of one kind of work. */
+export const kindCount = (k: string, n: number) => `${n} ${(n === 1 ? kindMeta(k).one : kindMeta(k).label).toLowerCase()}`;
+
 export type WorkEntry = {
   id: string;
   date: string;
