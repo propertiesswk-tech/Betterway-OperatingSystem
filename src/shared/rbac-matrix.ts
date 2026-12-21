@@ -669,6 +669,7 @@ export const ENTITY_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> =
 
   // HR & People
   employees: 'governance.hr_360_dossiers',
+  positions: 'governance.hr_360_dossiers',
   attendance: 'governance.hr_360_dossiers',
   leave_requests: 'governance.hr_360_dossiers',
   immigration_cases: 'governance.hr_360_dossiers',
@@ -720,7 +721,7 @@ export const MODULE_TO_RBAC_PERMS: Readonly<Record<string, readonly string[]>> =
 
 /**
  * Maps EVERY Sidebar & App Launcher navigation item ID to its required RBAC permission(s).
- * Items omitted here (`home`, `sb-pin-home`, `profile`, `my-work`, `customise-ui`, `search`, `portal`, `partner-portal`)
+ * Items omitted here (`home`, `sb-pin-home`, `sb-pin-my-team`, `profile`, `my-work`, `customise-ui`, `search`, `portal`, `partner-portal`)
  * are personal/public workspace essentials always available to authenticated staff.
  */
 export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> = {
@@ -774,6 +775,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'sb-op-inside': 'tools.meetings_pbx_inside',
   'sb-op-work-automations': ['governance.admin_console', 'crm.routing_rules_manage'],
   'sb-op-team-hr': ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'],
+  'sb-op-positions': 'governance.hr_360_dossiers',
   'sb-op-reception-qr': ['governance.hr_360_dossiers', 'governance.admin_console'],
   'sb-op-digital-cards': ['crm.leads_create_edit', 'governance.hr_360_dossiers', 'tools.website_cms_studio'],
   'sb-op-meetings': 'tools.meetings_pbx_inside',
@@ -993,6 +995,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
 const ALWAYS_ALLOWED_PREFIXES = [
   '/',
   '/home',
+  '/my-team',
   '/onboarding-kits',
   '/profile',
   '/my-work',
@@ -1099,6 +1102,7 @@ const CANONICAL_SIDEBAR_CATALOG: ReadonlyArray<{
     items: [
       { id: 'sb-pin-owner', label: 'Owner Home', path: '/owner', ownerOnly: true },
       { id: 'sb-pin-home', label: 'Home', path: '/home', nonOwnerOnly: true },
+      { id: 'sb-pin-my-team', label: 'My Team', path: '/my-team' },
       { id: 'sb-pin-cold-calling', label: 'Cold Calling', path: '/cold-calling' },
       { id: 'sb-pin-mortgage-desk', label: 'Mortgage Desk', path: '/mortgage-desk' },
       { id: 'sb-pin-deals-board', label: '12-Step Deals Board', path: '/pipeline' },
@@ -1159,6 +1163,7 @@ const CANONICAL_SIDEBAR_CATALOG: ReadonlyArray<{
       { id: 'sb-op-inside', label: 'Betterway Inside', path: '/inside' },
       { id: 'sb-op-work-automations', label: 'Betterway Work & Automations', path: '/automations' },
       { id: 'sb-op-team-hr', label: 'Team & HR 360°', path: '/team' },
+      { id: 'sb-op-positions', label: 'Positions & Teams', path: '/e/positions' },
       { id: 'sb-op-company-vault', label: 'Company & Staff Vault', path: '/company-vault' },
       { id: 'sb-op-onboarding-kits', label: 'Onboarding & Brand Kits', path: '/onboarding-kits' },
       { id: 'sb-op-reception-qr', label: 'Reception QR & Poster', path: '/reception-qr' },

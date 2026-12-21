@@ -95,6 +95,8 @@ export type MyDay = {
   };
   followUps: { overdue: number; dueToday: number; upcoming: number; unscheduled: number } | null;
   bankLogins: { total: number; active: number; byStatus: Record<string, number>; withoutBank: number } | null;
+  /** The team this person's position belongs to (Positions & Teams); null until positions are set, absent on older servers. */
+  myTeam?: { id: string; name: string; viewerLeads: boolean; leaderTitle: string; leaderName: string; size: number } | null;
   team: {
     staff: number;
     checkedIn: number;

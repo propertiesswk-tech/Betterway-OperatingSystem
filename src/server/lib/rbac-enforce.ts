@@ -246,6 +246,7 @@ export function resolveRequiredApiPermission(
     matchPrefix(pathOnly, '/api/v1/daily-work') ||
     matchPrefix(pathOnly, '/api/v1/day-plan') ||
     pathOnly === '/api/v1/team-day' ||
+    pathOnly === '/api/v1/my-team' ||
     pathOnly === '/api/v1/attendance/history' ||
     pathOnly === '/api/v1/my-day' ||
     matchPrefix(pathOnly, '/api/v1/mobile') ||

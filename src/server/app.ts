@@ -24,6 +24,7 @@ import {
 } from './lib/website-security'
 import { ensureLiveRatesPersistenceRegistered } from './domain/live-rates-db'
 import { registerTaskAlerts } from './domain/task-alerts'
+import { registerPositionRules } from './domain/position-rules'
 import { HttpError } from './util'
 import { websiteCompatRoutes } from './routes/website-compat'
 import { clientPortalRoutes } from './routes/client-portal'
@@ -326,6 +327,7 @@ export async function buildApp(
   let getDemoDb: (() => Database.Database | null) | undefined = getDemoDbArg
   let extraRoutes: FastifyPluginAsync[] = extraRoutesArg ?? []
   registerTaskAlerts()
+  registerPositionRules()
 
   if (
     mainDbOrOpts &&

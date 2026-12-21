@@ -1,6 +1,8 @@
 // A staff member's day in the phone app: daily work, the next-day plan it is checked against,
 // follow-ups on their enquiries and the bank logins on their cases. Leaders (Owners, Office Admin and the managers)
-// also see each junior's day: attendance, work logged and which planned items were not done.
+// also see each junior's day: attendance, work logged and which planned items were not done. Teams follow positions
+// (domain/teams.ts): whoever holds a position sees the day of everyone holding a position below it, and everyone in a
+// team sees the team's board and updates on /api/v1/my-team.
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { z } from 'zod'
@@ -14,6 +16,7 @@ import { addDays, bad, forbidden, fromCents, notFound, nowIso, nowLocal, safeJso
 import { idOf, reqCtx } from './helpers'
 import { BW_ROLE_SENIORITY, isOwnerBwUser, resolveBwRole, type BwRole } from '../../shared/bw-staff-access'
 import { getDutyScheduleForDate } from '../../shared/uae-company-standards'
+import { ledUserIds, teamsForUser, type TeamInfo, type TeamMember } from '../domain/teams'
 
 // ----------------------------------------------------------------------------- kinds
 export const WORK_KINDS = ['CALL', 'VISIT', 'MEETING', 'BANK', 'DOCS', 'LOGIN', 'FOLLOW_UP', 'ENQUIRY', 'B2B', 'OTHER'] as const
@@ -41,10 +44,15 @@ function roleOf(user: SessionUser): BwRole | null {
   return user.isOwner || isOwnerBwUser(user) ? 'OWNER' : resolveBwRole(user)
 }
 
-/** Owners, Office Admin and the managers see their juniors' day. */
-export function canSeeTeamDay(user: SessionUser): boolean {
+/** Owners, Office Admin and the managers see their juniors' day by role. */
+function roleSeesTeamDay(user: SessionUser): boolean {
   const role = roleOf(user)
   return role === 'OWNER' || (!!role && TEAM_VIEW_ROLES.has(role))
+}
+
+/** Leaders by role, and anyone holding a position that has positions below it, see their people's day. */
+export function canSeeTeamDay(user: SessionUser): boolean {
+  return roleSeesTeamDay(user) || ledUserIds(user.id).size > 0
 }
 
 /** Owners, Office Admin, Team and Operations managers see every enquiry (as on /api/v1/leads). */
@@ -61,8 +69,9 @@ interface StaffLite {
 }
 
 /**
- * Staff whose day this viewer may see: themselves and everyone junior to them (a manager does not oversee another
- * manager at the same level); Owners see all staff. The Owners' own days are never listed.
+ * Staff whose day this viewer may see: themselves, the people holding positions below theirs, and (for leaders by
+ * role) everyone junior to them; a manager does not oversee another manager at the same level, and Owners see all
+ * staff. A Team Manager who leads a team by position sees that team only. The Owners' own days are never listed.
  */
 function visibleStaff(viewer: SessionUser): StaffLite[] {
   const rows = q.all<{ id: number; name: string; designation: string | null }>(
@@ -70,17 +79,20 @@ function visibleStaff(viewer: SessionUser): StaffLite[] {
   )
   const viewerRole = roleOf(viewer)
   const viewerRank = viewerRole ? BW_ROLE_SENIORITY[viewerRole] : 0
+  const led = ledUserIds(viewer.id)
+  const byRole = roleSeesTeamDay(viewer) && !(viewerRole === 'TEAM_MANAGER' && led.size > 0)
   const out: StaffLite[] = []
   for (const r of rows) {
     if (Number(r.id) === Number(viewer.id)) {
       out.push({ id: Number(r.id), name: r.name, designation: r.designation || '', role: viewerRole })
       continue
     }
-    if (!canSeeTeamDay(viewer)) continue
+    const inTeam = led.has(Number(r.id))
+    if (!inTeam && !byRole) continue
     const u = loadUser(Number(r.id))
     const role = u ? (u.isOwner ? 'OWNER' : resolveBwRole(u)) : null
     if (!role || role === 'OWNER') continue
-    if (viewerRole !== 'OWNER' && BW_ROLE_SENIORITY[role] >= viewerRank) continue
+    if (!inTeam && viewerRole !== 'OWNER' && BW_ROLE_SENIORITY[role] >= viewerRank) continue
     out.push({ id: Number(r.id), name: r.name, designation: r.designation || '', role })
   }
   return out
@@ -569,6 +581,168 @@ function teamDay(viewer: SessionUser, date: string) {
   }
 }
 
+// ----------------------------------------------------------------------------- my team (positions)
+type WorkDto = ReturnType<typeof entryDto>
+type PlanDto = ReturnType<typeof planDto>
+
+/** What a teammate who does not lead this person sees of their work: no client phone numbers or private notes. */
+function teamSafeEntry(e: WorkDto): WorkDto {
+  return { ...e, contactPhone: '', notes: '' }
+}
+function teamSafePlan(p: PlanDto): PlanDto {
+  return { ...p, contactPhone: '', notes: '' }
+}
+
+interface TeamUpdate {
+  at: string
+  userId: string
+  name: string
+  positionTitle: string
+  type: 'check_in' | 'check_out' | 'work' | 'reason' | 'enquiry' | 'case_login' | 'task_done'
+  kind: string | null
+  text: string
+  detail: string
+}
+
+/** The time `hh:mm` on a Dubai date, as an ISO instant. */
+function dubaiInstant(date: string, hm: string): string {
+  return new Date(`${date}T${hm}:00+04:00`).toISOString()
+}
+
+function teamUpdates(
+  people: Array<{ userId: number; name: string; positionTitle: string; full: boolean; entries: WorkDto[]; plan: PlanDto[]; attendance: ReturnType<typeof attendanceFor> }>,
+  date: string,
+): TeamUpdate[] {
+  const [start, end] = dubaiDayRange(date)
+  const out: TeamUpdate[] = []
+  for (const p of people) {
+    const base = { userId: String(p.userId), name: p.name, positionTitle: p.positionTitle }
+    if (p.attendance.checkIn) {
+      const late = p.attendance.lateMinutes > 0 ? ` (${p.attendance.lateMinutes} min late)` : ''
+      out.push({ ...base, at: dubaiInstant(date, p.attendance.checkIn), type: 'check_in', kind: null, text: `Checked in at ${p.attendance.checkIn}${late}`, detail: '' })
+    }
+    if (p.attendance.checkOut) {
+      out.push({ ...base, at: dubaiInstant(date, p.attendance.checkOut), type: 'check_out', kind: null, text: `Checked out at ${p.attendance.checkOut}`, detail: '' })
+    }
+    for (const e of p.entries) {
+      const who = [e.contactName, e.company, e.caseRef].filter(Boolean).join(' · ')
+      out.push({
+        ...base,
+        at: e.createdAt,
+        type: 'work',
+        kind: e.kind,
+        text: e.title,
+        detail: [who && who !== e.title ? who : '', e.outcome, e.planItemId ? 'From the plan' : ''].filter(Boolean).join(' — '),
+      })
+    }
+    for (const item of p.plan) {
+      if (item.state === 'done' || !item.missReason) continue
+      // A reason is given after the day, so it is shown at the end of that day.
+      out.push({ ...base, at: dubaiInstant(date, '23:59'), type: 'reason', kind: item.kind, text: `Not done: ${item.title}`, detail: `Reason: ${item.missReason}` })
+    }
+    const leads = q.all<{ lead_no: string | null; company: string | null; created_at: string }>(
+      `SELECT lead_no, company, created_at FROM leads WHERE deleted_at IS NULL AND created_by = ? AND created_at >= ? AND created_at <= ? ORDER BY id DESC LIMIT 50`,
+      p.userId,
+      start,
+      end,
+    )
+    for (const l of leads) {
+      out.push({ ...base, at: l.created_at, type: 'enquiry', kind: 'ENQUIRY', text: 'Filed a new enquiry', detail: [l.lead_no, p.full ? l.company : ''].filter(Boolean).join(' · ') })
+    }
+    const cases = q.all<{ ref_id: string; created_at: string }>(
+      `SELECT ref_id, created_at FROM case_logins WHERE deleted_at IS NULL AND created_by_user_id = ? AND created_date_dubai = ? ORDER BY id DESC LIMIT 50`,
+      p.userId,
+      date,
+    )
+    for (const c of cases) out.push({ ...base, at: c.created_at, type: 'case_login', kind: 'LOGIN', text: 'Opened a case login', detail: c.ref_id })
+    const tasks = q.all<{ title: string | null; updated_at: string }>(
+      `SELECT title, updated_at FROM tasks WHERE deleted_at IS NULL AND assignee_id = ? AND status = 'Done' AND updated_at >= ? AND updated_at <= ? ORDER BY id DESC LIMIT 50`,
+      p.userId,
+      start,
+      end,
+    )
+    for (const t of tasks) out.push({ ...base, at: t.updated_at, type: 'task_done', kind: null, text: `Finished a task: ${t.title || 'Task'}`, detail: '' })
+  }
+  return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 150)
+}
+
+/**
+ * One team's board for a date: each position, who holds it, their attendance, work and plan, and the team's updates.
+ * The viewer sees full detail for themselves and anyone whose day they may open (people below them, or everyone for
+ * Owners and leaders by role); teammates see each other's work without client phone numbers or private notes.
+ */
+function teamBoard(viewer: SessionUser, team: TeamInfo, date: string) {
+  const today = todayStr()
+  const fullFor = new Set(visibleStaff(viewer).map(s => s.id))
+  const positions: TeamMember[] = [team.leader, ...team.members]
+  const people: Parameters<typeof teamUpdates>[0] = []
+  const rows = positions.map(m => {
+    const base = {
+      positionId: m.positionId,
+      positionCode: m.positionCode,
+      positionTitle: m.positionTitle,
+      depth: m.depth,
+      isLeader: m.isLeader,
+      userId: m.userId,
+      name: m.name,
+      designation: m.designation,
+      vacant: !m.userId,
+      self: !!m.userId && Number(m.userId) === Number(viewer.id),
+    }
+    if (!m.userId) return { ...base, canOpenDay: false, attendance: null, work: null, plan: null, entries: [], planItems: [] }
+    const uid = Number(m.userId)
+    const full = fullFor.has(uid)
+    const entries = listDailyWork(uid, date)
+    const plan = listPlan(uid, date, today)
+    const attendance = attendanceFor(uid, date)
+    const open = plan.filter(p => p.state !== 'done')
+    people.push({ userId: uid, name: m.name, positionTitle: m.positionTitle, full, entries, plan, attendance })
+    return {
+      ...base,
+      canOpenDay: full,
+      attendance,
+      work: { total: entries.length, byKind: countByKind(entries), ...systemCounts(uid, date) },
+      plan: { total: plan.length, done: plan.length - open.length, notDone: open.length },
+      entries: full ? entries : entries.map(teamSafeEntry),
+      planItems: full ? plan : plan.map(teamSafePlan),
+    }
+  })
+  const filled = rows.filter(r => !r.vacant)
+  const isPast = date < today
+  return {
+    id: team.id,
+    name: team.name,
+    viewerLeads: team.viewerLeads,
+    positions: rows,
+    totals: {
+      positions: rows.length,
+      people: filled.length,
+      vacant: rows.length - filled.length,
+      checkedIn: filled.filter(r => r.attendance?.checkIn).length,
+      late: filled.filter(r => (r.attendance?.lateMinutes ?? 0) > 0).length,
+      planned: filled.reduce((n, r) => n + (r.plan?.total ?? 0), 0),
+      planDone: filled.reduce((n, r) => n + (r.plan?.done ?? 0), 0),
+      planMissed: isPast ? filled.reduce((n, r) => n + (r.plan?.notDone ?? 0), 0) : 0,
+      planPending: isPast ? 0 : filled.reduce((n, r) => n + (r.plan?.notDone ?? 0), 0),
+      workLogged: filled.reduce((n, r) => n + (r.work?.total ?? 0), 0),
+      enquiries: filled.reduce((n, r) => n + (r.work?.enquiries ?? 0), 0),
+      caseLogins: filled.reduce((n, r) => n + (r.work?.caseLogins ?? 0), 0),
+    },
+    updates: teamUpdates(people, date),
+  }
+}
+
+function teamSummary(team: TeamInfo) {
+  return {
+    id: team.id,
+    name: team.name,
+    viewerLeads: team.viewerLeads,
+    leaderTitle: team.leader.positionTitle,
+    leaderName: team.leader.name,
+    size: 1 + team.members.length,
+  }
+}
+
 /** Case logins this person may see, newest first (same row rules as the case-login screens). */
 function visibleCases(user: SessionUser, max = 300): Record<string, any>[] {
   const BATCH = 500
@@ -739,6 +913,11 @@ function myDay(user: SessionUser) {
     followUps,
     bankLogins,
     team: canSeeTeamDay(user) ? teamDay(user, today).totals : null,
+    // The team this person is in by position (the one they lead first), for the Home shortcut.
+    myTeam: (() => {
+      const first = teamsForUser(user.id)[0]
+      return first ? teamSummary(first) : null
+    })(),
   }
 }
 
@@ -907,10 +1086,31 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
   // ---- Team day (leaders): attendance, work logged and plan vs done, per person, for one date ----
   app.get('/api/v1/team-day', async req => {
     const viewer = staffOnly(req)
-    if (!canSeeTeamDay(viewer)) throw forbidden('Only Owners and managers see the team\'s day')
+    if (!canSeeTeamDay(viewer)) throw forbidden('Only Owners, managers and team leaders see the team\'s day')
     importLegacyDayLog()
     const qs = (req.query ?? {}) as Record<string, unknown>
     return { ok: true, ...teamDay(viewer, cleanDate(qs.date, todayStr())) }
+  })
+
+  // ---- My team (positions): the team board and its updates, for every member of the team ----
+  app.get('/api/v1/my-team', async req => {
+    const viewer = staffOnly(req)
+    importLegacyDayLog()
+    const qs = (req.query ?? {}) as Record<string, unknown>
+    const today = todayStr()
+    const asked = cleanDate(qs.date, today)
+    const date = asked > today ? today : asked
+    const working = getDutyScheduleForDate(new Date(`${date}T09:00:00+04:00`), loadSettings()).isWorkingDay
+    const teams = teamsForUser(viewer.id)
+    const chosen = teams.find(t => t.id === String(qs.team ?? '')) ?? teams[0]
+    return {
+      ok: true,
+      today,
+      date,
+      working,
+      teams: teams.map(teamSummary),
+      team: chosen ? teamBoard(viewer, chosen, date) : null,
+    }
   })
 
   // ---- Attendance history (own) ----

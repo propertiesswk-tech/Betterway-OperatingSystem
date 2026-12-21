@@ -87,6 +87,7 @@ jobs:
           npx tsx tests/website-compat.ts
           npx tsx tests/api-smoke-mortgage.ts
           npx tsx tests/staff-day-desk.ts
+          npx tsx tests/team-positions.ts
           npx tsx tests/record-files.ts
       - name: Verify production server boot & /api/health against PostgreSQL 16
         env:

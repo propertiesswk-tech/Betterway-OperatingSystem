@@ -62,6 +62,7 @@ import {
   TrendingUp,
   UserCheck,
   Users,
+  Network,
   Video,
   Wallet,
   Webhook,
@@ -1061,6 +1062,12 @@ const SIDEBAR_FOLDER_DEFS: ReadonlyArray<{
         accent: 'navy',
         canShow: (u) => Boolean(!u || !isOwnerBwUser(u)),
       }),
+      makeSidebarItem('sb-pin-my-team', 'My Team', '/my-team', Users, 'team-field', {
+        shortLabel: 'Team',
+        description: 'Your team by position: who is in, today\'s plan and work, and team updates.',
+        accent: 'emerald',
+        canShow: always,
+      }),
       makeSidebarItem('sb-pin-cold-calling', 'Cold Calling', '/cold-calling', PhoneCall, 'website-partners', {
         accent: 'navy',
       }),
@@ -1152,6 +1159,7 @@ const SIDEBAR_FOLDER_DEFS: ReadonlyArray<{
       makeSidebarItem('sb-op-inside', 'Betterway Inside', '/inside', PhoneCall, 'executive-comms', { badge: 'Live' }),
       makeSidebarItem('sb-op-work-automations', 'Betterway Work & Automations', '/automations', Workflow, 'tools-settings'),
       makeSidebarItem('sb-op-team-hr', 'Team & HR 360°', '/team', Users, 'team-field'),
+      makeSidebarItem('sb-op-positions', 'Positions & Teams', '/e/positions', Network, 'team-field'),
       makeSidebarItem('sb-op-company-vault', 'Company & Staff Vault', '/company-vault', FolderLock, 'money-compliance', { badge: 'Vault' }),
       makeSidebarItem('sb-op-onboarding-kits', 'Onboarding & Brand Kits', '/onboarding-kits', BookOpen, 'team-field', {
         badge: 'Kit',
