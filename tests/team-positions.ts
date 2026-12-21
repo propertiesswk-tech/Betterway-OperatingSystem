@@ -97,6 +97,9 @@ try {
     const webSrc = (file: string) => fs.readFileSync(path.join(process.cwd(), 'src/web/components', file), 'utf8')
     assert.match(webSrc('EntityForm.tsx'), /f\.refEntity \|\| f\.ref/, 'the form shows a picker for linked records')
     assert.match(webSrc('EntityForm.tsx'), /f\.default !== undefined/, 'the form starts new records with field defaults')
+    assert.match(webSrc('EntityForm.tsx'), /SERVER_FILLED_DEFAULTS = new Set\(\['me', 'today', 'now'\]\)/, "the form leaves 'me', 'today' and 'now' for the server")
+    // Sent as a word, 'me' is not a person: the server only fills it in when the field is left out.
+    assert.equal((await call(admin, 'POST', '/api/e/positions', { code: 'X-2', title: 'Word as holder', holder_user_id: 'me' })).status, 400)
     assert.match(webSrc('EntityList.tsx'), /_labels/, 'the list shows linked names')
     assert.match(webSrc('RecordView.tsx'), /_labels/, 'the record page shows linked names')
 
