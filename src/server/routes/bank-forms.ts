@@ -3,6 +3,8 @@
 // Staff can also upload a bank's form, or add a bank web address to track (a PDF, or a forms page whose
 // mortgage / home finance PDFs are then tracked one by one).
 import crypto from 'node:crypto'
+import http from 'node:http'
+import https from 'node:https'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { q } from '../db'
 import { openStored, storage } from '../integrations/storage'
@@ -12,7 +14,7 @@ import { body, logAudit, reqCtx } from './helpers'
 const MAX_FORM_BYTES = 30 * 1024 * 1024
 const FETCH_TIMEOUT_MS = 60_000
 const UA = 'Mozilla/5.0 (compatible; BetterwayOS-FormsCheck/1.0)'
-const MORTGAGE_LINK_RE = /mortgage|home[\s_-]?(finance|loan)|hf[_-]|property[\s_-]?finance|ijara|murabaha/i
+const MORTGAGE_LINK_RE = /mortgage|home[\s_-]?(finance|loan)|hf[_-]|property[\s_-]?finance|ijara/i
 
 /** Verified starting points. Staff add more banks from the Bank Forms page. */
 export const BANK_FORM_SEED: Array<{ bankCode: string; bankName: string; title?: string; url: string; page?: boolean }> = [
@@ -23,6 +25,21 @@ export const BANK_FORM_SEED: Array<{ bankCode: string; bankName: string; title?:
     url: 'https://www.cbd.ae/docs/default-source/downloadcenter/mortgage-application---e-form-(sep18).pdf',
   },
   { bankCode: 'emirates-islamic', bankName: 'Emirates Islamic', url: 'https://www.emiratesislamic.ae/en/Personal-Banking/personal-banking-forms', page: true },
+  {
+    bankCode: 'emirates-nbd',
+    bankName: 'Emirates NBD',
+    title: 'Loan Application Form (incl. Mortgage)',
+    url: 'https://www.emiratesnbd.com/-/media/enbd/files/others/form-center/retail-banking/loan-forms/loan_application_form_consolidated.pdf',
+  },
+  { bankCode: 'adcb', bankName: 'ADCB', title: 'Mortgage Loan Application', url: 'https://www.adcb.com/Images/Mortgage_Loan_Application_tcm9-84121.pdf' },
+  // HSBC download centre: Home Loan AIP form and KFS.
+  { bankCode: 'hsbc', bankName: 'HSBC', url: 'https://www.hsbc.ae/help/download-centre/', page: true },
+  { bankCode: 'ajman', bankName: 'Ajman Bank', title: 'Home Finance Application Form', url: 'https://www.ajmanbank.ae/site/files/New_Home_Finance_Application_form_compressed.pdf' },
+  // DIB applies online; its forms page carries the home finance service forms.
+  { bankCode: 'dib', bankName: 'Dubai Islamic Bank', url: 'https://www.dib.ae/dib-forms', page: true },
+  // Standard Chartered blocks automated downloads; the check shows "Check failed" and staff upload a copy.
+  { bankCode: 'standard-chartered', bankName: 'Standard Chartered', title: 'Home Finance Declaration Form (EN)', url: 'https://av.sc.com/ae/content/docs/ae-home-finance-declaration-form-english-new.pdf' },
+  { bankCode: 'standard-chartered', bankName: 'Standard Chartered', title: 'Home Finance Declaration Form (AR)', url: 'https://av.sc.com/ae/content/docs/ae-home-finance-declaration-form-arabic-new.pdf' },
 ]
 
 function staff(req: FastifyRequest) {
@@ -70,7 +87,43 @@ function safeUrl(raw: unknown): string {
   }
 }
 
+/** Some bank sites (e.g. CBD) send more header bytes than fetch accepts; read those with a larger header limit. */
+function getLargeHeaders(url: string, redirects = 5): Promise<{ status: number; type: string; buf: Buffer }> {
+  return new Promise((resolve, reject) => {
+    const lib = url.startsWith('https:') ? https : http
+    const req = lib.get(url, { headers: { 'user-agent': UA }, maxHeaderSize: 128 * 1024, timeout: FETCH_TIMEOUT_MS }, res => {
+      const status = res.statusCode || 0
+      if (status >= 300 && status < 400 && res.headers.location && redirects > 0) {
+        res.resume()
+        resolve(getLargeHeaders(new URL(res.headers.location, url).toString(), redirects - 1))
+        return
+      }
+      const type = String(res.headers['content-type'] || '').split(';')[0]!.trim().toLowerCase()
+      const chunks: Buffer[] = []
+      let total = 0
+      res.on('data', (c: Buffer) => {
+        total += c.length
+        if (total > MAX_FORM_BYTES) req.destroy(new Error('File is larger than 30 MB'))
+        else chunks.push(c)
+      })
+      res.on('end', () => resolve({ status, type, buf: status < 400 ? Buffer.concat(chunks) : Buffer.alloc(0) }))
+      res.on('error', reject)
+    })
+    req.on('timeout', () => req.destroy(new Error('The bank website did not answer in time')))
+    req.on('error', reject)
+  })
+}
+
 async function fetchLimited(url: string): Promise<{ status: number; type: string; buf: Buffer }> {
+  try {
+    return await fetchSmall(url)
+  } catch (err) {
+    if ((err as { cause?: { code?: string } })?.cause?.code === 'UND_ERR_HEADERS_OVERFLOW') return getLargeHeaders(url)
+    throw err
+  }
+}
+
+async function fetchSmall(url: string): Promise<{ status: number; type: string; buf: Buffer }> {
   const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/pdf,text/html;q=0.9,*/*;q=0.5' }, redirect: 'follow', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
   const type = String(res.headers.get('content-type') || '').split(';')[0]!.trim().toLowerCase()
   if (!res.ok || !res.body) return { status: res.status, type, buf: Buffer.alloc(0) }
@@ -148,9 +201,14 @@ export async function checkBankForm(formId: number): Promise<string> {
 }
 
 function addTracked(bankCode: string, bankName: string, url: string, title: string, userId: number | null): number {
-  const existing = q.get<{ id: number }>(`SELECT id FROM bank_forms WHERE source_url = ?`, url)
+  // Same file under a new version query (e.g. ?sfvrsn=…_2) is the same form: follow the bank's newest link.
+  const path = url.split('?')[0]!
+  const existing = q.get<{ id: number }>(`SELECT id FROM bank_forms WHERE source_url = ? OR source_url LIKE ? ORDER BY id LIMIT 1`, url, `${path}?%`)
   // A removed form stays removed on the daily check; tracking it again by hand brings it back.
-  if (existing) return Number(existing.id)
+  if (existing) {
+    q.run(`UPDATE bank_forms SET source_url = ? WHERE id = ?`, url, existing.id)
+    return Number(existing.id)
+  }
   const now = nowIso()
   return q.insert(
     `INSERT INTO bank_forms(bank_code, bank_name, title, source_url, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -317,3 +375,4 @@ export const bankFormsRoutes: FastifyPluginAsync = async app => {
     return { ok: true }
   })
 }
+export const addTrackedForTest = addTracked

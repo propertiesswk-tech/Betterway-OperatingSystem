@@ -24,7 +24,7 @@ const testDb = isPg ? openPg(`bw_test_ctoforms_${Date.now().toString(36)}`) : op
 
 // Mock bank websites.
 let cbdPdf = Buffer.from('%PDF-1.4 cbd form v1')
-const eiPage = `<a href="/-/media/ei/pdfs/Personal-Banking/hf_ast_form.pdf">HF</a> <a href="/x/card_form.pdf">Card</a>`
+const eiPage = `<a href="/-/media/ei/pdfs/Personal-Banking/hf_ast_form.pdf">HF</a> <a href="/x/card_form.pdf">Card</a> <a href="/x/auto_murabaha_form.pdf">Auto</a>`
 const realFetch = globalThis.fetch
 globalThis.fetch = (async (input: string | URL | Request) => {
   const url = String(input instanceof Request ? input.url : input)
@@ -86,7 +86,10 @@ try {
     const cbd = list.forms.find((f: any) => f.bankCode === 'cbd')
     assert.equal(cbd.version, 2)
     assert.equal(cbd.checkStatus, 'updated')
-    assert.equal(list.forms.length, BANK_FORM_SEED.length)
+    assert.ok(BANK_FORM_SEED.length >= 8)
+    assert.equal(list.forms.filter((f: any) => f.bankCode === 'emirates-islamic').length, 1, 'only the home finance PDF on the page')
+    // Banks whose site refuses the download show a failed check, not a crash.
+    assert.equal(list.forms.find((f: any) => f.bankCode === 'adcb').checkStatus, 'error')
     const file = await app.inject({ method: 'GET', url: `/api/bank-forms/${cbd.id}/file?version=1`, headers })
     assert.equal(file.body, '%PDF-1.4 cbd form v1')
 
@@ -94,6 +97,13 @@ try {
     await app.inject({ method: 'DELETE', url: `/api/bank-forms/${cbd.id}`, headers })
     await runBankFormsCheck()
     assert.equal(q.get<{ deleted_at: string | null }>(`SELECT deleted_at FROM bank_forms WHERE id = ?`, cbd.id)!.deleted_at != null, true)
+
+    // A new version query on the same file updates the tracked form instead of adding a second one.
+    const { addTrackedForTest } = await import('../src/server/routes/bank-forms')
+    const a = addTrackedForTest('dib', 'DIB', 'https://www.dib.ae/docs/f.pdf?sfvrsn=1', '', null)
+    const b = addTrackedForTest('dib', 'DIB', 'https://www.dib.ae/docs/f.pdf?sfvrsn=2', '', null)
+    assert.equal(a, b)
+    assert.equal(q.get<{ source_url: string }>(`SELECT source_url FROM bank_forms WHERE id = ?`, a)!.source_url, 'https://www.dib.ae/docs/f.pdf?sfvrsn=2')
 
     // Track a forms page by hand; refuse internal addresses.
     const bad = await app.inject({ method: 'POST', url: '/api/bank-forms/track', headers, payload: { bankCode: 'x', url: 'http://127.0.0.1/a.pdf' } })
