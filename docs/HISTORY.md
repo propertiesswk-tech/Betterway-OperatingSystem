@@ -6,6 +6,7 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Betterway Inside to Google Play internal testing (`inside-native-build.yml`, job `play-internal`):** signed `main` builds upload the AAB to the Internal testing track with `r0adkll/upload-google-play` (pinned by commit). Skipped with a warning until secret `PLAY_SERVICE_ACCOUNT_JSON` is set; optional variable `PLAY_RELEASE_STATUS` (`draft` until the first rollout). One-time Play Console steps are in `mobile-inside/PLAY-STORE.md` §8.
 - **Files open only for people who can open their record (`GET /api/files/:id`, `src/server/routes/files.ts`):** the web file link ignored its own permission check, so any signed-in account could open any stored file by its number.
   - Now a file opens only for its uploader, the Owners, or someone who can open the record it belongs to, by that record's own rules (`canOpenAttachment`: the phone app's `resolveRecord`, or the engine's `getRecord` with advisor, client and HR scoping). Chat files open for members of a chat where they were shared. Anyone else gets "not found".
   - Sharing a file into a chat by id (`POST /api/chat/threads/:id/messages` with `file_id`) now needs the file's uploader or an Owner, so chat cannot be used to reach someone else's file. Uploads to a record (`POST /api/files/upload` with `record_id`) need access to that record.
