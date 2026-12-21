@@ -1,6 +1,6 @@
 {
   "name": "betterway-mortgages-mobile",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",
@@ -25,6 +25,8 @@
     "expo-haptics": "~58.0.8",
     "expo-image": "~58.0.19",
     "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
+    "expo-intent-launcher": "~58.0.3",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-local-authentication": "~58.0.3",

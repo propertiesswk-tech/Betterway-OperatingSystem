@@ -20,6 +20,7 @@ import { importLegacyDayLog, logDailyWork } from './staff-day'
 import { pgPubSub } from '../lib/pg-pubsub'
 import { dubaiDateString, timingSafeStringEqual } from '../lib/website-security'
 import { liveScope } from '../notify'
+import { resolveRecord, taskFileCounts } from './record-files'
 import { hmacWithAppSecret, loadSettings } from '../settings'
 import { bad, forbidden, fromCents, notFound, nowIso, nowLocal, safeJson, todayStr } from '../util'
 
@@ -381,7 +382,7 @@ export function normalizeLeadDto(rawLead: Record<string, any>): Record<string, a
   }
 }
 
-function normalizeTaskDto(t: Record<string, any>, userNameById: Map<number, string>): Record<string, any> {
+function normalizeTaskDto(t: Record<string, any>, userNameById: Map<number, string>, fileCounts?: Map<number, number>): Record<string, any> {
   const assigneeId = t.assignee_id ? Number(t.assignee_id) : null
   const creatorId = t.created_by ? Number(t.created_by) : null
   return {
@@ -401,6 +402,7 @@ function normalizeTaskDto(t: Record<string, any>, userNameById: Map<number, stri
     toName: assigneeId ? userNameById.get(assigneeId) : undefined,
     case_id: t.link_entity === 'mortgage_cases' && t.link_id ? String(t.link_id) : null,
     completed_at: t.status === 'Done' ? t.updated_at || nowIso() : null,
+    attachmentCount: fileCounts?.get(Number(t.id)) ?? 0,
   }
 }
 
@@ -861,7 +863,18 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
             user.id,
             user.id,
           )
-    return { ok: true, tasks: rows.map(r => normalizeTaskDto(r, names)) }
+    const counts = taskFileCounts(rows.map(r => Number(r.id)))
+    return { ok: true, tasks: rows.map(r => normalizeTaskDto(r, names, counts)) }
+  })
+
+  // One task, for its detail screen: whoever it is assigned to or from, managers and Owners.
+  app.get('/api/v1/tasks/:id', async req => {
+    const user = req.user!
+    if (user.party_id) throw forbidden('Staff only')
+    const ref = resolveRecord(user, 'task', (req.params as { id: string }).id)
+    const row = q.get<any>(`SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL`, ref.linkId)
+    if (!row) throw notFound('Task not found')
+    return { ok: true, task: normalizeTaskDto(row, loadUserNameMap(), taskFileCounts([ref.linkId])) }
   })
 
   // People this user may give a task to: never the Owners, never anyone senior to them.

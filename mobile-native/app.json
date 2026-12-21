@@ -2,7 +2,7 @@
   "expo": {
     "name": "Betterway OS",
     "slug": "betterway-mortgages",
-    "version": "4.4.0",
+    "version": "4.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "betterwayos",
@@ -11,11 +11,11 @@
     "primaryColor": "#0E6954",
     "android": {
       "package": "com.betterwaymortgages.os",
-      "versionCode": 56,
+      "versionCode": 57,
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#070E1A",
+        "backgroundColor": "#0B1A2F",
         "foregroundImage": "./assets/adaptive-foreground.png",
         "monochromeImage": "./assets/adaptive-monochrome.png"
       },
@@ -103,6 +103,13 @@
       ],
       "./plugins/with-release-signing.js",
       "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Attach photos to cases, tasks and enquiries.",
+          "cameraPermission": "Photograph documents to attach to cases, tasks and enquiries."
+        }
+      ],
       [
         "expo-audio",
         {

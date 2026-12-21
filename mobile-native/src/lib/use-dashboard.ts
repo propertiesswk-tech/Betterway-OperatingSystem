@@ -64,6 +64,9 @@ function normalizeTaskRow(r: Record<string, any>): Task {
     created_by: String(r.created_by ?? ''),
     case_id: r.case_id != null ? String(r.case_id) : null,
     completed_at: r.completed_at ? String(r.completed_at) : null,
+    fromName: r.fromName ? String(r.fromName) : undefined,
+    toName: r.toName ? String(r.toName) : undefined,
+    attachmentCount: Number(r.attachmentCount ?? 0) || 0,
   };
 }
 
@@ -83,9 +86,13 @@ export function useDashboardOverview(pollMs = 120_000) {
   const isOwner = !!user?.isOwner;
 
   const bootstrap = useApi<BootstrapResponse>('/bootstrap', { pollMs });
-  const dash = useApi<MobileDashboardResponse>('/dashboard', { pollMs });
-  const tasksApi = useApi<MobileTasksResponse>('/tasks', { pollMs });
-  const ownerHome = useApi<OwnerHomeResponse>(isOwner ? '/api/owner/home' : null, { pollMs });
+  // Live: a saved task, approval, check-in, enquiry or case refreshes Home within a second.
+  const dash = useApi<MobileDashboardResponse>('/dashboard', { pollMs, areas: ['tasks', 'approvals', 'attendance', 'leads', 'cases'] });
+  const tasksApi = useApi<MobileTasksResponse>('/tasks', { pollMs, areas: ['tasks'] });
+  const ownerHome = useApi<OwnerHomeResponse>(isOwner ? '/api/owner/home' : null, {
+    pollMs,
+    areas: ['tasks', 'approvals', 'attendance', 'leads', 'cases'],
+  });
   const employees = useApi<EmployeesResponse>('/api/e/employees?pageSize=50', { pollMs: 120_000 });
   const [taskOverrides, setTaskOverrides] = useState<Record<string, Task>>({});
 

@@ -20,6 +20,7 @@ const SUITES = auditOnly
       'tests/legacy-migration-auth.ts',
       'tests/api-smoke-mortgage.ts',
       'tests/staff-day-desk.ts',
+      'tests/record-files.ts',
       'tests/batch-c-ai-and-rates.ts',
       'tests/batch-d-social-and-apps.ts',
       'tests/strict-rbac-enforcement.ts',

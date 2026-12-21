@@ -38,6 +38,7 @@ import { metaRoutes } from './routes/meta'
 import { crudRoutes } from './routes/crud'
 import { panelRoutes } from './routes/panel'
 import { fileRoutes } from './routes/files'
+import { recordFileRoutes } from './routes/record-files'
 import { syncRoutes } from './routes/sync'
 import { layoutRoutes } from './routes/layout'
 import { adminRoutes } from './routes/admin'
@@ -63,6 +64,7 @@ import { utilitiesRoutes } from './routes/utilities'
 import { websiteRoutes } from './routes/website'
 import { mobileV1Routes } from './routes/mobile-v1'
 import { staffDayRoutes } from './routes/staff-day'
+import { registerLiveDataPings } from './lib/live-data'
 import { coldCallingRoutes } from './routes/cold-calling'
 import { permanentRefRoutes } from './routes/permanent-ref'
 import { meetingsRoutes } from './routes/meetings'
@@ -643,6 +645,8 @@ export async function buildApp(
   })
 
   ensureLiveRatesPersistenceRegistered()
+  // Phones refresh Home the moment tasks, enquiries, cases or day plans change (see lib/live-data.ts).
+  registerLiveDataPings(app)
 
   await app.register(websiteCompatRoutes)
   await app.register(clientPortalRoutes)
@@ -657,6 +661,7 @@ export async function buildApp(
   await app.register(crudRoutes)
   await app.register(panelRoutes)
   await app.register(fileRoutes)
+  await app.register(recordFileRoutes)
   await app.register(syncRoutes)
   await app.register(layoutRoutes)
   await app.register(adminRoutes)

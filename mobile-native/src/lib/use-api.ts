@@ -126,8 +126,8 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number; areas?: 
 
   useEffect(() => () => inflight.current?.abort(), []);
 
-  // While the screen is in front: load now, poll if asked, refetch when someone else saves something
-  // (live "data" ping from the server) and when the app comes back from the background.
+  // While the screen is in front: load now, poll if asked, refetch when someone saves a record in one of
+  // `areas` (live "data" ping from the server) and when the app comes back from the background.
   useFocusEffect(
     useCallback(() => {
       void load('silent');
@@ -136,14 +136,11 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number; areas?: 
         if (debounce) clearTimeout(debounce);
         debounce = setTimeout(() => void load('silent'), 400);
       };
+      // Only screens that name their areas follow live data pings, so one save never refetches every screen.
       const wantedAreas = areasKey ? new Set(areasKey.split(',')) : null;
       const offLive = onLive((e) => {
-        if (e.event !== 'data') return;
-        if (wantedAreas && e.areas) {
-          const hit = e.areas.split(',').some((a) => wantedAreas.has(a.trim()));
-          if (!hit) return;
-        }
-        soon();
+        if (e.event !== 'data' || !wantedAreas || !e.areas) return;
+        if (e.areas.split(',').some((a) => wantedAreas.has(a.trim()))) soon();
       });
       const appSub = AppState.addEventListener('change', (next) => {
         if (next === 'active') soon();

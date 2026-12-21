@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
 import { liveScope } from '../notify'
 import { pgPubSub, recordLiveAck } from '../lib/pg-pubsub'
+import { liveDataChannel } from '../lib/live-data'
 import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { BW_COMPANY_NAME, BW_COMPANY_PRIMARY_WEBSITE } from '../../shared/corporate-footer'
@@ -92,6 +93,13 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
     const unsubChat = pgPubSub.subscribe(`chat:${liveScope()}:${user.id}`, ev => {
       reply.raw.write(`event: chat\ndata: ${JSON.stringify(ev)}\n\n`)
     })
+    // Staff only: external collaborators never learn when company records change.
+    const unsubData =
+      user.party_id || isExternalInsideCollaborator(user)
+        ? () => {}
+        : pgPubSub.subscribe(liveDataChannel(), ev => {
+            reply.raw.write(`event: data\ndata: ${JSON.stringify(ev)}\n\n`)
+          })
     const hb = setInterval(() => {
       reply.raw.write(`: keepalive ${Date.now()}\n\n`)
     }, 55_000)
@@ -100,6 +108,7 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
       clearInterval(hb)
       unsubNotify()
       unsubChat()
+      unsubData()
     })
   })
 

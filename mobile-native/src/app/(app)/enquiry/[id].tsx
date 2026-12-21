@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FollowUpCard, type FollowUp } from '@/components/follow-up-card';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
+import { RecordFiles } from '@/components/record-files';
 import { Card, Divider, ErrorBanner, Row, SectionHeader, Skeleton, Txt } from '@/components/ui';
 import { aed, dayLabel, humanize } from '@/lib/format';
 import { space, useTheme } from '@/lib/theme';
@@ -73,6 +74,7 @@ export default function EnquiryScreen() {
               </Card>
             </View>
           ))}
+          <RecordFiles type="enquiry" id={d.enquiry.id} />
         </>
       )}
     </KeyboardScroll>

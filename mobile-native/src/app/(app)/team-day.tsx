@@ -32,7 +32,7 @@ export default function TeamDayScreen() {
   const insets = useSafeAreaInsets();
   const [date, setDate] = useState('');
   const [onlyGaps, setOnlyGaps] = useState(false);
-  const day = useApi<TeamDay>(`/team-day${date ? `?date=${date}` : ''}`, { pollMs: 120_000 });
+  const day = useApi<TeamDay>(`/team-day${date ? `?date=${date}` : ''}`, { pollMs: 120_000, areas: ['day', 'attendance'] });
   const d = day.data;
   const today = d?.today ?? todayDubai();
   const dates = Array.from({ length: 14 }, (_, i) => shiftDate(today, -i));

@@ -11,8 +11,8 @@ import {
 import { secure } from './secure';
 
 const K_API_BASE_URL = 'bw.apiBaseUrl';
-const DEFAULT_APP_BUILD = 56;
-const DEFAULT_APP_VERSION = '4.4.0';
+const DEFAULT_APP_BUILD = 57;
+const DEFAULT_APP_VERSION = '4.5.0';
 
 /** The build this install runs (Android versionCode). The server compares it with the latest release. */
 export function getAppBuildNumber(): number {
@@ -221,6 +221,61 @@ export interface UploadedAttachment {
   uploadedAt?: string;
 }
 
+/** A file picked on the phone (document picker, camera or photo library). */
+function appendPickedFile(form: FormData, f: PickedMobileFile) {
+  if (Platform.OS === 'web' && f.file) {
+    form.append('file', f.file, f.name);
+  } else {
+    form.append('file', {
+      uri: f.uri,
+      name: f.name || 'attachment',
+      type: f.mimeType || 'application/octet-stream',
+    } as unknown as Blob);
+  }
+}
+
+/** POST one multipart form to the API with the session, trying the trusted servers in turn. */
+async function postMultipart<T>(path: string, form: FormData, timeoutMs = 60_000): Promise<T> {
+  const candidates = getApiBaseUrlCandidates();
+  let res: Response | null = null;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const base = candidates[i]!;
+    try {
+      const attempt = await fetchWithTimeout(
+        `${base}${path}`,
+        {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            ...nativeClientHeaders(),
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
+          body: form,
+        },
+        undefined,
+        timeoutMs,
+      );
+      if (attempt.status >= 502 && attempt.status <= 526 && i < candidates.length - 1) {
+        continue;
+      }
+      res = attempt;
+      if (base !== getActiveApiBaseUrl()) setActiveApiBaseUrl(base);
+      break;
+    } catch {
+      /* try next candidate */
+    }
+  }
+  if (!res) {
+    throw new ApiError('Could not upload the file. Check your internet connection.', 0);
+  }
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) {
+    if (res.status === 401 && authToken) onUnauthorized?.();
+    throw new ApiError(httpErrorText(res.status, data?.error), res.status);
+  }
+  return data;
+}
+
 /**
  * Upload one or more files of any safe format (PDF, images, Office docs, audio, video, ZIP, etc.)
  * to `/api/files/upload` using the authenticated Bearer session.
@@ -230,71 +285,18 @@ export async function uploadAttachments(
   entityId: string,
   files: PickedMobileFile[],
 ): Promise<UploadedAttachment[]> {
-  if (!files.length) return [];
   const uploaded: UploadedAttachment[] = [];
-  const candidates = getApiBaseUrlCandidates();
-
   for (const f of files) {
     const form = new FormData();
     form.append('entity', scope || 'attachments');
     if (entityId) form.append('record_id', entityId);
     form.append('category', scope || 'General');
-    if (Platform.OS === 'web' && f.file) {
-      form.append('file', f.file, f.name);
-    } else {
-      form.append('file', {
-        uri: f.uri,
-        name: f.name || 'attachment',
-        type: f.mimeType || 'application/octet-stream',
-      } as unknown as Blob);
-    }
-
-    let res: Response | null = null;
-    for (let i = 0; i < candidates.length; i += 1) {
-      const base = candidates[i]!;
-      try {
-        const attempt = await fetchWithTimeout(
-          `${base}/api/files/upload`,
-          {
-            method: 'POST',
-            headers: {
-              Accept: 'application/json',
-              ...nativeClientHeaders(),
-              ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-            },
-            body: form,
-          },
-          undefined,
-          30_000,
-        );
-        if (attempt.status >= 502 && attempt.status <= 526 && i < candidates.length - 1) {
-          continue;
-        }
-        res = attempt;
-        if (base !== getActiveApiBaseUrl()) setActiveApiBaseUrl(base);
-        break;
-      } catch {
-        /* try next candidate */
-      }
-    }
-
-    if (!res) {
-      throw new ApiError('Could not upload files. Check your internet connection.', 0);
-    }
-
-    const data = (await res.json().catch(() => ({}))) as {
-      ok?: boolean;
-      id?: number | string;
-      filename?: string;
-      mimeType?: string;
-      sizeBytes?: number;
-      error?: string;
-    };
-    if (!res.ok) {
-      if (res.status === 401 && authToken) onUnauthorized?.();
-      throw new ApiError(httpErrorText(res.status, data?.error), res.status);
-    }
-
+    appendPickedFile(form, f);
+    const data = await postMultipart<{ id?: number | string; filename?: string; mimeType?: string; sizeBytes?: number }>(
+      '/api/files/upload',
+      form,
+      30_000,
+    );
     const fileId = String(data.id ?? '');
     uploaded.push({
       id: fileId,
@@ -307,6 +309,41 @@ export async function uploadAttachments(
       uploadedAt: new Date().toISOString(),
     });
   }
-
   return uploaded;
+}
+
+/** Records whose files the phone shows: same names as the server's `/api/v1/files?type=`. */
+export type RecordType = 'task' | 'enquiry' | 'case' | 'case_file' | 'approval';
+
+export interface RecordFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  category: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  /** API path that serves the file in its own format, with the session. */
+  url: string;
+  checklist?: boolean;
+  canDelete: boolean;
+}
+
+/** Add one file to a record (task, enquiry, case, case file or Owner decision). */
+export async function uploadRecordFile(type: RecordType, id: string, file: PickedMobileFile, category?: string): Promise<RecordFile> {
+  const form = new FormData();
+  form.append('type', type);
+  form.append('id', id);
+  if (category) form.append('category', category);
+  appendPickedFile(form, file);
+  const data = await postMultipart<{ file: RecordFile }>('/api/v1/files', form);
+  return data.file;
+}
+
+/** Add a checklist document to a case file (marks that document uploaded). */
+export async function uploadCaseFileDocument(caseFileId: string, docId: string, file: PickedMobileFile): Promise<void> {
+  const form = new FormData();
+  form.append('docId', docId);
+  appendPickedFile(form, file);
+  await postMultipart(`/api/v1/case-logins/${encodeURIComponent(caseFileId)}/documents`, form);
 }

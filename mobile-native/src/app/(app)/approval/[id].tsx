@@ -4,6 +4,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KeyboardScroll } from '@/components/keyboard-scroll';
+import { RecordFiles } from '@/components/record-files';
 import {
   SirenActionCapsule,
   SirenAttributeStrip,
@@ -210,6 +211,7 @@ export default function ApprovalSheet() {
               />
             )}
           </SirenMedallionSheet>
+          <RecordFiles type="approval" id={`${a.kind}:${a.id}`} title="Supporting files" />
         </View>
       </KeyboardScroll>
 

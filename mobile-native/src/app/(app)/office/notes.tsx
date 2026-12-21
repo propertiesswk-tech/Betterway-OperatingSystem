@@ -20,7 +20,7 @@ const GROUPS: { kind: NoteKind; title: string }[] = [
 export default function OfficeNotes() {
   const t = useTheme();
   const { user } = useAuth();
-  const { data, error, loading, refreshing, refresh, reload, mutate } = useApi<{ rows: OfficeNote[] }>('/office/notes', { pollMs: 60_000 });
+  const { data, error, loading, refreshing, refresh, reload, mutate } = useApi<{ rows: OfficeNote[] }>('/office/notes', { pollMs: 60_000, areas: ['office'] });
   const rows = data?.rows ?? [];
 
   useEffect(() => {

@@ -46,7 +46,7 @@ export default function Approvals() {
     ok?: boolean;
     count?: number;
     decisions: OwnerDecisionItem[];
-  }>('/api/decisions', { pollMs: 30_000 });
+  }>('/api/decisions', { pollMs: 60_000, areas: ['approvals'] });
 
   const all = data?.decisions ?? [];
   const open = all.filter(isDecisionPending);

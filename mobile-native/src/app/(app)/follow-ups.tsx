@@ -33,7 +33,7 @@ export default function FollowUpsScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [scope, setScope] = useState<'mine' | 'team'>('mine');
-  const list = useApi<FollowUps>(`/follow-ups${scope === 'team' ? '?scope=team' : ''}`, { pollMs: 120_000 });
+  const list = useApi<FollowUps>(`/follow-ups${scope === 'team' ? '?scope=team' : ''}`, { pollMs: 120_000, areas: ['leads'] });
   const d = list.data;
   const [picked, setPicked] = useState<Bucket | null>(null);
   const [q, setQ] = useState('');

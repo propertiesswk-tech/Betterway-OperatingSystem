@@ -235,6 +235,8 @@ export function resolveRequiredApiPermission(
     matchPrefix(pathOnly, '/api/layout') ||
     matchPrefix(pathOnly, '/api/sync') ||
     matchPrefix(pathOnly, '/api/files') ||
+    // Record files check the record's own access rules (task, enquiry, case, case file, Owner decision).
+    matchPrefix(pathOnly, '/api/v1/files') ||
     matchPrefix(pathOnly, '/api/panel') ||
     pathOnly === '/api/office/ui-customisation' ||
     pathOnly === '/api/office/letterhead' ||

@@ -248,8 +248,8 @@ export const onboardingKitsRoutes: FastifyPluginAsync = async app => {
 
     const dutySummary = `Mon–Fri ${monFriStart}–${monFriEnd} · Sat ${satStart}–${satEnd} GST · ${sunOff ? 'Sun Closed' : 'Sun Open'}`
 
-    const osRel = readStoredAppRelease('release:mobile_latest', '4.4.0', 56)
-    const insideRel = readStoredAppRelease('release:inside_latest', '1.3.2', 11)
+    const osRel = readStoredAppRelease('release:mobile_latest', '4.5.0', 57)
+    const insideRel = readStoredAppRelease('release:inside_latest', '1.3.3', 12)
 
     return {
       ok: true,

@@ -20,6 +20,11 @@ test('chat messages and receipts refresh chats; typing needs its channel', () =>
   assert.deepEqual(toLiveEvent('chat', { type: 'typing', channel: 'grp:ops' }), { event: 'typing', channel: 'grp:ops' });
 });
 
+test('a record change becomes a data ping naming its areas', () => {
+  assert.deepEqual(toLiveEvent('data', { areas: 'tasks,day', at: '2026-12-21T08:00:00Z' }), { event: 'data', areas: 'tasks,day' });
+  assert.equal(toLiveEvent('data', {}), null, 'needs areas');
+});
+
 test('other stream events are ignored', () => {
   assert.equal(toLiveEvent('ready', { ok: true }), null);
   assert.equal(toLiveEvent('pbx', {}), null);

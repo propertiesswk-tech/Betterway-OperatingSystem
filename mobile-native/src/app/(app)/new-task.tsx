@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Avatar, Button, Card, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
-import { api, uploadAttachments, type PickedMobileFile } from '@/lib/api';
+import { api, uploadRecordFile, type PickedMobileFile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { todayDubai } from '@/lib/format';
 import { radius, space, useTheme } from '@/lib/theme';
@@ -94,8 +94,23 @@ export default function NewTask() {
           caseId,
         },
       });
-      if (files.length > 0 && created.task?.id) {
-        await uploadAttachments('task', created.task.id, files);
+      const taskId = created.task?.id;
+      let failed = 0;
+      if (taskId) {
+        for (const f of files) {
+          try {
+            await uploadRecordFile('task', taskId, f);
+          } catch {
+            failed += 1;
+          }
+        }
+      }
+      if (failed && taskId) {
+        // The task exists; say so plainly and open it, where the files can be added again.
+        warn();
+        Alert.alert('Task created', `${failed} of ${files.length} files did not upload. Add them again from the task.`);
+        router.replace({ pathname: '/task/[id]', params: { id: taskId } });
+        return;
       }
       success();
       router.back();

@@ -57,8 +57,9 @@ const nativeGeofence = read('mobile-native/src/lib/geofence.ts')
 assert.doesNotMatch(nativeGeofence, /watchPositionAsync\(\s*\{\s*accuracy:\s*Location\.Accuracy\.High/, 'geofence.ts must not hold continuous High-accuracy GNSS hardware lock')
 assert.doesNotMatch(nativeGeofence, /},\s*3_500\s*\)/, 'geofence.ts must not poll Wi-Fi every 3.5 seconds')
 
-const nativeQuickInside = read('mobile-native/src/components/quick-inside-home.tsx')
-assert.doesNotMatch(nativeQuickInside, /3_500|4_000/, 'quick-inside-home.tsx must not poll every 3.5s/4s on Home tab')
+const nativeHomeTab = read('mobile-native/src/app/(app)/(tabs)/index.tsx')
+assert.doesNotMatch(nativeHomeTab, /3_500|4_000/, 'Home must not poll every 3.5s/4s')
+assert.match(nativeHomeTab, /chat\?summary=1[\s\S]{0,120}pollMs: live \? 120_000 : 60_000/, 'the Inside shortcut badge polls slowly and leans on the live stream')
 
 // mobile-inside: focus + foreground gated useApi, JS SSE paused in background, Kotlin FCM standby + 55s server SSE keepalive
 const insideUseApi = read('mobile-inside/src/lib/use-api.ts')

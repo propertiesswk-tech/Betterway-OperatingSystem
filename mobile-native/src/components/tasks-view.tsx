@@ -24,6 +24,7 @@ export function TasksView({ initialScope = 'mine', showHeader = true }: { initia
   const [filter, setFilter] = useState<TaskFilter>('open');
   const { data, error, loading, refreshing, refresh, reload, mutate } = useApi<{ tasks: Task[] }>(
     `/tasks?scope=${scope === 'team' ? 'all' : 'mine'}`,
+    { areas: ['tasks'] },
   );
   const people = useDashboardOverview().data?.teamTaskSummary ?? [];
   const nameOf = (id: string) => people.find((p) => p.userId === id)?.name.split(' ')[0];

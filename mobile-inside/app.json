@@ -2,7 +2,7 @@
   "expo": {
     "name": "Betterway Inside",
     "slug": "betterway-inside",
-    "version": "1.3.2",
+    "version": "1.3.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "betterwayinside",
@@ -11,11 +11,11 @@
     "primaryColor": "#0E6954",
     "android": {
       "package": "com.betterwaymortgages.inside",
-      "versionCode": 11,
+      "versionCode": 12,
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#070E1A",
+        "backgroundColor": "#0B1A2F",
         "foregroundImage": "./assets/adaptive-foreground.png",
         "monochromeImage": "./assets/adaptive-monochrome.png"
       },

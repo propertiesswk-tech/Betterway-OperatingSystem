@@ -4,6 +4,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
+import { RecordFiles } from '@/components/record-files';
 import {
   SirenActionCapsule,
   SirenAttributeStrip,
@@ -246,8 +247,10 @@ export default function CaseDetail() {
                     })}
                   </Card>
                 ) : (
-                  <EmptyState icon="doc" title="No document checklist items" body="Upload borrower KYC & income files from Scan or Web OS." />
+                  <EmptyState icon="doc" title="No document checklist items" body="Add borrower KYC and income files below." />
                 )}
+
+                <RecordFiles type="case" id={c.id} />
 
                 {c.bank_submissions?.length ? (
                   <>

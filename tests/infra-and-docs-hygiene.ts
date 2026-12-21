@@ -248,8 +248,8 @@ assert.match(ciYml, /image:\s*(?:public\.ecr\.aws\/docker\/library\/)?postgres:1
 
 const mobileAndroidYml = readRel('.github/workflows/mobile-android.yml')
 assert.match(mobileAndroidYml, /mobile-native/, 'mobile-android.yml must build mobile-native/')
-assert.match(mobileAndroidYml, /APP_VERSION:\s*['"]4\.4\.0['"]/, 'mobile-android.yml must match v4.4.0')
-assert.match(mobileAndroidYml, /APP_BUILD:\s*['"]56['"]/, 'mobile-android.yml must match build 56')
+assert.match(mobileAndroidYml, /APP_VERSION:\s*['"]4\.5\.0['"]/, 'mobile-android.yml must match v4.5.0')
+assert.match(mobileAndroidYml, /APP_BUILD:\s*['"]57['"]/, 'mobile-android.yml must match build 57')
 assert.match(mobileAndroidYml, /mobile-latest/, 'mobile-android.yml must publish mobile-latest GitHub Release')
 assert.match(mobileAndroidYml, /\/api\/v1\/public\/mobile-release/, 'mobile-android.yml must notify /api/v1/public/mobile-release')
 assert.match(mobileAndroidYml, /IS_MAIN=/, 'mobile-android.yml must gate BW_REQUIRE_RELEASE_SIGNING to main branch')
@@ -257,8 +257,8 @@ assert.ok(fs.existsSync(path.join(ROOT, 'mobile-native/package-lock.json')), 'mo
 
 const insideNativeYml = readRel('.github/workflows/inside-native-build.yml')
 assert.match(insideNativeYml, /mobile-inside/, 'inside-native-build.yml must build mobile-inside/')
-assert.match(insideNativeYml, /APP_VERSION:\s*['"]1\.3\.2['"]/, 'inside-native-build.yml must match v1.3.2')
-assert.match(insideNativeYml, /APP_BUILD:\s*['"]11['"]/, 'inside-native-build.yml must match build 11')
+assert.match(insideNativeYml, /APP_VERSION:\s*['"]1\.3\.3['"]/, 'inside-native-build.yml must match v1.3.3')
+assert.match(insideNativeYml, /APP_BUILD:\s*['"]12['"]/, 'inside-native-build.yml must match build 12')
 assert.match(insideNativeYml, /inside-latest/, 'inside-native-build.yml must publish inside-latest GitHub Release')
 assert.match(insideNativeYml, /\/api\/v1\/public\/inside-release/, 'inside-native-build.yml must notify /api/v1/public/inside-release')
 assert.match(insideNativeYml, /IS_MAIN=/, 'inside-native-build.yml must gate BW_REQUIRE_RELEASE_SIGNING to main branch')
@@ -287,8 +287,8 @@ assert.doesNotMatch(dailyBackupYml, /upload-artifact/i, 'daily-backup.yml must N
 const appDownloadSrc = readRel('src/server/routes/app-download.ts')
 assert.match(appDownloadSrc, /com\.betterwaymortgages\.os/, 'app-download.ts must advertise com.betterwaymortgages.os')
 assert.match(appDownloadSrc, /com\.betterwaymortgages\.inside/, 'app-download.ts must advertise com.betterwaymortgages.inside')
-assert.match(appDownloadSrc, /4\.4\.0/, 'app-download.ts must advertise OS version 4.4.0')
-assert.match(appDownloadSrc, /1\.3\.2/, 'app-download.ts must advertise Inside version 1.3.2')
+assert.match(appDownloadSrc, /4\.5\.0/, 'app-download.ts must advertise OS version 4.5.0')
+assert.match(appDownloadSrc, /1\.3\.3/, 'app-download.ts must advertise Inside version 1.3.3')
 assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts must not advertise retired ae.betterwaymortgages.* IDs')
 
 // Live Fastify inject check for /api/public/app/info, /api/v1/public/*-release, /api/inside/update-status
@@ -317,19 +317,19 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
         const infoRes = await app.inject({ method: 'GET', url: '/api/public/app/info' })
         assert.equal(infoRes.statusCode, 200)
         assert.equal(infoRes.json().packageId, 'com.betterwaymortgages.os')
-        assert.equal(infoRes.json().version, '4.4.0')
-        assert.equal(infoRes.json().build, 56)
+        assert.equal(infoRes.json().version, '4.5.0')
+        assert.equal(infoRes.json().build, 57)
 
         const mobRes = await app.inject({ method: 'GET', url: '/api/v1/public/mobile-release' })
         assert.equal(mobRes.statusCode, 200)
         assert.equal(mobRes.json().packageId, 'com.betterwaymortgages.os')
-        assert.equal(mobRes.json().build, 56)
+        assert.equal(mobRes.json().build, 57)
 
         const insideRes = await app.inject({ method: 'GET', url: '/api/v1/public/inside-release' })
         assert.equal(insideRes.statusCode, 200)
         assert.equal(insideRes.json().packageId, 'com.betterwaymortgages.inside')
-        assert.equal(insideRes.json().version, '1.3.2')
-        assert.equal(insideRes.json().build, 11)
+        assert.equal(insideRes.json().version, '1.3.3')
+        assert.equal(insideRes.json().build, 12)
 
         // Unsigned POST to mobile-release must be rejected
         const badPost = await app.inject({

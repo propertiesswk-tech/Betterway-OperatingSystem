@@ -1,26 +1,15 @@
 import { router, type Href } from 'expo-router';
-import { Linking, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import type { IconName } from '@/components/icon';
 import { Card, Divider, IconBubble, ListRow, SectionHeader, Txt } from '@/components/ui';
 import { isSupervisor, useAuth } from '@/lib/auth';
 import { CALCULATORS } from '@/lib/calculators';
-import { getActiveApiBaseUrl } from '@/lib/config';
+import { openInside } from '@/lib/inside';
 import { Brand, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
 type Item = { icon: IconName; title: string; subtitle: string; href: Href; color?: string };
-
-/** Opens standalone Betterway Inside if installed, otherwise its official download page on Betterway OS. */
-async function openInside() {
-  const deep = 'betterwayinside://';
-  try {
-    if (await Linking.canOpenURL(deep)) return void (await Linking.openURL(deep));
-  } catch {
-    /* fall through to download page */
-  }
-  await Linking.openURL(`${getActiveApiBaseUrl()}/get-inside`);
-}
 
 export default function Utilities() {
   const t = useTheme();
