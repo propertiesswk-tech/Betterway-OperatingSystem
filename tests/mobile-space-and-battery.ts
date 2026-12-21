@@ -18,17 +18,19 @@ for (const appDir of ['mobile-native', 'mobile-inside'] as const) {
   assert.equal(androidProps.enableMinifyInReleaseBuilds, true, `${appDir} must enable R8 code shrinking`)
   assert.equal(androidProps.enableShrinkResourcesInReleaseBuilds, true, `${appDir} must enable resource shrinking`)
   assert.equal(androidProps.useLegacyPackaging, true, `${appDir} must DEFLATE-compress native .so libraries in APK`)
+  // Inside also ships armeabi-v7a so staff on 32-bit Android phones can install it.
+  const armAbis = appDir === 'mobile-inside' ? ['arm64-v8a', 'armeabi-v7a'] : ['arm64-v8a']
   assert.deepEqual(
     androidProps.buildArchs,
-    ['arm64-v8a'],
-    `${appDir} must build arm64-v8a only (stripping dead x86/x86_64/armeabi-v7a emulator binaries)`,
+    armAbis,
+    `${appDir} must build ${armAbis.join(' + ')} only (stripping x86/x86_64 emulator binaries)`,
   )
 
   const signingPlugin = read(`${appDir}/plugins/with-release-signing.js`)
   assert.match(
     signingPlugin,
-    /abiFilters\s+["']arm64-v8a["']/,
-    `${appDir}/plugins/with-release-signing.js must enforce ndk abiFilters "arm64-v8a" so prebuilt WebRTC/MLKit AARs strip x86/x86_64`,
+    new RegExp(`abiFilters\\s+${armAbis.map((a) => `"${a}"`).join(',\\s*')}\\s*\\n`),
+    `${appDir}/plugins/with-release-signing.js must enforce ndk abiFilters ${armAbis.join(', ')} so prebuilt WebRTC/MLKit AARs strip x86/x86_64`,
   )
   assert.match(
     signingPlugin,
