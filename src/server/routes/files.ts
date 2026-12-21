@@ -1,13 +1,87 @@
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
+import type { SessionUser } from '../auth'
 import { q } from '../db'
-import { getDef } from '../engine'
+import { assertEntityView, can, getDef, getRecord } from '../engine'
+import type { EntityDef } from '../../shared/types'
 import { openStored, removeStored, storage } from '../integrations/storage'
-import { bad, notFound, nowIso } from '../util'
+import { bad, forbidden, notFound, nowIso } from '../util'
+import { isOwnerBwUser } from '../../shared/bw-staff-access'
+import { externalWhatsAppFileIds } from './chat'
 import { idOf, logAudit, need, reqCtx } from './helpers'
+import { BLOCKED_MIME_RE, BLOCKED_NAME_RE, resolveRecord, typeOfLink } from './record-files'
 
-const BLOCKED_EXT_RE = /\.(svg|html|htm|js|mjs|cjs|php|exe|bat|cmd|ps1|sh)$/i
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+export interface AttachmentAccessRow {
+  id: number
+  link_entity: string | null
+  link_id: number | null
+  created_by: number | null
+}
+
+const isOwner = (user: SessionUser) => !user.party_id && (user.isOwner || isOwnerBwUser(user))
+
+function defOf(entity: string): EntityDef | null {
+  try {
+    return getDef(entity)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Whether this person may open a stored attachment. The record it belongs to decides, by the same rules as the
+ * record's own screens; the person who added a file and the Owners can always open it.
+ * - Task, enquiry, mortgage case, case file and Owner approval files: as in the phone app (`resolveRecord`),
+ *   or as the record's web screen allows.
+ * - Files of any other record: whoever can open that record (module permission, advisor and client row scoping,
+ *   HR restrictions). Files linked to a record type but no record: whoever can view that kind of record.
+ * - Files with no record (chat attachments): the members of a chat where the file was shared; files on client
+ *   WhatsApp lines are open to all staff, as those lines are.
+ * Client and partner portal logins only ever open files they added themselves.
+ */
+export function canOpenAttachment(user: SessionUser, row: AttachmentAccessRow): boolean {
+  if (isOwner(user)) return true
+  if (row.created_by != null && Number(row.created_by) === Number(user.id)) return true
+  if (user.party_id) return false
+
+  const entity = String(row.link_entity || '').trim()
+  const linkId = Number(row.link_id || 0)
+  const ctx = { user }
+
+  const type = typeOfLink(entity)
+  if (type && linkId) {
+    const rawId = type === 'approval' ? `${entity.slice('decision_'.length)}:${linkId}` : linkId
+    try {
+      resolveRecord(user, type, rawId)
+      return true
+    } catch {
+      /* the record's web screen may still allow it, below */
+    }
+  }
+
+  if (entity && entity !== 'attachments') {
+    const def = defOf(entity)
+    if (!def) return false
+    try {
+      if (linkId) getRecord(def, linkId, ctx, { children: false })
+      else assertEntityView(def, ctx)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const sharedInChat = q.get(
+    `SELECT 1 AS ok FROM chat_messages m JOIN chat_members c ON c.thread_id = m.thread_id AND c.user_id = ?
+     WHERE m.file_stored = ? AND m.deleted_at IS NULL LIMIT 1`,
+    user.id,
+    String(row.id),
+  )
+  if (sharedInChat) return true
+  return externalWhatsAppFileIds().has(Number(row.id))
+}
 
 export const fileRoutes: FastifyPluginAsync = async app => {
   app.post('/api/files/upload', async (req, reply) => {
@@ -16,11 +90,13 @@ export const fileRoutes: FastifyPluginAsync = async app => {
     if (!file) throw bad('No file uploaded')
 
     const filename = String(file.filename || 'document.pdf').trim()
-    const mimeType = String(file.mimetype || 'application/octet-stream')
-    if (BLOCKED_EXT_RE.test(filename) || mimeType.toLowerCase().includes('svg')) {
-      throw bad('Executable scripts and SVG uploads are blocked for security')
+    const mimeType = String(file.mimetype || 'application/octet-stream').split(';')[0]!.trim().toLowerCase() || 'application/octet-stream'
+    if (BLOCKED_NAME_RE.test(filename) || BLOCKED_MIME_RE.test(mimeType)) {
+      file.file?.resume?.()
+      throw bad('Web pages, SVG, scripts and installers cannot be uploaded')
     }
 
+    // Read the file first: the web sends its fields after the file, and they are only parsed once it is read.
     const buf = await file.toBuffer()
     if (buf.length > MAX_UPLOAD_BYTES) throw bad('File exceeds 25 MB limit')
 
@@ -31,6 +107,8 @@ export const fileRoutes: FastifyPluginAsync = async app => {
     if (entity !== 'attachments') {
       const def = getDef(entity)
       need(req, def.module, 'edit')
+      // A file can only be added to a record the person can open.
+      if (recordId > 0) getRecord(def, recordId, { user: req.user }, { children: false })
     }
 
     const safeBase = filename.replace(/[^a-z0-9._-]/gi, '_').slice(-80) || 'file.bin'
@@ -66,47 +144,47 @@ export const fileRoutes: FastifyPluginAsync = async app => {
     }
   })
 
+  // A file someone may not open answers "not found", so its existence is not revealed.
   app.get('/api/files/:id', async (req, reply) => {
     if (!req.user) throw bad('Authentication required')
     const id = idOf((req.params as { id: string }).id)
-    const row = q.get<{
-      id: number
-      link_entity: string | null
-      link_id: number | null
-      file_name: string
-      mime: string | null
-      stored_name: string
-      deleted_at: string | null
-    }>(`SELECT id, link_entity, link_id, file_name, mime, stored_name, deleted_at FROM attachments WHERE id = ?`, id)
-    if (!row || row.deleted_at) throw notFound('Attachment not found')
-    if (row.link_entity && row.link_entity !== 'attachments') {
-      try {
-        const def = getDef(row.link_entity)
-        need(req, def.module, 'view')
-      } catch {
-        /* fallback to authenticated staff access */
-      }
-    }
+    const row = q.get<AttachmentAccessRow & { file_name: string; mime: string | null; stored_name: string; deleted_at: string | null }>(
+      `SELECT id, link_entity, link_id, created_by, file_name, mime, stored_name, deleted_at FROM attachments WHERE id = ?`,
+      id,
+    )
+    if (!row || row.deleted_at || !canOpenAttachment(req.user, row)) throw notFound('Attachment not found')
     const stream = await openStored(row.stored_name)
     if (!stream) throw notFound('Stored file unavailable')
+    const name = row.file_name.replace(/["\r\n\\]/g, '_')
+    // A file stored as a web page, SVG or script is downloaded, never shown, so it cannot run on this site.
+    const mime = String(row.mime || 'application/octet-stream').split(';')[0]!.trim().toLowerCase()
+    const risky = BLOCKED_MIME_RE.test(mime) || BLOCKED_NAME_RE.test(row.file_name)
     reply
-      .header('content-type', row.mime || 'application/octet-stream')
-      .header('content-disposition', `inline; filename="${row.file_name.replace(/["\r\n]/g, '_')}"`)
+      .header('content-type', risky ? 'application/octet-stream' : row.mime || 'application/octet-stream')
+      .header('content-disposition', `${risky ? 'attachment' : 'inline'}; filename="${name}"; filename*=UTF-8''${encodeURIComponent(name)}`)
       .header('x-content-type-options', 'nosniff')
+      .header('cache-control', 'private, no-store')
     return stream
   })
 
+  // Removing: the person who added the file, an Owner, or someone who can open the file's record and may delete
+  // that kind of record. Chat and other unlinked files: the person who added it, or an Owner.
   app.delete('/api/files/:id', async req => {
     if (!req.user) throw bad('Authentication required')
+    const user = req.user
     const id = idOf((req.params as { id: string }).id)
-    const row = q.get<{ id: number; stored_name: string; link_entity: string | null; file_name: string }>(
-      `SELECT id, stored_name, link_entity, file_name FROM attachments WHERE id = ? AND deleted_at IS NULL`,
+    const row = q.get<AttachmentAccessRow & { stored_name: string; file_name: string }>(
+      `SELECT id, link_entity, link_id, created_by, stored_name, file_name FROM attachments WHERE id = ? AND deleted_at IS NULL`,
       id,
     )
-    if (!row) throw notFound('Attachment not found')
-    if (row.link_entity && row.link_entity !== 'attachments') {
-      const def = getDef(row.link_entity)
-      need(req, def.module, 'delete')
+    if (!row || !canOpenAttachment(user, row)) throw notFound('Attachment not found')
+    const mine = row.created_by != null && Number(row.created_by) === Number(user.id)
+    if (!mine && !isOwner(user)) {
+      const entity = String(row.link_entity || '').trim()
+      const def = entity && entity !== 'attachments' ? defOf(entity) : null
+      if (!def || user.party_id || !can(user, def.module, 'delete')) {
+        throw forbidden('Only the person who added this file, or an Owner, can remove it')
+      }
     }
     q.run(`UPDATE attachments SET deleted_at = ?, updated_at = ? WHERE id = ?`, nowIso(), nowIso(), id)
     await removeStored(row.stored_name).catch(() => {})

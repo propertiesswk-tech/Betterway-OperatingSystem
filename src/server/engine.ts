@@ -1182,6 +1182,12 @@ function assertSpecialEntityAccess(def: EntityDef, ctx: Ctx) {
   }
 }
 
+/** The checks before reading any record of an entity: module permission plus the HR, AI and template restrictions. */
+export function assertEntityView(def: EntityDef, ctx: Ctx) {
+  assertSpecialEntityAccess(def, ctx)
+  assertCan(ctx, def.module, 'view')
+}
+
 // ------------------------------------------------------------------ read
 export function listRecords(def: EntityDef, p: ListParams, ctx: Ctx, opts: { lookup?: boolean } = {}) {
   assertSpecialEntityAccess(def, ctx)

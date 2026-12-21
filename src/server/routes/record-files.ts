@@ -26,9 +26,9 @@ const LINK_ENTITY: Record<Exclude<RecordType, 'approval'>, string> = {
 const DECISION_KINDS = new Set(['owner_approval', 'seal', 'withdrawal', 'delete', 'master_log', 'payout'])
 
 /** Executables, scripts and markup are refused: they could run in a browser that opens them inline. */
-const BLOCKED_NAME_RE = /\.(svg|svgz|html?|xhtml|xml|js|mjs|cjs|php|exe|msi|apk|bat|cmd|ps1|sh|jar|dll|scr)$/i
+export const BLOCKED_NAME_RE = /\.(svg|svgz|html?|xhtml|xml|js|mjs|cjs|php|exe|msi|apk|bat|cmd|ps1|sh|jar|dll|scr)$/i
 // Exact types only: Word, Excel and PowerPoint types contain "openxmlformats", which must stay allowed.
-const BLOCKED_MIME_RE =
+export const BLOCKED_MIME_RE =
   /^(image\/svg\+xml|text\/html|application\/xhtml\+xml|text\/xml|application\/xml|text\/javascript|text\/ecmascript|application\/(x-)?javascript|application\/ecmascript|application\/x-msdownload|application\/x-sh|application\/x-msi|application\/java-archive|application\/vnd\.android\.package-archive)$/i
 export const MAX_RECORD_FILE_BYTES = 25 * 1024 * 1024
 
@@ -121,7 +121,7 @@ export function resolveRecord(user: SessionUser, type: RecordType, rawId: unknow
 }
 
 /** Which record a stored attachment belongs to, as a type the phone understands. */
-function typeOfLink(linkEntity: string | null): RecordType | null {
+export function typeOfLink(linkEntity: string | null): RecordType | null {
   if (!linkEntity) return null
   if (linkEntity.startsWith('decision_')) return 'approval'
   const hit = (Object.entries(LINK_ENTITY) as [RecordType, string][]).find(([, e]) => e === linkEntity)
