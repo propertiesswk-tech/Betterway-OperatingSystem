@@ -24,6 +24,7 @@ export function QrApprovePage() {
   );
   const [expiresAt, setExpiresAt] = useState<string>('');
   const [message, setMessage] = useState<string>('');
+  const [requestedFrom, setRequestedFrom] = useState<{ ip?: string; device?: string } | null>(null);
 
   useEffect(() => {
     if (!token) {
@@ -31,7 +32,7 @@ export function QrApprovePage() {
       return;
     }
     let cancelled = false;
-    apiGet<{ ok?: boolean; status?: string; expiresAt?: string }>(
+    apiGet<{ ok?: boolean; status?: string; expiresAt?: string; requestedFrom?: { ip?: string; device?: string } }>(
       `/api/auth/qr-session/${encodeURIComponent(token)}/info`,
     )
       .then((res) => {
@@ -45,6 +46,7 @@ export function QrApprovePage() {
         } else {
           setStatus('pending');
           setExpiresAt(res.expiresAt || '');
+          setRequestedFrom(res.requestedFrom || null);
         }
       })
       .catch(() => {
@@ -114,7 +116,10 @@ export function QrApprovePage() {
                 <div className="font-bold text-sm">{user?.name || 'Betterway Staff'}</div>
                 <div className="text-[var(--bwos-muted,#516075)]">{user?.email}</div>
                 <div className="pt-2 mt-2 border-t border-black/10 flex items-center justify-between font-mono text-[11px]">
-                  <span>Token: {token.slice(0, 12)}…</span>
+                  <span>
+                    Request from {requestedFrom?.device || 'a browser'}
+                    {requestedFrom?.ip ? `, ${requestedFrom.ip}` : ''}
+                  </span>
                   {expiresAt && (
                     <span className="inline-flex items-center gap-1 text-[#8A6518]">
                       <Clock className="w-3 h-3" /> Expires {new Date(expiresAt).toLocaleTimeString()}
@@ -123,6 +128,9 @@ export function QrApprovePage() {
                 </div>
               </div>
 
+              <p className="text-left text-[var(--bwos-muted,#516075)]">
+                Approve only if you opened the sign-in page on that computer yourself. Approving signs it in as you.
+              </p>
               <ActionButton
                 variant="primary"
                 size="lg"

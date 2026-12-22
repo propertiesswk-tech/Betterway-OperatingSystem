@@ -13,6 +13,7 @@ import { ActionButton } from './ui/kit';
 // Public & Core Immediate Imports
 import { Login } from './pages/Login';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { NewPasswordPage } from './pages/NewPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { AcceptInvite } from './pages/AcceptInvite';
 import { PortalPage } from './pages/PortalPage';
@@ -164,13 +165,14 @@ class AppErrorBoundary extends Component<
 }
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { loading, authenticated } = useMeta();
+  const { loading, authenticated, mustChangePassword } = useMeta();
   const location = useLocation();
   if (loading) return <BrandSplashScreen />;
   if (!authenticated) {
     const next = encodeURIComponent(`${location.pathname}${location.search}`);
     return <Navigate to={`/login?next=${next}`} replace />;
   }
+  if (mustChangePassword) return <NewPasswordPage />;
   return <>{children}</>;
 }
 

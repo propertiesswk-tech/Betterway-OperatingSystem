@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Download, FileText, Loader2, X } from 'lucide-react';
-import { downloadAuthFile, getDeviceId, getToken } from '../../lib/api';
+import { downloadAuthFile, getDeviceId } from '../../lib/api';
 import { CorporateActionButton } from '../motion/CorporatePrimitives21';
 
 export interface PreviewDocTarget {
@@ -45,8 +45,6 @@ export function CaseDocPreviewModal({
       'X-BW-Client': 'web',
       'X-BW-Device': getDeviceId(),
     });
-    const token = getToken();
-    if (token) headers.set('Authorization', `Bearer ${token}`);
 
     const url = previewPath(target);
     fetch(url, { method: 'GET', headers, credentials: 'include' })

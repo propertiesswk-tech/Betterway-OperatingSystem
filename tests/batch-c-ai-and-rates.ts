@@ -107,8 +107,9 @@ try {
     assert.equal(advGetOmni.statusCode, 200)
     const advGetJson = JSON.parse(advGetOmni.body)
     assert.equal(advGetJson.isAdmin, false)
-    assert.equal(advGetJson.providers.length, 7)
-    assert.equal('maskedKey' in advGetJson.providers[0], false, 'Non-admin must not receive maskedKey metadata')
+    assert.equal(advGetJson.providers, undefined, 'Non-admin must not learn which AI services are connected')
+    assert.equal(advGetJson.primaryProvider, undefined)
+    assert.ok(advGetJson.tasks.length > 0, 'Non-admin still gets the task list')
 
     const advPutOmni = await app.inject({
       method: 'PUT',

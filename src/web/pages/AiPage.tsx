@@ -32,6 +32,9 @@ interface ChatMsg {
 export function AiPage() {
   const toast = useToast();
   const [providers, setProviders] = useState<OmniProviderItem[]>([]);
+  // Which AI services are connected is shown to administrators only; the server leaves it out for everyone else.
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [enabled, setEnabled] = useState(false);
   const [tasks, setTasks] = useState<OmniTaskItem[]>([
     { key: 'underwriting', label: 'Underwriting & Eligibility' },
     { key: 'document_drafting', label: 'Document Drafting' },
@@ -48,9 +51,7 @@ export function AiPage() {
     {
       role: 'assistant',
       content:
-        'Welcome to Betterway AI Omni-Router. Ask about CBUAE LTV/DBR rules, credit card limit impact, Islamic Murabaha/Ijara structuring, or DLD fees. Mandatory UAE PDPL Decree-Law 45/2021 PII Shield is active.',
-      provider: 'betterway-local-policy',
-      model: 'cbuae-advisory-engine',
+        'Ask about loan-to-value and debt burden limits, credit card limits, Islamic home finance or DLD fees. Emirates IDs, phone numbers, emails and account numbers are removed before your question is sent. Please leave out client names, and check figures with the bank before you quote them.',
     },
   ]);
   const [prompt, setPrompt] = useState('');
@@ -61,11 +62,15 @@ export function AiPage() {
       providers?: OmniProviderItem[];
       tasks?: OmniTaskItem[];
       primaryProvider?: string | null;
+      isAdmin?: boolean;
+      enabled?: boolean;
     }>('/api/integrations/ai-omni')
       .then((res) => {
         if (Array.isArray(res?.providers)) setProviders(res.providers);
         if (Array.isArray(res?.tasks) && res.tasks.length > 0) setTasks(res.tasks);
         setPrimaryProvider(res?.primaryProvider ?? null);
+        setIsAdmin(Boolean(res?.isAdmin));
+        setEnabled(Boolean(res?.enabled));
       })
       .catch(() => undefined);
 
@@ -121,8 +126,8 @@ export function AiPage() {
         {
           role: 'assistant',
           content: res?.reply || 'Response generated.',
-          provider: res?.provider || res?.providerUsed || 'betterway-local-policy',
-          model: res?.model || res?.modelUsed || 'cbuae-advisory-engine',
+          provider: res?.provider || res?.providerUsed,
+          model: res?.model || res?.modelUsed,
           latencyMs: typeof res?.latencyMs === 'number' ? res.latencyMs : undefined,
           piiRedactions: typeof res?.piiRedactions === 'number' ? res.piiRedactions : undefined,
           usedFallback: Boolean(res?.usedFallback),
@@ -138,17 +143,19 @@ export function AiPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Sovereign Intelligence · Multi-Provider Omni-Router"
+        eyebrow="Mortgage assistant"
         title="Betterway AI Copilot"
-        subtitle="Automatic failover across OpenAI, Claude, Gemini, OpenRouter, Groq, Perplexity & Custom Omni-Route gateways with mandatory PDPL Decree-Law 45/2021 PII Shield."
+        subtitle="Quick answers on UAE mortgage rules and help with drafting. Personal details are filtered out before a question leaves the company."
         badge={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge
               status="ACTIVE"
               label={
-                configuredProviders.length > 0
+                isAdmin && configuredProviders.length > 0
                   ? `Omni-Route (${configuredProviders.length} Live · ${primaryProvider || configuredProviders[0]?.shortLabel})`
-                  : 'CBUAE Local Engine'
+                  : enabled
+                    ? 'Assistant on'
+                    : 'Built-in answers only'
               }
             />
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
@@ -158,11 +165,13 @@ export function AiPage() {
           </div>
         }
         actions={
-          <Link to="/integrations">
-            <ActionButton variant="secondary" size="sm" icon={<Settings2 className="w-3.5 h-3.5" />}>
-              Configure Keys in Integrations
-            </ActionButton>
-          </Link>
+          isAdmin ? (
+            <Link to="/integrations">
+              <ActionButton variant="secondary" size="sm" icon={<Settings2 className="w-3.5 h-3.5" />}>
+                Configure Keys in Integrations
+              </ActionButton>
+            </Link>
+          ) : undefined
         }
       />
 
@@ -172,7 +181,7 @@ export function AiPage() {
         data-testid="ai-omni-picker-bar"
       >
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0">
+          {isAdmin && <div className="flex items-center gap-1.5 min-w-0">
             <Cpu className="w-4 h-4 text-[#0E6954] shrink-0" />
             <label className="font-semibold whitespace-nowrap">Model Route:</label>
             <select
@@ -199,7 +208,7 @@ export function AiPage() {
                 </optgroup>
               ))}
             </select>
-          </div>
+          </div>}
 
           <div className="flex items-center gap-1.5 min-w-0">
             <label className="font-semibold whitespace-nowrap">Task:</label>
@@ -218,7 +227,7 @@ export function AiPage() {
           </div>
         </div>
 
-        <span className="text-[11px] opacity-75">
+        {isAdmin && <span className="text-[11px] opacity-75">
           {configuredProviders.length === 0 ? (
             <>
               No external key saved yet —{' '}
@@ -229,7 +238,7 @@ export function AiPage() {
           ) : (
             <span>Automatic failover enabled across {configuredProviders.length} provider(s)</span>
           )}
-        </span>
+        </span>}
       </div>
 
       <SectionCard noPad>

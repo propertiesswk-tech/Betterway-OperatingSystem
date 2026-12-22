@@ -1,5 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
+import { ENTITIES } from '../../shared/entities'
+import { canViewEntity } from '../engine'
+import { canUserAccessEntityRbac } from '../lib/rbac-enforce'
 import { nowIso } from '../util'
 
 export const syncRoutes: FastifyPluginAsync = async app => {
@@ -9,13 +12,19 @@ export const syncRoutes: FastifyPluginAsync = async app => {
     const since = query.since ? String(query.since).trim() : ''
     const limit = Math.min(200, Math.max(10, Number(query.limit || 80)))
 
-    const changes = since
-      ? q.all(
-          `SELECT id, at, entity, record_id, action FROM audit_log WHERE at >= ? ORDER BY id DESC LIMIT ?`,
-          since,
+    // Only record types this person can open, and never who changed what.
+    const open = Object.entries(ENTITIES)
+      .filter(([key, def]) => canViewEntity(def, { user }) && canUserAccessEntityRbac(user, key))
+      .map(([key]) => key)
+    const marks = open.map(() => '?').join(',')
+    const changes = open.length
+      ? q.all<{ id: number; at: string; entity: string; action: string }>(
+          `SELECT id, at, entity, action FROM audit_log WHERE entity IN (${marks})${since ? ' AND at >= ?' : ''} ORDER BY id DESC LIMIT ?`,
+          ...open,
+          ...(since ? [since] : []),
           limit,
         )
-      : q.all(`SELECT id, at, entity, record_id, action FROM audit_log ORDER BY id DESC LIMIT ?`, limit)
+      : []
 
     const unreadNotifications =
       q.val<number>(`SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL`, user.id) ?? 0

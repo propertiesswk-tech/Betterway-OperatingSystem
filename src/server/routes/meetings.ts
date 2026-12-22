@@ -1,11 +1,13 @@
 import crypto from 'node:crypto'
-import type { FastifyPluginAsync } from 'fastify'
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
+import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import type { SessionUser } from '../auth'
 import { q } from '../db'
 import { bad, forbidden, notFound, nowIso, safeJson } from '../util'
 import { body, logAudit, reqCtx } from './helpers'
 
 function mintRoomCode(): string {
-  const raw = crypto.randomBytes(3).toString('hex').toUpperCase()
+  const raw = crypto.randomBytes(6).toString('hex').toUpperCase()
   return `BW-MTG-${raw}`
 }
 
@@ -28,13 +30,40 @@ function sanitizeMeetingRow(row: Record<string, any>) {
   }
 }
 
+const MEETING_MANAGERS = new Set(['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'])
+
+const managesMeetings = (user: SessionUser) => isOwnerBwUser(user) || MEETING_MANAGERS.has(String(resolveBwRole(user)))
+
+/** A meeting belongs to the person who made it, the people named in it, and management. */
+function canSeeMeeting(user: SessionUser, row: Record<string, any>): boolean {
+  if (managesMeetings(user) || Number(row.created_by) === Number(user.id)) return true
+  const me = [user.name, user.email].map(v => String(v || '').trim().toLowerCase()).filter(Boolean)
+  return safeJson<string[]>(row.participants_json, []).some(p => {
+    const name = String(p).trim().toLowerCase()
+    return name === 'all' || name === 'all staff' || name === 'everyone' || me.includes(name)
+  })
+}
+
+const roomCodeOf = (req: FastifyRequest) => String((req.params as { code?: string }).code ?? '').trim().toUpperCase()
+
+/** The meeting for this room code. Holding the code (from the invite link) counts as an invitation to join. */
+function meetingByCode(code: string): Record<string, any> {
+  const row = code
+    ? q.get<Record<string, any>>(`SELECT * FROM team_meetings WHERE upper(room_code) = ? AND deleted_at IS NULL`, code)
+    : undefined
+  if (!row) throw notFound('Meeting room not found')
+  return row
+}
+
 export const meetingsRoutes: FastifyPluginAsync = async app => {
   app.get('/api/v1/meetings', async req => {
     const user = req.user!
     if (user.party_id) throw forbidden('Team Meetings are restricted to Betterway staff')
-    const rows = q.all<Record<string, any>>(
-      `SELECT * FROM team_meetings WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 120`,
-    )
+    const invited = String((req.query as { room?: string })?.room ?? '').trim().toUpperCase()
+    const rows = q
+      .all<Record<string, any>>(`SELECT * FROM team_meetings WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 400`)
+      .filter(r => canSeeMeeting(user, r) || (invited && String(r.room_code).toUpperCase() === invited))
+      .slice(0, 120)
     return {
       ok: true,
       meetings: rows.map(sanitizeMeetingRow),
@@ -109,12 +138,11 @@ export const meetingsRoutes: FastifyPluginAsync = async app => {
   app.patch('/api/v1/meetings/:code/status', async req => {
     const user = req.user!
     if (user.party_id) throw forbidden('Team Meetings are restricted to Betterway staff')
-    const code = String((req.params as { code?: string }).code ?? '').trim().toUpperCase()
-    const existing = q.get<Record<string, any>>(
-      `SELECT * FROM team_meetings WHERE upper(room_code) = ? AND deleted_at IS NULL`,
-      code,
-    )
-    if (!existing) throw notFound('Meeting room not found')
+    const code = roomCodeOf(req)
+    const existing = meetingByCode(code)
+    if (!managesMeetings(user) && Number(existing.created_by) !== Number(user.id)) {
+      throw forbidden('Only the person who created this meeting, or a manager, can start or end it')
+    }
 
     const b = body<{ status?: string }>(req)
     const status = b.status === 'live' ? 'live' : b.status === 'ended' ? 'ended' : b.status === 'scheduled' ? 'scheduled' : null
@@ -133,12 +161,8 @@ export const meetingsRoutes: FastifyPluginAsync = async app => {
   app.post('/api/v1/meetings/:code/signal', async (req, reply) => {
     const user = req.user!
     if (user.party_id) throw forbidden('Team Meetings are restricted to Betterway staff')
-    const code = String((req.params as { code?: string }).code ?? '').trim().toUpperCase()
-    const existing = q.get<{ id: number }>(
-      `SELECT id FROM team_meetings WHERE upper(room_code) = ? AND deleted_at IS NULL`,
-      code,
-    )
-    if (!existing) throw notFound('Meeting room not found')
+    const code = roomCodeOf(req)
+    meetingByCode(code)
 
     const b = body<{ signalType?: string; payload?: unknown }>(req)
     const signalType = String(b.signalType ?? '').trim().toLowerCase()
@@ -177,12 +201,8 @@ export const meetingsRoutes: FastifyPluginAsync = async app => {
   app.get('/api/v1/meetings/:code/signal', async req => {
     const user = req.user!
     if (user.party_id) throw forbidden('Team Meetings are restricted to Betterway staff')
-    const code = String((req.params as { code?: string }).code ?? '').trim().toUpperCase()
-    const existing = q.get<{ id: number }>(
-      `SELECT id FROM team_meetings WHERE upper(room_code) = ? AND deleted_at IS NULL`,
-      code,
-    )
-    if (!existing) throw notFound('Meeting room not found')
+    const code = roomCodeOf(req)
+    meetingByCode(code)
 
     const afterId = Math.max(0, Number((req.query as { afterId?: string })?.afterId || 0))
     const rows = q.all<Record<string, any>>(

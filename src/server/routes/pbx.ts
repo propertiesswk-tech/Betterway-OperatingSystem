@@ -330,55 +330,56 @@ export function applyCallLifecycleAction(
   return updated
 }
 
+/** Records a call the person is about to place from their own phone. */
+export function logOutboundCall(
+  user: SessionUser,
+  to: string,
+  opts: { contactName?: string; partyId?: number; leadId?: number } = {},
+): { id: number; callId: string } {
+  const dest = to.trim()
+  if (!dest) throw bad('Destination phone number is required')
+  const callId = `BW-CALL-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`
+  const now = nowIso()
+  const id = q.insert(
+    `INSERT INTO pbx_calls(pbx_call_id, direction, event_state, destination, internal_ext, user_id, contact_name, party_id, lead_id, started_at, created_at, updated_at)
+     VALUES (?, 'out', 'dialer_handoff', ?, '', ?, ?, ?, ?, ?, ?, ?)`,
+    callId,
+    dest.slice(0, 40),
+    user.id,
+    String(opts.contactName ?? '').slice(0, 120) || null,
+    opts.partyId ? Number(opts.partyId) : null,
+    opts.leadId ? Number(opts.leadId) : null,
+    now,
+    now,
+    now,
+  )
+  return { id, callId }
+}
+
 export const pbxRoutes: FastifyPluginAsync = async app => {
+  // No calling service is connected on the server: calls and texts to clients go out from the person's own phone,
+  // and this log records them. The apps ask here first and then open the phone's dialler.
   app.get('/api/pbx/webrtc-key', async req => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
     const ext = q.get<any>(
-      `SELECT id, extension_no, sip_login, display_name, caller_id, is_online FROM pbx_extensions WHERE user_id = ? AND active = 1`,
+      `SELECT id, extension_no, display_name, is_online FROM pbx_extensions WHERE user_id = ? AND active = 1`,
       user.id,
     )
-    const keyConfigured = Boolean(getSetting('pbx_api_key'))
-    return {
-      ok: true,
-      configured: keyConfigured && Boolean(ext),
-      extension: ext ?? null,
-      webrtcKey: ext ? crypto.randomBytes(16).toString('hex') : null,
-      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
-    }
+    return { ok: true, configured: false, extension: ext ?? null, webrtcKey: null }
   })
 
   app.post('/api/pbx/call', async (req, reply) => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
-    const b = body<{ to?: string; party_id?: number; lead_id?: number; contact_name?: string }>(req)
-    const dest = String(b.to ?? '').trim()
-    if (!dest) throw bad('Destination phone number is required')
-    const ext = q.get<{ id: number; extension_no: string }>(
-      `SELECT id, extension_no FROM pbx_extensions WHERE user_id = ? AND active = 1`,
-      user.id,
-    )
-    const pbxConfigured = Boolean(getSetting('pbx_api_key') && ext)
-    const eventState = pbxConfigured ? 'initiated' : 'dialer_handoff'
-    const callId = `BW-CALL-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`
-    const now = nowIso()
-    const id = q.insert(
-      `INSERT INTO pbx_calls(pbx_call_id, direction, event_state, destination, internal_ext, user_id, contact_name, party_id, lead_id, started_at, created_at, updated_at)
-       VALUES (?, 'out', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      callId,
-      eventState,
-      dest.slice(0, 40),
-      ext?.extension_no ? String(ext.extension_no) : '',
-      user.id,
-      String(b.contact_name ?? '').slice(0, 120) || null,
-      b.party_id ? Number(b.party_id) : null,
-      b.lead_id ? Number(b.lead_id) : null,
-      now,
-      now,
-      now,
-    )
+    const b = body<{ to?: string; party_id?: number; lead_id?: number; contact_name?: string; contactName?: string }>(req)
+    const logged = logOutboundCall(user, String(b.to ?? ''), {
+      contactName: b.contact_name ?? b.contactName,
+      partyId: b.party_id,
+      leadId: b.lead_id,
+    })
     reply.code(201)
-    return { ok: true, id, callId, status: eventState, pbxConfigured }
+    return { ok: true, id: logged.id, callId: logged.callId, status: 'dialer_handoff', pbxConfigured: false }
   })
 
   app.post('/api/pbx/sms', async (req, reply) => {
@@ -389,14 +390,14 @@ export const pbxRoutes: FastifyPluginAsync = async app => {
     const message = String(b.message ?? '').trim()
     if (!to || !message) throw bad('Recipient number and message are required')
     const id = q.insert(
-      `INSERT INTO pbx_sms(direction, phone, body, user_id, status, created_at) VALUES ('out', ?, ?, ?, 'Queued', ?)`,
+      `INSERT INTO pbx_sms(direction, phone, body, user_id, status, created_at) VALUES ('out', ?, ?, ?, 'Logged', ?)`,
       to.slice(0, 40),
       message.slice(0, 1000),
       user.id,
       nowIso(),
     )
     reply.code(201)
-    return { ok: true, id, status: 'Queued' }
+    return { ok: true, id, status: 'Logged', sent: false }
   })
 
   app.get('/api/pbx/cdrs', async req => {

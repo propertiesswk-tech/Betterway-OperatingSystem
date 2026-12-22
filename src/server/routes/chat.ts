@@ -1,5 +1,7 @@
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
+import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import { hashPassword, type SessionUser } from '../auth'
 import { q } from '../db'
 import { createRecord, getDef, SYSTEM_CTX } from '../engine'
 import { storage } from '../integrations/storage'
@@ -39,7 +41,8 @@ export interface StoredExternalWaMessage {
   body: string
   senderId: number
   senderName: string
-  status: 'sent' | 'delivered' | 'read'
+  /** 'saved': kept here for the team; the sender sends it from WhatsApp on their own phone. */
+  status: 'saved' | 'sent' | 'delivered' | 'read'
   caseRef?: string
   vaultId?: string
   attachment?: {
@@ -96,25 +99,49 @@ function writeExternalWaStore(store: Record<string, StoredExternalWaThread>): vo
   writeKvJson('ext_wa_threads_v1', store)
 }
 
-/** Attachment ids shared on client WhatsApp lines. Those lines are open to all staff, so their files are too. */
-export function externalWhatsAppFileIds(): Set<number> {
-  const ids = new Set<number>()
-  for (const t of Object.values(readExternalWaStore())) {
-    for (const m of t.messages ?? []) {
-      const id = Number(m.attachment?.file_id ?? 0)
-      if (id > 0) ids.add(id)
-    }
+const LINE_MANAGERS = new Set(['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'])
+
+type LineUser = Pick<SessionUser, 'id' | 'name' | 'party_id'> & SessionUser
+
+/**
+ * A client's WhatsApp line belongs to the staff who wrote on it, and to management.
+ * A vault line belongs to the person the vault lead is assigned to, and to the Owners.
+ */
+function canSeeClientLine(user: LineUser, thread: Pick<StoredExternalWaThread, 'phoneKey' | 'messages'>): boolean {
+  if (user.party_id) return false
+  if (isOwnerBwUser(user)) return true
+  const vault = /^vault:(\d+)$/i.exec(thread.phoneKey)
+  if (vault) {
+    return Boolean(
+      q.get(`SELECT 1 AS ok FROM crm_vault_leads WHERE id = ? AND assigned_user_id = ? AND deleted_at IS NULL`, Number(vault[1]), user.id),
+    )
   }
-  return ids
+  if (LINE_MANAGERS.has(String(resolveBwRole(user)))) return true
+  return (thread.messages ?? []).some(m => Number(m.senderId) === Number(user.id))
 }
 
-export function listExternalWhatsAppThreadsForUser(user: { id: number; isOwner?: boolean; party_id?: number | null }) {
+function assertClientLine(user: LineUser, thread: StoredExternalWaThread | undefined, vaultId?: number): void {
+  if (!thread && !vaultId) return
+  if (!canSeeClientLine(user, thread ?? { phoneKey: `vault:${vaultId}`, messages: [] })) {
+    throw forbidden('This client is handled by another colleague. Ask your manager if you need to take over.')
+  }
+}
+
+/** Whether this file was shared on a client WhatsApp line this person can open. */
+export function isFileOnVisibleClientLine(user: LineUser, fileId: number): boolean {
+  if (!(fileId > 0)) return false
+  return Object.values(readExternalWaStore()).some(
+    t => (t.messages ?? []).some(m => Number(m.attachment?.file_id ?? 0) === fileId) && canSeeClientLine(user, t),
+  )
+}
+
+export function listExternalWhatsAppThreadsForUser(user: LineUser) {
   if (user.party_id) return []
   const store = readExternalWaStore()
-  const threads: StoredExternalWaThread[] = Object.values(store)
+  const threads: StoredExternalWaThread[] = Object.values(store).filter(t => canSeeClientLine(user, t))
 
   // Ensure assigned CRM Vault leads also appear as ready-to-message WhatsApp threads
-  const vaultRows = user.isOwner
+  const vaultRows = isOwnerBwUser(user)
     ? q.all<any>(
         `SELECT id, vault_ref, phone_last4, community_area, mortgage_purpose, status, agent_notes, created_at
          FROM crm_vault_leads WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 60`,
@@ -149,12 +176,13 @@ export function listExternalWhatsAppThreadsForUser(user: { id: number; isOwner?:
 }
 
 export function getExternalWhatsAppThreadForUser(
-  user: { id: number; isOwner?: boolean; party_id?: number | null },
+  user: LineUser,
   rawTarget: string,
 ): StoredExternalWaThread {
   if (user.party_id) throw forbidden('External collaborators cannot access client WhatsApp lines')
   const { key, phoneE164, vaultId } = normalizeWaTargetKey(rawTarget)
   const store = readExternalWaStore()
+  assertClientLine(user, store[key], vaultId)
   if (store[key]) {
     if (store[key]!.unreadCount > 0) {
       store[key]!.unreadCount = 0
@@ -191,7 +219,7 @@ export function getExternalWhatsAppThreadForUser(
 }
 
 export async function appendExternalWhatsAppMessage(
-  user: { id: number; name: string; isOwner?: boolean; party_id?: number | null },
+  user: LineUser,
   rawTarget: string,
   input: {
     mode?: 'WHATSAPP' | 'INTERNAL_NOTE' | 'PBX_SMS'
@@ -208,6 +236,7 @@ export async function appendExternalWhatsAppMessage(
   const text = String(input.body ?? input.text ?? '').trim()
   const hasAttachment = Boolean(input.attachment_base64 && input.file_name)
   if (!text && !hasAttachment) throw bad('Message text or attachment is required')
+  assertClientLine(user, readExternalWaStore()[key], vaultId)
 
   let storedAtt: StoredExternalWaMessage['attachment'] = null
   if (hasAttachment) {
@@ -237,7 +266,7 @@ export async function appendExternalWhatsAppMessage(
     body: (text || (storedAtt ? `📎 ${storedAtt.file_name}` : '')).slice(0, 4000),
     senderId: user.id,
     senderName: user.name,
-    status: 'delivered',
+    status: 'saved',
     caseRef: existing.caseRef,
     vaultId: existing.vaultId,
     attachment: storedAtt,
@@ -253,20 +282,6 @@ export async function appendExternalWhatsAppMessage(
   }
   store[key] = nextThread
   writeExternalWaStore(store)
-
-  if (!isInternal) {
-    try {
-      q.insert(
-        `INSERT INTO pbx_sms(user_id, direction, recipient, body, status, created_at) VALUES (?, 'out', ?, ?, 'queued', ?)`,
-        user.id,
-        phoneE164,
-        msg.body.slice(0, 1000),
-        now,
-      )
-    } catch {
-      /* optional pbx_sms mirror */
-    }
-  }
 
   if (vaultId) {
     try {
@@ -336,6 +351,8 @@ export function ensureExternalCollaboratorAccount(input: {
   email: string
   phone?: string
   password?: string
+  /** Managers only: set a new password for an external login that already exists. */
+  canResetPassword?: boolean
 }): {
   userId: number
   partyId: number
@@ -410,11 +427,11 @@ export function ensureExternalCollaboratorAccount(input: {
     )
     userId = Number(createdUser.id)
   } else if (input.password && String(input.password).length >= 10) {
-    // Allow admin to reset/enable external collaborator login password when explicitly passed
-    const { hashPassword } = requireOrFallbackPassword(input.password)
-    if (hashPassword) {
-      q.run(`UPDATE users SET password_hash = ?, active = 1, updated_at = ? WHERE id = ?`, hashPassword, nowIso(), userId)
+    if (!input.canResetPassword) {
+      throw forbidden('This external contact already has a login. Ask a manager to set a new password.')
     }
+    q.run(`UPDATE users SET password_hash = ?, active = 1, updated_at = ? WHERE id = ?`, hashPassword(String(input.password)), nowIso(), userId)
+    q.run(`DELETE FROM sessions WHERE user_id = ?`, userId)
   }
 
   // Grant ONLY Betterway Inside chat/call capability (zero internal CRM, Vault, Finance, or Admin access!)
@@ -431,17 +448,6 @@ export function ensureExternalCollaboratorAccount(input: {
     isExternal: true,
   }
 }
-
-let cachedHashFn: ((pw: string) => string) | null = null
-function requireOrFallbackPassword(pw: string): { hashPassword: string | null } {
-  if (!cachedHashFn) {
-    return { hashPassword: null }
-  }
-  return { hashPassword: cachedHashFn(pw) }
-}
-import('../auth').then(m => {
-  cachedHashFn = m.hashPassword
-}).catch(() => {})
 
 function publishToThreadMembers(threadId: number, payload: Record<string, unknown>, excludeUserId?: number): number[] {
   const members = q.all<{ user_id: number; muted: number | null }>(
@@ -899,6 +905,7 @@ export const chatRoutes: FastifyPluginAsync = async app => {
       password?: string
       partnerAgencyId?: number
     }>(req)
+    const canResetPassword = isOwnerBwUser(user) || LINE_MANAGERS.has(String(resolveBwRole(user)))
 
     if (b.partnerAgencyId) {
       const pa = q.get<any>(`SELECT * FROM partner_agencies WHERE id = ? AND deleted_at IS NULL`, Number(b.partnerAgencyId))
@@ -910,6 +917,7 @@ export const chatRoutes: FastifyPluginAsync = async app => {
         email: pa.email,
         phone: pa.phone,
         password: b.enableLogin ? b.password : undefined,
+        canResetPassword,
       })
       reply.code(201)
       return { ok: true, contact: provisioned }
@@ -922,6 +930,7 @@ export const chatRoutes: FastifyPluginAsync = async app => {
       email: String(b.email || '').trim(),
       phone: b.phone,
       password: b.enableLogin ? b.password : undefined,
+      canResetPassword,
     })
     reply.code(201)
     return { ok: true, contact: provisioned }

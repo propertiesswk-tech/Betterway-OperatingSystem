@@ -7,7 +7,7 @@ import type { EntityDef } from '../../shared/types'
 import { openStored, removeStored, storage } from '../integrations/storage'
 import { bad, forbidden, notFound, nowIso } from '../util'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
-import { externalWhatsAppFileIds } from './chat'
+import { isFileOnVisibleClientLine } from './chat'
 import { idOf, logAudit, need, reqCtx } from './helpers'
 import { registerUploadPurpose } from '../lib/uploads'
 import { BLOCKED_MIME_RE, BLOCKED_NAME_RE, insertAttachment, resolveRecord, typeOfLink } from './record-files'
@@ -39,7 +39,7 @@ function defOf(entity: string): EntityDef | null {
  * - Files of any other record: whoever can open that record (module permission, advisor and client row scoping,
  *   HR restrictions). Files linked to a record type but no record: whoever can view that kind of record.
  * - Files with no record (chat attachments): the members of a chat where the file was shared; files on client
- *   WhatsApp lines are open to all staff, as those lines are.
+ *   WhatsApp lines are open to whoever can open that line.
  * Client and partner portal logins only ever open files they added themselves.
  */
 export function canOpenAttachment(user: SessionUser, row: AttachmentAccessRow): boolean {
@@ -81,7 +81,7 @@ export function canOpenAttachment(user: SessionUser, row: AttachmentAccessRow): 
     String(row.id),
   )
   if (sharedInChat) return true
-  return externalWhatsAppFileIds().has(Number(row.id))
+  return isFileOnVisibleClientLine(user, Number(row.id))
 }
 
 // Any size, in pieces: the same rules as the one-request upload below.

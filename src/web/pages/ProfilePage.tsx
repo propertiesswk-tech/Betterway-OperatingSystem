@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { KeyRound, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
@@ -26,6 +27,8 @@ export function ProfilePage() {
   const [newPassword, setNewPassword] = useState('');
   const [totpSecret, setTotpSecret] = useState<{ secret?: string; otpauthUrl?: string } | null>(null);
   const [totpCode, setTotpCode] = useState('');
+  const [totpPassword, setTotpPassword] = useState('');
+  const [totpQr, setTotpQr] = useState('');
   const [disablePassword, setDisablePassword] = useState('');
 
   async function loadSessions() {
@@ -57,6 +60,7 @@ export function ProfilePage() {
     try {
       const res = await apiPost<{ secret?: string; otpauthUrl?: string }>('/api/auth/totp/setup', {});
       setTotpSecret(res);
+      setTotpQr(res?.otpauthUrl ? await QRCode.toDataURL(res.otpauthUrl, { width: 176, margin: 1 }) : '');
     } catch (err) {
       toast.error(err);
     }
@@ -72,9 +76,11 @@ export function ProfilePage() {
       await apiPost('/api/auth/totp/enable', {
         secret: totpSecret.secret,
         code: totpCode.trim(),
+        password: totpPassword,
       });
       setTotpSecret(null);
       setTotpCode('');
+      setTotpPassword('');
       toast.success('2FA Authenticator enabled');
       refreshMeta();
     } catch (err) {
@@ -96,9 +102,8 @@ export function ProfilePage() {
 
   async function revokeOtherSessions() {
     try {
-      const others = sessions.filter((s) => !s.current && s.id);
-      await Promise.all(others.map((s) => apiDelete(`/api/auth/sessions/${encodeURIComponent(String(s.id))}`)));
-      toast.success(others.length ? `Revoked ${others.length} other session(s)` : 'No other sessions active');
+      const res = await apiPost<{ revoked?: number }>('/api/auth/revoke-others', {});
+      toast.success(res?.revoked ? `Signed out ${res.revoked} other device${res.revoked === 1 ? '' : 's'}` : 'No other device was signed in');
       loadSessions();
     } catch (err) {
       toast.error(err);
@@ -137,10 +142,10 @@ export function ProfilePage() {
             <input
               type="password"
               required
-              minLength={8}
+              minLength={10}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="New strong password (min 8 chars)"
+              placeholder="New password (10 or more, upper and lower case, and a number)"
               className="w-full h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
             />
             <ActionButton type="submit" variant="primary" size="sm" icon={<KeyRound className="w-3.5 h-3.5" />}>
@@ -170,8 +175,10 @@ export function ProfilePage() {
             </form>
           ) : totpSecret ? (
             <form onSubmit={enableTotp} className="space-y-3 text-xs">
+              <p>Scan this code with an authenticator app on your phone, then enter the 6-digit code it shows.</p>
+              {totpQr && <img src={totpQr} alt="Code to scan with your authenticator app" width={176} height={176} className="rounded-xl bg-white p-2" />}
               <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] font-mono break-all">
-                Secret: <strong>{totpSecret.secret}</strong>
+                Or type this key: <strong>{totpSecret.secret}</strong>
               </div>
               <input
                 type="text"
@@ -180,6 +187,15 @@ export function ProfilePage() {
                 onChange={(e) => setTotpCode(e.target.value)}
                 placeholder="Enter 6-digit verification code"
                 className="w-full h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+              />
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={totpPassword}
+                onChange={(e) => setTotpPassword(e.target.value)}
+                placeholder="Your current password"
+                className="w-full h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <ActionButton type="submit" variant="primary" size="sm">
                 Verify & Activate 2FA

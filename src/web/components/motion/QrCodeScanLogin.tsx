@@ -4,7 +4,7 @@ import { CheckCircle2, Clock, RefreshCw, ShieldCheck, Smartphone } from 'lucide-
 import { apiGet, apiPost } from '../../lib/api';
 
 export interface QrCodeScanLoginProps {
-  onAuthenticated: (token: string, user?: { role?: string; bw_role?: string; email?: string }) => Promise<void> | void;
+  onAuthenticated: (user?: { role?: string; bw_role?: string; email?: string }) => Promise<void> | void;
 }
 
 type QrStatus = 'loading' | 'pending' | 'approved' | 'expired' | 'error';
@@ -77,7 +77,6 @@ export function QrCodeScanLogin({ onAuthenticated }: QrCodeScanLoginProps) {
         const res = await apiGet<{
           ok?: boolean;
           status?: string;
-          token?: string;
           user?: { role?: string; bw_role?: string; email?: string };
         }>(`/api/auth/qr-session/${encodeURIComponent(code)}`);
         if (cancelled) return;
@@ -85,9 +84,9 @@ export function QrCodeScanLogin({ onAuthenticated }: QrCodeScanLoginProps) {
           setStatus('expired');
           return;
         }
-        if (res?.token) {
+        if (res?.status === 'APPROVED') {
           setStatus('approved');
-          await onAuthenticated(res.token, res.user);
+          await onAuthenticated(res.user);
         }
       } catch {
         // continue polling quietly

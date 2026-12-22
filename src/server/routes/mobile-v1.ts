@@ -23,7 +23,7 @@ import { pgPubSub } from '../lib/pg-pubsub'
 import { dubaiDateString, timingSafeStringEqual } from '../lib/website-security'
 import { liveScope } from '../notify'
 import { resolveRecord, taskFileCounts } from './record-files'
-import { hmacWithAppSecret, loadSettings } from '../settings'
+import { decryptSecret, hmacWithAppSecret, loadSettings } from '../settings'
 import { bad, forbidden, fromCents, notFound, nowIso, nowLocal, safeJson, todayStr } from '../util'
 
 function readKvJson<T>(key: string, fallback: T): T {
@@ -59,6 +59,7 @@ import {
   listExternalWhatsAppThreadsForUser,
 } from './chat'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
+import { logOutboundCall } from './pbx'
 
 const DEFAULT_HQ_LAT = 25.2358
 const DEFAULT_HQ_LNG = 55.3117
@@ -2061,18 +2062,31 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
     const b = body<{ to?: string; vaultId?: string; contactName?: string }>(req)
-    const dest = String(b.to || b.vaultId || '').trim()
-    if (!dest) throw bad('Destination phone or vault reference is required')
-    const id = q.insert(
-      `INSERT INTO pbx_calls(user_id, pbx_call_id, direction, event_state, destination, contact_name, created_at)
-       VALUES (?, ?, 'out', 'initiated', ?, ?, ?)`,
-      user.id,
-      `mob-${Date.now()}`,
-      dest,
-      b.contactName || dest,
-      nowIso(),
-    )
-    return { ok: true, id, message: 'Outbound call logged & queued via Betterway Cloud PBX.' }
+    const vaultId = Number(String(b.vaultId ?? '').replace(/^vault:/i, '')) || 0
+    if (vaultId) {
+      const lead = q.get<{ id: number; vault_ref: string; phone_enc: string | null; assigned_user_id: number | null }>(
+        `SELECT id, vault_ref, phone_enc, assigned_user_id FROM crm_vault_leads WHERE id = ? AND deleted_at IS NULL`,
+        vaultId,
+      )
+      const owner = isOwnerBwUser(user)
+      if (!lead || (!owner && Number(lead.assigned_user_id) !== Number(user.id))) throw notFound('Vault lead not found')
+      if (!owner) throw forbidden("This client's number is protected. Ask a Co-Owner to place the call or to share the number with you.")
+      const phone = decryptSecret(String(lead.phone_enc || ''))
+      if (!phone) throw bad('No phone number is saved for this client')
+      q.insert(
+        `INSERT INTO crm_vault_logs(vault_lead_id, user_id, user_name, channel, status, summary, created_at)
+         VALUES (?, ?, ?, 'UNMASK', 'Revealed', 'Owner call from the phone app', ?)`,
+        lead.id,
+        user.id,
+        user.name,
+        nowIso(),
+      )
+      const logged = logOutboundCall(user, lead.vault_ref, { contactName: lead.vault_ref })
+      return { ok: true, id: logged.id, dial: phone, message: 'Call logged. Opening your phone.' }
+    }
+    const dest = String(b.to || '').trim()
+    const logged = logOutboundCall(user, dest, { contactName: b.contactName || dest })
+    return { ok: true, id: logged.id, dial: dest, message: 'Call logged. Opening your phone.' }
   })
 
   app.get('/api/v1/external-lines', async req => {

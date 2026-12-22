@@ -247,6 +247,16 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/api/app/download',
 ])
 
+/** What a person signed in with a temporary password may still call. */
+const TEMP_PASSWORD_PATHS = new Set([
+  '/api/auth/me',
+  '/api/v1/auth/me',
+  '/api/auth/change-password',
+  '/api/v1/auth/change-password',
+  '/api/auth/logout',
+  '/api/v1/auth/logout',
+])
+
 const PUBLIC_PREFIX_PATHS = [
   '/api/v1/intake/',
   '/api/v1/public/',
@@ -266,7 +276,7 @@ const SSE_STREAM_PATHS = new Set([
 function isPublicApiPath(pathname: string): boolean {
   if (!pathname.startsWith('/api')) return true
   if (PUBLIC_EXACT_PATHS.has(pathname)) return true
-  if (pathname.startsWith('/api/auth/qr-session/') && pathname !== '/api/auth/qr-session/approve') return true
+  if (pathname.startsWith('/api/auth/qr-session/') && !pathname.endsWith('/approve')) return true
   return PUBLIC_PREFIX_PATHS.some(prefix => pathname.startsWith(prefix))
 }
 
@@ -605,6 +615,11 @@ export async function buildApp(
       if (hasCookieAuth && clientHdr !== 'web' && clientHdr !== 'mobile' && clientHdr !== 'native') {
         return reply.code(403).send({ error: 'Missing X-BW-Client CSRF header' })
       }
+    }
+
+    // A temporary password opens nothing but the screen that replaces it.
+    if (req.user.mustChangePassword && !req.isApiKey && !TEMP_PASSWORD_PATHS.has(pathOnly)) {
+      return reply.code(403).send({ error: 'You signed in with a temporary password. Choose a new password to continue.', code: 'MUST_CHANGE_PASSWORD' })
     }
 
     // Strict Owner-Controlled Role & Per-User RBAC Enforcement (fail-closed)

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { AUTH_EXPIRED_EVENT, apiGet, apiPost, clearToken, getToken, setToken } from './api';
+import { AUTH_EXPIRED_EVENT, apiGet, apiPost, markSignedIn, maySignedIn } from './api';
 import { isLiveReload, useLiveReload } from './live';
 import { ApiHttpError, extractErrorMessage } from './http-messages';
 import { BwRole, BW_ROLE_PERMISSIONS, isOwnerBwUser, resolveBwRole } from '@shared/bw-staff-access';
@@ -84,7 +84,8 @@ export interface MetaContextValue {
   openEntities: ReadonlySet<string> | undefined;
   pipelineStages: PipelineStageDef[];
   settings: Record<string, unknown>;
-  loginWithToken: (token: string) => Promise<void>;
+  /** Loads the account after the server has set the sign-in cookie. */
+  completeSignIn: () => Promise<void>;
   logout: () => Promise<void>;
   refreshMeta: () => Promise<void>;
   hasPermission: (perm: string) => boolean;
@@ -126,13 +127,10 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
 
   const refreshMeta = useCallback(async () => {
     const background = isLiveReload();
-    const token = getToken();
     const isSsoCallback =
       typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sso') === 'google';
-    const hasCookieSession =
-      typeof window !== 'undefined' && window.sessionStorage.getItem('bwos_cookie_auth') === '1';
 
-    if (!token && !isSsoCallback && !hasCookieSession) {
+    if (!isSsoCallback && !maySignedIn()) {
       clearSessionState();
       setSessionError(null);
       setLoading(false);
@@ -150,10 +148,10 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
         uiPreferences?: Partial<UiPreferences>;
         settings?: Record<string, unknown>;
         demo?: boolean;
-      }>('/api/auth/me', { skipAuth: !token });
+      }>('/api/auth/me');
 
-      if (me?.user && !token && typeof window !== 'undefined') {
-        window.sessionStorage.setItem('bwos_cookie_auth', '1');
+      if (me?.user && typeof window !== 'undefined') {
+        markSignedIn(true);
         if (isSsoCallback) {
           const cleanUrl = new URL(window.location.href);
           cleanUrl.searchParams.delete('sso');
@@ -162,7 +160,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (!me?.user) {
-        clearToken();
+        markSignedIn(false);
         clearSessionState();
         setLoading(false);
         return;
@@ -179,6 +177,8 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       if (me.uiPreferences) {
         hydrateFromServer(me.uiPreferences);
       }
+      // Nothing else opens until the temporary password is replaced.
+      if (me.mustChangePassword) return;
 
       const meta = await apiGet<{
         ok: boolean;
@@ -220,8 +220,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err) {
       if (err instanceof ApiHttpError && err.status === 401) {
-        clearToken();
-        if (typeof window !== 'undefined') window.sessionStorage.removeItem('bwos_cookie_auth');
+        markSignedIn(false);
         clearSessionState();
         setSessionError(null);
       } else if (!background) {
@@ -240,7 +239,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onExpired = () => {
-      clearToken();
+      markSignedIn(false);
       clearSessionState();
       setLoading(false);
     };
@@ -248,14 +247,11 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, [clearSessionState]);
 
-  const loginWithToken = useCallback(
-    async (token: string) => {
-      setToken(token);
-      setLoading(true);
-      await refreshMeta();
-    },
-    [refreshMeta],
-  );
+  const completeSignIn = useCallback(async () => {
+    markSignedIn(true);
+    setLoading(true);
+    await refreshMeta();
+  }, [refreshMeta]);
 
   const logout = useCallback(async () => {
     try {
@@ -263,8 +259,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore logout transport error
     }
-    clearToken();
-    if (typeof window !== 'undefined') window.sessionStorage.removeItem('bwos_cookie_auth');
+    markSignedIn(false);
     clearSessionState();
     setSessionError(null);
   }, [clearSessionState]);
@@ -325,7 +320,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       openEntities,
       pipelineStages,
       settings,
-      loginWithToken,
+      completeSignIn,
       logout,
       refreshMeta,
       hasPermission,
@@ -347,7 +342,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       openEntities,
       pipelineStages,
       settings,
-      loginWithToken,
+      completeSignIn,
       logout,
       refreshMeta,
       hasPermission,

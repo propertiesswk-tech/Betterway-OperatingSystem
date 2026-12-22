@@ -9,11 +9,11 @@ import { body, idOf, need, reqCtx } from './helpers'
 export const complianceRoutes: FastifyPluginAsync = async app => {
   app.get('/api/compliance/dashboard', async req => {
     need(req, 'compliance', 'view')
-    const kycPending = q.val<number>(`SELECT COUNT(*) FROM kyc_checks WHERE deleted_at IS NULL AND status IN ('Pending', 'Under Review')`) ?? 0
-    const kycFlagged = q.val<number>(`SELECT COUNT(*) FROM kyc_checks WHERE deleted_at IS NULL AND status = 'Flagged'`) ?? 0
-    const amlOpen = q.val<number>(`SELECT COUNT(*) FROM aml_reports WHERE deleted_at IS NULL AND status <> 'Closed'`) ?? 0
+    const kycPending = q.val<number>(`SELECT COUNT(*) FROM kyc_checks WHERE deleted_at IS NULL AND result = 'Pending'`) ?? 0
+    const kycFlagged = q.val<number>(`SELECT COUNT(*) FROM kyc_checks WHERE deleted_at IS NULL AND result = 'Fail'`) ?? 0
+    const amlOpen = q.val<number>(`SELECT COUNT(*) FROM aml_reports WHERE deleted_at IS NULL AND status NOT IN ('Filed', 'Not required', 'Closed')`) ?? 0
     const openCases = q.val<number>(`SELECT COUNT(*) FROM compliance_cases WHERE deleted_at IS NULL AND status <> 'Closed'`) ?? 0
-    const dueItems = q.all(`SELECT * FROM compliance_items WHERE deleted_at IS NULL ORDER BY due_date ASC LIMIT 40`)
+    const dueItems = q.all(`SELECT * FROM compliance_items WHERE deleted_at IS NULL ORDER BY COALESCE(expiry_date, '9999-12-31') ASC LIMIT 40`)
 
     return {
       ok: true,
@@ -24,7 +24,11 @@ export const complianceRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/compliance/kyc', async req => {
     need(req, 'compliance', 'view')
-    const checks = q.all(`SELECT * FROM kyc_checks WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 200`)
+    const checks = q.all(
+      `SELECT k.*, p.name AS party_name, u.name AS checked_by_name FROM kyc_checks k
+       LEFT JOIN parties p ON p.id = k.party_id LEFT JOIN users u ON u.id = k.checked_by
+       WHERE k.deleted_at IS NULL ORDER BY k.id DESC LIMIT 200`,
+    )
     return { ok: true, checks }
   })
 
@@ -37,7 +41,10 @@ export const complianceRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/compliance/aml', async req => {
     need(req, 'compliance', 'view')
-    const reports = q.all(`SELECT * FROM aml_reports WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 200`)
+    const reports = q.all(
+      `SELECT a.*, p.name AS party_name FROM aml_reports a LEFT JOIN parties p ON p.id = a.party_id
+       WHERE a.deleted_at IS NULL ORDER BY a.id DESC LIMIT 200`,
+    )
     return { ok: true, reports }
   })
 

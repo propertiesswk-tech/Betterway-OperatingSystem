@@ -41,7 +41,7 @@ import { QrCodeScanLogin } from '../components/motion/QrCodeScanLogin';
 import { LogoAmbientBackground } from '../components/motion/LogoAmbientBackground';
 
 export function Login() {
-  const { authenticated, isOwner, loginWithToken } = useMeta();
+  const { authenticated, isOwner, completeSignIn } = useMeta();
   const { prefs, toggleTheme } = useUiCustomization();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -107,15 +107,15 @@ export function Login() {
     const errCode = params.get('error');
     if (!errCode) return;
     const map: Record<string, string> = {
-      gws_not_configured: 'Configure Google Workspace OAuth in Integrations to activate 1-click SSO.',
-      gws_cancelled: 'Google Workspace sign-in was cancelled.',
-      gws_invalid_state: 'Sign-in session expired. Please try Google Workspace SSO again.',
-      gws_unverified_email: 'Your Google Workspace email must be verified to sign in.',
-      gws_domain_mismatch: `Only verified @${gwsConfig.domain} Google Workspace accounts are permitted.`,
-      gws_account_not_found: 'No active Betterway OS staff seat exists for this Google Workspace email. Ask an Owner to add your seat.',
-      gws_exchange_failed: 'Unable to verify Google Workspace token. Check OAuth Client ID & Secret in Integrations.',
+      gws_not_configured: 'Google sign-in is not switched on. Use your email and password.',
+      gws_cancelled: 'Google sign-in was cancelled.',
+      gws_invalid_state: 'Google sign-in took too long. Please try again.',
+      gws_unverified_email: 'Your Google account email must be verified before you can sign in with it.',
+      gws_domain_mismatch: `Use your @${gwsConfig.domain} Google account.`,
+      gws_account_not_found: 'There is no active staff account for this email. Ask an Owner to add you.',
+      gws_exchange_failed: 'Google could not confirm your account. Please try again, or use your email and password.',
     };
-    setErrorMsg(map[errCode] || 'Google Workspace sign-in could not be completed.');
+    setErrorMsg(map[errCode] || 'Google sign-in could not be completed.');
   }, [params, gwsConfig.domain]);
 
   async function handleLogin(e: React.FormEvent) {
@@ -125,7 +125,6 @@ export function Login() {
     try {
       const res = await apiPost<{
         ok?: boolean;
-        token?: string;
         user?: { role?: string; bw_role?: string; email?: string };
         needsTotp?: boolean;
         error?: string;
@@ -135,19 +134,19 @@ export function Login() {
         totp: totp.trim() || undefined,
       });
 
-      if (res?.needsTotp && !res?.token) {
+      if (res?.needsTotp) {
         setNeedsTotp(true);
         setSubmitting(false);
         return;
       }
 
-      if (!res?.token) {
+      if (!res?.ok) {
         setErrorMsg(res?.error || 'Invalid email or password.');
         setSubmitting(false);
         return;
       }
 
-      await loginWithToken(res.token);
+      await completeSignIn();
       navigateAfterAuth(res.user);
     } catch (err) {
       setErrorMsg(extractErrorMessage(err, 'Unable to sign in. Check your credentials.'));
@@ -157,11 +156,11 @@ export function Login() {
   }
 
   const handleQrAuthenticated = useCallback(
-    async (token: string, user?: { role?: string; bw_role?: string; email?: string }) => {
-      await loginWithToken(token);
+    async (user?: { role?: string; bw_role?: string; email?: string }) => {
+      await completeSignIn();
       navigateAfterAuth(user);
     },
-    [loginWithToken, navigateAfterAuth],
+    [completeSignIn, navigateAfterAuth],
   );
 
   const orbitPillars = useMemo<OrbitIconSpec[]>(
@@ -220,7 +219,7 @@ export function Login() {
         <div className="relative z-10 flex items-center justify-between gap-2">
           <BwLogo variant="master" style={{ height: 34 }} tone="dark" />
           <span className="px-3 py-1 rounded-full bg-[#D7B158]/15 border border-[#D7B158]/40 text-[#D7B158] text-[10px] font-bold uppercase tracking-[0.16em]">
-            DIFC Regulated
+            {BW_DUL_NUMBER ? `DUL ${BW_DUL_NUMBER.replace(/^DUL\s*/i, '')}` : 'Dubai, UAE'}
           </span>
         </div>
 
