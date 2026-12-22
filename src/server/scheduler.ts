@@ -1,5 +1,6 @@
 import { config } from './config'
 import { q } from './db'
+import { getSetting } from './settings'
 import { purgeExpiredMultitaskState } from './lib/pg-pubsub'
 import { nowIso, todayStr } from './util'
 
@@ -75,6 +76,15 @@ export function purgeExpiredOperationalState(): void {
   try {
     q.run(`DELETE FROM sip_vault_call_tokens WHERE expires_at < ?`, now)
     q.run(`DELETE FROM sip_ws_sessions WHERE expires_at < ?`, now)
+  } catch {
+    /* ignore */
+  }
+  try {
+    // Staff are promised in the privacy policy that their route points are not kept longer than this.
+    const days = Math.max(1, Number(getSetting('gps_retention_days')) || 90)
+    const before = new Date(Date.now() - days * 86_400_000).toISOString()
+    q.run(`DELETE FROM duty_location_batches WHERE received_at < ?`, before)
+    q.run(`DELETE FROM staff_live_locations WHERE updated_at < ?`, before)
   } catch {
     /* ignore */
   }

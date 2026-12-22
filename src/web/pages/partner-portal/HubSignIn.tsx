@@ -472,9 +472,14 @@ export function HubSignIn({ notice, onSignedIn }: { notice: string | null; onSig
             <a href="https://betterwaymortgages.ae/hub" className="inline-flex items-center gap-1 hover:text-[#0E6954]">
               <Radio className="h-3.5 w-3.5" /> About the partner programme
             </a>
-            <a href="https://betterwaymortgages.ae/privacy" className="inline-flex items-center gap-1 hover:text-[#0E6954]">
-              <ShieldCheck className="h-3.5 w-3.5" /> Privacy
-            </a>
+            <span className="inline-flex flex-wrap items-center gap-3">
+              <a href="/privacy" className="inline-flex items-center gap-1 hover:text-[#0E6954]">
+                <ShieldCheck className="h-3.5 w-3.5" /> Privacy
+              </a>
+              <a href="/legal" className="hover:text-[#0E6954]">
+                Terms of use
+              </a>
+            </span>
           </div>
         </div>
       </div>

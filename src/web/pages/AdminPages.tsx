@@ -228,9 +228,9 @@ export function AdminSettingsPage() {
   return (
     <div data-testid="uae-company-settings" className="space-y-5">
       <PageHeader
-        eyebrow="UAE Corporate Governance & System Control"
-        title="Standard UAE Company Systems & Settings"
-        subtitle="Federal Decree-Law No. 33 of 2021 (UAE Labour Law), VAT and e-invoicing, wage payments, CBUAE Mortgage Standards, PDPL Shield & Dubai GST Duty Timings."
+        eyebrow="Company settings"
+        title="Company details and UAE rules"
+        subtitle="Labour law, VAT and e-invoicing, wage payments, Central Bank mortgage rules, data protection and working hours."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <CorporateActionButton
@@ -296,8 +296,8 @@ export function AdminSettingsPage() {
           {/* TAB 1: UAE CORPORATE IDENTITY & LICENSING */}
           {tab === 'identity' && (
             <SectionCard
-              title="UAE Corporate Identity, Licensing & Regional Standards"
-              subtitle="Canonical Dubai Mainland brokerage parameters injected across PDFs, Tax Invoices, PINT-AE XML, and Client Portals."
+              title="Company name, licences and contact details"
+              subtitle="Shown on PDFs, tax invoices, e-invoices and the client portal."
               actions={<StatusPill label="DET 1193921 · DUL CC5804" tone="gold" />}
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">

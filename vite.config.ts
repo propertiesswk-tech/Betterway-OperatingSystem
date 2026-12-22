@@ -29,11 +29,33 @@ const ocrFiles = (): Plugin => ({
 const noCodeLinks = (): Plugin => ({
   name: 'betterway-no-code-links',
   apply: 'build',
-  renderChunk: (code) => (code.includes('github.com/') ? { code: code.replace(/https?:\/\/(?:www\.)?github\.com\/[\w./#?=&%-]*/g, 'betterwaymortgages.ae'), map: null } : null),
+  renderChunk: (code) =>
+    /github\.(?:com|io)/.test(code)
+      ? { code: code.replace(/https?:\/\/(?:(?:www\.)?github\.com|[\w-]+\.github\.io)\/[\w./#?=&%-]*/g, 'betterwaymortgages.ae'), map: null }
+      : null,
+})
+
+/** Every outside part inside the pages needs its notice in /legal/notices.txt. See scripts/third-party-notices.mjs. */
+const noticesListed = (): Plugin => ({
+  name: 'betterway-notices-listed',
+  apply: 'build',
+  generateBundle(_options, bundle) {
+    const listed = new Set<string>(JSON.parse(fs.readFileSync('scripts/third-party-packages.json', 'utf8')).web)
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type !== 'chunk') continue
+      for (const [id, m] of Object.entries(chunk.modules)) {
+        const name = m.renderedLength ? id.match(/.*node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1] : undefined
+        if (name && !listed.has(name)) {
+          listed.add(name)
+          this.warn(`${name} has no third-party notice: add it to scripts/third-party-packages.json and run the notices script`)
+        }
+      }
+    }
+  },
 })
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), ocrFiles(), noCodeLinks()],
+  plugins: [react(), tailwindcss(), ocrFiles(), noCodeLinks(), noticesListed()],
   root: '.',
   publicDir: 'public',
   resolve: {

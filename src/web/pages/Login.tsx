@@ -469,10 +469,16 @@ export function Login() {
                 Client Portal
               </Link>
             </div>
-            <Link to="/privacy" className="inline-flex items-center gap-1 hover:text-[#0E6954] dark:hover:text-[#D7B158]">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Privacy
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <a href="/privacy" className="inline-flex items-center gap-1 hover:text-[#0E6954] dark:hover:text-[#D7B158]">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Privacy
+              </a>
+              <a href="/legal" className="hover:text-[#0E6954] dark:hover:text-[#D7B158]">
+                Terms of use
+              </a>
+            </div>
+            <p className="basis-full">By signing in you accept the terms of use and the privacy policy.</p>
           </div>
         </div>
       </div>

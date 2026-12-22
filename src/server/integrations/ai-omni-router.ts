@@ -1,6 +1,7 @@
 import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { safeFetch, type SafeFetchOptions } from '../lib/net-guard'
+import { hideClientNames } from '../lib/client-names'
 import { redactPiiForExternalLlm } from '../lib/pii-shield'
 import { decryptSecret, getSetting, setSettings } from '../settings'
 import { bad } from '../util'
@@ -653,10 +654,10 @@ async function dispatchToProvider(params: {
 function buildLocalCbuaeFallbackReply(sanitizedPrompt: string, piiRedactions: number): string {
   const snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
   return [
-    `PDPL PII Shield active (${piiRedactions} identifier(s) redacted prior to processing).`,
-    `Sanitized query summary: "${sanitizedPrompt.slice(0, 180)}"`,
-    `Current CBUAE 3M EIBOR benchmark: ${snap.eibor.threeMonth.toFixed(4)}% (as of ${snap.eibor.asOfDate}) · CBUAE Base Rate: ${snap.eibor.baseRatePct.toFixed(2)}%.`,
-    `CBUAE Core Rules: Max DBR 50% (including 5% credit card limit impact & +2% variable stress test); UAE Nationals 85% LTV <= AED 5M; Expat Residents 80% LTV <= AED 5M; Second/Investment 60% LTV; AED 0 Client Broker Fee.`,
+    `The AI helper is not connected, so this is a standard answer. ${piiRedactions ? `${piiRedactions} personal detail(s) were hidden.` : ''}`.trim(),
+    `You asked: "${sanitizedPrompt.slice(0, 180)}"`,
+    `Current 3-month EIBOR: ${snap.eibor.threeMonth.toFixed(4)}% (as of ${snap.eibor.asOfDate}) · CBUAE Base Rate: ${snap.eibor.baseRatePct.toFixed(2)}%.`,
+    `Central Bank rules: Max DBR 50% (including 5% credit card limit impact & +2% variable stress test); UAE Nationals 85% LTV <= AED 5M; Expat Residents 80% LTV <= AED 5M; Second/Investment 60% LTV; AED 0 Client Broker Fee.`,
   ].join('\n\n')
 }
 
@@ -666,9 +667,10 @@ export async function callAiOmniRouter(input: CallAiOmniInput): Promise<CallAiOm
   // Mandatory UAE PDPL Decree-Law 45/2021 PII Shield BEFORE any external dispatch
   const promptShield = redactPiiForExternalLlm(input.prompt)
   const sysShield = input.systemPrompt ? redactPiiForExternalLlm(input.systemPrompt) : null
-  const totalRedactions = promptShield.redactions + (sysShield?.redactions ?? 0)
-  const sanitizedPrompt = promptShield.sanitized
-  const sanitizedSystem = sysShield ? sysShield.sanitized : DEFAULT_SYSTEM_PROMPT
+  const names = hideClientNames(promptShield.sanitized, sysShield?.sanitized ?? '')
+  const totalRedactions = promptShield.redactions + (sysShield?.redactions ?? 0) + names.hidden
+  const sanitizedPrompt = names.texts[0]!
+  const sanitizedSystem = sysShield ? names.texts[1]! : DEFAULT_SYSTEM_PROMPT
 
   const maxTokens = Math.max(16, Math.min(4096, Number(input.maxTokens) || 900))
   const temperature =
@@ -735,7 +737,7 @@ export async function callAiOmniRouter(input: CallAiOmniInput): Promise<CallAiOm
         latencyMs,
       })
       return {
-        reply: res.reply,
+        reply: names.restore(res.reply),
         provider: creds.def.id,
         model,
         latencyMs: Date.now() - startTotal,

@@ -768,15 +768,14 @@ export async function buildApp(
   const publicDir = path.resolve(process.cwd(), 'public')
   const staticRoot = fs.existsSync(distWebDir) ? distWebDir : fs.existsSync(publicDir) ? publicDir : null
 
-  app.get('/privacy', async (_req, reply) => {
-    for (const cand of [path.join(distWebDir, 'privacy.html'), path.join(publicDir, 'privacy.html')]) {
-      if (fs.existsSync(cand)) {
-        reply.header('content-type', 'text/html; charset=utf-8')
-        return fs.readFileSync(cand, 'utf8')
-      }
-    }
-    return reply.code(404).send('Privacy policy not found')
-  })
+  // The privacy policy and the terms of use open without the app, so app stores, clients and staff can always read them.
+  for (const [url, file] of [['/privacy', 'privacy.html'], ['/legal', 'legal.html'], ['/terms', 'legal.html']] as const) {
+    app.get(url, async (_req, reply) => {
+      const found = [distWebDir, publicDir].map(dir => path.join(dir, file)).find(f => fs.existsSync(f))
+      if (!found) return reply.code(404).send('Page not found')
+      return reply.header('content-type', 'text/html; charset=utf-8').send(fs.readFileSync(found, 'utf8'))
+    })
+  }
 
   if (staticRoot) {
     await app.register(fastifyStatic, {

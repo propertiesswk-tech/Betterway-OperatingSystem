@@ -151,6 +151,12 @@ export default function Me() {
             onPress={() => void Linking.openURL(`${getActiveApiBaseUrl()}/privacy`)}
           />
           <ListRow
+            title="Terms of use and notices"
+            subtitle="Ownership, your licence and third-party notices"
+            left={<Icon name="doc" size={22} color={t.textMuted} />}
+            onPress={() => void Linking.openURL(`${getActiveApiBaseUrl()}/legal`)}
+          />
+          <ListRow
             title="Sign out"
             left={<Icon name="logout" size={22} color={t.danger} />}
             onPress={() =>

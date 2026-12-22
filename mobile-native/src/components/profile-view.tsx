@@ -236,7 +236,14 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
             left={<IconBubble name="lock" color={t.textMuted} />}
             title="Privacy policy"
             subtitle="How Betterway handles your data"
-            onPress={() => Linking.openURL('https://betterwaymortgages.ae/privacy-and-cbuae-disclosure')}
+            onPress={() => Linking.openURL(`${getActiveApiBaseUrl()}/privacy`)}
+          />
+          <Divider inset={64} />
+          <ListRow
+            left={<IconBubble name="doc" color={t.textMuted} />}
+            title="Terms of use and notices"
+            subtitle="Ownership, your licence and third-party notices"
+            onPress={() => Linking.openURL(`${getActiveApiBaseUrl()}/legal`)}
           />
           <Divider inset={64} />
           <ListRow
