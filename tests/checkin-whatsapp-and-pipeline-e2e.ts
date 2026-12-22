@@ -580,6 +580,23 @@ try {
       assert.equal(Number(mobCase.property_price_aed), 2_500_000)
       assert.equal(Number(mobCase.requested_loan_aed), 2_000_000)
       assert.equal(Number(mobCase.ltv_pct), 80)
+      assert.equal(Number(mobCase.monthly_income_aed), 55_000, 'The case income is in AED')
+
+      // A case with no income of its own shows the income declared on its enquiry (stored in fils), so the
+      // phone's Eligibility button opens with the client's income.
+      const bare = await app.inject({
+        method: 'POST',
+        url: '/api/e/mortgage_cases',
+        headers: advisor.headers,
+        payload: { lead_id: leadRec.id, client_name: 'Khalid Al Mansoori', advisor_id: advisor.userId, property_value_aed: 2_500_000, loan_amount_aed: 2_000_000, stage: '01_ENQUIRY' },
+      })
+      assert.equal(bare.statusCode, 201, `Case creation failed: ${bare.body}`)
+      const bareId = String(bare.json().id)
+      const bareList = await app.inject({ method: 'GET', url: '/api/v1/pipeline/cases', headers: advisor.headers })
+      const bareCase = (bareList.json().cases as any[]).find(c => String(c.id) === bareId)
+      assert.equal(Number(bareCase?.monthly_income_aed), 55_000, 'A case without income must show the enquiry income in AED')
+      const bareDel = await app.inject({ method: 'DELETE', url: `/api/e/mortgage_cases/${bareId}`, headers: owner.headers })
+      assert.ok(bareDel.statusCode < 300, `Removing the extra case failed: ${bareDel.statusCode} ${bareDel.body}`)
 
       // Workflow Rule 1: Missing exit evidence must fail with 400
       const noEvidence = await app.inject({

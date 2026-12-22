@@ -102,6 +102,68 @@ try {
     assert.equal(matched.requirementsFailed, matched.requirementsFailedLabels.length)
     assert.ok(matched.requirementsToCheck >= 1)
 
+    // The client's figures, corrected for this case: only what differs from the enquiry is kept.
+    const inputsUrl = `/api/pipeline/cases/${caseId}/statement-inputs`
+    const savedIn = await app.inject({ method: 'PUT', url: inputsUrl, headers, payload: { inputs: { declaredIncomeAed: 30000, employerName: 'Acme LLC', employmentProfile: 'salaried' } } })
+    assert.equal(savedIn.statusCode, 200, savedIn.body)
+    const si = JSON.parse(savedIn.body)
+    assert.deepEqual(si.inputs, { declaredIncomeAed: 30000 }, 'the employer and profile are the same as the enquiry: not kept')
+    assert.equal(si.requirements.declaredIncomeAed, 30000)
+    assert.equal(si.requirementsBase.declaredIncomeAed, 25000, 'the enquiry is not changed')
+    const relisted = JSON.parse((await app.inject({ method: 'GET', url: `/api/pipeline/cases/${caseId}/statements`, headers })).body)
+    assert.equal(relisted.requirements.declaredIncomeAed, 30000)
+    assert.ok(relisted.inputsUpdatedAt)
+    assert.equal((await app.inject({ method: 'PUT', url: inputsUrl, headers, payload: { inputs: { declaredIncomeAed: -5 } } })).statusCode, 400)
+    assert.equal((await app.inject({ method: 'PUT', url: inputsUrl, headers, payload: { inputs: { employmentProfile: 'pilot' } } })).statusCode, 400)
+    // Self-employed: the averages use 12 months and the turnover test replaces the salary checks.
+    const se = JSON.parse((await app.inject({ method: 'PUT', url: inputsUrl, headers, payload: { inputs: { declaredIncomeAed: 30000, employmentProfile: 'self_employed_full' } } })).body)
+    assert.equal(se.requirements.employmentProfile, 'self_employed_full')
+    const seStatus = JSON.parse((await app.inject({ method: 'GET', url: '/api/pipeline/cto-status', headers })).body).cases[caseId]
+    assert.ok(seStatus.requirementsFailedLabels.includes('Months covered'))
+    const back = JSON.parse((await app.inject({ method: 'PUT', url: inputsUrl, headers, payload: { inputs: {} } })).body)
+    assert.deepEqual(back.inputs, {})
+    assert.equal(back.requirements.declaredIncomeAed, 25000)
+    assert.equal(q.get<{ n: number }>(`SELECT COUNT(*) AS n FROM statement_case_inputs WHERE case_id = ?`, caseId)!.n, 0)
+
+    // The statement period: assumed from the lines (no period printed), corrected, then back.
+    const s0 = relisted.statements[0]
+    assert.deepEqual(s0.period, { from: '2026-01-01', to: '2026-02-28' })
+    assert.equal(s0.periodSource, 'assumed')
+    // Ends on 20 Feb: February becomes a part month and drops out of the average (January alone: 30,000).
+    const per = await app.inject({ method: 'PUT', url: `/api/pipeline/statements/${s0.id}`, headers, payload: { period: { from: '2026-01-01', to: '2026-02-20' } } })
+    assert.equal(per.statusCode, 200, per.body)
+    const ps = JSON.parse(per.body).statement
+    assert.equal(ps.periodSource, 'edited')
+    assert.deepEqual(ps.period, { from: '2026-01-01', to: '2026-02-20' })
+    assert.equal(ps.summary.averageMonths, 1)
+    assert.equal(ps.summary.avgMonthlyCredits, 30000)
+    // A period that starts after the first line is widened back to it (and says so).
+    const wide = JSON.parse((await app.inject({ method: 'PUT', url: `/api/pipeline/statements/${s0.id}`, headers, payload: { period: { from: '2026-01-15', to: '2026-02-28' } } })).body).statement
+    assert.equal(wide.summary.periodFrom, '2026-01-01')
+    assert.equal(wide.summary.averageMonths, 2)
+    assert.equal((await app.inject({ method: 'PUT', url: `/api/pipeline/statements/${s0.id}`, headers, payload: { period: { from: '2026-03-01', to: '2026-02-01' } } })).statusCode, 400)
+    const reset = JSON.parse((await app.inject({ method: 'PUT', url: `/api/pipeline/statements/${s0.id}`, headers, payload: { period: null } })).body).statement
+    assert.equal(reset.periodSource, 'assumed')
+    assert.equal(reset.summary.avgMonthlyCredits, 27500)
+
+    // Lines added, removed and typed; unknown flags are dropped; amounts kept to the fils.
+    const lines = reset.transactions.filter((t: any) => !/RENT/.test(t.description))
+    lines.push({ id: 'n1', date: '2026-02-25', description: 'BONUS', credit: 1000.005, debit: 0, balance: null, flags: ['salary', 'reviewed', 'made_up'], excluded: false })
+    const edited = JSON.parse((await app.inject({ method: 'PUT', url: `/api/pipeline/statements/${s0.id}`, headers, payload: { transactions: lines } })).body).statement
+    assert.equal(edited.transactions.length, 4)
+    const bonus = edited.transactions.find((t: any) => t.id === 'n1')
+    assert.deepEqual(bonus.flags, ['salary', 'reviewed'])
+    assert.equal(bonus.credit, 1000.01)
+    assert.equal(edited.summary.avgMonthlyCredits, 28000.01) // (30,000 + 26,000.01) ÷ 2, own transfer counted
+    const pasted2 = JSON.parse(
+      (await app.inject({ method: 'POST', url: `/api/pipeline/cases/${caseId}/statements/text`, headers, payload: { text: `Statement period 01/12/2025 to 31/03/2026\n${text}`, bankName: 'ADCB' } })).body,
+    ).statement
+    assert.equal(pasted2.periodSource, 'statement')
+    assert.deepEqual(pasted2.period, { from: '2025-12-01', to: '2026-03-31' })
+    assert.equal(pasted2.summary.averageMonths, 4, 'December to March, including the two months with no lines')
+    assert.equal(pasted2.summary.avgMonthlyCredits, 12500)
+    assert.equal((await app.inject({ method: 'DELETE', url: `/api/pipeline/statements/${pasted2.id}`, headers })).statusCode, 200)
+
     // The Mortgage Desk fills from a reference: dirhams, not the fils they are stored in.
     const leadNo = JSON.parse((await app.inject({ method: 'GET', url: `/api/e/leads/${leadId}`, headers })).body).lead_no
     const ref = JSON.parse((await app.inject({ method: 'GET', url: `/api/v1/permanent-ref/${encodeURIComponent(leadNo)}`, headers })).body)

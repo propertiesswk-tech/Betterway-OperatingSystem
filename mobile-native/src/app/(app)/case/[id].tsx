@@ -13,6 +13,7 @@ import {
   SirenMedallionSheet,
 } from '@/components/siren-ui';
 import { Badge, Button, Card, Divider, EmptyState, ErrorBanner, ListRow, Row, SectionHeader, Txt, tap } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
 import { aed, humanize, timeAgo } from '@/lib/format';
 import { nextStageOf, STAGES, stageOf } from '@/lib/stages';
 import { fontFor, space, useTheme } from '@/lib/theme';
@@ -27,6 +28,7 @@ export default function CaseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [tab, setTab] = useState<CaseTab>('overview');
   const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const { hasPerm } = useAuth();
 
   const { data, error, reload } = useApi<{ cases: MortgageCase[] }>('/pipeline/cases');
   const c = data?.cases.find((x) => x.id === id);
@@ -51,6 +53,19 @@ export default function CaseDetail() {
   const phoneUsable = Boolean(c.borrower_phone && !/[•*]/.test(c.borrower_phone));
   const digits = c.borrower_phone?.replace(/[^\d]/g, '');
   const locationLabel = [c.community, c.emirate].filter(Boolean).join(', ') || 'Dubai';
+
+  // Eligibility and the mortgage calculator open with this client's figures.
+  const clientFigures = {
+    price: String(c.property_price_aed || ''),
+    income: String(c.monthly_income_aed || ''),
+    loan: String(c.requested_loan_aed || ''),
+    rate: c.rate_pct ? String(c.rate_pct) : '',
+    years: c.tenor_years ? String(c.tenor_years) : '',
+    residency: c.residency_status,
+    employment: c.employment_profile || c.borrower_profile,
+    client: c.borrower_name,
+    caseCode: c.case_code,
+  };
 
   const openNewTask = () =>
     router.push({
@@ -225,6 +240,26 @@ export default function CaseDetail() {
                     </>
                   ) : null}
                 </Row>
+                {hasPerm('mortgage.calculators_access') ? (
+                  <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
+                    <Button
+                      small
+                      kind="secondary"
+                      icon="approvals"
+                      title="Eligibility"
+                      style={{ flexGrow: 1, minWidth: 130 }}
+                      onPress={() => router.push({ pathname: '/calculator', params: clientFigures })}
+                    />
+                    <Button
+                      small
+                      kind="secondary"
+                      icon="calculator"
+                      title="Mortgage calc"
+                      style={{ flexGrow: 1, minWidth: 130 }}
+                      onPress={() => router.push({ pathname: '/mortgage-calculator', params: clientFigures })}
+                    />
+                  </Row>
+                ) : null}
               </View>
             ) : (
               <View style={{ gap: 12 }}>

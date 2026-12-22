@@ -228,14 +228,19 @@ export function normalizeMortgageCaseDto(rawCase: Record<string, any>): Record<s
       if (!email && party.email) email = party.email
     }
   }
-  if ((!phone || !email) && rawCase.lead_id) {
-    const lead = q.get<{ phone: string | null; email: string | null; target_community: string | null }>(
-      `SELECT phone, email, target_community FROM leads WHERE id = ? AND deleted_at IS NULL`,
+  // The case's own income, else what the client declared on the enquiry (stored in fils), so the
+  // phone's case screen and its Eligibility button start from the client's real income.
+  const caseIncome = Number(rawCase.assessed_income_aed) > 0 ? Number(rawCase.assessed_income_aed) : Number(rawCase.monthly_income_aed) || 0
+  let leadIncome = 0
+  if ((!phone || !email || !caseIncome) && rawCase.lead_id) {
+    const lead = q.get<{ phone: string | null; email: string | null; target_community: string | null; monthly_income_aed: number | null }>(
+      `SELECT phone, email, target_community, monthly_income_aed FROM leads WHERE id = ? AND deleted_at IS NULL`,
       Number(rawCase.lead_id),
     )
     if (lead) {
       if (!phone && lead.phone) phone = lead.phone
       if (!email && lead.email) email = lead.email
+      leadIncome = fromCents(lead.monthly_income_aed)
     }
   }
 
@@ -254,7 +259,7 @@ export function normalizeMortgageCaseDto(rawCase: Record<string, any>): Record<s
 
   const propPrice = Number(rawCase.property_value_aed ?? rawCase.property_price_aed ?? 0) || 0
   const loanAmt = Number(rawCase.loan_amount_aed ?? rawCase.requested_loan_aed ?? 0) || 0
-  const incomeAmt = Number(rawCase.assessed_income_aed ?? rawCase.monthly_income_aed ?? 0) || 0
+  const incomeAmt = caseIncome > 0 ? caseIncome : leadIncome
   const computedLtv = propPrice > 0 && loanAmt > 0 ? Math.round((loanAmt / propPrice) * 10000) / 100 : 0
   const ltvPct = Number(rawCase.ltv_pct || computedLtv) || 0
   const dbrPct = Number(rawCase.dbr_pct || 0) || 0
