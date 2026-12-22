@@ -17,6 +17,8 @@ import {
 import { alertStickyNote, alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
 import { assertCanAssignTask, assignableStaff } from '../domain/task-hierarchy'
 import { importLegacyDayLog, logDailyWork } from './staff-day'
+import { endFieldVisit, pingFieldVisit, sosFieldVisit, startFieldVisit } from './field-gps'
+import { storage } from '../integrations/storage'
 import { pgPubSub } from '../lib/pg-pubsub'
 import { dubaiDateString, timingSafeStringEqual } from '../lib/website-security'
 import { liveScope } from '../notify'
@@ -1714,106 +1716,6 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     }
   })
 
-  const ALLOWED_OFFICE_COLLECTIONS = new Set(['notes', 'commissions', 'invoices', 'warnings'])
-  const readOfficeCollection = (name: string): Array<Record<string, any>> => {
-    const raw = readKvJson<unknown>(`office_mobile:${name}`, [])
-    return Array.isArray(raw) ? (raw as Array<Record<string, any>>) : []
-  }
-  const writeOfficeCollection = (name: string, rows: Array<Record<string, any>>) => {
-    writeKvJson(`office_mobile:${name}`, rows)
-  }
-
-  app.get('/api/v1/office/:collection', async req => {
-    const user = req.user!
-    if (user.party_id) throw forbidden('Staff only')
-    const col = String((req.params as { collection: string }).collection || '')
-    if (!ALLOWED_OFFICE_COLLECTIONS.has(col)) throw notFound('Unknown office collection')
-    const role = resolveBwRole(user)
-    const isAdmin = isOwnerBwUser(user) || role === 'OFFICE_ADMIN' || role === 'HR_MANAGER'
-    let rows = readOfficeCollection(col)
-
-    if (col === 'notes') {
-      rows = rows.filter(
-        n => isOwnerBwUser(user) || n.audience === 'all' || String(n.audience) === String(user.id) || String(n.createdBy) === String(user.id),
-      )
-    } else if (col === 'commissions' && !isAdmin) {
-      rows = rows.filter(r => String(r.agentId) === String(user.id) || String(r.agentName || '').toLowerCase() === user.name.toLowerCase())
-    } else if (col === 'warnings' && !isAdmin) {
-      rows = rows.filter(w => String(w.employeeId) === String(user.id) || String(w.employeeName || '').toLowerCase() === user.name.toLowerCase())
-    }
-    return { ok: true, rows }
-  })
-
-  app.post('/api/v1/office/:collection', async (req, reply) => {
-    const user = req.user!
-    if (user.party_id) throw forbidden('Staff only')
-    const col = String((req.params as { collection: string }).collection || '')
-    if (!ALLOWED_OFFICE_COLLECTIONS.has(col)) throw notFound('Unknown office collection')
-    const b = body<{ record?: Record<string, any> }>(req)
-    const rec = { ...(b.record ?? {}) }
-    const now = nowIso()
-    if (!rec.id) rec.id = `${col.slice(0, 3)}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`
-    rec.createdBy = rec.createdBy || String(user.id)
-    rec.createdByName = rec.createdByName || user.name
-    rec.createdAt = rec.createdAt || now
-    rec.updatedAt = now
-
-    const list = readOfficeCollection(col)
-    const idx = list.findIndex(r => String(r.id) === String(rec.id))
-    if (idx >= 0) list[idx] = { ...list[idx], ...rec }
-    else list.unshift(rec)
-    writeOfficeCollection(col, list.slice(0, 500))
-    // A new note for one person, or an owner's note to the whole team, alerts them like a web sticky note.
-    if (col === 'notes' && idx < 0) {
-      const audience = String(rec.audience ?? 'me')
-      const forUser = /^\d+$/.test(audience) ? Number(audience) : null
-      alertStickyNote(
-        { id: rec.id, title: rec.title, body: rec.body, for_user_id: forUser, broadcast: audience === 'all' ? 1 : 0 },
-        user,
-        '/home?open=office-notes',
-      )
-    }
-    reply.code(201)
-    return { ok: true, record: rec }
-  })
-
-  app.patch('/api/v1/office/:collection', async req => {
-    const user = req.user!
-    if (user.party_id) throw forbidden('Staff only')
-    const col = String((req.params as { collection: string }).collection || '')
-    if (!ALLOWED_OFFICE_COLLECTIONS.has(col)) throw notFound('Unknown office collection')
-    const b = body<{ id?: string; action?: string; response?: string }>(req)
-    const list = readOfficeCollection(col)
-    const idx = list.findIndex(r => String(r.id) === String(b.id))
-    if (idx < 0) throw notFound('Record not found')
-    const cur = { ...list[idx]! }
-    if (b.action === 'done') cur.done = true
-    if (b.action === 'dismiss') {
-      const arr = Array.isArray(cur.dismissedBy) ? cur.dismissedBy : []
-      if (!arr.includes(String(user.id))) cur.dismissedBy = [...arr, String(user.id)]
-    }
-    if (b.action === 'acknowledge') {
-      cur.acknowledged = true
-      cur.acknowledgedAt = nowIso()
-      if (b.response) cur.employeeResponse = String(b.response).slice(0, 1000)
-    }
-    cur.updatedAt = nowIso()
-    list[idx] = cur
-    writeOfficeCollection(col, list)
-    return { ok: true, record: cur }
-  })
-
-  app.delete('/api/v1/office/:collection', async req => {
-    const user = req.user!
-    if (user.party_id) throw forbidden('Staff only')
-    const col = String((req.params as { collection: string }).collection || '')
-    if (!ALLOWED_OFFICE_COLLECTIONS.has(col)) throw notFound('Unknown office collection')
-    const id = String((req.query as any)?.id || '')
-    const list = readOfficeCollection(col).filter(r => String(r.id) !== id)
-    writeOfficeCollection(col, list)
-    return { ok: true }
-  })
-
   // Day Log (/api/v1/day-log): kept for phones on older builds; reads and writes the daily work table.
   app.get('/api/v1/day-log', async req => {
     const user = req.user!
@@ -1862,30 +1764,36 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     return { ok: true, entry: { ...entry, context: entry.notes } }
   })
 
-  // Field GPS & Field Reports (/api/v1/field-gps & /api/v1/field-reports)
+  // Field visits and field reports in the app: the same visits the OS Field Visits page shows.
+  const fieldAll = (user: NonNullable<FastifyRequest['user']>) =>
+    isOwnerBwUser(user) || ['TEAM_MANAGER', 'OPERATIONS_MANAGER', 'HR_MANAGER'].includes(resolveBwRole(user) ?? '')
+
   app.get('/api/v1/field-gps', async req => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
-    const role = resolveBwRole(user)
-    const canAll = isOwnerBwUser(user) || role === 'TEAM_MANAGER' || role === 'OPERATIONS_MANAGER' || role === 'HR_MANAGER'
-    const rows = canAll
-      ? q.all<any>(`SELECT * FROM field_sessions WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 60`)
-      : q.all<any>(`SELECT * FROM field_sessions WHERE deleted_at IS NULL AND user_id = ? ORDER BY id DESC LIMIT 40`, user.id)
-    const visits = rows.map(r => ({
-      id: String(r.id),
-      user_id: String(r.user_id),
-      user_name: r.user_name || 'Advisor',
-      purpose: r.purpose || 'Field Visit',
-      destination_label: r.destination || r.purpose || 'Dubai',
-      status: r.status || 'ACTIVE',
-      start_lat: Number(r.start_lat || r.last_lat || DEFAULT_HQ_LAT),
-      start_lng: Number(r.start_lng || r.last_lng || DEFAULT_HQ_LNG),
-      last_lat: Number(r.last_lat || DEFAULT_HQ_LAT),
-      last_lng: Number(r.last_lng || DEFAULT_HQ_LNG),
-      outcome_notes: r.notes || '',
-      started_at: r.started_at || r.created_at || nowIso(),
-      ended_at: r.ended_at || null,
-    }))
+    const rows = q.all<any>(
+      `SELECT f.*, u.name AS staff_name FROM field_sessions f LEFT JOIN users u ON u.id = f.user_id
+       WHERE f.deleted_at IS NULL${fieldAll(user) ? '' : ' AND f.user_id = ?'} ORDER BY f.id DESC LIMIT 60`,
+      ...(fieldAll(user) ? [] : [user.id]),
+    )
+    const visits = rows.map(r => {
+      const status = String(r.status || '')
+      return {
+        id: String(r.id),
+        user_id: String(r.user_id),
+        user_name: r.staff_name || 'Advisor',
+        purpose: r.notes || 'Field Visit',
+        destination_label: r.assigned_location || 'Dubai',
+        status: status.startsWith('SOS') ? 'SOS' : status.startsWith('Active') || status === 'ACTIVE' ? 'ACTIVE' : 'COMPLETED',
+        start_lat: Number(r.last_lat || DEFAULT_HQ_LAT),
+        start_lng: Number(r.last_lng || DEFAULT_HQ_LNG),
+        last_lat: Number(r.last_lat || DEFAULT_HQ_LAT),
+        last_lng: Number(r.last_lng || DEFAULT_HQ_LNG),
+        outcome_notes: r.notes || '',
+        started_at: r.started_at || r.created_at || nowIso(),
+        ended_at: r.ended_at || null,
+      }
+    })
     return { ok: true, visits }
   })
 
@@ -1900,80 +1808,70 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
       lat?: number
       lng?: number
       accuracyM?: number
-      note?: string
       outcomeNotes?: string
       reason?: string
     }>(req)
-    const now = nowIso()
-
     if (!b.action) {
-      const rec = createRecord(
-        getDef('field_sessions'),
-        {
-          user_id: user.id,
-          user_name: user.name,
-          purpose: b.purpose || 'Client Meeting',
-          destination: b.destinationLabel || b.purpose || 'Dubai',
-          status: 'ACTIVE',
-          started_at: now,
-          last_lat: String(b.lat ?? DEFAULT_HQ_LAT),
-          last_lng: String(b.lng ?? DEFAULT_HQ_LNG),
-          last_accuracy_m: Number(b.accuracyM ?? 15),
-          last_ping_at: now,
-        },
-        { ...reqCtx(req), system: true },
+      const visit = startFieldVisit(
+        user,
+        { assigned_location: b.destinationLabel || b.purpose || 'Dubai', purpose: b.purpose || 'Client Meeting', lat: b.lat, lng: b.lng, accuracy_m: b.accuracyM },
+        reqCtx(req),
       )
       reply.code(201)
-      return { ok: true, visit: rec }
+      return { ok: true, visit }
     }
-
     const vid = idOf(b.visitId)
-    if (b.action === 'waypoint') {
-      q.run(
-        `UPDATE field_sessions SET last_lat = COALESCE(?, last_lat), last_lng = COALESCE(?, last_lng), last_ping_at = ?, updated_at = ? WHERE id = ?`,
-        b.lat !== undefined ? String(b.lat) : null,
-        b.lng !== undefined ? String(b.lng) : null,
-        now,
-        now,
-        vid,
-      )
-      return { ok: true }
-    }
-    if (b.action === 'end') {
-      q.run(
-        `UPDATE field_sessions SET status = 'COMPLETED', ended_at = ?, notes = COALESCE(?, notes), updated_at = ? WHERE id = ?`,
-        now,
-        b.outcomeNotes || null,
-        now,
-        vid,
-      )
-      return { ok: true }
-    }
-    if (b.action === 'sos') {
-      q.run(`UPDATE field_sessions SET status = 'SOS', sos_triggered_at = ?, notes = ?, updated_at = ? WHERE id = ?`, now, b.reason || 'SOS', now, vid)
-      return { ok: true }
-    }
+    if (b.action === 'waypoint') pingFieldVisit(user, vid, { lat: b.lat, lng: b.lng, accuracy_m: b.accuracyM })
+    if (b.action === 'end') endFieldVisit(user, vid, b.outcomeNotes)
+    if (b.action === 'sos') sosFieldVisit(user, vid, b.reason)
     return { ok: true }
+  })
+
+  const FIELD_REPORTS = 'mobile_field_reports_v1'
+  const fieldReports = (): Array<Record<string, any>> => {
+    const raw = readKvJson<unknown>(FIELD_REPORTS, [])
+    return Array.isArray(raw) ? (raw as Array<Record<string, any>>) : []
+  }
+  const canSeeReport = (user: NonNullable<FastifyRequest['user']>, r: Record<string, any>) => fieldAll(user) || Number(r.userId) === Number(user.id)
+
+  app.get('/api/v1/field-reports', async req => {
+    const user = req.user!
+    if (user.party_id) throw forbidden('Staff only')
+    const reports = fieldReports()
+      .filter(r => canSeeReport(user, r))
+      .slice(0, 100)
+      .map(r => ({ ...r, photos: (r.photos ?? []).map((p: any) => ({ name: p.name, caption: p.caption, saved: Boolean(p.key) })) }))
+    return { ok: true, reports }
+  })
+
+  app.get('/api/v1/field-reports/:id/photos/:n', async (req, reply) => {
+    const user = req.user!
+    if (user.party_id) throw forbidden('Staff only')
+    const { id, n } = req.params as { id: string; n: string }
+    const report = fieldReports().find(r => r.id === id)
+    const photo = report && canSeeReport(user, report) ? report.photos?.[Number(n)] : null
+    if (!photo?.key) throw notFound('Photo not found')
+    const buf = await storage.getObject(photo.key)
+    if (!buf) throw notFound('Photo not found')
+    return reply.header('content-type', 'image/jpeg').header('cache-control', 'private, no-store').send(buf)
   })
 
   app.post('/api/v1/field-reports', async (req, reply) => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
-    const b = body<Record<string, any>>(req)
-    const raw = readKvJson<unknown>('mobile_field_reports_v1', [])
-    const all = Array.isArray(raw) ? (raw as Array<Record<string, any>>) : []
-    const report = {
-      id: `fr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
-      userId: user.id,
-      userName: user.name,
-      createdAt: nowIso(),
-      ...b,
-      photosCount: Array.isArray(b.photos) ? b.photos.length : 0,
-      photos: Array.isArray(b.photos) ? b.photos.slice(0, 6).map((p: any) => ({ name: p.name, caption: p.caption })) : [],
+    const { photos: sent, id: _id, userId: _u, userName: _n, createdAt: _c, ...details } = body<Record<string, any>>(req)
+    const id = `fr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`
+    const photos: Array<{ name: string; caption: string; key: string }> = []
+    for (const p of (Array.isArray(sent) ? sent : []).slice(0, 6)) {
+      const m = /^data:image\/(?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(p?.dataUrl ?? ''))
+      if (!m) continue
+      const stored = await storage.putObject(`field-reports/${id}/${photos.length + 1}.jpg`, Buffer.from(m[1]!, 'base64'), 'image/jpeg')
+      photos.push({ name: String(p.name || 'photo.jpg').slice(0, 120), caption: String(p.caption || '').slice(0, 200), key: stored.key })
     }
-    writeKvJson('mobile_field_reports_v1', [report, ...all].slice(0, 250))
+    const report = { ...details, id, userId: user.id, userName: user.name, createdAt: nowIso(), photosCount: photos.length, photos }
+    writeKvJson(FIELD_REPORTS, [report, ...fieldReports()].slice(0, 250))
     reply.code(201)
-    return { ok: true, report }
+    return { ok: true, report: { ...report, photos: photos.map(({ name, caption }) => ({ name, caption, saved: true })) } }
   })
 
   // Inside Lead Vault (/api/v1/inside/lead-vault)

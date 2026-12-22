@@ -4,6 +4,7 @@ import { Download, ListChecks, Plus, Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost, downloadAuthFile } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { ActionButton, EmptyState, PageHeader, SectionCard } from '../ui/kit';
+import { useLiveReload } from '../lib/live';
 
 interface CustomFieldDef {
   key: string;
@@ -66,6 +67,7 @@ export function CustomListsPage() {
   useEffect(() => {
     loadLists();
   }, [loadLists]);
+  useLiveReload(loadLists, ['lists']);
 
   useEffect(() => {
     if (selectedKey) loadRows(selectedKey);

@@ -39,6 +39,7 @@ import { OwnerDecisionList } from '../../components/OwnerDecisionList';
 import { OwnerStaffManager } from '../../components/admin/OwnerStaffManager';
 import { fetchPendingDecisions, type OwnerDecisionItem } from '../../lib/ownerDecisions';
 import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { isLiveReload, useLiveReload } from '../../lib/live';
 
 type OwnerTab =
   | 'day_matrix'
@@ -197,6 +198,7 @@ export function OwnerSuitePage() {
   }, []);
 
   const loadAll = useCallback(async () => {
+    const live = isLiveReload();
     const [matrixRes, gpsRes, dosRes, privRes, sealRes, decRes] = await Promise.all([
       apiGet<{
         days?: DayMatrixRow[];
@@ -212,7 +214,7 @@ export function OwnerSuitePage() {
     ]);
 
     if (matrixRes?.days) setDays(matrixRes.days);
-    if (matrixRes?.nextDayPlan) setPlan(matrixRes.nextDayPlan);
+    if (matrixRes?.nextDayPlan && !live) setPlan(matrixRes.nextDayPlan);
     if (matrixRes?.invoiceableCases) setInvoiceableCases(matrixRes.invoiceableCases);
     if (matrixRes?.activeTracks) setTrackCases(matrixRes.activeTracks);
     if (gpsRes?.sessions) setFieldSessions(gpsRes.sessions);
@@ -228,6 +230,7 @@ export function OwnerSuitePage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+  useLiveReload(loadAll, ['approvals', 'field', 'cases', 'day', 'finance']);
 
   useEffect(() => {
     loadVatQuarter(vatYear, vatQuarter);

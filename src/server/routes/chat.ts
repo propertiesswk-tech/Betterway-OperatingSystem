@@ -4,7 +4,8 @@ import { q } from '../db'
 import { createRecord, getDef, SYSTEM_CTX } from '../engine'
 import { storage } from '../integrations/storage'
 import { pgPubSub } from '../lib/pg-pubsub'
-import { saveUserRbacOverrides } from '../lib/rbac-enforce'
+import { liveDataChannel } from '../lib/live-data'
+import { grantInsideCollaborator, isExternalInsideCollaborator } from '../lib/rbac-enforce'
 import { liveScope, notify } from '../notify'
 import { bad, forbidden, notFound, nowIso, safeJson, todayStr } from '../util'
 import { body, idOf } from './helpers'
@@ -417,9 +418,7 @@ export function ensureExternalCollaboratorAccount(input: {
   }
 
   // Grant ONLY Betterway Inside chat/call capability (zero internal CRM, Vault, Finance, or Admin access!)
-  saveUserRbacOverrides(userId, 'ADVISOR', {
-    'tools.meetings_pbx_inside': true,
-  })
+  grantInsideCollaborator(userId)
 
   return {
     userId,
@@ -1584,6 +1583,13 @@ export const chatRoutes: FastifyPluginAsync = async app => {
     const unsub = pgPubSub.subscribe(`notify:${liveScope()}:${user.id}`, ev => {
       reply.raw.write(`event: notification\ndata: ${JSON.stringify(ev)}\n\n`)
     })
+    // Staff pages also refresh when records change (names of areas only). Outside collaborators never learn when.
+    const unsubData =
+      user.party_id || isExternalInsideCollaborator(user)
+        ? () => {}
+        : pgPubSub.subscribe(liveDataChannel(), ev => {
+            reply.raw.write(`event: data\ndata: ${JSON.stringify(ev)}\n\n`)
+          })
     const hb = setInterval(() => {
       reply.raw.write(`: keepalive ${Date.now()}\n\n`)
     }, 55_000)
@@ -1591,6 +1597,7 @@ export const chatRoutes: FastifyPluginAsync = async app => {
     req.raw.on('close', () => {
       clearInterval(hb)
       unsub()
+      unsubData()
     })
   })
 }

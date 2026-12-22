@@ -4,6 +4,7 @@ import { apiDelete, apiGet, downloadAuthFile, uploadFile } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
 import { useToast } from '../lib/toast';
 import { CaseDocPreviewModal, type PreviewDocTarget } from './vault/CaseDocPreviewModal';
+import { useLiveReload } from '../lib/live';
 
 /** Records that carry files: the same names as the server's `/api/v1/files?type=` and the phone app. */
 export type RecordFileType = 'task' | 'enquiry' | 'case' | 'case_file' | 'approval';
@@ -77,6 +78,7 @@ export function RecordFiles({
     setFiles([]);
     void load();
   }, [load]);
+  useLiveReload(load, ['files']);
 
   async function addFiles(list: FileList | File[] | null) {
     const picked = Array.from(list ?? []);

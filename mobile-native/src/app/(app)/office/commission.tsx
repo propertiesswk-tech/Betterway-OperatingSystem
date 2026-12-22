@@ -4,6 +4,7 @@ import { Alert, Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Button, Card, Chip, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { aed } from '@/lib/format';
 import { deleteOffice, saveOffice, shareCommissionPdf } from '@/lib/office';
@@ -64,7 +65,7 @@ export default function CommissionScreen() {
   const { user } = useAuth();
   const admin = !!user && ADMIN_ROLES.has(user.role);
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { data: listData, error, reload } = useApi<{ rows: AgentCommission[] }>('/office/commissions');
+  const { data: listData, error, reload } = useApi<{ rows: AgentCommission[] }>('/office/commissions', { areas: ['office', 'finance'] });
   const [c, setC] = useState<AgentCommission | null>(null);
   const [numDrafts, setNumDrafts] = useState<Record<string, string>>({});
   const [pay, setPay] = useState({ amount: '', method: 'Bank transfer' as PaymentMethod, reference: '', date: dubaiToday() });
@@ -115,7 +116,23 @@ export default function CommissionScreen() {
     void save({ ...x, payments: [...x.payments, p] });
   };
 
-  const ro = !admin;
+  // A case commission is worked out in the OS; the Owner approves it and marks it paid.
+  const fromCase = x.source === 'case';
+  const mayEdit = admin && !fromCase;
+  const ro = !mayEdit;
+  const decide = async (step: 'approve' | 'pay') => {
+    setBusy(true);
+    try {
+      await api(`/api/commissions/${x.recordId}/${step}`, { method: 'POST', body: {} });
+      await reload();
+      success();
+    } catch (err) {
+      warn();
+      Alert.alert('Could not save', (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <KeyboardScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
       <Card style={{ gap: 4 }}>
@@ -127,6 +144,20 @@ export default function CommissionScreen() {
           Commission {aed(f.base)} + VAT {aed(f.vat)} · paid {aed(f.paid)} · balance {aed(f.balance)}
         </Txt>
       </Card>
+      {fromCase ? <Txt tone="muted">From the mortgage case. {x.approved ? 'Approved, waiting for payment.' : x.status === 'Pending' ? 'Waiting for an Owner to approve.' : ''}</Txt> : null}
+      {fromCase && user?.isOwner && x.status === 'Pending' ? (
+        <Button
+          title={x.approved ? 'Mark paid' : 'Approve'}
+          icon="check"
+          disabled={busy}
+          onPress={() =>
+            Alert.alert(x.approved ? 'Mark this commission paid?' : 'Approve this commission?', `${x.agentName} · ${aed(f.gross, false)}`, [
+              { text: 'Cancel', style: 'cancel' },
+              { text: x.approved ? 'Mark paid' : 'Approve', onPress: () => void decide(x.approved ? 'pay' : 'approve') },
+            ])
+          }
+        />
+      ) : null}
 
       <Txt variant="h2">Agent</Txt>
       <Field label="Agent name" value={x.agentName} onChangeText={(v) => set('agentName', v)} editable={!ro} />
@@ -138,7 +169,7 @@ export default function CommissionScreen() {
       <Field label="Company / agency" value={x.agentCompany} onChangeText={(v) => set('agentCompany', v)} editable={!ro} />
       <Field label="Contact number" value={x.agentPhone} onChangeText={(v) => set('agentPhone', v)} keyboardType="phone-pad" editable={!ro} />
       <Field label="Email" value={x.agentEmail} onChangeText={(v) => set('agentEmail', v)} keyboardType="email-address" autoCapitalize="none" editable={!ro} />
-      {admin ? <Field label="Staff user id (lets an in-house advisor see this record)" value={x.agentUserId} onChangeText={(v) => set('agentUserId', v)} autoCapitalize="characters" /> : null}
+      {mayEdit ? <Field label="Staff user id (lets an in-house advisor see this record)" value={x.agentUserId} onChangeText={(v) => set('agentUserId', v)} autoCapitalize="characters" /> : null}
 
       <Txt variant="h2">Deal</Txt>
       <Field label="Client name" value={x.clientName} onChangeText={(v) => set('clientName', v)} editable={!ro} />
@@ -154,7 +185,7 @@ export default function CommissionScreen() {
           <Field label="Or fixed (excl. VAT)" value={numVal('commissionAmount')} onChangeText={(v) => onNumChange('commissionAmount', v)} keyboardType="decimal-pad" editable={!ro} />
         </View>
       </Row>
-      {admin ? (
+      {mayEdit ? (
         <>
           <Row style={{ gap: space.sm }}>
             <Chip label="VAT 5%" selected={x.vatPct === 5} onPress={() => set('vatPct', 5)} />
@@ -187,7 +218,7 @@ export default function CommissionScreen() {
                 {p.reference ? ` · ${p.reference}` : ''}
               </Txt>
             </View>
-            {admin ? (
+            {mayEdit ? (
               <Pressable
                 hitSlop={10}
                 accessibilityLabel="Remove payment"
@@ -203,7 +234,7 @@ export default function CommissionScreen() {
           </Row>
         </Card>
       ))}
-      {admin && x.createdBy ? (
+      {mayEdit && x.createdBy ? (
         <Card style={{ gap: space.sm }}>
           <Txt variant="field">
             Record a payment
@@ -228,9 +259,9 @@ export default function CommissionScreen() {
 
       <Field label="Notes" value={x.notes} onChangeText={(v) => set('notes', v)} multiline editable={!ro} />
 
-      {admin ? <Button title={busy ? 'Saving…' : 'Save'} icon="check" onPress={() => void save(x)} disabled={busy} /> : null}
+      {mayEdit ? <Button title={busy ? 'Saving…' : 'Save'} icon="check" onPress={() => void save(x)} disabled={busy} /> : null}
       {x.createdBy ? <Button title="Share statement PDF" icon="send" kind="secondary" onPress={() => void shareCommissionPdf(x).catch((e: Error) => Alert.alert('Could not share', e.message))} /> : null}
-      {admin && x.createdBy ? (
+      {mayEdit && x.createdBy ? (
         <Button
           title="Delete record"
           kind="danger"

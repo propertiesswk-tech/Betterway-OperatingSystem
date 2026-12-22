@@ -24,6 +24,7 @@ import {
   type StudioDocumentPayload,
 } from '../../components/studio/DocumentPreviewStudio';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { isLiveReload, useLiveReload } from '../../lib/live';
 
 type ExpenseTab = 'ledger' | 'petty_cash' | 'receipts' | 'approvals' | 'reports';
 
@@ -116,6 +117,7 @@ export function ExpensesPage() {
   const [studioOpen, setStudioOpen] = useState(false);
 
   async function loadAll() {
+    const live = isLiveReload();
     try {
       const [expRes, pcRes, recRes] = await Promise.all([
         apiGet<{ expenses?: ExpenseRow[] }>('/api/finance/expenses'),
@@ -126,7 +128,8 @@ export function ExpensesPage() {
       setPettyEntries(Array.isArray(pcRes?.entries) ? pcRes.entries : []);
       if (typeof pcRes?.openingFloatAed === 'number') {
         setOpeningFloat(pcRes.openingFloatAed);
-        setOpeningFloatInput(String(pcRes.openingFloatAed));
+        // Never type over a float the person is editing.
+        if (!live) setOpeningFloatInput(String(pcRes.openingFloatAed));
       }
       setReceipts(Array.isArray(recRes?.receipts) ? recRes.receipts : []);
     } catch {
@@ -137,6 +140,7 @@ export function ExpensesPage() {
   useEffect(() => {
     loadAll();
   }, []);
+  useLiveReload(loadAll, ['finance']);
 
   async function submitExpense(e: React.FormEvent) {
     e.preventDefault();

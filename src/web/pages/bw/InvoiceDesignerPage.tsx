@@ -15,6 +15,7 @@ import {
   type StudioDocumentPayload,
 } from '../../components/studio/DocumentPreviewStudio';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 type InvoiceDocType =
   | 'Tax Invoice'
@@ -131,6 +132,12 @@ export function InvoiceDesignerPage() {
   const [busy, setBusy] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
 
+  function loadInvoices() {
+    apiGet<{ invoices?: SavedInvoice[] }>('/api/finance/custom-invoices')
+      .then((res) => setSavedInvoices(Array.isArray(res?.invoices) ? res.invoices : []))
+      .catch(() => undefined);
+  }
+
   async function loadAll() {
     apiGet<{
       companyTrn?: string;
@@ -148,9 +155,7 @@ export function InvoiceDesignerPage() {
       })
       .catch(() => undefined);
 
-    apiGet<{ invoices?: SavedInvoice[] }>('/api/finance/custom-invoices')
-      .then((res) => setSavedInvoices(Array.isArray(res?.invoices) ? res.invoices : []))
-      .catch(() => undefined);
+    loadInvoices();
 
     apiGet<{ caseLogins?: RefOption[]; leads?: RefOption[] }>('/api/studio/autofill-sources')
       .then((res) => setRefOptions([...(res?.caseLogins || []), ...(res?.leads || [])]))
@@ -160,6 +165,7 @@ export function InvoiceDesignerPage() {
   useEffect(() => {
     loadAll();
   }, []);
+  useLiveReload(loadInvoices, ['finance', 'office']);
 
   const totals = useMemo(() => {
     let subtotal = 0;

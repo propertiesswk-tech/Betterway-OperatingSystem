@@ -3,6 +3,7 @@ import { Workflow } from 'lucide-react';
 import { apiGet, apiPatch } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 export function AutomationsPage() {
   const toast = useToast();
@@ -18,6 +19,7 @@ export function AutomationsPage() {
   useEffect(() => {
     load();
   }, []);
+  useLiveReload(load, ['automations', 'automation_rules']);
 
   async function toggle(rule: Record<string, unknown>) {
     try {

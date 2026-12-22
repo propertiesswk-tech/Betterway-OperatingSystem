@@ -16,7 +16,7 @@ type Filter = 'open' | 'to-me' | 'by-me' | 'all';
 export default function OfficeBoard() {
   const t = useTheme();
   const { user } = useAuth();
-  const { data, error, loading, refreshing, refresh, reload } = useApi<BoardPayload>('/office/board', { pollMs: 60_000 });
+  const { data, error, loading, refreshing, refresh, reload } = useApi<BoardPayload>('/office/board', { areas: ['tasks', 'day', 'users'], pollMs: 60_000 });
   const [filter, setFilter] = useState<Filter>('open');
   const showMoney = user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN';
 

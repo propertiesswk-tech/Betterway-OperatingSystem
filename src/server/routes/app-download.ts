@@ -65,12 +65,12 @@ const CHANNEL_DEFAULTS: Record<
   mobile: {
     appName: 'Betterway Mortgages OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.9.0',
-    defaultBuild: 61,
+    defaultVersion: '4.10.0',
+    defaultBuild: 62,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Betterway OS v4.9.0 — Leave requests with one-tap approval, salary certificates and commission slips, and a much larger Academy: 20 modules, client scenarios, call scripts, objections and how-to guides.',
+    defaultNotes: 'Betterway OS v4.10.0 — Every OS desk for your department is now in the app under All desks, with lists, records and forms. Notes, warnings, invoices, commissions and field visits are the same records in the app and the OS, and changes show live on both.',
   },
   inside: {
     appName: 'Betterway Inside',

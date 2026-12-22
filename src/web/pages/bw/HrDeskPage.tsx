@@ -12,6 +12,7 @@ import { LeaveRequestDialog } from '../../components/hr/LeaveRequestDialog';
 import { CommissionSlipForm, SalaryCertificateForm } from '../../components/hr/IssueDocuments';
 import type { HrDocumentRow, IssuedDocument, LeaveBalance, LeaveRequest, MyHrDesk, StaffPay } from '../../components/hr/hr-types';
 import { ActionButton, EmptyState, ErrorBox, ModalDialog, PageHeader, SectionCard, SkeletonRows, StatTile, StatusBadge, TabsBar } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 type Tab = 'mine' | 'requests' | 'certificate' | 'slip' | 'documents';
 
@@ -197,6 +198,7 @@ export function HrDeskPage() {
     window.addEventListener(LEAVE_CHANGED_EVENT, again);
     return () => window.removeEventListener(LEAVE_CHANGED_EVENT, again);
   }, [load]);
+  useLiveReload(load, ['hr']);
 
   const patch = (next: Record<string, string | null>) =>
     setParams(

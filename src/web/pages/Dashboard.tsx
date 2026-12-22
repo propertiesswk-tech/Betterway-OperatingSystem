@@ -9,6 +9,7 @@ import { useLiveMarketRates } from '../hooks/useLiveMarketRates';
 import { EditableUiBlock, useUiCustomiser } from '../context/UiCustomiserContext';
 import { CustomSectionBlocks } from '../components/office/CustomSectionBlocks';
 import { ActionButton, PageHeader, SectionCard, SkeletonRows, StatTile, StatusBadge } from '../ui/kit';
+import { isLiveReload, useLiveReload } from '../lib/live';
 
 interface DashboardTelemetry {
   totalCases?: number;
@@ -27,7 +28,7 @@ export function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isLiveReload()) setLoading(true);
     const [d, c] = await Promise.all([
       apiGet<DashboardTelemetry>('/api/bw-ops/dashboard').catch(() => null),
       apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/e/mortgage_cases?limit=6').catch(() => null),
@@ -41,6 +42,7 @@ export function Dashboard() {
   useEffect(() => {
     load();
   }, [load]);
+  useLiveReload(load, ['cases', 'leads', 'tasks', 'finance']);
 
   const byStage = useMemo(() => {
     const stagesMap = dash?.stages || {};

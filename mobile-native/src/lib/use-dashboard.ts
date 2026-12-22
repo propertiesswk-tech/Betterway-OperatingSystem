@@ -82,7 +82,7 @@ function initialsFrom(name: string): string {
  * `/api/v1/tasks`, `/api/owner/home`, and `/api/e/employees`) into the mobile `DashboardOverview` model.
  */
 export function useDashboardOverview(pollMs = 120_000) {
-  const { user } = useAuth();
+  const { user, hasPerm } = useAuth();
   const isOwner = !!user?.isOwner;
 
   const bootstrap = useApi<BootstrapResponse>('/bootstrap', { pollMs });
@@ -93,7 +93,7 @@ export function useDashboardOverview(pollMs = 120_000) {
     pollMs,
     areas: ['tasks', 'approvals', 'attendance', 'leads', 'cases'],
   });
-  const employees = useApi<EmployeesResponse>('/api/e/employees?pageSize=50', { pollMs: 120_000 });
+  const employees = useApi<EmployeesResponse>(hasPerm('governance.hr_360_dossiers') ? '/api/e/employees?pageSize=50' : null, { pollMs: 120_000, areas: ['hr'] });
   const [taskOverrides, setTaskOverrides] = useState<Record<string, Task>>({});
 
   const data = useMemo<DashboardOverview | null>(() => {

@@ -109,7 +109,7 @@ function platformLabel(id: string): string {
 
 export default function SocialMediaScreen() {
   const t = useTheme();
-  const overview = useApi<SocialOverview>('/api/v1/social-media/overview');
+  const overview = useApi<SocialOverview>('/api/v1/social-media/overview', { areas: ['social'] });
   const [tab, setTab] = useState<'posts' | 'submit' | 'send'>('posts');
   const [busy, setBusy] = useState(false);
 

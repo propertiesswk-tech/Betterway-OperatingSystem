@@ -42,7 +42,7 @@ async function here(balanced = false) {
 export default function FieldDuty() {
   const t = useTheme();
   const { user } = useAuth();
-  const { data, error, reload, refreshing, refresh } = useApi<{ visits: Visit[] }>('/field-gps', { pollMs: 30_000 });
+  const { data, error, reload, refreshing, refresh } = useApi<{ visits: Visit[] }>('/field-gps', { areas: ['field'], pollMs: 30_000 });
   const visits = data?.visits ?? [];
   const mine = visits.find((v) => v.user_id === user?.id && (v.status === 'ACTIVE' || v.status === 'SOS'));
   const [purpose, setPurpose] = useState(PURPOSES[0]);

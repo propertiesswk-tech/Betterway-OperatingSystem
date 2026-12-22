@@ -4,6 +4,7 @@ import { apiGet, apiPost, downloadAuthFile } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge } from '../../ui/kit';
 import { FinanceExtras } from '../FinanceExtras';
+import { useLiveReload } from '../../lib/live';
 
 export function CompliancePage() {
   const toast = useToast();
@@ -27,6 +28,7 @@ export function CompliancePage() {
   useEffect(() => {
     load();
   }, []);
+  useLiveReload(load, ['kyc_checks', 'aml_reports', 'compliance', 'compliance_cases']);
 
   async function submitKyc(e: React.FormEvent) {
     e.preventDefault();

@@ -131,8 +131,8 @@ function EntryRow({ entry }: { entry: AdvisorDeskEntry }) {
 export default function AdvisorDeskScreen() {
   const t = useTheme();
   const [view, setView] = useState<'today' | 'board'>('today');
-  const today = useApi<TodayResponse>('/api/advisor-desk/today', { pollMs: 60_000 });
-  const all = useApi<AllEntriesResponse>(view === 'board' ? '/api/advisor-desk/entries' : null, { pollMs: 60_000 });
+  const today = useApi<TodayResponse>('/api/advisor-desk/today', { areas: ['cases'], pollMs: 60_000 });
+  const all = useApi<AllEntriesResponse>(view === 'board' ? '/api/advisor-desk/entries' : null, { areas: ['cases'], pollMs: 60_000 });
   const d = today.data;
 
   const activeRefresh = view === 'board' ? all.refresh : today.refresh;

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Check, Edit3, Eye, EyeOff, RotateCcw, Save, SlidersHorizontal, X } from 'lucide-react';
 import { isOwnerBwUser, resolveBwRole } from '@shared/bw-staff-access';
+import { useLiveReload } from '../lib/live';
 import { apiGet, apiPut } from '../lib/api';
 import { useMeta } from '../lib/meta';
 import { useToast } from '../lib/toast';
@@ -184,6 +185,12 @@ export function UiCustomiserProvider({ children }: { children: React.ReactNode }
     return isOwnerBwUser(user) || role === 'OFFICE_ADMIN';
   }, [user, serverCanEdit]);
 
+  // Someone else's saved change shows here at once, unless this person has unsaved changes of their own.
+  const [refreshTick, setRefreshTick] = useState(0);
+  useLiveReload(() => {
+    if (!dirty) setRefreshTick((n) => n + 1);
+  }, ['settings']);
+
   // Hydrate from server once staff user is authenticated
   useEffect(() => {
     if (!authenticated || !user || (user as { party_id?: unknown }).party_id) return;
@@ -206,7 +213,7 @@ export function UiCustomiserProvider({ children }: { children: React.ReactNode }
     return () => {
       active = false;
     };
-  }, [authenticated, user, canCustomise]);
+  }, [authenticated, user, canCustomise, refreshTick]);
 
   useEffect(() => {
     if (!canEdit && editMode) setEditMode(false);

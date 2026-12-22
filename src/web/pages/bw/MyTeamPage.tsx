@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, RefreshCw, Users } from 'lucide-react';
 import { apiGet } from '../../lib/api';
 import { extractErrorMessage } from '../../lib/http-messages';
 import { ActionButton, EmptyState, ErrorBox, PageHeader, SectionCard, SkeletonRows, StatTile } from '../../ui/kit';
+import { isLiveReload, useLiveReload } from '../../lib/live';
 
 // A team is a position and every position that reports to it (Positions & Teams). Everyone in the team sees this
 // board; the leader also sees client phone numbers and notes, and can open each person's full day. Owners and
@@ -429,7 +430,7 @@ export function MyTeamPage() {
   };
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isLiveReload()) setLoading(true);
     try {
       const qs = new URLSearchParams();
       if (date) qs.set('date', date);
@@ -455,6 +456,7 @@ export function MyTeamPage() {
     const id = window.setInterval(load, 120_000);
     return () => window.clearInterval(id);
   }, [load]);
+  useLiveReload(load, ['day', 'attendance', 'tasks']);
 
   const team = data?.team ?? null;
   const today = data?.today ?? '';

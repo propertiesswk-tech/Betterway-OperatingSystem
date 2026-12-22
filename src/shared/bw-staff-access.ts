@@ -336,6 +336,9 @@ export function normalizeBwEmail(email: string | null | undefined): string {
   return LEGACY_BW_EMAIL_MAP[clean] ?? clean
 }
 
+export const DOCUMENT_TEMPLATE_ROLES: ReadonlySet<string> = new Set(['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER'])
+export const EMPLOYEE_RECORD_ROLES: ReadonlySet<string> = new Set(['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER', 'OPERATIONS_MANAGER'])
+
 export interface BwAccessUser {
   id?: string | number | null
   empCode?: string | null
@@ -461,8 +464,7 @@ export function canAccessMasterLog(user: BwAccessUser | null | undefined): boole
 
 /** Document Studio templates & corporate letterhead documents. */
 export function canAccessDocumentTemplates(user: BwAccessUser | null | undefined): boolean {
-  const role = resolveBwRole(user)
-  return role === 'OWNER' || role === 'OFFICE_ADMIN' || role === 'HR_MANAGER'
+  return DOCUMENT_TEMPLATE_ROLES.has(resolveBwRole(user) ?? '')
 }
 
 /** Direct application of Corporate Seal & Owner Signature without prior approval. */
@@ -477,13 +479,7 @@ export function canRequestCompanySeal(user: BwAccessUser | null | undefined): bo
 
 /** Sensitive HR employee dossier & payroll visibility. */
 export function canViewEmployeeRecords(user: BwAccessUser | null | undefined): boolean {
-  const role = resolveBwRole(user)
-  return (
-    role === 'OWNER' ||
-    role === 'OFFICE_ADMIN' ||
-    role === 'HR_MANAGER' ||
-    role === 'OPERATIONS_MANAGER'
-  )
+  return EMPLOYEE_RECORD_ROLES.has(resolveBwRole(user) ?? '')
 }
 
 /** Custody & Access/Usage controls for employee records. */

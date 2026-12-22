@@ -29,6 +29,7 @@ import { CaseDocPreviewModal, type PreviewDocTarget } from '../../components/vau
 import { PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../../ui/kit';
 import type { CaseLoginDoc, CaseLoginItem } from './CoordinatorPage';
 import { documentOwnerLabel, documentOwnerTabs } from '../../lib/applicants';
+import { isLiveReload, useLiveReload } from '../../lib/live';
 
 function getRecencyLabel(docName: string): string {
   const lower = docName.toLowerCase();
@@ -64,7 +65,7 @@ export function ClientVaultPage() {
   const [studioDoc, setStudioDoc] = useState<StudioDocumentPayload | null>(null);
 
   const loadCases = useCallback(async () => {
-    setLoading(true);
+    if (!isLiveReload()) setLoading(true);
     try {
       const res = await apiGet<{ ok?: boolean; caseLogins?: CaseLoginItem[] }>('/api/v1/case-logins');
       const list = Array.isArray(res?.caseLogins) ? res.caseLogins : [];
@@ -80,6 +81,7 @@ export function ClientVaultPage() {
   useEffect(() => {
     loadCases();
   }, [loadCases]);
+  useLiveReload(loadCases, ['cases', 'files']);
 
   const enrichedCases = useMemo(() => {
     return cases.map((c) => {

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Users } from 'lucide-react';
+import { useLiveReload } from '../lib/live';
 import { apiGet } from '../lib/api';
 import { SectionCard } from '../ui/kit';
 
@@ -41,6 +42,8 @@ function ledBy(t: TeamSummary): string {
 export function HomeTeamCard() {
   const [team, setTeam] = useState<MyTeam | null>(null);
   const [everyone, setEveryone] = useState<TeamDay | null>(null);
+  const [tick, setTick] = useState(0);
+  useLiveReload(() => setTick((n) => n + 1), ['day', 'attendance', 'tasks']);
 
   useEffect(() => {
     let live = true;
@@ -58,7 +61,7 @@ export function HomeTeamCard() {
       live = false;
       window.clearInterval(id);
     };
-  }, []);
+  }, [tick]);
 
   const teams = team?.teams ?? [];
   if (!teams.length && !everyone) return null;

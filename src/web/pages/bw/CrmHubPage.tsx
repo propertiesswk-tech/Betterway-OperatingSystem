@@ -35,6 +35,7 @@ import {
 } from '../../components/motion/CorporatePrimitives21';
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 interface LeadRow {
   id: number;
@@ -208,6 +209,7 @@ export function CrmHubPage() {
   useEffect(() => {
     load();
   }, [load]);
+  useLiveReload(load, ['leads']);
 
   useEffect(() => {
     if (refParam) setSearchQ(refParam);

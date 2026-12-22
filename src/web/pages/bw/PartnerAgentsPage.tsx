@@ -26,6 +26,7 @@ import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { PageHeader, SectionCard } from '../../ui/kit';
 import { PartnerCustomiseDialog } from './PartnerCustomiseDialog';
 import { PartnerPlansPanel } from './PartnerPlansPanel';
+import { useLiveReload } from '../../lib/live';
 
 interface PartnerAgency {
   id: number;
@@ -113,6 +114,7 @@ export function PartnerAgentsPage() {
   useEffect(() => {
     load();
   }, [load]);
+  useLiveReload(load, ['partners']);
 
   const counts = useMemo(() => {
     return {

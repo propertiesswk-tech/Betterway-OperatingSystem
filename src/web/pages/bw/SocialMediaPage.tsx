@@ -26,6 +26,7 @@ import {
 } from '../../components/motion/CorporatePrimitives21';
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { EmptyState, PageHeader, SectionCard } from '../../ui/kit';
+import { isLiveReload, useLiveReload } from '../../lib/live';
 
 type SocialPlatform =
   | 'instagram'
@@ -249,7 +250,7 @@ export function SocialMediaPage() {
   const [reviewNotesMap, setReviewNotesMap] = useState<Record<number, string>>({});
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isLiveReload()) setLoading(true);
     try {
       const res = await apiGet<SocialOverview>('/api/v1/social-media/overview');
       setOverview(res);
@@ -263,6 +264,7 @@ export function SocialMediaPage() {
   useEffect(() => {
     void load();
   }, [load]);
+  useLiveReload(load, ['social']);
 
   const uploadFile = async (file: File): Promise<UploadedMedia> => {
     const form = new FormData();

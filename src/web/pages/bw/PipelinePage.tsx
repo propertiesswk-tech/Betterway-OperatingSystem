@@ -24,6 +24,7 @@ import { fmtMoney, fmtRelativeTime } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge } from '../../ui/kit';
 import { StatementCtoPanel } from '../../components/mortgage/StatementCtoPanel';
+import { useLiveReload } from '../../lib/live';
 
 type CtoStatus = Record<
   string,
@@ -112,6 +113,7 @@ export function PipelinePage() {
   useEffect(() => {
     void load();
   }, [load]);
+  useLiveReload(load, ['cases', 'leads']);
 
   const filteredDeals = useMemo(() => {
     const q = search.trim().toLowerCase();

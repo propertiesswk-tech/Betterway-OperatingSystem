@@ -23,7 +23,7 @@ export default function LeadDetail() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, reload } = useApi<{ leads: VaultLead[] }>('/inside/lead-vault', { pollMs: 30_000 });
+  const { data, reload } = useApi<{ leads: VaultLead[] }>('/inside/lead-vault', { areas: ['leads'], pollMs: 30_000 });
   const lead = data?.leads.find((l) => l.id === id);
   const [tab, setTab] = useState<LeadTab>('profile');
   const [remark, setRemark] = useState('');

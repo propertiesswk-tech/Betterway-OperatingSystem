@@ -196,20 +196,6 @@ export const isValidIfsc = (s: string) => /^[A-Z]{4}0[A-Z0-9]{6}$/.test(s.replac
 /** UAE Tax Registration Number: 15 digits. */
 export const isValidTrn = (s: string) => /^\d{15}$/.test(s.replace(/\s+/g, ''));
 
-export function nextInvoiceNumber(
-  existing: Pick<Invoice, 'number'>[],
-  prefix = 'BW-INV',
-  year = Number(dubaiToday().slice(0, 4)),
-): string {
-  const head = `${prefix}-${year}-`;
-  const max = existing.reduce((m, i) => {
-    if (!i.number?.startsWith(head)) return m;
-    const n = Number(i.number.slice(head.length));
-    return Number.isFinite(n) && n > m ? n : m;
-  }, 0);
-  return `${head}${String(max + 1).padStart(4, '0')}`;
-}
-
 /* ------------------------------------------------------------------ agent commissions */
 
 export type PaymentMethod = 'Bank transfer' | 'Cheque' | 'Cash' | 'Card' | 'Other';
@@ -227,6 +213,10 @@ export type CommissionStatus = 'Pending' | 'Partly paid' | 'Paid' | 'On hold' | 
 
 export interface AgentCommission {
   id: string;
+  /** 'case': the OS commission record of a mortgage case, changed there and approved by an Owner. 'payout': an outside agent. */
+  source?: 'case' | 'payout';
+  recordId?: number;
+  approved?: boolean;
   agentName: string;
   agentType: 'In-house advisor' | 'External agent' | 'Referral partner' | 'Agency';
   /** Set when the agent is a staff user, so they can see their own record. */
@@ -280,8 +270,11 @@ export function deriveCommissionStatus(c: AgentCommission): CommissionStatus {
 
 /* ------------------------------------------------------------------ warnings */
 
-export const WARNING_LEVELS = ['Verbal warning', 'First written warning', 'Second written warning', 'Final written warning', 'Suspension', 'Termination notice'] as const;
-export const WARNING_CATEGORIES = ['Attendance & punctuality', 'Conduct & behaviour', 'Performance & targets', 'Policy breach', 'Compliance / CBUAE / PDPL', 'Client complaint', 'Other'] as const;
+/** Who issues warnings; everyone else sees only their own. */
+export const WARNING_ROLES: ReadonlySet<string> = new Set(['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN']);
+/** The OS warning register's own lists. */
+export const WARNING_LEVELS = ['Verbal warning (recorded)', 'First written warning', 'Second written warning', 'Final written warning', 'Suspension notice', 'Termination notice'] as const;
+export const WARNING_CATEGORIES = ['Attendance & punctuality', 'Conduct & behaviour', 'Performance & targets', 'CBUAE / compliance breach', 'Client complaint', 'Confidentiality / data', 'Other'] as const;
 
 export interface WarningRecord {
   id: string;

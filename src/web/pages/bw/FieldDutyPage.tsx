@@ -1,9 +1,73 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, MapPin, Navigation } from 'lucide-react';
-import { apiGet, apiPost } from '../../lib/api';
+import { apiGet, apiPost, downloadAuthFile } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
+
+interface FieldReport {
+  id: string;
+  userName: string;
+  createdAt: string;
+  reportType?: string;
+  dealCategory?: string;
+  outcome?: string;
+  buildingOrProject?: string;
+  community?: string;
+  unitNo?: string;
+  notClosedReason?: string;
+  photos: Array<{ name: string; caption: string; saved: boolean }>;
+  [key: string]: unknown;
+}
+
+/** Meeting reports sent from the phone app. */
+function FieldReports() {
+  const toast = useToast();
+  const [reports, setReports] = useState<FieldReport[]>([]);
+  const load = () =>
+    apiGet<{ reports?: FieldReport[] }>('/api/v1/field-reports')
+      .then((r) => setReports(r?.reports || []))
+      .catch(() => undefined);
+  useEffect(() => {
+    void load();
+  }, []);
+  useLiveReload(load, ['field']);
+  if (!reports.length) return null;
+  return (
+    <SectionCard title={`Field reports (${reports.length})`}>
+      <div className="space-y-2 text-xs" data-testid="field-reports">
+        {reports.map((r) => (
+          <div key={r.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
+            <div className="font-bold">
+              {[r.reportType, r.buildingOrProject, r.unitNo, r.community].filter(Boolean).join(' · ')}
+            </div>
+            <div className="text-[11px] text-[var(--bwos-muted,#516075)]">
+              {[r.userName, r.dealCategory, r.outcome, fmtDateTime(r.createdAt)].filter(Boolean).join(' · ')}
+            </div>
+            {r.notClosedReason && <div className="mt-1">Not closed: {r.notClosedReason}</div>}
+            {r.photos.some((p) => p.saved) && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {r.photos.map((p, i) =>
+                  p.saved ? (
+                    <ActionButton
+                      key={p.name + i}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => downloadAuthFile(`/api/v1/field-reports/${encodeURIComponent(r.id)}/photos/${i}`, p.name).catch((e) => toast.error(e))}
+                    >
+                      Photo {i + 1}
+                    </ActionButton>
+                  ) : null,
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </SectionCard>
+  );
+}
 
 export function FieldDutyPage() {
   const toast = useToast();
@@ -23,6 +87,7 @@ export function FieldDutyPage() {
   useEffect(() => {
     load();
   }, []);
+  useLiveReload(load, ['field']);
 
   function startVisit(e: React.FormEvent) {
     e.preventDefault();
@@ -119,6 +184,7 @@ export function FieldDutyPage() {
           })}
         </div>
       </SectionCard>
+      <FieldReports />
     </div>
   );
 }

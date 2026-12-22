@@ -5,6 +5,7 @@ import { apiGet } from '../../lib/api';
 import { useMeta } from '../../lib/meta';
 import { fmtCompactMoney, fmtDate, fmtMoney } from '../../lib/format';
 import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge, TabsBar } from '../../ui/kit';
+import { isLiveReload, useLiveReload } from '../../lib/live';
 
 type ClosingTabKey =
   | 'mandates'
@@ -48,7 +49,7 @@ export function SalesDisbursalPage() {
   }, []);
 
   const loadTab = useCallback(async () => {
-    setLoading(true);
+    if (!isLiveReload()) setLoading(true);
     try {
       const res = await apiGet<{ rows?: Array<Record<string, unknown>> }>(`/api/e/${activeMeta.entity}?limit=80`);
       setRecords(Array.isArray(res?.rows) ? res.rows : []);
@@ -62,6 +63,7 @@ export function SalesDisbursalPage() {
   useEffect(() => {
     loadTab();
   }, [loadTab]);
+  useLiveReload(loadTab, ['cases', 'finance']);
 
   const disbursed = deals.filter((d) => ['10_DISBURSAL', '11_COMMISSION', '12_CLIENT_CARE'].includes(String(d.stage || '')));
   const totalVol = disbursed.reduce((sum, d) => sum + Number(d.loan_amount_aed || 0), 0);

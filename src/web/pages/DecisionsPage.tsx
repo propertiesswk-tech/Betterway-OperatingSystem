@@ -3,6 +3,7 @@ import { RefreshCw, Scale } from 'lucide-react';
 import { fetchPendingDecisions, PENDING_DECISIONS_EVENT, type OwnerDecisionItem } from '../lib/ownerDecisions';
 import { OwnerDecisionList } from '../components/OwnerDecisionList';
 import { ActionButton, PageHeader, SectionCard, SkeletonRows, TabsBar } from '../ui/kit';
+import { isLiveReload, useLiveReload } from '../lib/live';
 
 type DecisionFilter = 'ALL' | 'owner_approval' | 'seal' | 'delete' | 'master_log' | 'withdrawal';
 
@@ -12,7 +13,7 @@ export function DecisionsPage() {
   const [filter, setFilter] = useState<DecisionFilter>('ALL');
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isLiveReload()) setLoading(true);
     try {
       const res = await fetchPendingDecisions();
       setDecisions(Array.isArray(res?.decisions) ? res.decisions : []);
@@ -28,6 +29,7 @@ export function DecisionsPage() {
     window.addEventListener(PENDING_DECISIONS_EVENT, load);
     return () => window.removeEventListener(PENDING_DECISIONS_EVENT, load);
   }, [load]);
+  useLiveReload(load, ['approvals']);
 
   const filtered = useMemo(() => {
     if (filter === 'ALL') return decisions;

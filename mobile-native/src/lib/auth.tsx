@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { api, ApiError, hydratePreferredServerUrl, setAuthToken, setUnauthorizedHandler } from './api';
 import { unregisterVoipToken } from './calls/native-ring';
+import { onLive } from './live';
 import { unregisterDevicePushToken } from './notifications-engine';
 import { secure } from './secure';
 import type { Capabilities, SessionUser } from './types';
@@ -275,8 +276,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const lastMeCheck = useRef(0);
   useEffect(() => {
     if (status !== 'signedIn') return;
-    const check = async () => {
-      if (Date.now() - lastMeCheck.current < 5 * 60_000) return;
+    const check = async (minGapMs = 5 * 60_000) => {
+      if (Date.now() - lastMeCheck.current < minGapMs) return;
       lastMeCheck.current = Date.now();
       try {
         const me = await api<MePayload>('/auth/me');
@@ -292,9 +293,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') void check();
     });
+    // A role changed or an account was switched off: this person's desks and buttons follow at once.
+    const offLive = onLive((e) => {
+      if (e.event === 'data' && e.areas?.split(',').some((a) => a === 'users' || a === '*')) void check(2_000);
+    });
     return () => {
       clearInterval(timer);
       sub.remove();
+      offLive();
     };
   }, [status, applyMePayload, clearSession]);
 

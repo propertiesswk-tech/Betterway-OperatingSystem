@@ -30,7 +30,7 @@ export default function CaseDetail() {
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const { hasPerm } = useAuth();
 
-  const { data, error, reload } = useApi<{ cases: MortgageCase[] }>('/pipeline/cases');
+  const { data, error, reload } = useApi<{ cases: MortgageCase[] }>('/pipeline/cases', { areas: ['cases'] });
   const c = data?.cases.find((x) => x.id === id);
 
   if (!c) {

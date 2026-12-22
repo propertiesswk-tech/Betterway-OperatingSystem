@@ -6,6 +6,7 @@ import { bad, forbidden, nowIso, safeJson, todayStr } from '../util'
 import { alertStickyNote, alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
 import { assertCanAssignTask } from '../domain/task-hierarchy'
 import { body, idOf } from './helpers'
+import { importLegacyOfficePapers, NOTE_OPEN_SQL } from './office-records'
 
 export const homeBoardRoutes: FastifyPluginAsync = async app => {
   app.get('/api/home/board', async req => {
@@ -16,8 +17,9 @@ export const homeBoardRoutes: FastifyPluginAsync = async app => {
       user.id,
       user.id,
     )
+    importLegacyOfficePapers()
     const notes = q.all(
-      `SELECT * FROM sticky_notes WHERE deleted_at IS NULL AND (owner_id = ? OR for_user_id = ? OR broadcast = 1) ORDER BY pinned DESC, id DESC LIMIT 80`,
+      `SELECT * FROM sticky_notes WHERE deleted_at IS NULL AND ${NOTE_OPEN_SQL} AND (owner_id = ? OR for_user_id = ? OR broadcast = 1) ORDER BY pinned DESC, id DESC LIMIT 80`,
       user.id,
       user.id,
     )
@@ -123,8 +125,9 @@ export const homeBoardRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/home/notes', async req => {
     const user = req.user!
+    importLegacyOfficePapers()
     const rows = q.all(
-      `SELECT * FROM sticky_notes WHERE deleted_at IS NULL AND (owner_id = ? OR for_user_id = ? OR broadcast = 1) ORDER BY pinned DESC, id DESC LIMIT 100`,
+      `SELECT * FROM sticky_notes WHERE deleted_at IS NULL AND ${NOTE_OPEN_SQL} AND (owner_id = ? OR for_user_id = ? OR broadcast = 1) ORDER BY pinned DESC, id DESC LIMIT 100`,
       user.id,
       user.id,
     )

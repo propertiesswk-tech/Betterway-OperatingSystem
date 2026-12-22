@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 
 import { api } from './api';
 import { useAuth } from './auth';
+import { onLive } from './live';
 import { secure } from './secure';
 
 const K_OWNER_UI = 'bw.owner.uiConfig';
@@ -113,6 +114,15 @@ export function OwnerConfigProvider({ children }: { children: ReactNode }) {
     });
     return () => sub.remove();
   }, [status, refreshConfig]);
+
+  // A desk hidden or shown under Customise UI changes the tabs at once.
+  useEffect(
+    () =>
+      onLive((e) => {
+        if (e.event === 'data' && e.areas?.split(',').some((a) => a === 'settings' || a === '*')) void refreshConfig();
+      }),
+    [refreshConfig],
+  );
 
   const isNavHidden = useCallback(
     (keys: string | string[]) => {

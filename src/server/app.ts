@@ -67,6 +67,8 @@ import { omniAiRoutes } from './routes/omni-ai'
 import { utilitiesRoutes } from './routes/utilities'
 import { websiteRoutes } from './routes/website'
 import { mobileV1Routes } from './routes/mobile-v1'
+import { desksRoutes } from './routes/desks'
+import { officeRecordRoutes } from './routes/office-records'
 import { staffDayRoutes } from './routes/staff-day'
 import { registerLiveDataPings } from './lib/live-data'
 import { coldCallingRoutes } from './routes/cold-calling'
@@ -694,6 +696,8 @@ export async function buildApp(
   await app.register(utilitiesRoutes)
   await app.register(websiteRoutes)
   await app.register(mobileV1Routes)
+  await app.register(desksRoutes)
+  await app.register(officeRecordRoutes)
   await app.register(staffDayRoutes)
   await app.register(coldCallingRoutes)
   await app.register(permanentRefRoutes)

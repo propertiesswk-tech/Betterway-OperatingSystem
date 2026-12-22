@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AUTH_EXPIRED_EVENT, apiGet, apiPost, clearToken, getToken, setToken } from './api';
+import { isLiveReload, useLiveReload } from './live';
 import { ApiHttpError, extractErrorMessage } from './http-messages';
 import { BwRole, BW_ROLE_PERMISSIONS, isOwnerBwUser, resolveBwRole } from '@shared/bw-staff-access';
 import { canAccessPermission, type RbacPermRequirement } from '@shared/rbac-matrix';
@@ -90,6 +91,11 @@ export interface MetaContextValue {
   hasPerm: (permKey: RbacPermRequirement | undefined) => boolean;
 }
 
+const sameOr =
+  <T,>(next: T) =>
+  (prev: T): T =>
+    JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+
 const MetaContext = createContext<MetaContextValue | null>(null);
 
 export function MetaProvider({ children }: { children: React.ReactNode }) {
@@ -119,6 +125,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshMeta = useCallback(async () => {
+    const background = isLiveReload();
     const token = getToken();
     const isSsoCallback =
       typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sso') === 'google';
@@ -161,9 +168,10 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      setUser(me.user);
+      const signedIn = me.user;
+      setUser((prev) => prev ?? signedIn);
       if (me.rbacPermissions && typeof me.rbacPermissions === 'object') {
-        setRbacPermissions(me.rbacPermissions);
+        setRbacPermissions(sameOr(me.rbacPermissions));
       }
       setMustChangePassword(Boolean(me.mustChangePassword));
       setTotpEnabled(Boolean(me.totpEnabled));
@@ -191,23 +199,24 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(meta.staffPortraitSlugs)) {
           registerAvailableStaffPortraitSlugs(meta.staffPortraitSlugs);
         }
-        if (meta.user) setUser((prev) => ({ ...(prev || {}), ...meta.user! }));
+        setUser((prev) => sameOr<WebUser | null>({ ...(prev || {}), ...signedIn, ...(meta.user || {}) } as WebUser)(prev));
         if (meta.rbacPermissions && typeof meta.rbacPermissions === 'object') {
-          setRbacPermissions(meta.rbacPermissions);
+          setRbacPermissions(sameOr(meta.rbacPermissions));
         }
         if (Array.isArray(meta.permissions)) {
           const map: Record<string, boolean> = {};
           meta.permissions.forEach((p) => {
             map[p] = true;
           });
-          setPermissions(map);
+          setPermissions(sameOr(map));
         } else if (meta.permissions && typeof meta.permissions === 'object') {
-          setPermissions(meta.permissions);
+          setPermissions(sameOr(meta.permissions));
         }
-        setModules(Array.isArray(meta.modules) ? meta.modules : []);
-        setEntities(meta.entities && typeof meta.entities === 'object' ? meta.entities : {});
-        setPipelineStages(Array.isArray(meta.pipelineStages) ? meta.pipelineStages : []);
-        setSettings(meta.settings || me.settings || {});
+        // Keep the same objects when nothing changed, so a background refresh never resets a form being filled in.
+        setModules(sameOr(Array.isArray(meta.modules) ? meta.modules : []));
+        setEntities(sameOr(meta.entities && typeof meta.entities === 'object' ? meta.entities : {}));
+        setPipelineStages(sameOr(Array.isArray(meta.pipelineStages) ? meta.pipelineStages : []));
+        setSettings(sameOr(meta.settings || me.settings || {}));
       }
     } catch (err) {
       if (err instanceof ApiHttpError && err.status === 401) {
@@ -215,7 +224,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
         if (typeof window !== 'undefined') window.sessionStorage.removeItem('bwos_cookie_auth');
         clearSessionState();
         setSessionError(null);
-      } else {
+      } else if (!background) {
         setSessionError(extractErrorMessage(err, 'Unable to reach Betterway OS gateway. Your session is preserved.'));
       }
     } finally {
@@ -226,6 +235,8 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshMeta();
   }, [refreshMeta]);
+  // A changed role, department or company setting applies at once, without signing in again.
+  useLiveReload(refreshMeta, ['users', 'settings']);
 
   useEffect(() => {
     const onExpired = () => {

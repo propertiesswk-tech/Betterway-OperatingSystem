@@ -271,6 +271,9 @@ export const SETTING_DEFAULTS: Record<string, any> = {
   aml_cash_threshold: 55000,
   aml_filing_days: 5,
   ui_lang: 'en',
+  // Outside contacts who may use Betterway Inside chat (user ids).
+  inside_collaborators: [],
+  // No longer used for staff: access is fixed per role in shared/rbac-matrix.ts. Kept so earlier collaborator grants are still read.
   rbac_matrix_overrides: {},
   rbac_user_overrides: {},
   seeded: {},
@@ -365,6 +368,7 @@ export function publicSettings(includeSecrets = false) {
   const s = Object.fromEntries(Object.keys(SETTING_DEFAULTS).map(k => [k, loaded[k]]))
   delete s.seeded
   delete s.supabase_cursors
+  delete s.inside_collaborators
   delete s.rbac_matrix_overrides
   delete s.rbac_user_overrides
   s.has_document_seal = Boolean(loaded.document_seal)

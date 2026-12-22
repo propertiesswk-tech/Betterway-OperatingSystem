@@ -4,6 +4,7 @@ import { apiGet, apiPost } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 export function MyWorkPage() {
   const toast = useToast();
@@ -23,6 +24,7 @@ export function MyWorkPage() {
   useEffect(() => {
     load();
   }, []);
+  useLiveReload(load, ['tasks', 'day']);
 
   async function submitHandover(e: React.FormEvent) {
     e.preventDefault();

@@ -19,10 +19,14 @@ const { seedReference } = await import('../src/server/seed')
 const { setLocalStorageRootForTests } = await import('../src/server/integrations/storage')
 const { buildApp, COOKIE } = await import('../src/server/app')
 const {
+  DEPARTMENTS,
   RBAC_PERMISSIONS,
+  departmentForRole,
   canAccessRoutePath,
   resolveEffectiveRbac,
 } = await import('../src/shared/rbac-matrix')
+const { BW_ALL_ROLES } = await import('../src/shared/bw-staff-access')
+const { getSetting, setSettings } = await import('../src/server/settings')
 const staffAssetsMod = (await import('../src/shared/assets/staff-digital-assets')) as Record<string, any>
 
 setLocalStorageRootForTests(uploadsDir)
@@ -43,39 +47,29 @@ try {
   // -------------------------------------------------------------------------
   // 1. Unit tests for resolveEffectiveRbac & canAccessRoutePath
   // -------------------------------------------------------------------------
-  const ownerEffective = resolveEffectiveRbac(
-    'OWNER',
-    { OWNER: { 'governance.owner_suite': false, 'crm.cold_calling_desk': false } },
-    { 'governance.owner_suite': false, 'governance.rbac_audit_manage': false },
-  )
+  const ownerEffective = resolveEffectiveRbac('OWNER')
   for (const p of RBAC_PERMISSIONS) {
     assert.equal(ownerEffective[p.key], true, `OWNER must always retain permission ${p.key}`)
+    for (const role of BW_ALL_ROLES.filter(r => r !== 'OWNER')) {
+      const allowed = resolveEffectiveRbac(role)[p.key]
+      assert.equal(allowed, !p.ownerLocked && p.defaultRoles.includes(role), `${role} / ${p.key}`)
+    }
   }
+  assert.ok(Object.values(resolveEffectiveRbac(null)).every(v => v === false), 'no role, no access')
 
-  const advEscalationAttempt = resolveEffectiveRbac(
-    'ADVISOR',
-    { ADVISOR: { 'governance.owner_suite': true, 'governance.rbac_audit_manage': true } },
-    { 'governance.owner_suite': true, 'finance.vat201_consolidated': true, 'crm.phone_unmask_direct': true },
-  )
-  assert.equal(advEscalationAttempt['governance.owner_suite'], false, 'ownerLocked governance.owner_suite must stay false for ADVISOR')
-  assert.equal(advEscalationAttempt['governance.rbac_audit_manage'], false, 'ownerLocked rbac_audit_manage must stay false for ADVISOR')
-  assert.equal(advEscalationAttempt['finance.vat201_consolidated'], false, 'ownerLocked vat201 must stay false for ADVISOR')
-  assert.equal(advEscalationAttempt['crm.phone_unmask_direct'], false, 'ownerLocked phone_unmask must stay false for ADVISOR')
+  // Every role is in exactly one department.
+  assert.deepEqual(DEPARTMENTS.flatMap(d => d.roles).sort(), [...BW_ALL_ROLES].sort())
+  assert.equal(departmentForRole('ADVISOR')?.id, 'sales')
+  assert.equal(departmentForRole('HR_MANAGER')?.id, 'hr')
 
-  assert.equal(canAccessRoutePath('/home', advEscalationAttempt, false).allowed, true)
-  assert.equal(canAccessRoutePath('/profile', advEscalationAttempt, false).allowed, true)
-  assert.equal(canAccessRoutePath('/owner-suite', advEscalationAttempt, false).allowed, false)
-  assert.equal(canAccessRoutePath('/expenses', advEscalationAttempt, false).allowed, false)
-  assert.equal(canAccessRoutePath('/cold-calling', advEscalationAttempt, false).allowed, true)
-
-  const advNoColdCalling = resolveEffectiveRbac('ADVISOR', { ADVISOR: { 'crm.cold_calling_desk': false } })
-  assert.equal(canAccessRoutePath('/cold-calling', advNoColdCalling, false).allowed, false)
-  assert.equal(canAccessRoutePath('/cold-calling/followups', advNoColdCalling, false).allowed, false)
-  assert.equal(
-    canAccessRoutePath('/onboarding-kits', advNoColdCalling, false).allowed,
-    true,
-    'Every active authenticated user must always be allowed to open /onboarding-kits',
-  )
+  const advisor = resolveEffectiveRbac('ADVISOR')
+  assert.equal(canAccessRoutePath('/home', advisor, false).allowed, true)
+  assert.equal(canAccessRoutePath('/profile', advisor, false).allowed, true)
+  assert.equal(canAccessRoutePath('/owner-suite', advisor, false).allowed, false)
+  assert.equal(canAccessRoutePath('/expenses', advisor, false).allowed, false)
+  assert.equal(canAccessRoutePath('/cold-calling', advisor, false).allowed, true)
+  assert.equal(canAccessRoutePath('/cold-calling/followups', resolveEffectiveRbac('HR_MANAGER'), false).allowed, false)
+  assert.equal(canAccessRoutePath('/onboarding-kits', advisor, false).allowed, true, 'everyone may open /onboarding-kits')
 
   // Digital Asset Suite generators: Square Avatar (1080x1080) & CR80 Vertical Office ID Badge (662x1050)
   assert.equal(typeof staffAssetsMod.generateOfficeIdBadgeSvg, 'function', 'generateOfficeIdBadgeSvg must be exported')
@@ -188,127 +182,39 @@ try {
     const ccBefore = await app.inject({ method: 'GET', url: '/api/v1/cold-calling', headers: adv1H })
     assert.equal(ccBefore.statusCode, 200, `Default ADVISOR must access /api/v1/cold-calling: ${ccBefore.body}`)
 
-    // 2c. Owner revokes crm.cold_calling_desk at ROLE level for ADVISOR -> immediate 403 + meta update!
-    const revokeRoleRes = await app.inject({
-      method: 'PUT',
-      url: '/api/admin/rbac',
-      headers: ownerH,
-      payload: {
-        overrides: {
-          ADVISOR: { 'crm.cold_calling_desk': false },
-        },
-      },
+    // 2c. Access is fixed per department: nobody can change it, and exceptions saved earlier have no effect.
+    for (const headers of [ownerH, adminH, adv1H]) {
+      for (const [method, url] of [
+        ['PUT', '/api/admin/rbac'],
+        ['PUT', '/api/admin/rbac-matrix'],
+        ['PUT', `/api/admin/rbac/users/${adv1Id}`],
+        ['POST', `/api/admin/rbac/users/${adv1Id}/reset`],
+      ] as const) {
+        const r = await app.inject({ method, url, headers, payload: { overrides: { ADVISOR: { 'finance.expenses_cashbook': true } } } })
+        assert.equal(r.statusCode, 403, `${method} ${url} must be refused`)
+      }
+    }
+    const roleId = q.val<number>(`SELECT id FROM roles WHERE upper(name) = 'ADVISOR' OR lower(name) LIKE '%advisor%' ORDER BY id LIMIT 1`)
+    const rolePut = await app.inject({ method: 'PUT', url: `/api/admin/roles/${roleId}`, headers: ownerH, payload: { permissions: { finance: ['view'] } } })
+    assert.equal(rolePut.statusCode, 403)
+
+    setSettings({
+      rbac_matrix_overrides: { ADVISOR: { 'crm.cold_calling_desk': false, 'finance.expenses_cashbook': true } },
+      rbac_user_overrides: { [adv1Id]: { 'finance.expenses_cashbook': true, 'tools.social_media_hub': false } },
     })
-    assert.equal(revokeRoleRes.statusCode, 200, `Role revoke failed: ${revokeRoleRes.body}`)
-
-    const ccAdv1AfterRevoke = await app.inject({ method: 'GET', url: '/api/v1/cold-calling', headers: adv1H })
-    assert.equal(ccAdv1AfterRevoke.statusCode, 403, 'advisor1 must immediately get 403 after role revoke')
-    const ccAdv2AfterRevoke = await app.inject({ method: 'GET', url: '/api/v1/cold-calling', headers: adv2H })
-    assert.equal(ccAdv2AfterRevoke.statusCode, 403, 'advisor2 must immediately get 403 after role revoke')
-    const ccEntityAfterRevoke = await app.inject({ method: 'GET', url: '/api/e/cold_calls', headers: adv1H })
-    assert.equal(ccEntityAfterRevoke.statusCode, 403, '/api/e/cold_calls must also return 403 after role revoke')
-
-    const adv1MetaAfterRevoke = (await app.inject({ method: 'GET', url: '/api/meta', headers: adv1H })).json()
-    assert.equal(adv1MetaAfterRevoke.rbacPermissions['crm.cold_calling_desk'], false)
-    assert.equal(adv1MetaAfterRevoke.entities?.cold_calls, undefined, 'cold_calls entity must be filtered out of /api/meta')
-
-    // 2d. Owner grants PER-USER override to advisor1 (allow cold_calling + expenses, deny social_media_hub)
-    const userOvRes = await app.inject({
-      method: 'PUT',
-      url: `/api/admin/rbac/users/${adv1Id}`,
-      headers: ownerH,
-      payload: {
-        overrides: {
-          'crm.cold_calling_desk': true,
-          'finance.expenses_cashbook': true,
-          'tools.social_media_hub': false,
-        },
-      },
-    })
-    assert.equal(userOvRes.statusCode, 200, `Per-user override PUT failed: ${userOvRes.body}`)
-    const userOvJson = userOvRes.json()
-    assert.equal(userOvJson.effective['crm.cold_calling_desk'], true)
-    assert.equal(userOvJson.effective['finance.expenses_cashbook'], true)
-    assert.equal(userOvJson.effective['tools.social_media_hub'], false)
-
-    // advisor1 IMMEDIATELY gains access to Cold Calling & Expenses, and loses Social Media Hub!
     assert.equal((await app.inject({ method: 'GET', url: '/api/v1/cold-calling', headers: adv1H })).statusCode, 200)
-    assert.equal((await app.inject({ method: 'GET', url: '/api/finance/expenses', headers: adv1H })).statusCode, 200)
-    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/social-media/overview', headers: adv1H })).statusCode, 403)
-
-    // advisor2 remains STRICTLY governed by the role policy!
-    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/cold-calling', headers: adv2H })).statusCode, 403)
-    assert.equal((await app.inject({ method: 'GET', url: '/api/finance/expenses', headers: adv2H })).statusCode, 403)
-    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/social-media/overview', headers: adv2H })).statusCode, 200)
-
-    // Verify Owner list & detail endpoints report accurate override counts
-    const usersSummary = (await app.inject({ method: 'GET', url: '/api/admin/rbac/users', headers: ownerH })).json()
-    assert.equal(usersSummary.ok, true)
-    const adv1Row = usersSummary.users.find((u: any) => u.id === adv1Id)
-    assert.ok(adv1Row, 'advisor1 must appear in GET /api/admin/rbac/users')
-    assert.equal(adv1Row.overrideCount, 3)
-    assert.equal(adv1Row.allowOverrides, 2)
-    assert.equal(adv1Row.denyOverrides, 1)
-
-    const adv1Detail = (await app.inject({ method: 'GET', url: `/api/admin/rbac/users/${adv1Id}`, headers: ownerH })).json()
-    assert.equal(adv1Detail.userOverrides['crm.cold_calling_desk'], true)
-    assert.equal(adv1Detail.userOverrides['tools.social_media_hub'], false)
-
-    // 2e. Reset advisor1 back to role policy -> immediately loses cold_calling/expenses & regains social_media_hub
-    const resetRes = await app.inject({
-      method: 'POST',
-      url: `/api/admin/rbac/users/${adv1Id}/reset`,
-      headers: ownerH,
-      payload: {},
-    })
-    assert.equal(resetRes.statusCode, 200, `Reset failed: ${resetRes.body}`)
-    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/cold-calling', headers: adv1H })).statusCode, 403)
     assert.equal((await app.inject({ method: 'GET', url: '/api/finance/expenses', headers: adv1H })).statusCode, 403)
     assert.equal((await app.inject({ method: 'GET', url: '/api/v1/social-media/overview', headers: adv1H })).statusCode, 200)
 
-    // 2f. Non-Owners attempting RBAC mutations MUST receive 403
-    for (const badHeaders of [adv1H, adminH]) {
-      assert.equal(
-        (await app.inject({ method: 'PUT', url: '/api/admin/rbac', headers: badHeaders, payload: { overrides: {} } })).statusCode,
-        403,
-      )
-      assert.equal(
-        (await app.inject({ method: 'PUT', url: '/api/admin/rbac-matrix', headers: badHeaders, payload: { overrides: {} } })).statusCode,
-        403,
-      )
-      assert.equal(
-        (await app.inject({ method: 'GET', url: '/api/admin/rbac/users', headers: badHeaders })).statusCode,
-        403,
-      )
-      assert.equal(
-        (
-          await app.inject({
-            method: 'PUT',
-            url: `/api/admin/rbac/users/${adv1Id}`,
-            headers: badHeaders,
-            payload: { overrides: { 'crm.cold_calling_desk': true } },
-          })
-        ).statusCode,
-        403,
-      )
-    }
+    // The general settings form cannot reach the access settings either.
+    await app.inject({ method: 'PUT', url: '/api/admin/settings', headers: adminH, payload: { inside_collaborators: ['999'] } })
+    assert.deepEqual(getSetting('inside_collaborators'), [])
+    setSettings({ rbac_matrix_overrides: {}, rbac_user_overrides: {} })
 
-    // 2g. Owner cannot grant ownerLocked permission to non-Owner or restrict another Owner
-    const lockErr = await app.inject({
-      method: 'PUT',
-      url: `/api/admin/rbac/users/${adv1Id}`,
-      headers: ownerH,
-      payload: { overrides: { 'governance.owner_suite': true } },
-    })
-    assert.equal(lockErr.statusCode, 403, 'Granting ownerLocked permission to non-Owner must return 403')
-
-    const ownerMutErr = await app.inject({
-      method: 'PUT',
-      url: `/api/admin/rbac/users/${shabibId}`,
-      headers: ownerH,
-      payload: { overrides: { 'crm.cold_calling_desk': false } },
-    })
-    assert.equal(ownerMutErr.statusCode, 403, 'Restricting an Owner account must return 403')
+    // 2d. Owners see who is in which department; nobody else does.
+    const staffAccess = (await app.inject({ method: 'GET', url: '/api/admin/rbac/users', headers: ownerH })).json()
+    assert.equal(staffAccess.users.find((u: any) => u.id === adv1Id).department, 'sales')
+    assert.equal((await app.inject({ method: 'GET', url: '/api/admin/rbac/users', headers: adminH })).statusCode, 403)
 
     // Owner always retains full access across all endpoints
     const ownerMeta = (await app.inject({ method: 'GET', url: '/api/meta', headers: ownerH })).json()

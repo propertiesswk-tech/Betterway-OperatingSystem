@@ -1,3 +1,4 @@
+import { AI_ADMIN_ENTITIES, AI_ADMIN_ROLES, RESTRICTED_HR_PII_ENTITIES } from '../shared/entity-access'
 import { isPg, db, q, qi, tx, currentDb, inDemo, type Row } from './db'
 import { config } from './config'
 import { ENTITIES } from '../shared/entities'
@@ -17,7 +18,7 @@ import {
   clamp,
 } from './util'
 import { getSetting } from './settings'
-import { hasExplicitOwnerOverrideForModule } from './lib/rbac-enforce'
+import { pingEntityChange } from './lib/live-data'
 import {
   canAccessDocumentTemplates,
   canViewEmployeeRecords,
@@ -293,13 +294,6 @@ export function can(user: SessionUser | null, module: string, action: Action): b
     const m = p[module]
     if (m && (m.includes('*') || m.includes(action))) return true
   }
-  if (
-    !user.party_id &&
-    (action === 'view' || action === 'create' || action === 'edit' || action === 'export') &&
-    hasExplicitOwnerOverrideForModule(user, module)
-  ) {
-    return true
-  }
   return false
 }
 
@@ -318,17 +312,6 @@ const SCOPE: Record<string, string> = {
   contracts: 'party_id',
   client_mandates: 'party_id',
 }
-
-const RESTRICTED_HR_PII_ENTITIES = new Set([
-  'employees',
-  'payslips',
-  'hr_documents',
-  'employee_warnings',
-  'immigration_cases',
-  'hr_lifecycle_cases',
-])
-
-const AI_ADMIN_ENTITIES = new Set(['ai_agents', 'ai_runs', 'ai_actions', 'voice_calls'])
 
 // ------------------------------------------------------------------ NON-OVERRIDABLE SECURITY GUARDS
 
@@ -1176,8 +1159,7 @@ function assertSpecialEntityAccess(def: EntityDef, ctx: Ctx) {
     throw forbidden('Access restricted: Document templates are restricted to Co-Owners, Office Admin, and HR.')
   }
   if (AI_ADMIN_ENTITIES.has(def.key)) {
-    const role = resolveBwRole(ctx.user)
-    if (!ctx.user || ctx.user.party_id || (role !== 'OWNER' && role !== 'OFFICE_ADMIN' && role !== 'IT_MARKETING')) {
+    if (!ctx.user || ctx.user.party_id || !AI_ADMIN_ROLES.has(resolveBwRole(ctx.user) ?? '')) {
       throw forbidden('Access restricted: AI employee governance and voice logs require executive or IT leadership privileges.')
     }
   }
@@ -1187,6 +1169,16 @@ function assertSpecialEntityAccess(def: EntityDef, ctx: Ctx) {
 export function assertEntityView(def: EntityDef, ctx: Ctx) {
   assertSpecialEntityAccess(def, ctx)
   assertCan(ctx, def.module, 'view')
+}
+
+/** True when this person can really open the entity's list, by the same checks. */
+export function canViewEntity(def: EntityDef, ctx: Ctx): boolean {
+  try {
+    assertEntityView(def, ctx)
+    return true
+  } catch {
+    return false
+  }
 }
 
 // ------------------------------------------------------------------ read
@@ -1489,6 +1481,7 @@ export function audit(ctx: Ctx, def: EntityDef, id: number, action: string, chan
     changes ? JSON.stringify(changes) : null,
     ctx.ip ?? null,
   )
+  pingEntityChange(def.key, action)
 }
 
 function diffRecords(def: EntityDef, a: Rec, b: Rec): Record<string, [any, any]> {

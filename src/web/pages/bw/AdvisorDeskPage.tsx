@@ -4,6 +4,7 @@ import { apiDelete, apiGet, apiPost } from '../../lib/api';
 import { fmtDateTime, fmtMoney } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, EmptyState, PageHeader, SectionCard, StatTile, StatusBadge } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 interface DeskTodayResponse {
   todayDubai?: string;
@@ -42,6 +43,7 @@ export function AdvisorDeskPage() {
   useEffect(() => {
     load();
   }, [load]);
+  useLiveReload(load, ['tasks', 'leads', 'cases', 'day']);
 
   async function logTouch(e: React.FormEvent) {
     e.preventDefault();

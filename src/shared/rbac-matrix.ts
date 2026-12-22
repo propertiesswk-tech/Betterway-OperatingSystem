@@ -1,7 +1,8 @@
 /**
  * Betterway Mortgage Broker L.L.C — 7 Corporate Roles × 40 Granular Permissions RBAC Matrix
  *
- * Canonical governance catalog persisted via admin RBAC settings with Owner-only override control.
+ * The access policy is fixed here, in code. Nothing saved in the database can add or remove access: a person's role
+ * decides their department, and the department decides what they open, in the OS and in the phone app alike.
  */
 
 import type { BwRole } from './bw-staff-access';
@@ -91,6 +92,28 @@ export const RBAC_ROLES: readonly RbacRoleMeta[] = [
     scopeSummary: 'Creator-scoped leads, cold calling, eligibility, 3-bank proposals & own case logins.',
   },
 ] as const;
+
+export interface DepartmentDef {
+  id: 'ownership' | 'administration' | 'sales' | 'operations' | 'hr' | 'marketing_it';
+  label: string;
+  /** Roles that belong to this department. Every role is in exactly one. */
+  roles: readonly BwRole[];
+  summary: string;
+}
+
+/** The company's departments. A person's department follows from their role, never from the free-text field on a staff file. */
+export const DEPARTMENTS: readonly DepartmentDef[] = [
+  { id: 'ownership', label: 'Management & Ownership', roles: ['OWNER'], summary: 'Everything, including owner approvals, access and audit.' },
+  { id: 'administration', label: 'Office Administration', roles: ['OFFICE_ADMIN'], summary: 'Runs the office: every desk except the owner-only ones.' },
+  { id: 'sales', label: 'Sales & Advisory', roles: ['TEAM_MANAGER', 'ADVISOR'], summary: 'Leads, calling, eligibility, proposals and cases. Advisors see their own work; the Team Manager sees the team.' },
+  { id: 'operations', label: 'Operations', roles: ['OPERATIONS_MANAGER'], summary: 'Bank logins, valuations, final offers, NOC, transfer and disbursal.' },
+  { id: 'hr', label: 'HR & People', roles: ['HR_MANAGER'], summary: 'Staff files, leave, attendance, payroll, certificates and slips.' },
+  { id: 'marketing_it', label: 'Marketing & IT', roles: ['IT_MARKETING'], summary: 'Website, campaigns, social media and integrations.' },
+];
+
+export function departmentForRole(role: BwRole | null | undefined): DepartmentDef | null {
+  return DEPARTMENTS.find((d) => role && d.roles.includes(role)) ?? null;
+}
 
 export const RBAC_MODULES: readonly RbacModuleDef[] = [
   {
@@ -353,7 +376,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     moduleId: 'finance_vat',
     label: 'Log & Approve Expenses / Petty Cash',
     description: 'Record VAT-recoverable office expenses and attach supplier tax bills.',
-    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER'],
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN'],
   },
   {
     key: 'finance.commissions_50_50',
@@ -522,76 +545,13 @@ export const RBAC_PERMISSION_MAP: Readonly<Record<string, RbacPermissionDef>> = 
   RBAC_PERMISSIONS.map((p) => [p.key, p]),
 );
 
-export type RbacMatrixState = Record<BwRole, Record<string, boolean>>;
-export type RbacUserOverrideMap = Record<string, boolean>;
 export type RbacPermRequirement = string | readonly string[];
 
-export function buildDefaultRbacMatrix(): RbacMatrixState {
-  const out = {} as RbacMatrixState;
-  for (const r of RBAC_ROLES) {
-    out[r.role] = {};
-    for (const p of RBAC_PERMISSIONS) {
-      out[r.role][p.key] = r.role === 'OWNER' ? true : p.defaultRoles.includes(r.role);
-    }
-  }
-  return out;
-}
-
-export function mergeRbacOverrides(overrides?: Record<string, Record<string, boolean>> | null): RbacMatrixState {
-  const base = buildDefaultRbacMatrix();
-  if (!overrides || typeof overrides !== 'object') return base;
-  for (const r of RBAC_ROLES) {
-    if (r.role === 'OWNER') {
-      for (const p of RBAC_PERMISSIONS) base.OWNER[p.key] = true;
-      continue;
-    }
-    const roleOv = overrides[r.role];
-    if (!roleOv || typeof roleOv !== 'object') continue;
-    for (const p of RBAC_PERMISSIONS) {
-      if (p.ownerLocked) {
-        base[r.role][p.key] = false;
-        continue;
-      }
-      if (typeof roleOv[p.key] === 'boolean') {
-        base[r.role][p.key] = roleOv[p.key];
-      }
-    }
-  }
-  return base;
-}
-
-/**
- * Resolves the live effective RBAC map for a single user:
- * - OWNER always retains full sovereignty (all true).
- * - Non-Owners start from role default, overlay role-level Owner overrides, then overlay per-user Owner overrides.
- * - ownerLocked permissions are ALWAYS false for non-Owners.
- */
-export function resolveEffectiveRbac(
-  role: BwRole | null | undefined,
-  roleOverrides?: Record<string, Record<string, boolean>> | null,
-  userOverrides?: RbacUserOverrideMap | null,
-): Record<string, boolean> {
+/** What a role may do. Fixed: there are no per-role or per-person exceptions. */
+export function resolveEffectiveRbac(role: BwRole | null | undefined): Record<string, boolean> {
   const out: Record<string, boolean> = {};
-  if (!role) {
-    for (const p of RBAC_PERMISSIONS) out[p.key] = false;
-    return out;
-  }
-  if (role === 'OWNER') {
-    for (const p of RBAC_PERMISSIONS) out[p.key] = true;
-    return out;
-  }
-  const merged = mergeRbacOverrides(roleOverrides);
-  const roleMap = merged[role] || {};
   for (const p of RBAC_PERMISSIONS) {
-    if (p.ownerLocked) {
-      out[p.key] = false;
-      continue;
-    }
-    let allowed = Boolean(roleMap[p.key]);
-    if (userOverrides && typeof userOverrides[p.key] === 'boolean') {
-      allowed = userOverrides[p.key]!;
-    }
-    out[p.key] = allowed;
+    out[p.key] = role === 'OWNER' || Boolean(role && !p.ownerLocked && p.defaultRoles.includes(role));
   }
   return out;
 }

@@ -3,6 +3,7 @@ import { Activity, RefreshCw } from 'lucide-react';
 import { apiGet } from '../../lib/api';
 import { fmtPct } from '../../lib/format';
 import { ActionButton, PageHeader, SectionCard, StatTile } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 interface CommandCenterTelemetry {
   today?: string;
@@ -34,6 +35,7 @@ export function CommandCenterPage() {
   useEffect(() => {
     load();
   }, []);
+  useLiveReload(load, ['cases', 'field', 'approvals']);
 
   const m = data?.metrics || {};
   const eibor = data?.eibor || {};

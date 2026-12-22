@@ -25,7 +25,7 @@ import { openInside } from '@/lib/inside';
 import { useLiveConnected } from '@/lib/live';
 import { mapWebHrefToNativeRoute } from '@/lib/notifications-engine';
 import { syncAlarmNotifications } from '@/lib/office';
-import { ADMIN_ROLES, type OfficeNote } from '@/lib/shared/office';
+import { ADMIN_ROLES, WARNING_ROLES, type OfficeNote } from '@/lib/shared/office';
 import type { MyDay } from '@/lib/staff-day';
 import { Brand, radius, space, useTheme } from '@/lib/theme';
 import type { ChannelSummary, DashboardOverview, Task } from '@/lib/types';
@@ -384,13 +384,20 @@ function OfficeDesk() {
   const admin = !!user && ADMIN_ROLES.has(user.role);
   const canInvoices = hasPerm('finance.vat_invoice_issue');
   const canCommissions = hasPerm('finance.commissions_50_50');
-  const canWarnings = hasPerm(['governance.hr_360_dossiers', 'governance.wps_payroll_eosb']);
+  const register = !!user && WARNING_ROLES.has(user.role);
   const notesLine = [`${open.length} open`, alerts ? `${alerts} new alert${alerts > 1 ? 's' : ''}` : '', alarms ? `${alarms} alarm${alarms > 1 ? 's' : ''}` : '']
     .filter(Boolean)
     .join(' · ');
   return (
     <Section title="Office desk">
       <Card padded={false}>
+        <ListRow
+          title="All desks"
+          subtitle="Every OS desk for your department"
+          left={<IconBubble name="desk" color={t.primary} />}
+          onPress={() => router.push('/desks')}
+        />
+        <Divider inset={64} />
         <ListRow
           title="Home board"
           subtitle="Today’s tasks and closings by department"
@@ -433,17 +440,13 @@ function OfficeDesk() {
             />
           </>
         ) : null}
-        {canWarnings ? (
-          <>
-            <Divider inset={64} />
-            <ListRow
-              title={user?.role === 'OWNER' ? 'Warning register' : 'My warnings'}
-              subtitle={user?.role === 'OWNER' ? 'Issue warnings and track replies' : 'Read and acknowledge'}
-              left={<IconBubble name="flag" color={t.danger} />}
-              onPress={() => router.push('/office/warnings')}
-            />
-          </>
-        ) : null}
+        <Divider inset={64} />
+        <ListRow
+          title={register ? 'Warning register' : 'My warnings'}
+          subtitle={register ? 'Issue warnings and track replies' : 'Read and acknowledge'}
+          left={<IconBubble name="flag" color={t.danger} />}
+          onPress={() => router.push('/office/warnings')}
+        />
       </Card>
     </Section>
   );
