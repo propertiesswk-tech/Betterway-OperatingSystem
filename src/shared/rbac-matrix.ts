@@ -720,6 +720,7 @@ export const MODULE_TO_RBAC_PERMS: Readonly<Record<string, readonly string[]>> =
 export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> = {
   // My Day
   'sb-pin-owner': 'governance.owner_suite',
+  'sb-pin-my-work': [],
   'sb-mw-advisor-desk': ['mortgage.eligibility_run', 'crm.cold_calling_desk'],
 
   // Mortgage Pipeline
@@ -751,7 +752,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'sb-op-calendar': ['pipeline.stage_advance', 'cases.login_create', 'tools.meetings_pbx_inside'],
   'sb-op-inside': 'tools.meetings_pbx_inside',
   'sb-op-meetings': 'tools.meetings_pbx_inside',
-  'sb-op-work-automations': ['governance.admin_console', 'crm.routing_rules_manage'],
+  'sb-op-work-automations': 'governance.admin_console',
   'sb-op-partner-agents': 'pipeline.partners_admin',
   'sb-op-website-studio': 'tools.website_cms_studio',
   'sb-op-social-media': 'tools.social_media_hub',
@@ -788,7 +789,8 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'sb-ac-doc-studio': 'tools.document_studio_templates',
   'sb-ts-word': 'tools.document_word_pdf_studio',
   'sb-ts-pdf-ocr': 'tools.document_word_pdf_studio',
-  'sb-ac-files-esign': ['finance.statements_view', 'cases.vault_verify_docs', 'governance.hr_360_dossiers'],
+  // The whole library: Operations and managers open a case's files on the case itself.
+  'sb-ac-files-esign': ['finance.statements_view', 'governance.hr_360_dossiers'],
   'sb-ts-calculators': 'mortgage.calculators_access',
   'sb-ts-ai': 'tools.ai_copilot',
   'sb-ts-lists': ['crm.leads_create_edit', 'tools.document_word_pdf_studio'],
@@ -886,7 +888,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
   { prefix: '/documents-tools', permission: 'tools.document_word_pdf_studio' },
   { prefix: '/document-tools', permission: 'tools.document_word_pdf_studio' },
   { prefix: '/bank-forms', permission: 'tools.document_word_pdf_studio' },
-  { prefix: '/documents', permission: ['finance.statements_view', 'cases.vault_verify_docs', 'governance.hr_360_dossiers'] },
+  { prefix: '/documents', permission: ['finance.statements_view', 'governance.hr_360_dossiers'] },
   { prefix: '/utilities/word', permission: 'tools.document_word_pdf_studio' },
   { prefix: '/word-studio', permission: 'tools.document_word_pdf_studio' },
   { prefix: '/word', permission: 'tools.document_word_pdf_studio' },
@@ -904,7 +906,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
   { prefix: '/customise-ui', permission: 'tools.ui_customise' },
   { prefix: '/mobile-apps', permission: 'tools.mobile_app_downloads' },
   { prefix: '/integrations', permission: 'tools.integrations_manage' },
-  { prefix: '/automations', permission: ['governance.admin_console', 'crm.routing_rules_manage'] },
+  { prefix: '/automations', permission: 'governance.admin_console' },
   { prefix: '/lists', permission: ['crm.leads_create_edit', 'tools.document_word_pdf_studio'] },
 ];
 

@@ -193,7 +193,7 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
               <p className="text-xs text-[var(--bwos-muted,#516075)]">
                 Scan this code with the Betterway app. The button below records the person signed in on this screen.
               </p>
-              {err && <NoticePanel tone="warn" title="Something went wrong" message={err} />}
+              {err && <NoticePanel tone="warn" title="The code is not available" message={err} />}
               {punchResult && <NoticePanel tone="success" title="Checked in" message={punchResult} />}
               <form onSubmit={punchIn} className="flex gap-2">
                 <input

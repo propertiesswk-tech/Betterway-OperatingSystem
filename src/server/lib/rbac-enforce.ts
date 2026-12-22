@@ -451,7 +451,7 @@ export function resolveRequiredApiPermission(
 
   // 20. Automations & Custom Lists
   if (matchPrefix(pathOnly, '/api/automations')) {
-    return ['governance.admin_console', 'crm.routing_rules_manage']
+    return 'governance.admin_console'
   }
   if (matchPrefix(pathOnly, '/api/lists')) {
     return ['crm.leads_create_edit', 'tools.document_word_pdf_studio']
