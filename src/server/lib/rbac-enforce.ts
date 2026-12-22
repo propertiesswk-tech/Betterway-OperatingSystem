@@ -138,6 +138,8 @@ export function resolveRequiredApiPermission(
     matchPrefix(pathOnly, '/api/files') ||
     // Record files check the record's own access rules (task, enquiry, case, case file, Owner decision).
     matchPrefix(pathOnly, '/api/v1/files') ||
+    // Uploads in pieces: each purpose checks who may upload (lib/uploads.ts).
+    matchPrefix(pathOnly, '/api/v1/uploads') ||
     matchPrefix(pathOnly, '/api/panel') ||
     pathOnly === '/api/office/ui-customisation' ||
     pathOnly === '/api/office/letterhead' ||
@@ -177,6 +179,10 @@ export function resolveRequiredApiPermission(
   // 2. Cold Calling Desk
   if (matchPrefix(pathOnly, '/api/v1/cold-calling')) {
     return 'crm.cold_calling_desk'
+  }
+
+  if (matchPrefix(pathOnly, '/api/v1/calling-lists')) {
+    return 'crm.calling_lists_manage'
   }
 
   // 3. Social Media Hub & Campaign Management

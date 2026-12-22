@@ -61,6 +61,7 @@ export const SIDEBAR_CATALOG: readonly SidebarCatalogFolder[] = [
     items: [
       { id: 'sb-mw-pipeline', label: 'Deals Board', path: '/pipeline', step: '1–12', description: 'Every case on the 12-stage board, with the evidence each stage needs.', keywords: ['kanban', 'stages', 'cases', 'deals'] },
       { id: 'sb-crm-cold-calling', label: 'Cold Calling', path: '/cold-calling', step: '01', description: 'Call sheet, follow-ups and callbacks; turn a call into a lead.', keywords: ['outbound', 'follow-ups', 'callbacks'] },
+      { id: 'sb-crm-calling-lists', label: 'Calling Lists', path: '/calling-lists', step: '01', description: 'Upload a file of numbers of any size, assign them for calling, and see what was reported on each one.', keywords: ['bulk', 'upload', 'excel', 'csv', 'assign', 'lead calling', 'numbers'] },
       { id: 'sb-crm-ledger', label: 'Leads & Enquiries', path: '/crm', step: '01', description: 'Every enquiry with its BW-REF number, source, routing and message templates.', keywords: ['leads', 'crm', 'bw-ref', 'enquiry', 'contacts', 'routing'] },
       { id: 'sb-mw-consultations', label: 'Consultations', path: '/e/bank_consultations', step: '02', description: 'Client and bank meetings for the fact-find.', keywords: ['meeting', 'fact-find'] },
       { id: 'sb-mw-mortgage-desk', label: 'Mortgage Desk', path: '/mortgage-desk', step: '02–03', description: 'CBUAE eligibility, then a 2–3 bank proposal for the client.', keywords: ['eligibility', 'dbr', 'ltv', 'proposal', 'banks', 'rates'] },

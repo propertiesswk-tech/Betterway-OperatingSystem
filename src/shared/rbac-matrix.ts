@@ -171,7 +171,7 @@ const ALL: readonly BwRole[] = [
 ];
 
 export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
-  // 1. CRM & Cold Calling (6)
+  // 1. CRM & Cold Calling (7)
   {
     key: 'crm.leads_view_all',
     moduleId: 'crm_cold_calling',
@@ -192,6 +192,13 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     label: 'Operate Cold Calling & Follow-Up Desk',
     description: 'Work outbound call sheets, callbacks, remarks, and lead conversion.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'ADVISOR'],
+  },
+  {
+    key: 'crm.calling_lists_manage',
+    moduleId: 'crm_cold_calling',
+    label: 'Upload & Assign Bulk Calling Lists',
+    description: 'Upload a file of numbers, share them out for calling and see what was reported on each one.',
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'HR_MANAGER'],
   },
   {
     key: 'crm.phone_unmask_direct',
@@ -702,6 +709,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   // Mortgage Pipeline
   'sb-mw-pipeline': ['pipeline.stage_advance', 'cases.login_view_all'],
   'sb-crm-cold-calling': 'crm.cold_calling_desk',
+  'sb-crm-calling-lists': 'crm.calling_lists_manage',
   'sb-crm-ledger': ['crm.leads_create_edit', 'crm.leads_view_all'],
   'sb-mw-consultations': ['mortgage.eligibility_run', 'pipeline.stage_advance'],
   'sb-mw-mortgage-desk': ['mortgage.eligibility_run', 'mortgage.proposal_generate'],
@@ -810,6 +818,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
 
   // CRM & Cold Calling
   { prefix: '/cold-calling', permission: 'crm.cold_calling_desk' },
+  { prefix: '/calling-lists', permission: 'crm.calling_lists_manage' },
   { prefix: '/crm-vault', permission: ['cases.crm_vault_assign', 'crm.phone_unmask_direct'] },
   { prefix: '/client-vault', permission: ['cases.crm_vault_assign', 'cases.vault_verify_docs'] },
   { prefix: '/crm-hub', permission: ['crm.leads_create_edit', 'crm.leads_view_all'] },

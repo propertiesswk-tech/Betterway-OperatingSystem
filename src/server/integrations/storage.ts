@@ -448,8 +448,40 @@ export const storage = {
   },
 }
 
+// ---- Files kept in pieces: a file of any size is stored as it was sent, piece by piece, with a list of the pieces.
+// Its stored name is "parts:<key of the list>". Opened and removed like any other stored file.
+
+const PARTS = 'parts:'
+export const isPartsName = (n: string) => n.startsWith(PARTS)
+
+export async function putParts(key: string, parts: string[], size: number): Promise<string> {
+  const res = await storage.putObject(key, Buffer.from(JSON.stringify({ parts, size })), 'application/json')
+  return `${PARTS}${res.key}`
+}
+
+async function readParts(stored: string): Promise<string[] | null> {
+  const buf = await storage.getObject(stored.slice(PARTS.length))
+  if (!buf) return null
+  const list = JSON.parse(buf.toString('utf8')) as { parts?: unknown }
+  return Array.isArray(list.parts) ? list.parts.map(String).filter((p) => !isPartsName(p)) : null
+}
+
 export async function openStored(stored: string): Promise<Readable | null> {
   if (!stored || typeof stored !== 'string') return null
+  if (isPartsName(stored)) {
+    const parts = await readParts(stored)
+    if (!parts) return null
+    return Readable.from(
+      (async function* () {
+        for (const part of parts) {
+          const s = await openStored(part)
+          if (!s) throw new Error('A piece of this file is missing from storage')
+          yield* s
+        }
+      })(),
+      { objectMode: false },
+    )
+  }
   if (isR2Name(stored)) return storage.getStream(stored)
   if (isSupabaseName(stored)) return storage.getStream(stored)
   if (supabaseConfigured() && !resolveContainedUpload(stored)) {
@@ -476,6 +508,11 @@ export async function persistUpload(stored: string, mime: string): Promise<strin
 
 export async function removeStored(stored: string) {
   try {
+    if (isPartsName(stored)) {
+      for (const part of (await readParts(stored)) ?? []) await removeStored(part)
+      await storage.deleteObject(stored.slice(PARTS.length))
+      return
+    }
     await storage.deleteObject(stored)
   } catch {
     /* best-effort cleanup */

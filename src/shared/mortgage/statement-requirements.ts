@@ -11,7 +11,7 @@
  * Every check says what was required, what the statements show and whether it passes. Things a person
  * should look at (a name not printed on a pasted statement, a large credit) are "check", not "fail".
  */
-import { analyzeStatement, counterparty, sumMoney, USD_PEG, type StatementAnalysis, type StatementPeriod, type StatementTxn } from './statement-analysis';
+import { analyzeStatement, counterparty, fxRateOf, sumMoney, type StatementAnalysis, type StatementPeriod, type StatementTxn } from './statement-analysis';
 import { UAE_BANKS } from './banks';
 import { calculateAssessedMonthlyIncome, calculateDldClosingCosts, calculateMonthlyEmi, type CbuaeBorrowerProfile, type CbuaeResidency } from './cbuae-math';
 
@@ -44,6 +44,8 @@ export interface StatementForMatch {
   transactions: StatementTxn[];
   openingBalance: number | null;
   currency: string;
+  /** Dirhams for one unit of the currency, as entered; pegged currencies need none. */
+  fxRate?: number | null;
   /** Whose name the statement text shows (statementHolder); null when the text is not available. */
   holder: StatementHolder | null;
   /** The dates the statement covers; assumed from the transactions when not given. */
@@ -205,17 +207,17 @@ export function matchStatementRequirements(
   const add = (c: RequirementCheck) => checks.push(c);
 
   const analyses: StatementAnalysis[] = statements.map((s) =>
-    analyzeStatement(s.transactions, { openingBalance: s.openingBalance, currency: s.currency, period: s.period ?? null, window: monthsRequired, today }),
+    analyzeStatement(s.transactions, { openingBalance: s.openingBalance, currency: s.currency, fxRate: s.fxRate, period: s.period ?? null, window: monthsRequired, today }),
   );
-  const fxOf = (i: number) => (statements[i]!.currency === 'USD' ? USD_PEG : 1);
+  const fxOf = (i: number) => fxRateOf(statements[i]!.currency, statements[i]!.fxRate) ?? 0;
   const lines: Line[] = statements.flatMap((s, i) =>
     s.transactions.filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date)).map((t) => ({
       date: t.date,
       month: t.date.slice(0, 7),
       day: Number(t.date.slice(8, 10)),
       description: t.description,
-      lower: fold(t.description),
-      payer: counterparty(t.description),
+      lower: fold(t.descriptionEn ? `${t.description} ${t.descriptionEn}` : t.description),
+      payer: counterparty(t.descriptionEn || t.description),
       credit: t.credit * fxOf(i),
       debit: t.debit * fxOf(i),
       flags: t.flags,

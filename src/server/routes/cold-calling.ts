@@ -6,7 +6,9 @@ import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { generatePermanentRef } from '../../shared/permanent-ref'
 import { clampString, dubaiDateString } from '../lib/website-security'
 import { existingCaseLoginRefsSet, existingLeadRefsSet, normalizePhoneDigits } from '../domain/case-logins'
-import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
+import { bad, forbidden, HttpError, notFound, nowIso, nowLocal } from '../util'
+import { phoneKey } from '../../shared/calling-lists'
+import { fillPhoneKeys } from './calling-lists'
 import { idOf } from './helpers'
 
 export const COLD_CALL_STATUS_VALUES = [
@@ -61,12 +63,6 @@ export function formatUaePhone(raw: string): string {
   return digits ? `+${digits}` : trimmed
 }
 
-function phoneDedupeKey(raw: string): string {
-  const digits = normalizePhoneDigits(raw)
-  if (digits.length >= 9) return digits.slice(-9)
-  return digits
-}
-
 function canSeeAllColdCalls(user: any): boolean {
   if (!user) return false
   if (isOwnerBwUser(user)) return true
@@ -74,16 +70,54 @@ function canSeeAllColdCalls(user: any): boolean {
   return role === 'OFFICE_ADMIN' || role === 'TEAM_MANAGER' || role === 'OPERATIONS_MANAGER'
 }
 
-function rowToColdCallApi(r: Record<string, any>, nowIsoStr: string, todayDubai: string) {
+/** Rows an adviser works: their own, the ones they added, and the shared sheet's unclaimed rows. Numbers of a bulk list show only once assigned. */
+const MINE = `(c.assigned_to = ? OR c.owner_id = ? OR c.created_by = ? OR (c.assigned_to IS NULL AND c.owner_id IS NULL AND c.list_id IS NULL))`
+
+function mayWork(actor: any, r: Record<string, any>): boolean {
+  if (canSeeAllColdCalls(actor)) return true
+  const me = Number(actor.id)
+  if (Number(r.assigned_to) === me || Number(r.owner_id) === me || Number(r.created_by) === me) return true
+  return r.assigned_to == null && r.owner_id == null && r.list_id == null
+}
+
+/** What was reported on a number, kept call by call. */
+function addReport(actor: any, r: Record<string, any>, outcome: string, remarks: string, callbackAt: string | null): void {
+  const now = nowIso()
+  q.run(
+    `INSERT INTO cold_call_reports(cold_call_id, list_id, user_id, user_name, outcome, remarks, callback_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    r.id, r.list_id ?? null, actor.id, String(actor.name || ''), outcome, remarks.slice(0, 2000), callbackAt, now,
+  )
+  q.run(`UPDATE cold_calls SET last_report_at = ? WHERE id = ?`, now, r.id)
+}
+
+/** One number with the other columns of its row in the uploaded file and every report on it, newest first. */
+export function callHistory(row: Record<string, any>) {
+  const reports = q.all<Record<string, any>>(`SELECT id, user_name, outcome, remarks, callback_at, created_at FROM cold_call_reports WHERE cold_call_id = ? ORDER BY id DESC LIMIT 200`, row.id)
+  let details: Array<{ label: string; value: string }> = []
+  if (row.list_id && row.source_json) {
+    const cells = JSON.parse(String(row.source_json)) as string[]
+    const names = JSON.parse(String(q.get<{ columns_json: string }>(`SELECT columns_json FROM calling_lists WHERE id = ?`, row.list_id)?.columns_json || '[]')) as string[]
+    details = cells.map((value, i) => ({ label: names[i] || `Column ${i + 1}`, value })).filter(d => d.value)
+  }
+  return {
+    row: rowToColdCallApi(row, dubaiDateString()),
+    details,
+    reports: reports.map(r => ({ id: Number(r.id), by: String(r.user_name), outcome: String(r.outcome), remarks: String(r.remarks), callbackAt: r.callback_at ?? null, at: String(r.created_at) })),
+  }
+}
+
+function rowToColdCallApi(r: Record<string, any>, todayDubai: string) {
   const status = normalizeStatus(r.status, 'new')
   const callbackAt = r.callback_at ? String(r.callback_at) : (r.follow_up_date ? `${r.follow_up_date}T${r.follow_up_time || '11:00'}:00` : null)
   const isClosed = status === 'converted' || status === 'dnc' || status === 'not_interested'
   const callbackDatePart = callbackAt ? callbackAt.slice(0, 10) : null
-  const isOverdue = Boolean(!isClosed && callbackAt && (callbackAt < nowIsoStr && (callbackDatePart ? callbackDatePart <= todayDubai : true)))
+  // Callback times are Dubai time, as entered.
+  const isOverdue = Boolean(!isClosed && callbackAt && callbackAt < nowLocal())
   const isTodayFollowUp = Boolean(!isClosed && callbackDatePart === todayDubai)
 
   return {
     id: Number(r.id),
+    list_id: r.list_id != null ? Number(r.list_id) : null,
     list_name: String(r.list_name || 'General Outbound'),
     full_name: String(r.full_name || r.contact_name || 'Prospect'),
     phone: String(r.phone || ''),
@@ -200,6 +234,8 @@ const convertColdCallSchema = z.object({
   particular_remarks: z.string().trim().max(2000).optional(),
 })
 
+const PAGE_ROWS = 200
+
 interface ParsedBulkRow {
   phone: string
   full_name: string
@@ -303,107 +339,98 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     const searchQ = String(qObj.q ?? '').trim().toLowerCase()
     const view = String(qObj.view ?? 'all').trim().toLowerCase()
 
-    const seeAll = canSeeAllColdCalls(actor)
-    const rawRows = seeAll
-      ? q.all<Record<string, any>>(
-          `SELECT c.*, u.name AS assigned_to_name
-           FROM cold_calls c
-           LEFT JOIN users u ON u.id = COALESCE(c.assigned_to, c.owner_id)
-           WHERE c.deleted_at IS NULL
-           ORDER BY c.id DESC
-           LIMIT 1000`,
-        )
-      : q.all<Record<string, any>>(
-          `SELECT c.*, u.name AS assigned_to_name
-           FROM cold_calls c
-           LEFT JOIN users u ON u.id = COALESCE(c.assigned_to, c.owner_id)
-           WHERE c.deleted_at IS NULL
-             AND (c.assigned_to = ? OR c.owner_id = ? OR c.created_by = ? OR (c.assigned_to IS NULL AND c.owner_id IS NULL))
-           ORDER BY c.id DESC
-           LIMIT 1000`,
-          actor.id,
-          actor.id,
-          actor.id,
-        )
+    const listId = Number(qObj.listId) || 0
+    const page = Math.max(1, Math.floor(Number(qObj.page)) || 1)
 
-    const now = nowIso()
     const todayDubai = dubaiDateString()
-    const allMapped = rawRows.map(r => rowToColdCallApi(r, now, todayDubai))
-
-    const listNames = Array.from(new Set(allMapped.map(r => r.list_name).filter(Boolean))).sort()
-
+    const nowDubai = nowLocal()
+    const OPEN = `c.status NOT IN ('converted','dnc','not_interested')`
+    const base = [`c.deleted_at IS NULL`]
+    const baseArgs: unknown[] = []
+    if (!canSeeAllColdCalls(actor)) {
+      base.push(MINE)
+      baseArgs.push(actor.id, actor.id, actor.id)
+    }
+    const seen = base.join(' AND ')
+    const sum = (cond: string) => `SUM(CASE WHEN ${cond} THEN 1 ELSE 0 END)`
+    const FOLLOW = `${OPEN} AND (COALESCE(c.callback_at,'') <> '' OR c.status IN ('callback','follow_up'))`
+    const s = q.get<Record<string, any>>(
+      `SELECT COUNT(*) AS total, ${sum(`${OPEN} AND COALESCE(c.callback_at,'') <> '' AND c.callback_at < ?`)} AS overdue, ${sum(`${OPEN} AND SUBSTR(c.callback_at,1,10) = ?`)} AS today,
+              ${sum(`c.status = 'interested'`)} AS interested, ${sum(`c.status = 'converted'`)} AS converted, ${sum(`c.status = 'new'`)} AS fresh, ${sum(FOLLOW)} AS follow
+         FROM cold_calls c WHERE ${seen}`,
+      nowDubai, todayDubai, ...baseArgs,
+    )!
     const summary = {
-      total: allMapped.length,
-      overdueCallbacks: allMapped.filter(r => r.is_overdue).length,
-      todayFollowUps: allMapped.filter(r => r.is_today_followup).length,
-      interested: allMapped.filter(r => r.status === 'interested').length,
-      converted: allMapped.filter(r => r.status === 'converted').length,
-      newCount: allMapped.filter(r => r.status === 'new').length,
-      followUpTotal: allMapped.filter(
-        r =>
-          r.status !== 'converted' &&
-          r.status !== 'dnc' &&
-          r.status !== 'not_interested' &&
-          (r.callback_at || r.status === 'callback' || r.status === 'follow_up'),
-      ).length,
+      total: Number(s.total || 0),
+      overdueCallbacks: Number(s.overdue || 0),
+      todayFollowUps: Number(s.today || 0),
+      interested: Number(s.interested || 0),
+      converted: Number(s.converted || 0),
+      newCount: Number(s.fresh || 0),
+      followUpTotal: Number(s.follow || 0),
     }
+    const listNames = q.all<{ list_name: string }>(`SELECT DISTINCT c.list_name FROM cold_calls c WHERE ${seen} AND COALESCE(c.list_name,'') <> '' ORDER BY c.list_name`, ...baseArgs).map(r => String(r.list_name))
 
-    let filtered = allMapped
+    const where = [...base]
+    const args = [...baseArgs]
+    let order = 'c.id DESC'
     if (view === 'followups') {
-      filtered = filtered.filter(
-        r =>
-          r.status !== 'converted' &&
-          r.status !== 'dnc' &&
-          r.status !== 'not_interested' &&
-          (Boolean(r.callback_at) || r.status === 'callback' || r.status === 'follow_up'),
-      )
-      filtered.sort((a, b) => {
-        if (a.is_overdue !== b.is_overdue) return a.is_overdue ? -1 : 1
-        return String(a.callback_at || '9999').localeCompare(String(b.callback_at || '9999'))
-      })
+      where.push(FOLLOW)
+      order = `CASE WHEN COALESCE(c.callback_at,'') = '' THEN 1 ELSE 0 END, c.callback_at, c.id`
     } else if (view === 'overdue') {
-      filtered = filtered.filter(r => r.is_overdue)
-    } else if (view === 'converted') {
-      filtered = filtered.filter(r => r.status === 'converted')
-    }
-
+      where.push(`${OPEN} AND COALESCE(c.callback_at,'') <> '' AND c.callback_at < ?`)
+      args.push(nowDubai)
+      order = 'c.callback_at, c.id'
+    } else if (view === 'converted') where.push(`c.status = 'converted'`)
     if (statusFilter && statusFilter !== 'all') {
-      const targetStatus = normalizeStatus(statusFilter, statusFilter as ColdCallStatusValue)
-      filtered = filtered.filter(r => r.status === targetStatus)
+      where.push('c.status = ?')
+      args.push(normalizeStatus(statusFilter, statusFilter as ColdCallStatusValue))
+      // Numbers waiting for a call are worked in the order they were added.
+      if (statusFilter === 'new') order = 'c.id'
+    }
+    if (listId) {
+      // A bulk list is worked from its first row down.
+      where.push('c.list_id = ?')
+      args.push(listId)
+      if (view === 'all') order = `CASE WHEN c.status = 'new' THEN 0 ELSE 1 END, c.id`
     }
     if (listNameFilter && listNameFilter !== 'ALL') {
-      filtered = filtered.filter(r => r.list_name.toLowerCase() === listNameFilter.toLowerCase())
+      where.push('LOWER(c.list_name) = LOWER(?)')
+      args.push(listNameFilter)
     }
     if (assignedToFilter && /^\d+$/.test(assignedToFilter)) {
-      const uid = Number(assignedToFilter)
-      filtered = filtered.filter(r => r.assigned_to === uid)
+      where.push('COALESCE(c.assigned_to, c.owner_id) = ?')
+      args.push(Number(assignedToFilter))
     }
     if (searchQ) {
-      filtered = filtered.filter(r =>
-        [
-          r.full_name,
-          r.phone,
-          r.company,
-          r.email,
-          r.list_name,
-          r.property_interest,
-          r.particular_remarks,
-          r.callback_condition,
-          r.permanent_ref || '',
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(searchQ),
+      const like = `%${searchQ.replace(/[\\%_]/g, m => `\\${m}`)}%`
+      const digits = searchQ.replace(/\D/g, '')
+      where.push(
+        `(${['full_name', 'phone', 'company', 'email', 'list_name', 'property_interest', 'particular_remarks', 'callback_condition', 'permanent_ref'].map(f => `LOWER(COALESCE(c.${f},'')) LIKE ? ESCAPE '\\'`).join(' OR ')}${digits.length >= 4 ? ' OR c.phone_key LIKE ?' : ''})`,
       )
+      args.push(...Array(9).fill(like))
+      if (digits.length >= 4) args.push(`%${digits.slice(-9)}%`)
     }
+    const filter = where.join(' AND ')
+    const total = Number(q.get<{ n: number }>(`SELECT COUNT(*) AS n FROM cold_calls c WHERE ${filter}`, ...args)?.n ?? 0)
+    const rows = q
+      .all<Record<string, any>>(
+        `SELECT c.*, u.name AS assigned_to_name FROM cold_calls c LEFT JOIN users u ON u.id = COALESCE(c.assigned_to, c.owner_id)
+         WHERE ${filter} ORDER BY ${order} LIMIT ${PAGE_ROWS} OFFSET ${(page - 1) * PAGE_ROWS}`,
+        ...args,
+      )
+      .map(r => rowToColdCallApi(r, todayDubai))
 
-    return {
-      ok: true,
-      todayDubai,
-      summary,
-      listNames,
-      rows: filtered,
-    }
+    return { ok: true, todayDubai, summary, listNames, rows, total, page, pages: Math.max(1, Math.ceil(total / PAGE_ROWS)) }
+  })
+
+  // Every report on one number, newest first, with the other columns of its row in the uploaded file.
+  app.get('/api/v1/cold-calling/:id/reports', async req => {
+    const actor = req.user!
+    if (actor.party_id) throw forbidden('Staff access required')
+    const row = q.get<Record<string, any>>(`SELECT * FROM cold_calls WHERE id = ? AND deleted_at IS NULL`, idOf((req.params as { id: string }).id))
+    if (!row || !mayWork(actor, row)) throw notFound('Cold call record not found')
+    return { ok: true, ...callHistory(row) }
   })
 
   app.post('/api/v1/cold-calling', async (req, reply) => {
@@ -412,14 +439,15 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
 
     const parsed = createColdCallSchema.parse(req.body ?? {})
     const formattedPhone = formatUaePhone(parsed.phone)
-    const dedupeKey = phoneDedupeKey(formattedPhone)
+    const dedupeKey = phoneKey(formattedPhone)
     if (dedupeKey.length < 7) throw bad('Please enter a valid phone number (at least 7 digits)')
 
     if (!parsed.allowDuplicate) {
-      const existingRows = q.all<{ id: number; phone: string; full_name: string | null; contact_name: string | null }>(
-        `SELECT id, phone, full_name, contact_name FROM cold_calls WHERE deleted_at IS NULL`,
+      await fillPhoneKeys()
+      const dup = q.get<{ id: number; full_name: string | null; contact_name: string | null }>(
+        `SELECT id, full_name, contact_name FROM cold_calls WHERE deleted_at IS NULL AND phone_key = ? ORDER BY id LIMIT 1`,
+        dedupeKey,
       )
-      const dup = existingRows.find(r => phoneDedupeKey(String(r.phone || '')) === dedupeKey)
       if (dup) {
         throw new HttpError(409, `Phone number ${formattedPhone} already exists in Cold Calling sheet`, {
           existingId: dup.id,
@@ -448,8 +476,8 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
          monthly_salary_aed, property_interest, loan_amount_aed, status,
          attempt_count, attempts, particular_remarks, remarks,
          callback_at, callback_condition, callback_notes, follow_up_notes,
-         assigned_to, owner_id, created_by, updated_by, version, created_at, updated_at
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         assigned_to, owner_id, created_by, updated_by, version, created_at, updated_at, phone_key
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       listName,
       fullName,
       fullName,
@@ -476,13 +504,14 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
       1,
       now,
       now,
+      dedupeKey,
     )
 
     const row = q.get<Record<string, any>>(
       `SELECT c.*, u.name AS assigned_to_name FROM cold_calls c LEFT JOIN users u ON u.id = c.assigned_to WHERE c.id = ?`,
       id,
     )!
-    return reply.code(201).send({ ok: true, row: rowToColdCallApi(row, now, todayDubai) })
+    return reply.code(201).send({ ok: true, row: rowToColdCallApi(row, todayDubai) })
   })
 
   app.post('/api/v1/cold-calling/bulk', async (req, reply) => {
@@ -518,22 +547,19 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     const now = nowIso()
     const todayDubai = dubaiDateString()
 
+    await fillPhoneKeys()
     const stats = tx(() => {
-      const existingKeys = new Set(
-        q
-          .all<{ phone: string }>(`SELECT phone FROM cold_calls WHERE deleted_at IS NULL`)
-          .map(r => phoneDedupeKey(String(r.phone || '')))
-          .filter(k => k.length >= 7),
-      )
+      const existingKeys = new Set<string>()
+      const isKnown = (key: string) => existingKeys.has(key) || q.get(`SELECT 1 AS x FROM cold_calls WHERE deleted_at IS NULL AND phone_key = ? LIMIT 1`, key) != null
 
       let imported = 0
       let skippedDuplicates = 0
       const insertedIds: number[] = []
 
       for (const item of incoming) {
-        const key = phoneDedupeKey(item.phone)
+        const key = phoneKey(item.phone)
         if (key.length < 7) continue
-        if (existingKeys.has(key)) {
+        if (isKnown(key)) {
           skippedDuplicates++
           continue
         }
@@ -544,8 +570,8 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
              list_name, full_name, contact_name, phone, email, company, nationality,
              monthly_salary_aed, property_interest, loan_amount_aed, status,
              attempt_count, attempts, particular_remarks, remarks,
-             assigned_to, owner_id, created_by, updated_by, version, created_at, updated_at
-           ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+             assigned_to, owner_id, created_by, updated_by, version, created_at, updated_at, phone_key
+           ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           listName,
           item.full_name,
           item.full_name,
@@ -568,6 +594,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
           1,
           now,
           now,
+          key,
         )
         insertedIds.push(id)
         imported++
@@ -582,7 +609,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
             `SELECT c.*, u.name AS assigned_to_name FROM cold_calls c LEFT JOIN users u ON u.id = c.assigned_to WHERE c.id IN (${stats.insertedIds.map(() => '?').join(',')}) ORDER BY c.id DESC`,
             ...stats.insertedIds,
           )
-          .map(r => rowToColdCallApi(r, now, todayDubai))
+          .map(r => rowToColdCallApi(r, todayDubai))
       : []
 
     return reply.code(201).send({
@@ -602,14 +629,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     const existing = q.get<Record<string, any>>(`SELECT * FROM cold_calls WHERE id = ? AND deleted_at IS NULL`, id)
     if (!existing) throw notFound('Cold call record not found')
 
-    if (
-      !canSeeAllColdCalls(actor) &&
-      existing.assigned_to != null &&
-      Number(existing.assigned_to) !== Number(actor.id) &&
-      Number(existing.created_by) !== Number(actor.id)
-    ) {
-      throw forbidden('You do not have access to edit this cold call record')
-    }
+    if (!mayWork(actor, existing)) throw forbidden('You do not have access to edit this cold call record')
 
     const parsed = patchColdCallSchema.parse(req.body ?? {})
     const now = nowIso()
@@ -628,7 +648,10 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
       push('full_name', parsed.full_name)
       push('contact_name', parsed.full_name)
     }
-    if (parsed.phone !== undefined) push('phone', formatUaePhone(parsed.phone))
+    if (parsed.phone !== undefined) {
+      push('phone', formatUaePhone(parsed.phone))
+      push('phone_key', phoneKey(parsed.phone))
+    }
     if (parsed.email !== undefined) push('email', parsed.email.toLowerCase())
     if (parsed.company !== undefined) push('company', parsed.company)
     if (parsed.nationality !== undefined) push('nationality', parsed.nationality)
@@ -652,6 +675,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
       push('follow_up_notes', parsed.callback_notes)
     }
     if (parsed.assigned_to !== undefined) {
+      if (existing.list_id != null && !canSeeAllColdCalls(actor)) throw forbidden('Numbers of a calling list are assigned by a manager')
       push('assigned_to', parsed.assigned_to ?? null)
       push('owner_id', parsed.assigned_to ?? null)
     }
@@ -666,12 +690,16 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     push('updated_at', now)
 
     q.run(`UPDATE cold_calls SET ${sets.join(', ')}, version = version + 1 WHERE id = ?`, ...vals, id)
+    if (parsed.incrementAttempt || (parsed.status !== undefined && normalizeStatus(parsed.status, 'called') !== normalizeStatus(existing.status)) || (parsed.particular_remarks && parsed.particular_remarks !== existing.particular_remarks)) {
+      const after = q.get<Record<string, any>>(`SELECT status, callback_at FROM cold_calls WHERE id = ?`, id)!
+      addReport(actor, existing, String(after.status), parsed.particular_remarks ?? parsed.callback_notes ?? '', after.callback_at ? String(after.callback_at) : null)
+    }
 
     const updated = q.get<Record<string, any>>(
       `SELECT c.*, u.name AS assigned_to_name FROM cold_calls c LEFT JOIN users u ON u.id = c.assigned_to WHERE c.id = ?`,
       id,
     )!
-    return { ok: true, row: rowToColdCallApi(updated, now, todayDubai) }
+    return { ok: true, row: rowToColdCallApi(updated, todayDubai) }
   })
 
   app.post('/api/v1/cold-calling/:id/log-call', async req => {
@@ -681,6 +709,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     const existing = q.get<Record<string, any>>(`SELECT * FROM cold_calls WHERE id = ? AND deleted_at IS NULL`, id)
     if (!existing) throw notFound('Cold call record not found')
 
+    if (!mayWork(actor, existing)) throw forbidden('This number is assigned to someone else')
     const parsed = logCallSchema.parse(req.body ?? {})
     const now = nowIso()
     const todayDubai = dubaiDateString()
@@ -721,12 +750,13 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
       now,
       id,
     )
+    addReport(actor, existing, nextStatus, parsed.particular_remarks ?? parsed.callback_notes ?? '', nextCallbackAt ? String(nextCallbackAt) : null)
 
     const updated = q.get<Record<string, any>>(
       `SELECT c.*, u.name AS assigned_to_name FROM cold_calls c LEFT JOIN users u ON u.id = c.assigned_to WHERE c.id = ?`,
       id,
     )!
-    return { ok: true, row: rowToColdCallApi(updated, now, todayDubai) }
+    return { ok: true, row: rowToColdCallApi(updated, todayDubai) }
   })
 
   app.post('/api/v1/cold-calling/:id/convert', async (req, reply) => {
@@ -742,8 +772,10 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
       const existing = q.get<Record<string, any>>(`SELECT * FROM cold_calls WHERE id = ? AND deleted_at IS NULL`, id)
       if (!existing) throw notFound('Cold call record not found')
 
+      if (!mayWork(actor, existing)) throw forbidden('This number is assigned to someone else')
+
       if (existing.converted_lead_id && existing.permanent_ref) {
-        const mapped = rowToColdCallApi(existing, now, todayDubai)
+        const mapped = rowToColdCallApi(existing, todayDubai)
         return {
           alreadyConverted: true,
           permanentRef: String(existing.permanent_ref),
@@ -831,12 +863,14 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
         id,
       )!
 
+      addReport(actor, existing, 'converted', remarks, null)
+
       return {
         alreadyConverted: false,
         permanentRef,
         leadId: Number(lead.id),
         lead,
-        coldCall: rowToColdCallApi(updated, now, todayDubai),
+        coldCall: rowToColdCallApi(updated, todayDubai),
       }
     })
 
@@ -853,6 +887,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     const existing = q.get<Record<string, any>>(`SELECT * FROM cold_calls WHERE id = ? AND deleted_at IS NULL`, id)
     if (!existing) throw notFound('Cold call record not found')
 
+    if (existing.list_id != null && !canSeeAllColdCalls(actor)) throw forbidden('Numbers of a calling list are removed by a manager')
     const canDelete =
       canSeeAllColdCalls(actor) ||
       Number(existing.created_by) === Number(actor.id) ||

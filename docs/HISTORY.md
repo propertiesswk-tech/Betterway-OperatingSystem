@@ -6,6 +6,17 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **CTO reads any statement, uploads of any size, Calling Lists; phone app 4.11.0 (build 63):**
+  - **Any statement** (`src/shared/mortgage/statement-reader.ts`, `statement-layout.ts`, `statement-lexicon.ts`, `src/server/integrations/statement-extract.ts`): PDF, scan, photo, Excel, CSV, Word or text. The date, debit, credit and balance columns are found by their headings in 16 languages and proved against the printed running balance, so their order does not matter. Pages without text are read optically on the server; nothing is sent outside.
+  - **Original and English:** every line keeps its wording as printed with the English under it, and *Text as uploaded* shows the whole document. The built-in glossary needs no provider; *Translate with AI* appears for the rest and needs an AI provider in *Settings*.
+  - **What could not be read is said:** the statement stays on the case with the reason (password, unreadable scan), lines that do not add up are marked, and a scan whose figures could not be checked asks for the original PDF. Scans with figures in Arabic digits (٠١٢٣) are the weak point; typed PDFs with them are exact.
+  - **Other currencies** are converted with a rate entered on the statement.
+  - **Uploads of any size** (`/api/v1/uploads`, `src/server/lib/uploads.ts`, `src/web/lib/upload.ts`): files go up in 8 MB pieces, a lost piece is sent again and a dropped upload carries on. Used for statements, files on records, Documents and calling lists. The limit is the storage space. Case Login checklist papers, the company vault, expense receipts and files added from the phone app keep the 25 MB limit.
+  - **Calling Lists** (`/calling-lists`, `src/server/routes/calling-lists.ts`, permission `crm.calling_lists_manage`: Owner, Office Admin, HR, Team Manager, Operations Manager): upload Excel or CSV with any rows and columns; the phone and name columns are found (or chosen), every other column stays with its number, and rows left out can be downloaded with the reason. Assign numbers to one person or share them between several, move them or take them back. Each number keeps every report on it; the list downloads with its reports.
+  - **Cold Calling** (`src/server/routes/cold-calling.ts`): *Report* on each number, pages instead of the first rows only, and advisers see and change only their own numbers, on every screen.
+  - **Phone app:** *Calls* lists the numbers assigned to the person, with call, WhatsApp, report and history.
+  - **Database:** migration `029_uploads_statement_reading_calling_lists`. Reading and importing run in the background and carry on after a restart (`src/server/lib/background-jobs.ts`).
+  - **Tests:** `tests/statement-layouts.ts` (33 bank layouts), `tests/uploads-and-statement-files.ts`, `tests/calling-lists.ts`, `tests/statements-and-lists-playwright.mjs`.
 - **Fixed department access, OS desks in the app and live updates on both sides; phone app 4.10.0 (build 62):**
   - **Access is fixed in the code by department and role** (`src/shared/rbac-matrix.ts`, `DEPARTMENTS`). Saved per-role and per-person exceptions no longer count and cannot be made; *Roles & Access* is read only. To change what someone opens, change their role in *Staff Accounts*.
   - Desks the server always refused are no longer shown: *Expenses & Petty Cash* for HR, and issuing warnings for the Operations Manager.

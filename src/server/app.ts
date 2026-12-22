@@ -41,6 +41,7 @@ import { panelRoutes } from './routes/panel'
 import { fileRoutes } from './routes/files'
 import { recordFileRoutes } from './routes/record-files'
 import { statementCtoRoutes } from './routes/statement-cto'
+import { uploadRoutes } from './routes/uploads'
 import { bankFormsRoutes } from './routes/bank-forms'
 import { syncRoutes } from './routes/sync'
 import { layoutRoutes } from './routes/layout'
@@ -72,6 +73,7 @@ import { officeRecordRoutes } from './routes/office-records'
 import { staffDayRoutes } from './routes/staff-day'
 import { registerLiveDataPings } from './lib/live-data'
 import { coldCallingRoutes } from './routes/cold-calling'
+import { callingListRoutes } from './routes/calling-lists'
 import { permanentRefRoutes } from './routes/permanent-ref'
 import { meetingsRoutes } from './routes/meetings'
 import { googleWorkspaceRoutes } from './routes/google-workspace'
@@ -670,6 +672,7 @@ export async function buildApp(
   await app.register(fileRoutes)
   await app.register(recordFileRoutes)
   await app.register(statementCtoRoutes)
+  await app.register(uploadRoutes)
   await app.register(bankFormsRoutes)
   await app.register(syncRoutes)
   await app.register(layoutRoutes)
@@ -700,6 +703,7 @@ export async function buildApp(
   await app.register(officeRecordRoutes)
   await app.register(staffDayRoutes)
   await app.register(coldCallingRoutes)
+  await app.register(callingListRoutes)
   await app.register(permanentRefRoutes)
   await app.register(meetingsRoutes)
   await app.register(googleWorkspaceRoutes)

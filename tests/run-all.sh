@@ -14,6 +14,9 @@ npx tsx tests/ecs-multitask-state.ts
 npx tsx tests/website-compat.ts
 npx tsx tests/legacy-migration-auth.ts
 npx tsx tests/api-smoke-mortgage.ts
+npx tsx tests/statement-layouts.ts
+npx tsx tests/uploads-and-statement-files.ts
+npx tsx tests/calling-lists.ts
 npx tsx tests/mobile-native-parity.ts
 npx tsx tests/mobile-inside-parity.ts
 npx tsx tests/infra-and-docs-hygiene.ts
@@ -21,6 +24,7 @@ npx tsx tests/zero-swk-leak-audit.ts
 
 if [ "${RUN_PLAYWRIGHT:-0}" = "1" ]; then
   node tests/web-ui-playwright.mjs
+  node tests/statements-and-lists-playwright.mjs
 fi
 
 echo "=== ALL BETTERWAY OS v5 SUITES PASSED ==="

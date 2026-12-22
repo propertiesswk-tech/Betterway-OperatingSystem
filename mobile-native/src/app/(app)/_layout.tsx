@@ -32,6 +32,8 @@ export default function AppLayout() {
       <Stack.Screen name="team-day" options={{ title: '' }} />
       <Stack.Screen name="my-team" options={{ title: '' }} />
       <Stack.Screen name="follow-ups" options={{ title: '' }} />
+      <Stack.Screen name="call-sheet/index" options={{ title: '' }} />
+      <Stack.Screen name="call-sheet/[id]" options={{ title: '' }} />
       <Stack.Screen name="bank-logins" options={{ title: '' }} />
       <Stack.Screen name="my-cases" options={{ title: '' }} />
       <Stack.Screen name="enquiry/[id]" options={{ title: '' }} />

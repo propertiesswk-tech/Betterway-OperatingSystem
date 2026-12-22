@@ -14,6 +14,7 @@ const SUITES = auditOnly
       'tests/cbuae-mortgage-math.ts',
       'tests/studio-recalc.ts',
       'tests/statement-analysis.ts',
+      'tests/statement-layouts.ts',
       'tests/cto-and-bank-forms-api.ts',
       'tests/mortgage-workflow-consistency.ts',
       'tests/sidebar-pipeline.ts',
@@ -29,6 +30,8 @@ const SUITES = auditOnly
       'tests/app-os-sync.ts',
       'tests/academy-content.ts',
       'tests/record-files.ts',
+      'tests/uploads-and-statement-files.ts',
+      'tests/calling-lists.ts',
       'tests/co-applicants.ts',
       'tests/batch-c-ai-and-rates.ts',
       'tests/batch-d-social-and-apps.ts',
@@ -60,14 +63,10 @@ for (const suite of SUITES) {
 }
 
 if (!auditOnly && process.env.RUN_PLAYWRIGHT === '1') {
-  console.log('\n>>> Running tests/web-ui-playwright.mjs')
-  const res = spawnSync(process.execPath, [path.join(ROOT, 'tests', 'web-ui-playwright.mjs')], {
-    cwd: ROOT,
-    stdio: 'inherit',
-    env: process.env,
-  })
-  if (res.status !== 0) {
-    process.exit(res.status ?? 1)
+  for (const file of ['web-ui-playwright.mjs', 'statements-and-lists-playwright.mjs']) {
+    console.log(`\n>>> Running tests/${file}`)
+    const res = spawnSync(process.execPath, [path.join(ROOT, 'tests', file)], { cwd: ROOT, stdio: 'inherit', env: process.env })
+    if (res.status !== 0) process.exit(res.status ?? 1)
   }
 }
 

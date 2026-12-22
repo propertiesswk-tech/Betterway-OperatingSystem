@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Eye, FileUp, Loader2, Paperclip, Trash2 } from 'lucide-react';
-import { apiDelete, apiGet, downloadAuthFile, uploadFile } from '../lib/api';
+import { apiDelete, apiGet, downloadAuthFile, ONE_REQUEST_BYTES, uploadFile } from '../lib/api';
+import { uploadAnySize } from '../lib/upload';
 import { fmtDateTime } from '../lib/format';
 import { useToast } from '../lib/toast';
 import { CaseDocPreviewModal, type PreviewDocTarget } from './vault/CaseDocPreviewModal';
@@ -23,7 +24,7 @@ export interface RecordFileItem {
 }
 
 /** Same limit as the server (record files and case documents). */
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
 
 export function sizeLabel(bytes: number): string {
   if (!bytes) return '';
@@ -88,9 +89,10 @@ export function RecordFiles({
     for (let i = 0; i < picked.length; i += 1) {
       const file = picked[i]!;
       try {
-        if (file.size > MAX_UPLOAD_BYTES) throw new Error(`larger than 25 MB (${sizeLabel(file.size)})`);
         if (!file.size) throw new Error('the file is empty');
-        await uploadFile('/api/v1/files', file, { type, id: recordId, ...(category ? { category } : {}) });
+        const target = { type, id: recordId, ...(category ? { category } : {}) };
+        if (file.size > ONE_REQUEST_BYTES) await uploadAnySize('record-file', target, file);
+        else await uploadFile('/api/v1/files', file, target);
       } catch (err) {
         failed.push(`${file.name}: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -139,7 +141,7 @@ export function RecordFiles({
           <div className="inline-flex items-center gap-1.5 font-bold text-[13px]">
             <Paperclip className="w-3.5 h-3.5 text-[#0E6954]" /> {title} ({shown.length})
           </div>
-          <div className="text-[11px] opacity-70">{hint || 'PDF, photos, Word, Excel and other documents, up to 25 MB each. Drop files here or add them.'}</div>
+          <div className="text-[11px] opacity-70">{hint || 'PDF, photos, Word, Excel and other documents of any size. Drop files here or add them.'}</div>
         </div>
         <button
           type="button"

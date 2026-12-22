@@ -148,6 +148,9 @@ export function apiDelete<T = unknown>(path: string, opts?: ApiRequestOptions): 
   return api<T>(path, { ...opts, method: 'DELETE' });
 }
 
+/** Files over this go up in pieces (lib/upload.ts); smaller ones in one request. */
+export const ONE_REQUEST_BYTES = 8 * 1024 * 1024;
+
 /** Longest wait for one upload: a large scan on a slow mobile connection can take minutes, not 45 seconds. */
 export const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 

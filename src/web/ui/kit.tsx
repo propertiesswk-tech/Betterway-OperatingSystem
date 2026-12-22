@@ -64,7 +64,7 @@ export function PageHeader({
           <p className="text-sm text-[var(--bwos-muted,#5E6B7B)] mt-1 max-w-3xl leading-relaxed">{subtitle}</p>
         )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 max-w-full md:shrink-0">{actions}</div>}
     </header>
   );
 }
@@ -324,7 +324,7 @@ export function ModalDialog({
   // company footer, which the shell lifts onto their own layers.
   const dialog = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-5 bg-slate-950/55 backdrop-blur-xs"
+      className="fixed inset-0 z-[58] flex items-center justify-center p-3 md:p-5 bg-slate-950/55 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
     >

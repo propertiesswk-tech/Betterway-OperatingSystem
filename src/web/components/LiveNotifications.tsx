@@ -139,11 +139,15 @@ export function LiveNotifications() {
     });
     fresh.forEach(showSystemNotification);
     if (!popupsRef.current) return;
+    // Someone already looking at the very page a list notice opens is not interrupted; it stays under the bell.
+    const here = `${window.location.pathname}${window.location.search}`;
+    const loud = fresh.filter((r) => !(r.link?.startsWith('/calling-lists?') && r.link === here));
+    if (!loud.length) return;
     setQueue((prev) => {
       const known = new Set(prev.map((r) => String(r.id)));
-      return [...prev, ...fresh.filter((r) => !known.has(String(r.id)))];
+      return [...prev, ...loud.filter((r) => !known.has(String(r.id)))];
     });
-    playChime(fresh.some((n) => ['sos', 'call'].includes(String(n.kind || '').toLowerCase())));
+    playChime(loud.some((n) => ['sos', 'call'].includes(String(n.kind || '').toLowerCase())));
   }, []);
 
   const noteSeen = useCallback((items: NotifRow[]) => {

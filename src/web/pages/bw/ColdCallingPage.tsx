@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -26,6 +26,7 @@ import { useToast } from '../../lib/toast';
 import { PageHeader, SectionCard } from '../../ui/kit';
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { AnimatedTabRail, CorporateActionButton, SpotlightSurface } from '../../components/motion/CorporatePrimitives21';
+import { CallReportDialog } from '../../components/CallReportDialog';
 import { isLiveReload, useLiveReload } from '../../lib/live';
 
 type ColdCallStatus =
@@ -79,6 +80,9 @@ interface ColdCallResponse {
   };
   listNames: string[];
   rows: ColdCallRow[];
+  total: number;
+  page: number;
+  pages: number;
 }
 
 const STATUS_OPTIONS: Array<{ value: ColdCallStatus; label: string }> = [
@@ -148,6 +152,12 @@ export function ColdCallingPage() {
   const [listFilter, setListFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQ, setSearchQ] = useState('');
+  // A bulk list opened from its notification: worked from the first number not called yet.
+  const [params, setParams] = useSearchParams();
+  const listId = params.get('listId') ?? '';
+  const [page, setPage] = useState(1);
+  const [reportId, setReportId] = useState<number | null>(null);
+  useEffect(() => setPage(1), [viewMode, listFilter, statusFilter, searchQ, listId]);
 
   // Inline remarks cache
   const [remarkDrafts, setRemarkDrafts] = useState<Record<number, string>>({});
@@ -189,6 +199,8 @@ export function ColdCallingPage() {
       if (listFilter !== 'ALL') qs.set('listName', listFilter);
       if (statusFilter !== 'all') qs.set('status', statusFilter);
       if (searchQ.trim()) qs.set('q', searchQ.trim());
+      if (listId) qs.set('listId', listId);
+      qs.set('page', String(page));
       const res = await apiGet<ColdCallResponse>(`/api/v1/cold-calling?${qs.toString()}`);
       setData(res);
     } catch (err) {
@@ -196,7 +208,7 @@ export function ColdCallingPage() {
     } finally {
       setLoading(false);
     }
-  }, [viewMode, listFilter, statusFilter, searchQ, toast]);
+  }, [viewMode, listFilter, statusFilter, searchQ, listId, page, toast]);
 
   useEffect(() => {
     void load();
@@ -386,6 +398,9 @@ export function ColdCallingPage() {
   };
   const rows = data?.rows ?? [];
   const listNames = data?.listNames ?? [];
+  const total = data?.total ?? rows.length;
+  const reportAt = rows.findIndex((r) => r.id === reportId);
+  const nextRow = reportAt >= 0 ? rows.slice(reportAt + 1).find((r) => r.status === 'new') : undefined;
 
   return (
     <div className="space-y-5">
@@ -460,7 +475,10 @@ export function ColdCallingPage() {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <select
             value={listFilter}
-            onChange={(e) => setListFilter(e.target.value)}
+            onChange={(e) => {
+              setListFilter(e.target.value);
+              if (listId) setParams({}, { replace: true });
+            }}
             aria-label="Filter by calling list batch"
             className="h-9 px-3 rounded-xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           >
@@ -498,6 +516,17 @@ export function ColdCallingPage() {
           </div>
         </div>
       </div>
+
+      {listId && (
+        <div className="p-3 rounded-xl bg-[#0E6954]/8 border border-[#0E6954]/25 text-xs flex flex-wrap items-center justify-between gap-2" data-testid="cold-call-list-banner">
+          <span>
+            <b>{rows[0]?.list_name || 'Calling list'}</b>: the numbers assigned to you, not yet called first. Press Report after each call.
+          </span>
+          <button type="button" className="font-bold underline cursor-pointer" onClick={() => setParams({}, { replace: true })}>
+            Show my whole call sheet
+          </button>
+        </div>
+      )}
 
       {/* Sovereign Emerald Permanent Ref Conversion Banner */}
       {convertedBanner && (
@@ -580,12 +609,12 @@ export function ColdCallingPage() {
           <span className="inline-flex items-center gap-2">
             <PhoneCall className="w-4 h-4 text-[#0E6954]" />
             {viewMode === 'followups'
-              ? `Scheduled Follow-Ups (${rows.length})`
+              ? `Scheduled Follow-Ups (${total.toLocaleString('en-US')})`
               : viewMode === 'overdue'
-                ? `Overdue Callbacks (${rows.length})`
+                ? `Overdue Callbacks (${total.toLocaleString('en-US')})`
                 : viewMode === 'converted'
-                  ? `Converted Leads (${rows.length})`
-                  : `Outbound Dialing Sheet (${rows.length})`}
+                  ? `Converted Leads (${total.toLocaleString('en-US')})`
+                  : `Outbound Dialing Sheet (${total.toLocaleString('en-US')})`}
           </span>
         }
         subtitle="Edit particular remarks inline (auto-saves on Enter or blur). Red rows = overdue callback; Amber = scheduled follow-up; Emerald = converted BW-REF."
@@ -685,6 +714,13 @@ export function ColdCallingPage() {
                           >
                             +1 ({row.attempt_count})
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setReportId(row.id)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#070E1A] text-[#D7B158] text-[10.5px] font-bold cursor-pointer hover:brightness-125"
+                          >
+                            <ClipboardCheck className="w-3 h-3" /> Report
+                          </button>
                         </div>
                       </td>
 
@@ -783,7 +819,33 @@ export function ColdCallingPage() {
             </table>
           </div>
         )}
+        {(data?.pages ?? 1) > 1 && (
+          <div className="p-3 flex items-center justify-end gap-3 text-xs">
+            <CorporateActionButton variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              Previous
+            </CorporateActionButton>
+            <span>
+              Page {data?.page.toLocaleString('en-US')} of {data?.pages.toLocaleString('en-US')}
+            </span>
+            <CorporateActionButton variant="secondary" size="sm" disabled={page >= (data?.pages ?? 1)} onClick={() => setPage(page + 1)}>
+              Next
+            </CorporateActionButton>
+          </div>
+        )}
       </SectionCard>
+
+      {reportId != null && (
+        <CallReportDialog
+          id={reportId}
+          source={`/api/v1/cold-calling/${reportId}/reports`}
+          hasNext={Boolean(nextRow)}
+          onClose={() => setReportId(null)}
+          onSaved={(next) => {
+            setReportId(next && nextRow ? nextRow.id : null);
+            void load();
+          }}
+        />
+      )}
 
       {/* Bulk Paste / CSV Import Modal */}
       {bulkOpen && (

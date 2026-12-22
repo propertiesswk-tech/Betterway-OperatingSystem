@@ -133,6 +133,7 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
   // Mortgage Pipeline
   'sb-mw-pipeline': Workflow,
   'sb-crm-cold-calling': PhoneCall,
+  'sb-crm-calling-lists': ListChecks,
   'sb-crm-ledger': Inbox,
   'sb-mw-consultations': CalendarDays,
   'sb-mw-mortgage-desk': Landmark,

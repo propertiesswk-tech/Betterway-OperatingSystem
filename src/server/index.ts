@@ -7,6 +7,8 @@ import { triggerBackgroundCbuaeSync } from './domain/live-rates-db'
 import { registerScheduledJob, startScheduler, stopScheduler } from './scheduler'
 import { runBankFormsCheck } from './routes/bank-forms'
 import { runCaseLoginSlaSweep } from './domain/case-workflow'
+import { purgeAbandonedUploads } from './lib/uploads'
+import { startJobWatch } from './lib/background-jobs'
 import { pgPubSub } from './lib/pg-pubsub'
 import { validateMeta } from '../shared/entities'
 
@@ -41,6 +43,9 @@ async function main() {
       },
       { daily: true },
     )
+    // Uploads that were started and never finished.
+    registerScheduledJob('abandoned-uploads', purgeAbandonedUploads)
+    startJobWatch()
     const schedStarted = startScheduler()
     triggerBackgroundCbuaeSync(mainDb, 6, 'Server Boot Live CBUAE Sync')
     console.log(

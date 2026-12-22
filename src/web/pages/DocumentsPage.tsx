@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, Eye, FileUp, FolderArchive, FolderLock, Loader2 } from 'lucide-react';
-import { apiGet, downloadAuthFile, uploadFile } from '../lib/api';
+import { apiGet, downloadAuthFile, ONE_REQUEST_BYTES, uploadFile } from '../lib/api';
+import { uploadAnySize } from '../lib/upload';
 import { fmtDateTime } from '../lib/format';
 import { useToast } from '../lib/toast';
-import { MAX_UPLOAD_BYTES, sizeLabel } from '../components/RecordFiles';
+import { sizeLabel } from '../components/RecordFiles';
 import { CaseDocPreviewModal, type PreviewDocTarget } from '../components/vault/CaseDocPreviewModal';
 import { PageHeader, SectionCard } from '../ui/kit';
 import { useLiveReload } from '../lib/live';
@@ -81,9 +82,9 @@ export function DocumentsPage() {
     for (let i = 0; i < list.length; i += 1) {
       const file = list[i]!;
       try {
-        if (file.size > MAX_UPLOAD_BYTES) throw new Error(`larger than 25 MB (${sizeLabel(file.size)})`);
         if (!file.size) throw new Error('the file is empty');
-        await uploadFile('/api/files/upload', file, { entity: 'attachments', category });
+        if (file.size > ONE_REQUEST_BYTES) await uploadAnySize('document', { entity: 'attachments', category }, file);
+        else await uploadFile('/api/files/upload', file, { entity: 'attachments', category });
       } catch (err) {
         failed.push(`${file.name}: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -146,7 +147,7 @@ export function DocumentsPage() {
         }
       />
 
-      <SectionCard title={`Stored Files (${docs.length})`} subtitle="Up to 25 MB a file. Files for a case go on the case itself (Case Logins → Document Vault).">
+      <SectionCard title={`Stored Files (${docs.length})`} subtitle="Any size. Files for a case go on the case itself (Case Logins → Document Vault).">
         <div className="space-y-2 text-xs" data-testid="documents-library">
           {docs.length === 0 ? (
             <div className="py-8 text-center text-[var(--bwos-muted,#5E6B7B)]">No files yet.</div>
