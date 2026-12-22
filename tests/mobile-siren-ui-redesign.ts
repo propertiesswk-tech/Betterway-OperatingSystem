@@ -99,16 +99,16 @@ for (const detailRel of [
 }
 
 // ---------------------------------------------------------------------------
-// 5. Version Bumps: Betterway OS v4.10.0 (build 62) & Betterway Inside v1.3.5 (build 14)
+// 5. Version Bumps: Betterway OS v4.11.0 (build 63) & Betterway Inside v1.3.5 (build 14)
 // ---------------------------------------------------------------------------
 const nativeAppJson = JSON.parse(read('mobile-native/app.json'))
-assert.equal(nativeAppJson.expo.version, '4.10.0')
-assert.equal(nativeAppJson.expo.android.versionCode, 62)
+assert.equal(nativeAppJson.expo.version, '4.11.0')
+assert.equal(nativeAppJson.expo.android.versionCode, 63)
 
 const insideAppJson = JSON.parse(read('mobile-inside/app.json'))
 assert.equal(insideAppJson.expo.version, '1.3.5')
 assert.equal(insideAppJson.expo.android.versionCode, 14)
 
 console.log(
-  'PASS: Frosted Sovereign Mobile UI Redesign verified across Betterway OS v4.10.0 (build 62) and Betterway Inside v1.3.5 (build 14)!',
+  'PASS: Frosted Sovereign Mobile UI Redesign verified across Betterway OS v4.11.0 (build 63) and Betterway Inside v1.3.5 (build 14)!',
 )

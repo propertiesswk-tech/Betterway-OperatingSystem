@@ -9,7 +9,8 @@ import { bad, forbidden, notFound, nowIso } from '../util'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
 import { externalWhatsAppFileIds } from './chat'
 import { idOf, logAudit, need, reqCtx } from './helpers'
-import { BLOCKED_MIME_RE, BLOCKED_NAME_RE, resolveRecord, typeOfLink } from './record-files'
+import { registerUploadPurpose } from '../lib/uploads'
+import { BLOCKED_MIME_RE, BLOCKED_NAME_RE, insertAttachment, resolveRecord, typeOfLink } from './record-files'
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
@@ -82,6 +83,26 @@ export function canOpenAttachment(user: SessionUser, row: AttachmentAccessRow): 
   if (sharedInChat) return true
   return externalWhatsAppFileIds().has(Number(row.id))
 }
+
+// Any size, in pieces: the same rules as the one-request upload below.
+registerUploadPurpose('document', {
+  check(user, target, file) {
+    if (BLOCKED_NAME_RE.test(file.fileName) || BLOCKED_MIME_RE.test(file.mime)) throw bad('Web pages, SVG, scripts and installers cannot be uploaded')
+    const entity = String(target.entity || 'attachments').trim()
+    if (entity === 'attachments') return
+    const def = getDef(entity)
+    if (!can(user, def.module, 'edit')) throw forbidden(`You do not have edit access to ${def.module}`)
+    const recordId = Number(target.recordId || 0)
+    if (recordId > 0) getRecord(def, recordId, { user }, { children: false })
+  },
+  finish(req, user, target, file) {
+    const entity = String(target.entity || 'attachments').trim()
+    const recordId = Number(target.recordId || 0)
+    const id = insertAttachment(user, { ...file, category: String(target.category || 'General').trim().slice(0, 80), linkEntity: entity, linkId: recordId || null })
+    logAudit(reqCtx(req), 'attachments', id, 'upload', { entity, recordId, filename: file.fileName }, file.fileName)
+    return { id, filename: file.fileName, mimeType: file.mime, sizeBytes: file.size }
+  },
+})
 
 export const fileRoutes: FastifyPluginAsync = async app => {
   app.post('/api/files/upload', async (req, reply) => {

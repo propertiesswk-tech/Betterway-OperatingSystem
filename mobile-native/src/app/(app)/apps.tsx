@@ -40,7 +40,7 @@ export default function LatestAppsScreen() {
   const insideRel = useApi<ReleaseManifest>('/api/v1/public/inside-release');
 
   const currentBuild = getAppBuildNumber();
-  const currentVersion = String(Constants.expoConfig?.version ?? '4.10.0');
+  const currentVersion = String(Constants.expoConfig?.version ?? '4.11.0');
 
   const onRefresh = () => {
     void osRel.refresh();
@@ -114,8 +114,8 @@ export default function LatestAppsScreen() {
         'Betterway OS',
         'Full UAE Mortgage Advisory, CBUAE Calculators, Social Media Hub & Approvals',
         osRel.data,
-        '4.10.0',
-        62,
+        '4.11.0',
+        63,
         '/api/public/app/apk',
         true,
       )}

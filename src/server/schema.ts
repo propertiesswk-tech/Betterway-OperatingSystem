@@ -1487,6 +1487,95 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
     );
     `,
   },
+  {
+    // Files of any size sent in pieces, statements read in the background in any language, and the calling lists.
+    id: '029_uploads_statement_reading_calling_lists',
+    sql: `
+    CREATE TABLE IF NOT EXISTS uploads (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      purpose TEXT NOT NULL,
+      target_json TEXT NOT NULL DEFAULT '{}',
+      file_name TEXT NOT NULL DEFAULT '',
+      mime TEXT NOT NULL DEFAULT '',
+      size INTEGER NOT NULL,
+      chunk_size INTEGER NOT NULL,
+      chunk_count INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      result_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS upload_chunks (
+      upload_id TEXT NOT NULL,
+      idx INTEGER NOT NULL,
+      size INTEGER NOT NULL,
+      stored_name TEXT NOT NULL,
+      PRIMARY KEY (upload_id, idx)
+    );
+
+    ALTER TABLE statement_analyses ADD COLUMN status TEXT NOT NULL DEFAULT 'ready';
+    ALTER TABLE statement_analyses ADD COLUMN progress TEXT NOT NULL DEFAULT '';
+    ALTER TABLE statement_analyses ADD COLUMN heartbeat_at TEXT;
+    ALTER TABLE statement_analyses ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE statement_analyses ADD COLUMN language TEXT NOT NULL DEFAULT 'en';
+    ALTER TABLE statement_analyses ADD COLUMN language_chosen INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE statement_analyses ADD COLUMN page_count INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE statement_analyses ADD COLUMN ocr_confidence INTEGER;
+    ALTER TABLE statement_analyses ADD COLUMN verified INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE statement_analyses ADD COLUMN checkable INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE statement_analyses ADD COLUMN fx_rate REAL;
+    ALTER TABLE statement_analyses ADD COLUMN translated_by TEXT NOT NULL DEFAULT '';
+
+    CREATE TABLE IF NOT EXISTS calling_lists (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      file_name TEXT NOT NULL DEFAULT '',
+      stored_name TEXT NOT NULL DEFAULT '',
+      mime TEXT NOT NULL DEFAULT '',
+      size INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'queued',
+      progress TEXT NOT NULL DEFAULT '',
+      error TEXT NOT NULL DEFAULT '',
+      heartbeat_at TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      columns_json TEXT NOT NULL DEFAULT '[]',
+      mapping_json TEXT NOT NULL DEFAULT '{}',
+      total_rows INTEGER NOT NULL DEFAULT 0,
+      imported INTEGER NOT NULL DEFAULT 0,
+      duplicates INTEGER NOT NULL DEFAULT 0,
+      invalid INTEGER NOT NULL DEFAULT 0,
+      created_by INTEGER,
+      created_by_name TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS calling_list_rejects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      list_id INTEGER NOT NULL,
+      row_no INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      source_json TEXT NOT NULL DEFAULT '[]'
+    );
+    CREATE INDEX IF NOT EXISTS ix_calling_rejects_list ON calling_list_rejects(list_id, row_no);
+    CREATE TABLE IF NOT EXISTS cold_call_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cold_call_id INTEGER NOT NULL,
+      list_id INTEGER,
+      user_id INTEGER,
+      user_name TEXT NOT NULL DEFAULT '',
+      outcome TEXT NOT NULL,
+      remarks TEXT NOT NULL DEFAULT '',
+      callback_at TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_call_reports_call ON cold_call_reports(cold_call_id, id);
+    CREATE INDEX IF NOT EXISTS ix_call_reports_list ON cold_call_reports(list_id, user_id);
+    `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */
@@ -1678,6 +1767,27 @@ function ensureRuntimeColumns() {
     ensureColumn('cold_calls', 'assigned_to', 'INTEGER')
     ensureColumn('cold_calls', 'converted_lead_id', 'INTEGER')
     ensureColumn('cold_calls', 'permanent_ref', 'TEXT')
+    const firstTime = !columnsOf('cold_calls').some(c => c.name === 'phone_key')
+    ensureColumn('cold_calls', 'list_id', 'INTEGER')
+    ensureColumn('cold_calls', 'row_no', 'INTEGER')
+    ensureColumn('cold_calls', 'phone_key', "TEXT NOT NULL DEFAULT ''")
+    ensureColumn('cold_calls', 'source_json', 'TEXT')
+    ensureColumn('cold_calls', 'assigned_by', 'INTEGER')
+    ensureColumn('cold_calls', 'assigned_at', 'TEXT')
+    ensureColumn('cold_calls', 'last_report_at', 'TEXT')
+    if (firstTime) {
+      // Older rows: one spelling of each result and one place for the callback time, so the sheet can be filtered in the database.
+      db.exec(`UPDATE cold_calls SET status = CASE LOWER(TRIM(COALESCE(status,'')))
+        WHEN 'no answer' THEN 'no_answer' WHEN 'callback later' THEN 'callback' WHEN 'follow-up required' THEN 'follow_up' WHEN 'follow up' THEN 'follow_up'
+        WHEN 'interested - lead generated' THEN 'converted' WHEN 'not interested' THEN 'not_interested' WHEN 'not interested / dnc' THEN 'dnc' WHEN 'cancelled' THEN 'not_interested'
+        WHEN '' THEN 'new' ELSE LOWER(TRIM(status)) END`)
+      if (columnsOf('cold_calls').some(c => c.name === 'follow_up_date')) {
+        db.exec(`UPDATE cold_calls SET callback_at = follow_up_date || 'T' || COALESCE(NULLIF(follow_up_time,''), '11:00') WHERE callback_at IS NULL AND COALESCE(follow_up_date,'') <> ''`)
+      }
+    }
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_list_id ON cold_calls(list_id, row_no)`)
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_assigned ON cold_calls(assigned_to, status)`)
+    db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_phone_key ON cold_calls(phone_key)`)
     db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_perm_ref ON cold_calls(permanent_ref)`)
     db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_callback ON cold_calls(callback_at)`)
     db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_list ON cold_calls(list_name)`)

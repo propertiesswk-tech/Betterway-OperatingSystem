@@ -65,12 +65,12 @@ const CHANNEL_DEFAULTS: Record<
   mobile: {
     appName: 'Betterway Mortgages OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.10.0',
-    defaultBuild: 62,
+    defaultVersion: '4.11.0',
+    defaultBuild: 63,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Betterway OS v4.10.0 — Every OS desk for your department is now in the app under All desks, with lists, records and forms. Notes, warnings, invoices, commissions and field visits are the same records in the app and the OS, and changes show live on both.',
+    defaultNotes: 'Betterway OS v4.11.0 — Numbers assigned to you for calling are now in the app under Calls: call or WhatsApp in one tap, report how it went, set when to call again, and see every earlier report and the details from the uploaded file.',
   },
   inside: {
     appName: 'Betterway Inside',

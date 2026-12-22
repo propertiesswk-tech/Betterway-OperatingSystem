@@ -16,6 +16,10 @@
  * transactions; it can be corrected.
  */
 
+import { dayNumber, defaultStatementPeriod, findAmounts, findDate, isIsoDate, normalizeDigits, pad, parseStatementPeriod, type AmountToken, type StatementPeriod } from './statement-text';
+
+export { defaultStatementPeriod, findAmounts, findDate, normalizeDigits, parseStatementPeriod, type StatementPeriod } from './statement-text';
+
 export type TxnFlag =
   | 'returned_cheque'
   | 'own_transfer'
@@ -31,17 +35,20 @@ export type TxnFlag =
 
 export const TXN_FLAGS: readonly TxnFlag[] = ['returned_cheque', 'own_transfer', 'loan_credit', 'reversal', 'cash_deposit', 'salary', 'uncertain', 'debt_payment', 'reviewed'];
 
-/** The dates the statement covers (YYYY-MM-DD, both days included). */
-export interface StatementPeriod {
-  from: string;
-  to: string;
-}
-
 export interface StatementTxn {
   id: string;
   /** YYYY-MM-DD */
   date: string;
+  /** As the bank printed it, in the statement's own language. */
   description: string;
+  /** The English version, when the line is in another language. */
+  descriptionEn?: string;
+  /** The whole line as printed, amounts included. */
+  raw?: string;
+  /** The page it was read from. */
+  page?: number;
+  /** What the reader corrected on this line from the running balance (scans only). */
+  note?: string;
   debit: number;
   credit: number;
   balance: number | null;
@@ -58,173 +65,11 @@ export interface ParsedStatement {
   /** The period printed on the statement; null when the text does not show one. */
   period: StatementPeriod | null;
   warnings: string[];
-}
-
-// ---------------------------------------------------------------- text normalisation
-
-const DIGIT_BLOCKS = [0x0660, 0x06f0, 0x0966, 0x09e6, 0x0e50, 0xff10]; // Arabic-Indic, Persian, Devanagari, Bengali, Thai, full-width
-
-/** Turns every script's digits into 0-9 and Arabic decimal / thousands marks into . and , */
-export function normalizeDigits(text: string): string {
-  let out = '';
-  for (const ch of text) {
-    const code = ch.codePointAt(0)!;
-    const block = DIGIT_BLOCKS.find((b) => code >= b && code <= b + 9);
-    if (block != null) out += String(code - block);
-    else if (ch === '\u066B') out += '.';
-    else if (ch === '\u066C' || ch === '\u060C') out += ',';
-    else if (ch === '\u2212') out += '-';
-    else out += ch;
-  }
-  return out;
-}
-
-const MONTHS: Record<string, number> = {};
-[
-  ['jan', 'january', 'janv', 'janvier', 'يناير', 'كانون الثاني', 'jänner', 'enero', 'ocak'],
-  ['feb', 'february', 'févr', 'fevr', 'février', 'فبراير', 'شباط', 'febrero', 'şubat'],
-  ['mar', 'march', 'mars', 'مارس', 'آذار', 'marzo', 'mart'],
-  ['apr', 'april', 'avr', 'avril', 'أبريل', 'ابريل', 'إبريل', 'نيسان', 'abril', 'nisan'],
-  ['may', 'mai', 'مايو', 'أيار', 'mayo', 'mayıs'],
-  ['jun', 'june', 'juin', 'يونيو', 'حزيران', 'junio', 'haziran'],
-  ['jul', 'july', 'juil', 'juillet', 'يوليو', 'تموز', 'julio', 'temmuz'],
-  ['aug', 'august', 'août', 'aout', 'أغسطس', 'اغسطس', 'آب', 'agosto', 'ağustos'],
-  ['sep', 'sept', 'september', 'septembre', 'سبتمبر', 'أيلول', 'septiembre', 'eylül'],
-  ['oct', 'october', 'octobre', 'أكتوبر', 'اكتوبر', 'تشرين الأول', 'octubre', 'ekim'],
-  ['nov', 'november', 'novembre', 'نوفمبر', 'تشرين الثاني', 'noviembre', 'kasım'],
-  ['dec', 'december', 'déc', 'dec.', 'décembre', 'ديسمبر', 'كانون الأول', 'diciembre', 'aralık'],
-].forEach((names, i) => names.forEach((n) => (MONTHS[n] = i + 1)));
-const MONTH_ALT = Object.keys(MONTHS)
-  .sort((a, b) => b.length - a.length)
-  .map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  .join('|');
-
-const pad = (n: number) => String(n).padStart(2, '0');
-const fullYear = (y: number) => (y < 100 ? 2000 + y : y);
-const validDate = (y: number, m: number, d: number) =>
-  y >= 2000 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= new Date(y, m, 0).getDate();
-
-/** First date on the line, as YYYY-MM-DD, and the text it was found in. Day-first like UAE banks. */
-export function findDate(line: string): { iso: string; match: string } | null {
-  const iso = line.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
-  if (iso && validDate(+iso[1]!, +iso[2]!, +iso[3]!)) return { iso: `${iso[1]}-${pad(+iso[2]!)}-${pad(+iso[3]!)}`, match: iso[0] };
-  const dmy = line.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b/);
-  if (dmy) {
-    let d = +dmy[1]!, m = +dmy[2]!;
-    const y = fullYear(+dmy[3]!);
-    if (m > 12 && d <= 12) [d, m] = [m, d];
-    if (validDate(y, m, d)) return { iso: `${y}-${pad(m)}-${pad(d)}`, match: dmy[0] };
-  }
-  const named = line.match(new RegExp(`(\\d{1,2})[\\s\\-/.]*(${MONTH_ALT})[\\s\\-/.,]*(\\d{2,4})`, 'i'));
-  if (named) {
-    const m = MONTHS[named[2]!.toLowerCase()]!;
-    const y = fullYear(+named[3]!);
-    if (validDate(y, m, +named[1]!)) return { iso: `${y}-${pad(m)}-${pad(+named[1]!)}`, match: named[0] };
-  }
-  const named2 = line.match(new RegExp(`(${MONTH_ALT})[\\s\\-/.]*(\\d{1,2})[\\s,]+(\\d{4})`, 'i'));
-  if (named2) {
-    const m = MONTHS[named2[1]!.toLowerCase()]!;
-    if (validDate(+named2[3]!, m, +named2[2]!)) return { iso: `${named2[3]}-${pad(m)}-${pad(+named2[2]!)}`, match: named2[0] };
-  }
-  return null;
-}
-
-interface AmountToken {
-  value: number;
-  marker: 'cr' | 'dr' | null;
-}
-
-/** Money amounts on a line (with 2 decimals when the line has any), in reading order. */
-export function findAmounts(text: string): AmountToken[] {
-  const re = /(-?)\(?(\d{1,3}(?:\.\d{3})+,\d{1,2}|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+[.,]\d{2}|\d+)\)?\s*(cr|dr|c|d|دائن|مدين)?(?![\d\p{L}])/giu;
-  const all: Array<AmountToken & { decimals: boolean; digits: number }> = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text))) {
-    let raw = m[2]!;
-    // 1.234,56 (European) -> 1234.56 ; 1,234.56 -> 1234.56 ; 1 234.56 -> 1234.56
-    if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(raw)) raw = raw.replace(/\./g, '').replace(',', '.');
-    else if (/,\d{2}$/.test(raw) && !raw.includes('.') && !/^\d{1,3}(,\d{3})+$/.test(raw)) raw = raw.replace(',', '.');
-    raw = raw.replace(/,/g, '');
-    const value = Number(raw);
-    if (!Number.isFinite(value)) continue;
-    const mk = (m[3] || '').toLowerCase();
-    const marker = mk === 'cr' || mk === 'c' || mk === 'دائن' ? 'cr' : mk === 'dr' || mk === 'd' || mk === 'مدين' ? 'dr' : null;
-    const neg = m[1] === '-' || m[0].includes('(');
-    all.push({ value: neg ? -value : value, marker, decimals: /\.\d{1,2}$/.test(raw), digits: raw.replace(/\D/g, '').length });
-  }
-  const anyDecimals = all.some((a) => a.decimals);
-  return all
-    // Reference / account / cheque numbers: long plain digit runs without decimals.
-    .filter((a) => (anyDecimals ? a.decimals : a.digits <= 9))
-    .map(({ value, marker }) => ({ value, marker }));
-}
-
-// ---------------------------------------------------------------- statement period
-
-const DAY_MS = 86_400_000;
-const isIsoDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && validDate(+s.slice(0, 4), +s.slice(5, 7), +s.slice(8, 10));
-const dayNumber = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY_MS;
-const monthEnd = (mk: string) => `${mk}-${pad(new Date(+mk.slice(0, 4), +mk.slice(5, 7), 0).getDate())}`;
-
-/** Every date on a line, in reading order, with where it starts and ends. */
-function datesOn(line: string): Array<{ iso: string; start: number; end: number }> {
-  const out: Array<{ iso: string; start: number; end: number }> = [];
-  let work = line;
-  for (let i = 0; i < 6; i++) {
-    const d = findDate(work);
-    if (!d) break;
-    const start = work.indexOf(d.match);
-    out.push({ iso: d.iso, start, end: start + d.match.length });
-    work = work.slice(0, start) + ' '.repeat(d.match.length) + work.slice(start + d.match.length);
-  }
-  return out.sort((a, b) => a.start - b.start);
-}
-
-const PERIOD_WORDS = /\b(period|from|between|statement (date|of|for)|for the period)\b|للفترة|الفترة|من تاريخ|\bdu\b|période|período|zeitraum/i;
-const PERIOD_JOIN = /^[\s:]*(to|till|until|through|thru|-|–|—|إلى|الى|حتى|au|bis|hasta)[\s:]*$/i;
-
-/**
- * The period printed on the statement ("Statement period 01/06/2026 to 30/11/2026", "From 01-Jun-2026 To
- * 30-Nov-2026", "للفترة من … إلى …"). Statements joined from several monthly ones print several periods: the
- * whole span is returned. A posting date and value date on a transaction line are not a period (they sit days
- * apart and the line carries amounts).
- */
-export function parseStatementPeriod(text: string): StatementPeriod | null {
-  let from = '';
-  let to = '';
-  for (const raw of normalizeDigits(text).split(/\r?\n/)) {
-    const line = raw.replace(/\s+/g, ' ').trim();
-    if (line.length > 200) continue;
-    const dates = datesOn(line);
-    if (dates.length < 2) continue;
-    const [a, b] = [dates[0]!, dates[1]!];
-    const joined = PERIOD_JOIN.test(line.slice(a.end, b.start));
-    if (!joined && !PERIOD_WORDS.test(line)) continue;
-    const lo = a.iso < b.iso ? a.iso : b.iso;
-    const hi = a.iso < b.iso ? b.iso : a.iso;
-    if (dayNumber(hi) - dayNumber(lo) < 20) continue;
-    let rest = line;
-    for (const d of [b, a]) rest = rest.slice(0, d.start) + ' ' + rest.slice(d.end);
-    if (findAmounts(rest).filter((t) => Math.abs(t.value) >= 32).length > 1) continue;
-    if (!from || lo < from) from = lo;
-    if (!to || hi > to) to = hi;
-  }
-  return from && to ? { from, to } : null;
-}
-
-/**
- * The period assumed when the statement does not print one: from the 1st of the first transaction's month
- * (a statement normally starts with the month) to the end of the last transaction's month, but never after the
- * day the statement was added (asOf), when it cannot have covered later days.
- */
-export function defaultStatementPeriod(dates: string[], asOf?: string): StatementPeriod | null {
-  const sorted = dates.filter(isIsoDate).sort();
-  if (!sorted.length) return null;
-  const first = sorted[0]!;
-  const last = sorted[sorted.length - 1]!;
-  let to = monthEnd(last.slice(0, 7));
-  if (asOf && isIsoDate(asOf) && asOf < to) to = asOf < last ? last : asOf;
-  return { from: `${first.slice(0, 7)}-01`, to };
+  /** The statement's main language (see statement-lexicon); English when not set. */
+  language?: string;
+  /** Lines the bank's own running balance confirms, out of `checkable`. */
+  verified?: number;
+  checkable?: number;
 }
 
 // ---------------------------------------------------------------- keywords (fallback + flags)
@@ -242,6 +87,22 @@ const KW = {
   closingOnly: /\b(closing balance|balance c\/f|carried forward|total (credits|debits)|page \d+ of)|الرصيد الختامي|المجموع/i,
 };
 
+/** The flags a line's words give it. A credit from an own account, a loan, a reversal or a returned cheque is left out. */
+export function flagLine(text: string, credit: number): { flags: TxnFlag[]; excluded: boolean } {
+  const flags: TxnFlag[] = [];
+  if (KW.returned.test(text)) flags.push('returned_cheque');
+  if (KW.ownTransfer.test(text)) flags.push('own_transfer');
+  if (credit > 0 && KW.loanCredit.test(text)) flags.push('loan_credit');
+  if (KW.reversal.test(text)) flags.push('reversal');
+  if (credit > 0 && KW.cash.test(text)) flags.push('cash_deposit');
+  if (credit > 0 && KW.salary.test(text)) flags.push('salary');
+  const excluded = credit > 0 && (flags.includes('own_transfer') || flags.includes('loan_credit') || flags.includes('reversal') || flags.includes('returned_cheque'));
+  return { flags, excluded };
+}
+
+export const accountHintOf = (text: string) =>
+  (text.match(/(?:account|a\/c|iban|رقم الحساب|compte|cuenta|conta|konto|conto|hesap|сч[её]т|खाता|账号)[^\n]{0,12}?([A-Z]{2}\d{2}[\dA-Z ]{10,30}|\d[\d -]{5,22}\d)/iu)?.[1] ?? '').replace(/[\s-]+/g, '').slice(-8);
+
 // ---------------------------------------------------------------- parsing
 
 /** Reads transactions from the text lines of one statement. */
@@ -253,7 +114,7 @@ export function parseStatementText(text: string): ParsedStatement {
   const warnings: string[] = [];
   let openingBalance: number | null = null;
   const currency = /\bUSD\b|US\$|دولار/i.test(text) && !/\bAED\b|درهم/i.test(text) ? 'USD' : 'AED';
-  const accountHint = (text.match(/(?:account|a\/c|iban|رقم الحساب)[^\n]{0,8}?([A-Z]{2}\d{2}[\dA-Z ]{10,30}|\d{6,20})/i)?.[1] ?? '').replace(/\s+/g, '').slice(-8);
+  const accountHint = accountHintOf(text);
 
   interface Raw { date: string; description: string; amounts: AmountToken[] }
   const raws: Raw[] = [];
@@ -289,6 +150,8 @@ export function parseStatementText(text: string): ParsedStatement {
 
   const txns: StatementTxn[] = [];
   let prevBal: number | null = openingBalance;
+  let verified = 0;
+  let checkable = 0;
   raws.forEach((r, idx) => {
     const a = r.amounts;
     const flags: TxnFlag[] = [];
@@ -303,6 +166,8 @@ export function parseStatementText(text: string): ParsedStatement {
       const amount = Math.abs(movers[movers.length - 1]?.value ?? 0);
       if (prevBal != null && amount > 0) {
         const delta = Math.round((balance - prevBal) * 100) / 100;
+        checkable += 1;
+        if (Math.abs(Math.abs(delta) - amount) < 0.011) verified += 1;
         if (Math.abs(delta - amount) < 0.011) credit = amount;
         else if (Math.abs(delta + amount) < 0.011) debit = amount;
         else if (Math.abs(Math.abs(delta) - movers.reduce((s, t) => s + Math.abs(t.value), 0)) < 0.011 && movers.length > 1) {
@@ -338,13 +203,9 @@ export function parseStatementText(text: string): ParsedStatement {
     if (balance != null) prevBal = balance;
 
     const desc = r.description;
-    if (KW.returned.test(desc)) flags.push('returned_cheque');
-    if (KW.ownTransfer.test(desc)) flags.push('own_transfer');
-    if (credit > 0 && KW.loanCredit.test(desc)) flags.push('loan_credit');
-    if (KW.reversal.test(desc)) flags.push('reversal');
-    if (credit > 0 && KW.cash.test(desc)) flags.push('cash_deposit');
-    if (credit > 0 && KW.salary.test(desc)) flags.push('salary');
-    const excluded = credit > 0 && (flags.includes('own_transfer') || flags.includes('loan_credit') || flags.includes('reversal') || flags.includes('returned_cheque'));
+    const marks = flagLine(desc, credit);
+    flags.push(...marks.flags);
+    const excluded = marks.excluded;
     txns.push({ id: `t${idx + 1}`, date: r.date, description: desc || '(no description)', debit, credit, balance, flags, excluded });
   });
 
@@ -354,7 +215,7 @@ export function parseStatementText(text: string): ParsedStatement {
   if (!txns.length) warnings.push('No transactions found. If this is a scan, check the OCR text, or enter the figures by hand.');
   const unsure = txns.filter((t) => t.flags.includes('uncertain')).length;
   if (unsure) warnings.push(`${unsure} transaction(s) had no running balance to confirm debit or credit: check them.`);
-  return { transactions: txns, openingBalance, currency, accountHint, period: parseStatementPeriod(text), warnings };
+  return { transactions: txns, openingBalance, currency, accountHint, period: parseStatementPeriod(text), warnings, verified, checkable };
 }
 
 // ---------------------------------------------------------------- line types (what the analyst picks per line)
@@ -498,6 +359,15 @@ export interface StatementAnalysis {
 }
 
 export const USD_PEG = 3.6725;
+
+/** Dirhams for one unit of the currencies pegged to the dollar, as the dirham is. */
+const PEGGED: Record<string, number> = { AED: 1, USD: USD_PEG, SAR: USD_PEG / 3.75, QAR: USD_PEG / 3.64, BHD: USD_PEG / 0.376, OMR: USD_PEG / 0.3845, JOD: USD_PEG / 0.709 };
+
+/** Dirhams for one unit: the rate entered, else the official peg; null when neither is known. */
+export function fxRateOf(currency: string, entered?: number | null): number | null {
+  if (entered != null && Number.isFinite(entered) && entered > 0 && currency !== 'AED') return entered;
+  return PEGGED[currency] ?? null;
+}
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const r2 = (n: number) => Math.round(n * 100) / 100;
 /** Adds money in fils, so 0.10 + 0.20 is 0.30 exactly. */
@@ -510,6 +380,8 @@ const fmt2 = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2
 export function counterparty(desc: string): string {
   return desc
     .toLowerCase()
+    // References mix letters and digits ("FT26001ABCX") and differ on every line.
+    .replace(/(?<![\p{L}\d])[a-z]{0,3}\d[\w-]*/gu, ' ')
     .replace(/[\d/\\:#*-]+/g, ' ')
     .replace(/\b(ref|trn|txn|no|inward|outward|transfer|tt|ipp|ft|from|to|by|credit|debit|pos|atm|aed|usd)\b/g, ' ')
     .replace(/\s+/g, ' ')
@@ -523,6 +395,8 @@ export interface AnalyzeOptions {
   /** Balance at the start of the period (before the first line). */
   openingBalance?: number | null;
   currency?: string;
+  /** Dirhams for one unit of the statement's currency, when it has no fixed peg. */
+  fxRate?: number | null;
   /** The statement period; assumed from the transactions when not given. */
   period?: StatementPeriod | null;
   /** Use only the latest this-many full months for the averages (6 salaried, 12 self-employed). */
@@ -667,7 +541,7 @@ export function analyzeStatement(transactions: StatementTxn[], opts: AnalyzeOpti
   // A debit marked as a loan / card payment counts even when it has not repeated yet.
   const groups = new Map<string, Array<{ month: string; amount: number; debt: boolean; reviewed: boolean }>>();
   for (const t of txns.filter((x) => x.debit > 0)) {
-    const key = counterparty(t.description);
+    const key = counterparty(t.descriptionEn || t.description);
     if (!key) continue;
     groups.set(key, [...(groups.get(key) ?? []), { month: t.date.slice(0, 7), amount: t.debit, debt: t.flags.includes('debt_payment'), reviewed: t.flags.includes('reviewed') }]);
   }
@@ -686,13 +560,15 @@ export function analyzeStatement(transactions: StatementTxn[], opts: AnalyzeOpti
   // ---- Concentration: share of counted credits from the single largest payer.
   const payers = new Map<string, number>();
   for (const t of txns.filter((x) => x.credit > 0 && !x.excluded)) {
-    const k = counterparty(t.description) || 'unknown';
+    const k = counterparty(t.descriptionEn || t.description) || 'unknown';
     payers.set(k, (payers.get(k) ?? 0) + t.credit);
   }
   const top = [...payers.entries()].sort((a, b) => b[1] - a[1])[0];
   const topPayer = top && totalCredits > 0 ? { name: top[0], share: Math.round((top[1] / totalCredits) * 100) } : null;
 
-  const fx = currency === 'USD' ? USD_PEG : 1;
+  // Never counted as if it were dirhams: without a rate the dirham figures stay at zero, and the note says why.
+  const fx = fxRateOf(currency, opts.fxRate) ?? 0;
+  if (!fx) notes.push(`This account is in ${currency}: enter the exchange rate to dirhams. Until then it adds nothing to the AED figures.`);
   const mismatched = figures.filter((f) => f.balanceMatches === false);
   const anyBalance = figures.some((f) => f.balanceMatches != null);
   const returned = figures.reduce((s, f) => s + f.returnedCheques, 0);

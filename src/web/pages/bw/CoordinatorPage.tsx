@@ -993,7 +993,7 @@ export function CoordinatorPage() {
                     id={activeCase.id}
                     title="Other files"
                     excludeChecklist
-                    hint="Extra papers for this case that are not on the checklist: bank emails, extra statements, photos. Up to 25 MB each."
+                    hint="Extra papers for this case that are not on the checklist: bank emails, extra statements, photos. Any size."
                   />
                 </div>
               )}

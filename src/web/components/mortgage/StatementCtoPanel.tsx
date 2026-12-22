@@ -1,11 +1,12 @@
 // CTO (credit turnover) and average balance from the client's bank statements, opened from the pipeline card, the
-// CTO Statement Check desk or the case page. Upload a PDF or photo in any language (or paste the text); every
+// CTO Statement Check desk or the case page. Upload the statement in any format, size or language (or paste the text);
+// the original wording is shown with its English version; every
 // transaction is listed with debit / credit / balance and checked against the balance the bank printed.
 // Every line can be corrected, added, removed or given a type (salary, own transfer, loan, cash…), the statement
 // period can be corrected, and the client's figures the statements are checked against can be corrected and are
 // saved for the case. The monthly CTO, average daily balance and every check update at once and show their working.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Info, Plus, RotateCcw, Trash2, Upload, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileText, Info, Languages, Loader2, Lock, Plus, RotateCcw, Trash2, Upload, XCircle } from 'lucide-react';
 import {
   analyzeStatement,
   CREDIT_TYPES,
@@ -25,7 +26,11 @@ import {
   type StatementHolder,
   type StatementRequirements,
 } from '@shared/mortgage/statement-requirements';
-import { apiDelete, apiGet, apiPost, apiPut, uploadFile } from '../../lib/api';
+import { CURRENCY_CODES } from '@shared/mortgage/statement-layout';
+import { LANGUAGE_NAMES, type StatementLanguage } from '@shared/mortgage/statement-lexicon';
+import { fxRateOf } from '@shared/mortgage/statement-analysis';
+import { apiDelete, apiGet, apiPost, apiPut } from '../../lib/api';
+import { uploadAnySize } from '../../lib/upload';
 import { fmtMoney } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, ModalDialog } from '../../ui/kit';
@@ -45,6 +50,16 @@ interface Statement {
   warnings: string[];
   attachmentUrl: string;
   holder: StatementHolder | null;
+  /** queued | reading | ready | password | failed */
+  status: string;
+  progress: string;
+  language: string;
+  pageCount: number;
+  ocrConfidence: number | null;
+  verified: number;
+  checkable: number;
+  fxRate: number | null;
+  translatedBy: string;
   /** On save, go back to the period printed on the statement (or assumed from the lines). */
   periodReset?: boolean;
 }
@@ -86,7 +101,47 @@ const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 const dayLabel = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTH_SHORT[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 
 function analyse(s: Statement, monthsUsed: number): StatementAnalysis {
-  return analyzeStatement(s.transactions, { openingBalance: s.openingBalance, currency: s.currency, period: s.periodReset ? null : s.period, window: monthsUsed });
+  return analyzeStatement(s.transactions, { openingBalance: s.openingBalance, currency: s.currency, period: s.periodReset ? null : s.period, window: monthsUsed, fxRate: s.fxRate });
+}
+
+const isReading = (s: Statement) => s.status === 'queued' || s.status === 'reading';
+const PAGE_LINES = 200;
+const METHOD: Record<string, string> = {
+  'pdf-text': 'the PDF’s own text',
+  'pdf-ocr': 'optical reading of the scan',
+  'pdf-mixed': 'the PDF’s text and optical reading',
+  ocr: 'optical reading of the photo',
+  spreadsheet: 'the spreadsheet cells',
+  csv: 'the CSV columns',
+  word: 'the Word document',
+  'web-page': 'the web page',
+  text: 'the text file',
+  pasted: 'the pasted text',
+};
+const languageName = (l: string) => LANGUAGE_NAMES[l as StatementLanguage] ?? l;
+
+/** The document's text page by page, exactly as it was read. */
+function DocumentText({ id }: { id: number }) {
+  const toast = useToast();
+  const [doc, setDoc] = useState<{ page: number; pages: number; text: string } | null>(null);
+  const go = (page: number) => apiGet<{ page: number; pages: number; text: string }>(`/api/pipeline/statements/${id}/document?page=${page}`).then(setDoc).catch((e) => toast.error(e));
+  useEffect(() => {
+    void go(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  if (!doc) return <div className="p-3 opacity-70">Loading the text…</div>;
+  return (
+    <div className="rounded-lg border border-black/10" data-testid="cto-document-text">
+      <div className="flex items-center justify-between gap-2 p-2 border-b border-black/10">
+        <b>As uploaded: page {doc.page} of {doc.pages}</b>
+        <span className="flex gap-2">
+          <button type="button" disabled={doc.page <= 1} onClick={() => go(doc.page - 1)} className="font-semibold text-[#0E6954] disabled:opacity-40">Previous</button>
+          <button type="button" disabled={doc.page >= doc.pages} onClick={() => go(doc.page + 1)} className="font-semibold text-[#0E6954] disabled:opacity-40">Next</button>
+        </span>
+      </div>
+      <pre dir="auto" className="p-2 max-h-80 overflow-auto text-[10.5px] leading-relaxed font-mono whitespace-pre">{doc.text || 'No text on this page.'}</pre>
+    </div>
+  );
 }
 
 const NUM_FIELDS: Array<{ key: keyof StatementRequirements; label: string; nullable?: boolean; placeholder?: string; step?: string }> = [
@@ -305,6 +360,12 @@ export function StatementCtoPanel({
   const [busy, setBusy] = useState(false);
   const [bankName, setBankName] = useState('');
   const [paste, setPaste] = useState('');
+  const [language, setLanguage] = useState('');
+  const [sending, setSending] = useState<{ name: string; at: number } | null>(null);
+  const [password, setPassword] = useState('');
+  const [page, setPage] = useState(0);
+  const [showDoc, setShowDoc] = useState(false);
+  const [onlyIssues, setOnlyIssues] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function takeRequirements(res: StatementsPayload) {
@@ -328,32 +389,70 @@ export function StatementCtoPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caseId]);
 
+  // Statements still being read: how far they are, and the result when it is there. Unsaved corrections on another
+  // statement stay as they are.
+  const waiting = list.filter(isReading).map((s) => s.id).join(',');
+  useEffect(() => {
+    if (!waiting) return;
+    let stop = false;
+    const timer = window.setInterval(async () => {
+      try {
+        const states = await Promise.all(waiting.split(',').map(async (id) => ({ id: Number(id), ...(await apiGet<{ status: string; progress: string }>(`/api/pipeline/statements/${id}/status`)) })));
+        if (stop) return;
+        if (states.some((s) => s.status !== 'queued' && s.status !== 'reading')) {
+          const res = await apiGet<StatementsPayload>(`/api/pipeline/cases/${encodeURIComponent(caseId)}/statements`);
+          if (stop) return;
+          const ids = new Set(states.map((s) => s.id));
+          setList((prev) => prev.map((s) => (ids.has(s.id) ? res.statements?.find((n) => n.id === s.id) ?? s : s)));
+          onChanged?.();
+        } else setList((prev) => prev.map((s) => ({ ...s, ...(states.find((x) => x.id === s.id) ?? {}) })));
+      } catch {
+        // The next look tries again.
+      }
+    }, 2000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting, caseId]);
+  useEffect(() => {
+    setPage(0);
+    setShowDoc(false);
+    setOnlyIssues(false);
+    setPassword('');
+  }, [active]);
+
   const req = useMemo(() => (base ? { ...base, ...edit } : null), [base, edit]);
   const monthsUsed = monthsUsedFor(req);
-  const cur = list.find((s) => s.id === active) || null;
+  const picked = list.find((s) => s.id === active) || null;
+  // The figures and the lines are for a statement that has been read; one that could not be read can be filled in by hand.
+  const cur = picked && !isReading(picked) && picked.status !== 'password' ? picked : null;
+  const ready = useMemo(() => list.filter((s) => s.status === 'ready'), [list]);
   const analysis = useMemo(() => (cur ? analyse(cur, monthsUsed) : null), [cur, monthsUsed]);
   // Several accounts: each account's average over its latest full months, added up (AED).
   const combined = useMemo(() => {
-    const rows = list.map((s) => ({ s, a: analyse(s, monthsUsed) }));
+    const rows = ready.map((s) => ({ s, a: analyse(s, monthsUsed) }));
     return { rows, cto: sumMoney(rows.map((r) => r.a.avgMonthlyCreditsAed)), bal: sumMoney(rows.map((r) => r.a.avgBalanceAed)) };
-  }, [list, monthsUsed]);
+  }, [ready, monthsUsed]);
   const match = useMemo(
     () =>
-      req && list.length
+      req && ready.length
         ? matchStatementRequirements(
-            list.map((s) => ({
+            ready.map((s) => ({
               label: s.bankName || s.fileName,
               bankName: s.bankName,
               transactions: s.transactions,
               openingBalance: s.openingBalance,
               currency: s.currency,
+              fxRate: s.fxRate,
               holder: s.holder,
               period: s.periodReset ? null : s.period,
             })),
             req,
           )
         : null,
-    [list, req],
+    [ready, req],
   );
 
   function patchCur(patch: Partial<Statement>) {
@@ -398,17 +497,50 @@ export function StatementCtoPanel({
     }
   }
 
-  const onFile = (f: File | undefined) =>
-    f &&
+  const onFiles = (files: File[]) =>
+    files.length > 0 &&
     run(async () => {
-      const res = await uploadFile<{ statement: Statement }>(`/api/pipeline/cases/${encodeURIComponent(caseId)}/statements`, f, { bankName });
-      toast.success(`${res.statement.transactions.length} transactions read (${res.statement.method})`);
-      await load(res.statement.id);
+      const failed: string[] = [];
+      let last: number | undefined;
+      for (const f of files) {
+        try {
+          setSending({ name: f.name, at: 0 });
+          const res = await uploadAnySize<{ statement: Statement }>('statement', { caseId, bankName, language }, f, { onProgress: (at) => setSending({ name: f.name, at }) });
+          last = res.statement.id;
+        } catch (e) {
+          failed.push(`${f.name}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      setSending(null);
+      if (last) {
+        toast.success(files.length - failed.length === 1 ? 'Statement added. It is being read.' : `${files.length - failed.length} statements added. They are being read.`);
+        await load(last);
+      }
+      if (failed.length) toast.error(failed.join('\n'), 'Not uploaded');
+    });
+
+  const replaceOne = (s: Statement) => {
+    setList((prev) => prev.map((x) => (x.id === s.id ? s : x)));
+    setDirty(false);
+  };
+  const onReread = (body: { password?: string; language?: string }) =>
+    picked &&
+    (picked.status !== 'ready' || window.confirm('Read the file again? Corrections made to this statement are replaced.')) &&
+    run(async () => {
+      replaceOne((await apiPost<{ statement: Statement }>(`/api/pipeline/statements/${picked.id}/reread`, body, { timeoutMs: 60_000 })).statement);
+      setPassword('');
+    });
+  const onTranslate = () =>
+    cur &&
+    window.confirm('Send the descriptions of this statement to the AI provider set up for the office, to translate them into English? Personal details are masked first; amounts are not changed.') &&
+    run(async () => {
+      replaceOne((await apiPost<{ statement: Statement }>(`/api/pipeline/statements/${cur.id}/translate`, {}, { timeoutMs: 300_000 })).statement);
+      toast.success('English version updated');
     });
 
   const onPaste = () =>
     run(async () => {
-      const res = await apiPost<{ statement: Statement }>(`/api/pipeline/cases/${encodeURIComponent(caseId)}/statements/text`, { text: paste, bankName });
+      const res = await apiPost<{ statement: Statement }>(`/api/pipeline/cases/${encodeURIComponent(caseId)}/statements/text`, { text: paste, bankName, language });
       setPaste('');
       await load(res.statement.id);
     });
@@ -420,6 +552,7 @@ export function StatementCtoPanel({
         transactions: cur.transactions,
         openingBalance: cur.openingBalance,
         currency: cur.currency,
+        fxRate: cur.fxRate,
         bankName: cur.bankName,
         period: cur.periodReset ? null : cur.period,
       });
@@ -430,10 +563,10 @@ export function StatementCtoPanel({
   const onDiscard = () => cur && window.confirm('Discard the changes to this statement?') && run(() => load(cur.id));
 
   const onDelete = () =>
-    cur &&
-    window.confirm(`Remove ${cur.fileName} from this case's CTO?`) &&
+    picked &&
+    window.confirm(`Remove ${picked.fileName} from this case's CTO?`) &&
     run(async () => {
-      await apiDelete(`/api/pipeline/statements/${cur.id}`);
+      await apiDelete(`/api/pipeline/statements/${picked.id}`);
       await load();
     });
 
@@ -447,7 +580,12 @@ export function StatementCtoPanel({
   const inputCls = 'h-7 px-1.5 rounded-md border border-black/10 bg-white text-[11px] w-full';
   const issueById = new Map((analysis?.lineIssues ?? []).map((l) => [l.id, l]));
   const used = analysis?.months.filter((m) => m.inAverage) ?? [];
-  const usd = cur?.currency === 'USD';
+  const foreign = Boolean(cur && cur.currency !== 'AED');
+  const fx = cur ? fxRateOf(cur.currency, cur.fxRate) : null;
+  const other = Boolean(cur && cur.language !== 'en');
+  const lines = cur ? (onlyIssues ? cur.transactions.filter((t) => issueById.has(t.id)) : cur.transactions) : [];
+  const pages = Math.max(1, Math.ceil(lines.length / PAGE_LINES));
+  const at = Math.min(page, pages - 1);
   const periodLook = cur ? (cur.periodReset ? { text: 'Back to the statement period on save', cls: PERIOD_SOURCE.assumed!.cls } : PERIOD_SOURCE[cur.periodSource] ?? PERIOD_SOURCE.assumed!) : null;
   // The period as set (the analysis widens it when a line falls outside, and says so in its notes).
   const shownPeriod = cur && !cur.periodReset && cur.period ? cur.period : analysis?.period ?? null;
@@ -462,7 +600,7 @@ export function StatementCtoPanel({
       subtitle="Every line is read and checked against the bank's printed balance. Correct, add or remove a line, set its type, or correct the statement period: every figure and check updates at once."
       footer={
         <>
-          {cur && (
+          {picked && (
             <ActionButton variant="secondary" size="sm" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={onDelete} disabled={busy}>
               Remove statement
             </ActionButton>
@@ -488,19 +626,38 @@ export function StatementCtoPanel({
           <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-2">
             <div className="font-bold">Add a statement</div>
             <input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Bank name (optional)" className={inputCls} />
+            <select value={language} onChange={(e) => setLanguage(e.target.value)} className={inputCls} aria-label="Statement language">
+              <option value="">Language: found automatically</option>
+              {Object.entries(LANGUAGE_NAMES).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
             <input
               ref={fileRef}
               type="file"
-              accept="application/pdf,image/*"
+              multiple
               hidden
+              data-testid="cto-file"
               onChange={(e) => {
-                onFile(e.target.files?.[0]);
+                onFiles(Array.from(e.target.files ?? []));
                 e.target.value = '';
               }}
             />
             <ActionButton size="sm" variant="gold" icon={<Upload className="w-3.5 h-3.5" />} onClick={() => fileRef.current?.click()} disabled={busy}>
-              {busy ? 'Reading…' : 'Upload PDF / photo'}
+              {sending ? `Uploading ${Math.round(sending.at * 100)}%` : busy ? 'Working…' : 'Upload statements'}
             </ActionButton>
+            {sending ? (
+              <div className="space-y-1" role="status">
+                <div className="truncate opacity-70">{sending.name}</div>
+                <div className="h-1.5 rounded-full bg-black/10 overflow-hidden">
+                  <div className="h-full bg-[#0E6954] transition-[width]" style={{ width: `${Math.round(sending.at * 100)}%` }} />
+                </div>
+              </div>
+            ) : (
+              <div className="opacity-70">PDF, scan, photo, Excel, CSV or Word. Any bank, language and size. A dropped connection carries on by itself.</div>
+            )}
             <textarea
               rows={3}
               value={paste}
@@ -513,7 +670,7 @@ export function StatementCtoPanel({
             </ActionButton>
           </div>
           <div className="p-3 rounded-xl bg-[#0E6954]/8 border border-[#0E6954]/20 space-y-1" data-testid="cto-combined">
-            <div className="font-bold text-[#0E6954]">All accounts combined ({list.length})</div>
+            <div className="font-bold text-[#0E6954]">All accounts combined ({ready.length})</div>
             <div className="text-lg font-mono font-bold">
               {fmtMoney(combined.cto, 'AED', 2)} <span className="text-[11px] font-sans opacity-70">avg monthly CTO</span>
             </div>
@@ -575,6 +732,51 @@ export function StatementCtoPanel({
           />
         )}
 
+        {list.length > 0 && (list.length > ready.length || (picked && picked.status !== 'ready')) && (
+          <div className="flex flex-wrap gap-1.5" data-testid="cto-unread">
+            {list
+              .filter((s) => s.status !== 'ready')
+              .map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => pick(s.id)}
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded-md border font-semibold ${s.id === active ? 'border-[#0E6954] text-[#0E6954]' : 'border-black/10'}`}
+                >
+                  {isReading(s) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : s.status === 'password' ? <Lock className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />}
+                  <span className="max-w-[220px] truncate">{s.fileName}</span>
+                  <span className="font-normal opacity-70">{isReading(s) ? s.progress || 'Reading' : s.status === 'password' ? 'needs a password' : 'not read'}</span>
+                </button>
+              ))}
+          </div>
+        )}
+        {picked && isReading(picked) && (
+          <div className="p-4 rounded-xl border border-black/10 flex items-center gap-2" role="status">
+            <Loader2 className="w-4 h-4 animate-spin text-[#0E6954]" />
+            <span>
+              <b>{picked.fileName}</b> is saved and being read. {picked.progress}. You can close this window: the reading goes on.
+            </span>
+          </div>
+        )}
+        {picked?.status === 'password' && (
+          <form
+            className="p-4 rounded-xl border border-amber-300 bg-amber-50 flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (password) onReread({ password });
+            }}
+          >
+            <Lock className="w-4 h-4 text-amber-700" />
+            <span className="basis-full sm:basis-auto">
+              <b>{picked.fileName}</b>: {picked.warnings.join(' ')}
+            </span>
+            <input type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password of the PDF" aria-label="Password of the PDF" className="h-8 px-2 rounded-md border border-black/15 bg-white" />
+            <ActionButton size="sm" variant="primary" type="submit" disabled={busy || !password}>
+              Open and read
+            </ActionButton>
+          </form>
+        )}
+
         {cur && analysis && (
           <>
             {cur.warnings.length > 0 && <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">{cur.warnings.join(' · ')}</div>}
@@ -585,11 +787,27 @@ export function StatementCtoPanel({
               </label>
               <label className="block">
                 <span className="block text-[10px] font-semibold opacity-70 mb-0.5">Currency</span>
-                <select value={cur.currency} onChange={(e) => patchCur({ currency: e.target.value })} className="h-7 rounded-md border border-black/10 px-1">
-                  <option>AED</option>
-                  <option>USD</option>
+                <select value={cur.currency} onChange={(e) => patchCur({ currency: e.target.value, fxRate: null })} className="h-7 rounded-md border border-black/10 px-1">
+                  {CURRENCY_CODES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
                 </select>
               </label>
+              {foreign && (
+                <label className="block">
+                  <span className="block text-[10px] font-semibold opacity-70 mb-0.5">1 {cur.currency} = AED</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.0001"
+                    value={cur.fxRate ?? fx ?? ''}
+                    placeholder="Enter the rate"
+                    onChange={(e) => patchCur({ fxRate: e.target.value === '' ? null : Number(e.target.value) })}
+                    className={`h-7 w-24 rounded-md border px-1.5 font-mono ${fx ? 'border-black/10' : 'border-red-400'}`}
+                    data-testid="cto-fx"
+                  />
+                </label>
+              )}
               <label className="block">
                 <span className="block text-[10px] font-semibold opacity-70 mb-0.5">Opening balance (before the first line)</span>
                 <input
@@ -631,8 +849,44 @@ export function StatementCtoPanel({
                   Open original
                 </a>
               )}
-              <span className="opacity-70">Read by: {cur.method}</span>
+              <button type="button" onClick={() => setShowDoc((v) => !v)} className="flex items-center gap-1 text-[#0E6954] font-semibold">
+                <FileText className="w-3.5 h-3.5" /> {showDoc ? 'Hide the text' : 'Text as uploaded'}
+              </button>
             </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="cto-read-info">
+              <span className="opacity-70">
+                Read from {METHOD[cur.method] ?? cur.method}
+                {cur.pageCount > 1 ? `, ${cur.pageCount} pages` : ''}
+                {cur.ocrConfidence != null ? `, ${cur.ocrConfidence}% sure of the print` : ''}.
+              </span>
+              {cur.checkable > 0 && (
+                <span className={`px-2 py-0.5 rounded-md font-semibold ${cur.verified === cur.checkable ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
+                  {cur.verified} of {cur.checkable} lines confirmed by the bank's own balance
+                </span>
+              )}
+              <label className="flex items-center gap-1">
+                <Languages className="w-3.5 h-3.5" />
+                <select value={cur.language} onChange={(e) => onReread({ language: e.target.value })} disabled={busy} className="h-7 rounded-md border border-black/10 px-1" aria-label="Language of this statement">
+                  {Object.entries(LANGUAGE_NAMES).map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {other && (
+                <button type="button" onClick={onTranslate} disabled={busy || dirty} title={dirty ? 'Save the corrections first' : undefined} className="text-[#0E6954] font-semibold disabled:opacity-50">
+                  {cur.translatedBy ? 'Translate with AI again' : 'Fuller translation with AI'}
+                </button>
+              )}
+              {cur.method !== 'pasted' && (
+                <button type="button" onClick={() => onReread({})} disabled={busy} className="flex items-center gap-1 text-[#0E6954] font-semibold disabled:opacity-50">
+                  <RotateCcw className="w-3 h-3" /> Read again
+                </button>
+              )}
+            </div>
+            {showDoc && <DocumentText id={cur.id} />}
 
             {analysis.notes.length > 0 && (
               <div className="p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-950 space-y-0.5" data-testid="cto-notes">
@@ -707,12 +961,12 @@ export function StatementCtoPanel({
                     <div>
                       <b>Average CTO</b> = ({used.map((m) => m2(m.credits)).join(' + ')}) ÷ {used.length} = {m2(analysis.averageCredits)} ÷ {used.length} ={' '}
                       <b>{m2(analysis.avgMonthlyCredits)}</b> {analysis.currency}
-                      {usd ? ` × 3.6725 = AED ${m2(analysis.avgMonthlyCreditsAed)}` : ''}
+                      {foreign && fx ? ` × ${fx} = AED ${m2(analysis.avgMonthlyCreditsAed)}` : ''}
                     </div>
                     {analysis.balanceKnown && (
                       <div>
                         <b>Average balance</b> = ({used.map((m) => m2(m.avgDailyBalance)).join(' + ')}) ÷ {used.length} = <b>{m2(analysis.avgBalance)}</b> {analysis.currency}
-                        {usd ? ` × 3.6725 = AED ${m2(analysis.avgBalanceAed)}` : ''}
+                        {foreign && fx ? ` × ${fx} = AED ${m2(analysis.avgBalanceAed)}` : ''}
                       </div>
                     )}
                     <div className="font-sans opacity-70">
@@ -746,7 +1000,12 @@ export function StatementCtoPanel({
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                 <div className="font-bold">
                   Transactions ({cur.transactions.length}) — untick “Count” to leave a credit out, or set the line's type
-                  {analysis.lineIssues.length > 0 && <span className="ml-2 text-red-700">· {analysis.lineIssues.length} line(s) do not add up (in red)</span>}
+                  {analysis.lineIssues.length > 0 && (
+                    <label className="ml-2 text-red-700 inline-flex items-center gap-1">
+                      · {analysis.lineIssues.length} line(s) do not add up (in red)
+                      <input type="checkbox" checked={onlyIssues} onChange={(e) => { setOnlyIssues(e.target.checked); setPage(0); }} /> only these
+                    </label>
+                  )}
                 </div>
                 <ActionButton size="sm" variant="secondary" icon={<Plus className="w-3.5 h-3.5" />} onClick={addLine} disabled={busy} data-testid="cto-add-line">
                   Add line
@@ -758,7 +1017,7 @@ export function StatementCtoPanel({
                     <tr>
                       <th className="p-1">Count</th>
                       <th>Date</th>
-                      <th>Description</th>
+                      <th>{other ? `Description (${languageName(cur.language)} original, then English)` : 'Description'}</th>
                       <th className="w-24">Debit</th>
                       <th className="w-24">Credit</th>
                       <th className="w-28">Balance</th>
@@ -767,7 +1026,7 @@ export function StatementCtoPanel({
                     </tr>
                   </thead>
                   <tbody>
-                    {cur.transactions.map((t) => {
+                    {lines.slice(at * PAGE_LINES, (at + 1) * PAGE_LINES).map((t) => {
                       const issue = issueById.get(t.id);
                       const types = t.credit > 0 ? CREDIT_TYPES : DEBIT_TYPES;
                       return (
@@ -785,7 +1044,13 @@ export function StatementCtoPanel({
                             <input type="date" value={t.date} onChange={(e) => e.target.value && patchTxn(t.id, { date: e.target.value })} className={inputCls} aria-label="Date" />
                           </td>
                           <td className="min-w-[200px]">
-                            <input value={t.description} onChange={(e) => patchTxn(t.id, { description: e.target.value })} className={inputCls} aria-label="Description" />
+                            <input dir="auto" value={t.description} title={t.raw ? `As printed${t.page ? ` on page ${t.page}` : ''}: ${t.raw}` : undefined} onChange={(e) => patchTxn(t.id, { description: e.target.value })} className={inputCls} aria-label="Description" />
+                            {other && t.descriptionEn && (
+                              <div className="mt-0.5 px-1.5 text-[#0E6954] font-medium" data-testid="cto-line-english">
+                                {t.descriptionEn}
+                              </div>
+                            )}
+                            {t.note && <div className="mt-0.5 px-1.5 text-[10px] text-amber-800">{t.note}</div>}
                             {issue && (
                               <div className="text-[10px] font-semibold text-red-700 mt-0.5">
                                 Previous balance + credit − debit = {m2(issue.expected)}; statement shows {m2(issue.printed)} (difference {m2(issue.difference)})
@@ -849,6 +1114,19 @@ export function StatementCtoPanel({
                   </tbody>
                 </table>
               </div>
+              {pages > 1 && (
+                <div className="flex items-center justify-end gap-3 mt-1.5">
+                  <span className="opacity-70">
+                    Lines {at * PAGE_LINES + 1}–{Math.min(lines.length, (at + 1) * PAGE_LINES)} of {lines.length.toLocaleString('en-US')}
+                  </span>
+                  <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)} className="font-semibold text-[#0E6954] disabled:opacity-40">
+                    Previous
+                  </button>
+                  <button type="button" disabled={at >= pages - 1} onClick={() => setPage(at + 1)} className="font-semibold text-[#0E6954] disabled:opacity-40">
+                    Next
+                  </button>
+                </div>
+              )}
             </div>
           </>
         )}

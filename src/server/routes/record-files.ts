@@ -8,6 +8,7 @@ import { q } from '../db'
 import { assertCaseLoginAccess, can } from '../engine'
 import { getCaseLoginByIdOrRef } from '../domain/case-logins'
 import { openStored, removeStored, storage } from '../integrations/storage'
+import { registerUploadPurpose } from '../lib/uploads'
 import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
 import { logAudit, reqCtx } from './helpers'
 import { leadVisible } from './staff-day'
@@ -196,6 +197,32 @@ export function listRecordFiles(user: SessionUser, ref: RecordRef): RecordFileDt
   return files
 }
 
+/** Records a stored file on its record. */
+export function insertAttachment(user: { id: number }, f: { fileName: string; category: string; linkEntity: string | null; linkId: number | null; size: number; mime: string; stored: string }): number {
+  const now = nowIso()
+  return q.insert(
+    `INSERT INTO attachments(file_name, category, link_entity, link_id, size, mime, stored_name, doc_version, created_at, updated_at, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+    f.fileName, f.category, f.linkEntity, f.linkId, f.size, f.mime, f.stored, now, now, user.id,
+  )
+}
+
+// Any size, in pieces: the same rules as the one-request upload below.
+registerUploadPurpose('record-file', {
+  check(user, target, file) {
+    resolveRecord(user, asType(target.type), target.id)
+    if (BLOCKED_NAME_RE.test(file.fileName) || BLOCKED_MIME_RE.test(file.mime)) throw bad('This kind of file cannot be uploaded. Use PDF, a photo, Word, Excel or another document.')
+  },
+  finish(req, user, target, file) {
+    const ref = resolveRecord(user, asType(target.type), target.id)
+    const category = String(target.category || 'General').slice(0, 80)
+    const id = insertAttachment(user, { ...file, category, linkEntity: ref.linkEntity, linkId: ref.linkId })
+    logAudit(reqCtx(req), 'attachments', id, 'upload', { type: ref.type, linkEntity: ref.linkEntity, linkId: ref.linkId }, file.fileName)
+    const row = q.get<Record<string, any>>(`SELECT id, file_name, mime, size, category, created_at, created_by FROM attachments WHERE id = ?`, id)
+    return { file: attachmentDto(row!, userNames(), user) }
+  },
+})
+
 function safeStoredName(name: string): string {
   return name.replace(/[^a-z0-9._-]/gi, '_').slice(-80) || 'file.bin'
 }
@@ -257,21 +284,7 @@ export const recordFileRoutes: FastifyPluginAsync = async app => {
 
     const key = `record-files/${ref.linkEntity}/${ref.linkId}/${Date.now()}-${crypto.randomBytes(6).toString('hex')}-${safeStoredName(fileName)}`
     const stored = await storage.putObject(key, buf, mimeType)
-    const now = nowIso()
-    const id = q.insert(
-      `INSERT INTO attachments(file_name, category, link_entity, link_id, size, mime, stored_name, doc_version, created_at, updated_at, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
-      fileName,
-      category,
-      ref.linkEntity,
-      ref.linkId,
-      buf.byteLength,
-      mimeType,
-      stored.key,
-      now,
-      now,
-      user.id,
-    )
+    const id = insertAttachment(user, { fileName, category, linkEntity: ref.linkEntity, linkId: ref.linkId, size: buf.byteLength, mime: mimeType, stored: stored.key })
     logAudit(reqCtx(req), 'attachments', id, 'upload', { type: ref.type, linkEntity: ref.linkEntity, linkId: ref.linkId }, fileName)
     reply.code(201)
     const row = q.get<Record<string, any>>(`SELECT id, file_name, mime, size, category, created_at, created_by FROM attachments WHERE id = ?`, id)

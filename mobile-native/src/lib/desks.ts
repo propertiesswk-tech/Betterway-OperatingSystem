@@ -67,6 +67,7 @@ const NATIVE: Record<string, Href> = {
   '/decisions': '/approvals',
   '/reports': '/reports',
   '/social-media': '/social-media',
+  '/cold-calling': '/call-sheet',
   '/team': '/team',
   '/hr-desk': '/hr/leave',
   '/reception-qr': '/check-in',
@@ -83,7 +84,6 @@ const NATIVE: Record<string, Href> = {
 /** Desks whose main list is one record type; the app shows that list. */
 const RECORDS: Record<string, string> = {
   '/crm': 'leads',
-  '/cold-calling': 'cold_calls',
   '/expenses': 'expenses',
   '/withdrawals': 'deal_withdrawals',
   '/partners': 'partner_agencies',

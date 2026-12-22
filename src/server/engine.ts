@@ -1042,6 +1042,10 @@ function buildWhere(def: EntityDef, p: ListParams, ctx: Ctx): { where: string; a
     } else if (def.key === 'mortgage_cases') {
       cl.push(`(advisor_id = ? OR created_by = ?)`)
       args.push(uid, uid)
+    } else if (def.key === 'cold_calls') {
+      // As on the Cold Calling desk: numbers of a bulk list show only to the person they are assigned to.
+      cl.push(`(assigned_to = ? OR owner_id = ? OR created_by = ? OR (assigned_to IS NULL AND owner_id IS NULL AND list_id IS NULL))`)
+      args.push(uid, uid, uid)
     } else if (def.key === 'agent_commissions') {
       cl.push(`(advisor_id = ? OR employee_id IN (SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL))`)
       args.push(uid, uid)
@@ -1235,6 +1239,9 @@ export function getRecord(
   if (!ctx.system && ctx.user && !ctx.user.party_id && resolveBwRole(ctx.user) === 'ADVISOR') {
     const uid = ctx.user.id ?? 0
     if ((def.key === 'leads' || def.key === 'opportunities') && row.owner_id !== uid && row.created_by !== uid) {
+      throw notFound()
+    }
+    if (def.key === 'cold_calls' && ![row.assigned_to, row.owner_id, row.created_by].includes(uid) && !(row.assigned_to == null && row.owner_id == null && row.list_id == null)) {
       throw notFound()
     }
     if (def.key === 'mortgage_cases' && row.advisor_id !== uid && row.created_by !== uid) {

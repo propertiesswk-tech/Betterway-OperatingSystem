@@ -74,6 +74,7 @@ const PartnerAgentsPage = lazy(() => import('./pages/bw/PartnerAgentsPage').then
 const DigitalCardsPage = lazy(() => import('./pages/bw/DigitalCardsPage').then((m) => ({ default: m.DigitalCardsPage })));
 const FieldDutyPage = lazy(() => import('./pages/bw/FieldDutyPage').then((m) => ({ default: m.FieldDutyPage })));
 const FieldLiveMapPage = lazy(() => import('./pages/bw/FieldLiveMapPage').then((m) => ({ default: m.FieldLiveMapPage })));
+const CallingListsPage = lazy(() => import('./pages/bw/CallingListsPage').then((m) => ({ default: m.CallingListsPage })));
 const ColdCallingPage = lazy(() => import('./pages/bw/ColdCallingPage').then((m) => ({ default: m.ColdCallingPage })));
 const CrmHubPage = lazy(() => import('./pages/bw/CrmHubPage').then((m) => ({ default: m.CrmHubPage })));
 const CrmVaultPage = lazy(() => import('./pages/bw/CrmVaultPage').then((m) => ({ default: m.CrmVaultPage })));
@@ -338,6 +339,7 @@ export function App() {
           <Route path="/field-duty" element={<WrappedShellRoute><FieldDutyPage /></WrappedShellRoute>} />
           <Route path="/field-live" element={<WrappedShellRoute><FieldLiveMapPage /></WrappedShellRoute>} />
           <Route path="/cold-calling" element={<WrappedShellRoute><ColdCallingPage /></WrappedShellRoute>} />
+          <Route path="/calling-lists" element={<WrappedShellRoute><CallingListsPage /></WrappedShellRoute>} />
           <Route path="/cold-calling/followups" element={<WrappedShellRoute><ColdCallingPage /></WrappedShellRoute>} />
           <Route path="/crm" element={<WrappedShellRoute><CrmHubPage /></WrappedShellRoute>} />
           <Route path="/crm-hub" element={<WrappedShellRoute><CrmHubPage /></WrappedShellRoute>} />

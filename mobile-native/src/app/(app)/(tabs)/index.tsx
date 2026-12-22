@@ -144,6 +144,7 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
           onPress: () => router.push('/advisor-desk'),
           allowed: hasPerm(['mortgage.eligibility_run', 'crm.cold_calling_desk']),
         },
+        { key: 'calls', icon: 'call', label: 'Calls', onPress: () => router.push('/call-sheet'), allowed: hasPerm('crm.cold_calling_desk') },
         { key: 'elig', icon: 'approvals', label: 'Eligibility', onPress: () => router.push('/calculator'), allowed: hasPerm('mortgage.calculators_access') },
         {
           key: 'proposal',

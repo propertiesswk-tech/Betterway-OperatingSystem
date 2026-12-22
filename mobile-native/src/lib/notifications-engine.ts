@@ -202,6 +202,12 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null, current
     const id = leaveIdFromLink(clean);
     return id ? `/hr/leave?id=${id}` : clean.includes('tab=documents') ? '/hr/documents' : '/hr/leave';
   }
+  if (clean.startsWith('/cold-calling')) {
+    const listId = /[?&]listId=(\d+)/.exec(clean)?.[1];
+    return listId ? `/call-sheet?listId=${listId}` : '/call-sheet';
+  }
+  // Lists are uploaded and assigned on a large screen; the app's desk list opens it in the browser.
+  if (clean.startsWith('/calling-lists')) return '/desks';
   if (clean.startsWith('/check-in') || clean.startsWith('/os/qr-scanner')) return '/check-in';
   if (clean.startsWith('/day-close') || clean.startsWith('/os/attendance')) return '/day-close';
   if (

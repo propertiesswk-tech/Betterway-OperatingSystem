@@ -71,7 +71,7 @@ export function areasForEntity(entity: string): string[] {
 
 const ROUTES: [RegExp, string][] = [
   [/^(tasks|home\/tasks|work)(\/|$)/, 'tasks'],
-  [/^(follow-ups|intake|crm|crm-vault|pipeline\/leads|cold-calling|external-lines)(\/|$)/, 'leads'],
+  [/^(follow-ups|intake|crm|crm-vault|pipeline\/leads|cold-calling|calling-lists|external-lines)(\/|$)/, 'leads'],
   [/^(case-logins|pipeline|proposals|mortgage-desk\/valuations|mortgage-desk\/proposal|bank-forms|permanent-ref)(\/|$)/, 'cases'],
   [/^(daily-work|day-plan|day-log|owner-suite\/next-day-plan)(\/|$)/, 'day'],
   [/^(attendance|reception-qr)(\/|$)/, 'attendance'],
