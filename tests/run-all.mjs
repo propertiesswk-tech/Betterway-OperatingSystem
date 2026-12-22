@@ -38,6 +38,8 @@ const SUITES = auditOnly
       'tests/batch-d-social-and-apps.ts',
       'tests/strict-rbac-enforcement.ts',
       'tests/security-and-privacy.ts',
+      'tests/uae-compliance-rules.ts',
+      'tests/wave1-ref-coldcalling-academy.ts',
       'tests/company-vault-and-uae-standards.ts',
       'tests/inside-calling-e2e.ts',
       'tests/checkin-whatsapp-and-pipeline-e2e.ts',

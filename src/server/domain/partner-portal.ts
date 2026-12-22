@@ -244,7 +244,7 @@ export function createPartnerReferralForAgency(
     propertyPriceAed: input.propertyPriceAed,
     partnerRef: partner.partner_code,
     notes: clampString(input.note ?? '', 800),
-    marketingConsent: 'Opted in',
+    marketingConsent: 'Unknown',
   })
 
   const referral = createRecord(

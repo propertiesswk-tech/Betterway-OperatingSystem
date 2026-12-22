@@ -843,7 +843,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
           email: email || null,
           status: 'Qualified',
           source: 'Cold Call',
-          marketing_consent: 'Opted in',
+          marketing_consent: 'Unknown',
           owner_id: existing.assigned_to ?? existing.owner_id ?? actor.id,
           interest: 'Residential Purchase (Ready)',
           target_community: community,

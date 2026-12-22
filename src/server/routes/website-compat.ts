@@ -250,7 +250,7 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       partnerRef: parsed.partnerRef,
       advisorHint: tm?.email || 'manager@betterwaymortgages.ae',
       notes: parsed.notes,
-      marketingConsent: 'Opted in',
+      marketingConsent: 'Unknown',
       payloadJson: rawBody.slice(0, 8000),
     })
 

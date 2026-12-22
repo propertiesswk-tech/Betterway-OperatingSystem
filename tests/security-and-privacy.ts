@@ -159,6 +159,12 @@ try {
     assert.equal(q.get(`SELECT id FROM duty_location_batches WHERE id = ?`, old), undefined)
     assert.ok(q.get(`SELECT id FROM duty_location_batches WHERE id = ?`, recent))
 
+    // 12. Nobody is recorded as agreeing to marketing unless they said so.
+    const { upsertWebsiteLead } = await import('../src/server/domain/case-logins')
+    const consentOf = (id: unknown) => q.val(`SELECT marketing_consent FROM leads WHERE id = ?`, Number(id))
+    assert.equal(consentOf(upsertWebsiteLead({ contactName: 'Asked Nothing', contactPhone: '+971507778899' }).lead.id), 'Unknown')
+    assert.equal(consentOf(upsertWebsiteLead({ contactName: 'Said Yes', contactPhone: '+971507778800', marketingConsent: 'Opted in' }).lead.id), 'Opted in')
+
     await app.close()
   })
   console.log('PASS: security-and-privacy')

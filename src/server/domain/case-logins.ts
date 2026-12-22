@@ -207,7 +207,8 @@ export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
         email: contactEmail || null,
         status: 'New',
         source: clampString(input.source ?? 'betterwaymortgages.ae', 80) || 'betterwaymortgages.ae',
-        marketing_consent: input.marketingConsent ?? 'Opted in',
+        // Consent is recorded only when the person gave it. Asking for a mortgage is not a yes to marketing.
+        marketing_consent: input.marketingConsent ?? 'Unknown',
         owner_id: assignee?.id ?? null,
         interest: clampString(input.goal ?? 'Residential Purchase (Ready)', 80),
         residency: clampString(input.residency ?? 'expat_resident', 40),
