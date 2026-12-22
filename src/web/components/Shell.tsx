@@ -84,7 +84,7 @@ function writeStoredFolders(next: FolderOpenMap): void {
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { user, isOwner, logout, bwRole, sessionError, refreshMeta, rbacPermissions } = useMeta();
+  const { user, isOwner, logout, bwRole, sessionError, refreshMeta, rbacPermissions, openEntities } = useMeta();
   const { prefs, toggleTheme, updatePrefs, setDrawerOpen } = useUiCustomization();
   const {
     canEdit: canEditUi,
@@ -112,7 +112,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const userRef = useRef<HTMLDivElement>(null);
 
   const sections = useMemo(() => {
-    return navSections(user, rbacPermissions)
+    return navSections(user, rbacPermissions, openEntities)
       .filter((folder) => !isFolderHidden(folder.id))
       .map((folder) => ({
         ...folder,
@@ -125,10 +125,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           })),
       }))
       .filter((folder) => folder.items.length > 0);
-  }, [user, rbacPermissions, layoutTick, isFolderHidden, getFolderLabel, isNavItemHidden, getNavItemLabel]);
+  }, [user, rbacPermissions, openEntities, layoutTick, isFolderHidden, getFolderLabel, isNavItemHidden, getNavItemLabel]);
   const quickCreateItems = useMemo(
-    () => getQuickCreateItems(user, rbacPermissions),
-    [user, rbacPermissions],
+    () => getQuickCreateItems(user, rbacPermissions, openEntities),
+    [user, rbacPermissions, openEntities],
   );
   const activeFolderId = useMemo(() => findActiveSidebarFolder(pathname, sections), [pathname, sections]);
   const railItems = useMemo(

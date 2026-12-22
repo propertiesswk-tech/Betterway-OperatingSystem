@@ -1,3 +1,4 @@
+import { resolveOpenEntities } from '../../shared/entity-access'
 import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
 import {
@@ -172,7 +173,7 @@ export const onboardingKitsRoutes: FastifyPluginAsync = async app => {
         ? resolveEffectiveRbac('OWNER')
         : resolveEffectiveRbac(role, roleOverrides, userOv)
       const grantedPermissionKeys = RBAC_PERMISSIONS.filter(p => effective[p.key] === true).map(p => p.key)
-      const permittedFolders = resolvePermittedSidebarFolders(effective, isMemberOwner)
+      const permittedFolders = resolvePermittedSidebarFolders(effective, isMemberOwner, resolveOpenEntities(role, roleOverrides, userOv))
 
       const card = cardByUserId.get(uid) || cardByEmail.get(emailLower)
       const empCode = String(u.emp_code || `BW-${String(uid).padStart(3, '0')}`)

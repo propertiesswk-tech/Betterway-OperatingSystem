@@ -201,10 +201,10 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 }
 
 function RbacRouteGuard({ children }: { children: React.ReactNode }) {
-  const { rbacPermissions, isOwner, loading } = useMeta();
+  const { rbacPermissions, openEntities, isOwner, loading } = useMeta();
   const location = useLocation();
   if (loading) return <BrandSplashScreen message="Verifying Owner access policy…" />;
-  const verdict = canAccessRoutePath(location.pathname, rbacPermissions, isOwner);
+  const verdict = canAccessRoutePath(location.pathname, rbacPermissions, isOwner, openEntities);
   if (!verdict.allowed) {
     const homeHref = isOwner ? '/owner' : '/home';
     return (

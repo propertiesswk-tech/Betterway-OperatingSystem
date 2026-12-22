@@ -15,7 +15,8 @@ import {
   resolveEffectiveRbac,
   resolvePermittedSidebarFolders,
 } from '../src/shared/rbac-matrix'
-import { BW_ALL_ROLES } from '../src/shared/bw-staff-access'
+import { BW_ALL_ROLES, type BwRole } from '../src/shared/bw-staff-access'
+import { resolveOpenEntities } from '../src/shared/entity-access'
 import { ENTITY_LIST } from '../src/shared/entities'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -99,6 +100,25 @@ for (const role of BW_ALL_ROLES.filter(r => r !== 'OWNER')) {
     assert.ok(verdict.allowed, `${role} sees "${item.label}" in the sidebar but ${item.path} needs "${verdict.requiredLabel}"`)
   }
 }
+
+// 6b. Record pages the server refuses to load are hidden, and Owner grants bring them back.
+const deskIds = (role: BwRole, userOv: Record<string, boolean> = {}) =>
+  resolvePermittedSidebarFolders(resolveEffectiveRbac(role, null, userOv), role === 'OWNER', resolveOpenEntities(role, null, userOv))
+    .flatMap(f => f.desks)
+    .map(d => d.id)
+const CLOSING_DESKS = ['sb-mw-fol', 'sb-mw-noc', 'sb-mw-manager-cheques', 'sb-mw-dld-transfer', 'sb-mw-refunds']
+for (const id of CLOSING_DESKS) {
+  assert.ok(!deskIds('TEAM_MANAGER').includes(id), `TEAM_MANAGER cannot load ${id}, so it must be hidden`)
+  assert.ok(!deskIds('ADVISOR').includes(id), `ADVISOR cannot load ${id}, so it must be hidden`)
+  assert.ok(deskIds('OPERATIONS_MANAGER').includes(id), `OPERATIONS_MANAGER must keep ${id}`)
+  assert.ok(deskIds('OFFICE_ADMIN').includes(id), `OFFICE_ADMIN must keep ${id}`)
+  assert.ok(deskIds('OWNER').includes(id), `OWNER must keep ${id}`)
+}
+assert.ok(deskIds('TEAM_MANAGER', { 'pipeline.withdrawals_request': true }).includes('sb-mw-refunds'), 'An Owner grant shows the desk again')
+const managerRbac = resolveEffectiveRbac('TEAM_MANAGER')
+const managerOpen = resolveOpenEntities('TEAM_MANAGER')
+assert.equal(canAccessRoutePath('/e/deal_withdrawals/5', managerRbac, false, managerOpen).allowed, false)
+assert.equal(canAccessRoutePath('/e/mortgage_cases/5', managerRbac, false, managerOpen).allowed, true)
 
 // 7. Owners see every folder; owner-only desks stay with owners.
 const ownerView = resolvePermittedSidebarFolders(resolveEffectiveRbac('OWNER'), true)

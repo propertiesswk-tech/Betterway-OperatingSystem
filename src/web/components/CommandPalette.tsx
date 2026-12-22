@@ -14,7 +14,7 @@ interface SearchHit {
 }
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { user, rbacPermissions, hasPerm } = useMeta();
+  const { user, rbacPermissions, openEntities, hasPerm } = useMeta();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [remoteHits, setRemoteHits] = useState<SearchHit[]>([]);
@@ -86,7 +86,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   const navMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const visible = BW_NAV.filter((n) => canAccessNavItem(n, user, rbacPermissions));
+    const visible = BW_NAV.filter((n) => canAccessNavItem(n, user, rbacPermissions, openEntities));
     if (!q) return visible.slice(0, 12);
     return visible
       .filter((n) => {
@@ -94,7 +94,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         return hay.includes(q);
       })
       .slice(0, 12);
-  }, [query, user, rbacPermissions]);
+  }, [query, user, rbacPermissions, openEntities]);
 
   if (!open) return null;
 

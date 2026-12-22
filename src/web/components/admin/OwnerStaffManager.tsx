@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { BW_ALL_ROLES, BW_CORPORATE_DOMAIN, type BwRole } from '@shared/bw-staff-access';
 import { RBAC_MODULES, RBAC_PERMISSIONS, resolveEffectiveRbac, type RbacUserOverrideMap } from '@shared/rbac-matrix';
+import { resolveOpenEntities } from '@shared/entity-access';
 import { previewSidebarFoldersForRbac } from '../../bw/nav';
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '../../lib/api';
 import { useMeta } from '../../lib/meta';
@@ -208,19 +209,20 @@ export function OwnerStaffManager({
     }
   }
 
-  const permEffectivePreview = useMemo(() => {
-    if (!permTarget) return {};
+  const permVisibleFolders = useMemo(() => {
+    if (!permTarget) return [];
     const cleanOv: RbacUserOverrideMap = {};
     for (const [k, v] of Object.entries(permDraft)) {
       if (typeof v === 'boolean') cleanOv[k] = v;
     }
-    return resolveEffectiveRbac(permTarget.role, { [permTarget.role]: permRoleOverrides }, cleanOv);
+    const { role } = permTarget;
+    const roleOv = { [role]: permRoleOverrides };
+    return previewSidebarFoldersForRbac(
+      role,
+      resolveEffectiveRbac(role, roleOv, cleanOv),
+      resolveOpenEntities(role, roleOv, cleanOv),
+    );
   }, [permTarget, permDraft, permRoleOverrides]);
-
-  const permVisibleFolders = useMemo(
-    () => (permTarget ? previewSidebarFoldersForRbac(permTarget.role, permEffectivePreview) : []),
-    [permTarget, permEffectivePreview],
-  );
 
   async function handleSaveStaffPerms() {
     if (!permTarget) return;

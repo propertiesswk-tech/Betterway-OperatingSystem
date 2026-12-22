@@ -79,6 +79,8 @@ export interface MetaContextValue {
   rbacPermissions: Record<string, boolean>;
   modules: string[];
   entities: Record<string, WebEntityDef>;
+  /** Record types the server lets this person open; undefined until the server has sent the list. */
+  openEntities: ReadonlySet<string> | undefined;
   pipelineStages: PipelineStageDef[];
   settings: Record<string, unknown>;
   loginWithToken: (token: string) => Promise<void>;
@@ -289,6 +291,11 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
     [user, rbacPermissions, isOwner],
   );
 
+  const openEntities = useMemo(() => {
+    const keys = Object.keys(entities);
+    return keys.length > 0 ? new Set(keys) : undefined;
+  }, [entities]);
+
   const value = useMemo<MetaContextValue>(
     () => ({
       loading,
@@ -304,6 +311,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       rbacPermissions,
       modules,
       entities,
+      openEntities,
       pipelineStages,
       settings,
       loginWithToken,
@@ -325,6 +333,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
       rbacPermissions,
       modules,
       entities,
+      openEntities,
       pipelineStages,
       settings,
       loginWithToken,

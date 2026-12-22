@@ -61,6 +61,7 @@ import {
 import { BwRole, isOwnerBwUser, resolveBwRole } from '@shared/bw-staff-access';
 import {
   canAccessPermission,
+  canOpenEntityPath,
   NAV_ITEM_PERMISSIONS,
   resolveEffectiveRbac,
   type RbacPermRequirement,
@@ -73,6 +74,8 @@ import {
 import { readNavLayout } from '../lib/navLayout';
 
 type NavUser = { role?: string; bw_role?: string; email?: string } | null;
+/** Record types this person can open (`useMeta().openEntities`); undefined until known. */
+type OpenEntities = ReadonlySet<string>;
 type Accent = 'emerald' | 'gold' | 'navy' | 'slate';
 
 export type SidebarFolderId = CatalogFolderId;
@@ -254,34 +257,36 @@ function effectivePermissions(user: NonNullable<NavUser>, rbacPermissions?: Reco
 }
 
 export function canAccessNavItem(
-  item: Pick<BwNavItem, 'id' | 'ownerOnly' | 'nonOwnerOnly' | 'requiredPermission'>,
+  item: Pick<BwNavItem, 'id' | 'path' | 'ownerOnly' | 'nonOwnerOnly' | 'requiredPermission'>,
   user: NavUser,
   rbacPermissions?: Record<string, boolean> | null,
+  openEntities?: OpenEntities,
 ): boolean {
   if (!user) return false;
   const owner = isOwnerBwUser(user);
   if (item.nonOwnerOnly) return !owner;
   if (item.ownerOnly) return owner;
   if (owner) return true;
+  if (!canOpenEntityPath(item.path, openEntities)) return false;
   const reqPerm = item.requiredPermission ?? NAV_ITEM_PERMISSIONS[item.id];
   if (!reqPerm) return true;
   return canAccessPermission(effectivePermissions(user, rbacPermissions), reqPerm, false);
 }
 
-export function getVisibleNavItems(user: NavUser, rbacPermissions?: Record<string, boolean> | null): BwNavItem[] {
-  return BW_NAV.filter((item) => canAccessNavItem(item, user, rbacPermissions));
+export function getVisibleNavItems(user: NavUser, rbacPermissions?: Record<string, boolean> | null, openEntities?: OpenEntities): BwNavItem[] {
+  return BW_NAV.filter((item) => canAccessNavItem(item, user, rbacPermissions, openEntities));
 }
 
-export function getQuickCreateItems(user: NavUser, rbacPermissions?: Record<string, boolean> | null): QuickCreateItem[] {
-  return QUICK_CREATE.filter((q) => canAccessNavItem(q, user, rbacPermissions));
+export function getQuickCreateItems(user: NavUser, rbacPermissions?: Record<string, boolean> | null, openEntities?: OpenEntities): QuickCreateItem[] {
+  return QUICK_CREATE.filter((q) => canAccessNavItem(q, user, rbacPermissions, openEntities));
 }
 
 /** Sidebar folders this person can open, without desks they hid on this browser. */
-export function navSections(user: NavUser, rbacPermissions?: Record<string, boolean> | null): SidebarFolderSection[] {
+export function navSections(user: NavUser, rbacPermissions?: Record<string, boolean> | null, openEntities?: OpenEntities): SidebarFolderSection[] {
   const { hiddenIds } = readNavLayout();
   return SIDEBAR_FOLDERS.map((folder) => ({
     ...folder,
-    items: folder.items.filter((item) => canAccessNavItem(item, user, rbacPermissions) && !hiddenIds.includes(item.id)),
+    items: folder.items.filter((item) => canAccessNavItem(item, user, rbacPermissions, openEntities) && !hiddenIds.includes(item.id)),
   })).filter((folder) => folder.items.length > 0);
 }
 
@@ -290,12 +295,13 @@ export function launcherApps(
   user: NavUser,
   includeHidden = false,
   rbacPermissions?: Record<string, boolean> | null,
+  openEntities?: OpenEntities,
 ): SidebarFolderSection[] {
   const { hiddenIds } = readNavLayout();
   return SIDEBAR_FOLDERS.map((folder) => ({
     ...folder,
     items: folder.items.filter(
-      (item) => canAccessNavItem(item, user, rbacPermissions) && (includeHidden || !hiddenIds.includes(item.id)),
+      (item) => canAccessNavItem(item, user, rbacPermissions, openEntities) && (includeHidden || !hiddenIds.includes(item.id)),
     ),
   })).filter((folder) => folder.items.length > 0);
 }
@@ -306,6 +312,7 @@ export function launcherApps(
 export function previewSidebarFoldersForRbac(
   role: BwRole,
   effectiveRbac: Record<string, boolean>,
+  openEntities: ReadonlySet<string>,
 ): Array<{ id: SidebarFolderId; title: string; items: Array<{ id: string; label: string; path: string }> }> {
   const isOwner = role === 'OWNER';
   return SIDEBAR_FOLDERS.map((folder) => {
@@ -314,7 +321,7 @@ export function previewSidebarFoldersForRbac(
         if (item.nonOwnerOnly) return !isOwner;
         if (item.ownerOnly) return isOwner;
         if (isOwner) return true;
-        return canAccessPermission(effectiveRbac, NAV_ITEM_PERMISSIONS[item.id], false);
+        return canAccessPermission(effectiveRbac, NAV_ITEM_PERMISSIONS[item.id], false) && canOpenEntityPath(item.path, openEntities);
       })
       .map((i) => ({ id: i.id, label: i.label, path: i.path }));
     return { id: folder.id, title: folder.title, items };

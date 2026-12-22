@@ -7,7 +7,7 @@ import { useMeta } from '../../lib/meta';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 
 export function UnifiedSearchPage() {
-  const { user, rbacPermissions, hasPerm } = useMeta();
+  const { user, rbacPermissions, openEntities, hasPerm } = useMeta();
   const [query, setQuery] = useState('');
   const [cases, setCases] = useState<Array<{ id: number; case_no?: string; client_name?: string; stage?: string }>>([]);
   const [leads, setLeads] = useState<Array<{ id: number; lead_no?: string; company?: string; status?: string }>>([]);
@@ -19,10 +19,10 @@ export function UnifiedSearchPage() {
   const matchingDesks = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return getVisibleNavItems(user, rbacPermissions)
+    return getVisibleNavItems(user, rbacPermissions, openEntities)
       .filter((item) => `${item.label} ${item.description} ${(item.keywords || []).join(' ')}`.toLowerCase().includes(q))
       .slice(0, 8);
-  }, [query, user, rbacPermissions]);
+  }, [query, user, rbacPermissions, openEntities]);
 
   async function runSearch(e: React.FormEvent) {
     e.preventDefault();

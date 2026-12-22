@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Landmark, Plus, RefreshCw, TrendingUp } from 'lucide-react';
 import { apiGet } from '../../lib/api';
+import { useMeta } from '../../lib/meta';
 import { fmtCompactMoney, fmtDate, fmtMoney } from '../../lib/format';
 import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge, TabsBar } from '../../ui/kit';
 
@@ -31,6 +32,8 @@ const CLOSING_TABS: Array<{ id: ClosingTabKey; label: string; entity: string; ti
 ];
 
 export function SalesDisbursalPage() {
+  const { openEntities } = useMeta();
+  const visibleTabs = CLOSING_TABS.filter((t) => !openEntities || openEntities.has(t.entity));
   const [tab, setTab] = useState<ClosingTabKey>('mandates');
   const [deals, setDeals] = useState<Array<Record<string, unknown>>>([]);
   const [records, setRecords] = useState<Array<Record<string, unknown>>>([]);
@@ -92,7 +95,7 @@ export function SalesDisbursalPage() {
       <TabsBar
         value={tab}
         onChange={setTab}
-        tabs={CLOSING_TABS.map((t) => ({ id: t.id, label: t.label }))}
+        tabs={visibleTabs.map((t) => ({ id: t.id, label: t.label }))}
       />
 
       <SectionCard title={`${activeMeta.label} (${records.length})`} subtitle={`Entity: ${activeMeta.entity}`}>
