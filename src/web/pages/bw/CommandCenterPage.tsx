@@ -45,7 +45,7 @@ export function CommandCenterPage() {
       <PageHeader
         eyebrow="Live Operations"
         title="Command Center"
-        subtitle={`Real-time SLA monitoring, lender bottlenecks & DIFC team pulse${data?.today ? ` • ${data.today}` : ''}.`}
+        subtitle={`What is late, which bank is slow, and what the team is doing${data?.today ? ` • ${data.today}` : ''}.`}
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh

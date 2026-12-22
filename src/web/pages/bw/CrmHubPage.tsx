@@ -167,6 +167,7 @@ export function CrmHubPage() {
 
   // Vault assignment draft map
   const [assignDraft, setAssignDraft] = useState<Record<number, string>>({});
+  const [shareDraft, setShareDraft] = useState<Record<number, boolean>>({});
 
   // Routing rule form
   const [ruleName, setRuleName] = useState('');
@@ -250,8 +251,11 @@ export function CrmHubPage() {
     const targetUid = Number(assignDraft[vaultId] || team[0]?.id || 0);
     if (!targetUid) return;
     try {
-      await apiPost(`/api/crm-vault/leads/${vaultId}/assign`, { user_id: targetUid });
-      toast.success('Vault lead assigned to advisor');
+      await apiPost(`/api/crm-vault/leads/${vaultId}/assign`, {
+        user_id: targetUid,
+        share_mode: shareDraft[vaultId] ? 'unmasked' : 'masked',
+      });
+      toast.success(shareDraft[vaultId] ? 'Assigned. The advisor can see the name and number.' : 'Assigned. The name and number stay hidden from the advisor.');
       load();
     } catch (err) {
       toast.error(err);
@@ -403,7 +407,7 @@ export function CrmHubPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricTile label="Active CRM Leads" value={leads.length} hint="Permanent BW-REF tracked" tone="navy" />
         <MetricTile label="Qualified / Proposal" value={qualifiedCount} hint={`${loggedInCount} Case Logged In`} tone="gold" />
-        <MetricTile label="Encrypted Vault Leads" value={vaultLeads.length} hint="PDPL masked allocation" tone="emerald" />
+        <MetricTile label="Protected clients" value={vaultLeads.length} hint="Names and numbers hidden" tone="emerald" />
         <MetricTile
           label="Data Hygiene Score"
           value={`${hygieneAudit.completeScore}%`}
@@ -491,7 +495,7 @@ export function CrmHubPage() {
                 <option value="WhatsApp">WhatsApp</option>
                 <option value="Partner Agency Referral">Partner Agency Referral</option>
                 <option value="Developer Referral">Developer Referral</option>
-                <option value="Walk-in">DIFC Walk-In</option>
+                <option value="Walk-in">Walk-in</option>
                 <option value="Inbound Call">Inbound Call</option>
                 <option value="Cold Call">Cold Call</option>
               </select>
@@ -633,9 +637,9 @@ export function CrmHubPage() {
 
       {/* Tab 3: Client Vault Assignment */}
       {tab === 'vault_assign' && (
-        <SectionCard title={`Encrypted Client Vault Assignment (${vaultLeads.length})`} subtitle="Allocate hidden HNW vault leads to licensed mortgage advisors">
+        <SectionCard title={`Protected clients (${vaultLeads.length})`} subtitle="Give a protected client to an advisor. The name and number stay hidden unless you share them.">
           {vaultLeads.length === 0 ? (
-            <div className="py-5 text-xs text-[var(--bwos-muted,#516075)]">No encrypted CRM vault leads loaded.</div>
+            <div className="py-5 text-xs text-[var(--bwos-muted,#516075)]">No protected clients yet.</div>
           ) : (
             <div className="space-y-2 text-xs">
               {vaultLeads.map((v) => (
@@ -664,6 +668,14 @@ export function CrmHubPage() {
                             </option>
                           ))}
                         </select>
+                        <label className="inline-flex items-center gap-1.5 text-[11px]">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(shareDraft[v.id])}
+                            onChange={(e) => setShareDraft((d) => ({ ...d, [v.id]: e.target.checked }))}
+                          />
+                          Share name and number
+                        </label>
                         <CorporateActionButton variant="primary" size="sm" icon={<UserCheck className="w-3.5 h-3.5" />} onClick={() => assignVaultLead(v.id)}>
                           Assign
                         </CorporateActionButton>

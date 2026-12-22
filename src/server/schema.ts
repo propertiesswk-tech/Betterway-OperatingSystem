@@ -1792,6 +1792,10 @@ function ensureRuntimeColumns() {
     db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_callback ON cold_calls(callback_at)`)
     db.exec(`CREATE INDEX IF NOT EXISTS ix_cold_calls_list ON cold_calls(list_name)`)
   }
+  if (tableExists('calling_lists')) {
+    ensureColumn('calling_lists', 'dncr_checked_at', 'TEXT')
+    ensureColumn('calling_lists', 'dncr_checked_by', "TEXT NOT NULL DEFAULT ''")
+  }
   if (tableExists('social_campaigns')) {
     ensureColumn('social_campaigns', 'hashtags', "TEXT NOT NULL DEFAULT ''")
     ensureColumn('social_campaigns', 'platforms_json', "TEXT NOT NULL DEFAULT '[]'")

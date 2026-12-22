@@ -42,7 +42,7 @@ export function MobileAppHomeCard() {
           <QrCode className="w-5 h-5 text-[#0E6954] shrink-0" />
           <div className="min-w-0">
             <div className="text-xs font-bold truncate">Reception QR</div>
-            <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)] truncate">DIFC Desk Check-In</div>
+            <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)] truncate">Office check-in</div>
           </div>
         </Link>
       </div>

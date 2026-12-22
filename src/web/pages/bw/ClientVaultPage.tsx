@@ -255,7 +255,7 @@ export function ClientVaultPage() {
       {/* Top KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <MetricTile label="Vaulted Cases" value={cases.length} hint="Active BW-REF folders" tone="navy" />
-        <MetricTile label="Mandatory Verified" value={totalMandatoryVerified} hint="CBUAE compliant papers" tone="emerald" />
+        <MetricTile label="Mandatory Verified" value={totalMandatoryVerified} hint="Checked papers" tone="emerald" />
         <MetricTile label="Awaiting Verification" value={totalPendingReview} hint="Uploaded by client/staff" tone="gold" />
         <MetricTile label="Rejected / Attention" value={totalRejected} hint="Needs fresh upload" tone={totalRejected > 0 ? 'red' : 'default'} />
       </div>

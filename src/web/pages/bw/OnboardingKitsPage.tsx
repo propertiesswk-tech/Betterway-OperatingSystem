@@ -205,7 +205,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     primaryKpi: '100% Reception Attendance Accuracy, Clean Tax Invoice / Expense Ledgers & Timely Master Log Proposals',
     day1: [
       'Activate @betterwaymortgages.ae login, enable 2FA in /profile, and upload mandatory HR documents in /company-vault.',
-      'Verify Dubai HQ Reception Rotating QR Poster (/reception-qr/poster) and Hikvision biometric punch feed.',
+      'Check the reception poster (/reception-qr/poster) and the reception check-in screen (/reception-qr).',
       'Review UAE Office Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST · Sun Off) in /admin/settings.',
       'Download personal NFC Metal card, Office ID Lanyard Badge, and paste Google Workspace HTML Email Signature.',
     ],
@@ -226,7 +226,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'Inbound Lead Assignment < 15 mins · Complex Structuring & 3-Bank Proposal Review < 4 hrs',
     primaryKpi: 'Team Pre-Approval-to-FOL Conversion %, Disbursal Target Achievement & Partner Broker Growth',
     day1: [
-      'Sign in to Betterway OS Web, install Betterway OS v4.11.0 & Betterway Inside v1.3.5 mobile apps, and configure 2FA.',
+      'Sign in to Betterway OS Web, install the Betterway OS and Betterway Inside mobile apps, and configure 2FA.',
       'Upload mandatory UAE HR & DET/brokerage credentials in /company-vault.',
       'Review /crm Permanent BW-REF Ledger, lead routing rules (/e/lead_routing_rules), and /pipeline 12-Step Deals Board.',
       'Install personal Google Workspace HTML Email Signature, LinkedIn Banner, and NFC Metal Digital Card.',
@@ -248,7 +248,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'Bank Case Login < 4 hrs of Complete Vault · Valuation / FOL / DLD Milestone Updates Same-Day',
     primaryKpi: 'Bank Turnaround Days (Login -> Pre-Approval -> FOL -> Disbursal) & Zero Document Rejection Rework',
     day1: [
-      'Activate @betterwaymortgages.ae workspace, configure 2FA, and pair Betterway Inside v1.3.5 for bank RM & advisor calls.',
+      'Activate @betterwaymortgages.ae workspace, configure 2FA, and sign in to Betterway Inside for team calls.',
       'Upload mandatory HR documents to /company-vault and download Office ID Badge & Google Workspace signature.',
       'Inspect /coordinator 5-Tab Case Login Workbench, /client-vault 18-Doc CBUAE checklist, and /pipeline.',
       'Review live 24-bank EIBOR rate matrices and bank submission templates.',
@@ -270,14 +270,14 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'New-Hire Onboarding Kit & Vault Setup Day 1 · Zero Visa/EID Expiry Breach · WPS (.SIF) by 28th',
     primaryKpi: '100% MOHRE / GDRFA / DHA Compliance, Staff Vault Completion % & Academy Certification Rate',
     day1: [
-      'Sign in via @betterwaymortgages.ae, enable TOTP 2FA, and review /team 7-Tab 360° Staff HR Dossiers.',
+      'Sign in via @betterwaymortgages.ae, turn on two-step sign-in, and review the staff files in /team.',
       'Inspect /company-vault Staff HR Document Vault (11 statutory UAE slots per employee) & Unified Expiry Radar.',
-      'Verify Reception Rotating QR (/reception-qr) & UAE Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST).',
+      'Check the reception check-in screen (/reception-qr) & UAE Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST).',
       'Export your personal Digital Asset Suite from Tab 5 and configure Gmail signature.',
     ],
     week1: [
       'Verify Emirates ID, UAE Residence Visa, Passport, MOHRE Contract, Medical Card & WPS IBAN letters for every seat.',
-      'Generate test MOHRE Wage Protection System (.SIF) file and run UAE Art. 51 EOSB calculations in /team.',
+      'Prepare the monthly salary file (WPS) and run UAE Art. 51 EOSB calculations in /team.',
       'Issue personalized Onboarding Kits & Printable Office ID Lanyard Badges from /onboarding-kits for all active staff.',
       'Generate official HR employment certificates & NOC letters using the 40-template Document Studio (/studio).',
     ],
@@ -289,24 +289,24 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
   },
   IT_MARKETING: {
     reportingTo: 'Co-Owners / Managing Partners',
-    slaTarget: 'Website Rate & Campaign Publishing < 1 hr · HMAC Lead Intake & Social Media Hub 100% Uptime',
+    slaTarget: 'Website Rate & Campaign Publishing < 1 hr · Website enquiries and Social Media Hub checked daily',
     primaryKpi: 'Inbound Verified Borrower Leads, 7-Platform Team Social Compliance & Zero Brand Governance Drift',
     day1: [
       'Activate @betterwaymortgages.ae account, enable 2FA, and upload HR onboarding documents in /company-vault.',
       'Inspect 6-Tab Website CMS Studio (/website-studio) managing betterwaymortgages.ae banners, rates, SEO & team directory.',
-      'Review /integrations (Google Workspace, 7-Provider AI Omni-Router, Cloud PBX, WhatsApp & HMAC intake).',
+      'Review /integrations (Google Workspace, AI helper, WhatsApp and website enquiries).',
       'Download personal Digital Asset Suite (NFC Card, LinkedIn Banner, Video Backdrop & Gmail HTML Signature).',
     ],
     week1: [
       'Sync live CBUAE EIBOR & 24-bank featured mortgage products to betterwaymortgages.ae.',
       'Launch a 7-platform team post pack in /social-media and review advisor video/reel submissions.',
       'Test smart bulk CSV / WhatsApp lead imports into /crm with automatic permanent BW-REF minting.',
-      'Verify latest Android APK & iOS Safari PWA install flows on /mobile-apps, /get-app, and /get-inside.',
+      'Check that the apps install from /mobile-apps, /get-app and /get-inside.',
     ],
     days306090: [
-      'Day 30: Maintain 100% Sovereign DIFC brand consistency (DET 1193921 · DUL CC5804 · AED 0 Residential Client Fee).',
+      'Day 30: Maintain brand consistency (DET 1193921 · DUL CC5804 · AED 0 Residential Client Fee).',
       'Day 60: Optimize organic & campaign lead-to-eligibility conversion funnels with Sales Team Manager.',
-      'Day 90: Complete Betterway Academy Certification and quarterly cybersecurity / PDPL webhook audit.',
+      'Day 90: Complete Betterway Academy Certification and the quarterly security and data protection review.',
     ],
   },
   ADVISOR: {
@@ -314,8 +314,8 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'New Lead First Contact < 15 mins · CBUAE Eligibility & 3-Bank Proposal < 2 hrs · Daily Follow-Ups 100%',
     primaryKpi: 'Monthly Disbursed Mortgage Volume (AED), Lead-to-FOL Conversion % & 5-Star Client Advocacy',
     day1: [
-      'Sign in with @betterwaymortgages.ae on Web, Betterway OS mobile app (v4.11.0), and Betterway Inside dialer (v1.3.5).',
-      'Exempt Betterway Inside from Android battery optimization so incoming LiveKit calls & lead alerts ring on lock screen.',
+      'Sign in with @betterwaymortgages.ae on Web, the Betterway OS app and the Betterway Inside app.',
+      'Turn off battery saving for Betterway Inside, so team calls and lead alerts ring when the phone is locked.',
       'Upload your 11 UAE HR documents in /company-vault (Passport, Visa, Emirates ID, MOHRE Contract, Signed NDA, WPS IBAN).',
       'Download your NFC Metal Card, LinkedIn Cover, Video Backdrop, Office ID Badge & paste your Gmail HTML Signature.',
     ],
@@ -726,7 +726,7 @@ export function OnboardingKitsPage() {
       clientPhone: formatUaePhone(selectedMember.phone),
       advisorName: std.companyName,
       advisorTitle: `DET Licence ${std.detLicence} · DUL ${std.dulNumber} · ${std.domain}`,
-      executiveSummary: `Official Sovereign DIFC onboarding pack dynamically generated from live Betterway OS database credentials for ${selectedMember.name} (${selectedMember.empCode} · ${selectedMember.roleLabel}). Governs UAE statutory duty schedule (${std.dutySchedule.summary}), mandatory HR Vault uploads, authorized Owner RBAC desks, and Web/Mobile operating standards.`,
+      executiveSummary: `Onboarding pack for ${selectedMember.name} (${selectedMember.empCode} · ${selectedMember.roleLabel}). Governs UAE statutory duty schedule (${std.dutySchedule.summary}), mandatory HR Vault uploads, authorized Owner RBAC desks, and Web/Mobile operating standards.`,
       metrics: [
         { label: 'Employee Code', value: selectedMember.empCode },
         { label: 'Role Tier', value: selectedMember.role },
@@ -918,7 +918,7 @@ export function OnboardingKitsPage() {
           'DocumentPreviewStudio Controls: Every proposal, calculator sheet, HR dossier, and onboarding kit opens in DocumentPreviewStudio where you can edit any text/table cell inline and toggle visibility of logos, licence headers, KPI strips, notes, or signatures.',
           'Blind Proposal Mode: Mask bank names as "Tier-1 UAE Bank A / B / C" when presenting initial rate structures before mandate sign-off.',
           'Multi-Format Export: Export any studio packet in 1 click to Print / Chromium PDF, Word (.doc/.docx), Standalone Letterhead HTML, CSV, or WhatsApp executive summary.',
-          'Customise UI (/customise-ui): Switch between Warm DIFC Alabaster Light (#F1EFE9) and Midnight Navy Dark (#070E1A), toggle English LTR / Arabic RTL, and pin favorite desks.',
+          'Customise UI (/customise-ui): Switch between light and dark, toggle English LTR / Arabic RTL, and pin favorite desks.',
         ],
       },
       {
@@ -987,7 +987,7 @@ export function OnboardingKitsPage() {
     <CorporatePageTransition className="space-y-5 min-w-0">
       <div data-testid="onboarding-kits-page" className="space-y-5 min-w-0">
         <PageHeader
-          eyebrow="Sovereign DIFC People & Brand Enablement"
+          eyebrow="Welcome to Betterway"
           title="Onboarding & Digital Asset Kits Hub"
           subtitle={`Live database-driven role onboarding kits, Betterway OS Web & Mobile operating manuals, and 1-click personal brand assets · DET ${BW_DET_LICENCE} · DUL ${BW_DUL_NUMBER}.`}
           badge={<StatusPill label="Live DB Synced · Zero Static Names" tone="emerald" />}
@@ -1861,11 +1861,11 @@ export function OnboardingKitsPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div className="lg:col-span-6 min-w-0">
                 <SectionCard
-                  title="1. Studio DIFC Portrait & 1080×1080 Square Avatar"
+                  title="1. Portrait and square avatar"
                   subtitle={
                     selectedMember.avatarUrl
-                      ? 'Regenerated DIFC studio portrait + framed 1080×1080 corporate avatar'
-                      : 'Sovereign DIFC monogram avatar (automatically upgrades when studio portrait is present)'
+                      ? 'Studio portrait and framed 1080×1080 avatar'
+                      : 'Initials avatar, replaced when a portrait is added'
                   }
                   actions={<ImageIcon className="w-4 h-4 text-[#0E6954]" />}
                 >
@@ -2046,7 +2046,7 @@ export function OnboardingKitsPage() {
 
             {/* Asset 3: Executive Alabaster Cotton Business Card */}
             <SectionCard
-              title="3. Executive Alabaster Cotton Business Card — 600gsm Warm DIFC Stock"
+              title="3. Executive Alabaster Cotton Business Card — 600gsm cotton stock"
               subtitle="CR80 1050×662 Alabaster & Sovereign Emerald front and QR back"
               actions={<Award className="w-4 h-4 text-[#0E6954]" />}
             >

@@ -165,7 +165,9 @@ try {
     assert.equal((await assign(as.adv1, { userIds: [adv1.id] })).status, 403)
     assert.equal((await assign(as.hr, { userIds: [byRole('IT_MARKETING')[0]!.id] })).status, 400, 'only people who can call')
     assert.equal((await assign(as.hr, { userIds: [] })).status, 400)
-    const first = (await assign(as.hr, { userIds: [adv1.id, adv2.id], count: 101 })).body
+    assert.equal((await assign(as.hr, { userIds: [adv1.id], count: 1 })).status, 400, 'the Do Not Call Registry check is confirmed first')
+    const first = (await assign(as.hr, { userIds: [adv1.id, adv2.id], count: 101, dncrChecked: true })).body
+    assert.ok(first.list.dncrCheckedAt, 'and is asked once for each list')
     assert.deepEqual(first.given.map((g: any) => [g.id, g.numbers]), [[adv1.id, 50], [adv2.id, 51]])
     assert.equal(first.list.assigned, 101)
     const mine = await sheet(as.adv1, `listId=${list.id}`)

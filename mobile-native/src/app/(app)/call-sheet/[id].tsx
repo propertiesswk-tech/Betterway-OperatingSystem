@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
 import { Button, Card, Chip, ErrorBanner, Field, Row, SectionHeader, Skeleton, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
+import { waDigits } from '@/lib/contact';
 import { dayLabel, eventTime, shiftDate, todayDubai } from '@/lib/format';
 import { CALL_OUTCOMES, OUTCOME_LABEL } from '@/lib/shared/calling-lists';
 import { space, useTheme } from '@/lib/theme';
@@ -42,10 +43,20 @@ function CallReport({ id }: { id: string }) {
   const [time, setTime] = useState('10:00');
   const [busy, setBusy] = useState(false);
   const d = one.data;
-  const digits = d?.row.phone.replace(/\D/g, '') ?? '';
   const again = outcome === 'callback' || outcome === 'follow_up';
   const dayOk = /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day));
   const timeOk = /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+
+  // The server checks the UAE marketing rules (hours, do not call, call limits) before the phone or WhatsApp opens.
+  const start = async (channel: 'call' | 'message') => {
+    try {
+      const { dial } = await api<{ dial: string }>(`/cold-calling/${encodeURIComponent(id)}/start`, { body: { channel } });
+      await Linking.openURL(channel === 'call' ? `tel:${dial.replace(/[^\d+*#]/g, '')}` : `https://wa.me/${waDigits(dial)}`);
+    } catch (err) {
+      warn();
+      Alert.alert(channel === 'call' ? 'Do not call now' : 'Do not message now', (err as Error).message);
+    }
+  };
 
   const save = async (next: boolean) => {
     if (again && (day || outcome === 'callback') && !(dayOk && timeOk)) {
@@ -91,9 +102,12 @@ function CallReport({ id }: { id: string }) {
             </Txt>
           </View>
           <Row style={{ gap: space.sm }}>
-            <Button icon="call" title="Call" onPress={() => void Linking.openURL(`tel:+${digits}`)} />
-            <Button kind="secondary" icon="chat" title="WhatsApp" onPress={() => void Linking.openURL(`https://wa.me/${digits}`)} />
+            <Button icon="call" title="Call" onPress={() => void start('call')} />
+            <Button kind="secondary" icon="chat" title="WhatsApp" onPress={() => void start('message')} />
           </Row>
+          <Txt variant="caption" tone="faint">
+            Use the company line for marketing calls, say your name and Betterway Mortgages first, and stop if the person says no. Calls are allowed from 9 am to 6 pm.
+          </Txt>
 
           <View style={{ gap: space.md }}>
             <SectionHeader title="How did the call go?" />

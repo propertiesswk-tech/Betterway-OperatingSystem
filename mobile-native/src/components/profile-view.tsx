@@ -82,7 +82,7 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
               <Txt style={styles.softPillText}>{humanize(user?.role ?? 'Staff')}</Txt>
             </View>
             <View style={styles.softPill}>
-              <Txt style={styles.softPillText}>{office?.name ?? 'Business Bay HQ'}</Txt>
+              <Txt style={styles.softPillText}>{office?.name ?? 'Head office'}</Txt>
             </View>
           </View>
         </LinearGradient>

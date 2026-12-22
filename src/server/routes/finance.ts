@@ -481,6 +481,10 @@ export const financeRoutes: FastifyPluginAsync = async app => {
     const totalAed = r2(subtotalAed + vatAed)
     const validDocTypes = new Set(['Tax Invoice', 'Bank DSA Tax Invoice', 'Proforma Invoice', 'Credit Note'])
     const docType = validDocTypes.has(String(b.doc_type)) ? String(b.doc_type) : 'Tax Invoice'
+    const sellerTrn = String(getSetting('company_trn') || b.companyTrn || '').replace(/\s+/g, '')
+    if (docType !== 'Proforma Invoice' && !/^\d{15}$/.test(sellerTrn)) {
+      throw bad('Add the company tax number (TRN, 15 digits) in the invoice settings first. A tax invoice is not valid without it.')
+    }
 
     const rec = createRecord(
       getDef('custom_invoices'),

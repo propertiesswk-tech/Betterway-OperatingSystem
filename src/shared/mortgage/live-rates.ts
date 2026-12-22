@@ -207,7 +207,7 @@ export function getDefaultLiveRatesSnapshot(): LiveRatesSnapshot {
     snapshotId: 'SNAP-BASE-2026-12-07',
     version: 1,
     effectiveFromIso: '2026-12-07T08:15:20.000Z',
-    updatedBy: 'Betterway Mortgages LLC',
+    updatedBy: 'Betterway Mortgage Broker L.L.C',
     source: 'Official CBUAE EIBOR (07 Dec 2026) + 14-Bank Master Rate Matrix',
     eibor: {
       asOfDate: EIBOR_SNAPSHOT.asOfDate,

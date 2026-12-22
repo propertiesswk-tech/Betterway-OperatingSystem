@@ -79,9 +79,9 @@ interface Letterhead {
 
 // Same defaults as the web OS (src/lib/workspace/exporters.ts); the Owner's saved company letterhead wins.
 const DEFAULT_LETTERHEAD: Letterhead = {
-  company: 'Betterway Mortgages LLC',
+  company: 'Betterway Mortgage Broker L.L.C',
   tagline: 'Mortgage Advisory · Dubai, United Arab Emirates',
-  address: 'Al Nasr Plaza, Plot 319-310, Oud Metha Road, Dubai, UAE',
+  address: 'Office 603, B1, Abdulla Ali Hamad Saeed Bu Haleeba Building, Umm Hurair 2, Dubai, UAE',
   phone: '+971 55 155 4680',
   email: '',
   web: 'betterwaymortgages.ae',

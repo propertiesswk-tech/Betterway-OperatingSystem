@@ -61,7 +61,7 @@ export function Dashboard() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="DIFC Executive Telemetry"
+        eyebrow="Overview"
         title="Executive Dashboard"
         subtitle="Real-time Betterway mortgage origination volume, lender mix & UAE EIBOR benchmark curve."
         actions={

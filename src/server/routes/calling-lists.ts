@@ -261,7 +261,7 @@ function listDto(r: Record<string, any>) {
     id: Number(r.id), name: String(r.name), notes: String(r.notes || ''), fileName: String(r.file_name || ''), size: Number(r.size || 0), status: String(r.status), progress: String(r.progress || ''), error: String(r.error || ''),
     columns: json<string[]>(r.columns_json, []), mapping: json<ListMapping>(r.mapping_json, {}),
     totalRows: Number(r.total_rows), imported: Number(r.imported), duplicates: Number(r.duplicates), invalid: Number(r.invalid),
-    createdByName: String(r.created_by_name || ''), createdAt: String(r.created_at),
+    createdByName: String(r.created_by_name || ''), createdAt: String(r.created_at), dncrCheckedAt: r.dncr_checked_at ? String(r.dncr_checked_at) : null, dncrCheckedBy: String(r.dncr_checked_by || ''),
     numbers: Number(r.numbers ?? 0), assigned: Number(r.assigned ?? 0), called: Number(r.called ?? 0), interested: Number(r.interested ?? 0), converted: Number(r.converted ?? 0),
   }
 }
@@ -395,7 +395,7 @@ export const callingListRoutes: FastifyPluginAsync = async (app) => {
     const actor = manager(req)
     const list = listRow(req)
     if (list.status !== 'ready') throw new HttpError(409, 'Wait until the list has been read')
-    const b = body<{ userIds?: unknown; ids?: unknown; from?: unknown; count?: unknown }>(req)
+    const b = body<{ userIds?: unknown; ids?: unknown; from?: unknown; count?: unknown; dncrChecked?: unknown }>(req)
     const allowed = new Map(callers().map((p) => [p.id, p.name]))
     const users = [...new Set(Array.isArray(b.userIds) ? b.userIds.map(Number) : [])]
     for (const u of users) if (!allowed.has(u)) throw bad('Numbers can only be given to active staff who work the Cold Calling desk')
@@ -408,6 +408,11 @@ export const callingListRoutes: FastifyPluginAsync = async (app) => {
     if (count != null && (!Number.isInteger(count) || count <= 0)) throw bad('Enter how many numbers')
 
     const now = nowIso()
+    // Marketing calls may only go to numbers checked against the national Do Not Call Registry, so a manager confirms it once per list.
+    if (users.length && !list.dncr_checked_at) {
+      if (b.dncrChecked !== true) throw bad('Confirm first that this list was checked against the Do Not Call Registry (DNCR)')
+      q.run(`UPDATE calling_lists SET dncr_checked_at = ?, dncr_checked_by = ? WHERE id = ?`, now, String(actor.name || ''), list.id)
+    }
     const given = new Map<number, number>()
     let changed = 0
     tx(() => {

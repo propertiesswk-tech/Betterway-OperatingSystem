@@ -235,7 +235,7 @@ export function DigitalCardsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="DIFC Brand Identity Studio"
+        eyebrow="Digital cards"
         title="Digital Business Cards & Corporate Brand Assets"
         subtitle="NFC Metal & Executive Cotton front/back print cards with live vCard QR, .vcf download, HTML email signature, LinkedIn banner & Zoom/Teams backdrop."
         actions={

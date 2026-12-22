@@ -336,7 +336,7 @@ export function CustomiseUiPage() {
       {tab === 'theme' && (
         <div className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <SectionCard title="Theme Polarity (Locked DIFC Palette)">
+            <SectionCard title="Light or dark">
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <button
                   type="button"

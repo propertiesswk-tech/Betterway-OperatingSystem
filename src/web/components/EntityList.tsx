@@ -103,7 +103,7 @@ export function EntityList({
       <PageHeader
         eyebrow="Betterway Ledger"
         title={titleOverride || def?.plural || entity.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
-        subtitle={def?.description || `${total} active record${total === 1 ? '' : 's'} synchronized with DIFC Ledger`}
+        subtitle={def?.description || `${total} active record${total === 1 ? '' : 's'}`}
         actions={
           <>
             <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>

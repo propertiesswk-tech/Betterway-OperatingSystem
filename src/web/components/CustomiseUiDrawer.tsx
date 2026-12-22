@@ -337,11 +337,11 @@ export function CustomiseUiDrawer() {
               </div>
 
               <div>
-                <div className="font-semibold mb-2">DIFC Accent Preset</div>
+                <div className="font-semibold mb-2">Accent colour</div>
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
-                      { id: 'sovereign-difc', label: 'DIFC Gold' },
+                      { id: 'sovereign-difc', label: 'Gold' },
                       { id: 'emerald-clean', label: 'Emerald' },
                       { id: 'midnight-executive', label: 'Midnight' },
                     ] as const

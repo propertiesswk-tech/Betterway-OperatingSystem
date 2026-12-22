@@ -58,7 +58,7 @@ export function CorporateRibbonHeader({
           )}
           <div className="text-lg font-bold tracking-tight truncate">{title}</div>
           <div className="text-[11px] text-slate-300 truncate">
-            {BW_COMPANY_NAME} — DIFC Gate Avenue & Dubai Mainland
+            {BW_COMPANY_NAME}
           </div>
         </div>
       </div>

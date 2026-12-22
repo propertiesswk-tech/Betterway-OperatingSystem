@@ -26,8 +26,8 @@ interface OrbQuickAction {
 const ORB_ACTIONS: readonly OrbQuickAction[] = [
   {
     key: 'check-in',
-    title: 'Office Reception QR Check-In',
-    subtitle: 'Scan the Business Bay reception QR code to start your desk shift',
+    title: 'Office check-in',
+    subtitle: 'Scan the reception code to check in',
     icon: 'qr',
     accent: '#0E6954',
     href: '/check-in',

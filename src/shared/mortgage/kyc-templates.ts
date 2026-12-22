@@ -1,5 +1,5 @@
 /**
- * Official Betterway Mortgages LLC Borrower KYC & Application Forms
+ * Official Betterway Mortgage Broker L.L.C Borrower KYC & Application Forms
  * Derived directly from Salaried.docx and Self_Employed_(3).docx.
  * Uses [Field_Name] placeholder tokens compatible with LegalFormsStudioTab & Word/PDF/PNG/JPEG exporters.
  */
@@ -68,7 +68,7 @@ Details of Personal Loan / Auto Loan / Mortgage:
 [Existing_Loans_Personal_Auto_Mortgage]
 
 DECLARATION
-I confirm that all information provided above is true and complete for UAE mortgage pre-approval assessment by Betterway Mortgages LLC and its panel of CBUAE-regulated banks.
+I confirm that all information provided above is true and complete for UAE mortgage pre-approval assessment by Betterway Mortgage Broker L.L.C and its panel of CBUAE-regulated banks.
 Applicant Signature: ___________________________   Date: [Application_Date]`,
   },
   {
@@ -124,7 +124,7 @@ Details of Personal Loan / Auto Loan / Mortgage:
 [Existing_Loans_Personal_Auto_Mortgage]
 
 DECLARATION
-I confirm that all personal, business, and liability information provided above is accurate for UAE mortgage assessment by Betterway Mortgages LLC and its panel of CBUAE-regulated banks.
+I confirm that all personal, business, and liability information provided above is accurate for UAE mortgage assessment by Betterway Mortgage Broker L.L.C and its panel of CBUAE-regulated banks.
 Applicant Signature: ___________________________   Date: [Application_Date]`,
   },
 ];

@@ -1,3 +1,4 @@
+import { BW_COMPANY_ADDRESS } from '../../shared/corporate-footer'
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
@@ -272,16 +273,16 @@ function invoiceToApp(r: Rec): Rec {
     currency: r.currency || 'AED',
     status: ['Sent', 'Part paid'].includes(r.status) ? 'Issued' : r.status || 'Draft',
     seller: app.seller ?? {
-      name: 'Betterway Mortgages LLC',
-      company: 'Betterway Mortgages LLC',
+      name: 'Betterway Mortgage Broker L.L.C',
+      company: 'Betterway Mortgage Broker L.L.C',
       trn: data.companyTrn || '',
-      address: 'Al Nasr Plaza, Oud Metha, Dubai, UAE',
+      address: BW_COMPANY_ADDRESS,
       contactPerson: '',
       phone: '',
       email: '',
     },
     client,
-    payTo: app.payTo ?? { ...EMPTY_BANK, accountName: 'Betterway Mortgages LLC', bankName: data.bankName || '', iban: data.iban || '', swift: data.swift || '' },
+    payTo: app.payTo ?? { ...EMPTY_BANK, accountName: 'Betterway Mortgage Broker L.L.C', bankName: data.bankName || '', iban: data.iban || '', swift: data.swift || '' },
     clientBank: app.clientBank ?? EMPTY_BANK,
     lines,
     notes: data.notes || '',

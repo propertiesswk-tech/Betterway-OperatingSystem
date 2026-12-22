@@ -113,10 +113,6 @@ const FIVE_TRACKS = [
   { id: 'bank_payout', label: '5. Bank Payout & DSA', stages: ['10_DISBURSAL', '11_COMMISSION', '12_CLIENT_CARE'] },
 ] as const;
 
-const SAMPLE_WHATSAPP_BULK = `[15/12/2026, 09:30 AM] Partner Broker: Rashid Al Nuaimi, +971504441234, Dubai Hills Estate, Price 3.4M, Salary 58000, Loan 2.72M, Ready 4BR villa urgent pre-approval
-[15/12/2026, 09:42 AM] Direct WA: Sarah Henderson | 0558891122 | sarah.h@example.com | Palm Jumeirah | Price 5.2M | Salary 95000 | UK Expat Resident
-Tariq Al Maktoum, +971 52 771 9900, Business Bay, 2400000, 42000, Buyout + Equity Release`;
-
 export function OwnerSuitePage() {
   const { user } = useMeta();
   const toast = useToast();
@@ -138,7 +134,7 @@ export function OwnerSuitePage() {
 
   // Field GPS visits
   const [fieldSessions, setFieldSessions] = useState<Array<Record<string, unknown>>>([]);
-  const [visitLocation, setVisitLocation] = useState('Emirates NBD Priority Desk — DIFC');
+  const [visitLocation, setVisitLocation] = useState('');
   const [visitPurpose, setVisitPurpose] = useState('FOL Sign-Off & Manager Cheque Verification');
   const [visitLat, setVisitLat] = useState('25.2121');
   const [visitLng, setVisitLng] = useState('55.2806');
@@ -167,7 +163,7 @@ export function OwnerSuitePage() {
   const [issuingInv, setIssuingInv] = useState(false);
 
   // Smart Bulk WhatsApp / CSV AI Parser
-  const [bulkText, setBulkText] = useState(SAMPLE_WHATSAPP_BULK);
+  const [bulkText, setBulkText] = useState('');
   const [importingBulk, setImportingBulk] = useState(false);
   const [importedRefs, setImportedRefs] = useState<string[]>([]);
 
@@ -185,7 +181,7 @@ export function OwnerSuitePage() {
   const [propertyLabel, setPropertyLabel] = useState('');
   const [privateToMeOnly, setPrivateToMeOnly] = useState(true);
   const [sealDocTitle, setSealDocTitle] = useState('');
-  const [sealReason, setSealReason] = useState('Official DIFC / Bank Undertaking Sign-Off');
+  const [sealReason, setSealReason] = useState('');
 
   const parsedBulk = useMemo(() => parseBulkLeadText(bulkText), [bulkText]);
 

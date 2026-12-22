@@ -27,7 +27,7 @@ export interface LetterheadPresetMeta {
 }
 
 export const LETTERHEAD_PRESETS: readonly LetterheadPresetMeta[] = [
-  { id: 'executive-difc', label: 'Executive DIFC', tagline: 'Flagship institutional banner & gold crest' },
+  { id: 'executive-difc', label: 'Executive', tagline: 'Full banner with gold crest' },
   { id: 'sovereign-minimal', label: 'Sovereign Minimal', tagline: 'Swiss-precision hairline & alabaster header' },
   { id: 'banking-formal', label: 'Banking Formal', tagline: 'Dual-column credit committee underwriting sheet' },
   { id: 'arabic-bilingual', label: 'Arabic Bilingual', tagline: 'English & Arabic dual corporate letterhead' },

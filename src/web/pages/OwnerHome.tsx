@@ -117,7 +117,7 @@ export function OwnerHome() {
       <EditableUiBlock
         id="owner-today-strip"
         defaultTitle="Today at Betterway Mortgages"
-        defaultSubtitle={today?.date ? `Live DIFC snapshot for ${today.date}` : 'Executive operational pulse'}
+        defaultSubtitle={today?.date ? `Today, ${today.date}` : 'Executive operational pulse'}
       >
         {({ title, subtitle }) => (
           <SectionCard
@@ -150,7 +150,7 @@ export function OwnerHome() {
               <SkeletonRows rows={2} />
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-                <EditableUiBlock id="owner-kpi-staff" defaultTitle="Staff Checked In" defaultSubtitle="DIFC & Field Team">
+                <EditableUiBlock id="owner-kpi-staff" defaultTitle="Staff Checked In" defaultSubtitle="Office and field">
                   {({ title: t, subtitle: s }) => (
                     <StatTile
                       label={t}

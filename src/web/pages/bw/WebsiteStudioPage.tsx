@@ -591,7 +591,7 @@ export function WebsiteStudioPage() {
             </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
               {settingsDraft.seoDescription ||
-                'Compare 24 UAE panel banks with transparent live EIBOR benchmarks and dedicated DIFC mortgage advisors.'}
+                'Compare 24 UAE panel banks with transparent live EIBOR benchmarks and a dedicated mortgage advisor.'}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-2">
               <StatusPill label={`DET ${overview?.detLicence || '1193921'}`} tone="gold" />

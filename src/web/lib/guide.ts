@@ -100,7 +100,7 @@ const GUIDES: Array<{ match: (path: string) => boolean; guide: RouteGuide }> = [
       steps: [
         {
           title: 'Daily Activity Rhythm',
-          body: 'Record structured client outreach across phone, WhatsApp, and DIFC/field meetings. Overdue follow-ups trigger automatic morning reminders.',
+          body: 'Record structured client outreach across phone, WhatsApp and meetings. Overdue follow-ups trigger automatic morning reminders.',
         },
       ],
     },
@@ -125,7 +125,7 @@ export function getGuideForPath(pathname: string): RouteGuide {
   if (hit) return hit.guide;
   return {
     heading: 'Betterway OS Quick Guide',
-    subtitle: 'DIFC-regulated UAE mortgage brokerage operating system.',
+    subtitle: 'How Betterway works, step by step.',
     steps: [
       {
         title: 'Quick Navigation (Ctrl+K)',

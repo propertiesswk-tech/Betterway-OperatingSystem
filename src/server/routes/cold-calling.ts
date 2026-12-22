@@ -8,6 +8,8 @@ import { clampString, dubaiDateString } from '../lib/website-security'
 import { existingCaseLoginRefsSet, existingLeadRefsSet, normalizePhoneDigits } from '../domain/case-logins'
 import { bad, forbidden, HttpError, notFound, nowIso, nowLocal } from '../util'
 import { phoneKey } from '../../shared/calling-lists'
+import { marketingBlock } from '../../shared/calling-rules'
+import { logOutboundCall } from './pbx'
 import { fillPhoneKeys } from './calling-lists'
 import { idOf } from './helpers'
 
@@ -700,6 +702,34 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
       id,
     )!
     return { ok: true, row: rowToColdCallApi(updated, todayDubai) }
+  })
+
+  // Asked before every call or message to a number on this desk: the UAE marketing rules are checked here, then the phone dials.
+  app.post('/api/v1/cold-calling/:id/start', async req => {
+    const actor = req.user!
+    if (actor.party_id) throw forbidden('Staff access required')
+    const row = q.get<Record<string, any>>(`SELECT * FROM cold_calls WHERE id = ? AND deleted_at IS NULL`, idOf((req.params as { id: string }).id))
+    if (!row) throw notFound('Cold call record not found')
+    if (!mayWork(actor, row)) throw forbidden('This number is assigned to someone else')
+    const channel = (req.body as { channel?: string } | null)?.channel === 'message' ? ('message' as const) : ('call' as const)
+    const key = String(row.phone_key || phoneKey(String(row.phone || '')))
+    if (!key) throw bad('This row has no phone number')
+    const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString()
+    const reason = marketingBlock({
+      channel,
+      status: normalizeStatus(row.status, 'new'),
+      doNotContact: Boolean(q.val(`SELECT id FROM cold_calls WHERE phone_key = ? AND status = 'dnc' LIMIT 1`, key)),
+      recentCalls: q
+        .all<{ started_at: string }>(
+          `SELECT started_at FROM pbx_calls WHERE direction = 'out' AND started_at >= ? AND destination IN (SELECT phone FROM cold_calls WHERE phone_key = ?)`,
+          weekAgo,
+          key,
+        )
+        .map(r => new Date(r.started_at)),
+    })
+    if (reason) throw new HttpError(409, reason)
+    if (channel === 'call') logOutboundCall(actor, String(row.phone), { contactName: String(row.full_name || row.contact_name || '') })
+    return { ok: true, dial: String(row.phone) }
   })
 
   app.post('/api/v1/cold-calling/:id/log-call', async req => {

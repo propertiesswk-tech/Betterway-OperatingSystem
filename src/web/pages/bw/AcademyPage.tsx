@@ -100,10 +100,10 @@ const EXTRA_LANGUAGE_SCRIPTS: ReadonlyArray<{
   chinesePinyin: string;
 }> = [
   {
-    en: 'Welcome to Betterway Mortgages DIFC. We compare 24 UAE banks with 0% broker fee.',
-    tagalog: 'Maligayang pagdating sa Betterway Mortgages DIFC. Ikinukumpara namin ang 24 bangko sa UAE nang walang broker fee.',
-    chinese: '欢迎来到 Betterway 迪拜国际金融中心房贷顾问。我们为您对比24家阿联酋银行，零中介费。',
-    chinesePinyin: 'Huānyíng lái dào Betterway DIFC fángdài gùwèn. Wǒmen wèi nín duìbǐ 24 jiā Āliánqiú yínháng, líng zhōngjiè fèi.',
+    en: 'Welcome to Betterway Mortgages. We compare 24 UAE banks, and you pay us no broker fee.',
+    tagalog: 'Maligayang pagdating sa Betterway Mortgages. Ikinukumpara namin ang 24 bangko sa UAE nang walang broker fee.',
+    chinese: '欢迎来到 Betterway 迪拜房贷顾问。我们为您对比24家阿联酋银行，零中介费。',
+    chinesePinyin: 'Huānyíng lái dào Betterway Díbài fángdài gùwèn. Wǒmen wèi nín duìbǐ 24 jiā Āliánqiú yínháng, líng zhōngjiè fèi.',
   },
   {
     en: 'Pre-approval takes 3 to 5 working days once your salary certificate and 6-month statements are ready.',
@@ -813,7 +813,7 @@ export function AcademyPage() {
               className="bw-glossy-black p-6 sm:p-10 rounded-3xl border-2 border-[#D7B158] text-center space-y-4 shadow-2xl"
             >
               <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#0E6954]/35 border border-[#D7B158]/60 text-[11px] font-bold tracking-widest uppercase text-[#ECD9A2]">
-                <BadgeCheck className="w-4 h-4 text-[#D7B158]" /> Betterway Mortgage Broker Est. · DIFC Dubai
+                <BadgeCheck className="w-4 h-4 text-[#D7B158]" /> Betterway Mortgage Broker L.L.C · Dubai
               </div>
               <div className="space-y-1">
                 <div className="text-xs uppercase tracking-[0.25em] text-[#D7B158] font-bold">

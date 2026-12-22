@@ -1,5 +1,5 @@
 /**
- * Betterway Mortgages LLC — Complete Corporate & Mortgage Document Studio Library (40 Templates).
+ * Betterway Mortgage Broker L.L.C — Complete Corporate & Mortgage Document Studio Library (40 Templates).
  * Covers every mortgage lifecycle stage (1. Leads -> 2. Enquiry -> 3. Client Case Login -> AIP -> Valuation -> FOL -> NOC -> DLD Closing),
  * Company Operations, Bank DSA Agreements & VAT Invoices, Dubai/MOHRE HR Operations, and UAE CBUAE/AML/PDPL Compliance.
  *
@@ -40,29 +40,23 @@ export interface LetterheadAddressPreset {
 export const DEFAULT_LETTERHEAD_PRESETS: LetterheadAddressPreset[] = [
   {
     id: 'oud-metha-hq',
-    label: 'Umm Hurair 2 HQ (Oud Metha)',
+    label: 'Head office, Umm Hurair 2',
     address: BW_COMPANY_ADDRESS,
     phone: BW_COMPANY_PHONE,
   },
-  {
-    id: 'difc-desk',
-    label: 'DIFC Private Advisory Desk',
-    address: 'Gate Avenue, South Zone, DIFC · Dubai, United Arab Emirates',
-    phone: '+971 4 334 8810',
-  },
-  {
-    id: 'business-bay',
-    label: 'Business Bay Client Lounge',
-    address: 'Bay Square, Building 8, Business Bay · Dubai, United Arab Emirates',
-    phone: '+971 4 334 8820',
-  },
-  {
-    id: 'abu-dhabi',
-    label: 'Abu Dhabi Advisory Branch',
-    address: 'Al Maryah Island, Abu Dhabi Global Market Square · Abu Dhabi, UAE',
-    phone: '+971 2 645 8800',
-  },
 ];
+
+/** Sample offices that older versions saved with the letterhead. The company has no office there, so they are never printed. */
+const SAMPLE_OFFICE_IDS = new Set(['difc-desk', 'business-bay', 'abu-dhabi']);
+const SAMPLE_OFFICE_RE = /Gate Avenue, South Zone|Bay Square, Building 8|Al Maryah Island, Abu Dhabi Global Market/i;
+
+/** The saved letterhead offices without the old samples; the registered office when none is left. */
+export function letterheadOffices(saved: unknown): LetterheadAddressPreset[] {
+  const list = (Array.isArray(saved) ? (saved as LetterheadAddressPreset[]) : []).filter(
+    (p) => p && p.address && !(SAMPLE_OFFICE_IDS.has(String(p.id)) && SAMPLE_OFFICE_RE.test(String(p.address))),
+  );
+  return list.length ? list.slice(0, 8) : DEFAULT_LETTERHEAD_PRESETS;
+}
 
 export const DOCUMENT_STUDIO_CATEGORIES: Array<{
   id: DocumentStudioCategoryId;
@@ -113,7 +107,7 @@ SUBJECT: UAE MORTGAGE ADVISORY MANDATE & CBUAE KEY FACTS STATEMENT (AED 0 CLIENT
 
 Dear [Applicant_Full_Name],
 
-Thank you for appointing Betterway Mortgages LLC (DET Licence #1193921 · DUL CC5804) to advise on and structure your UAE residential mortgage facility.
+Thank you for appointing Betterway Mortgage Broker L.L.C (DET Licence #1193921 · DUL CC5804) to advise on and structure your UAE residential mortgage facility.
 
 1. FACILITY OVERVIEW
 - Property Community / Project: [Property_Community]
@@ -123,7 +117,7 @@ Thank you for appointing Betterway Mortgages LLC (DET Licence #1193921 · DUL CC
 - Preferred Product Structure: [Conventional_Or_Islamic]
 
 2. ZERO CLIENT BROKER FEE DECLARATION
-Betterway Mortgages LLC charges AED 0 (Zero) advisory or brokerage fee to residential mortgage clients. Betterway Mortgages LLC is remunerated directly by the lending UAE bank upon successful disbursal under its Direct Sales Agency (DSA) partnership.
+Betterway Mortgage Broker L.L.C charges AED 0 (Zero) advisory or brokerage fee to residential mortgage clients. Betterway Mortgage Broker L.L.C is remunerated directly by the lending UAE bank upon successful disbursal under its Direct Sales Agency (DSA) partnership.
 
 3. CBUAE KEY FACTS & DISCLOSURES
 - Maximum Debt Burden Ratio (DBR): Strictly capped at 50% of verified monthly income under Central Bank of the UAE (CBUAE) rules (including 5% of total credit card limits).
@@ -132,7 +126,7 @@ Betterway Mortgages LLC charges AED 0 (Zero) advisory or brokerage fee to reside
 - Early Settlement Cap: Capped at 1% of outstanding balance or AED 10,000, whichever is lower (per CBUAE regulation).
 
 4. CLIENT AUTHORISATION
-By signing below, the Applicant and Co-Borrower authorise Betterway Mortgages LLC to assess eligibility, obtain indicative quotes from UAE partner banks, and coordinate mortgage submission.
+By signing below, the Applicant and Co-Borrower authorise Betterway Mortgage Broker L.L.C to assess eligibility, obtain indicative quotes from UAE partner banks, and coordinate mortgage submission.
 
 Main Applicant Signature: _______________________   Date: [Mandate_Date]
 Co-Borrower Signature:    _______________________   Date: [Mandate_Date]
@@ -155,7 +149,7 @@ PROPERTY: [Property_Community] — Value AED [Property_Value_AED]
 FINANCING REQUESTED: AED [Requested_Loan_AED] | TENURE: [Tenure_Years] Years
 
 EXECUTIVE ADVISORY SUMMARY
-Based on your verified income profile ([Borrower_Profile_Type]) and current 3M CBUAE EIBOR benchmark, Betterway Mortgages LLC has shortlisted the top three (3) UAE banking options suited to your transaction:
+Based on your verified income profile ([Borrower_Profile_Type]) and current 3M CBUAE EIBOR benchmark, Betterway Mortgage Broker L.L.C has shortlisted the top three (3) UAE banking options suited to your transaction:
 
 OPTION 1 — [Bank_Option_1]
 - Indicative Fixed Rate: [Bank_1_Rate_Pct]% p.a. fixed for [Bank_1_Fixed_Years] years
@@ -184,7 +178,7 @@ ESTIMATED UPFRONT CASH-TO-CLOSE
 Rates are indicative and subject to formal bank credit underwriting, AECB bureau check, and property valuation.
 
 Prepared by: [Advisor_Name] · Senior Mortgage Advisor
-Betterway Mortgages LLC`,
+Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-03-borrowing-power',
@@ -200,7 +194,7 @@ CERTIFICATE REF: [Case_Ref_ID]
 
 INDICATIVE BORROWING POWER ASSESSMENT (NON-BINDING)
 
-This confirms that Betterway Mortgages LLC has conducted an initial CBUAE financial eligibility and Debt Burden Ratio (DBR) assessment for:
+This confirms that Betterway Mortgage Broker L.L.C has conducted an initial CBUAE financial eligibility and Debt Burden Ratio (DBR) assessment for:
 
 - Main Applicant: [Applicant_Full_Name]
 - Co-Borrower: [Co_Borrower_Full_Name]
@@ -216,7 +210,7 @@ INDICATIVE ELIGIBILITY RESULT
 
 NOTE: This pre-qualification summary is based on client-declared income figures and CBUAE 2026 underwriting guidelines. Formal Bank Pre-Approval (AIP) requires documentary verification, AECB credit bureau clearance, and lender approval.
 
-Issued by: [Advisor_Name] · Betterway Mortgages LLC`,
+Issued by: [Advisor_Name] · Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-04-fee-breakdown',
@@ -247,7 +241,7 @@ ITEMISED DUBAI CLOSING & MORTGAGE COSTS
 
 TOTAL ESTIMATED UPFRONT CASH REQUIRED (DOWN PAYMENT + FEES): AED [Total_Cash_Required_AED]
 
-Prepared by: [Advisor_Name] · Betterway Mortgages LLC`,
+Prepared by: [Advisor_Name] · Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-05-doc-checklist',
@@ -290,7 +284,7 @@ SECTION D — PROPERTY DOCUMENTS (ONCE PROPERTY IDENTIFIED)
 [ ] Copy of Seller Title Deed / Oqood & Seller Passport / EID
 [ ] Floor Plan & Developer Statement of Account (if off-plan handover)
 
-Assigned Coordinator: [Coordinator_Name] · Betterway Mortgages LLC`,
+Assigned Coordinator: [Coordinator_Name] · Betterway Mortgage Broker L.L.C`,
   },
 
   /* ===================== 02. CASE LOGIN & BANK SUBMISSION ===================== */
@@ -308,7 +302,7 @@ OFFICIAL CASE REFERENCE ID: [Case_Ref_ID]
 
 DEAR [Applicant_Full_Name] & [Co_Borrower_Full_Name],
 
-Welcome to Betterway Mortgages LLC! Your official mortgage Case Login has been created in Betterway OS, and your dedicated Advisor and Coordinator have commenced your bank application file.
+Welcome to Betterway Mortgage Broker L.L.C! Your official mortgage Case Login has been created in Betterway OS, and your dedicated Advisor and Coordinator have commenced your bank application file.
 
 1. PRIVATE CLIENT APPLICATION PORTAL CREDENTIALS
 To track your live 12-stage bank milestones and securely upload documents for both Main Applicant and Co-Borrower, please activate your isolated Client Portal:
@@ -328,7 +322,7 @@ To track your live 12-stage bank milestones and securely upload documents for bo
 - Case Coordinator: [Coordinator_Name] ([Coordinator_Email])
 
 Warm regards,
-Betterway Mortgages LLC — Dubai`,
+Betterway Mortgage Broker L.L.C — Dubai`,
   },
   ...KYC_WRAPPED,
   {
@@ -346,7 +340,7 @@ TARGET LENDER(S): [Bank_Name]
 
 AUTHORISATION FOR AL ETIHAD CREDIT BUREAU (AECB) & MORTGAGE SUBMISSION
 
-We, the undersigned Main Applicant and Co-Borrower, hereby irrevocably authorise Betterway Mortgages LLC and its designated UAE partner bank(s) listed above to:
+We, the undersigned Main Applicant and Co-Borrower, hereby irrevocably authorise Betterway Mortgage Broker L.L.C and its designated UAE partner bank(s) listed above to:
 1. Submit our mortgage application, KYC records, employment/business verification, and financial statements for credit underwriting.
 2. Access, retrieve, and review our Al Etihad Credit Bureau (AECB) credit report and score, UAE Central Bank records, and employer HR verification via official work emails.
 3. Communicate directly with our employers, real estate broker, property developer, valuation surveyor, and DLD Trustee regarding our financing application.
@@ -374,7 +368,7 @@ Signature: _____________________________   Date: [Consent_Date]`,
     status: 'Active',
     body_template: `DATE: [Submission_Date]
 TO: Mortgage Credit Underwriting Desk — [Bank_Name]
-FROM: Betterway Mortgages LLC (DSA Partner · DET #1193921)
+FROM: Betterway Mortgage Broker L.L.C (DSA Partner · DET #1193921)
 CASE REF: [Case_Ref_ID]
 
 SUBJECT: MORTGAGE APPLICATION SUBMISSION & EXECUTIVE CREDIT SUMMARY — [Applicant_Full_Name]
@@ -405,7 +399,7 @@ Kindly confirm receipt and advise if any additional clarifications are needed.
 Respectfully,
 [Advisor_Name] · Senior Mortgage Advisor
 [Coordinator_Name] · Mortgage Coordinator
-Betterway Mortgages LLC`,
+Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-11-salary-cert-req',
@@ -441,7 +435,7 @@ Thank you for your prompt assistance.
 
 Sincerely,
 [Applicant_Full_Name]
-Coordinated by Betterway Mortgages LLC`,
+Coordinated by Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-12-source-of-funds',
@@ -496,7 +490,7 @@ In connection with my mortgage application for AED [Requested_Loan_AED] on [Prop
 - Action Committed: [Action_Close_Or_Reduce] (From AED [Current_Limit_AED] to AED [Target_Limit_AED])
 - Expected Clearance Letter Date: [Target_Clearance_Date]
 
-I agree to submit the official Bank Clearance / Limit Reduction Confirmation Letter to [Bank_Name] through Betterway Mortgages LLC prior to loan disbursement.
+I agree to submit the official Bank Clearance / Limit Reduction Confirmation Letter to [Bank_Name] through Betterway Mortgage Broker L.L.C prior to loan disbursement.
 
 Yours faithfully,
 [Applicant_Full_Name]
@@ -513,7 +507,7 @@ Signature: ________________________`,
     status: 'Active',
     body_template: `DATE: [Request_Date]
 TO: Head of Mortgage Sales & Pricing Desk — [Bank_Name]
-FROM: Betterway Mortgages LLC (DSA Partner)
+FROM: Betterway Mortgage Broker L.L.C (DSA Partner)
 CASE REF: [Case_Ref_ID]
 
 SUBJECT: PREFERRED RATE EXCEPTION & PROCESSING FEE REDUCTION REQUEST — [Applicant_Full_Name]
@@ -530,7 +524,7 @@ Given the client's strong AECB score ([AECB_Score]), clean banking conduct, mont
 Your swift approval will allow immediate FOL acceptance and priority closing this month.
 
 Warm regards,
-[Advisor_Name] · Betterway Mortgages LLC`,
+[Advisor_Name] · Betterway Mortgage Broker L.L.C`,
   },
 
   /* ===================== 03. PRE-APPROVAL (AIP), VALUATION & FOL ===================== */
@@ -568,7 +562,7 @@ IMMEDIATE NEXT STEPS TO CLOSING
 Your Coordinator [Coordinator_Name] is standing by to initiate valuation immediately upon receipt of property documents.
 
 Warm regards,
-[Advisor_Name] · Betterway Mortgages LLC`,
+[Advisor_Name] · Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-16-valuation-access',
@@ -600,7 +594,7 @@ Kindly confirm the confirmed inspection timestamp and notify Betterway Coordinat
 
 Best regards,
 [Coordinator_Name] · Operations & Coordination Desk
-Betterway Mortgages LLC`,
+Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-17-fol-checklist',
@@ -618,7 +612,7 @@ LENDER: [Bank_Name]
 
 FINAL OFFER LETTER (FOL) VERIFICATION & SIGNING CHECKLIST
 
-Before signing your Final Offer Letter with [Bank_Name], Betterway Mortgages LLC has verified the following key contract terms:
+Before signing your Final Offer Letter with [Bank_Name], Betterway Mortgage Broker L.L.C has verified the following key contract terms:
 
 1. FACILITY & PRICING VERIFICATION
 - Final Approved Loan Amount: AED [Approved_Loan_AED]
@@ -637,7 +631,7 @@ Before signing your Final Offer Letter with [Bank_Name], Betterway Mortgages LLC
 
 Once FOL is signed, our Coordinator will immediately trigger the Developer NOC & DLD Trustee transfer appointment.
 
-Prepared by: [Coordinator_Name] & [Advisor_Name] · Betterway Mortgages LLC`,
+Prepared by: [Coordinator_Name] & [Advisor_Name] · Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-18-insurance-assign',
@@ -667,7 +661,7 @@ In accordance with Central Bank of the UAE (CBUAE) regulations permitting borrow
 Enclosed are the Policy Schedule, Endorsement naming [Bank_Name] as First Loss Payee, and Premium Payment Receipt. Kindly confirm acceptance to proceed with FOL issuance.
 
 Sincerely,
-[Coordinator_Name] · Betterway Mortgages LLC`,
+[Coordinator_Name] · Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-19-buyout-liability',
@@ -696,7 +690,7 @@ Please state clearly on the Liability Letter:
 4. Bank IBAN / Manager's Cheque Payee Details for settlement & Title Deed release timeline
 
 Borrower Signature: ________________________   Date: [Request_Date]
-Coordinated by Betterway Mortgages LLC`,
+Coordinated by Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-20-fixed-expiry',
@@ -716,7 +710,7 @@ Dear [Applicant_Full_Name],
 
 Our mortgage monitoring system shows that your current fixed rate of [Current_Fixed_Rate_Pct]% p.a. with [Current_Bank_Name] is scheduled to expire in approximately 90 days, after which your rate will automatically revert to EIBOR + [Reversion_Margin_Pct]%.
 
-To protect you from a sudden EMI jump, Betterway Mortgages LLC has prepared a complimentary Repricing & Buyout Review:
+To protect you from a sudden EMI jump, Betterway Mortgage Broker L.L.C has prepared a complimentary Repricing & Buyout Review:
 - Current Outstanding Balance: AED [Outstanding_Balance_AED]
 - Projected Reversion EMI (if no action taken): AED [Projected_Reversion_EMI_AED]
 - Indicative 2026 Market Refinance Rate: From [Market_Refi_Rate_Pct]% p.a.
@@ -726,7 +720,7 @@ To protect you from a sudden EMI jump, Betterway Mortgages LLC has prepared a co
 Reply to schedule a 10-minute buyout & retention call with your advisor.
 
 Warm regards,
-[Advisor_Name] · Betterway Mortgages LLC`,
+[Advisor_Name] · Betterway Mortgage Broker L.L.C`,
   },
 
   /* ===================== 04. DEVELOPER NOC, TRUSTEE & DLD CLOSING ===================== */
@@ -794,7 +788,7 @@ MANAGER'S CHEQUE & PAYMENT SCHEDULE — [Property_Community] (UNIT [Unit_No])
 [ ] Original Manager's Cheques (verified spelling against Title Deed / DLD)
 
 Transfer Coordinator Attending: [Coordinator_Name] ([Coordinator_Mobile])
-Betterway Mortgages LLC`,
+Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-23-poa-checklist',
@@ -819,7 +813,7 @@ To ensure zero delays at [Bank_Name] and the DLD Registration Trustee office, pl
 [ ] Pre-Approved by [Bank_Name] Legal Department (Mandatory prior to FOL/Transfer)
 [ ] Attorney Original Emirates ID & Passport ready for Trustee counter
 
-Verified by: [Coordinator_Name] · Betterway Mortgages LLC`,
+Verified by: [Coordinator_Name] · Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-24-handover-pack',
@@ -835,7 +829,7 @@ CASE REF: [Case_Ref_ID]
 
 CONGRATULATIONS ON YOUR NEW DUBAI HOME, [Applicant_Full_Name]!
 
-Betterway Mortgages LLC is thrilled to confirm that your mortgage with [Bank_Name] has been successfully disbursed and your new Title Deed has been registered at the Dubai Land Department (DLD)!
+Betterway Mortgage Broker L.L.C is thrilled to confirm that your mortgage with [Bank_Name] has been successfully disbursed and your new Title Deed has been registered at the Dubai Land Department (DLD)!
 
 KEY CLOSING SUMMARY
 - Property: [Unit_No], [Property_Community]
@@ -849,11 +843,11 @@ POST-CLOSING CHECKLIST
 2. Register your new ownership with the Building Community Management / Owners Association.
 3. Keep your digital Title Deed, Bank FOL, and Insurance Certificates safe (copies archived in your Betterway Client Portal).
 
-Thank you for trusting Betterway Mortgages LLC. We remain your lifetime UAE mortgage partner!
+Thank you for trusting Betterway Mortgage Broker L.L.C. We remain your lifetime UAE mortgage partner!
 
 Warm regards,
 Co-Owners · Managing Partner & Founder
-& Your Advisor [Advisor_Name] — Betterway Mortgages LLC`,
+& Your Advisor [Advisor_Name] — Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-25-referral-thanks',
@@ -878,7 +872,7 @@ If you were delighted with the service provided by [Advisor_Name] and [Coordinat
 Every referral receives VIP priority underwriting, 24-bank rate benchmarking, and complimentary end-to-end coordination.
 
 With gratitude,
-Betterway Mortgages LLC · Dubai`,
+Betterway Mortgage Broker L.L.C · Dubai`,
   },
 
   /* ===================== 05. COMPANY OPERATIONS, BANK DSA & FINANCE ===================== */
@@ -899,10 +893,10 @@ BETWEEN:
 2. [Partner_Company_Name], RERA ORN / Licence No: [Partner_ORN_No], represented by [Partner_Signatory_Name] ("Referring Partner").
 
 1. PURPOSE
-The Referring Partner may introduce prospective UAE residential or commercial mortgage borrowers to Betterway Mortgages LLC.
+The Referring Partner may introduce prospective UAE residential or commercial mortgage borrowers to Betterway Mortgage Broker L.L.C.
 
 2. REFERRAL FEE & PAYOUT TERMS
-- Referral Share: [Partner_Split_Pct]% of the net Bank DSA commission actually received by Betterway Mortgages LLC from the lending bank upon full loan disbursal.
+- Referral Share: [Partner_Split_Pct]% of the net Bank DSA commission actually received by Betterway Mortgage Broker L.L.C from the lending bank upon full loan disbursal.
 - Payment Timeline: Within seven (7) UAE working days of Betterway receiving cleared DSA funds from the lending bank and a valid UAE VAT Tax Invoice (if VAT-registered) from the Referring Partner.
 - Zero Client Charge: Neither party shall charge any undisclosed brokerage fee to the mortgage borrower.
 
@@ -912,7 +906,7 @@ Both parties agree to protect all client personal and financial data strictly un
 4. GOVERNING LAW
 Governed by the laws of the Emirate of Dubai and the United Arab Emirates.
 
-For Betterway Mortgages LLC:                 For [Partner_Company_Name]:
+For Betterway Mortgage Broker L.L.C:                 For [Partner_Company_Name]:
 Name: [Betterway_Signatory_Name]             Name: [Partner_Signatory_Name]
 Signature & Stamp: ___________________       Signature & Stamp: ___________________`,
   },
@@ -954,7 +948,7 @@ BANK REMITTANCE DETAILS
 - IBAN: [Company_IBAN]
 - SWIFT Code: [Company_SWIFT]
 
-Authorised Signatory — Betterway Mortgages LLC`,
+Authorised Signatory — Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-28-advisor-payout',
@@ -997,7 +991,7 @@ Advisor Acknowledgement: _______________________`,
     body_template: `MUTUAL NON-DISCLOSURE & CONFIDENTIALITY AGREEMENT
 
 EFFECTIVE DATE: [Effective_Date]
-BETWEEN: Betterway Mortgages LLC (DET #1193921, Dubai, UAE) AND [Counterparty_Name] (Licence No: [Counterparty_Licence]).
+BETWEEN: Betterway Mortgage Broker L.L.C (DET #1193921, Dubai, UAE) AND [Counterparty_Name] (Licence No: [Counterparty_Licence]).
 
 1. CONFIDENTIAL INFORMATION
 Includes all client borrower records, bank DSA commercial terms, pricing matrices, technology workflows, marketing pipelines, and proprietary operational data disclosed in connection with [Business_Purpose].
@@ -1008,7 +1002,7 @@ Each party shall hold Confidential Information in strict confidence, use it sole
 3. TERM & JURISDICTION
 This Agreement remains binding for three (3) years from the Effective Date and is governed by the laws of Dubai, United Arab Emirates.
 
-Signed for Betterway Mortgages LLC:           Signed for [Counterparty_Name]:
+Signed for Betterway Mortgage Broker L.L.C:           Signed for [Counterparty_Name]:
 Name: [Betterway_Signatory_Name]              Name: [Counterparty_Signatory]
 Title: [Betterway_Signatory_Title]            Title: [Counterparty_Title]
 Signature: ________________________           Signature: ________________________`,
@@ -1028,12 +1022,12 @@ DET TRADE LICENCE NO: 1193921 | DUL: CC5804
 
 IT IS HEREBY RESOLVED BY THE PARTNERS / MANAGEMENT OF BETTERWAY MORTGAGES LLC THAT:
 
-1. [Authorised_Person_Name] (Emirates ID: [Authorised_Person_EID], Designation: [Authorised_Person_Title]) is hereby authorised to act on behalf of Betterway Mortgages LLC for the following corporate purpose:
+1. [Authorised_Person_Name] (Emirates ID: [Authorised_Person_EID], Designation: [Authorised_Person_Title]) is hereby authorised to act on behalf of Betterway Mortgage Broker L.L.C for the following corporate purpose:
    [Resolution_Purpose_Details]
 
 2. The authorised representative may sign, submit, and receive official correspondence, bank DSA onboarding applications, and regulatory filings with [Target_Authority_Or_Bank].
 
-3. This Resolution shall remain valid until formally revoked in writing by the Partners of Betterway Mortgages LLC.
+3. This Resolution shall remain valid until formally revoked in writing by the Partners of Betterway Mortgage Broker L.L.C.
 
 Co-Owner / Managing Partner: [Co_Owner_1_Name]      Signature: ______________________
 Co-Owner / Founder:          [Co_Owner_2_Name]      Signature: ______________________
@@ -1078,7 +1072,7 @@ SUBJECT: FORMAL OFFER OF EMPLOYMENT — [Job_Title]
 
 Dear [Candidate_Full_Name],
 
-Betterway Mortgages LLC (Dubai, UAE) is pleased to offer you the position of [Job_Title] in the [Department_Name] department, reporting to [Reporting_Manager].
+Betterway Mortgage Broker L.L.C (Dubai, UAE) is pleased to offer you the position of [Job_Title] in the [Department_Name] department, reporting to [Reporting_Manager].
 
 1. COMMENCEMENT & PROBATION
 - Expected Start Date: [Start_Date]
@@ -1089,14 +1083,14 @@ Betterway Mortgages LLC (Dubai, UAE) is pleased to offer you the position of [Jo
 - Total Monthly Fixed Salary: AED [Monthly_Salary_AED] (Basic: AED [Basic_Salary_AED] + Allowances: AED [Allowances_AED])
 - Mortgage Commission Structure: [Commission_Structure_Terms]
 - Annual Leave: 30 calendar days upon completion of 1 year of service
-- Medical Insurance & UAE Residence Visa: Provided by Betterway Mortgages LLC per Dubai Health Authority (DHA) & MOHRE regulations
+- Medical Insurance & UAE Residence Visa: Provided by Betterway Mortgage Broker L.L.C per Dubai Health Authority (DHA) & MOHRE regulations
 
 3. CONFIDENTIALITY & NON-SOLICITATION
-All client databases, bank relationships, and OS records remain strictly the confidential property of Betterway Mortgages LLC.
+All client databases, bank relationships, and OS records remain strictly the confidential property of Betterway Mortgage Broker L.L.C.
 
 Please sign and return this offer by [Offer_Expiry_Date] to initiate MOHRE onboarding.
 
-For Betterway Mortgages LLC:                 Accepted By Candidate:
+For Betterway Mortgage Broker L.L.C:                 Accepted By Candidate:
 Name: [HR_Or_Owner_Name]                     Name: [Candidate_Full_Name]
 Signature: ________________________          Signature: ________________________`,
   },
@@ -1116,16 +1110,16 @@ SUBJECT: NO OBJECTION CERTIFICATE (NOC) — [Employee_Full_Name]
 
 Dear Sir / Madam,
 
-This is to certify that Mr./Ms. [Employee_Full_Name] (Nationality: [Nationality], Passport No: [Passport_No], Emirates ID: [Emirates_ID]) is a full-time employee of Betterway Mortgages LLC since [Date_Of_Joining], currently holding the position of [Job_Title] with a monthly salary of AED [Monthly_Salary_AED].
+This is to certify that Mr./Ms. [Employee_Full_Name] (Nationality: [Nationality], Passport No: [Passport_No], Emirates ID: [Emirates_ID]) is a full-time employee of Betterway Mortgage Broker L.L.C since [Date_Of_Joining], currently holding the position of [Job_Title] with a monthly salary of AED [Monthly_Salary_AED].
 
-Betterway Mortgages LLC has NO OBJECTION to Mr./Ms. [Employee_Full_Name] for the purpose of:
+Betterway Mortgage Broker L.L.C has NO OBJECTION to Mr./Ms. [Employee_Full_Name] for the purpose of:
   [NOC_Purpose_Details] (e.g., Opening a Personal Bank Account / Applying for a Visit Visa to [Destination_Country] from [Travel_Start] to [Travel_End] / Applying for a UAE Driving Licence).
 
-This certificate is issued upon the employee's request without any financial liability or guarantee on the part of Betterway Mortgages LLC.
+This certificate is issued upon the employee's request without any financial liability or guarantee on the part of Betterway Mortgage Broker L.L.C.
 
 Sincerely,
 [HR_Or_Owner_Name] · [HR_Or_Owner_Title]
-Betterway Mortgages LLC`,
+Betterway Mortgage Broker L.L.C`,
   },
   {
     id: 'ds-34-staff-salary-cert',
@@ -1143,7 +1137,7 @@ SUBJECT: SALARY CERTIFICATE — [Employee_Full_Name]
 
 Dear Sir / Madam,
 
-This is to confirm that Mr./Ms. [Employee_Full_Name] (Passport No: [Passport_No], Emirates ID: [Emirates_ID]) is permanently employed with Betterway Mortgages LLC as [Job_Title] since [Date_Of_Joining].
+This is to confirm that Mr./Ms. [Employee_Full_Name] (Passport No: [Passport_No], Emirates ID: [Emirates_ID]) is permanently employed with Betterway Mortgage Broker L.L.C as [Job_Title] since [Date_Of_Joining].
 
 MONTHLY REMUNERATION DETAILS (VIA UAE WPS)
 - Basic Salary: AED [Basic_Salary_AED]
@@ -1151,7 +1145,7 @@ MONTHLY REMUNERATION DETAILS (VIA UAE WPS)
 - Transport & Other Fixed Allowances: AED [Other_Allowances_AED]
 - Total Fixed Monthly Salary: AED [Monthly_Salary_AED]
 
-This certificate is issued strictly at the request of the employee for banking / administrative purposes without binding financial obligation upon Betterway Mortgages LLC.
+This certificate is issued strictly at the request of the employee for banking / administrative purposes without binding financial obligation upon Betterway Mortgage Broker L.L.C.
 
 Authorised Signatory: [HR_Or_Owner_Name] · [HR_Or_Owner_Title]
 Official HR Verification Email: hr@betterwaymortgages.ae`,
@@ -1197,7 +1191,7 @@ TO WHOM IT MAY CONCERN
 
 EXPERIENCE CERTIFICATE & FULL AND FINAL SETTLEMENT CONFIRMATION
 
-This certifies that Mr./Ms. [Employee_Full_Name] (Passport No: [Passport_No], Emirates ID: [Emirates_ID]) was employed with Betterway Mortgages LLC from [Date_Of_Joining] to [Last_Working_Day] in the capacity of [Job_Title].
+This certifies that Mr./Ms. [Employee_Full_Name] (Passport No: [Passport_No], Emirates ID: [Emirates_ID]) was employed with Betterway Mortgage Broker L.L.C from [Date_Of_Joining] to [Last_Working_Day] in the capacity of [Job_Title].
 
 During their tenure, they discharged their responsibilities professionally. We wish them every success in their future endeavours.
 
@@ -1209,7 +1203,7 @@ FULL & FINAL SETTLEMENT SUMMARY (UAE LABOUR LAW)
 - TOTAL FINAL SETTLEMENT PAID: AED [Total_Settlement_AED]
 
 Employee Full Release Signature: ___________________   Date: [Issue_Date]
-Authorised Signatory — Betterway Mortgages LLC`,
+Authorised Signatory — Betterway Mortgage Broker L.L.C`,
   },
 
   /* ===================== 07. COMPLIANCE, AML / KYC & UAE PDPL ===================== */
@@ -1226,12 +1220,12 @@ Authorised Signatory — Betterway Mortgages LLC`,
 
 UAE PERSONAL DATA PROTECTION LAW (FEDERAL DECREE-LAW NO. 45 OF 2021) — CLIENT CONSENT
 
-I, [Applicant_Full_Name] (and Co-Borrower [Co_Borrower_Full_Name]), expressly consent to Betterway Mortgages LLC collecting, storing, encrypting, and transmitting our identity, financial, employment, and property records strictly for:
+I, [Applicant_Full_Name] (and Co-Borrower [Co_Borrower_Full_Name]), expressly consent to Betterway Mortgage Broker L.L.C collecting, storing, encrypting, and transmitting our identity, financial, employment, and property records strictly for:
 1. Assessing UAE mortgage eligibility and submitting financing applications to CBUAE-licensed UAE partner banks.
 2. Performing mandatory UAE Anti-Money Laundering (AML), KYC, and AECB verification checks.
 3. Providing isolated Client Portal access and post-disbursal fixed-rate expiry notifications.
 
-Betterway Mortgages LLC confirms that personal data is never sold to third-party marketers and may be accessed, rectified, or erased upon written request (subject to statutory UAE 5-year AML record retention).
+Betterway Mortgage Broker L.L.C confirms that personal data is never sold to third-party marketers and may be accessed, rectified, or erased upon written request (subject to statutory UAE 5-year AML record retention).
 
 Main Applicant Signature: _____________________   Co-Borrower Signature: _____________________`,
   },
@@ -1310,7 +1304,7 @@ SUBJECT: ACKNOWLEDGEMENT & RESOLUTION OF YOUR FEEDBACK — BETTERWAY MORTGAGES L
 
 Dear [Applicant_Full_Name],
 
-Thank you for bringing your concern dated [Complaint_Date] regarding [Complaint_Subject] to our attention. Betterway Mortgages LLC takes service excellence and UAE consumer protection standards seriously.
+Thank you for bringing your concern dated [Complaint_Date] regarding [Complaint_Subject] to our attention. Betterway Mortgage Broker L.L.C takes service excellence and UAE consumer protection standards seriously.
 
 INVESTIGATION & RESOLUTION SUMMARY
 - Assigned Senior Reviewer: [Reviewer_Name]
@@ -1321,6 +1315,6 @@ Should you require any further clarification, you may contact our Managing Direc
 
 Sincerely,
 Client Protection & Compliance Desk
-Betterway Mortgages LLC · Dubai`,
+Betterway Mortgage Broker L.L.C · Dubai`,
   },
 ];

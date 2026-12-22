@@ -38,7 +38,7 @@ function createStarterBlock(kind: CustomSectionBlockItem['kind'], title?: string
       kind,
       title: title || 'Key Reference Summary',
       items: [
-        { label: 'Desk Lead', value: 'Betterway DIFC Advisory' },
+        { label: 'Desk Lead', value: 'Betterway Advisory' },
         { label: 'SLA Target', value: '24 Hours' },
       ],
     };
