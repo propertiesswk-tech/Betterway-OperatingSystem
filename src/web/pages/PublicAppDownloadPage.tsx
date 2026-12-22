@@ -53,8 +53,8 @@ export function PublicAppDownloadPage() {
           manifest={release}
           subtitle="The Betterway work app for Android: mortgage calculators, your cases and tasks, check-in and approvals."
           fallbackIcon="/brand/betterway-os-ios-icon-3d.png"
-          fallbackVersion="4.11.0"
-          fallbackBuild={63}
+          fallbackVersion="4.11.1"
+          fallbackBuild={64}
           fallbackApkPath="/api/public/app/apk"
         />
 

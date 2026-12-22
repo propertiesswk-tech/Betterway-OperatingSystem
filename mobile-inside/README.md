@@ -1,6 +1,6 @@
 # Betterway Inside — Native Android Messenger & Calling Suite
 
-Betterway Inside (`com.betterwaymortgages.inside`, Expo 58 / React Native 0.88, v1.3.5 build 14) is the native Android messenger, team calling app, Client Privacy Vault, and Advisor Desk companion for **Betterway Mortgage Broker L.L.C** (DET Licence 1193921 · DUL CC5804). It connects directly to `https://os.betterwaymortgages.ae` in the Sovereign DIFC light theme (`#F1EFE9` / `#FFFFFF` / `#070E1A` / `#0E6954` / `#D7B158`).
+Betterway Inside (`com.betterwaymortgages.inside`, Expo 58 / React Native 0.88, v1.3.6 build 15) is the native Android messenger, team calling app, Client Privacy Vault, and Advisor Desk companion for **Betterway Mortgage Broker L.L.C** (DET Licence 1193921 · DUL CC5804). It connects directly to `https://os.betterwaymortgages.ae` in the Sovereign DIFC light theme (`#F1EFE9` / `#FFFFFF` / `#070E1A` / `#0E6954` / `#D7B158`).
 
 | Tab | What it does |
 | --- | --- |

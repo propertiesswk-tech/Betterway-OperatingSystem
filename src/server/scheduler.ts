@@ -47,6 +47,11 @@ export function claimDailyJob(jobName: string, date = todayStr()): boolean {
   return (res.changes ?? 0) > 0
 }
 
+/** Give today's run slot back after a failed run, so the next tick can try again. */
+export function releaseDailyJob(jobName: string, date = todayStr()): void {
+  q.run(`DELETE FROM scheduled_runs WHERE job = ? AND run_date = ?`, jobName, date)
+}
+
 /** Mark a daily scheduled job as completed for `date`. */
 export function markScheduledDone(jobName: string, date = todayStr()): void {
   q.run(

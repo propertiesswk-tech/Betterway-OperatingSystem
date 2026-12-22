@@ -1167,12 +1167,12 @@ export function OnboardingKitsPage() {
             },
             {
               id: 'mobile-os',
-              label: `3. Betterway OS App (v${osApp?.version || '4.11.0'})`,
+              label: `3. Betterway OS App (v${osApp?.version || '4.11.1'})`,
               icon: <Smartphone className="w-3.5 h-3.5" />,
             },
             {
               id: 'mobile-inside',
-              label: `4. Betterway Inside (v${insideApp?.version || '1.3.5'})`,
+              label: `4. Betterway Inside (v${insideApp?.version || '1.3.6'})`,
               icon: <PhoneCall className="w-3.5 h-3.5" />,
             },
             {
@@ -1564,7 +1564,7 @@ export function OnboardingKitsPage() {
         )}
 
         {/* ================================================================= */}
-        {/* TAB 3: MOBILE APP 1 GUIDE — BETTERWAY OS (v4.11.0)                 */}
+        {/* TAB 3: MOBILE APP 1 GUIDE — BETTERWAY OS (v4.11.1)                 */}
         {/* ================================================================= */}
         {activeTab === 'mobile-os' && (
           <div data-testid="onboarding-panel-mobile-os" className="space-y-5 min-w-0">
@@ -1578,7 +1578,7 @@ export function OnboardingKitsPage() {
                   />
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusPill label={`Version ${osApp?.version || '4.11.0'}`} tone="gold" />
+                      <StatusPill label={`Version ${osApp?.version || '4.11.1'}`} tone="gold" />
                       <StatusPill label="Android and iPhone" tone="emerald" />
                     </div>
                     <h2 className="text-xl font-bold">
@@ -1695,7 +1695,7 @@ export function OnboardingKitsPage() {
         )}
 
         {/* ================================================================= */}
-        {/* TAB 4: MOBILE APP 2 GUIDE — BETTERWAY INSIDE (v1.3.5)             */}
+        {/* TAB 4: MOBILE APP 2 GUIDE — BETTERWAY INSIDE (v1.3.6)             */}
         {/* ================================================================= */}
         {activeTab === 'mobile-inside' && (
           <div data-testid="onboarding-panel-mobile-inside" className="space-y-5 min-w-0">
@@ -1709,7 +1709,7 @@ export function OnboardingKitsPage() {
                   />
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusPill label={`Version ${insideApp?.version || '1.3.5'}`} tone="gold" />
+                      <StatusPill label={`Version ${insideApp?.version || '1.3.6'}`} tone="gold" />
                       <StatusPill label="Chat, calls and alerts" tone="emerald" />
                     </div>
                     <h2 className="text-xl font-bold">

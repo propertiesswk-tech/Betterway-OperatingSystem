@@ -40,7 +40,7 @@ export default function LatestAppsScreen() {
   const insideRel = useApi<ReleaseManifest>('/api/v1/public/inside-release');
 
   const currentBuild = getAppBuildNumber();
-  const currentVersion = String(Constants.expoConfig?.version ?? '4.11.0');
+  const currentVersion = String(Constants.expoConfig?.version ?? '4.11.1');
 
   const onRefresh = () => {
     void osRel.refresh();
@@ -114,8 +114,8 @@ export default function LatestAppsScreen() {
         'Betterway OS',
         'Mortgage calculators, cases, tasks, check-in and approvals',
         osRel.data,
-        '4.11.0',
-        63,
+        '4.11.1',
+        64,
         '/api/public/app/apk',
         true,
       )}
@@ -124,8 +124,8 @@ export default function LatestAppsScreen() {
         'Betterway Inside',
         'Team chat and calls, alerts, social media and the client vault',
         insideRel.data,
-        '1.3.5',
-        14,
+        '1.3.6',
+        15,
         '/api/public/inside/apk',
         false,
       )}

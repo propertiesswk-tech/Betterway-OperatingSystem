@@ -60,8 +60,8 @@ export function MobileAppsPage() {
           manifest={mobileRelease}
           subtitle="Calculators, cases, tasks, check-in, field visits and approvals on your phone."
           fallbackIcon="/brand/betterway-os-ios-icon-3d.png"
-          fallbackVersion="4.11.0"
-          fallbackBuild={63}
+          fallbackVersion="4.11.1"
+          fallbackBuild={64}
           fallbackApkPath="/api/public/app/apk"
           secondaryAction={
             <Link to="/get-app">
@@ -77,8 +77,8 @@ export function MobileAppsPage() {
           manifest={insideRelease}
           subtitle="Team chat and calls, client alerts, social media posts and the protected client list."
           fallbackIcon="/brand/betterway-inside-ios-icon-3d.png"
-          fallbackVersion="1.3.5"
-          fallbackBuild={14}
+          fallbackVersion="1.3.6"
+          fallbackBuild={15}
           fallbackApkPath="/api/public/inside/apk"
           secondaryAction={
             <Link to="/inside">

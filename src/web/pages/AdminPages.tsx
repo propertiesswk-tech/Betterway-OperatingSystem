@@ -921,6 +921,20 @@ export function AdminBackupPage() {
         message="Each backup is checked when it is made and comes with an Excel copy. Keep a copy outside the office too."
       />
 
+      {meta && (
+        <NoticePanel
+          tone={meta.lastNightlyBackupAt ? 'success' : 'warn'}
+          title="Nightly backup"
+          message={
+            meta.lastNightlyBackupAt
+              ? `Last saved ${fmtDateTime(String(meta.lastNightlyBackupAt))}. The system saves a new copy every night after midnight.`
+              : meta.nightlyBackupReady
+                ? 'No nightly copy has been saved yet. The system tries every hour until the first one is saved.'
+                : 'No nightly copy can be saved, because no private file storage is connected. Please ask IT.'
+          }
+        />
+      )}
+
       <SectionCard title="Live Snapshot Summary" actions={<ShieldCheck className="w-4 h-4 text-[#0E6954]" />}>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">

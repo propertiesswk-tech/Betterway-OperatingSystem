@@ -59,9 +59,9 @@ Users & Mobile Apps ──► Cloudflare Edge (DNS, WAF, HTTPS)
 
 ## Authoritative Scheduled Jobs
 
-- **Weekday EIBOR & Bank Rate Sync:** The Cloudflare Worker `betterway-os-cron` calls `https://os.betterwaymortgages.ae/api/v1/rates/cron-sync` with `CRON_SECRET` (Mon–Fri 11:30 Dubai). It keeps working after a move, as long as the address and the secret stay the same. The GitHub workflow `scheduled-jobs.yml` does the same work and is turned off.
-- **Daily 00:00 GST 17-Sheet Excel Backup:** `.github/workflows/daily-backup.yml` runs `scripts/daily-backup.ts` and uploads to the private Supabase `daily-backups` bucket or R2. It is turned off on GitHub until someone enables it: see [OPERATIONS-RUNBOOK.md](OPERATIONS-RUNBOOK.md), section 6. The `backup` container on this server works on its own.
-- **In-Process Maintenance Timer (`SCHEDULER_ENABLED=true`):** Every hour: reminders for late stages and open bank requests, removal of expired sessions, codes, GPS points and unfinished uploads. Once a day: the bank form check. **Never run two Lightsail containers with `SCHEDULER_ENABLED=true` against the same database.**
+- **Weekday EIBOR & Bank Rate Sync:** The server checks every hour whether a newer rate is due. The Cloudflare Worker `betterway-os-cron` can also start the update (`/api/v1/rates/cron-sync` with `CRON_SECRET`, Mon–Fri 12:45 Dubai). The GitHub workflow `scheduled-jobs.yml` does the same work and is turned off.
+- **Daily 00:00 GST 17-Sheet Excel Backup:** The server saves it in the private Supabase `daily-backups` bucket or R2: see [OPERATIONS-RUNBOOK.md](OPERATIONS-RUNBOOK.md), section 6. The `backup` container on this server works on its own.
+- **In-Process Maintenance Timer (`SCHEDULER_ENABLED=true`):** Every hour: reminders for late stages and open bank requests, removal of expired sessions, codes, GPS points and unfinished uploads. Once a day: the bank form check and the Excel backup. **Never run two Lightsail containers with `SCHEDULER_ENABLED=true` against the same database.**
 
 ---
 

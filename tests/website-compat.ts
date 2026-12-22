@@ -1121,6 +1121,25 @@ try {
       assert.equal(okCron.statusCode, 200)
       assert.equal(okCron.json().ok, true)
 
+      // The hourly job inside the server asks for new rates only when they are due.
+      {
+        const { runRatesUpdateIfDue } = await import('../src/server/routes/rates')
+        const { latestDbEiborSnapshot, upsertEiborSnapshotRow } = await import('../src/server/domain/live-rates-db')
+        const { getDefaultLiveRatesSnapshot } = await import('../src/shared/mortgage/live-rates')
+        const { expectedLatestCbuaeFixingDateDubai } = await import('../src/shared/mortgage/live-eibor-engine')
+        const now = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
+        const withRate = (id: string, asOfDate: string) =>
+          upsertEiborSnapshotRow({
+            ...now,
+            snapshotId: id,
+            version: now.version + 1,
+            effectiveFromIso: new Date().toISOString(),
+            eibor: { ...now.eibor, asOfDate, fetchedAtIso: new Date().toISOString() },
+          })
+        withRate('SNAP-TEST-FRESH', expectedLatestCbuaeFixingDateDubai())
+        assert.equal(await runRatesUpdateIfDue(), false, 'today’s rate is there: nothing to ask for')
+      }
+
       const tplRes = await app.inject({
         method: 'GET',
         url: '/api/v1/rates/template',

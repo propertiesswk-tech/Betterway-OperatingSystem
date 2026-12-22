@@ -1,7 +1,7 @@
 # Betterway Inside on Google Play: Launch Checklist
 
 Everything Google Play requires, in Play Console order. Store graphics are in `store/`.
-Package ID: `com.betterwaymortgages.inside` · Version: `1.3.5` · `versionCode`: `14`.
+Package ID: `com.betterwaymortgages.inside` · Version: `1.3.6` · `versionCode`: `15`.
 
 > **Staff-only distribution?** Use **Managed Google Play** (private organisation app) or the
 > **Internal testing** track (up to 100 invited staff emails, no public listing). The declarations

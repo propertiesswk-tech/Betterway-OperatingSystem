@@ -6,6 +6,12 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Nightly backup and rate update run by themselves; phone apps 4.11.1 (build 64) and 1.3.6 (build 15):**
+  - **Nightly backup** (`src/server/domain/daily-backup.ts`): the live server saves the Master Excel workbook in private storage after midnight, tries again every hour if it fails and tells the Owners. *Backups & Excel Export* shows when the last copy was saved.
+  - **Bank rates** (`runRatesUpdateIfDue` in `src/server/routes/rates.ts`): the server checks every hour whether a new EIBOR is due. The outside timer had been refused on every run, left out Fridays, and ran before the new rate came out.
+  - **Cloudflare:** the origin-lock value is now a stored secret instead of text in the Worker's code; the timer runs Monday to Friday at 12:45; `download.betterwaymortgages.ae` leads to the current app page.
+  - **Phone apps:** Betterway OS shows `info@betterwaymortgages.ae` instead of two old addresses. New version numbers, so that phones are offered the update.
+  - **Integrations** names only what can be connected there.
 - **All documents brought in line with the live system:**
   - **Hosting:** new guide [DEPLOY-CLOUDRUN.md](DEPLOY-CLOUDRUN.md) for the live setup (Google Cloud Run in Doha, three Cloudflare Workers). The two AWS guides are marked as prepared, not in use.
   - **Runbook** rewritten: who can reset a password, where each outside service is connected, which timed jobs really run, and that **no automatic backup from this repository is running**.

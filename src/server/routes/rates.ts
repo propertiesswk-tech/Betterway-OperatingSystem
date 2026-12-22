@@ -19,6 +19,7 @@ import {
 import {
   fetchLiveAedFx,
   getLatestLiveRatesSnapshot,
+  isCbuaeSyncStale,
   loadLiveRatesHistory,
   loadPendingRateDrafts,
   loadRatesAutoSyncConfig,
@@ -57,6 +58,41 @@ const syncSheetJsonSchema = z.object({
   overrides: z.array(z.record(z.string(), z.any())).max(200).optional(),
   eiborPatch: z.record(z.string(), z.any()).optional(),
 })
+
+/** Fetches the newest EIBOR and exchange rates, saves them, and tells the Owners when the rate changed. */
+async function updateLiveRates(actor: string) {
+  const res = await syncLiveEiborIfStale({ force: true, actor })
+  let snap = res.snapshot
+
+  try {
+    const fxRes = await fetchLiveAedFx()
+    if (fxRes.ok && fxRes.fxPerAed) {
+      snap = { ...snap, fxPerAed: fxRes.fxPerAed }
+    }
+  } catch {
+    /* retain cached FX rates */
+  }
+
+  upsertEiborSnapshotRow(snap)
+  if (res.published) {
+    notifyOwners(
+      `CBUAE EIBOR Fixing Updated (${snap.eibor.asOfDate})`,
+      `3M EIBOR is now ${snap.eibor.threeMonth.toFixed(4)}%. Live public & desk matrices updated.`,
+      '/rates',
+      'info',
+      `eibor-cron:${snap.snapshotId}`,
+    )
+  }
+  return { res, snap }
+}
+
+/** Hourly job: asks for new rates only when a newer fixing is due or the saved ones are over 6 hours old. */
+export async function runRatesUpdateIfDue(): Promise<boolean> {
+  if (!isCbuaeSyncStale(latestDbEiborSnapshot(getDefaultLiveRatesSnapshot()))) return false
+  const { res, snap } = await updateLiveRates('Hourly rate check')
+  console.log(`[rates] checked: latest fixing ${snap.eibor.asOfDate}, new rate ${res.published ? 'saved' : 'not out yet or unchanged'}`)
+  return true
+}
 
 function hasCronOrStaffAuth(req: any): { ok: true } | { ok: false; status: number; error: string } {
   const configured = String(process.env.CRON_SECRET ?? config.cronSecret ?? '').trim()
@@ -189,30 +225,7 @@ export const ratesRoutes: FastifyPluginAsync = async app => {
       return reply.code(auth.status).send({ error: auth.error })
     }
 
-    const actorLabel = req.user?.name || 'CBUAE Cron Sync'
-    const res = await syncLiveEiborIfStale({ force: true, actor: actorLabel })
-    let snap = res.snapshot
-
-    try {
-      const fxRes = await fetchLiveAedFx()
-      if (fxRes.ok && fxRes.fxPerAed) {
-        snap = { ...snap, fxPerAed: fxRes.fxPerAed }
-      }
-    } catch {
-      /* retain cached FX rates */
-    }
-
-    upsertEiborSnapshotRow(snap)
-    if (res.published) {
-      notifyOwners(
-        `CBUAE EIBOR Fixing Updated (${snap.eibor.asOfDate})`,
-        `3M EIBOR is now ${snap.eibor.threeMonth.toFixed(4)}%. Live public & desk matrices updated.`,
-        '/rates',
-        'info',
-        `eibor-cron:${snap.snapshotId}`,
-      )
-    }
-
+    const { res, snap } = await updateLiveRates(req.user?.name || 'CBUAE Cron Sync')
     return {
       ok: true,
       synced: res.synced,

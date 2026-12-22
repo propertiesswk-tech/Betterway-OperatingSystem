@@ -1,6 +1,6 @@
 {
   "name": "betterway-inside-mobile",
-  "version": "1.3.5",
+  "version": "1.3.6",
   "main": "expo-router/entry",
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",

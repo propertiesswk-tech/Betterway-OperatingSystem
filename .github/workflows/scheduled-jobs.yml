@@ -1,6 +1,6 @@
 name: Betterway OS scheduled jobs
 
-# Weekday EIBOR / bank rates trigger. Turned off on GitHub: the Cloudflare Worker betterway-os-cron does this work.
+# Weekday EIBOR / bank rates trigger. Turned off on GitHub: the live server does this work itself.
 on:
   schedule:
     - cron: '30 8 * * 1-5' # 12:30 PM Dubai GST (15 min after CBUAE 12:15 PM fixing)

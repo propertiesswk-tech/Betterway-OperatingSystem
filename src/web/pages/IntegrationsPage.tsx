@@ -280,7 +280,7 @@ export function IntegrationsPage() {
       <PageHeader
         eyebrow="Connectivity"
         title="Integrations, AI Omni-Route & Google Workspace"
-        subtitle="Connect the AI helper, Google sign-in and mail, phone lines, WhatsApp and bank mail."
+        subtitle="Connect the AI helper, Google sign-in and mail, lead sources, e-signature, calendars and bank rate feeds."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh Status

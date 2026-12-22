@@ -72,14 +72,14 @@ The deploy service account needs *Cloud Run Admin*, *Service Account User* (on t
 | Worker | Address or timer | What it does |
 |---|---|---|
 | `betterway-os-edge` | `os.` and `hub.betterwaymortgages.ae` | Sends every request to Cloud Run with the origin-lock header. Keeps `/assets/`, `/academy/` and `/brand/` files for one day |
-| `betterway-os-cron` | Monday to Friday 11:30 Dubai (07:30 UTC) | Calls the EIBOR and bank rate update, up to three tries |
-| `betterway-app-download` | `download.betterwaymortgages.ae` | An older app download page. **Do not share it:** use `https://os.betterwaymortgages.ae/get-app` and `/get-inside`, which always give the current version |
+| `betterway-os-cron` | Monday to Friday 12:45 Dubai (`45 8 * * MON-FRI` UTC) | A second way to start the rate update; the server does it by itself (section 4). In December 2026 the server refused every call (`401`), because the two `CRON_SECRET` values differ: save the same value on both sides, or delete this Worker |
+| `betterway-app-download` | `download.betterwaymortgages.ae` | Sends every visitor of the old address to `https://os.betterwaymortgages.ae/get-app` |
 
-The code of these Workers is kept in Cloudflare, not in this repository. The origin-lock value belongs in a Cloudflare *secret*, never in the Worker's code or in a document.
+The code of these Workers is kept in Cloudflare, not in this repository. In Cloudflare, days in a timer count from Sunday (`1-5` is Sunday to Thursday), so write `MON-FRI`. The origin-lock value is the Worker's secret `EDGE_SECRET`; never write it in the code or in a document.
 
 **Origin lock:** the server answers `403` to every request without the right `X-Betterway-Edge-Secret` header, except `/api/health`. So the Cloud Run address cannot be used to go around Cloudflare.
 
-**Changing the origin-lock value:** the server accepts one value at a time, so do both steps right after each other, outside office hours: change the Worker's secret, then `BW_CLOUDFLARE_EDGE_SECRET` on Cloud Run. The system is closed for the minute in between.
+**Changing the origin-lock value:** the server accepts one value at a time, so do both steps right after each other, outside office hours: change the Worker's secret `EDGE_SECRET`, then `BW_CLOUDFLARE_EDGE_SECRET` on Cloud Run. The system is closed for the minute in between.
 
 ---
 
@@ -87,10 +87,11 @@ The code of these Workers is kept in Cloudflare, not in this repository. The ori
 
 | Job | Runs from | Status |
 |---|---|---|
-| EIBOR and bank rates | Cloudflare Worker `betterway-os-cron`, weekdays 11:30. The server also updates when it starts, and when someone opens the rates and they are more than 6 hours old | On |
+| EIBOR and bank rates | Inside the server: every hour it checks whether a newer rate is due (weekdays after about 12:15) or the saved one is over 6 hours old. Also when it starts and when someone opens old rates | On while the server is awake |
 | Reminders for late stages and open bank requests, clean-up of expired data, daily bank form check | Inside the server, every hour | On while the server is awake |
-| Nightly Excel backup | GitHub workflow `daily-backup.yml` | **Turned off on GitHub; it has never run.** See [OPERATIONS-RUNBOOK.md](OPERATIONS-RUNBOOK.md), section 6 |
-| `scheduled-jobs.yml` | GitHub | Turned off on GitHub; the Cloudflare timer does this work |
+| Nightly Excel backup | Inside the server, in the first hour after midnight, to the private `daily-backups` storage. A failed try is repeated every hour | On while the server is awake and private storage is set. See [OPERATIONS-RUNBOOK.md](OPERATIONS-RUNBOOK.md), section 6 |
+| `daily-backup.yml` | GitHub | Turned off on GitHub; the server does this work |
+| `scheduled-jobs.yml` | GitHub | Turned off on GitHub; the server does this work |
 
 ---
 

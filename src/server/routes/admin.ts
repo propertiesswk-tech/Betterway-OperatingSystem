@@ -14,6 +14,7 @@ import {
 } from '../../shared/rbac-matrix'
 import { CONNECTOR_SECTIONS } from '../integrations/connectors'
 import { safeFetch } from '../lib/net-guard'
+import { dailyBackupStorageReady, lastDailyBackupAt } from '../domain/daily-backup'
 import { buildMasterBackupWorkbook } from '../domain/master-workbook'
 import { MASK } from '../engine'
 import { getSetting, loadSettings, publicSettings, SECRET_SETTINGS, SETTING_DEFAULTS, setSettings } from '../settings'
@@ -149,7 +150,14 @@ export const adminRoutes: FastifyPluginAsync = async app => {
   app.get('/api/admin/backup', async req => {
     need(req, 'admin', 'view')
     const res = await buildMasterBackupWorkbook(req.user!)
-    return { ok: true, ...res.snapshotJson, filename: res.filename, downloadUrl: '/api/utilities/master-backup-excel' }
+    return {
+      ok: true,
+      ...res.snapshotJson,
+      filename: res.filename,
+      downloadUrl: '/api/utilities/master-backup-excel',
+      nightlyBackupReady: dailyBackupStorageReady(),
+      lastNightlyBackupAt: lastDailyBackupAt(),
+    }
   })
 
   app.post('/api/admin/backup', async (req, reply) => {

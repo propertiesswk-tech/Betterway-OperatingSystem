@@ -81,7 +81,8 @@ There is no company phone line (PBX) or WhatsApp Business service connected. Cal
 
 | Job | When (Dubai) | Runs from |
 |---|---|---|
-| EIBOR and bank rates | Monday to Friday 11:30 | Cloudflare Worker `betterway-os-cron` → `/api/v1/rates/cron-sync`. The server also updates at start-up and when rates older than 6 hours are opened |
+| EIBOR and bank rates | Every hour, if a newer rate is due (weekdays after about 12:15) or the saved one is over 6 hours old | Inside the server. The Cloudflare Worker `betterway-os-cron` is a second way (weekdays 12:45) |
+| Nightly backup | First hour after midnight | Inside the server (section 6) |
 | Late stages and bank document requests open for more than 48 hours | Every hour | Inside the server |
 | Expired sessions, codes and GPS points (90 days), unfinished uploads | Every hour | Inside the server |
 | Check for new versions of bank forms | Once a day | Inside the server |
@@ -100,11 +101,13 @@ unset CRON_SECRET
 
 ## 6. Backups
 
-> **There is no automatic nightly backup from this repository at present.** The workflow `daily-backup.yml` exists, but it is turned off on GitHub and has never run (checked on 22 December 2026). Until it is turned on, rely on the database provider's own backups, check there that they exist, and download the workbook below every week.
+**Every night:** the server saves the Master Excel workbook (17 sheets) in the private storage folder `daily-backups`, in the first hour after midnight. It needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`, or the `R2_*` values. If a try fails, the Owners get a message and the server tries again every hour. It refuses a folder that is open to the public.
 
-**By hand:** *Settings › Backups & Excel Export* downloads the Master Excel workbook (17 sheets). It holds client data: keep it only in the company's protected storage.
+**Check it once a week:** *Settings › Backups & Excel Export* shows when the last nightly copy was saved. Old files are not deleted by the system: remove what is no longer needed, because the files hold client data.
 
-**To turn on the nightly backup (00:00 Dubai):**
+**By hand:** the same screen downloads the workbook. Keep it only in the company's protected storage.
+
+**If the server cannot do it** (for example `SCHEDULER_ENABLED=false`), use the GitHub workflow `daily-backup.yml`, which is turned off:
 
 1. Add these GitHub repository secrets: `DATABASE_URL`, `APP_SECRET`, `PG_CA_CERT` if the database needs it, and `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` or the `R2_*` values.
 2. *Actions → Betterway OS Daily Master Excel Backup → Enable workflow*, then *Run workflow* once.
@@ -116,7 +119,7 @@ The workbook is a readable copy of the data, not a full database copy. For a ful
 
 ## 7. Phone App Downloads
 
-- Staff download from `https://os.betterwaymortgages.ae/get-app` (Betterway OS) and `/get-inside` (Betterway Inside). Do not share any other address; `download.betterwaymortgages.ae` gives an old version.
+- Staff download from `https://os.betterwaymortgages.ae/get-app` (Betterway OS) and `/get-inside` (Betterway Inside). The old address `download.betterwaymortgages.ae` leads to the same page.
 - Each build sends its file to the server (signed with `BW_CMS_REVALIDATE_SECRET`, or `BW_INTAKE_HMAC_SECRET` when that is not set). The server keeps it in the company's private storage. As a second way, the server fetches the file from the code repository.
 - **Before the code repository becomes private:**
   1. Set `BW_GITHUB_TOKEN` on the server: a fine-grained token with *Contents: read* for this repository only.

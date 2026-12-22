@@ -159,7 +159,7 @@ export const SIDEBAR_CATALOG: readonly SidebarCatalogFolder[] = [
       { id: 'sb-ts-company-settings', label: 'Company Settings', path: '/admin/settings', description: 'Company details, work hours, HR and VAT policies.' },
       { id: 'sb-ts-staff-accounts', label: 'Staff Accounts', path: '/admin/users', description: 'Staff logins, roles and passwords.', keywords: ['users', 'password', 'accounts'] },
       { id: 'sb-ts-roles', label: 'Roles & Access', path: '/admin/roles', description: 'What each role and person can open.', keywords: ['permissions', 'rbac'] },
-      { id: 'sb-ts-integrations', label: 'Integrations', path: '/integrations', description: 'Phone system, WhatsApp, email, Google and AI providers.' },
+      { id: 'sb-ts-integrations', label: 'Integrations', path: '/integrations', description: 'AI helper, Google, lead sources, e-signature, calendars and bank rate feeds.' },
       { id: 'sb-ts-customise', label: 'Customise UI', path: '/customise-ui', description: 'Rename or hide desks, sections, form fields and columns.' },
       { id: 'sb-ts-backups', label: 'Backups & Excel Export', path: '/admin/backup', description: 'Database snapshots and the master Excel workbook.' },
       { id: 'sb-ts-audit', label: 'Change History', path: '/admin/audit', description: 'Who logged in, approved, printed or exported what.', keywords: ['audit', 'log'] },
