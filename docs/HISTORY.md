@@ -6,6 +6,24 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **All documents brought in line with the live system:**
+  - **Hosting:** new guide [DEPLOY-CLOUDRUN.md](DEPLOY-CLOUDRUN.md) for the live setup (Google Cloud Run in Doha, three Cloudflare Workers). The two AWS guides are marked as prepared, not in use.
+  - **Runbook** rewritten: who can reset a password, where each outside service is connected, which timed jobs really run, and that **no automatic backup from this repository is running**.
+  - **Corrected:** no phone line (PBX), WhatsApp Business or Resend service is connected; client calls and messages go out from the person's own phone and are recorded. The password variables do not reset an existing account. System details are no longer in the public health check.
+  - **App, website, menu and security documents** follow the current screens, versions (4.11.0 build 63, 1.3.5 build 14), limits and access rules. `.env.example` lists what the server reads and says what it no longer reads.
+  - **Printed kits** printed again: `@betterwaymortgages.ae` addresses, office hours (Mon–Fri 9:30–18:30, Sat 10:00–16:00), current photos, and the wording of the Client Portal. The older two-sided attendance poster carried a check-in code that the system no longer accepts; it now has the working one. Replace printed copies.
+- **Security, privacy and UAE rules review:**
+  - **Records:** advisors see only their own records in every list, side panel, reference and call log. Files, automations and delete requests are shown only to the roles that can open them.
+  - **Sign-in:** a temporary password opens nothing until it is changed; the web session is a cookie that page scripts cannot read; requests that change data need the app's own header. Access is checked for WhatsApp threads, meetings and AI details.
+  - **System details hidden:** plain messages instead of technical errors; versions, suppliers and database details only for the Owners and the IT role (`src/server/lib/friendly-errors.ts`).
+  - **App downloads from our own address** (`src/server/lib/app-files.ts`, `src/server/routes/app-download.ts`): the code repository is never shown and can be private once `BW_GITHUB_TOKEN` is set.
+  - **Nothing loaded from outside:** fonts, scripts and the picture-to-text reader come from our own server. Client names, numbers and IDs are hidden before a question goes to an outside AI.
+  - **UAE rules** (`src/shared/calling-rules.ts`): marketing calls and messages only from 9 am to 6 pm, one call a day and two a week to a number, and none after a refusal. Marketing consent is recorded only when the person gave it. Compliance dates come from real records.
+  - **Legal:** [LICENSE](../LICENSE), terms of use and copyright (`/terms`, `/legal`), updated privacy policy (`/privacy`) and the licences of the open-source parts (`/legal/notices.txt`), linked from sign-in and both apps.
+  - **Real data:** check-in, meetings, payroll and staff files no longer show sample values. The check-in poster works only at the office.
+  - **Working again:** record lists, *Translator*, public business cards (`/card/:slug`), Owner withdrawals, *My Work* with handover notes, and a *Calendar* for all staff.
+  - **Updated:** the spreadsheet library, for known security problems.
+  - **Tests:** `tests/security-and-privacy.ts`, `tests/uae-compliance-rules.ts`, `tests/app-downloads.ts`.
 - **CTO reads any statement, uploads of any size, Calling Lists; phone app 4.11.0 (build 63):**
   - **Any statement** (`src/shared/mortgage/statement-reader.ts`, `statement-layout.ts`, `statement-lexicon.ts`, `src/server/integrations/statement-extract.ts`): PDF, scan, photo, Excel, CSV, Word or text. The date, debit, credit and balance columns are found by their headings in 16 languages and proved against the printed running balance, so their order does not matter. Pages without text are read optically on the server; nothing is sent outside.
   - **Original and English:** every line keeps its wording as printed with the English under it, and *Text as uploaded* shows the whole document. The built-in glossary needs no provider; *Translate with AI* appears for the rest and needs an AI provider in *Settings*.

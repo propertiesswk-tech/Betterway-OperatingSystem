@@ -1,5 +1,7 @@
 # Stack A — AWS Lightsail / UAE EC2 + Docker Compose + Cloudflare Tunnel
 
+> **Prepared, not in use.** The live system runs on Google Cloud Run: see [DEPLOY-CLOUDRUN.md](DEPLOY-CLOUDRUN.md). Use this guide only to move the system to one AWS server, for example to keep it in the UAE.
+
 Stack A runs **Betterway OS v5** as a single-host containerized deployment behind **Cloudflare Tunnel** (`cloudflared`) with zero exposed inbound HTTP/HTTPS ports on the server firewall.
 
 ```
@@ -48,6 +50,7 @@ Users & Mobile Apps ──► Cloudflare Edge (DNS, WAF, HTTPS)
      docker compose --env-file ../../.env up -d --build
      docker compose --env-file ../../.env logs -f betterwayos
      ```
+   - Leave `BW_CLOUDFLARE_EDGE_SECRET` empty here unless Cloudflare adds the matching header; the tunnel already closes the server to everyone else.
 3. **Wait for Startup & Seed:**
    - Wait until logs print `[Betterway OS v5] Listening on http://0.0.0.0:8080 (scheduler=enabled)` and `betterwayos` shows `healthy`.
    - If initial staff passwords were generated rather than supplied via `BW_DEFAULT_STAFF_PASSWORD`, record the one-time passwords printed once at first boot and rotate each account on first sign-in.
@@ -56,9 +59,9 @@ Users & Mobile Apps ──► Cloudflare Edge (DNS, WAF, HTTPS)
 
 ## Authoritative Scheduled Jobs
 
-- **Weekday EIBOR & Bank Rate Sync:** Handled authoritatively by `.github/workflows/scheduled-jobs.yml` (12:30 PM & 2:00 PM GST Mon–Fri calling `GET https://os.betterwaymortgages.ae/api/v1/rates/cron-sync` with `CRON_SECRET`).
-- **Daily 00:00 GST 17-Sheet Excel Backup:** Handled authoritatively by `.github/workflows/daily-backup.yml` (running `scripts/daily-backup.ts` to upload directly to the private Supabase `daily-backups` bucket or R2).
-- **In-Process Maintenance Timer (`SCHEDULER_ENABLED=true`):** Purges expired sessions/nonces and runs daily internal maintenance timers on this single-node host. **Never run two Lightsail containers with `SCHEDULER_ENABLED=true` against the same database.**
+- **Weekday EIBOR & Bank Rate Sync:** The Cloudflare Worker `betterway-os-cron` calls `https://os.betterwaymortgages.ae/api/v1/rates/cron-sync` with `CRON_SECRET` (Mon–Fri 11:30 Dubai). It keeps working after a move, as long as the address and the secret stay the same. The GitHub workflow `scheduled-jobs.yml` does the same work and is turned off.
+- **Daily 00:00 GST 17-Sheet Excel Backup:** `.github/workflows/daily-backup.yml` runs `scripts/daily-backup.ts` and uploads to the private Supabase `daily-backups` bucket or R2. It is turned off on GitHub until someone enables it: see [OPERATIONS-RUNBOOK.md](OPERATIONS-RUNBOOK.md), section 6. The `backup` container on this server works on its own.
+- **In-Process Maintenance Timer (`SCHEDULER_ENABLED=true`):** Every hour: reminders for late stages and open bank requests, removal of expired sessions, codes, GPS points and unfinished uploads. Once a day: the bank form check. **Never run two Lightsail containers with `SCHEDULER_ENABLED=true` against the same database.**
 
 ---
 

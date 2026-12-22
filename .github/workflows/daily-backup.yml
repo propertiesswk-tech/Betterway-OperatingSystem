@@ -3,6 +3,7 @@ name: Betterway OS Daily Master Excel Backup
 # Runs daily at 00:00 Asia/Dubai (GST = UTC+4 -> 20:00 UTC) and uploads the
 # 17-sheet Master Excel backup exclusively to the private Supabase `daily-backups` bucket
 # (or R2 if configured). NEVER uploads PII backups as GitHub Actions artifacts.
+# Turned off on GitHub as of December 2026: docs/OPERATIONS-RUNBOOK.md, section 6, says how to turn it on.
 
 on:
   schedule:

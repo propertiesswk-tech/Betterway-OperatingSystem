@@ -1,5 +1,7 @@
 # Design Document: Betterway OS v5 — 100% SWKOS Engine Replica for Dubai Mortgages
 
+> **Kept as history.** This is the plan of 15 December 2026, before the work was done. Versions, addresses, hosting and file names have changed since. For how things are now, start at the [README](../../../README.md).
+
 **Date:** 2026-12-15  
 **Source Architecture:** `swkpropertiesuae/SWKOS` (`main @ 34d7530`, 14 Dec 2026)  
 **Target Repository:** `swkpropertiesuae/BETTERWAYOS` (currently `main @ aede715`, 14 Dec 2026)  

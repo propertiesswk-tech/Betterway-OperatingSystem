@@ -3,29 +3,39 @@
 Canonical native Android companion app for **Betterway Mortgage Broker L.L.C** built with **React Native 0.88.1 + Expo SDK 58 + Expo Router**, locked to the **Sovereign DIFC** light corporate design system (`#F1EFE9` Alabaster canvas, `#FFFFFF` cards, `#070E1A` Midnight Navy, `#0E6954` Sovereign Emerald, `#D7B158` Champagne Gold).
 
 - **Android Package:** `com.betterwaymortgages.os` (in-place upgrade over legacy v4.0.0 build 48)
-- **Version:** `4.2.0` (`versionCode: 50`, `minSdkVersion: 26`, `targetSdkVersion: 36`)
+- **Version:** `4.11.0` (`versionCode: 63`, `minSdkVersion: 26`, `targetSdkVersion: 36`)
 - **Deep Link Scheme:** `betterwayos://`
 - **Hardcoded Server Origin:** `https://os.betterwaymortgages.ae` (enforced by `src/lib/server-trust.ts`)
 - **Privacy Policy:** `https://os.betterwaymortgages.ae/privacy`
 
-## Role-Adaptive Navigation (`NativeTabs`)
+## Bottom Bar by Role
 
 | Role | Bottom Tabs |
 |---|---|
-| **Owner** | `Command` · `Approvals` · `Pipeline` · `Team` |
-| **Management** (Team / Operations / Office Admin) | `Today` · `Tasks` · `Pipeline` · `Team` |
-| **Advisor / Staff** | `Today` · `Tasks` · `Pipeline` · `Me` |
+| **Owner** | `Command` · `Pipeline` · `Approvals` · `Team` |
+| **Management** (Team / Operations / Office Admin) | `Today` · `Pipeline` · `Tasks` · `Team` |
+| **Advisor / Staff** | `Today` · `Pipeline` · `Tasks` · `Me` |
 
-> **Note:** Team messaging, WhatsApp lines, and PBX/LiveKit calling live in the standalone **Betterway Inside** app (`mobile-inside/`). The Inbox tab is intentionally hidden in `mobile-native/`, and Utilities provides a one-tap launcher to `betterwayinside://`.
+The round button in the middle opens office check-in, scan to PDF, a quick mortgage quote and a new enquiry.
+
+> **Note:** Team messaging, client WhatsApp messages, and voice and video calling live in the standalone **Betterway Inside** app (`mobile-inside/`). The Inbox tab is intentionally hidden in `mobile-native/`, and Home and Utilities open `betterwayinside://` with one tap.
 
 ## Core Capabilities
 
+The full description of every screen is in [docs/MOBILE-APP.md](../docs/MOBILE-APP.md).
+
+- **Working day (Home):** tasks, enquiries, my cases, daily work, next-day plan, my team, follow-ups and bank logins.
+- **All desks (`/desks`):** the same menu the person has on the web, with record lists, details and forms.
+- **Mortgage Desk (`/calculator`):** the full eligibility check and the Proposal Studio (1 to 3 banks, PDF, Excel, WhatsApp), with the same engine as the web.
+- **Calls (`/call-sheet`):** the numbers assigned to the person, with call, WhatsApp, report and history.
+- **Files on every record:** see, open and add photos and documents on tasks, enquiries, cases and approvals.
+- **Leave and HR papers (`/hr`):** request leave, open certificates and slips; approvals for HR, Office Admin and Owners.
 - **Advisor Desk (`/advisor-desk`, `/desk/[id]`):** Create and track mortgage cases, bank logins, valuations, NOCs, and contacts synced directly with `/api/advisor-desk/*`.
 - **Betterway Mortgage Academy (`/academy`):** Core UAE mortgage modules, Sales Mastery lessons, CBUAE encyclopedia, jargon dictionary, and live quiz grading via `/api/academy*`.
 - **12 UAE CBUAE Calculators + Quick Quote:** Byte-locked math engine in `src/lib/shared/` (`types.ts`, `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, `workflow.ts`, `desk.ts`) kept byte-for-byte identical to `src/shared/mortgage/`.
 - **Dual-Owner Biometric Approvals (`/approval/[id]`):** Biometric confirmation with 1-of-2 and 2-of-2 Dual-Owner status tracking.
 - **Field Operations & Governance:** Geofenced reception QR & office Wi-Fi check-in, field duty GPS & SOS, field reports, daily close, letter studio, multi-page scan to PDF, mortgage glossary, unified search, digital NFC card, and Office suite (Home Board, Notes, Invoices, Commissions, Warnings).
-- **Live Update Banner (`src/lib/update.ts`):** Polls `/api/v1/mobile/update-status` with `X-BW-Client: native` and `X-BW-App-Build: 50`.
+- **Live Update Banner (`src/lib/update.ts`):** Polls `/api/v1/mobile/update-status` with `X-BW-Client: native` and `X-BW-App-Build: 63`. Downloads come only from `https://os.betterwaymortgages.ae`.
 
 ## Local Development & Verification
 

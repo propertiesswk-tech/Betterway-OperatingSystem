@@ -1,6 +1,6 @@
 # Dual Database Architecture — SQLite & PostgreSQL (`PG_SCHEMA=betterway`)
 
-Betterway OS v5 runs identically on local **SQLite** (`better-sqlite3`, stored at `DATA_DIR/betterway.db`) when `DATABASE_URL` is unset, or on **PostgreSQL / Supabase** when `DATABASE_URL` is set. CI executes core database, multi-task state, website compatibility, and API smoke tests against **both** engines (`verify` on SQLite and `verify-postgres` on `postgres:16`).
+Betterway OS v5 runs identically on local **SQLite** (`better-sqlite3`, stored at `DATA_DIR/betterway.db`) when `DATABASE_URL` is unset, or on **PostgreSQL / Supabase** when `DATABASE_URL` is set. The live system uses PostgreSQL. CI executes core database, multi-task state, website compatibility, and API smoke tests against **both** engines (`verify` on SQLite and `verify-postgres` on `postgres:16`).
 
 ---
 
@@ -20,8 +20,9 @@ Because Betterway OS's entity DSL engine, RBAC hooks, commission/VAT math, and r
 
 Each synchronous query waits for one database network round trip. **Always deploy the application in the same cloud region as the PostgreSQL database:**
 
-- **Stack B (Enterprise ECS Fargate):** Run ECS Fargate in UAE **`me-central-1`** paired with a same-region UAE / lowest-latency PostgreSQL host.
-- **Stack A (Lightsail / UAE EC2):** Place the compute instance in the exact same AWS / Supabase region as `DATABASE_URL`.
+- **Live (Google Cloud Run):** The service runs in `me-central1` (Doha). Keep the database in the nearest region its provider offers.
+- **Stack B (ECS Fargate, not in use):** Run ECS Fargate in UAE **`me-central-1`** paired with a same-region UAE / lowest-latency PostgreSQL host.
+- **Stack A (Lightsail / UAE EC2, not in use):** Place the compute instance in the exact same AWS / Supabase region as `DATABASE_URL`.
 - **Session Pooler Port:** Use the **Session Pooler (port `5432`)** or direct PostgreSQL connection — never a stateless transaction pooler (port `6543`), because `PgConn` relies on session-scoped `SET search_path` and multi-statement transactions.
 
 ---
@@ -29,6 +30,6 @@ Each synchronous query waits for one database network round trip. **Always deplo
 ## 3. Verified TLS & Multi-Task Shared State
 
 - **Strict TLS (`pgConnectionOptions`):** All non-loopback PostgreSQL hosts enforce `{ rejectUnauthorized: true }`. If your PostgreSQL provider issues a private CA certificate, set `PG_CA_CERT` (literal newlines or escaped `\n`). URL `sslmode` parameters cannot downgrade TLS verification. Loopback hosts (`127.0.0.1` / `localhost`) allow non-TLS CI service containers.
-- **Stateless Fail-Closed Guard:** Set `REQUIRE_DATABASE_URL=true` on ECS Fargate so a missing `DATABASE_URL` secret refuses to boot rather than creating an ephemeral local SQLite file.
-- **Multi-Task Coordination (`src/server/lib/pg-pubsub.ts`):** When running 2–6 Fargate tasks concurrently, DB-backed rate limits (`app_rate_limits`), FCM live-ack deduplication (`live_ack_tokens`), atomic daily job claims (`scheduled_runs`), and `PgPubSub` (`LISTEN`/`NOTIFY`) share state across all containers.
-- **Logical Backups:** `.github/workflows/daily-backup.yml` runs `scripts/daily-backup.ts` to export the 17-sheet Master Excel workbook to the private `daily-backups` bucket, while `PgDatabase.backup()` writes repeatable-read gzipped NDJSON snapshots. Always store `APP_SECRET` securely alongside database backups so encrypted connector secrets remain decryptable after restore.
+- **Stateless Fail-Closed Guard:** Set `REQUIRE_DATABASE_URL=true` on every host whose disk is not kept (Cloud Run, ECS Fargate) so a missing `DATABASE_URL` secret refuses to boot rather than creating an ephemeral local SQLite file.
+- **Multi-Task Coordination (`src/server/lib/pg-pubsub.ts`):** When several copies of the server run at once, DB-backed rate limits (`app_rate_limits`), FCM live-ack deduplication (`live_ack_tokens`), atomic daily job claims (`scheduled_runs`), and `PgPubSub` (`LISTEN`/`NOTIFY`) share state across all copies.
+- **Logical Backups:** `.github/workflows/daily-backup.yml` runs `scripts/daily-backup.ts` to export the 17-sheet Master Excel workbook to the private `daily-backups` bucket. It is turned off on GitHub until someone enables it (see [OPERATIONS-RUNBOOK.md](OPERATIONS-RUNBOOK.md), section 6). `PgDatabase.backup()` can write a consistent compressed copy of every table, but no job calls it yet. Always store `APP_SECRET` securely alongside database backups so encrypted connector secrets remain decryptable after restore.

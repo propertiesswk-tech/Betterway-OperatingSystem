@@ -1,83 +1,104 @@
 # Betterway OS (v5)
 
-The internal brokerage operating system of **Betterway Mortgage Broker L.L.C** (trading as **Betterway Mortgages**, Dubai DET Licence `1193921`, DUL `CC5804`). Betterway OS v5 powers end-to-end UAE mortgage advisory from lead capture and CBUAE eligibility modeling through 12-stage bank case processing, disbursal, commissions, compliance, HR/WPS payroll, client portal, partner-agent portal, and real-time voice/chat operations.
+The internal brokerage system of **Betterway Mortgage Broker L.L.C** (trading as **Betterway Mortgages**, Dubai DET Licence `1193921`, DUL `CC5804`). It covers UAE mortgage advice from the first call and the CBUAE eligibility check, through the 12-stage bank case, to disbursal, commissions, compliance, HR and payroll, the client and partner portals, and staff calls and chat.
 
-| Component | Details |
+This software belongs to the company and is not open source. See [LICENSE](LICENSE).
+
+| Part | Details |
 |---|---|
-| **Backend & Server** | **Fastify 5** (`src/server/app.ts`, `src/server/index.ts`), **Node.js 22**, port `8080`, bundled to `dist/server/index.mjs` |
-| **Web Frontend** | **Vite 7 + React 19 + TypeScript + Tailwind CSS v4** (`src/web/`, built to `dist/web/` and served by Fastify) |
-| **Database** | **Dual SQLite / PostgreSQL** (`better-sqlite3` under `DATA_DIR/betterway.db`, or PostgreSQL / Supabase via synchronous worker bridge `src/server/pgbridge.ts` in schema `PG_SCHEMA=betterway`) |
-| **Live Address** | `https://os.betterwaymortgages.ae` (behind Cloudflare; public website at `https://betterwaymortgages.ae`) |
-| **Deployment Stack A** | AWS Lightsail / UAE EC2 + Docker Compose + Cloudflare Tunnel (`deploy/lightsail/docker-compose.yml`, `SCHEDULER_ENABLED=true`) — see [docs/DEPLOY-LIGHTSAIL.md](docs/DEPLOY-LIGHTSAIL.md) |
-| **Deployment Stack B** | AWS ECS Fargate UAE (`me-central-1`) + ALB (Cloudflare IPv4 allowlist + Origin Lock) + Secrets Manager (`infra/aws/betterway-os-ecs.yaml`, `SCHEDULER_ENABLED=false`) — see [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md) |
-| **Native Mobile Apps** | **Betterway OS** (`mobile-native/`, `com.betterwaymortgages.os` v4.2.0 build 50) & **Betterway Inside** (`mobile-inside/`, `com.betterwaymortgages.inside` v1.2.1 build 5 with Kotlin `BwLiveService`); iPhone runs via Safari PWA — see [docs/MOBILE-APP.md](docs/MOBILE-APP.md) |
+| **Server** | **Fastify 5** on **Node.js 22**, port `8080` (`src/server/`, bundled to `dist/server/index.mjs`) |
+| **Web app** | **Vite 7 + React 19 + TypeScript + Tailwind CSS v4** (`src/web/`, built to `dist/web/` and served by the server) |
+| **Database** | **PostgreSQL** in live use (schema `betterway`, through `src/server/pgbridge.ts`), or **SQLite** (`DATA_DIR/betterway.db`) for local work |
+| **Live address** | `https://os.betterwaymortgages.ae`; Partner Hub `https://hub.betterwaymortgages.ae`; public website `https://betterwaymortgages.ae` |
+| **Live hosting** | **Google Cloud Run** behind **Cloudflare**. Every change merged to `main` goes live by itself once the checks pass. See [docs/DEPLOY-CLOUDRUN.md](docs/DEPLOY-CLOUDRUN.md) |
+| **Other hosting (prepared, not in use)** | AWS Lightsail / EC2 with Docker Compose ([docs/DEPLOY-LIGHTSAIL.md](docs/DEPLOY-LIGHTSAIL.md)); AWS ECS Fargate ([docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md)) |
+| **Phone apps** | **Betterway OS** (`mobile-native/`, `com.betterwaymortgages.os`, 4.11.0 build 63) and **Betterway Inside** (`mobile-inside/`, `com.betterwaymortgages.inside`, 1.3.5 build 14) for Android. iPhone and iPad use the web app from Safari. See [docs/MOBILE-APP.md](docs/MOBILE-APP.md) |
 
 ---
 
-## Local Development & Verification
+## Local Development and Checks
 
 ```bash
 npm ci
-cp .env.example .env              # Optional: set DATABASE_URL for Postgres, or run on local SQLite (DATA_DIR=./data)
-npm run dev                       # Starts Fastify API (8080) and Vite dev server concurrently
-npm run typecheck                 # TypeScript strict check
-npm run build                     # Builds dist/web and dist/server/index.mjs
-npm start                         # Runs production bundle on http://0.0.0.0:8080
+cp .env.example .env              # optional: set DATABASE_URL for PostgreSQL, or run on local SQLite (DATA_DIR=./data)
+npm run dev                       # server (8080) and Vite together
+npm run typecheck                 # TypeScript check
+npm run build                     # builds dist/web and dist/server/index.mjs
+npm start                         # runs the built version on http://0.0.0.0:8080
 ```
 
-Offline & E2E test suites:
+Tests:
 
 ```bash
-npx tsx tests/brand-governance.ts
-npx tsx tests/infra-and-docs-hygiene.ts
-npx tsx tests/cbuae-mortgage-math.ts
-npx tsx tests/dual-owner-isolation.ts
-npx tsx tests/ecs-multitask-state.ts
-npx tsx tests/website-compat.ts
-npx tsx tests/api-smoke-mortgage.ts
-npx tsx tests/legacy-migration-auth.ts
-npx tsx tests/mobile-native-parity.ts
-npx tsx tests/mobile-inside-parity.ts
-node tests/web-ui-playwright.mjs
+npm test                          # all 40 test suites (same as npm run test:all)
+npm run test:audit                # only the check for other companies' names and dead paths
+npm run test:e2e                  # browser test of the web app
+RUN_PLAYWRIGHT=1 npm test         # all suites, then both browser tests
+npx tsx tests/hr-desk.ts          # one suite on its own
 ```
 
-> **Production Password Policy:** `src/server/seed.ts` never sets shared default passwords in `NODE_ENV=production`. Either supply `BW_DEFAULT_STAFF_PASSWORD` (12+ characters) or per-role password env vars (`OWNER_PASSWORD`, `OWNER2_PASSWORD`, `ADMIN_PASSWORD`, etc.), or allow initial boot to generate and log a one-time password once per newly created account with `must_change_password = 1`.
+The list of all suites is in `tests/run-all.mjs`. CI (`.github/workflows/ci.yml`) runs a shorter list: the 14 suites in `tests/run-all.sh`, the browser test, and the database suites on PostgreSQL 16. Run `npm test` before you merge, because CI does not cover the other suites.
+
+> **First passwords in production:** `src/server/seed.ts` never sets a shared default password when `NODE_ENV=production`. Set `BW_DEFAULT_STAFF_PASSWORD` (12 or more characters) or one password per role (`OWNER_PASSWORD`, `OWNER2_PASSWORD`, `ADMIN_PASSWORD` and so on), or let the first start create a one-time password for each new account. One-time passwords are printed once in the server log and must be changed at first sign-in. These variables are read only when an account is first created.
 
 ---
 
-## Core Functional Modules
+## What It Does
 
-- **Co-Owner Command Suite (`/owner`):** Daily operational matrix across leads, enquiries, case logins, pre-approvals, valuations, FOLs, NOCs, disbursals, and commissions; Privacy Fast Track isolated lanes (`private_to_owner_id`); 2-of-2 Dual-Owner approval gates for destructive purges and payouts.
-- **Advisor & Mortgage Desks (`/advisor-desk`, `/mortgage-desk`, `/pipeline`, `/coordinator`):** CBUAE 2026 eligibility engine (Salaried, Self-Employed 12M CTO, 2Y Audited Net Profit, Low-Doc, Non-Resident), +2% stressed DBR checks, 3-bank product proposals, Case Logins with optional Co-Borrower parity, and 12-stage workflow progression (`01` Enquiry to `12` Client Care).
-- **Document Studio & Utilities (`/studio`, `/calculators`):** 40+ branded mortgage & corporate templates rendered via headless Chromium PDF (`CHROME_PATH=/usr/bin/chromium`) and ExcelJS, 12 UAE CBUAE financial calculators, 17-sheet Master Excel workbook backup (`buildMasterBackupWorkbook`), and UAE PDPL-scrubbed Omni AI utilities.
-- **Finance, Compliance & HR (`/finance`, `/commissions`, `/compliance`, `/hr`, `/field`):** FTA VAT 201 tax invoices, bank commission splits, KYC/AML/goAML reporting, Hikvision biometric door attendance, rotating 20s reception QR check-in, field duty GPS & SOS, and MOHRE WPS `.SIF` payroll export.
-- **Betterway Inside (`/inside` & `mobile-inside/`):** Real-time 1:1 and group channels over SSE + PostgreSQL Pub/Sub, WhatsApp Business external lines, LiveKit SFU voice/video calls, Zadarma Cloud PBX dialer, and masked Client Vault with Android `FLAG_SECURE` protection.
-- **Public Portals (`betterwaymortgages.ae` relay):** Client Portal (`/portal`) isolated to a single Case Login reference and Partner Portal (`/partners/*`) exposing only referral first names, stages, and payout status.
+What each desk is for is in [docs/SIDEBAR-GUIDE.md](docs/SIDEBAR-GUIDE.md).
 
----
-
-## Role-Based Governance
-
-All accounts authenticate with `scrypt`-hashed credentials and carry role claims across seven canonical roles:
-
-`OWNER` (Co-Owner 1 & Co-Owner 2) · `OFFICE_ADMIN` · `TEAM_MANAGER` · `OPERATIONS_MANAGER` · `HR_MANAGER` · `IT_MARKETING` · `ADVISOR`
-
-Capability matrices live in `src/shared/bw-staff-access.ts` and `src/server/engine.ts`. Operational documents in this repository describe **roles only** — never personal staff names, local workstation paths, or external brokerage identifiers.
+- **My Day** (`/owner`, `/home`, `/advisor-desk`, `/my-work`, `/my-team`): the day's calls, tasks, handovers between colleagues and the team.
+- **Mortgage Pipeline** (`/pipeline`, `/crm`, `/calling-lists`, `/mortgage-desk`, `/statement-check`, `/bank-forms`, `/coordinator` and the record lists for valuations, final offers, NOCs, cheques and transfers): the 12 stages from `01` Enquiry to `12` Client Care, with the CBUAE eligibility check, 1 to 3 bank proposals, bank statement checks and case logins with co-applicants.
+- **Company Operations** (`/decisions`, `/owner-suite`, `/dashboard`, `/reports`, `/calendar`, `/meetings`, `/partners`, `/website-studio`, `/recycle-bin`): approvals by both Co-Owners, reports, partners, the public website and delete requests.
+- **HR & Team** (`/team`, `/hr-desk`, `/company-vault`, `/reception-qr`, `/field-duty`, `/academy`): staff files, leave, salary certificates, WPS `.SIF` payroll file, reception check-in, field visits and the Mortgage Academy.
+- **Accounts & Compliance** (`/expenses`, `/commissions`, `/invoice-designer`, `/finance/bank-import`, `/finance/year-end`, `/compliance`): VAT invoices, commission splits, bank matching, VAT 201 and KYC / AML / goAML records.
+- **Tools** (`/studio`, `/word-studio`, `/document-tools`, `/calculators`, `/translator`, `/ai`): 40 built-in document templates, PDF and picture-to-text tools that run on our own server, 12 calculators and an AI assistant that hides client details.
+- **Betterway Inside** (`/inside` and `mobile-inside/`): team chat, voice and video calls between colleagues, a record of client calls and WhatsApp messages (sent from the person's own phone), and the masked Client Vault.
+- **Printed material** (`print-kits/`): company brochure, staff client booklets and checklists, reception posters. Change the `.html` file, open it in Chrome and save it as PDF next to it (A4, no margins, background graphics on).
+- **Portals:** the Client Portal (`/portal`) shows one client only their own case. The Partner Portal (`/partner-portal`, and the Partner Hub address) shows a partner only the first name, stage and payout of their own referrals.
 
 ---
 
-## Operational Documentation Index
+## Roles
 
-| Document | Scope |
+Seven roles: `OWNER` (two equal Co-Owners) · `OFFICE_ADMIN` · `TEAM_MANAGER` · `OPERATIONS_MANAGER` · `HR_MANAGER` · `IT_MARKETING` · `ADVISOR`
+
+Access is fixed in the code by department and role (`src/shared/rbac-matrix.ts`, `src/shared/bw-staff-access.ts`) and enforced on the server (`src/server/lib/rbac-enforce.ts`, `src/server/engine.ts`). *Settings › Roles & Access* shows it but cannot change it; to change what a person opens, an Owner changes their role in *Staff Accounts*.
+
+Documents in this repository describe **roles only**: never staff names, personal computer paths, secrets or other companies' details. The printed kits in `print-kits/` are the exception, because they carry the name on each person's business card.
+
+---
+
+## Legal
+
+| Item | Where |
 |---|---|
-| [SECURITY.md](SECURITY.md) | Access model, cryptographic controls, PDPL PII Shield, origin lock, production checklist |
-| [docs/DEPLOY-LIGHTSAIL.md](docs/DEPLOY-LIGHTSAIL.md) | Stack A: AWS Lightsail / UAE EC2 + Docker Compose + Cloudflare Tunnel |
-| [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md) | Stack B: AWS ECS Fargate (`me-central-1`) + ALB + Secrets Manager + OIDC deploy |
-| [docs/OPERATIONS-RUNBOOK.md](docs/OPERATIONS-RUNBOOK.md) | Day-to-day server operations, password resets, cron jobs, backups & restore |
-| [docs/POSTGRES.md](docs/POSTGRES.md) | Dual SQLite/PostgreSQL architecture, `PgConn` worker bridge, TLS & schema `betterway` |
-| [docs/MOBILE-APP.md](docs/MOBILE-APP.md) | Dual native Android apps (`mobile-native/` & `mobile-inside/`), Kotlin `BwLiveService`, iPhone PWA |
-| [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) | Signed intake webhooks, visitor IP relay verification, client & partner portals |
-| [docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md](docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md) | Sovereign DIFC brand tokens, corporate credentials, locked CBUAE 2026 formulas |
-| [docs/HISTORY.md](docs/HISTORY.md) | Release changelog |
-| [deploy/livekit/README.md](deploy/livekit/README.md) | LiveKit Cloud & self-hosted SFU + TURN (`calls.betterwaymortgages.ae`) |
-| [tools/hikvision-relay/README.md](tools/hikvision-relay/README.md) | Reception biometric door terminal relay |
+| Software licence | [LICENSE](LICENSE): all rights belong to Betterway Mortgage Broker L.L.C |
+| Privacy policy, terms of use and copyright | `/privacy`, `/terms` and `/legal` on the live address (`public/privacy.html`, `public/legal.html`), linked from sign-in and from both phone apps |
+| Licences of the open-source parts used | `/legal/notices.txt` (`public/legal/notices.txt`, made by `scripts/third-party-notices.mjs`) |
+
+---
+
+## Documents
+
+| Document | What it covers |
+|---|---|
+| [SECURITY.md](SECURITY.md) | Access rules, security controls, privacy, go-live checklist |
+| [docs/DEPLOY-CLOUDRUN.md](docs/DEPLOY-CLOUDRUN.md) | **Live hosting:** Google Cloud Run and Cloudflare |
+| [docs/OPERATIONS-RUNBOOK.md](docs/OPERATIONS-RUNBOOK.md) | Daily running: updates, logs, passwords, timed jobs, backups, app downloads |
+| [docs/POSTGRES.md](docs/POSTGRES.md) | How the two databases work, region and TLS rules |
+| [docs/MOBILE-APP.md](docs/MOBILE-APP.md) | Both Android apps and the iPhone web app |
+| [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) | Website forms, client portal, partner portal and Partner Hub |
+| [docs/SIDEBAR-GUIDE.md](docs/SIDEBAR-GUIDE.md) | Every desk in the menu and why it is needed |
+| [docs/SIDEBAR-CLEANUP.md](docs/SIDEBAR-CLEANUP.md) | What was taken off the menu in December 2026, and why |
+| [docs/MORTGAGE-WORKFLOW-REVIEW.md](docs/MORTGAGE-WORKFLOW-REVIEW.md) | Findings and fixes in the mortgage calculations and case workflow |
+| [docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md](docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md) | Locked brand, company details and CBUAE formulas |
+| [docs/V1_BASE_MODEL_RECORD.md](docs/V1_BASE_MODEL_RECORD.md) | The locked first version of v5 |
+| [docs/HISTORY.md](docs/HISTORY.md) | What changed, newest first |
+| [docs/DEPLOY-LIGHTSAIL.md](docs/DEPLOY-LIGHTSAIL.md) | Other hosting: one AWS server with Docker Compose (not in use) |
+| [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md) | Other hosting: AWS ECS Fargate (not in use) |
+| [mobile-native/README.md](mobile-native/README.md), [mobile-native/LAUNCH.md](mobile-native/LAUNCH.md) | Betterway OS app: build, checks, Google Play |
+| [mobile-inside/README.md](mobile-inside/README.md), [mobile-inside/PLAY-STORE.md](mobile-inside/PLAY-STORE.md) | Betterway Inside app: build, checks, Google Play |
+| [deploy/livekit/README.md](deploy/livekit/README.md) | Voice and video calls (LiveKit) |
+| [tools/hikvision-relay/README.md](tools/hikvision-relay/README.md) | Reception fingerprint door terminal |
+| `docs/superpowers/` | The original plan and design of v5 (December 2026), kept as history |

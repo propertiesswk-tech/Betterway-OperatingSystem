@@ -1,6 +1,6 @@
 # Sidebar Guide: Every Desk and Why It Is Needed
 
-The sidebar has 7 folders and 71 desks, each listed once (`src/shared/sidebar-catalog.ts`). It starts with your own day, then follows a mortgage from the first call to client care, then the company folders. Each role sees only the desks its permissions open (Settings › Roles & Access). Desks marked **Owners** are shown to the Co-Owners only.
+The sidebar has 7 folders and 73 desks, each listed once (`src/shared/sidebar-catalog.ts`). It starts with your own day, then follows a mortgage from the first call to client care, then the company folders. Each role sees only the desks its permissions open. Access is fixed by department and role; *Settings › Roles & Access* shows who opens what. Desks marked **Owners** are shown to the Co-Owners only.
 
 What was removed, and why, is in `SIDEBAR-CLEANUP.md`.
 
@@ -15,6 +15,7 @@ Where every person starts the day. These desks gather each person's own work, so
 | **Owner Home** (Owners) | See today's approvals waiting, who is in, and how each desk is doing. | The Co-Owners approve seals, deletions and withdrawals. This page shows what is waiting for them before work stalls. Other staff see *Home* in its place. |
 | **Home** | Your follow-ups, notifications and the shortcuts your role uses. | One start page for every staff member, so calls, callbacks and alerts are not missed. |
 | **Advisor Desk** | Today's borrower calls, follow-ups and desk tasks. | Advisors bring in every case. This desk turns the pipeline into a list of what to do today. |
+| **My Work** | Your open tasks in one list, and handover notes: write to a colleague what they must take over, and confirm the notes written to you. | When someone is on leave or changes shift, the next person knows what is open. The note stays until it is confirmed. |
 | **My Team** | Who is in, each person's plan against work done, and team updates. Owners and managers also see every team and everyone's day. | Team leaders check their team's day here, and team members see each other's work (without client phone numbers). Owners and managers see each team without holding a position in it. |
 
 ## 2. Mortgage Pipeline
@@ -53,16 +54,16 @@ Running the company after the pipeline: approvals, reports, calendar, communicat
 | **Owner Suite** (Owners) | The executive overview, next-day report, field visits and closing files. | Gives the Co-Owners the full company picture in one page. |
 | **Dashboard** | Pipeline volume, bank mix and turnaround times. | Managers see how many cases are moving, with which banks, and how fast. |
 | **Reports & MIS** | Excel MIS reports, VAT summaries and case login tables. | The reports management, accountants and banks ask for, exported in a fixed format. |
-| **Calendar** | Valuations, signings, final-offer expiries and transfer dates. | The pipeline has fixed dates. The calendar shows them together so nothing is missed. |
-| **Betterway Inside** | Calls, team chat and the WhatsApp lines. | The company's own phone and chat system, so client conversations stay on company lines and on record. |
+| **Calendar** | Your own tasks, and the valuation visits and offer letter expiry dates of the cases you may open. Company deadlines (licence, VAT and similar) are shown to people with compliance access. | The pipeline has fixed dates. The calendar shows them together so nothing is missed. |
+| **Betterway Inside** | Team chat, voice and video calls between colleagues, and the record of client calls and WhatsApp messages. A client call opens the phone's dialler and a message opens WhatsApp, where the person presses send. | Colleagues talk inside the system, and every contact with a client is on record. |
 | **Team Meetings** | Video rooms and case review meetings. | Case reviews and team meetings with notes kept next to the work. |
-| **Automations** | Reminders and escalations that run on their own. | Sends reminders and escalations on a schedule, so follow-ups do not depend on someone remembering. |
+| **Automations** | Reminders and escalations that run on their own. For Owners and Office Admin. | Sends reminders and escalations on a schedule, so follow-ups do not depend on someone remembering. |
 | **Partner Agents** | Referring real estate agencies, their plans and payouts. | Many cases come from agents. Their agreements and payouts are kept here, and payouts go only to verified company accounts. |
 | **Website Studio** | The public website: banners, rates and the application form intake. | Website applications arrive as cases. The rates and offers shown to the public are controlled here. |
 | **Social Media Hub** | Post packs and staff posting across social networks. | Keeps marketing posts on-brand and planned. |
 | **Agreements** | Bank DSA agreements, partner referral agreements and service agreements, with renewal dates. | The company can only place cases with banks it holds a valid agreement with. Renewal dates are tracked here. |
 | **Company Records** | Licences, registrations and governance records. | The trade licence and regulatory registrations must stay valid for the company to trade. |
-| **Delete Requests** | Deleted records waiting for Co-Owner purge or restore. | Nothing is lost by mistake: a deletion waits here until the Co-Owners confirm it. |
+| **Delete Requests** | Deleted records waiting for a decision, with who asked and why. Operations can see the list; only the two Co-Owners restore or remove a record. | Nothing is lost by mistake: a deletion waits here until the Co-Owners confirm it. |
 
 ## 4. HR & Team
 
@@ -100,10 +101,10 @@ Running the company after the pipeline: approvals, reports, calendar, communicat
 |---|---|---|
 | **Document Studio** | Company and mortgage templates filled in from a case, as PDF or Word. | Letters, proposals and forms are produced from the case data, without retyping. |
 | **Word Studio** | Free-form letters and memos, with Word import and PDF export. | For documents that have no template. |
-| **PDF & OCR Tools** | Merge, split and watermark PDFs; read IDs and IBANs from images. | Bank packs often need merged or split PDFs, and reading IDs saves typing. |
-| **All Files & E-Signatures** | Every uploaded file you may open, with uploads to the file library (several at once, by category). | Find any file without knowing which case or desk it belongs to. |
+| **PDF & OCR Tools** | Merge, split and watermark PDFs; read IDs and IBANs from images. The reading runs in our own system; no picture leaves it. | Bank packs often need merged or split PDFs, and reading IDs saves typing. |
+| **All Files & E-Signatures** | For the roles that keep the accounts or the staff files: every uploaded file they may open, with uploads to the file library (several at once, by category). Everyone else opens files on the record itself. | Find any file without knowing which case or desk it belongs to. |
 | **Mortgage Calculators** | EMI, DLD fees, buy-out, equity release and more. | Quick figures for client questions on calls and at meetings. |
-| **In-House AI** | An AI assistant that masks client details. | Helps draft and summarise without sending client personal data out. |
+| **In-House AI** | An AI assistant. Client names, phone numbers, emails, Emirates IDs, passports and IBANs are hidden before a question leaves the system. | Helps draft and summarise without sending client personal data out. |
 | **Custom Lists** | Your own trackers, such as bank RM contacts. | Small lists that do not need a desk of their own. |
 | **Mobile Apps** | Install the Betterway OS and Inside phone apps. | Staff work from their phones on the road and at banks. |
 
@@ -112,9 +113,9 @@ Running the company after the pipeline: approvals, reports, calendar, communicat
 | Desk | What you do there | Why it is needed |
 |---|---|---|
 | **Company Settings** | Company details, work hours, HR and VAT policies. | The values every other desk uses, such as office hours and VAT details. |
-| **Staff Accounts** | Staff logins, roles and passwords. | Creates and removes staff access. |
+| **Staff Accounts** | Staff logins, roles and passwords. Only Owners can change them; Office Admin can look. | Creates and removes staff access. |
 | **Roles & Access** | What each department and role can open. Read only: access is fixed in the code. | Shows who sees which desk. To change a person's access, change their role in Staff Accounts. |
-| **Integrations** | Phone system, WhatsApp, email, Google and AI providers. | Connects the outside services the desks rely on. |
+| **Integrations** | The AI assistant, Google Workspace, Meta lead forms, e-signature and bank rate feeds. Outgoing email and video calls are set on the server by IT. | Connects the outside services the desks rely on. |
 | **Customise UI** | Rename or hide desks, sections, form fields and columns. Not for advisors; only Owners and Office Admin publish for all staff. | Lets the company adjust the screens without code changes. |
 | **Backups & Excel Export** | Database snapshots and the master Excel workbook. | A copy of all company data that can be restored or opened in Excel. |
 | **Change History** | Who logged in, approved, printed or exported what. | The audit record for compliance and for resolving disputes. |
