@@ -93,8 +93,8 @@ export function OwnerHome() {
       {config.showPintAeBanner && data?.eInvoicingAlert && (
         <EditableUiBlock
           id="owner-pint-ae-banner"
-          defaultTitle={data.eInvoicingAlert.title || 'UAE PINT-AE E-Invoicing Readiness'}
-          defaultSubtitle={data.eInvoicingAlert.message || 'Review VAT-201 and Peppol XML readiness in Finance & Compliance.'}
+          defaultTitle={data.eInvoicingAlert.title || 'UAE e-invoicing'}
+          defaultSubtitle={data.eInvoicingAlert.message || 'See the dates under Finance.'}
         >
           {({ title, subtitle }) => (
             <NoticePanel

@@ -315,7 +315,7 @@ const SCOPE: Record<string, string> = {
 
 // ------------------------------------------------------------------ NON-OVERRIDABLE SECURITY GUARDS
 
-const DUAL_OWNER_KINDS = new Set(['DELETE_PURGE', 'PAYOUT_RELEASE', 'delete_bin_requests', 'payout_requests'])
+const DUAL_OWNER_KINDS = new Set(['DELETE_PURGE', 'PAYOUT_RELEASE', 'OWNER_WITHDRAWAL', 'delete_bin_requests', 'payout_requests'])
 const DUAL_OWNER_TABLES = new Set(['delete_bin_requests', 'recycle_bin_requests', 'payout_requests'])
 
 function resolveActorNumericId(actor: SessionUser | BwAccessUser | null | undefined): number | null {

@@ -280,6 +280,38 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
   app.post('/api/decisions/:id/decide', handleDecide)
   app.post('/api/owner-suite/decisions/:id/decide', handleDecide)
 
+  // Money an Owner takes out of the company. It is approved like every other two-Owner decision, under Decisions.
+  app.get('/api/owner-suite/withdrawals', async req => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Owner withdrawals are restricted to Betterway Co-Owners')
+    const withdrawals = q.all(
+      `SELECT a.id, a.amount_aed, a.summary AS reason, a.status, a.created_at, a.owner_1_at, a.owner_2_at, a.rejection_note, u.name AS requested_by
+       FROM owner_approvals a LEFT JOIN users u ON u.id = a.requested_by
+       WHERE a.approval_kind = 'OWNER_WITHDRAWAL' ORDER BY a.id DESC LIMIT 200`,
+    )
+    return { ok: true, withdrawals }
+  })
+
+  app.post('/api/owner-suite/withdrawals', async (req, reply) => {
+    if (!isOwnerBwUser(req.user)) throw forbidden('Owner withdrawals are restricted to Betterway Co-Owners')
+    const b = body<{ amount_aed?: number; reason?: string }>(req)
+    const amount = r2(Number(b.amount_aed))
+    const reason = String(b.reason ?? '').trim().slice(0, 500)
+    if (!(amount > 0) || amount > 1_000_000_000) throw bad('Enter the amount in AED')
+    if (!reason) throw bad('Say what the withdrawal is for')
+    const approval = createOwnerApproval({
+      approvalKind: 'OWNER_WITHDRAWAL',
+      referenceTable: 'owner_withdrawals',
+      referenceId: `${req.user!.id}-${Date.now()}`,
+      title: `Owner withdrawal of AED ${amount.toLocaleString('en-AE')} by ${req.user!.name}`,
+      summary: reason,
+      amountAed: amount,
+      requestedBy: Number(req.user!.id),
+    })
+    logAudit(reqCtx(req), 'owner_approvals', Number(approval.id), 'withdrawal_requested')
+    reply.code(201)
+    return { ok: true, withdrawal: approval }
+  })
+
   app.get('/api/owner-suite/summary', async req => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Owner Suite is restricted to Betterway Co-Owners')
     const today = todayStr()

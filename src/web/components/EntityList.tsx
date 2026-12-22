@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Download, Plus, RefreshCw, Search, Upload } from 'lucide-react';
-import { apiGet, downloadAuthFile, uploadFile } from '../lib/api';
+import { apiGet, apiPost, downloadAuthFile } from '../lib/api';
 import { fmtDate, fmtMoney } from '../lib/format';
 import { useMeta, type WebEntityDef } from '../lib/meta';
 import { isLiveReload, useLiveReload } from '../lib/live';
@@ -63,10 +63,14 @@ export function EntityList({
 
   async function handleImportCsv(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     try {
-      await uploadFile(`/api/e/${encodeURIComponent(entity)}/import.csv`, file);
-      toast.success(`Imported CSV into ${entity}`);
+      const res = await apiPost<{ imported?: number; changeRequestIds?: number[] }>(`/api/e/${encodeURIComponent(entity)}/import.csv`, {
+        csv: await file.text(),
+      });
+      if (res?.changeRequestIds) toast.success(`${res.changeRequestIds.length} rows sent to an Owner for approval`);
+      else toast.success(`${res?.imported ?? 0} rows added`);
       load();
     } catch (err) {
       toast.error(err);
@@ -109,15 +113,19 @@ export function EntityList({
             <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
               Refresh
             </ActionButton>
-            <ActionButton variant="secondary" size="sm" icon={<Download className="w-3.5 h-3.5" />} onClick={handleExportCsv}>
-              Export CSV
-            </ActionButton>
+            {def?.rights?.export && (
+              <ActionButton variant="secondary" size="sm" icon={<Download className="w-3.5 h-3.5" />} onClick={handleExportCsv}>
+                Export CSV
+              </ActionButton>
+            )}
+            {def?.rights?.create && (
             <label className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))] text-xs font-medium cursor-pointer hover:bg-[var(--bwos-surface-2,#F6F4EF)]">
               <Upload className="w-3.5 h-3.5" />
               Import CSV
               <input type="file" accept=".csv" onChange={handleImportCsv} className="sr-only" />
             </label>
-            {!def?.readOnly && (
+            )}
+            {def?.rights?.create && (
               <ActionButton
                 variant="primary"
                 size="sm"
@@ -154,9 +162,9 @@ export function EntityList({
           ) : rows.length === 0 ? (
             <EmptyState
               title="No matching records"
-              description="Try clearing your search filter or create a new record."
+              description={def?.rights?.create ? 'Clear the search, or add the first record.' : 'Clear the search to see everything.'}
               action={
-                !def?.readOnly && (
+                def?.rights?.create && (
                   <ActionButton
                     variant="primary"
                     size="sm"

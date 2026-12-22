@@ -199,8 +199,8 @@ try {
       env: { ...process.env, DATABASE_URL: '', NODE_ENV: 'production', TEST_PROD_DB: prodDb1, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: '', ADVISOR_PASSWORD: '' },
       encoding: 'utf8',
     })
-    assert.ok(boot1.includes('[Betterway Seed] One-time initial password for warda@betterwaymortgages.ae:'), 'First prod boot must print generated password once')
-    assert.ok(boot1.includes('[Betterway Seed] One-time initial password for advisor1@betterwaymortgages.ae:'), 'First prod boot must print generated advisor password once')
+    assert.ok(boot1.includes('[Setup] One-time password for warda@betterwaymortgages.ae,'), 'First prod boot must print an Owner password once')
+    assert.equal(boot1.includes('One-time password for advisor1@'), false, 'Only Owner passwords may appear in a log')
     const flags1 = JSON.parse(boot1.split('FLAGS:')[1]!.trim()) as Array<{ email: string; must_change_password: number }>
     assert.ok(flags1.every(f => Number(f.must_change_password) === 1), 'Random prod accounts must force password change on first login')
 
@@ -208,16 +208,16 @@ try {
       env: { ...process.env, DATABASE_URL: '', NODE_ENV: 'production', TEST_PROD_DB: prodDb1, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: '', ADVISOR_PASSWORD: '' },
       encoding: 'utf8',
     })
-    assert.equal(boot2.includes('[Betterway Seed] One-time initial password'), false, 'Subsequent boots must never re-print one-time passwords')
+    assert.equal(boot2.includes('One-time password'), false, 'Subsequent boots must never re-print one-time passwords')
 
     const prodDb2 = path.join(tmpDir, 'prod-seed-shared.db')
     const bootShared = execFileSync(process.execPath, [...process.execArgv, prodSeedScriptPath], {
       env: { ...process.env, DATABASE_URL: '', NODE_ENV: 'production', TEST_PROD_DB: prodDb2, OWNER_PASSWORD: '', BW_DEFAULT_STAFF_PASSWORD: 'BetterwaySharedProd2026!', ADVISOR_PASSWORD: '' },
       encoding: 'utf8',
     })
-    assert.equal(bootShared.includes('[Betterway Seed] One-time initial password'), false, 'Explicit BW_DEFAULT_STAFF_PASSWORD must not trigger random password logs')
+    assert.equal(bootShared.includes('One-time password'), false, 'Explicit BW_DEFAULT_STAFF_PASSWORD must not trigger random password logs')
     const flagsShared = JSON.parse(bootShared.split('FLAGS:')[1]!.trim()) as Array<{ email: string; must_change_password: number }>
-    assert.ok(flagsShared.every(f => Number(f.must_change_password) === 0), 'BW_DEFAULT_STAFF_PASSWORD accounts must have must_change_password=0')
+    assert.ok(flagsShared.every(f => Number(f.must_change_password) === 1), 'A starting password shared by everyone must be changed at first sign-in')
 
     const userByEmail = (email: string) => {
       const row = q.get<{ id: number }>(`SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, email.toLowerCase())

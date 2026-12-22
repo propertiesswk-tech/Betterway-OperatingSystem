@@ -99,13 +99,6 @@ function readStoredAppRelease(settingKey: string, defaultVersion: string, defaul
 }
 
 export const onboardingKitsRoutes: FastifyPluginAsync = async app => {
-  app.get('/api/public/staff-portraits', async () => {
-    return {
-      ok: true,
-      slugs: listAvailableStaffPortraitSlugs(),
-    }
-  })
-
   app.get('/api/v1/onboarding-kits', async req => {
     if (!req.user || req.user.party_id) {
       throw forbidden('Staff workspace access required')

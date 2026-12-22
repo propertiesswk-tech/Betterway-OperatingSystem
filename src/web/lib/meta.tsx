@@ -55,7 +55,8 @@ export interface WebEntityDef {
   secondaryField?: string;
   statusField?: string;
   fields: WebEntityField[];
-  readOnly?: boolean;
+  /** What this person may do here, as the server will decide it. */
+  rights?: { create: boolean; edit: boolean; delete: boolean; export: boolean };
 }
 
 export interface PipelineStageDef {

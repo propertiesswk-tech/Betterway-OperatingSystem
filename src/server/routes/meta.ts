@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify'
 import { ENTITIES, MODULE_DEFS } from '../../shared/entities'
 import { PIPELINE_STAGES } from '../../shared/mortgage/workflow'
 import { canViewEntity } from '../engine'
+import { entityRights } from '../lib/entity-rights'
 import { canUserAccessEntityRbac, getUserEffectiveRbac } from '../lib/rbac-enforce'
 import { listAvailableStaffPortraitSlugs } from '../lib/staff-portraits'
 import { everyoneSettings } from '../settings'
@@ -13,7 +14,7 @@ export const metaRoutes: FastifyPluginAsync = async app => {
     const visibleEntities: Record<string, any> = {}
     for (const [key, def] of Object.entries(ENTITIES)) {
       if (canViewEntity(def, { user }) && canUserAccessEntityRbac(user, key)) {
-        visibleEntities[key] = def
+        visibleEntities[key] = { ...def, rights: entityRights(user, def) }
       }
     }
     return {

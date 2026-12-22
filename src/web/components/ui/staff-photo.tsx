@@ -33,7 +33,6 @@ const GENERIC_ROLE_EMAIL_PREFIXES = new Set([
 ]);
 
 let hydratedSlugs: Set<string> | null = null;
-let inflightFetch: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 export function slugifyStaffPortraitKey(raw?: string | null): string {
@@ -54,27 +53,6 @@ export function registerAvailableStaffPortraitSlugs(slugs?: readonly string[] | 
   );
   hydratedSlugs = clean;
   for (const fn of listeners) fn();
-}
-
-function ensurePortraitSlugsLoaded(): void {
-  if (hydratedSlugs !== null || inflightFetch !== null || typeof window === 'undefined' || typeof fetch !== 'function') {
-    return;
-  }
-  inflightFetch = fetch('/api/public/staff-portraits', { credentials: 'same-origin' })
-    .then(async (res) => {
-      if (!res.ok) {
-        hydratedSlugs = hydratedSlugs ?? new Set();
-        return;
-      }
-      const data = (await res.json().catch(() => null)) as { slugs?: string[] } | null;
-      registerAvailableStaffPortraitSlugs(Array.isArray(data?.slugs) ? data!.slugs : []);
-    })
-    .catch(() => {
-      hydratedSlugs = hydratedSlugs ?? new Set();
-    })
-    .finally(() => {
-      inflightFetch = null;
-    });
 }
 
 export function matchStaffPortraitSlug(
@@ -156,9 +134,6 @@ export function StaffPhoto({
   }, [name, email, photo]);
 
   useEffect(() => {
-    if (hydratedSlugs === null) {
-      ensurePortraitSlugsLoaded();
-    }
     const onUpdate = () => setTick((n) => n + 1);
     listeners.add(onUpdate);
     return () => {

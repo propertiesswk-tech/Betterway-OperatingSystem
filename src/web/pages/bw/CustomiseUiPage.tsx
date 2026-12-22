@@ -401,7 +401,7 @@ export function CustomiseUiPage() {
                   />
                 </label>
                 <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer">
-                  <span>Show UAE PINT-AE E-Invoicing Readiness Banner</span>
+                  <span>Show the UAE e-invoicing notice</span>
                   <input
                     type="checkbox"
                     checked={config.showPintAeBanner}

@@ -622,7 +622,7 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
     return parseCbuaeEiborHtml(text, prevBaseRatePct) ?? parseCbuaeEiborCsv(text, prevBaseRatePct);
   };
 
-  // 1. Licensed Enterprise EIBOR API (LSEG/Refinitiv proxy or custom JSON feed)
+  // 1. Licensed EIBOR feed (LSEG/Refinitiv proxy or custom JSON feed)
   const customUrl = readEnv('BW_EIBOR_API_URL');
   if (customUrl && /^https:\/\//i.test(customUrl)) {
     const apiKey = readEnv('BW_EIBOR_API_KEY');
@@ -631,19 +631,19 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
     if (res.ok) {
       const parsed = tryParseGenericEibor(res.text);
       if (parsed && isValidRate(parsed.threeMonth)) {
-        attempts.push({ provider: 'Licensed Enterprise EIBOR API', status: 'OK' });
+        attempts.push({ provider: 'Licensed EIBOR feed', status: 'OK' });
         return {
           ok: true,
           live: true,
-          provider: 'Licensed Enterprise EIBOR API',
+          provider: 'Licensed EIBOR feed',
           source: `Live Enterprise EIBOR API (${parsed.asOfDate})`,
-          eibor: { ...parsed, source: 'Licensed Enterprise EIBOR Feed', fetchedAtIso: new Date().toISOString() },
+          eibor: { ...parsed, source: 'Licensed EIBOR feed', fetchedAtIso: new Date().toISOString() },
           attempts,
         };
       }
-      attempts.push({ provider: 'Licensed Enterprise EIBOR API', status: 'Unparseable response' });
+      attempts.push({ provider: 'Licensed EIBOR feed', status: 'Unparseable response' });
     } else {
-      attempts.push({ provider: 'Licensed Enterprise EIBOR API', status: res.status });
+      attempts.push({ provider: 'Licensed EIBOR feed', status: res.status });
     }
   }
 
@@ -855,7 +855,7 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
     ok: false,
     live: false,
     provider: 'Verified CBUAE Snapshot Fallback',
-    source: 'Retained verified CBUAE EIBOR snapshot (configure BW_EIBOR_API_URL or push via /api/v1/rates/cron-sync)',
+    source: 'Last checked Central Bank of the UAE rate',
     attempts,
   };
 }
@@ -1121,7 +1121,7 @@ export async function saveLiveRatesHistory(history: LiveRatesSnapshot[]): Promis
 export async function loadRatesAutoSyncConfig(): Promise<RatesAutoSyncConfig> {
   const defaultSchedule = '12:30 PM & 2:00 PM Dubai GST (Mon–Fri) + Auto-Fresh';
   const defaultProvider = readEnv('BW_EIBOR_API_URL')
-    ? 'Licensed Enterprise EIBOR API + CBUAE'
+    ? 'Licensed EIBOR feed and Central Bank of the UAE'
     : readEnv('BW_TRADING_ECONOMICS_KEY')
       ? 'TradingEconomics + CBUAE'
       : 'Official CBUAE Daily Fixing + Verified UAE Mirrors';

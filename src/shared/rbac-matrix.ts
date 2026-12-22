@@ -651,6 +651,7 @@ export const ENTITY_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> =
   employee_warnings: 'governance.hr_360_dossiers',
   payslips: 'governance.wps_payroll_eosb',
   hr_documents: 'governance.wps_payroll_eosb',
+  wps_batches: 'governance.wps_payroll_eosb',
 
   // Website & Social
   website_offers: 'tools.website_cms_studio',
@@ -665,10 +666,25 @@ export const ENTITY_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> =
   apl_projects: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'governance.admin_console'],
   communities: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'governance.admin_console'],
   developers: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'governance.admin_console'],
+  master_change_requests: 'governance.admin_console',
 
   // Document Studio
   doc_templates: 'tools.document_studio_templates',
   generated_docs: 'tools.document_studio_templates',
+};
+
+/**
+ * Changing these needs more than opening them: attendance comes from a real check-in, and a public business card or
+ * a qualification must not be written by the person it is about.
+ */
+export const ENTITY_WRITE_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> = {
+  attendance_events: 'governance.hr_360_dossiers',
+  field_sessions: 'governance.hr_360_dossiers',
+  digital_cards: 'governance.hr_360_dossiers',
+  competencies: 'governance.hr_360_dossiers',
+  staff_qualifications: 'governance.hr_360_dossiers',
+  activity_skill_rules: 'governance.hr_360_dossiers',
+  agent_targets: 'crm.leads_view_all',
 };
 
 /**

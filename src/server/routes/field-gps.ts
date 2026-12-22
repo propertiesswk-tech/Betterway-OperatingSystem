@@ -9,6 +9,7 @@ import { pgPubSub } from '../lib/pg-pubsub'
 import { hmacWithAppSecret, loadSettings } from '../settings'
 import { bad, forbidden, fromCents, notFound, nowIso, todayStr } from '../util'
 import { extractProxyClientIp } from '../app'
+import { assertRbacPermission } from '../lib/rbac-enforce'
 import { recordAttendance } from './mobile-v1'
 import { importLegacyOfficePapers, warningsFor } from './office-records'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
@@ -464,7 +465,8 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
   })
 
   app.post('/api/digital-cards', async (req, reply) => {
-    need(req, 'hr', 'create')
+    // A card is a public page in the company's name, so only Owners, Office Admin and HR issue one.
+    assertRbacPermission(req.user, 'governance.hr_360_dossiers')
     const b = body<Record<string, any>>(req)
     const rec = createRecord(
       getDef('digital_cards'),

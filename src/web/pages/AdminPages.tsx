@@ -230,7 +230,7 @@ export function AdminSettingsPage() {
       <PageHeader
         eyebrow="UAE Corporate Governance & System Control"
         title="Standard UAE Company Systems & Settings"
-        subtitle="Federal Decree-Law No. 33 of 2021 (UAE Labour Law), FTA VAT 5% / PINT-AE, MOHRE WPS, CBUAE Mortgage Standards, PDPL Shield & Dubai GST Duty Timings."
+        subtitle="Federal Decree-Law No. 33 of 2021 (UAE Labour Law), VAT and e-invoicing, wage payments, CBUAE Mortgage Standards, PDPL Shield & Dubai GST Duty Timings."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <CorporateActionButton
@@ -280,7 +280,7 @@ export function AdminSettingsPage() {
           },
           {
             id: 'tax_cbuae',
-            label: 'UAE Tax (VAT 5% / PINT-AE) & CBUAE',
+            label: 'Tax and Central Bank rules',
             icon: <Landmark className="w-3.5 h-3.5" />,
             testId: 'settings-tab-tax',
           },
@@ -717,8 +717,8 @@ export function AdminSettingsPage() {
           {tab === 'tax_cbuae' && (
             <div className="space-y-4">
               <SectionCard
-                title="UAE Federal Tax Authority (VAT 5% / PINT-AE) & Corporate Tax"
-                subtitle="Standard-rated UAE brokerage commission VAT billing, FTA VAT 201 return schedule, and Peppol PINT-AE e-invoicing readiness."
+                title="VAT, e-invoicing and corporate tax"
+                subtitle="The company's VAT rate, how often it files, its corporate tax number and which e-invoicing dates apply."
                 actions={<StatusPill label="FTA VAT 5%" tone="gold" />}
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
@@ -752,18 +752,16 @@ export function AdminSettingsPage() {
                   </div>
                   <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]">
                     <div>
-                      <div className="font-bold">UAE MoF PINT-AE E-Invoicing Readiness (Peppol BIS 3.0)</div>
+                      <div className="font-bold">Yearly revenue is AED 50 million or more</div>
                       <div className="text-[11px] opacity-75">
-                        Embeds PINT-AE scheme metadata and XML export capability across issued bank DSA tax invoices.
+                        Tick this only if it is true. It sets which e-invoicing dates the company must meet.
                       </div>
                     </div>
                     <input
                       type="checkbox"
-                      checked={boolVal('company_pint_ae_enabled', true)}
-                      onChange={(e) => {
-                        setField('company_pint_ae_enabled', e.target.checked ? 'true' : 'false');
-                        setField('einv_enabled', e.target.checked);
-                      }}
+                      aria-label="Yearly revenue is AED 50 million or more"
+                      checked={boolVal('einv_revenue_over_50m', false)}
+                      onChange={(e) => setField('einv_revenue_over_50m', e.target.checked)}
                       className="w-4 h-4 accent-[#0E6954] cursor-pointer"
                     />
                   </div>

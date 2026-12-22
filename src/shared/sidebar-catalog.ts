@@ -123,7 +123,7 @@ export const SIDEBAR_CATALOG: readonly SidebarCatalogFolder[] = [
     title: 'Accounts & Compliance',
     subtitle: 'Invoices, payments, expenses, VAT and compliance',
     items: [
-      { id: 'sb-ac-invoices', label: 'Tax Invoices', path: '/e/invoices', description: 'VAT tax invoices and PINT AE e-invoicing.', keywords: ['invoice', 'vat', 'pint'] },
+      { id: 'sb-ac-invoices', label: 'Tax Invoices', path: '/e/invoices', description: 'VAT tax invoices and e-invoicing.', keywords: ['invoice', 'vat', 'pint'] },
       { id: 'sb-ac-invoice-studio', label: 'Invoice Studio', path: '/invoice-designer', description: 'Bilingual invoice, proforma and credit note layouts.' },
       { id: 'sb-ac-receipts', label: 'Receipts', path: '/e/receipts', description: 'Money received.' },
       { id: 'sb-ac-payments', label: 'Payments', path: '/e/payments', description: 'Bank commission settlements in, partner payments out.' },

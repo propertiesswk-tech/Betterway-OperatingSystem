@@ -567,6 +567,7 @@ export const BW_ROLE_PERMISSIONS: Record<BwRole, '*' | Record<string, string[]>>
     dashboard: ['view', 'export'],
     crm: ['view', 'create', 'edit'],
     mortgage: ALL_ACTIONS,
+    proposals: ['view', 'create', 'edit', 'export'],
     cases: ALL_ACTIONS,
     disbursal: ALL_ACTIONS,
     hr: ['view'],

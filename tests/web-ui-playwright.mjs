@@ -512,7 +512,7 @@ try {
     { path: '/admin/roles', expectText: 'Roles & Access by Department' },
     { path: '/meetings', expectText: 'Team meetings' },
     { path: '/partner-agents', expectText: 'Partner Real Estate Agencies' },
-    { path: '/website-studio', expectText: '6-Tab Website CMS Studio' },
+    { path: '/website-studio', expectText: 'Website Studio' },
     { path: '/crm', expectText: 'CRM Hub & Permanent BW-REF Ledger' },
     { path: '/demo-scenarios', expectText: '16 UAE Mortgage Demo Scenarios' },
     { path: '/social-media', expectText: 'Social Media Hub' },

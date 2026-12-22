@@ -6,6 +6,7 @@ import {
 import {
   canAccessPermission,
   ENTITY_PERMISSIONS,
+  ENTITY_WRITE_PERMISSIONS,
   resolveEffectiveRbac,
   type RbacPermRequirement,
 } from '../../shared/rbac-matrix'
@@ -457,6 +458,7 @@ export function resolveRequiredApiPermission(
   // 21. Generic Entity Ledger CRUD (/api/e/:entity...)
   if (pathOnly.startsWith('/api/e/')) {
     const entityKey = pathOnly.slice('/api/e/'.length).split('/')[0] ?? ''
+    if (method !== 'GET' && ENTITY_WRITE_PERMISSIONS[entityKey]) return ENTITY_WRITE_PERMISSIONS[entityKey]!
     if (entityKey && ENTITY_PERMISSIONS[entityKey]) {
       return ENTITY_PERMISSIONS[entityKey]!
     }

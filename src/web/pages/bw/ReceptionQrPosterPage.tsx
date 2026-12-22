@@ -87,7 +87,7 @@ export function ReceptionQrPosterPage() {
             </ActionButton>
           </Link>
           <span className="text-xs font-bold text-[#0E6954] hidden sm:inline">
-            Front &amp; Back Duplex A4 Reception Wall Poster
+            A4 poster for the reception wall, two sides
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -102,11 +102,11 @@ export function ReceptionQrPosterPage() {
                   : 'bg-[#F6F4EF] border-black/10'
               }`}
             >
-              {s === 'both' ? 'Duplex (Front + Back)' : `${s} Side Only`}
+              {s === 'both' ? 'Both sides' : `${s} Side Only`}
             </button>
           ))}
           <ActionButton variant="primary" size="sm" icon={<Printer className="w-3.5 h-3.5" />} onClick={() => window.print()}>
-            Print Duplex A4
+            Print
           </ActionButton>
         </div>
       </div>
@@ -126,7 +126,7 @@ export function ReceptionQrPosterPage() {
                   <img src="/brand/betterway-icon.svg" alt="Betterway Mortgages" className="w-14 h-14 object-contain rounded-2xl bg-white/10 p-2 border border-[#D7B158]/45" />
                   <div>
                     <div className="text-xs font-bold uppercase tracking-[0.24em] text-[#D7B158]">
-                      FRONT SIDE · RECEPTION DESK CHECK-IN
+                      RECEPTION CHECK-IN
                     </div>
                     <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{BW_COMPANY_NAME}</h1>
                     <div className="text-xs opacity-85 mt-0.5">

@@ -402,29 +402,44 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
     }
   })
 
+  /** One person's public card. A card that was switched off or deleted stays closed, also for the starting accounts. */
+  const publicCard = (slug: string): Record<string, any> => {
+    const row = q.get<Record<string, any>>(
+      `SELECT slug, full_name, designation, email, phone, linkedin_url, portrait_url, active, vcard_enabled, deleted_at
+       FROM digital_cards WHERE lower(slug) = ? ORDER BY CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END, id DESC LIMIT 1`,
+      slug,
+    )
+    if (row) {
+      if (row.deleted_at || !Number(row.active) || !Number(row.vcard_enabled)) throw notFound('Digital business card not found')
+      return row
+    }
+    const prof = BW_STAFF_ACCOUNTS.find(t => t.slug.toLowerCase() === slug)
+    if (!prof) throw notFound('Digital business card not found')
+    return { slug: prof.slug, full_name: prof.name, designation: prof.designation, email: prof.email, phone: prof.phone, linkedin_url: prof.linkedin, portrait_url: prof.portraitUrl }
+  }
+
+  app.get('/api/v1/public/card/:slug', async req => {
+    const slug = clampString((req.params as any).slug, 80).toLowerCase()
+    if (!slug) throw notFound('Digital business card not found')
+    const card = publicCard(slug)
+    return {
+      ok: true,
+      card: {
+        slug: card.slug,
+        name: card.full_name || '',
+        title: card.designation || '',
+        email: card.email || '',
+        phone: card.phone || '',
+        photo: card.portrait_url || '',
+      },
+    }
+  })
+
   app.get('/api/v1/public/vcard/:slug', async (req, reply) => {
     const slug = clampString((req.params as any).slug, 80).toLowerCase()
     if (!slug) throw notFound('Staff profile not found')
 
-    let card = q.get<Record<string, any>>(
-      `SELECT slug, full_name, designation, email, phone, linkedin_url
-       FROM digital_cards WHERE lower(slug) = ? AND deleted_at IS NULL AND active = 1 AND vcard_enabled = 1 LIMIT 1`,
-      slug,
-    )
-    if (!card) {
-      const prof = BW_STAFF_ACCOUNTS.find(t => t.slug.toLowerCase() === slug)
-      if (prof) {
-        card = {
-          slug: prof.slug,
-          full_name: prof.name,
-          designation: prof.designation,
-          email: prof.email,
-          phone: prof.phone,
-          linkedin_url: prof.linkedin,
-        }
-      }
-    }
-    if (!card) throw notFound('Digital business card not found')
+    const card = publicCard(slug)
 
     const parts = String(card.full_name || 'Betterway Advisor').trim().split(/\s+/)
     const first = parts[0] || ''

@@ -312,7 +312,9 @@ export function syncBwStaffRoster(): void {
     for (const staff of BW_STAFF_ACCOUNTS) {
       const deptId = deptIds[departmentCodeForStaff(staff.department)] ?? deptIds.ADVISORY
       const roleId = roleIds[staff.role]
-      const { password, mustChange, generated } = initialPasswordForStaff(staff.email)
+      const { password, mustChange: temporary, generated } = initialPasswordForStaff(staff.email)
+      // One starting password shared by the whole team is a temporary password too.
+      const mustChange = temporary || (config.isProd && password === process.env.BW_DEFAULT_STAFF_PASSWORD?.trim())
 
       const existingUser = q.get<{ id: number }>(
         `SELECT id FROM users WHERE (lower(email) = ? OR (emp_code IS NOT NULL AND upper(emp_code) = ?)) AND deleted_at IS NULL`,
