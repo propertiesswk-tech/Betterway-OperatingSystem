@@ -128,3 +128,15 @@ export function friendlyValidation(issues: Issue[]): { error: string; fields: Re
   const error = shown.length ? shown.join('. ') + (more > 0 ? ` (and ${more} more)` : '') : 'Please check the details and try again'
   return { error, fields }
 }
+
+/** Names of settings, services and protocol details that only the people running the system should read. */
+const TECHNICAL =
+  /\bBW_[A-Z0-9_]+|\b[A-Z][A-Z0-9]*_(?:SECRET|TOKEN|KEY|URL|UNCONFIGURED|CONFIG)\b|\bHMAC\b|\bX-[A-Z][\w-]+|x-betterway|webhook|github|cloudflare|supabase|postgres|sqlite|\bSQL\b|\bCSRF\b|OAuth|service account|client_email|private_key|end-?point|livekit|\bFCM\b|\bAPNs?\b|VAPID|node_modules|\bE(?:CONN|NOTFOUND|TIMEDOUT|NOENT)\w*|\bR2\b|\bS3\b|base url|api key|access[_ ]token|database/i
+
+/** What a person without a system role is told instead of a technical message. */
+export function publicErrorText(status: number, message: string): string {
+  if (!TECHNICAL.test(message)) return message
+  if (status === 404) return 'Not found'
+  if (status === 401 || status === 403) return 'This request was not accepted. Reload the page and sign in again.'
+  return 'This is not available right now. Please try again, or tell the Betterway office.'
+}

@@ -13,7 +13,8 @@ import { config } from './config'
 import { bindDb, currentDb, enterDb, inDemo, mainDb as globalMainDb } from './db'
 import { consumeStreamTicketWithMeta, isDemoStreamTicket, userFromApiKey, userFromToken, type SessionUser } from './auth'
 import type { Ctx } from './engine'
-import { friendlyValidation } from './lib/friendly-errors'
+import { friendlyValidation, publicErrorText } from './lib/friendly-errors'
+import { seesSystemDetails } from '../shared/bw-staff-access'
 import { isPrivateIp } from './lib/net-guard'
 import { assertRbacPermission, resolveRequiredApiPermission } from './lib/rbac-enforce'
 import {
@@ -467,9 +468,7 @@ export async function buildApp(
         ).trim()
         if (!providedEdge || !timingSafeStringEqual(providedEdge, edgeSecret)) {
           reply.code(403).send({
-            error: 'ORIGIN_LOCKED',
-            code: 'ORIGIN_LOCKED',
-            message: 'Direct origin access forbidden. Requests must traverse Cloudflare.',
+            error: 'Access denied',
           })
           return
         }
@@ -590,13 +589,13 @@ export async function buildApp(
     if (req.isDemoSession && req._demoDb) {
       if (!inDemo() || currentDb() !== req._demoDb) bindDb(req._demoDb)
       if (!inDemo() || currentDb() !== req._demoDb) {
-        throw new HttpError(500, 'Workspace isolation check failed')
+        throw new HttpError(500, 'Something went wrong. Reload the page and try again.')
       }
     } else if (req._baseDb) {
       if (currentDb() !== req._baseDb) bindDb(req._baseDb)
       const isRunningGlobalMain = req._baseDb === globalMainDb
       if (currentDb() !== req._baseDb || (isRunningGlobalMain && inDemo())) {
-        throw new HttpError(500, 'Workspace isolation check failed')
+        throw new HttpError(500, 'Something went wrong. Reload the page and try again.')
       }
     }
 
@@ -613,7 +612,7 @@ export async function buildApp(
       const hasCookieAuth = Boolean(req.cookies?.[COOKIE])
       const clientHdr = String(req.headers['x-bw-client'] ?? '').trim().toLowerCase()
       if (hasCookieAuth && clientHdr !== 'web' && clientHdr !== 'mobile' && clientHdr !== 'native') {
-        return reply.code(403).send({ error: 'Missing X-BW-Client CSRF header' })
+        return reply.code(403).send({ error: 'This request was not accepted. Reload the page and try again.' })
       }
     }
 
@@ -629,6 +628,16 @@ export async function buildApp(
         assertRbacPermission(req.user, requiredPerm)
       }
     }
+  })
+
+  // Error answers never name settings, services or protocol details, except to an Owner or the IT role, who fix them.
+  app.addHook('preSerialization', async (req, reply, payload: any) => {
+    if (reply.statusCode < 400 || !payload || typeof payload !== 'object' || seesSystemDetails(req.user)) return payload
+    const error = typeof payload.error === 'string' ? publicErrorText(reply.statusCode, payload.error) : payload.error
+    const message = typeof payload.message === 'string' ? publicErrorText(reply.statusCode, payload.message) : payload.message
+    if (error === payload.error && message === payload.message) return payload
+    req.log.warn({ path: req.url.split('?')[0], error: payload.error, message: payload.message }, 'technical error text withheld')
+    return { ...payload, ...(error !== undefined ? { error } : {}), ...(message !== undefined ? { message } : {}) }
   })
 
   app.setErrorHandler((err: any, _req, reply) => {
@@ -775,7 +784,7 @@ export async function buildApp(
 
     app.setNotFoundHandler(async (req, reply) => {
       if (req.url.startsWith('/api')) {
-        return reply.code(404).send({ error: 'API endpoint not found' })
+        return reply.code(404).send({ error: 'Not found' })
       }
       const indexFile = path.join(staticRoot, 'index.html')
       if (fs.existsSync(indexFile)) {

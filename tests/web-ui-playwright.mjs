@@ -104,10 +104,8 @@ try {
   await waitForHealth(baseUrl)
   const healthRes = await fetch(`${baseUrl}/api/health`)
   const healthJson = await healthRes.json()
-  assert.equal(healthJson?.v1BaseModel?.version, '1.0.0', '/api/health must expose v1BaseModel.version = 1.0.0')
-  assert.equal(healthJson?.v1BaseModel?.tag, 'v1.0.0-base-model', '/api/health must expose v1BaseModel.tag')
-  assert.equal(healthJson?.v1BaseModel?.branch, 'base/v1-locked', '/api/health must expose v1BaseModel.branch')
-  assert.equal(healthJson?.v1BaseModel?.commit, '5d99a44', '/api/health must expose v1BaseModel.commit')
+  assert.equal(healthJson?.status, 'operational')
+  assert.equal(healthJson?.v1BaseModel, undefined, 'a stranger learns nothing about how the system is built')
 
   const executablePath = resolveBrowserExecutable()
   browser = await chromium.launch({

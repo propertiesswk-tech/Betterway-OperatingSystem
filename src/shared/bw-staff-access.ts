@@ -385,6 +385,11 @@ export function resolveBwRole(user: BwAccessUser | null | undefined): BwRole | n
  * True strictly for verified active Co-Owners.
  * Always fails closed when email is empty/missing or user is a client portal account.
  */
+/** Who may read how the system is built and set up: the Owners and the IT role. */
+export function seesSystemDetails(user: BwAccessUser | null | undefined): boolean {
+  return Boolean(user) && !user!.party_id && (isOwnerBwUser(user) || resolveBwRole(user) === 'IT_MARKETING')
+}
+
 export function isOwnerBwUser(user: BwAccessUser | null | undefined): boolean {
   if (!user || user.party_id) return false
   const email = normalizeBwEmail(user.email)

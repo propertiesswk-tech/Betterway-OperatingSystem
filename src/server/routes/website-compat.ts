@@ -18,7 +18,7 @@ import {
   BW_DUL_NUMBER,
   BW_FEE_POLICY,
 } from '../../shared/corporate-footer'
-import { BW_STAFF_ACCOUNTS } from '../../shared/bw-staff-access'
+import { BW_STAFF_ACCOUNTS, seesSystemDetails } from '../../shared/bw-staff-access'
 import { assertV1BaseModelIntegrity } from '../../shared/v1-base-lock'
 import { UAE_BANKS } from '../../shared/mortgage/banks'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
@@ -132,7 +132,7 @@ function vcardEscape(val: unknown): string {
 }
 
 export const websiteCompatRoutes: FastifyPluginAsync = async app => {
-  app.get('/api/health', async () => {
+  app.get('/api/health', async req => {
     let dbOk = false
     try {
       const one = q.val<number>(`SELECT 1`)
@@ -141,18 +141,20 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       dbOk = false
     }
     const now = nowIso()
-    const v1BaseModel = assertV1BaseModelIntegrity()
+    // Strangers and monitors learn only whether it works; what it runs on is for the Owners and the IT role.
     return {
-      ok: true,
-      status: 'operational',
-      service: 'betterway-os',
-      version: '5.0.0',
+      ok: dbOk,
+      status: dbOk ? 'operational' : 'degraded',
       time: now,
-      timestamp: now,
-      originLocked: Boolean(getCloudflareEdgeSecret()),
-      db: isPg ? 'postgres' : 'sqlite',
-      dbOk,
-      v1BaseModel,
+      ...(seesSystemDetails(req.user)
+        ? {
+            service: 'betterway-os',
+            version: '5.0.0',
+            originLocked: Boolean(getCloudflareEdgeSecret()),
+            db: isPg ? 'postgres' : 'sqlite',
+            v1BaseModel: assertV1BaseModelIntegrity(),
+          }
+        : {}),
     }
   })
 

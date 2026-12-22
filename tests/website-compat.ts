@@ -128,8 +128,9 @@ try {
       assert.equal(healthRes.statusCode, 200)
       const healthBody = healthRes.json()
       assert.equal(healthBody.status, 'operational')
-      assert.equal(healthBody.service, 'betterway-os')
-      assert.equal(healthBody.db, isPg ? 'postgres' : 'sqlite')
+      for (const k of ['db', 'service', 'version', 'originLocked', 'v1BaseModel']) assert.equal(k in healthBody, false, `a stranger does not see ${k}`)
+      const ownHealth = (await app.inject({ method: 'GET', url: '/api/health', headers: { cookie: wardaCookie } })).json()
+      assert.equal(ownHealth.db, isPg ? 'postgres' : 'sqlite')
       assert.ok(typeof healthBody.time === 'string' && healthBody.time.length > 10)
 
       // CORS checks
@@ -162,7 +163,7 @@ try {
       try {
         const lockedRes = await app.inject({ method: 'GET', url: '/api/v1/public/rates' })
         assert.equal(lockedRes.statusCode, 403, 'Non-health request without X-Betterway-Edge-Secret must return 403')
-        assert.equal(lockedRes.json().error, 'ORIGIN_LOCKED')
+        assert.equal(lockedRes.json().error, 'Access denied')
 
         const lockedOptions = await app.inject({
           method: 'OPTIONS',
@@ -177,7 +178,7 @@ try {
           headers: { 'x-betterway-edge-secret': 'wrong-secret' },
         })
         assert.equal(badEdgeRes.statusCode, 403)
-        assert.equal(badEdgeRes.json().error, 'ORIGIN_LOCKED')
+        assert.equal(badEdgeRes.json().error, 'Access denied')
 
         const exemptHealthRes = await app.inject({ method: 'GET', url: '/api/health' })
         assert.equal(exemptHealthRes.statusCode, 200, '/api/health must always remain exempt from Origin Lock')
