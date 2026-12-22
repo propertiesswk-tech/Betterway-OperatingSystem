@@ -26,7 +26,7 @@ export default function ApprovalSheet() {
   const insets = useSafeAreaInsets();
   const { id, kind: kindParam } = useLocalSearchParams<{ id: string; kind?: string }>();
   const { biometricLabel, confirmWithBiometrics } = useAuth();
-  const { data, error, loading, reload } = useApi<{ decisions: OwnerDecisionItem[] }>('/api/decisions');
+  const { data, error, loading, reload } = useApi<{ decisions: OwnerDecisionItem[] }>('/api/decisions', { areas: ['approvals'] });
   const a =
     data?.decisions.find((x) => String(x.id) === String(id) && (!kindParam || x.kind === kindParam)) ??
     data?.decisions.find((x) => String(x.id) === String(id));

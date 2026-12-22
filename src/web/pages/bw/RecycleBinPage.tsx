@@ -4,6 +4,7 @@ import { apiGet, apiPost } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 export function RecycleBinPage() {
   const toast = useToast();
@@ -21,6 +22,7 @@ export function RecycleBinPage() {
   useEffect(() => {
     load();
   }, []);
+  useLiveReload(load, ['approvals']);
 
   async function decide(id: string, decision: 'APPROVED' | 'REJECTED') {
     try {

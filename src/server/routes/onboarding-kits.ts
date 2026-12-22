@@ -30,11 +30,7 @@ import {
   UAE_OFFICE_HOURS_DISPLAY,
   UAE_STANDARD_SETTINGS,
 } from '../../shared/uae-company-standards'
-import {
-  getAllUserRbacOverrides,
-  getRoleRbacOverrides,
-  userHasRbacPermission,
-} from '../lib/rbac-enforce'
+import { userHasRbacPermission } from '../lib/rbac-enforce'
 import {
   listAvailableStaffPortraitSlugs,
   resolveServerStaffPortrait,
@@ -146,8 +142,6 @@ export const onboardingKitsRoutes: FastifyPluginAsync = async app => {
       if (c.email) cardByEmail.set(String(c.email).trim().toLowerCase(), c)
     }
 
-    const roleOverrides = getRoleRbacOverrides()
-    const allUserOverrides = getAllUserRbacOverrides()
     const totalPermissionsCount = RBAC_PERMISSIONS.length
 
     const buildMember = (u: Record<string, any>): OnboardingKitStaffMember => {
@@ -168,12 +162,9 @@ export const onboardingKitsRoutes: FastifyPluginAsync = async app => {
           dbVerified: true,
         })
 
-      const userOv = allUserOverrides[String(uid)] ?? {}
-      const effective = isMemberOwner
-        ? resolveEffectiveRbac('OWNER')
-        : resolveEffectiveRbac(role, roleOverrides, userOv)
+      const effective = resolveEffectiveRbac(isMemberOwner ? 'OWNER' : role)
       const grantedPermissionKeys = RBAC_PERMISSIONS.filter(p => effective[p.key] === true).map(p => p.key)
-      const permittedFolders = resolvePermittedSidebarFolders(effective, isMemberOwner, resolveOpenEntities(role, roleOverrides, userOv))
+      const permittedFolders = resolvePermittedSidebarFolders(effective, isMemberOwner, resolveOpenEntities(role))
 
       const card = cardByUserId.get(uid) || cardByEmail.get(emailLower)
       const empCode = String(u.emp_code || `BW-${String(uid).padStart(3, '0')}`)
@@ -249,7 +240,7 @@ export const onboardingKitsRoutes: FastifyPluginAsync = async app => {
 
     const dutySummary = `Mon–Fri ${monFriStart}–${monFriEnd} · Sat ${satStart}–${satEnd} GST · ${sunOff ? 'Sun Closed' : 'Sun Open'}`
 
-    const osRel = readStoredAppRelease('release:mobile_latest', '4.9.0', 61)
+    const osRel = readStoredAppRelease('release:mobile_latest', '4.10.0', 62)
     const insideRel = readStoredAppRelease('release:inside_latest', '1.3.5', 14)
 
     return {

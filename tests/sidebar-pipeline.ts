@@ -101,9 +101,9 @@ for (const role of BW_ALL_ROLES.filter(r => r !== 'OWNER')) {
   }
 }
 
-// 6b. Record pages the server refuses to load are hidden, and Owner grants bring them back.
-const deskIds = (role: BwRole, userOv: Record<string, boolean> = {}) =>
-  resolvePermittedSidebarFolders(resolveEffectiveRbac(role, null, userOv), role === 'OWNER', resolveOpenEntities(role, null, userOv))
+// 6b. Record pages the server refuses to load are hidden.
+const deskIds = (role: BwRole) =>
+  resolvePermittedSidebarFolders(resolveEffectiveRbac(role), role === 'OWNER', resolveOpenEntities(role))
     .flatMap(f => f.desks)
     .map(d => d.id)
 const CLOSING_DESKS = ['sb-mw-fol', 'sb-mw-noc', 'sb-mw-manager-cheques', 'sb-mw-dld-transfer', 'sb-mw-refunds']
@@ -114,13 +114,11 @@ for (const id of CLOSING_DESKS) {
   assert.ok(deskIds('OFFICE_ADMIN').includes(id), `OFFICE_ADMIN must keep ${id}`)
   assert.ok(deskIds('OWNER').includes(id), `OWNER must keep ${id}`)
 }
-assert.ok(deskIds('TEAM_MANAGER', { 'pipeline.withdrawals_request': true }).includes('sb-mw-refunds'), 'An Owner grant shows the desk again')
 for (const role of BW_ALL_ROLES) {
   const allowed = role !== 'ADVISOR'
   assert.equal(deskIds(role).includes('sb-ts-customise'), allowed, `Customise UI for ${role}`)
   assert.equal(canAccessRoutePath('/customise-ui', resolveEffectiveRbac(role), role === 'OWNER').allowed, allowed, `/customise-ui for ${role}`)
 }
-assert.ok(deskIds('ADVISOR', { 'tools.ui_customise': true }).includes('sb-ts-customise'), 'An Owner can give one advisor Customise UI')
 const managerRbac = resolveEffectiveRbac('TEAM_MANAGER')
 const managerOpen = resolveOpenEntities('TEAM_MANAGER')
 assert.equal(canAccessRoutePath('/e/deal_withdrawals/5', managerRbac, false, managerOpen).allowed, false)

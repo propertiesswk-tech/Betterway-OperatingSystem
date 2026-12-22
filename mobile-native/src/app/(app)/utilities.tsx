@@ -18,6 +18,7 @@ export default function Utilities() {
   const desk = useApi<{ ok?: boolean }>(canAdvisorDesk ? '/api/advisor-desk/meta' : null);
 
   const advisory: Item[] = [
+    { icon: 'desk', title: 'All desks', subtitle: 'Every OS desk for your department', href: '/desks' },
     ...(canAdvisorDesk && desk.data ? [{ icon: 'pipeline' as IconName, title: 'Advisor Desk', subtitle: 'Cases, bank logins, valuations, NOCs & contacts', href: '/advisor-desk' as Href, color: t.success }] : []),
     ...(hasPerm('tools.academy_access') ? [{ icon: 'doc' as IconName, title: 'Betterway Mortgage Academy', subtitle: 'CBUAE courses, formulas, jargon & encyclopedia', href: '/academy' as Href, color: Brand.gold }] : []),
     ...(hasPerm(['crm.leads_create_edit', 'crm.leads_view_all', 'cases.crm_vault_assign']) ? [{ icon: 'team' as IconName, title: 'My leads', subtitle: 'Leads assigned to you in the Lead Vault', href: '/leads' as Href, color: t.info }] : []),

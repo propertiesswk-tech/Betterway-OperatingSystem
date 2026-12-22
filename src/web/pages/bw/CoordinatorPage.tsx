@@ -49,6 +49,7 @@ import { NewCaseLoginForm, type CreatedCaseLogin, type LeadForCase } from '../..
 import { RecordFiles } from '../../components/RecordFiles';
 import { CaseFacts } from '../../components/mortgage/CaseFacts';
 import { PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../../ui/kit';
+import { isLiveReload, useLiveReload } from '../../lib/live';
 
 export interface CaseLoginDoc {
   id: string;
@@ -309,7 +310,7 @@ export function CoordinatorPage() {
   const scope = getCaseLoginScope(user);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isLiveReload()) setLoading(true);
     try {
       const res = await apiGet<{ ok?: boolean; caseLogins?: CaseLoginItem[] }>('/api/v1/case-logins');
       const list = Array.isArray(res?.caseLogins) ? res.caseLogins : [];
@@ -330,6 +331,7 @@ export function CoordinatorPage() {
       })
       .catch(() => {});
   }, [load]);
+  useLiveReload(load, ['cases']);
 
   useEffect(() => {
     apiGet<{ members?: Array<{ id: number; name: string; role?: string; party_id?: number | null; active?: number }> }>('/api/team')

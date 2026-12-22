@@ -2,128 +2,50 @@ import {
   isOwnerBwUser,
   resolveBwRole,
   type BwAccessUser,
-  type BwRole,
 } from '../../shared/bw-staff-access'
 import {
   canAccessPermission,
   ENTITY_PERMISSIONS,
-  RBAC_PERMISSION_MAP,
   resolveEffectiveRbac,
   type RbacPermRequirement,
-  type RbacUserOverrideMap,
 } from '../../shared/rbac-matrix'
-import { hasExplicitModuleGrant } from '../../shared/entity-access'
 import { getSetting, setSettings } from '../settings'
 import { forbidden } from '../util'
 
-export type RoleOverridesMap = Record<string, Record<string, boolean>>
-export type AllUserOverridesMap = Record<string, RbacUserOverrideMap>
+const INSIDE_GRANTS = 'inside_collaborators'
 
-function isPlainRecord(v: unknown): v is Record<string, any> {
-  return Boolean(v && typeof v === 'object' && !Array.isArray(v))
+function insideCollaboratorIds(): string[] {
+  const raw = getSetting(INSIDE_GRANTS)
+  const listed = Array.isArray(raw) ? raw.map(String) : []
+  // Collaborators invited before this list existed are recorded under the old per-user settings.
+  const legacy = getSetting('rbac_user_overrides')
+  const old =
+    legacy && typeof legacy === 'object' && !Array.isArray(legacy)
+      ? Object.entries(legacy as Record<string, any>).filter(([, v]) => v?.['tools.meetings_pbx_inside'] === true).map(([id]) => id)
+      : []
+  return [...new Set([...listed, ...old])]
 }
 
-export function getRoleRbacOverrides(): RoleOverridesMap {
-  const raw = getSetting('rbac_matrix_overrides')
-  if (!isPlainRecord(raw)) return {}
-  const out: RoleOverridesMap = {}
-  for (const [roleKey, perms] of Object.entries(raw)) {
-    if (!isPlainRecord(perms)) continue
-    const cleanPerms: Record<string, boolean> = {}
-    for (const [pk, pv] of Object.entries(perms)) {
-      if (pk in RBAC_PERMISSION_MAP && typeof pv === 'boolean') {
-        cleanPerms[pk] = pv
-      }
-    }
-    if (Object.keys(cleanPerms).length > 0) out[roleKey] = cleanPerms
-  }
-  return out
-}
-
-export function getAllUserRbacOverrides(): AllUserOverridesMap {
-  const raw = getSetting('rbac_user_overrides')
-  if (!isPlainRecord(raw)) return {}
-  const out: AllUserOverridesMap = {}
-  for (const [uid, perms] of Object.entries(raw)) {
-    if (!isPlainRecord(perms)) continue
-    const cleanPerms: RbacUserOverrideMap = {}
-    for (const [pk, pv] of Object.entries(perms)) {
-      if (pk in RBAC_PERMISSION_MAP && typeof pv === 'boolean') {
-        cleanPerms[pk] = pv
-      }
-    }
-    if (Object.keys(cleanPerms).length > 0) out[String(uid)] = cleanPerms
-  }
-  return out
-}
-
-export function getUserRbacOverrides(userId: number | string | null | undefined): RbacUserOverrideMap {
-  if (userId === null || userId === undefined || userId === '') return {}
-  return getAllUserRbacOverrides()[String(userId)] ?? {}
-}
-
-export function saveUserRbacOverrides(
-  userId: number | string,
-  targetRole: BwRole,
-  patch: Record<string, boolean | null | undefined>,
-): RbacUserOverrideMap {
-  const uid = String(userId)
-  const all = getAllUserRbacOverrides()
-  const current: RbacUserOverrideMap = { ...(all[uid] ?? {}) }
-
-  for (const [key, val] of Object.entries(patch)) {
-    const def = RBAC_PERMISSION_MAP[key]
-    if (!def) continue
-    if (targetRole === 'OWNER' || def.ownerLocked) {
-      delete current[key]
-      continue
-    }
-    if (val === null || val === undefined) {
-      delete current[key]
-    } else if (typeof val === 'boolean') {
-      current[key] = val
-    }
-  }
-
-  if (Object.keys(current).length === 0) {
-    delete all[uid]
-  } else {
-    all[uid] = current
-  }
-  setSettings({ rbac_user_overrides: all })
-  return current
-}
-
-export function resetUserRbacOverrides(userId: number | string): void {
-  const uid = String(userId)
-  const all = getAllUserRbacOverrides()
-  if (uid in all) {
-    delete all[uid]
-    setSettings({ rbac_user_overrides: all })
-  }
+/** Lets an outside contact (never staff) use Betterway Inside chat and calls, and nothing else. */
+export function grantInsideCollaborator(userId: number | string): void {
+  const ids = insideCollaboratorIds()
+  if (!ids.includes(String(userId))) setSettings({ [INSIDE_GRANTS]: [...ids, String(userId)] })
 }
 
 export function isExternalInsideCollaborator(user: BwAccessUser | null | undefined): boolean {
   if (!user || !user.party_id || user.id === undefined || user.id === null) return false
-  const ov = getUserRbacOverrides(user.id)
-  return ov['tools.meetings_pbx_inside'] === true
+  return insideCollaboratorIds().includes(String(user.id))
 }
 
+/** Staff access comes only from the role, as fixed in `shared/rbac-matrix.ts`. */
 export function getUserEffectiveRbac(user: BwAccessUser | null | undefined): Record<string, boolean> {
   if (!user) return resolveEffectiveRbac(null)
   if (user.party_id) {
     const base = resolveEffectiveRbac(null)
-    if (isExternalInsideCollaborator(user)) {
-      base['tools.meetings_pbx_inside'] = true
-    }
+    if (isExternalInsideCollaborator(user)) base['tools.meetings_pbx_inside'] = true
     return base
   }
-  const role = resolveBwRole(user)
-  if (!role) return resolveEffectiveRbac(null)
-  if (role === 'OWNER') return resolveEffectiveRbac('OWNER')
-  const roleOverrides = getRoleRbacOverrides()
-  const userOverrides = user.id !== undefined && user.id !== null ? getUserRbacOverrides(user.id) : undefined
-  return resolveEffectiveRbac(role, roleOverrides, userOverrides)
+  return resolveEffectiveRbac(resolveBwRole(user))
 }
 
 export function userHasRbacPermission(
@@ -147,23 +69,8 @@ export function assertRbacPermission(
   permKey: RbacPermRequirement,
 ): void {
   if (!userHasRbacPermission(user, permKey)) {
-    throw forbidden('Access restricted by Owner permission policy')
+    throw forbidden("This desk is not part of your department's access")
   }
-}
-
-/**
- * Checks whether an Owner explicitly granted a non-ownerLocked RBAC override (at role or user level)
- * that unlocks `module` for `user`. Used by `engine.can()` so per-user Owner grants work end-to-end
- * without ever relaxing security when no Owner override exists!
- */
-export function hasExplicitOwnerOverrideForModule(
-  user: BwAccessUser | null | undefined,
-  module: string,
-): boolean {
-  if (!user || user.party_id) return false
-  const role = resolveBwRole(user)
-  if (!role || role === 'OWNER') return false
-  return hasExplicitModuleGrant(role, module, getRoleRbacOverrides(), getUserRbacOverrides(user.id))
 }
 
 /**
@@ -223,6 +130,10 @@ export function resolveRequiredApiPermission(
     matchPrefix(pathOnly, '/api/home') ||
     matchPrefix(pathOnly, '/api/work') ||
     matchPrefix(pathOnly, '/api/layout') ||
+    // The desk list and each desk's fields check the person's own access.
+    matchPrefix(pathOnly, '/api/v1/desks') ||
+    pathOnly === '/api/v1/office/ui-config' ||
+    (pathOnly === '/api/v1/field-reports' && method === 'GET') ||
     matchPrefix(pathOnly, '/api/sync') ||
     matchPrefix(pathOnly, '/api/files') ||
     // Record files check the record's own access rules (task, enquiry, case, case file, Owner decision).
@@ -254,7 +165,7 @@ export function resolveRequiredApiPermission(
     pathOnly === '/api/v1/utilities/search' ||
     pathOnly === '/api/bw-ops/dashboard' ||
     (pathOnly === '/api/v1/office/commissions' && method === 'GET') ||
-    (pathOnly === '/api/v1/office/warnings' && method === 'GET') ||
+    (pathOnly === '/api/v1/office/warnings' && (method === 'GET' || method === 'PATCH')) ||
     (pathOnly === '/api/v1/onboarding-kits' && method === 'GET') ||
     (pathOnly === '/api/team' && method === 'GET') ||
     (pathOnly === '/api/v1/rates/live' && method === 'GET') ||

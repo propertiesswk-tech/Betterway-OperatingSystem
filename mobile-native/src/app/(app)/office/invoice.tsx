@@ -16,7 +16,6 @@ import {
   isValidSwift,
   isValidTrn,
   newId,
-  nextInvoiceNumber,
   type BankDetails,
   type Invoice,
   type InvoiceKind,
@@ -38,7 +37,7 @@ function blank(existing: Invoice[]): Invoice {
   return {
     id: newId('inv'),
     kind: 'Tax Invoice',
-    number: nextInvoiceNumber(existing),
+    number: '',
     issueDate: today,
     supplyDate: today,
     dueDate: dueDubai,
@@ -62,11 +61,11 @@ function blank(existing: Invoice[]): Invoice {
 export default function InvoiceEditor() {
   const t = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { data: listData, error, reload } = useApi<{ rows: Invoice[] }>('/office/invoices');
+  const { data: listData, error, reload } = useApi<{ rows: Invoice[] }>('/office/invoices', { areas: ['office', 'finance'] });
   const [inv, setInv] = useState<Invoice | null>(null);
   const [lineDrafts, setLineDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  // wait for the list so a new invoice gets the next free number
+  // wait for the list so a new invoice starts with the last invoice's seller and bank details
   const list = listData?.rows ?? [];
   const current = inv ?? (!listData ? null : id ? list.find((r) => r.id === id) ?? null : blank(list));
   if (!current) {
@@ -126,7 +125,7 @@ export default function InvoiceEditor() {
       </Row>
       <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
         <View style={{ flex: 1, minWidth: 135 }}>
-          <Field label="Invoice no." value={i.number} onChangeText={(v) => set('number', v)} />
+          <Field label="Invoice no." value={i.number} placeholder="Given when saved" editable={false} />
         </View>
         <View style={{ flex: 1, minWidth: 135 }}>
           <Field label="Date" value={i.issueDate} onChangeText={(v) => set('issueDate', v)} />
@@ -242,7 +241,8 @@ export default function InvoiceEditor() {
                 style: 'destructive',
                 onPress: async () => {
                   try {
-                    await deleteOffice('invoices', i.id);
+                    const res = await deleteOffice('invoices', i.id);
+                    if (res.pending_owner_approval) Alert.alert('Sent to the Owner', 'It is removed once an Owner approves.');
                     router.back();
                   } catch (err) {
                     Alert.alert('Could not delete', (err as Error).message);

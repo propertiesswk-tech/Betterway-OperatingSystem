@@ -1,17 +1,14 @@
 import { router } from 'expo-router';
-import { useCallback } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 
 import { Avatar, Badge, EmptyState, ErrorBanner, ListRow, Skeleton } from '@/components/ui';
-import { useLive } from '@/lib/live';
 import { space, useTheme } from '@/lib/theme';
 import type { VaultLead } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 
 export default function Leads() {
   const t = useTheme();
-  const { data, error, loading, refreshing, refresh, reload } = useApi<{ leads: VaultLead[] }>('/inside/lead-vault', { pollMs: 30_000 });
-  useLive(useCallback((e) => { if (e.event === 'data') reload(); }, [reload]));
+  const { data, error, loading, refreshing, refresh, reload } = useApi<{ leads: VaultLead[] }>('/inside/lead-vault', { areas: ['leads'], pollMs: 30_000 });
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: t.bg }}

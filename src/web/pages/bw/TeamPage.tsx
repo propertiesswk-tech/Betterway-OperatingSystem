@@ -35,6 +35,7 @@ import {
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { DocumentPreviewStudio, type StudioDocumentPayload } from '../../components/studio/DocumentPreviewStudio';
 import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 interface StaffCaseSummary {
   id: number;
@@ -130,6 +131,7 @@ export function TeamPage() {
   useEffect(() => {
     loadDossiers();
   }, []);
+  useLiveReload(loadDossiers, ['hr', 'users', 'attendance']);
 
   const filtered = useMemo(() => {
     const q = searchQ.trim().toLowerCase();

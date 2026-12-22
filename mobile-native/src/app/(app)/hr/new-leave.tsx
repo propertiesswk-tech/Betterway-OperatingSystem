@@ -35,7 +35,7 @@ function DayPicker({ label, value, min, onChange }: { label: string; value: stri
 export default function NewLeave() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const me = useApi<MyHrDesk>('/api/hr-desk/me').data;
+  const me = useApi<MyHrDesk>('/api/hr-desk/me', { areas: ['hr'] }).data;
   const [type, setType] = useState<string>(LEAVE_TYPES[0]);
   const [from, setFrom] = useState(() => addDays(dubaiToday(), 7));
   const [to, setTo] = useState(() => addDays(dubaiToday(), 7));

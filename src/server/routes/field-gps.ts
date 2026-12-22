@@ -7,8 +7,9 @@ import { calculateUaeEosbGratuity, generateMohreWpsSif } from '../../shared/mort
 import { evaluateDubaiArrival, getDutyScheduleForDate, isWithinDubaiDutyHours } from '../../shared/uae-company-standards'
 import { pgPubSub } from '../lib/pg-pubsub'
 import { hmacWithAppSecret, loadSettings } from '../settings'
-import { bad, forbidden, fromCents, nowIso, todayStr } from '../util'
+import { bad, forbidden, fromCents, notFound, nowIso, todayStr } from '../util'
 import { extractProxyClientIp } from '../app'
+import { importLegacyOfficePapers, warningsFor } from './office-records'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
 
 const OUD_METHA_LAT = 25.2397
@@ -28,6 +29,70 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
 
 const fieldScope = () => `field-gps:${inDemo() ? 'demo' : 'prod'}`
 
+type VisitUser = { id: number; name: string }
+type VisitPoint = { lat?: number; lng?: number; accuracy_m?: number }
+
+/** A field visit, started from the OS or the phone app. */
+export function startFieldVisit(
+  user: VisitUser,
+  b: VisitPoint & { assigned_location?: string; purpose?: string; destination?: string },
+  ctx: Parameters<typeof createRecord>[2],
+) {
+  const location = String(b.assigned_location || b.destination || b.purpose || 'Bank / Client Meeting').trim()
+  const lat = Number(b.lat ?? OUD_METHA_LAT)
+  const lng = Number(b.lng ?? OUD_METHA_LNG)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw bad('Valid GPS coordinates are required')
+  const now = nowIso()
+  const rec = createRecord(
+    getDef('field_sessions'),
+    {
+      employee_id: q.val<number>(`SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL`, user.id) ?? null,
+      user_id: user.id,
+      duty_date: todayStr(),
+      scheduled_start: now,
+      scheduled_end: new Date(Date.now() + 8 * 3600_000).toISOString(),
+      started_at: now,
+      status: 'Active (On Duty)',
+      assigned_location: location,
+      last_location_at: now,
+      last_lat: String(lat),
+      last_lng: String(lng),
+      gps_accuracy_m: Number(b.accuracy_m ?? 20),
+      notes: b.purpose || '',
+    },
+    // Every member of staff may record their own visit, whatever their HR rights.
+    { ...ctx, system: true },
+  )
+  void pgPubSub.publish(fieldScope(), { type: 'start', sessionId: rec.id, userId: user.id, userName: user.name, lat, lng, location })
+  return rec
+}
+
+/** Changes one of the person's own open visits. */
+function changeVisit(user: VisitUser, id: number, set: string, ...values: unknown[]): void {
+  const res = q.run(`UPDATE field_sessions SET ${set}, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`, ...values, nowIso(), id, user.id)
+  if (!res.changes) throw notFound('Visit not found')
+}
+
+export function pingFieldVisit(user: VisitUser, id: number, b: VisitPoint): void {
+  const lat = Number(b.lat)
+  const lng = Number(b.lng)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw bad('Valid lat and lng required')
+  const now = nowIso()
+  changeVisit(user, id, 'last_lat = ?, last_lng = ?, gps_accuracy_m = ?, last_location_at = ?', String(lat), String(lng), Number(b.accuracy_m ?? 20), now)
+  void pgPubSub.publish(fieldScope(), { type: 'ping', sessionId: id, userId: user.id, lat, lng, at: now })
+}
+
+export function endFieldVisit(user: VisitUser, id: number, outcome?: string): void {
+  const now = nowIso()
+  changeVisit(user, id, `status = 'Completed (Off Duty)', notes = COALESCE(?, notes), ended_at = ?`, outcome ? String(outcome) : null, now)
+  void pgPubSub.publish(fieldScope(), { type: 'complete', sessionId: id, userId: user.id, at: now })
+}
+
+export function sosFieldVisit(user: VisitUser, id: number, reason?: string): void {
+  changeVisit(user, id, `status = 'SOS Emergency Active', sos_triggered = 1, sos_reason = ?`, String(reason || 'Emergency SOS activated'))
+  void pgPubSub.publish(fieldScope(), { type: 'sos', sessionId: id, userId: user.id, userName: user.name, at: nowIso() })
+}
+
 export const fieldGpsRoutes: FastifyPluginAsync = async app => {
   app.get('/api/field-gps/sessions', async req => {
     const user = req.user!
@@ -40,91 +105,23 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
   })
 
   app.post('/api/field-gps/start', async (req, reply) => {
-    const user = req.user!
-    const b = body<{ assigned_location?: string; purpose?: string; destination?: string; lat?: number; lng?: number; accuracy_m?: number }>(req)
-    const location = String(b.assigned_location || b.destination || b.purpose || 'Bank / Client Meeting').trim()
-    const lat = Number(b.lat ?? OUD_METHA_LAT)
-    const lng = Number(b.lng ?? OUD_METHA_LNG)
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw bad('Valid GPS coordinates are required')
-
-    const empRow = q.get<{ id: number }>(`SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL`, user.id)
-    const employeeId = empRow?.id ?? q.val<number>(`SELECT id FROM employees WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 1`) ?? 1
-    const now = nowIso()
-    const endIso = new Date(Date.now() + 8 * 3600_000).toISOString()
-
-    const rec = createRecord(
-      getDef('field_sessions'),
-      {
-        employee_id: employeeId,
-        user_id: user.id,
-        duty_date: todayStr(),
-        scheduled_start: now,
-        scheduled_end: endIso,
-        started_at: now,
-        status: 'Active (On Duty)',
-        assigned_location: location,
-        last_location_at: now,
-        last_lat: String(lat),
-        last_lng: String(lng),
-        gps_accuracy_m: Number(b.accuracy_m ?? 20),
-        notes: b.purpose || '',
-      },
-      reqCtx(req),
-    )
-    void pgPubSub.publish(fieldScope(), { type: 'start', sessionId: rec.id, userId: user.id, userName: user.name, lat, lng, location })
+    const rec = startFieldVisit(req.user!, body(req), reqCtx(req))
     reply.code(201)
     return { ok: true, id: rec.id, session: rec }
   })
 
   app.post('/api/field-gps/:id/ping', async req => {
-    const id = idOf((req.params as { id: string }).id)
-    const b = body<{ lat?: number; lng?: number; accuracy_m?: number }>(req)
-    const lat = Number(b.lat)
-    const lng = Number(b.lng)
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw bad('Valid lat and lng required')
-    const now = nowIso()
-    q.run(
-      `UPDATE field_sessions SET last_lat = ?, last_lng = ?, gps_accuracy_m = ?, last_location_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
-      String(lat),
-      String(lng),
-      Number(b.accuracy_m ?? 20),
-      now,
-      now,
-      id,
-      req.user!.id,
-    )
-    void pgPubSub.publish(fieldScope(), { type: 'ping', sessionId: id, userId: req.user!.id, lat, lng, at: now })
+    pingFieldVisit(req.user!, idOf((req.params as { id: string }).id), body(req))
     return { ok: true }
   })
 
   app.post('/api/field-gps/:id/complete', async req => {
-    const id = idOf((req.params as { id: string }).id)
-    const b = body<{ outcome_notes?: string }>(req)
-    const now = nowIso()
-    q.run(
-      `UPDATE field_sessions SET status = 'Completed (Off Duty)', notes = COALESCE(?, notes), ended_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
-      b.outcome_notes ? String(b.outcome_notes) : null,
-      now,
-      now,
-      id,
-      req.user!.id,
-    )
-    void pgPubSub.publish(fieldScope(), { type: 'complete', sessionId: id, userId: req.user!.id, at: now })
+    endFieldVisit(req.user!, idOf((req.params as { id: string }).id), body<{ outcome_notes?: string }>(req).outcome_notes)
     return { ok: true, status: 'Completed (Off Duty)' }
   })
 
   app.post('/api/field-gps/:id/sos', async req => {
-    const id = idOf((req.params as { id: string }).id)
-    const b = body<{ reason?: string }>(req)
-    const now = nowIso()
-    q.run(
-      `UPDATE field_sessions SET status = 'SOS Emergency Active', sos_triggered = 1, sos_reason = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
-      String(b.reason ?? 'Emergency SOS activated'),
-      now,
-      id,
-      req.user!.id,
-    )
-    void pgPubSub.publish(fieldScope(), { type: 'sos', sessionId: id, userId: req.user!.id, userName: req.user!.name, at: now })
+    sosFieldVisit(req.user!, idOf((req.params as { id: string }).id), body<{ reason?: string }>(req).reason)
     return { ok: true, status: 'SOS Emergency Active' }
   })
 
@@ -260,24 +257,32 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
   })
 
   app.get('/api/warnings', async req => {
-    const role = resolveBwRole(req.user!)
-    const canSeeAll = isOwnerBwUser(req.user) || role === 'HR_MANAGER' || role === 'OFFICE_ADMIN'
-    const rows = canSeeAll
-      ? q.all(`SELECT * FROM employee_warnings WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 200`)
-      : q.all(`SELECT * FROM employee_warnings WHERE deleted_at IS NULL AND created_by = ? ORDER BY id DESC LIMIT 100`, req.user!.id)
-    return { ok: true, warnings: rows }
+    importLegacyOfficePapers()
+    return { ok: true, warnings: warningsFor(req.user!) }
   })
 
   app.post('/api/warnings', async (req, reply) => {
     const role = resolveBwRole(req.user!)
-    if (!isOwnerBwUser(req.user) && role !== 'HR_MANAGER' && role !== 'OPERATIONS_MANAGER' && role !== 'OFFICE_ADMIN') {
-      throw forbidden('Only HR / Operations / Owners can issue staff warnings')
+    if (!isOwnerBwUser(req.user) && role !== 'HR_MANAGER' && role !== 'OFFICE_ADMIN') {
+      throw forbidden('Only HR, the office admin and owners can issue staff warnings')
     }
     const b = body<Record<string, any>>(req)
+    const name = String(b.employee_name || b.staff_name || '').trim()
+    if (!name) throw bad('Choose the staff member')
+    const emp = b.employee_id
+      ? q.get<Record<string, any>>(`SELECT id, user_id FROM employees WHERE id = ? AND deleted_at IS NULL`, Number(b.employee_id))
+      : b.user_id
+        ? q.get<Record<string, any>>(`SELECT id, user_id FROM employees WHERE user_id = ? AND deleted_at IS NULL`, Number(b.user_id))
+        : undefined
+    const { staff_name: _s, reason, severity: _v, user_id: _u, ...rest } = b
     const rec = createRecord(
       getDef('employee_warnings'),
       {
-        ...b,
+        ...rest,
+        employee_name: name,
+        employee_id: emp?.id ?? null,
+        category: b.category || 'Other',
+        description: b.description || reason,
         issued_by_name: req.user!.name,
         issue_date: b.issue_date || todayStr(),
       },

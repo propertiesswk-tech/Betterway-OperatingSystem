@@ -26,6 +26,7 @@ import { useToast } from '../../lib/toast';
 import { PageHeader, SectionCard } from '../../ui/kit';
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { AnimatedTabRail, CorporateActionButton, SpotlightSurface } from '../../components/motion/CorporatePrimitives21';
+import { isLiveReload, useLiveReload } from '../../lib/live';
 
 type ColdCallStatus =
   | 'new'
@@ -181,7 +182,7 @@ export function ColdCallingPage() {
   } | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isLiveReload()) setLoading(true);
     try {
       const qs = new URLSearchParams();
       qs.set('view', viewMode);
@@ -200,6 +201,7 @@ export function ColdCallingPage() {
   useEffect(() => {
     void load();
   }, [load]);
+  useLiveReload(load, ['leads']);
 
   const parsedBulkPreviewCount = useMemo(() => {
     if (!bulkText.trim()) return 0;

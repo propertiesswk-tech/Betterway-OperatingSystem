@@ -4,6 +4,8 @@ import { Download, Plus, RefreshCw, Search, Upload } from 'lucide-react';
 import { apiGet, downloadAuthFile, uploadFile } from '../lib/api';
 import { fmtDate, fmtMoney } from '../lib/format';
 import { useMeta, type WebEntityDef } from '../lib/meta';
+import { isLiveReload, useLiveReload } from '../lib/live';
+import { areasForEntity } from '@shared/live-areas';
 import { useToast } from '../lib/toast';
 import { ActionButton, EmptyState, PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../ui/kit';
 
@@ -27,7 +29,7 @@ export function EntityList({
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isLiveReload()) setLoading(true);
     try {
       const qs = new URLSearchParams();
       if (q.trim()) qs.set('q', q.trim());
@@ -48,6 +50,7 @@ export function EntityList({
   useEffect(() => {
     load();
   }, [load]);
+  useLiveReload(load, areasForEntity(entity));
 
   async function handleExportCsv() {
     try {

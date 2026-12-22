@@ -86,8 +86,8 @@ export function AdminRolesPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Access Control & Governance"
-        title="7 Betterway Roles × 40 Granular Permissions RBAC Checklist"
-        subtitle="Interactive corporate governance permission matrix across 7 modules, owner-editable overrides & 1-click printable audit matrix."
+        title="Roles & Access by Department"
+        subtitle="What each department can open. This is fixed in the system and the same in the OS and the phone app. To change someone's access, change their role in Staff Accounts."
       />
       <RbacMatrixPanel />
       <SectionCard title={`System Role Descriptions (${roles.length})`}>

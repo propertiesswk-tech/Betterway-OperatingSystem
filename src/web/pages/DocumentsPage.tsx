@@ -7,6 +7,7 @@ import { useToast } from '../lib/toast';
 import { MAX_UPLOAD_BYTES, sizeLabel } from '../components/RecordFiles';
 import { CaseDocPreviewModal, type PreviewDocTarget } from '../components/vault/CaseDocPreviewModal';
 import { PageHeader, SectionCard } from '../ui/kit';
+import { useLiveReload } from '../lib/live';
 
 // The library's categories (the attachments record in src/shared/entities/platform.ts).
 const CATEGORIES = [
@@ -71,6 +72,7 @@ export function DocumentsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+  useLiveReload(load, ['files']);
 
   async function onUpload(list: File[]) {
     if (!list.length || progress) return;

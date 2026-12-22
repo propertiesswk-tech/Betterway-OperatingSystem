@@ -298,7 +298,7 @@ try {
     assert.equal(liveDataArea('/api/e/leads'), 'leads')
     assert.equal(liveDataArea('/api/v1/case-logins/5'), 'cases')
     assert.equal(liveDataArea('/api/v1/attendance/checkin'), 'attendance')
-    assert.equal(liveDataArea('/api/decisions/9/decide'), 'approvals')
+    assert.equal(liveDataArea('/api/decisions/9/decide'), 'approvals,*', 'an Owner decision can change anything')
     assert.equal(liveDataArea('/api/v1/office/notes'), 'office')
     assert.equal(liveDataArea('/api/auth/login'), null, 'unrelated writes send nothing')
     await new Promise(r => setTimeout(r, 1_100)) // let pings from the saves above go out first

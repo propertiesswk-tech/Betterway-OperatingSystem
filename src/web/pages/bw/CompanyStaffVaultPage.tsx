@@ -38,6 +38,7 @@ import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { DocumentPreviewStudio, type StudioDocumentPayload } from '../../components/studio/DocumentPreviewStudio';
 import { PageHeader, SectionCard, SkeletonRows } from '../../ui/kit';
 import { NoticePanel } from '../../components/NoticePanel';
+import { isLiveReload, useLiveReload } from '../../lib/live';
 
 interface VaultDoc {
   id: number;
@@ -188,7 +189,7 @@ export function CompanyStaffVaultPage() {
   const [studioDoc, setStudioDoc] = useState<StudioDocumentPayload | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isLiveReload()) setLoading(true);
     try {
       const res = await apiGet<VaultOverview>('/api/v1/company-vault/overview');
       setOverview(res);
@@ -211,6 +212,7 @@ export function CompanyStaffVaultPage() {
   useEffect(() => {
     load();
   }, [load]);
+  useLiveReload(load, ['files', 'hr']);
 
   function switchTab(next: VaultTab) {
     setTab(next);

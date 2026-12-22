@@ -112,7 +112,7 @@ Running the company after the pipeline: approvals, reports, calendar, communicat
 |---|---|---|
 | **Company Settings** | Company details, work hours, HR and VAT policies. | The values every other desk uses, such as office hours and VAT details. |
 | **Staff Accounts** | Staff logins, roles and passwords. | Creates and removes staff access. |
-| **Roles & Access** | What each role and person can open. | Controls which desks each role sees, which keeps the sidebar right for each person. |
+| **Roles & Access** | What each department and role can open. Read only: access is fixed in the code. | Shows who sees which desk. To change a person's access, change their role in Staff Accounts. |
 | **Integrations** | Phone system, WhatsApp, email, Google and AI providers. | Connects the outside services the desks rely on. |
 | **Customise UI** | Rename or hide desks, sections, form fields and columns. Not for advisors; only Owners and Office Admin publish for all staff. | Lets the company adjust the screens without code changes. |
 | **Backups & Excel Export** | Database snapshots and the master Excel workbook. | A copy of all company data that can be restored or opened in Excel. |

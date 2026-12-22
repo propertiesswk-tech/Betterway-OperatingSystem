@@ -27,6 +27,7 @@ import { LogoAmbientBackground } from './motion/LogoAmbientBackground';
 import { DIFC_EASE } from './motion/CorporatePrimitives21';
 import { AlarmCenter } from './AlarmCenter';
 import { LiveNotifications } from './LiveNotifications';
+import { useLiveReload } from '../lib/live';
 import { CommandPalette } from './CommandPalette';
 import { CustomiseUiDrawer } from './CustomiseUiDrawer';
 import { GuideOverlay } from './GuideOverlay';
@@ -254,6 +255,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       window.removeEventListener(PENDING_DECISIONS_EVENT, loadCounts);
     };
   }, [isOwner]);
+  useLiveReload(() => window.dispatchEvent(new Event(PENDING_DECISIONS_EVENT)), ['approvals']);
 
   const isNavItemActive = useCallback(
     (itemPath: string) =>

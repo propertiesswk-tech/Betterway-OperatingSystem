@@ -6,6 +6,13 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Fixed department access, OS desks in the app and live updates on both sides; phone app 4.10.0 (build 62):**
+  - **Access is fixed in the code by department and role** (`src/shared/rbac-matrix.ts`, `DEPARTMENTS`). Saved per-role and per-person exceptions no longer count and cannot be made; *Roles & Access* is read only. To change what someone opens, change their role in *Staff Accounts*.
+  - Desks the server always refused are no longer shown: *Expenses & Petty Cash* for HR, and issuing warnings for the Operations Manager.
+  - **All desks in the app** (`GET /api/v1/desks`): the person's OS sidebar, with record lists, details and forms. Desks for a large screen open in the browser.
+  - **Same records on both sides** (`src/server/routes/office-records.ts`): notes, warnings, invoices, commissions, field visits and field reports. Older app-only records are moved over once; the old copies stay. The OS gained outside-agent payouts under *Commissions* and field reports with photos under *Field Visits GPS*.
+  - **Live updates everywhere** (`src/shared/live-areas.ts`): a saved change refreshes the open OS pages and app screens that show it, within about a second.
+  - **Repairs:** the OS *Warnings* form and *Commissions* amounts and approval buttons; the app's field visits, which saved to the wrong columns, and its report photos, which were not kept.
 - **HR desk and a larger Academy; phone app 4.9.0 (build 61):**
   - **Leave & HR Documents** (`/hr-desk`, `src/server/routes/hr-desk.ts`; app: `hr/leave`, `hr/new-leave`, `hr/documents`): everyone requests leave in a pop-up form and opens their own documents. HR, Office Admin and Owners get each request as a pop-up with Approve and Refuse (a refusal needs a reason), see the balance and who else is away, and issue **salary certificates** and **commission slips**.
   - **Approval rules:** `governance.hr_360_dossiers` decides leave; nobody except an Owner decides their own. Once one person has decided, the alert closes for the others. `governance.wps_payroll_eosb` issues documents.

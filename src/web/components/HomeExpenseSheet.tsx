@@ -5,6 +5,7 @@ import { apiGet, apiPost } from '../lib/api';
 import { fmtMoney } from '../lib/format';
 import { useToast } from '../lib/toast';
 import { ActionButton, SectionCard, StatusBadge } from '../ui/kit';
+import { useLiveReload } from '../lib/live';
 
 interface QuickExpenseItem {
   id: number | string;
@@ -38,6 +39,7 @@ export function HomeExpenseSheet() {
   useEffect(() => {
     load();
   }, []);
+  useLiveReload(load, ['finance']);
 
   async function submitExpense(e: React.FormEvent) {
     e.preventDefault();

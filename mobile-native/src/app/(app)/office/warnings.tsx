@@ -3,16 +3,16 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 
 import { Badge, Button, Card, Divider, EmptyState, ErrorBanner, ListRow, Skeleton } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import type { WarningRecord } from '@/lib/shared/office';
+import { WARNING_ROLES, type WarningRecord } from '@/lib/shared/office';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
-/** Owner: the full warning register and "Issue warning". Everyone else: only their own warnings (the API filters). */
+/** HR, the office admin and owners: the full warning register and "Issue warning". Everyone else: only their own warnings (the API filters). */
 export default function Warnings() {
   const t = useTheme();
   const { user } = useAuth();
-  const owner = user?.role === 'OWNER';
-  const { data, error, loading, refreshing, refresh, reload } = useApi<{ rows: WarningRecord[] }>('/office/warnings');
+  const owner = !!user && WARNING_ROLES.has(user.role);
+  const { data, error, loading, refreshing, refresh, reload } = useApi<{ rows: WarningRecord[] }>('/office/warnings', { areas: ['office', 'hr'] });
   const rows = data?.rows ?? [];
 
   return (

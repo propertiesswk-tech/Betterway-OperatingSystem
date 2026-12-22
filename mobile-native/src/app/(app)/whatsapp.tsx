@@ -10,7 +10,7 @@ import { useApi } from '@/lib/use-api';
 
 export default function WhatsAppLines() {
   const t = useTheme();
-  const { data, error, loading, refreshing, refresh, reload } = useApi<{ threads: ExternalThread[] }>('/external-lines', { pollMs: 10_000 });
+  const { data, error, loading, refreshing, refresh, reload } = useApi<{ threads: ExternalThread[] }>('/external-lines', { areas: ['leads'], pollMs: 10_000 });
   useLive(useCallback((e) => { if (e.event === 'data' || e.event === 'chat') reload(); }, [reload]));
   return (
     <FlatList

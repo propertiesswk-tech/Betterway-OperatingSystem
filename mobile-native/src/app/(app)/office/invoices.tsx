@@ -13,7 +13,7 @@ export default function Invoices() {
   const t = useTheme();
   const { user } = useAuth();
   const admin = !!user && ADMIN_ROLES.has(user.role);
-  const { data, error, loading, refreshing, refresh, reload } = useApi<{ rows: Invoice[] }>(admin ? '/office/invoices' : null);
+  const { data, error, loading, refreshing, refresh, reload } = useApi<{ rows: Invoice[] }>(admin ? '/office/invoices' : null, { areas: ['office', 'finance'] });
   const rows = data?.rows ?? [];
   const sum = (s: Invoice['status']) => rows.filter((r) => r.status === s).reduce((n, r) => n + invoiceTotals(r.lines).total, 0);
 

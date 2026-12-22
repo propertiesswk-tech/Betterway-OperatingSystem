@@ -1,55 +1,43 @@
-import { BW_ROLE_PERMISSIONS, type BwRole } from './bw-staff-access'
+import { BW_ROLE_PERMISSIONS, DOCUMENT_TEMPLATE_ROLES, EMPLOYEE_RECORD_ROLES, type BwRole } from './bw-staff-access'
 import { ENTITIES } from './entities'
-import {
-  canAccessPermission,
-  ENTITY_PERMISSIONS,
-  MODULE_TO_RBAC_PERMS,
-  RBAC_PERMISSION_MAP,
-  resolveEffectiveRbac,
-  type RbacUserOverrideMap,
-} from './rbac-matrix'
+import { canAccessPermission, ENTITY_PERMISSIONS, resolveEffectiveRbac } from './rbac-matrix'
 
-type RoleOverrides = Record<string, Record<string, boolean>> | null | undefined
+export const RESTRICTED_HR_PII_ENTITIES = new Set([
+  'employees',
+  'payslips',
+  'hr_documents',
+  'employee_warnings',
+  'immigration_cases',
+  'hr_lifecycle_cases',
+])
 
-/**
- * True when an Owner explicitly granted this role or person a permission that unlocks `module`.
- * A role's default permissions do not count: those only open modules listed in `BW_ROLE_PERMISSIONS`.
- */
-export function hasExplicitModuleGrant(
-  role: BwRole,
-  module: string,
-  roleOverrides?: RoleOverrides,
-  userOverrides?: RbacUserOverrideMap | null,
-): boolean {
-  if (role === 'OWNER') return false
-  const roleOv = roleOverrides?.[role] ?? {}
-  const userOv = userOverrides ?? {}
-  return (MODULE_TO_RBAC_PERMS[module] ?? []).some(key => {
-    const def = RBAC_PERMISSION_MAP[key]
-    if (!def || def.ownerLocked) return false
-    return userOv[key] ?? roleOv[key] ?? false
-  })
+export const AI_ADMIN_ENTITIES = new Set(['ai_agents', 'ai_runs', 'ai_actions', 'voice_calls'])
+
+export const AI_ADMIN_ROLES: ReadonlySet<string> = new Set(['OWNER', 'OFFICE_ADMIN', 'IT_MARKETING'])
+
+/** Records with a rule of their own on top of the module right; the server applies the same ones. */
+function passesSpecialRules(key: string, role: BwRole): boolean {
+  if (RESTRICTED_HR_PII_ENTITIES.has(key) && !EMPLOYEE_RECORD_ROLES.has(role)) return false
+  if (key === 'doc_templates' && !DOCUMENT_TEMPLATE_ROLES.has(role)) return false
+  return !AI_ADMIN_ENTITIES.has(key) || AI_ADMIN_ROLES.has(role)
 }
 
 /**
- * Record types whose `/e/<entity>` page really loads for this role and these Owner overrides:
- * the server needs both the entity's RBAC permission and view access to its module.
+ * Record types whose `/e/<entity>` page really loads for this role: the server needs both the entity's
+ * RBAC permission and view access to its module.
  * For the signed-in person the browser uses the list `/api/meta` returns, which is the same rule.
  */
-export function resolveOpenEntities(
-  role: BwRole,
-  roleOverrides?: RoleOverrides,
-  userOverrides?: RbacUserOverrideMap | null,
-): ReadonlySet<string> {
-  const effective = resolveEffectiveRbac(role, roleOverrides, userOverrides)
+export function resolveOpenEntities(role: BwRole): ReadonlySet<string> {
+  const effective = resolveEffectiveRbac(role)
   const modules = BW_ROLE_PERMISSIONS[role]
-  const canViewModule = (module: string) =>
-    modules === '*' ||
-    Boolean(modules[module]?.includes('view')) ||
-    hasExplicitModuleGrant(role, module, roleOverrides, userOverrides)
   return new Set(
     Object.entries(ENTITIES)
-      .filter(([key, def]) => canViewModule(def.module) && canAccessPermission(effective, ENTITY_PERMISSIONS[key], role === 'OWNER'))
+      .filter(
+        ([key, def]) =>
+          (modules === '*' || Boolean(modules[def.module]?.includes('view'))) &&
+          passesSpecialRules(key, role) &&
+          canAccessPermission(effective, ENTITY_PERMISSIONS[key], role === 'OWNER'),
+      )
       .map(([key]) => key),
   )
 }

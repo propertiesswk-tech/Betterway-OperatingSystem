@@ -28,6 +28,7 @@ import {
 } from '../../components/motion/CorporatePrimitives21';
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { PageHeader, SectionCard } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 interface TeamMeeting {
   id: number;
@@ -103,6 +104,7 @@ export function MeetingsPage() {
   useEffect(() => {
     loadMeetings();
   }, [loadMeetings]);
+  useLiveReload(loadMeetings, ['meetings']);
 
   const stopAllMedia = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());

@@ -5,22 +5,22 @@ import { Alert, ScrollView, View } from 'react-native';
 import { Badge, Button, Card, Chip, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { actOffice, deleteOffice, saveOffice, shareWarningPdf } from '@/lib/office';
-import { WARNING_CATEGORIES, WARNING_LEVELS, dubaiToday, newId, type BoardPayload, type WarningRecord } from '@/lib/shared/office';
+import { WARNING_CATEGORIES, WARNING_LEVELS, WARNING_ROLES, dubaiToday, newId, type BoardPayload, type WarningRecord } from '@/lib/shared/office';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
 
-function blank(count: number): WarningRecord {
+function blank(): WarningRecord {
   const now = new Date().toISOString();
   const today = dubaiToday();
   return {
     id: newId('warn'),
-    refNo: `BW-WRN-${today.slice(0, 4)}-${String(count + 1).padStart(3, '0')}`,
+    refNo: '',
     employeeId: '',
     employeeName: '',
     employeeDesignation: '',
     department: '',
-    level: 'Verbal warning',
+    level: 'Verbal warning (recorded)',
     category: 'Attendance & punctuality',
     incidentDate: today,
     issuedDate: today,
@@ -43,19 +43,19 @@ function blank(count: number): WarningRecord {
   };
 }
 
-/** Owner issues or edits a warning; the employee reads it, acknowledges and adds a response; anyone with access can share the letter as a PDF. */
+/** HR, the office admin and owners issue or edit a warning; the employee reads it, acknowledges and adds a response; anyone with access can share the letter as a PDF. */
 export default function WarningScreen() {
   const t = useTheme();
   const { user } = useAuth();
-  const owner = user?.role === 'OWNER';
+  const owner = !!user && WARNING_ROLES.has(user.role);
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { data: listData, error, reload } = useApi<{ rows: WarningRecord[] }>('/office/warnings');
+  const { data: listData, error, reload } = useApi<{ rows: WarningRecord[] }>('/office/warnings', { areas: ['office', 'hr'] });
   const staff = (useApi<BoardPayload>(owner ? '/office/board' : null).data?.departments ?? []).flatMap((d) => d.staff);
   const [w, setW] = useState<WarningRecord | null>(null);
   const [editing, setEditing] = useState(!id);
   const [response, setResponse] = useState('');
   const [busy, setBusy] = useState(false);
-  const current = w ?? (!listData ? null : id ? listData.rows.find((r) => r.id === id) ?? null : owner ? blank(listData.rows.length) : null);
+  const current = w ?? (!listData ? null : id ? listData.rows.find((r) => r.id === id) ?? null : owner ? blank() : null);
   if (!current) {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg, padding: space.xl }}>
@@ -142,7 +142,6 @@ export default function WarningScreen() {
             <Field label="Issued date" value={x.issuedDate} onChangeText={(v) => set('issuedDate', v)} />
           </View>
         </Row>
-        <Field label="Reference no." value={x.refNo} onChangeText={(v) => set('refNo', v)} />
         <Field label="Subject" value={x.subject} onChangeText={(v) => set('subject', v)} maxLength={160} />
         <Field label="Full details of the incident" value={x.details} onChangeText={(v) => set('details', v)} multiline />
         <Field label="Previous warnings / history" value={x.previousWarnings} onChangeText={(v) => set('previousWarnings', v)} multiline />
@@ -187,7 +186,7 @@ export default function WarningScreen() {
           <Badge label={x.acknowledged ? 'Acknowledged' : 'To acknowledge'} tone={x.acknowledged ? 'success' : 'warning'} />
         </Row>
         <Txt tone="muted">
-          {x.refNo} · issued {x.issuedDate} by {x.issuedByName} · {x.status}
+          {x.refNo ? `${x.refNo} · ` : ''}issued {x.issuedDate} by {x.issuedByName} · {x.status}
         </Txt>
         <Txt variant="bodyStrong">
           {x.employeeName}
@@ -229,7 +228,8 @@ export default function WarningScreen() {
                 style: 'destructive',
                 onPress: async () => {
                   try {
-                    await deleteOffice('warnings', x.id);
+                    const res = await deleteOffice('warnings', x.id);
+                    if (res.pending_owner_approval) Alert.alert('Sent to the Owner', 'It is removed once an Owner approves.');
                     router.back();
                   } catch (err) {
                     Alert.alert('Could not delete', (err as Error).message);

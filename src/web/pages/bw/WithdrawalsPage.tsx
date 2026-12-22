@@ -4,6 +4,7 @@ import { apiGet, apiPost } from '../../lib/api';
 import { fmtMoney } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 export function WithdrawalsPage() {
   const toast = useToast();
@@ -23,6 +24,7 @@ export function WithdrawalsPage() {
   useEffect(() => {
     load();
   }, []);
+  useLiveReload(load, ['approvals', 'finance']);
 
   async function requestWithdrawal(e: React.FormEvent) {
     e.preventDefault();

@@ -35,7 +35,7 @@ export default function NewTask() {
   const { assignee, caseId, caseLabel } = useLocalSearchParams<{ assignee?: string; caseId?: string; caseLabel?: string }>();
   const { user } = useAuth();
   // Only people this user may give work to: never the Owners, never anyone senior or in their line-manager chain.
-  const assignees = useApi<{ assignees: { id: number | string; name: string; designation: string; self: boolean }[] }>('/tasks/assignees');
+  const assignees = useApi<{ assignees: { id: number | string; name: string; designation: string; self: boolean }[] }>('/tasks/assignees', { areas: ['users'] });
   const team = (assignees.data?.assignees ?? []).map((a) => ({ userId: String(a.id), name: a.name, designation: a.designation, self: a.self }));
   const canAssign = team.length > 1;
   const [title, setTitle] = useState('');

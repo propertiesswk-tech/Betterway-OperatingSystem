@@ -13,7 +13,7 @@ export default function Commissions() {
   const t = useTheme();
   const { user } = useAuth();
   const admin = !!user && ADMIN_ROLES.has(user.role);
-  const { data, error, loading, refreshing, refresh, reload } = useApi<{ rows: AgentCommission[] }>('/office/commissions');
+  const { data, error, loading, refreshing, refresh, reload } = useApi<{ rows: AgentCommission[] }>('/office/commissions', { areas: ['office', 'finance'] });
   const rows = data?.rows ?? [];
   const sum = rows.reduce(
     (a, r) => {

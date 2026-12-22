@@ -30,7 +30,7 @@ interface Template {
 /** Letter studio: drafts sync with the web Word & Letter Studio; any letter exports as a branded PDF. */
 export default function Letters() {
   const t = useTheme();
-  const { data, error, reload, mutate } = useApi<{ docs: Doc[]; templates: Template[] }>('/utilities/word-studio');
+  const { data, error, reload, mutate } = useApi<{ docs: Doc[]; templates: Template[] }>('/utilities/word-studio', { areas: ['files'] });
   const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');

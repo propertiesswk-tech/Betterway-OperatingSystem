@@ -4,6 +4,8 @@ import { ArrowLeft, Edit3, FileSearch, Heart, MessageSquarePlus, Printer, Tag, T
 import { apiDelete, apiGet, apiPost } from '../lib/api';
 import { fmtDateTime, fmtMoney, fmtRelativeTime } from '../lib/format';
 import { useMeta } from '../lib/meta';
+import { isLiveReload, useLiveReload } from '../lib/live';
+import { areasForEntity } from '@shared/live-areas';
 import { useToast } from '../lib/toast';
 import { ActionButton, PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../ui/kit';
 import { RecordPhoneHero } from './RecordPhoneHero';
@@ -38,7 +40,7 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isLiveReload()) setLoading(true);
     try {
       const [recRes, panelRes] = await Promise.all([
         apiGet<{ row?: Record<string, unknown>; item?: Record<string, unknown> }>(
@@ -58,6 +60,7 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
   useEffect(() => {
     load();
   }, [load]);
+  useLiveReload(load, areasForEntity(entity));
 
   async function addComment(e: React.FormEvent) {
     e.preventDefault();

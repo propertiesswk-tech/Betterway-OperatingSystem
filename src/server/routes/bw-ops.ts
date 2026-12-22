@@ -50,7 +50,7 @@ export const bwOpsRoutes: FastifyPluginAsync = async app => {
     const staffCheckedIn = q.val<number>(`SELECT COUNT(DISTINCT employee_id) FROM attendance WHERE att_date = ? AND deleted_at IS NULL`, today) ?? 0
     const openTasks = q.val<number>(`SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND COALESCE(status, '') <> 'Done'`) ?? 0
     const overdueTasks = q.val<number>(`SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND COALESCE(status, '') <> 'Done' AND due_date < ?`, today) ?? 0
-    const activeFieldVisits = q.val<number>(`SELECT COUNT(*) FROM field_sessions WHERE deleted_at IS NULL AND status = 'ACTIVE'`) ?? 0
+    const activeFieldVisits = q.val<number>(`SELECT COUNT(*) FROM field_sessions WHERE deleted_at IS NULL AND (status LIKE 'Active%' OR status LIKE 'SOS%')`) ?? 0
     const pendingApprovals = q.val<number>(`SELECT COUNT(*) FROM owner_approvals WHERE status IN ('PENDING', 'OWNER_1_APPROVED')`) ?? 0
 
     return {

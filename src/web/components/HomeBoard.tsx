@@ -18,6 +18,7 @@ import { fmtRelativeTime } from '../lib/format';
 import { CorporateActionButton } from './motion/CorporatePrimitives21';
 import { StatusPill } from './os/UiKit';
 import { ActionButton, EmptyState, SectionCard } from '../ui/kit';
+import { useLiveReload } from '../lib/live';
 
 interface BoardTask {
   id: string | number;
@@ -34,8 +35,15 @@ interface BoardNote {
   title?: string;
   body: string;
   color?: string;
+  kind?: string;
+  remind_at?: string | null;
+  owner_name?: string;
+  owner_id?: number;
   created_at?: string;
 }
+
+/** Colours chosen in the phone app, shown with the nearest one here. */
+const APP_NOTE_COLORS: Record<string, NoteColor> = { yellow: 'gold', orange: 'gold', green: 'emerald', blue: 'navy', pink: 'rose', violet: 'alabaster' };
 
 interface TeamOption {
   id: number;
@@ -154,6 +162,7 @@ export function HomeBoard() {
   useEffect(() => {
     load();
   }, [load]);
+  useLiveReload(load, ['tasks', 'office', 'day', 'leads']);
 
   const isDoneStatus = (status: string) => {
     const s = String(status || '').toUpperCase();
@@ -447,15 +456,20 @@ export function HomeBoard() {
             <ul className="space-y-2 max-h-60 overflow-y-auto">
               {notes.slice(0, 10).map((n) => {
                 const rawColor = String(n.color || 'alabaster').toLowerCase() as NoteColor;
-                const palette = NOTE_PALETTE[rawColor] || NOTE_PALETTE.gold;
+                const palette = NOTE_PALETTE[rawColor] || NOTE_PALETTE[APP_NOTE_COLORS[rawColor]!] || NOTE_PALETTE.gold;
                 return (
                   <li
                     key={String(n.id)}
                     className={`flex items-start justify-between gap-2 p-3 rounded-xl border ${palette.card}`}
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-medium break-words">{n.body}</div>
-                      {n.created_at && <div className="text-[10px] opacity-70 mt-0.5">{fmtRelativeTime(n.created_at)}</div>}
+                      {n.title && <div className="text-xs font-bold break-words">{n.title}</div>}
+                      {n.body && <div className="text-xs font-medium break-words">{n.body}</div>}
+                      <div className="text-[10px] opacity-70 mt-0.5">
+                        {n.kind === 'alarm' && n.remind_at ? `Alarm ${n.remind_at.replace('T', ' ')} · ` : ''}
+                        {n.owner_name && String(n.owner_id) !== String(user?.id) ? `${n.owner_name} · ` : ''}
+                        {n.created_at ? fmtRelativeTime(n.created_at) : ''}
+                      </div>
                     </div>
                     <button
                       type="button"

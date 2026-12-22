@@ -16,7 +16,7 @@ export default function Advance() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, error, reload, mutate } = useApi<{ cases: MortgageCase[] }>('/pipeline/cases');
+  const { data, error, reload, mutate } = useApi<{ cases: MortgageCase[] }>('/pipeline/cases', { areas: ['cases'] });
   const c = data?.cases.find((x) => x.id === id);
 
   const curStage = c ? stageOf(c.stage_code) : STAGES[0]!;

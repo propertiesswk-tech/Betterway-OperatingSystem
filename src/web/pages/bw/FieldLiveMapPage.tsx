@@ -5,6 +5,7 @@ import { Compass, MapPin, RefreshCw } from 'lucide-react';
 import { apiGet } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
 
 interface FieldSessionRow {
   id: number;
@@ -36,6 +37,7 @@ export function FieldLiveMapPage() {
   useEffect(() => {
     load();
   }, [load]);
+  useLiveReload(load, ['field']);
 
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;

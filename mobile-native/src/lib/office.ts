@@ -11,7 +11,7 @@ export const saveOffice = <T>(collection: OfficeCollection, record: T) =>
   api<{ record: T }>(`/office/${collection}`, { method: 'POST', body: { record } }).then((d) => d.record);
 
 export const deleteOffice = (collection: OfficeCollection, id: string) =>
-  api<{ ok: boolean }>(`/office/${collection}?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+  api<{ ok: boolean; pending_owner_approval?: boolean }>(`/office/${collection}?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
 
 export const actOffice = <T>(collection: OfficeCollection, id: string, action: 'acknowledge' | 'dismiss' | 'done', extra: { response?: string; day?: string } = {}) =>
   api<{ record: T }>(`/office/${collection}`, { method: 'PATCH', body: { id, action, ...extra } }).then((d) => d.record);

@@ -27,6 +27,7 @@ import { HomeBoard } from '../components/HomeBoard';
 import { HomeTeamCard } from '../components/HomeTeamCard';
 import { NoticePanel } from '../components/NoticePanel';
 import { ActionButton, SectionCard, SkeletonRows, StatTile } from '../ui/kit';
+import { useLiveReload } from '../lib/live';
 
 interface OwnerHomeData {
   ok: boolean;
@@ -80,6 +81,7 @@ export function OwnerHome() {
     window.addEventListener(PENDING_DECISIONS_EVENT, load);
     return () => window.removeEventListener(PENDING_DECISIONS_EVENT, load);
   }, [load]);
+  useLiveReload(load, ['approvals', 'tasks', 'leads', 'cases', 'attendance', 'day', 'finance', 'hr']);
 
   const today = data?.today;
   const decisions = data?.decisions || [];

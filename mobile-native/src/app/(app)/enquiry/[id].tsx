@@ -34,7 +34,7 @@ export default function EnquiryScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const res = useApi<Enquiry>(id ? `/enquiries/${encodeURIComponent(id)}` : null);
+  const res = useApi<Enquiry>(id ? `/enquiries/${encodeURIComponent(id)}` : null, { areas: ['leads'] });
   const d = res.data;
 
   return (

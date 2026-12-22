@@ -7,6 +7,7 @@ import { bad, forbidden, fromCents, nowIso, parseCsv, r2, safeJson, todayStr, to
 import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { extractProxyClientIp } from '../app'
 import { getUaeEinvoicingReadiness } from './owner-home'
+import { importLegacyOfficePapers } from './office-records'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
 
 export const financeRoutes: FastifyPluginAsync = async app => {
@@ -445,6 +446,7 @@ export const financeRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/finance/custom-invoices', async req => {
     need(req, 'finance', 'view')
+    importLegacyOfficePapers()
     const rows = q.all<Record<string, any>>(
       `SELECT * FROM custom_invoices WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 100`,
     )

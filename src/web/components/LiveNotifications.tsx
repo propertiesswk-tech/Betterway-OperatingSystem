@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Bell, BellRing, CheckCheck, ClipboardList, Crown, Info, Siren, X } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
 import { fmtRelativeTime } from '../lib/format';
+import { announceLiveData } from '../lib/live';
 import { leaveIdFromLink } from '@shared/hr-documents';
 import { LeaveDecision } from './hr/LeaveDecision';
 
@@ -189,6 +190,7 @@ export function LiveNotifications() {
     let es: EventSource | null = null;
     let stopped = false;
     let retry = 0;
+    let dropped = false;
     let timer: number | undefined;
 
     const connect = async () => {
@@ -200,6 +202,17 @@ export function LiveNotifications() {
         es.addEventListener('ready', () => {
           retry = 0;
           setLive(true);
+          // Back online: catch up on whatever changed while the stream was down.
+          if (dropped) announceLiveData('*');
+          dropped = false;
+        });
+        es.addEventListener('data', (ev: MessageEvent) => {
+          try {
+            const { areas } = JSON.parse(String(ev.data || '{}')) as { areas?: string };
+            if (areas) announceLiveData(areas);
+          } catch {
+            /* ignore a broken ping */
+          }
         });
         es.addEventListener('notification', (ev: MessageEvent) => {
           try {
@@ -214,6 +227,7 @@ export function LiveNotifications() {
         });
         es.onerror = () => {
           setLive(false);
+          dropped = true;
           es?.close();
           es = null;
           schedule();

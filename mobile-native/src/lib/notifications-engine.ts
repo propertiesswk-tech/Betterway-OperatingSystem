@@ -259,6 +259,9 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null, current
     if (clean.includes('board')) return '/office/board';
     return '/office/notes';
   }
+  if (clean.startsWith('/warnings')) return '/office/warnings';
+  const record = /^\/e\/([a-z0-9_]+)(?:\/(\d+))?/.exec(clean);
+  if (record) return record[2] ? `/records/${record[1]}/${record[2]}` : `/records/${record[1]}`;
   if (clean.startsWith('/case/') || clean.startsWith('/thread/') || clean.startsWith('/call/') || clean.startsWith('/staff/')) return clean;
   return '/notifications';
 }

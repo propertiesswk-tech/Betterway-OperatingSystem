@@ -140,7 +140,8 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number; areas?: 
       const wantedAreas = areasKey ? new Set(areasKey.split(',')) : null;
       const offLive = onLive((e) => {
         if (e.event !== 'data' || !wantedAreas || !e.areas) return;
-        if (e.areas.split(',').some((a) => wantedAreas.has(a.trim()))) soon();
+        // `*`: an Owner decision was carried out, which can change any record.
+        if (e.areas.split(',').some((a) => a.trim() === '*' || wantedAreas.has(a.trim()))) soon();
       });
       const appSub = AppState.addEventListener('change', (next) => {
         if (next === 'active') soon();

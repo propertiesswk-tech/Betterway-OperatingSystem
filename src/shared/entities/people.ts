@@ -8,6 +8,7 @@ export const WARNING_LEVELS = [
   'Final written warning',
   'Show-cause notice',
   'Suspension notice',
+  'Termination notice',
 ] as const
 
 export const people: EntityDef[] = [
@@ -323,8 +324,13 @@ export const people: EntityDef[] = [
       }),
       D('incident_date', 'Incident date', { list: true }),
       D('issue_date', 'Issued on', { required: true, default: 'today', list: true }),
+      T('subject', 'Subject', { search: true }),
       TA('description', 'What happened', { required: true }),
+      TA('previous_warnings', 'Earlier warnings'),
       TA('expected_improvement', 'What must change'),
+      TA('consequence', 'If it happens again'),
+      D('review_date', 'Review date'),
+      T('witness', 'Witness'),
       S('status', 'Status', ['Issued', 'Acknowledged by employee', 'Employee disputes', 'Under review', 'Closed – improved', 'Withdrawn'], {
         default: 'Issued',
         list: true,
@@ -350,7 +356,7 @@ export const people: EntityDef[] = [
     noDelete: true,
     fields: [
       T('session_no', 'Session No.', { readonly: true, list: true, search: true, section: 'Field Assignment' }),
-      R('employee_id', 'Employee', 'employees', { required: true, list: true }),
+      R('employee_id', 'Employee', 'employees', { list: true }),
       R('user_id', 'User', 'users', { list: true }),
       R('mortgage_case_id', 'Mortgage Case', 'mortgage_cases', { list: true }),
       D('duty_date', 'Duty date', { required: true, default: 'today', list: true }),

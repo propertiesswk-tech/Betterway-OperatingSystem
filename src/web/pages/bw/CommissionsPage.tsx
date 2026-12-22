@@ -2,20 +2,34 @@ import React, { useEffect, useState } from 'react';
 import { Award, CheckCircle2, Wallet } from 'lucide-react';
 import { apiGet, apiPost } from '../../lib/api';
 import { fmtMoney } from '../../lib/format';
+import { useMeta } from '../../lib/meta';
+import { AgentPayouts } from '../../components/finance/AgentPayouts';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { useLiveReload } from '../../lib/live';
+
+interface CommissionRow {
+  id: number;
+  commission_no?: string;
+  permanent_ref?: string;
+  advisor_name?: string;
+  status?: string;
+  grossCommissionAed: number;
+  advisorShareAed: number;
+}
 
 export function CommissionsPage() {
   const toast = useToast();
-  const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
+  const { isOwner } = useMeta();
+  const [rows, setRows] = useState<CommissionRow[]>([]);
   const [loanAed, setLoanAed] = useState('2500000');
   const [bankPct, setBankPct] = useState('0.85');
   const [advisorSharePct, setAdvisorSharePct] = useState('35');
 
   async function load() {
     try {
-      const res = await apiGet<{ commissions?: Array<Record<string, unknown>>; rows?: Array<Record<string, unknown>> }>('/api/commissions');
-      setRows(res?.commissions || res?.rows || []);
+      const res = await apiGet<{ commissions?: CommissionRow[] }>('/api/commissions');
+      setRows(res?.commissions || []);
     } catch {
       // ignore
     }
@@ -24,6 +38,7 @@ export function CommissionsPage() {
   useEffect(() => {
     load();
   }, []);
+  useLiveReload(load, ['finance', 'office']);
 
   const gross = Math.round((Number(loanAed) || 0) * ((Number(bankPct) || 0) / 100));
   const advisorNet = Math.round(gross * ((Number(advisorSharePct) || 0) / 100));
@@ -75,27 +90,31 @@ export function CommissionsPage() {
           </div>
         </div>
       </SectionCard>
-      <SectionCard title={`Commission Ledger (${rows.length})`} actions={<Award className="w-4 h-4 text-[#D7B158]" />}>
+      <SectionCard title={`Commissions from cases (${rows.length})`} actions={<Award className="w-4 h-4 text-[#D7B158]" />}>
         <div className="space-y-2 text-xs">
-          {rows.map((r, i) => (
-            <div key={String(r.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
+          {rows.length === 0 && <p className="py-4 text-center text-[var(--bwos-muted,#516075)]">No commissions recorded yet.</p>}
+          {rows.map((r) => (
+            <div key={r.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="font-bold">{String(r.client_name || r.advisor_name || `Commission #${i + 1}`)}</div>
-                <div className="text-[11px] font-mono">{fmtMoney(r.amount_aed || r.gross_fee_aed || 0)}</div>
+                <div className="font-bold">{r.advisor_name || 'Advisor'} · {r.permanent_ref || r.commission_no}</div>
+                <div className="text-[11px] text-[var(--bwos-muted,#516075)]">
+                  Advisor share {fmtMoney(r.advisorShareAed)} of {fmtMoney(r.grossCommissionAed)} from the bank
+                </div>
               </div>
               <div className="flex items-center gap-2">
-                <StatusBadge status={r.status || 'PENDING'} />
-                {Boolean(r.id && r.status === 'PENDING') && (
+                <StatusBadge status={r.status || 'Pending'} />
+                {isOwner && r.status === 'Pending' && (
                   <ActionButton variant="secondary" size="sm" icon={<CheckCircle2 className="w-3 h-3" />} onClick={() => approve(String(r.id))}>Approve</ActionButton>
                 )}
-                {Boolean(r.id && r.status === 'APPROVED') && (
-                  <ActionButton variant="primary" size="sm" icon={<Wallet className="w-3 h-3" />} onClick={() => pay(String(r.id))}>Mark Paid</ActionButton>
+                {isOwner && r.status === 'Approved' && (
+                  <ActionButton variant="primary" size="sm" icon={<Wallet className="w-3 h-3" />} onClick={() => pay(String(r.id))}>Mark paid</ActionButton>
                 )}
               </div>
             </div>
           ))}
         </div>
       </SectionCard>
+      <AgentPayouts />
     </div>
   );
 }
