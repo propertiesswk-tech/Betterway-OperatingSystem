@@ -427,9 +427,7 @@ export const pbxRoutes: FastifyPluginAsync = async app => {
       const checked = expireStaleRingingRow(row)
       const call = normalizeCallRow(checked)
       const participants = participantIdsOf(call)
-      if (!user.isOwner && !participants.includes(Number(user.id)) && call.calleeId !== '' && !call.group) {
-        throw forbidden('You are not a participant in this call')
-      }
+      if (!participants.includes(Number(user.id))) throw forbidden('You are not a participant in this call')
       const livekit = !isTerminalCallStatus(call.status) ? await mintLiveKitJoinForUser(user, call.roomName) : null
       return { ok: true, call, livekit }
     }
@@ -595,7 +593,16 @@ export const pbxRoutes: FastifyPluginAsync = async app => {
   app.post('/api/v1/calls/voip-token', async req => {
     const user = req.user!
     const b = body<{ roomName?: string; token?: string }>(req)
+    if (user.party_id) throw forbidden('Staff only')
+    // A token opens the microphone and camera of a room, so it is only given for the person's own lobby or a call they are in.
     const roomName = String(b.roomName || `bw-lobby-${user.id}`).trim()
+    if (roomName !== `bw-lobby-${user.id}`) {
+      const row = q.get<Record<string, any>>(`SELECT * FROM video_calls WHERE room = ? ORDER BY id DESC LIMIT 1`, roomName)
+      const call = row ? normalizeCallRow(row) : null
+      if (!call || isTerminalCallStatus(call.status) || !participantIdsOf(call).includes(Number(user.id))) {
+        throw forbidden('You are not a participant in this call')
+      }
+    }
     const join = await mintLiveKitJoinForUser(user, roomName)
     if (!join) {
       return {

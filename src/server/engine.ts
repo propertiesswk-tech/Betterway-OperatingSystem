@@ -990,6 +990,63 @@ function refSearchSubquery(f: FieldDef, op: string, value: any): { sql: string; 
   }
 }
 
+/**
+ * Which rows of an entity an advisor may reach: their own enquiries, cases and clients, and what hangs off those
+ * (mandates, bank submissions, proposals, valuations, messages…). Null when the entity is not limited, or for
+ * anyone who is not an advisor. Used for lists, single records, edits and the side panel alike.
+ */
+export function ownRowsClause(def: EntityDef, ctx: Ctx): { sql: string; args: any[] } | null {
+  if (ctx.system || !ctx.user || ctx.user.party_id || resolveBwRole(ctx.user) !== 'ADVISOR') return null
+  const uid = ctx.user.id ?? 0
+  const has = (name: string) => def.fields.some(f => f.name === name)
+  const myLeads = `SELECT id FROM leads WHERE owner_id = ? OR created_by = ?`
+  const myCases = `SELECT id FROM mortgage_cases WHERE advisor_id = ? OR created_by = ?`
+  const myParties = `SELECT id FROM parties WHERE advisor_id = ? OR created_by = ?
+    UNION SELECT party_id FROM mortgage_cases WHERE party_id IS NOT NULL AND (advisor_id = ? OR created_by = ?)
+    UNION SELECT converted_party_id FROM leads WHERE converted_party_id IS NOT NULL AND (owner_id = ? OR created_by = ?)`
+  switch (def.key) {
+    case 'leads':
+    case 'opportunities':
+      return { sql: `(owner_id = ? OR created_by = ?)`, args: [uid, uid] }
+    case 'mortgage_cases':
+      return { sql: `(advisor_id = ? OR created_by = ?)`, args: [uid, uid] }
+    case 'cold_calls':
+      // As on the Cold Calling desk: numbers of a bulk list show only to the person they are assigned to.
+      return {
+        sql: `(assigned_to = ? OR owner_id = ? OR created_by = ? OR (assigned_to IS NULL AND owner_id IS NULL AND list_id IS NULL))`,
+        args: [uid, uid, uid],
+      }
+    case 'agent_commissions':
+      return { sql: `(advisor_id = ? OR employee_id IN (SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL))`, args: [uid, uid] }
+    case 'parties':
+      return { sql: `(id IN (${myParties}))`, args: Array(6).fill(uid) }
+    case 'quotation_lines':
+      return { sql: `(quote_id IN (SELECT id FROM quotations WHERE salesperson_id = ? OR created_by = ?))`, args: [uid, uid] }
+    case 'wps_batches':
+      return { sql: `1=0`, args: [] }
+    case 'attendance_events':
+    case 'field_sessions':
+    case 'daily_reports':
+    case 'agent_targets':
+      return { sql: `(user_id = ? OR created_by = ?)`, args: [uid, uid] }
+  }
+  // Everything else that points at a client: reachable when it is their own work or belongs to their own client.
+  if (!['crm', 'mortgage', 'proposals', 'cases', 'disbursal'].includes(def.module)) return null
+  const links: [string, string, number][] = [
+    ['mortgage_case_id', myCases, 2],
+    ['lead_id', myLeads, 2],
+    ['party_id', myParties, 6],
+    ['customer_id', myParties, 6],
+  ]
+  const present = links.filter(([col]) => has(col))
+  if (!present.length) return null
+  const people = ['advisor_id', 'owner_id', 'salesperson_id', 'assigned_user_id'].filter(has)
+  return {
+    sql: `(${['created_by', ...people].map(c => `${qi(c)} = ?`).join(' OR ')} OR ${present.map(([c, sub]) => `${qi(c)} IN (${sub})`).join(' OR ')})`,
+    args: [...['created_by', ...people].map(() => uid), ...present.flatMap(([, , n]) => Array(n).fill(uid))],
+  }
+}
+
 function buildWhere(def: EntityDef, p: ListParams, ctx: Ctx): { where: string; args: any[] } {
   const cl: string[] = []
   const args: any[] = []
@@ -1029,27 +1086,21 @@ function buildWhere(def: EntityDef, p: ListParams, ctx: Ctx): { where: string; a
     cl.push(`(link_entity IS NULL OR link_entity = '' OR link_entity NOT IN (${hrEntities.map(() => '?').join(',')}))`)
     args.push(...hrEntities)
   }
+  if (!ctx.system && def.key === 'attachments' && ctx.user && !isOwnerBwUser(ctx.user)) {
+    // File names say a lot (a client's passport, a private chat): list only files the person added themselves
+    // and files on kinds of record they may open.
+    const kinds = Object.values(ENTITIES).filter(e => e.key !== 'attachments' && can(ctx.user, e.module, 'view')).map(e => e.key)
+    cl.push(`(created_by = ?${kinds.length ? ` OR link_entity IN (${kinds.map(() => '?').join(',')})` : ''})`)
+    args.push(ctx.user.id ?? 0, ...kinds)
+  }
   if (!ctx.system && def.key === 'shift_handovers' && !can(ctx.user, 'admin', 'view')) {
     cl.push('(from_user_id=? OR to_user_id=?)')
     args.push(ctx.user?.id ?? 0, ctx.user?.id ?? 0)
   }
-  // Advisor row isolation on leads, opportunities, mortgage_cases & commissions
-  if (!ctx.system && ctx.user && !ctx.user.party_id && resolveBwRole(ctx.user) === 'ADVISOR') {
-    const uid = ctx.user.id ?? 0
-    if (def.key === 'leads' || def.key === 'opportunities') {
-      cl.push(`(owner_id = ? OR created_by = ?)`)
-      args.push(uid, uid)
-    } else if (def.key === 'mortgage_cases') {
-      cl.push(`(advisor_id = ? OR created_by = ?)`)
-      args.push(uid, uid)
-    } else if (def.key === 'cold_calls') {
-      // As on the Cold Calling desk: numbers of a bulk list show only to the person they are assigned to.
-      cl.push(`(assigned_to = ? OR owner_id = ? OR created_by = ? OR (assigned_to IS NULL AND owner_id IS NULL AND list_id IS NULL))`)
-      args.push(uid, uid, uid)
-    } else if (def.key === 'agent_commissions') {
-      cl.push(`(advisor_id = ? OR employee_id IN (SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL))`)
-      args.push(uid, uid)
-    }
+  const own = ownRowsClause(def, ctx)
+  if (own) {
+    cl.push(own.sql)
+    args.push(...own.args)
   }
   const masked = new Set(maskedFieldsFor(def, ctx))
   if (p.q && p.q.trim()) {
@@ -1236,23 +1287,8 @@ export function getRecord(
   if (!ctx.system && def.key === 'shift_handovers' && !can(ctx.user, 'admin', 'view') && row.from_user_id !== ctx.user?.id && row.to_user_id !== ctx.user?.id) {
     throw notFound()
   }
-  if (!ctx.system && ctx.user && !ctx.user.party_id && resolveBwRole(ctx.user) === 'ADVISOR') {
-    const uid = ctx.user.id ?? 0
-    if ((def.key === 'leads' || def.key === 'opportunities') && row.owner_id !== uid && row.created_by !== uid) {
-      throw notFound()
-    }
-    if (def.key === 'cold_calls' && ![row.assigned_to, row.owner_id, row.created_by].includes(uid) && !(row.assigned_to == null && row.owner_id == null && row.list_id == null)) {
-      throw notFound()
-    }
-    if (def.key === 'mortgage_cases' && row.advisor_id !== uid && row.created_by !== uid) {
-      throw notFound()
-    }
-    if (def.key === 'agent_commissions') {
-      const empId = q.val<number>(`SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL LIMIT 1`, uid)
-      const ownsCommission = row.advisor_id === uid || (empId != null && row.employee_id === empId)
-      if (!ownsCommission) throw notFound()
-    }
-  }
+  const own = ownRowsClause(def, ctx)
+  if (own && !q.val<number>(`SELECT 1 FROM ${qi(def.key)} WHERE id = ? AND ${own.sql}`, id, ...own.args)) throw notFound()
   const rec = rowToApi(def, row)
   attachLabels(def, [rec])
   if (['bills', 'payments', 'quotations'].includes(def.key)) {

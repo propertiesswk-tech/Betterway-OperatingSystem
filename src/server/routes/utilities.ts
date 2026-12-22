@@ -157,7 +157,7 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
   app.patch('/api/utilities/word/:id', async req => {
     const id = idOf((req.params as { id: string }).id)
     const b = body<{ title?: string; html_content?: string; rtl?: boolean; include_letterhead?: boolean }>(req)
-    q.run(
+    const res = q.run(
       `UPDATE word_documents
        SET title = COALESCE(?, title),
            html_content = COALESCE(?, html_content),
@@ -173,7 +173,8 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
       id,
       req.user!.id,
     )
-    return { ok: true, document: q.get(`SELECT * FROM word_documents WHERE id = ?`, id) }
+    if (!res.changes) throw notFound('Word document not found')
+    return { ok: true, document: q.get(`SELECT * FROM word_documents WHERE id = ? AND user_id = ?`, id, req.user!.id) }
   })
 
   app.delete('/api/utilities/word/:id', async req => {
@@ -259,10 +260,5 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
       : []
 
     return { ok: true, cases, leads }
-  })
-
-  app.post('/api/utilities/ocr', async req => {
-    const b = body<{ textHint?: string }>(req)
-    return { ok: true, extractedText: String(b.textHint ?? ''), note: 'OCR text extraction pipeline ready' }
   })
 }

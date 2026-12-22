@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
-import { assertCaseLoginAccess } from '../engine'
+import { canAccessCaseLoginRow, canViewEntity, maskRecs, ownRowsClause } from '../engine'
 import { loadCaseLoginChildren, sanitizeCaseLoginForStaff } from '../domain/case-logins'
 import { bad, forbidden, fromCents } from '../util'
 import { ENTITIES } from '../../shared/entities'
@@ -36,20 +36,37 @@ export const permanentRefRoutes: FastifyPluginAsync = async app => {
       throw bad('Invalid permanent reference number')
     }
 
-    const coldCall = inAed(
+    // A reference is printed on letters and messages, so knowing one opens nothing by itself: each part shows only
+    // when this person may open that record on its own screen (department, own clients, masked fields).
+    const ctx = { user: actor }
+    const mine = (table: string): { sql: string; args: any[] } => {
+      const def = ENTITIES[table]
+      if (!def) return { sql: '1=0', args: [] }
+      const own = ownRowsClause(def, ctx)
+      if (!canViewEntity(def, ctx) && !(table === 'agent_commissions' && own)) return { sql: '1=0', args: [] }
+      return own ?? { sql: '1=1', args: [] }
+    }
+    const shown = <T extends Record<string, any> | null>(table: string, row: T): T =>
+      row ? (maskRecs(ENTITIES[table]!, [inAed(table, row)!], ctx)[0] as T) : row
+
+    const myCalls = mine('cold_calls')
+    const coldCall = shown(
       'cold_calls',
       q.get<Record<string, any>>(
-        `SELECT * FROM cold_calls WHERE upper(permanent_ref) = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`,
+        `SELECT * FROM cold_calls WHERE upper(permanent_ref) = ? AND deleted_at IS NULL AND ${myCalls.sql} ORDER BY id DESC LIMIT 1`,
         rawRef,
+        ...myCalls.args,
       ) ?? null,
     )
 
-    const lead = inAed(
+    const myLeads = mine('leads')
+    const lead = shown(
       'leads',
       q.get<Record<string, any>>(
-        `SELECT * FROM leads WHERE (upper(lead_no) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`,
+        `SELECT * FROM leads WHERE (upper(lead_no) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL AND ${myLeads.sql} ORDER BY id DESC LIMIT 1`,
         rawRef,
         rawRef,
+        ...myLeads.args,
       ) ?? null,
     )
 
@@ -61,44 +78,49 @@ export const permanentRefRoutes: FastifyPluginAsync = async app => {
       ) ?? null
 
     let caseLogin: ReturnType<typeof sanitizeCaseLoginForStaff> | null = null
-    if (caseLoginRow) {
-      assertCaseLoginAccess(caseLoginRow, actor)
+    if (caseLoginRow && canAccessCaseLoginRow(caseLoginRow, actor)) {
       const { docs, notes } = loadCaseLoginChildren(caseLoginRow.id)
       caseLogin = sanitizeCaseLoginForStaff(caseLoginRow, docs, notes)
     }
 
-    const mortgageCase = inAed(
+    const myCases = mine('mortgage_cases')
+    const mortgageCase = shown(
       'mortgage_cases',
       q.get<Record<string, any>>(
         `SELECT * FROM mortgage_cases
          WHERE (upper(case_no) = ? OR upper(permanent_ref) = ? ${lead ? 'OR lead_id = ?' : ''})
-           AND deleted_at IS NULL
+           AND deleted_at IS NULL AND ${myCases.sql}
          ORDER BY id DESC LIMIT 1`,
         ...(lead ? [rawRef, rawRef, lead.id] : [rawRef, rawRef]),
+        ...myCases.args,
       ) ?? null,
     )
 
     const caseId = mortgageCase?.id ? Number(mortgageCase.id) : null
     const leadId = lead?.id ? Number(lead.id) : null
 
+    const myProposals = mine('mortgage_proposals')
     const proposalRows = q.all<Record<string, any>>(
       `SELECT * FROM mortgage_proposals
-       WHERE deleted_at IS NULL
+       WHERE deleted_at IS NULL AND ${myProposals.sql}
          AND (upper(lead_ref) = ? ${leadId ? 'OR lead_id = ?' : ''} ${caseId ? 'OR mortgage_case_id = ?' : ''})
        ORDER BY id DESC LIMIT 25`,
+      ...myProposals.args,
       ...[rawRef, ...(leadId ? [leadId] : []), ...(caseId ? [caseId] : [])],
     )
-    const proposals = proposalRows.map(r => inAed('mortgage_proposals', r))
+    const proposals = proposalRows.map(r => shown('mortgage_proposals', r))
 
     const queryByCaseOrRef = (table: string, hasCaseFk = true) => {
+      const own = mine(table)
       try {
         return q.all<Record<string, any>>(
           `SELECT * FROM ${table}
-           WHERE deleted_at IS NULL
+           WHERE deleted_at IS NULL AND ${own.sql}
              AND (upper(permanent_ref) = ? ${hasCaseFk && caseId ? 'OR mortgage_case_id = ?' : ''})
            ORDER BY id DESC LIMIT 25`,
+          ...own.args,
           ...(hasCaseFk && caseId ? [rawRef, caseId] : [rawRef]),
-        ).map(r => inAed(table, r))
+        ).map(r => shown(table, r))
       } catch {
         return []
       }
