@@ -86,15 +86,24 @@ export default function Utilities() {
 
       {canCalc ? (
         <>
-          <SectionHeader title={`CBUAE calculators & converters · ${CALCULATORS.length + 1}`} />
+          <SectionHeader title={`CBUAE calculators & converters · ${CALCULATORS.length + 2}`} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             <Card onPress={() => router.push('/calculator')} style={{ width: '48.5%' }}>
+              <IconBubble name="approvals" color={t.success} size={32} />
+              <Txt variant="bodyStrong" style={{ marginTop: space.sm }}>
+                Eligibility
+              </Txt>
+              <Txt variant="caption" tone="faint" numberOfLines={1}>
+                Bank by bank · checks
+              </Txt>
+            </Card>
+            <Card onPress={() => router.push('/mortgage-calculator')} style={{ width: '48.5%' }}>
               <IconBubble name="calculator" color={t.primary} size={32} />
               <Txt variant="bodyStrong" style={{ marginTop: space.sm }}>
-                Quick quote
+                Mortgage calculator
               </Txt>
-              <Txt variant="caption" tone="faint">
-                Live EIBOR · WhatsApp
+              <Txt variant="caption" tone="faint" numberOfLines={1}>
+                Instalment · year by year
               </Txt>
             </Card>
             {CALCULATORS.map((c) => (

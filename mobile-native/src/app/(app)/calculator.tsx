@@ -1,3 +1,4 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -22,6 +23,8 @@ import { radius, space, useTheme, type Theme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
 const num = (s: string) => Number(s.replace(/[^\d.]/g, '')) || 0;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
+const RESIDENCIES: Residency[] = ['expat_resident', 'uae_national', 'non_resident'];
 
 interface EiborSnapshot {
   asOfDate: string;
@@ -69,17 +72,36 @@ function recTone(r: EligibilityRecommendation): 'success' | 'warning' | 'neutral
   return r.tone === 'go' ? 'success' : r.tone === 'fix' ? 'warning' : 'neutral';
 }
 
+/**
+ * Eligibility: what the client can borrow, bank by bank, with the checks and the cash needed.
+ * Opens at a 1,000,000 property and 10,000 income, or with a case's figures when opened from the case.
+ */
 export default function Calculator() {
   const t = useTheme();
+  const p = useLocalSearchParams<{
+    price?: string;
+    income?: string;
+    rate?: string;
+    years?: string;
+    residency?: string;
+    employment?: string;
+    home?: string;
+    client?: string;
+    caseCode?: string;
+  }>();
+  const client = one(p.client);
+  const caseCode = one(p.caseCode);
   const { data: liveRates } = useApi<LiveRatesMobileResponse>('/rates/live');
-  const [residency, setResidency] = useState<Residency>('expat_resident');
-  const [employment, setEmployment] = useState<Employment>('salaried');
-  const [home, setHome] = useState<'first' | 'second'>('first');
-  const [price, setPrice] = useState('2500000');
-  const [rate, setRate] = useState('3.99');
-  const [years, setYears] = useState('25');
+  const [residency, setResidency] = useState<Residency>(
+    (RESIDENCIES as string[]).includes(one(p.residency)) ? (one(p.residency) as Residency) : 'expat_resident',
+  );
+  const [employment, setEmployment] = useState<Employment>(/self_employed/.test(one(p.employment)) ? 'self_employed' : 'salaried');
+  const [home, setHome] = useState<'first' | 'second'>(one(p.home) === 'second' ? 'second' : 'first');
+  const [price, setPrice] = useState(num(one(p.price)) > 0 ? String(num(one(p.price))) : '1000000');
+  const [rate, setRate] = useState(num(one(p.rate)) > 0 ? String(num(one(p.rate))) : '3.99');
+  const [years, setYears] = useState(num(one(p.years)) > 0 ? String(Math.min(25, num(one(p.years)))) : '25');
   const [age, setAge] = useState('35');
-  const [income, setIncome] = useState('40000');
+  const [income, setIncome] = useState(num(one(p.income)) > 0 ? String(num(one(p.income))) : '10000');
   const [emis, setEmis] = useState('0');
   const [cards, setCards] = useState('0');
 
@@ -160,6 +182,18 @@ export default function Calculator() {
       contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }}
       keyboardShouldPersistTaps="handled"
     >
+      {client ? (
+        <Card>
+          <Txt variant="label" tone="faint">
+            For {caseCode ? `${caseCode} · ` : ''}
+            {client}
+          </Txt>
+          <Txt variant="caption" tone="muted">
+            Figures from the case. Add the client&apos;s age, EMIs and card limits, and change anything below.
+          </Txt>
+        </Card>
+      ) : null}
+
       {/* Live CBUAE EIBOR Benchmark Strip */}
       <Card>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space.sm }}>
@@ -423,6 +457,26 @@ export default function Calculator() {
         })}
       </Card>
 
+      <Button
+        title="Repayments for this loan"
+        icon="calculator"
+        disabled={r.loan <= 0}
+        onPress={() =>
+          router.push({
+            pathname: '/mortgage-calculator',
+            params: {
+              price: String(s.propertyValueAed),
+              loan: String(r.loan),
+              rate,
+              years: String(s.effectiveTenureYears),
+              residency,
+              home,
+              client,
+              caseCode,
+            },
+          })
+        }
+      />
       <Button title="Share on WhatsApp" icon="chat" kind="secondary" onPress={share} />
       <Txt variant="caption" tone="faint">
         Planning estimate using CBUAE caps (LTV, {cap}% DBR), the rate sheet of each bank and DLD fees. Not a bank offer. {COMPANY.name} confirms

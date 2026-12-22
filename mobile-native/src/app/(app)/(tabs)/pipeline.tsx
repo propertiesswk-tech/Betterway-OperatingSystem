@@ -117,7 +117,7 @@ export default function Pipeline() {
           ) : (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Quick quote calculator"
+              accessibilityLabel="Eligibility"
               hitSlop={8}
               onPress={() => router.push('/calculator')}
               style={styles.calcBtn}>

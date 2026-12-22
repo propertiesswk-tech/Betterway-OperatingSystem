@@ -65,12 +65,12 @@ const CHANNEL_DEFAULTS: Record<
   mobile: {
     appName: 'Betterway Mortgages OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.6.0',
-    defaultBuild: 58,
+    defaultVersion: '4.7.0',
+    defaultBuild: 59,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Betterway OS v4.6.0 — My Team: your team by position, with attendance, work, plan and live team updates; weekday hours 09:30–18:30',
+    defaultNotes: 'Betterway OS v4.7.0 — Eligibility and the Mortgage calculator on Home and on every case: bank-by-bank eligibility, the monthly instalment, cash to buy and a year-by-year repayment table, exact to the fils',
   },
   inside: {
     appName: 'Betterway Inside',

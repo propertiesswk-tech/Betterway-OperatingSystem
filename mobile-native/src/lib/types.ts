@@ -190,6 +190,10 @@ export interface MortgageCase {
   monthly_income_aed: number;
   ltv_pct: number;
   dbr_pct: number;
+  /** From the case record, when set. */
+  tenor_years?: number | null;
+  rate_pct?: number | null;
+  employment_profile?: string | null;
   advisor_id: string;
   next_action?: string;
   updated_at: string;

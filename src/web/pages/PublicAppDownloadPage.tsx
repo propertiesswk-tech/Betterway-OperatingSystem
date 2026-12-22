@@ -53,8 +53,8 @@ export function PublicAppDownloadPage() {
           manifest={release}
           subtitle="Official Android app for Betterway Mortgage Broker L.L.C (DET 1193921) — CBUAE eligibility, Social Media Hub, QR attendance, field GPS & approvals."
           fallbackIcon="/brand/betterway-os-ios-icon-3d.png"
-          fallbackVersion="4.6.0"
-          fallbackBuild={58}
+          fallbackVersion="4.7.0"
+          fallbackBuild={59}
           fallbackApkPath="/api/public/app/apk"
         />
 

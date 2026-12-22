@@ -139,10 +139,17 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
             <>
               <Divider inset={64} />
               <ListRow
-                left={<IconBubble name="calculator" color={t.info} />}
-                title="Quick quote"
-                subtitle="EMI, LTV, DBR & cash to close"
+                left={<IconBubble name="approvals" color={t.success} />}
+                title="Eligibility"
+                subtitle="What the client can borrow, bank by bank"
                 onPress={() => router.push('/calculator')}
+              />
+              <Divider inset={64} />
+              <ListRow
+                left={<IconBubble name="calculator" color={t.info} />}
+                title="Mortgage calculator"
+                subtitle="Monthly instalment, interest & cash to buy"
+                onPress={() => router.push('/mortgage-calculator')}
               />
             </>
           ) : null}
