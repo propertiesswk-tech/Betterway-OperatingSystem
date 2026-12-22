@@ -18,15 +18,15 @@ import { prefetchRoute } from '../lib/prefetch';
 import { ActionButton, SectionCard } from '../ui/kit';
 
 export function Launcher() {
-  const { user, rbacPermissions, hasPerm } = useMeta();
+  const { user, rbacPermissions, openEntities, hasPerm } = useMeta();
   const [search, setSearch] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [layoutTick, setLayoutTick] = useState(0);
 
   const layout = useMemo(() => readNavLayout(), [layoutTick]);
   const categories = useMemo(
-    () => launcherApps(user, showHidden, rbacPermissions),
-    [user, showHidden, rbacPermissions, layoutTick],
+    () => launcherApps(user, showHidden, rbacPermissions, openEntities),
+    [user, showHidden, rbacPermissions, openEntities, layoutTick],
   );
 
   const filteredCategories = useMemo(() => {

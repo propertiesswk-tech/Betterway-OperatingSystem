@@ -141,6 +141,21 @@ try {
     assert.equal(advMeta.rbacPermissions['tools.website_cms_studio'], false)
     assert.equal(advMeta.rbacPermissions['tools.social_media_hub'], true)
 
+    // The menu's shared rule must list exactly the record types the live server lets each role open.
+    const { resolveOpenEntities } = await import('../src/shared/entity-access')
+    const managerH = hdrs((await loginAs('manager@betterwaymortgages.ae')).cookie)
+    for (const [role, headers] of [
+      ['OWNER', ownerH],
+      ['OFFICE_ADMIN', adminH],
+      ['TEAM_MANAGER', managerH],
+      ['ADVISOR', adv1H],
+    ] as const) {
+      const live = (await app.inject({ method: 'GET', url: '/api/meta', headers })).json()
+      assert.deepEqual([...resolveOpenEntities(role)].sort(), Object.keys(live.entities).sort(), `${role}: menu rule and server disagree`)
+    }
+    const deniedWithdrawals = await app.inject({ method: 'GET', url: '/api/e/deal_withdrawals', headers: managerH })
+    assert.equal(deniedWithdrawals.statusCode, 403, 'The desk hidden from Team Managers is one the server refuses')
+
     const advMeRes = await app.inject({ method: 'GET', url: '/api/auth/me', headers: adv1H })
     assert.equal(advMeRes.statusCode, 200)
     const advMe = advMeRes.json()

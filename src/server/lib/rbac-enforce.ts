@@ -7,12 +7,12 @@ import {
 import {
   canAccessPermission,
   ENTITY_PERMISSIONS,
-  MODULE_TO_RBAC_PERMS,
   RBAC_PERMISSION_MAP,
   resolveEffectiveRbac,
   type RbacPermRequirement,
   type RbacUserOverrideMap,
 } from '../../shared/rbac-matrix'
+import { hasExplicitModuleGrant } from '../../shared/entity-access'
 import { getSetting, setSettings } from '../settings'
 import { forbidden } from '../util'
 
@@ -163,17 +163,7 @@ export function hasExplicitOwnerOverrideForModule(
   if (!user || user.party_id) return false
   const role = resolveBwRole(user)
   if (!role || role === 'OWNER') return false
-  const permKeys = MODULE_TO_RBAC_PERMS[module]
-  if (!permKeys || permKeys.length === 0) return false
-  const roleOv = getRoleRbacOverrides()[role] ?? {}
-  const userOv = user.id !== undefined && user.id !== null ? getUserRbacOverrides(user.id) : {}
-  const effective = resolveEffectiveRbac(role, { [role]: roleOv }, userOv)
-  return permKeys.some(pk => {
-    const def = RBAC_PERMISSION_MAP[pk]
-    if (!def || def.ownerLocked) return false
-    const explicitlyGranted = userOv[pk] === true || (userOv[pk] === undefined && roleOv[pk] === true)
-    return explicitlyGranted && effective[pk] === true
-  })
+  return hasExplicitModuleGrant(role, module, getRoleRbacOverrides(), getUserRbacOverrides(user.id))
 }
 
 /**

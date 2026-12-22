@@ -940,6 +940,20 @@ function matchesRoutePrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
+/** Record type behind an `/e/<entity>...` path, or null for any other page. */
+export function entityKeyFromPath(pathname: string): string | null {
+  return /^\/e\/([^/?#]+)/.exec(pathname)?.[1] ?? null;
+}
+
+/**
+ * False when `pathname` is a record page the server would refuse to load.
+ * `openEntities` lists the record types this person can open; leave it out when not known yet.
+ */
+export function canOpenEntityPath(pathname: string, openEntities?: ReadonlySet<string> | null): boolean {
+  const key = entityKeyFromPath(pathname);
+  return !key || !openEntities || openEntities.has(key);
+}
+
 /**
  * Evaluates whether a route pathname is permitted under the user's live effective RBAC permissions.
  * Uses longest-prefix matching across `ROUTE_PERMISSIONS` and entity-level matching on `/e/:entity`.
@@ -948,6 +962,7 @@ export function canAccessRoutePath(
   pathname: string,
   effective: Record<string, boolean> | undefined | null,
   isOwner: boolean,
+  openEntities?: ReadonlySet<string> | null,
 ): { allowed: boolean; requiredPermission?: string; requiredLabel?: string } {
   if (isOwner) return { allowed: true };
   const clean = String(pathname || '/').split('?')[0]!.replace(/\/+$/, '') || '/';
@@ -972,8 +987,8 @@ export function canAccessRoutePath(
           requiredLabel: getPermissionLabel(entPerm),
         };
       }
-      return { allowed: true };
     }
+    return { allowed: canOpenEntityPath(clean, openEntities) };
   }
 
   // Longest-prefix match across ROUTE_PERMISSIONS
@@ -1013,6 +1028,7 @@ export interface PermittedFolderSummary {
 export function resolvePermittedSidebarFolders(
   effective: Record<string, boolean>,
   isOwner: boolean,
+  openEntities?: ReadonlySet<string> | null,
 ): PermittedFolderSummary[] {
   return SIDEBAR_CATALOG.map((folder) => {
     const desks = folder.items
@@ -1021,7 +1037,7 @@ export function resolvePermittedSidebarFolders(
         if (item.nonOwnerOnly) return !isOwner;
         if (isOwner) return true;
         const reqPerm = NAV_ITEM_PERMISSIONS[item.id];
-        return canAccessPermission(effective, reqPerm, false);
+        return canAccessPermission(effective, reqPerm, false) && canOpenEntityPath(item.path, openEntities);
       })
       .map((item) => ({ id: item.id, label: item.label, path: item.path }));
     return {

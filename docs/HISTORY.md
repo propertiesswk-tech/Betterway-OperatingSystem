@@ -6,6 +6,10 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Pages a person cannot open are hidden (`src/shared/entity-access.ts`):** the menu checked only the RBAC matrix, while the server also needs view access to the record's module, so Team Managers and Advisors were shown closing pages that answered *You do not have view access to disbursal*.
+  - The sidebar, Home, launcher, search, page guard and *Sales & Disbursal* tabs now use the record types `/api/meta` lists for the person; the Owner access previews and onboarding kits use the same rule. No access rights change.
+  - By default FOL, Developer NOC, Manager Cheques and DLD Transfer are hidden from Team Managers and Advisors, and Withdrawals & Refunds from Team Managers. An Owner grant of a permission for that module shows them again.
+  - Covered in `tests/sidebar-pipeline.ts` and `tests/strict-rbac-enforcement.ts`.
 - **CTO figures exact to the fils, and every figure editable (`src/shared/mortgage/statement-analysis.ts`, `statement-requirements.ts`, `src/server/routes/statement-cto.ts`, migration `028_statement_period_and_case_inputs`):**
   - **Statement period:** each statement keeps the period it covers: the one printed on it, else from the 1st of its first month to the end of its last month (never past the day it was added), and it can be corrected. A line outside the period widens it, with a note.
   - **Part months are not averaged:** a month the statement covers only in part (for example 18 Jun to 18 Dec) is shown with its days and marked *part*, but the average CTO, the average balance and *Months covered* use full months only: the latest 6 (salaried) or 12 (self-employed). Before, a statement from mid-June averaged 7 months, so the CTO came out about 14% low.

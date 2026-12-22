@@ -26,6 +26,7 @@ import {
   type RbacUserOverrideMap,
 } from '@shared/rbac-matrix';
 import { BW_DET_LICENCE, BW_DUL_NUMBER } from '@shared/corporate-footer';
+import { resolveOpenEntities } from '@shared/entity-access';
 import { previewSidebarFoldersForRbac } from '../../bw/nav';
 import { apiGet, apiPost, apiPut } from '../../lib/api';
 import { useMeta } from '../../lib/meta';
@@ -180,8 +181,8 @@ export function RbacMatrixPanel() {
 
   const previewRole: BwRole = highlightRole === 'ALL' ? 'ADVISOR' : highlightRole;
   const roleVisibleFolders = useMemo(
-    () => previewSidebarFoldersForRbac(previewRole, matrix[previewRole] || {}),
-    [previewRole, matrix],
+    () => previewSidebarFoldersForRbac(previewRole, matrix[previewRole] || {}, resolveOpenEntities(previewRole, overrides)),
+    [previewRole, matrix, overrides],
   );
   const roleVisibleDeskCount = useMemo(
     () => roleVisibleFolders.reduce((sum, f) => sum + f.items.length, 0),
@@ -189,23 +190,32 @@ export function RbacMatrixPanel() {
   );
 
   // Live effective permissions preview for the selected employee
-  const draftEffectiveForStaff = useMemo(() => {
-    if (!staffDetail) return {};
+  const cleanDraftOverrides = useMemo(() => {
     const cleanOv: RbacUserOverrideMap = {};
     for (const [k, v] of Object.entries(userDraftOverrides)) {
       if (typeof v === 'boolean') cleanOv[k] = v;
     }
+    return cleanOv;
+  }, [userDraftOverrides]);
+
+  const draftEffectiveForStaff = useMemo(() => {
+    if (!staffDetail) return {};
     return resolveEffectiveRbac(
       staffDetail.user.role,
       { [staffDetail.user.role]: staffDetail.roleOverrides },
-      cleanOv,
+      cleanDraftOverrides,
     );
-  }, [staffDetail, userDraftOverrides]);
+  }, [staffDetail, cleanDraftOverrides]);
 
   const staffVisibleFolders = useMemo(() => {
     if (!staffDetail) return [];
-    return previewSidebarFoldersForRbac(staffDetail.user.role, draftEffectiveForStaff);
-  }, [staffDetail, draftEffectiveForStaff]);
+    const { role } = staffDetail.user;
+    return previewSidebarFoldersForRbac(
+      role,
+      draftEffectiveForStaff,
+      resolveOpenEntities(role, { [role]: staffDetail.roleOverrides }, cleanDraftOverrides),
+    );
+  }, [staffDetail, draftEffectiveForStaff, cleanDraftOverrides]);
 
   const staffVisibleDeskCount = useMemo(
     () => staffVisibleFolders.reduce((sum, f) => sum + f.items.length, 0),
