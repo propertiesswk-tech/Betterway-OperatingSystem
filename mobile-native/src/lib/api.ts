@@ -102,7 +102,7 @@ export function httpErrorText(status: number, serverText?: unknown): string {
   if (status === 409) return 'This record was just updated by someone else. Refresh and try again.';
   if (status === 413) return 'This file is too large. Please choose a smaller file.';
   if (status === 429) return 'Too many requests in a short time. Wait a minute, then try again.';
-  if (status === 408 || status === 504) return 'The server took too long to answer. Please try again.';
+  if (status === 408 || status === 504) return 'This is taking too long. Please try again.';
   if (status === 502 || status === 503) return 'Betterway OS is updating or briefly unavailable. Try again in a minute.';
   if (status >= 500) return 'Something went wrong on our side. Please try again in a moment.';
   return 'Something went wrong. Please try again.';
@@ -136,7 +136,7 @@ export async function pingServerUrl(
       ok: false,
       url: target,
       latencyMs,
-      detail: isTimeout ? 'Timed out reaching server' : 'Host unreachable or no internet',
+      detail: isTimeout ? 'No answer. Check your internet connection' : 'Host unreachable or no internet',
     };
   }
 }

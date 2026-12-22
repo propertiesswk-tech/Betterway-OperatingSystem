@@ -214,7 +214,7 @@ export function OwnerHome() {
                     />
                   )}
                 </EditableUiBlock>
-                <EditableUiBlock id="owner-kpi-decisions" defaultTitle="Pending Decisions" defaultSubtitle="2-of-2 Quorum Queue">
+                <EditableUiBlock id="owner-kpi-decisions" defaultTitle="Pending Decisions" defaultSubtitle="Waiting for both Owners">
                   {({ title: t, subtitle: s }) => (
                     <StatTile
                       label={t}

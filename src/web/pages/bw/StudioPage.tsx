@@ -495,7 +495,7 @@ export function StudioPage() {
       {showLetterheadDrawer && (
         <SectionCard
           title="Corporate Letterhead Presets (4) & Visual Styles (3)"
-          subtitle="Persisted via /api/office/letterhead across Betterway Document & Word Studios"
+          subtitle="Used on every document in Document Studio and Word Studio"
           actions={
             <ActionButton
               variant="primary"
@@ -768,10 +768,10 @@ export function StudioPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <ActionButton variant="secondary" size="sm" loading={busy} icon={<FileDown className="w-3.5 h-3.5" />} onClick={downloadServerPdf}>
-                      Server PDF
+                      Download PDF
                     </ActionButton>
                     <ActionButton variant="secondary" size="sm" loading={busy} icon={<FileDown className="w-3.5 h-3.5" />} onClick={downloadServerDocx}>
-                      Server DOCX
+                      Download Word
                     </ActionButton>
                   </div>
                 </div>

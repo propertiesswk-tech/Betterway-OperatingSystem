@@ -441,9 +441,9 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
       {
         id: 'q8-3',
         question: 'Which office Wi-Fi network is locked for Oud Metha QR Attendance verification?',
-        options: ['Any café Wi-Fi', 'Betterway_Mortgage (10.255.254.0/24)', 'Home 4G hotspot'],
+        options: ['Any café Wi-Fi', 'The office Wi-Fi', 'Home 4G hotspot'],
         correctIndex: 1,
-        explanation: 'Office attendance is strictly locked to Betterway_Mortgage (5 GHz, Gateway 10.255.254.1) + Oud Metha GPS geofence.',
+        explanation: 'Office check-in works only at the office, on the office Wi-Fi and with location switched on.',
       },
     ],
   },
@@ -937,12 +937,12 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
     owner: 'Marketing & IT Lead',
     cadence: {
       morning: [
-        'Verify Betterway_Mortgage office Wi-Fi router health (5 GHz Ch 44, Gateway 10.255.254.1, Etisalat DNS).',
+        'Check that the office Wi-Fi works well.',
         'Confirm Reception Fixed QR Kiosk screen & USB desk scanner are live and syncing.',
       ],
       perDeal: [
-        'Keep Staff Digital Cards, NFC links (/card/<slug>), Email Signatures & VoIP SIP extensions active.',
-        'Verify Cloudflare Edge SSL/WAF, AWS backend health (/api/health), and Supabase backups.',
+        'Keep Staff Digital Cards, card links, email signatures and phone extensions working.',
+        'Check that the website, Betterway OS and the nightly backup are working.',
       ],
       endOfDay: [
         'Review security audit logs for any failed logins or unauthorized access attempts.',

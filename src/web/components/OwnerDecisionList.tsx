@@ -68,7 +68,7 @@ export function OwnerDecisionList({
                   {d.approval_mode === '2_OF_2' && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#D7B158]/15 text-[#8F6B17] dark:text-[#D7B158] border border-[#D7B158]/35">
                       <ShieldCheck className="w-3 h-3" />
-                      2-of-2 Dual Quorum
+                      Both Owners
                     </span>
                   )}
                 </div>

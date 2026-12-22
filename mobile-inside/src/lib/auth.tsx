@@ -222,7 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (res.needsTotp) {
         throw new ApiError('Enter the 6-digit two-step verification code from your authenticator app.', 401);
       }
-      if (!res.token) throw new ApiError('Sign-in did not return an active session token.', 500);
+      if (!res.token) throw new ApiError('Sign-in did not complete. Please try again.', 500);
       setAuthToken(res.token);
       await secure.set(K_TOKEN, res.token);
       if (res.mustChangePassword) setMustChange(true);

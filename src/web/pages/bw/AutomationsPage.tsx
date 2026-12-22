@@ -33,7 +33,7 @@ export function AutomationsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Workflow Engine" title="Automations & SLA Triggers" subtitle="Automated FOL expiry reminders, client portal updates & lead escalation." />
+      <PageHeader eyebrow="Automations" title="Automations & SLA Triggers" subtitle="Automated FOL expiry reminders, client portal updates & lead escalation." />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <SectionCard title={`Rules (${rules.length})`} actions={<Workflow className="w-4 h-4 text-[#0E6954]" />}>
           <div className="space-y-2 text-xs">

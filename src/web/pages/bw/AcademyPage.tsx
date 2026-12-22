@@ -403,7 +403,7 @@ export function AcademyPage() {
       <PageHeader
         eyebrow="Certification · Video Masterclasses · Institutional Library"
         title="Betterway Mortgage Academy"
-        subtitle="Course modules with tests, client scenarios, call scripts and how-to guides, plus videos, slide decks, certified courses and the final exam."
+        subtitle="Lessons with tests, client scenarios, call scripts and how-to guides, plus videos, slide decks, certified courses and the final exam."
         badge={<GraduationCap className="w-5 h-5 text-[#0E6954]" />}
         actions={
           <div className="flex flex-wrap items-center gap-2 no-print">

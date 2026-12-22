@@ -391,7 +391,7 @@ export function CrmHubPage() {
       <PageHeader
         eyebrow="Multi-Channel Intake · 9-Tab Sovereign CRM Hub"
         title="CRM Hub & Permanent BW-REF Ledger"
-        subtitle="Permanent BW-REF leads, PDPL masked contacts, encrypted Client Vault assignment, stage board, routing rules, broadcast templates, hygiene audit & bulk AI importer."
+        subtitle="All leads with their BW-REF numbers, the stage board, private clients, message templates and import."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link to="/cold-calling">

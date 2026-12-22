@@ -232,7 +232,7 @@ export function ClientVaultPage() {
       <PageHeader
         eyebrow="CBUAE Document Compliance Workspace"
         title="Client Document Vault"
-        subtitle="Encrypted borrower, co-borrower & property KYC vault with CBUAE recency rules, live file upload, inline PDF/image preview & compliance sign-off."
+        subtitle="Client documents in one place: what is missing, what is out of date and what is approved."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {activeCase && (

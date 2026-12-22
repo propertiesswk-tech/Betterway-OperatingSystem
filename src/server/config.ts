@@ -121,7 +121,7 @@ export const config = {
   demo: {
     enabled: bool(env.DEMO_ENABLED, false),
     email: (env.DEMO_EMAIL ?? 'demo@betterwaymortgages.ae').toLowerCase(),
-    password: env.DEMO_PASSWORD ?? 'Demo@BW2026',
+    password: env.DEMO_PASSWORD ?? '',
   },
   accounts: resolvedAccounts,
   smtp: {

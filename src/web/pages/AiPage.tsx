@@ -152,7 +152,7 @@ export function AiPage() {
               status="ACTIVE"
               label={
                 isAdmin && configuredProviders.length > 0
-                  ? `Omni-Route (${configuredProviders.length} Live · ${primaryProvider || configuredProviders[0]?.shortLabel})`
+                  ? `Assistant on · ${primaryProvider || configuredProviders[0]?.shortLabel}`
                   : enabled
                     ? 'Assistant on'
                     : 'Built-in answers only'
@@ -160,7 +160,7 @@ export function AiPage() {
             />
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
               <Shield className="w-3 h-3" />
-              PDPL Shield{lastRedactions !== null ? ` (${lastRedactions} redacted)` : ' Active'}
+              Personal details hidden{lastRedactions ? ` (${lastRedactions})` : ''}
             </span>
           </div>
         }
@@ -168,14 +168,14 @@ export function AiPage() {
           isAdmin ? (
             <Link to="/integrations">
               <ActionButton variant="secondary" size="sm" icon={<Settings2 className="w-3.5 h-3.5" />}>
-                Configure Keys in Integrations
+                AI settings
               </ActionButton>
             </Link>
           ) : undefined
         }
       />
 
-      {/* Omni-Route Model & Task Selector Bar */}
+      {/* Service (administrators) and task */}
       <div
         className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface,#FFFFFF)] p-3 flex flex-wrap items-center justify-between gap-3 text-xs"
         data-testid="ai-omni-picker-bar"
@@ -183,7 +183,7 @@ export function AiPage() {
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
           {isAdmin && <div className="flex items-center gap-1.5 min-w-0">
             <Cpu className="w-4 h-4 text-[#0E6954] shrink-0" />
-            <label className="font-semibold whitespace-nowrap">Model Route:</label>
+            <label className="font-semibold whitespace-nowrap">AI service:</label>
             <select
               value={selectedRoute}
               onChange={(e) => setSelectedRoute(e.target.value)}
@@ -191,10 +191,10 @@ export function AiPage() {
               className="h-8 px-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))] font-medium max-w-[260px]"
             >
               <option value="auto">
-                Auto Omni-Route ({configuredProviders.length > 0 ? `${configuredProviders.length} configured` : 'Local CBUAE'})
+                {configuredProviders.length > 0 ? 'Automatic' : 'Built-in answers'}
               </option>
               {configuredProviders.map((p) => (
-                <optgroup key={p.id} label={`${p.label} (Configured)`}>
+                <optgroup key={p.id} label={p.label}>
                   <option value={`${p.id}::${p.selectedModel}`}>
                     {p.shortLabel} · {p.selectedModel} (Default)
                   </option>
@@ -230,13 +230,13 @@ export function AiPage() {
         {isAdmin && <span className="text-[11px] opacity-75">
           {configuredProviders.length === 0 ? (
             <>
-              No external key saved yet —{' '}
+              No AI service connected yet —{' '}
               <Link to="/integrations" className="text-[#0E6954] font-semibold underline">
-                add keys in Integrations
+                connect one in Integrations
               </Link>
             </>
           ) : (
-            <span>Automatic failover enabled across {configuredProviders.length} provider(s)</span>
+            <span>If one service is busy, the next one answers</span>
           )}
         </span>}
       </div>
@@ -270,12 +270,12 @@ export function AiPage() {
                     {typeof m.piiRedactions === 'number' && m.piiRedactions > 0 && (
                       <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
                         <Shield className="w-2.5 h-2.5" />
-                        {m.piiRedactions} PII redacted
+                        {m.piiRedactions} personal details hidden
                       </span>
                     )}
                     {m.usedFallback && (
                       <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 font-semibold">
-                        Failover
+                        Second choice
                       </span>
                     )}
                   </div>

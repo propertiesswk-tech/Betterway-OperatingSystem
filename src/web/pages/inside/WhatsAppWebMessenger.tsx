@@ -841,8 +841,8 @@ export function WhatsAppWebMessenger({
               <div className="mx-auto max-w-md text-center px-3 py-1.5 rounded-lg bg-[#FEF9C3] text-[#713F12] text-[11px]">
                 🔒{' '}
                 {activeThread.is_external_thread
-                  ? 'Encrypted Internal ↔ External Partner Channel · Restricted strictly to thread participants'
-                  : 'Messages and documents are encrypted inside Betterway OS'}
+                  ? 'Only the people in this conversation can read it'
+                  : 'Only the people in this conversation can read it'}
               </div>
 
               {visibleMessages.map((m, idx) => {

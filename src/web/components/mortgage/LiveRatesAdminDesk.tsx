@@ -379,7 +379,7 @@ export function LiveRatesAdminDesk({
                 ? 'ADMIN OVERRIDE'
                 : liveRates?.isLive || liveRates?.sourceKind === 'CBUAE_LIVE'
                   ? 'LIVE CBUAE'
-                  : 'BASELINE CACHE'
+                  : 'LAST SAVED RATES'
             }
             tone={
               liveRates?.sourceKind === 'ADMIN_OVERRIDE' || liveRates?.source === 'ADMIN_OVERRIDE'

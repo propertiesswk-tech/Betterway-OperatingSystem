@@ -224,7 +224,7 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
         clearSessionState();
         setSessionError(null);
       } else if (!background) {
-        setSessionError(extractErrorMessage(err, 'Unable to reach Betterway OS gateway. Your session is preserved.'));
+        setSessionError(extractErrorMessage(err, 'Betterway OS cannot be reached. Check your internet connection; you stay signed in.'));
       }
     } finally {
       setLoading(false);

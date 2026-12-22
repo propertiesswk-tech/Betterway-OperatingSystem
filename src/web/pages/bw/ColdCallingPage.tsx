@@ -427,7 +427,7 @@ export function ColdCallingPage() {
       <PageHeader
         eyebrow="Outbound Refinance & Acquisition Desk"
         title={viewMode === 'followups' ? 'Cold Calling · Follow-Ups Queue' : 'Cold Calling Dialing Sheet'}
-        subtitle="Bulk paste/CSV import, inline remarks, SIP & WhatsApp quick-dial, scheduled callbacks & 1-click Permanent BW-REF Lead conversion."
+        subtitle="Your call list for today: call or message, note the result, plan callbacks and turn a contact into a lead."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <CorporateActionButton

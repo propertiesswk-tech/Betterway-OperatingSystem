@@ -1150,7 +1150,7 @@ export function CoordinatorPage() {
                         </a>
                       </div>
                       <p className="text-[10.5px] opacity-70">
-                        The email is recorded on this case and on the bank's timeline. When email sending (SMTP) is set up in Settings it is also sent; otherwise send it from your mailbox with Open in Mail. Keep the [{activeCase.refId}] tag so the bank's reply is matched back to this case.
+                        The email is recorded on this case and on the bank's timeline. When email sending is set up in Settings it is also sent; otherwise send it from your mailbox with Open in Mail. Keep the [{activeCase.refId}] tag so the bank's reply is matched back to this case.
                       </p>
                     </form>
 

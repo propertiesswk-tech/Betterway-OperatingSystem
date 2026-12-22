@@ -148,7 +148,7 @@ class AppErrorBoundary extends Component<
           <div className="max-w-md w-full">
             <NoticePanel
               tone="error"
-              title="Betterway OS refreshed a workspace module"
+              title="Betterway OS was updated"
               message={this.state.message}
               action={
                 <ActionButton variant="primary" size="sm" onClick={() => window.location.reload()}>

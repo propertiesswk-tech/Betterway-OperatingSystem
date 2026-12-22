@@ -95,7 +95,7 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   {
     id: 'dashboard-kpis',
     defaultTitle: 'Executive Dashboard KPI Strip',
-    defaultSubtitle: 'Portfolio volume & pipeline telemetry',
+    defaultSubtitle: 'Pipeline value and progress',
     area: 'Executive Dashboard',
   },
 ];

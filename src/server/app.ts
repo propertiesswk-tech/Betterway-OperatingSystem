@@ -10,6 +10,7 @@ import rateLimit from '@fastify/rate-limit'
 import type Database from 'better-sqlite3'
 import { ZodError } from 'zod'
 import { config } from './config'
+import { getSetting } from './settings'
 import { bindDb, currentDb, enterDb, inDemo, mainDb as globalMainDb } from './db'
 import { consumeStreamTicketWithMeta, isDemoStreamTicket, userFromApiKey, userFromToken, type SessionUser } from './auth'
 import type { Ctx } from './engine'
@@ -274,6 +275,21 @@ const SSE_STREAM_PATHS = new Set([
   '/api/notifications/stream',
 ])
 
+let liveKitOrigin = { value: '', until: 0 }
+/** The team-call server's own address, for the browser's list of places a page may talk to. */
+function liveKitHttpOrigin(): string {
+  if (Date.now() < liveKitOrigin.until) return liveKitOrigin.value || "'self'"
+  let value = ''
+  try {
+    const url = new URL(String(getSetting('livekit_url') || process.env.LIVEKIT_URL || '').trim().replace(/^ws/i, 'http'))
+    if (/^https?:$/.test(url.protocol)) value = url.origin
+  } catch {
+    /* not set up */
+  }
+  liveKitOrigin = { value, until: Date.now() + 60_000 }
+  return value || "'self'"
+}
+
 function isPublicApiPath(pathname: string): boolean {
   if (!pathname.startsWith('/api')) return true
   if (PUBLIC_EXACT_PATHS.has(pathname)) return true
@@ -382,12 +398,15 @@ export async function buildApp(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        // 'wasm-unsafe-eval' lets the picture-to-text reader run; it does not allow outside or inline scripts.
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
+        workerSrc: ["'self'", 'blob:'],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        fontSrc: ["'self'", 'data:'],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         mediaSrc: ["'self'", 'blob:', 'https:'],
-        connectSrc: config.isProd ? ["'self'", 'https:', 'wss:'] : ["'self'", 'https:', 'http:', 'wss:', 'ws:'],
+        // The pages talk to this server, to the team-call server and to the phone line, and to nothing else.
+        connectSrc: ["'self'", 'data:', 'blob:', 'wss:', ...(config.isProd ? [] : ['ws:']), () => liveKitHttpOrigin()],
         frameSrc: [
           "'self'",
           'blob:',
@@ -404,7 +423,8 @@ export async function buildApp(
       },
     },
     crossOriginEmbedderPolicy: false,
-    hsts: config.isProd ? { maxAge: 15552000 } : false,
+    hsts: config.isProd ? { maxAge: 31536000, includeSubDomains: true } : false,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   })
 
   await app.register(multipart, {

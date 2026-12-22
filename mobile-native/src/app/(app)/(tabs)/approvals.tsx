@@ -85,7 +85,7 @@ export default function Approvals() {
             title={filter === 'open' ? 'Nothing waiting on you' : 'No decided items in queue'}
             body={
               filter === 'open'
-                ? 'Payouts, corporate seals, master log changes, withdrawals and 2-of-2 deletions appear here.'
+                ? 'Payouts, corporate seals, master log changes, withdrawals and deletions appear here.'
                 : undefined
             }
           />
@@ -110,7 +110,7 @@ export default function Approvals() {
               headline={a.title}
               subtitle={subtitleParts.join(' · ') || 'Co-Owner review required'}
               tags={[
-                a.approval_mode === '2_OF_2' ? '2-of-2 Dual Owner' : '1-of-2 Co-Owner',
+                a.approval_mode === '2_OF_2' ? 'Both Owners' : '1-of-2 Co-Owner',
                 needsSecondOwner ? 'Needs 2nd Owner' : humanize(a.status),
                 a.requested_by ? `By ${a.requested_by}` : 'Betterway OS',
               ]}

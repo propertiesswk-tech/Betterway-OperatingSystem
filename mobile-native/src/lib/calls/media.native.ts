@@ -133,7 +133,7 @@ export function createCallMedia(call: CallRecord, lk: LiveKitJoin, meId: string,
         await cleanupAudioSession();
         throw new CallMediaError(
           'LIVEKIT_CONNECT_FAILED',
-          err instanceof Error && err.message ? err.message : 'Could not reach the LiveKit calling server.',
+          err instanceof Error && err.message ? err.message : 'The call could not connect. Check your internet connection.',
         );
       }
       if (stopped) {

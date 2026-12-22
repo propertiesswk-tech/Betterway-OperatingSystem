@@ -39,7 +39,7 @@ export function QrApprovePage() {
         if (cancelled) return;
         if (!res?.ok || res.status === 'EXPIRED') {
           setStatus('expired');
-          setMessage('This desktop QR sign-in token has expired. Refresh the QR code on the desktop login screen.');
+          setMessage('This code has expired. Get a new one on the computer and scan it again.');
         } else if (res.status === 'APPROVED') {
           setStatus('approved');
           setMessage('This desktop session has already been approved.');
@@ -70,7 +70,7 @@ export function QrApprovePage() {
       toast.success('Desktop Betterway OS session approved');
     } catch (err) {
       setStatus('error');
-      setMessage(extractErrorMessage(err, 'Could not approve QR session — token may have expired.'));
+      setMessage(extractErrorMessage(err, 'Could not approve. The code may have expired.'));
     }
   }
 
@@ -93,9 +93,9 @@ export function QrApprovePage() {
 
           {status === 'missing' && (
             <div className="space-y-3 text-xs">
-              <div className="font-bold text-sm text-rose-700">No QR Handshake Token Provided</div>
+              <div className="font-bold text-sm text-rose-700">No code found</div>
               <p className="text-[var(--bwos-muted,#516075)]">
-                Scan a live QR code from the Betterway OS desktop login screen using your signed-in mobile device to open <span className="font-mono">/qr-approve?token=…</span>.
+                On the computer, choose QR sign-in on the sign-in page. Then scan the code with this phone.
               </p>
               <Link to="/home">
                 <ActionButton variant="secondary" size="sm">Return to Home</ActionButton>
@@ -104,7 +104,7 @@ export function QrApprovePage() {
           )}
 
           {status === 'checking' && (
-            <div className="text-xs text-[var(--bwos-muted,#516075)]">Verifying QR session token…</div>
+            <div className="text-xs text-[var(--bwos-muted,#516075)]">Checking the code…</div>
           )}
 
           {(status === 'pending' || status === 'approving') && (

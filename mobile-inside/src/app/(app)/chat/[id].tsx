@@ -448,7 +448,7 @@ export default function ChatThreadScreen() {
             ListFooterComponent={
               <View style={styles.securityPill}>
                 <Text style={styles.securityPillText}>
-                  🔒 {isExtThread ? 'Encrypted Internal ↔ External Partner Bridge · Scoped to invited participants only' : 'Messages & attachments are encrypted inside Betterway OS'}
+                  🔒 {isExtThread ? 'Only the people in this conversation can read it' : 'Only the people in this conversation can read it'}
                 </Text>
               </View>
             }

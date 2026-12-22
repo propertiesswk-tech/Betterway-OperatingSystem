@@ -416,7 +416,7 @@ export function PartnerAgentsPage() {
         </SectionCard>
       ) : (
         <div className="space-y-4">
-          <SectionCard title="Initiate Corporate Partner Commission Payout" subtitle="UAE Corporate IBAN only · Routed to 2-of-2 Co-Owner Quorum">
+          <SectionCard title="Initiate Corporate Partner Commission Payout" subtitle="UAE company bank account only · both Co-Owners approve">
             <form onSubmit={createPayout} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
               <select
                 required
@@ -451,7 +451,7 @@ export function PartnerAgentsPage() {
                 <span>I have seen this partner&apos;s valid trade licence and the bank letter for the company account.</span>
               </label>
               <CorporateActionButton type="submit" variant="gold" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-                Queue Payout for 2-of-2 Sign-Off
+                Send to both Owners
               </CorporateActionButton>
             </form>
           </SectionCard>

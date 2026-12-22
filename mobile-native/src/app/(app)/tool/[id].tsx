@@ -104,7 +104,7 @@ export default function Tool() {
 
       <Button title="Share result" icon="chat" kind="secondary" onPress={share} />
       <Txt variant="caption" tone="faint">
-        Same engine as Betterway OS on the web. Planning estimate using CBUAE and land-department rules, not a bank offer.
+        Same figures as Betterway OS on the web. Planning estimate using CBUAE and land-department rules, not a bank offer.
       </Txt>
     </KeyboardScroll>
   );

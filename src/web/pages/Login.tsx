@@ -53,7 +53,6 @@ export function Login() {
   const [needsTotp, setNeedsTotp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [demoMode, setDemoMode] = useState(false);
   const [gwsConfig, setGwsConfig] = useState<{ enabled: boolean; configured: boolean; domain: string }>({
     enabled: false,
     configured: false,
@@ -85,9 +84,6 @@ export function Login() {
   }, [authenticated, isOwner, navigate, params]);
 
   useEffect(() => {
-    apiGet<{ ok?: boolean; demo?: boolean }>('/api/auth/branding')
-      .then((res) => setDemoMode(Boolean(res?.demo)))
-      .catch(() => undefined);
     apiGet<{ ok?: boolean; enabled?: boolean; configured?: boolean; domain?: string }>('/api/auth/google/config', {
       skipAuth: true,
     })
@@ -421,7 +417,7 @@ export function Login() {
                         if (gwsConfig.enabled) {
                           window.location.assign('/api/auth/google/start');
                         } else {
-                          setGwsHint('Configure Google Workspace OAuth in Integrations to activate 1-click SSO.');
+                          setGwsHint('Google sign-in is not switched on. Use your email and password.');
                         }
                       }}
                       className="w-full h-11 px-4 rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.16))] bg-[var(--bwos-surface-2,#F6F4EF)] hover:border-[#0E6954] hover:bg-white dark:hover:bg-[#0C1524] text-xs font-bold flex items-center justify-center gap-2.5 transition-all cursor-pointer"
@@ -433,7 +429,7 @@ export function Login() {
                         <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1c.95-2.84 3.6-4.95 6.72-4.95Z" />
                       </svg>
                       <span>
-                        Continue with Google Workspace (<span className="font-mono">@{gwsConfig.domain}</span>)
+                        Continue with Google
                       </span>
                     </button>
 
@@ -443,21 +439,6 @@ export function Login() {
                       </div>
                     )}
 
-                    {demoMode && (
-                      <div className="pt-2 text-[11px] text-[var(--bwos-muted,#5E6B7B)] flex items-center justify-between border-t border-[var(--bwos-border,rgba(7,14,26,0.08))]">
-                        <span>Demo environment active</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEmail('warda@betterwaymortgages.ae');
-                            setPassword('Betterway!2026');
-                          }}
-                          className="font-semibold text-[#0E6954] dark:text-[#D7B158] hover:underline cursor-pointer"
-                        >
-                          Fill Co-Owner Demo
-                        </button>
-                      </div>
-                    )}
                   </motion.form>
                 ) : (
                   <motion.div

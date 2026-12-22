@@ -41,11 +41,11 @@ const GUIDES: Array<{ match: (path: string) => boolean; guide: RouteGuide }> = [
     match: (p) => p === '/owner' || p === '/decisions',
     guide: {
       heading: 'Sovereign Owners Desk Guide',
-      subtitle: 'Approve sensitive requests with 2-of-2 Co-Owner Quorum governance.',
+      subtitle: 'Requests that need both Co-Owners.',
       steps: [
         {
-          title: '2-of-2 Owner Quorum',
-          body: 'Sensitive operations—Master Log overrides, Company Seal issuance, Recycle Bin restorations, Withdrawal approvals, and Privacy Fast-Track clearances—require sign-off from both Co-Owners (2-of-2 quorum).',
+          title: 'Both Owners decide',
+          body: 'Master Log changes, company seals, deleted records, withdrawals and private clients need the approval of both Co-Owners.',
         },
         {
           title: 'Fast Action Queue',
@@ -61,7 +61,7 @@ const GUIDES: Array<{ match: (path: string) => boolean; guide: RouteGuide }> = [
       subtitle: 'CBUAE Eligibility, 3-Bank Comparison Proposals & Credit Card DBR Reducer.',
       steps: [
         {
-          title: '1. CBUAE Eligibility Engine',
+          title: '1. Eligibility check',
           body: 'Enter monthly salary, rental credit, existing liabilities, resident status, and property value. CBUAE LTV slabs (80% <=5M, 70% >5M first home, 60% second/investment, 50% off-plan & non-resident) and 50% DBR cap are computed deterministically.',
         },
         {
@@ -86,8 +86,8 @@ const GUIDES: Array<{ match: (path: string) => boolean; guide: RouteGuide }> = [
           body: 'Advisors see their assigned files, while the Operations Manager and Co-Owners oversee all active bank logins across all 24 UAE lenders.',
         },
         {
-          title: 'Bank Mail Webhook & Stage Sync',
-          body: 'Update Reference Numbers, FOL Expiry dates, and Bank RM details in real time to keep Executive KPIs and the 12-stage Mortgage Pipeline synchronized.',
+          title: 'Bank details and stages',
+          body: 'Keep the bank reference, offer expiry date and bank contact up to date, so that the pipeline and reports are right.',
         },
       ],
     },
@@ -109,11 +109,11 @@ const GUIDES: Array<{ match: (path: string) => boolean; guide: RouteGuide }> = [
     match: (p) => p.startsWith('/studio'),
     guide: {
       heading: 'Document Studio Guide',
-      subtitle: '40 Sovereign UAE Mortgage & Corporate templates with live Chromium PDF & DOCX output.',
+      subtitle: '40 letter and form templates, saved as PDF or Word.',
       steps: [
         {
           title: 'View, Hide & Edit',
-          body: 'Toggle internal sections or customize clauses before rendering signed corporate PDFs or editable DOCX packets.',
+          body: 'Show or hide sections and change the text, then save as PDF or Word.',
         },
       ],
     },

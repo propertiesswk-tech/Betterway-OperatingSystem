@@ -59,7 +59,7 @@ export function CommandCenterPage() {
         <StatTile label="Pending Owner Queue" value={m.pendingApprovals ?? 0} tone="gold" />
       </div>
 
-      <SectionCard title="Live CBUAE EIBOR Benchmark Telemetry" subtitle={data?.eiborAsOf ? `Fixing Date: ${data.eiborAsOf}` : undefined}>
+      <SectionCard title="EIBOR rates" subtitle={data?.eiborAsOf ? `Fixing Date: ${data.eiborAsOf}` : undefined}>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           {[
             ['1M EIBOR', eibor.oneMonth],

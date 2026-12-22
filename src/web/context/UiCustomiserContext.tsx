@@ -261,7 +261,7 @@ export function UiCustomiserProvider({ children }: { children: React.ReactNode }
         toast.success('Workspace UI customisations saved for all staff');
         return true;
       } catch {
-        toast.warn('Saved locally — server sync requires Owner/Admin session');
+        toast.warn('Saved on this device only. An Owner or Admin can save it for everyone.');
         return false;
       } finally {
         setSaving(false);

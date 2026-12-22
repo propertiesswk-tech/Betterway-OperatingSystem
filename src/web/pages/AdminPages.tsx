@@ -484,7 +484,7 @@ export function AdminSettingsPage() {
 
               <SectionCard
                 title="Corporate Work Week & Shift Timings (Asia/Dubai)"
-                subtitle="Evaluated automatically across Hikvision Biometric Attendance, Reception QR check-ins, and Mobile Field Duty."
+                subtitle="Applied to door check-ins, reception check-ins and field visits."
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   {/* Weekday Shift Card */}
@@ -784,15 +784,15 @@ export function AdminSettingsPage() {
                     </div>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#EDF7F4] border border-[#C5E4DA] space-y-1">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#0E6954]">UAE Federal PDPL Shield</div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#0E6954]">UAE data protection law</div>
                     <div className="text-lg font-extrabold text-[#070E1A]">Decree-Law No. 45 / 2021</div>
                     <div className="text-[11px] text-[#516075]">
-                      AES-256-GCM encrypted Client Vault, audited phone unmasking &amp; AI PII redaction active.
+                      Client details are stored encrypted, every look at a hidden number is recorded, and the AI helper never receives personal numbers.
                     </div>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#DEDAD0] space-y-1">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#8A6518]">2-of-2 Co-Owner Quorum</div>
-                    <div className="text-lg font-extrabold text-[#070E1A]">Dual Managing Partner Lock</div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#8A6518]">Both Co-Owners approve</div>
+                    <div className="text-lg font-extrabold text-[#070E1A]">Two approvals</div>
                     <div className="text-[11px] text-[#516075]">
                       Permanent deletions, company seal approvals, Master Log &amp; capital withdrawals require Co-Owner clearance.
                     </div>
@@ -919,8 +919,8 @@ export function AdminBackupPage() {
 
       <NoticePanel
         tone="info"
-        title="Co-Owner Disaster Recovery Policy"
-        message="Database snapshots are cryptographically signed (SHA-256) and exported alongside complete multi-sheet Betterway Excel workbooks."
+        title="About backups"
+        message="Each backup is checked when it is made and comes with an Excel copy. Keep a copy outside the office too."
       />
 
       <SectionCard title="Live Snapshot Summary" actions={<ShieldCheck className="w-4 h-4 text-[#0E6954]" />}>

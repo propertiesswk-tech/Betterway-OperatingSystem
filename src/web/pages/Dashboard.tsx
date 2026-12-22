@@ -123,7 +123,7 @@ export function Dashboard() {
             <EditableUiBlock
               id="dashboard-pipeline-chart"
               defaultTitle="12-Stage Pipeline Distribution"
-              defaultSubtitle="Live database case distribution across UAE underwriting milestones"
+              defaultSubtitle="Where your cases stand now"
               className="lg:col-span-2"
             >
               {({ title, subtitle }) => (

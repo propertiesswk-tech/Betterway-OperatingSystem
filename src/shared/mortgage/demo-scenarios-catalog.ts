@@ -374,7 +374,7 @@ export const DEMO_MORTGAGE_SCENARIOS: readonly DemoMortgageScenario[] = [
     advisorId: 'USR-03',
     advisorName: 'Sales Team Manager',
     daysAgo: 1,
-    whatHappened: 'Operations Manager applied to Emirates NBD via platform mail under ref BW-DEMO-2026-2001. Bank underwriter reverted asking for 2 fresh documents.',
+    whatHappened: 'Operations Manager applied to Emirates NBD by email under ref BW-DEMO-2026-2001. Bank underwriter reverted asking for 2 fresh documents.',
     howBetterwayHandledIt: 'Betterway Mail Analyzer automatically detected the Bank Revert, extracted both missing items, alerted Operations, Sales Team Manager & Co-Owners, and opened upload slots.',
     keyLesson: 'Never let bank revert emails get buried in personal Outlook inboxes — keep the full thread inside Case Desk with live owner intelligence.',
     cbuaeRuleApplied: 'Salary Certificates must be addressed to the specific lending bank and dated within 30 days of underwriting sign-off.',

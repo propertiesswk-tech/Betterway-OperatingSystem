@@ -847,7 +847,7 @@ export function buildEligibilityDocument(d: DeskState, e: DeskEligibility, advis
   const h = s.handover;
   return {
     title: `CBUAE Mortgage Eligibility & Lender Sizing — ${d.clientName.trim() || 'Mortgage Desk Client'}`,
-    docCategory: 'CBUAE UNDERWRITING ENGINE',
+    docCategory: 'ELIGIBILITY CHECK',
     referenceCode: ref,
     clientName: d.clientName,
     advisorName: advisor.name,

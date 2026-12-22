@@ -26,7 +26,7 @@ import {
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 
-type StudioTab = 'banners' | 'rates' | 'forms_hmac' | 'social_seo' | 'team_sync' | 'integration';
+type StudioTab = 'banners' | 'rates' | 'enquiries' | 'social_seo' | 'team_sync' | 'integration';
 
 interface StudioOverview {
   site: string;
@@ -196,29 +196,19 @@ export function WebsiteStudioPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Public Digital Presence · betterwaymortgages.ae"
-        title="Betterway 6-Tab Website CMS Studio"
-        subtitle="Manage Hero Banners, Live Rate Showcases, HMAC Form Intake Monitor, WhatsApp/SEO Metadata, Public Team Directory Sync & Live API Status."
-        actions={
-          <a
-            href="/api/v1/public/website/content"
-            target="_blank"
-            rel="noreferrer"
-            className="h-9 px-3.5 rounded-xl bg-[#070E1A] text-[#ECD9A2] text-xs font-bold inline-flex items-center gap-1.5"
-          >
-            Inspect Live CMS JSON <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        }
+        eyebrow="betterwaymortgages.ae"
+        title="Website Studio"
+        subtitle="Banners, featured rates, enquiries, search text and the team page of the company website."
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricTile label="Active Hero Banners" value={banners.length} hint="Hero & Rates Strip" tone="navy" />
         <MetricTile label="Live Rate Showcases" value={offers.length} hint={`3M EIBOR ${overview?.eibor?.threeMonth ?? 4.18}%`} tone="emerald" />
-        <MetricTile label="Inbound Website Leads" value={intakeLeads.length} hint="HMAC intake ledger" tone="gold" />
+        <MetricTile label="Inbound Website Leads" value={intakeLeads.length} hint="Received from the website" tone="gold" />
         <MetricTile
-          label="Public Team Synced"
+          label="Team shown on website"
           value={`${publicTeamSet.size || teamRoster.length} / ${teamRoster.length}`}
-          hint="vCard + Advisor Bio"
+          hint="Name, title and contact card"
           tone="default"
         />
       </div>
@@ -230,10 +220,10 @@ export function WebsiteStudioPage() {
         tabs={[
           { id: 'banners', label: '1. Hero Banners', icon: <ImageIcon className="w-3.5 h-3.5" />, count: banners.length },
           { id: 'rates', label: '2. Live Rates Showcase', icon: <Percent className="w-3.5 h-3.5" />, count: offers.length },
-          { id: 'forms_hmac', label: '3. Forms & HMAC Intake', icon: <Inbox className="w-3.5 h-3.5" />, count: intakeLeads.length },
+          { id: 'enquiries', label: '3. Enquiries', icon: <Inbox className="w-3.5 h-3.5" />, count: intakeLeads.length },
           { id: 'social_seo', label: '4. Social, WA & SEO', icon: <Megaphone className="w-3.5 h-3.5" /> },
-          { id: 'team_sync', label: '5. Public Team Sync', icon: <Users className="w-3.5 h-3.5" />, count: teamRoster.length },
-          { id: 'integration', label: '6. Live Status & Preview', icon: <Activity className="w-3.5 h-3.5" /> },
+          { id: 'team_sync', label: '5. Team page', icon: <Users className="w-3.5 h-3.5" />, count: teamRoster.length },
+          { id: 'integration', label: '6. Preview', icon: <Activity className="w-3.5 h-3.5" /> },
         ]}
       />
 
@@ -400,31 +390,18 @@ export function WebsiteStudioPage() {
         </div>
       )}
 
-      {/* Tab 3: Website Forms & HMAC Intake Sync Monitor */}
-      {tab === 'forms_hmac' && (
+      {/* Tab 3: Enquiries from the website */}
+      {tab === 'enquiries' && (
         <SectionCard
-          title="Website Forms & HMAC-SHA256 Intake Sync Monitor"
-          subtitle="Verified intake endpoints signing website calculator & pre-approval submissions directly into permanent BW-REF leads"
+          title="Enquiries from the website"
+          subtitle="Each form sent on the website becomes a lead with its own BW-REF number"
           actions={
             <StatusPill
-              label={overview?.integrationStatus?.hmacConfigured ? 'HMAC Secret Armed' : 'Dev HMAC Mode'}
+              label={overview?.integrationStatus?.hmacConfigured ? 'Connected' : 'Not connected yet'}
               tone={overview?.integrationStatus?.hmacConfigured ? 'emerald' : 'gold'}
             />
           }
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 text-xs">
-            <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-              <div className="font-bold text-[#0E6954]">Lead Capture Webhook</div>
-              <div className="font-mono text-[11px] mt-0.5">POST /api/v1/intake/lead</div>
-              <div className="text-[10.5px] opacity-70 mt-1">Headers: X-Betterway-Signature · X-Betterway-Timestamp</div>
-            </div>
-            <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-              <div className="font-bold text-[#0E6954]">Full Online Mortgage Application Webhook</div>
-              <div className="font-mono text-[11px] mt-0.5">POST /api/v1/intake/application</div>
-              <div className="text-[10.5px] opacity-70 mt-1">Auto-mints BW-REF, opens Case Login & sends Client Portal token</div>
-            </div>
-          </div>
-
           <div className="space-y-2 text-xs">
             {intakeLeads.slice(0, 15).map((l) => (
               <div key={String(l.id)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
@@ -519,8 +496,8 @@ export function WebsiteStudioPage() {
       {/* Tab 5: Public Team Directory Sync */}
       {tab === 'team_sync' && (
         <SectionCard
-          title="Public Team Directory Sync (betterwaymortgages.ae/team)"
-          subtitle="Toggle which licensed Betterway team members appear on the public corporate directory & vCard endpoint"
+          title="Team page on the website"
+          subtitle="Choose who is shown on betterwaymortgages.ae/team"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
             {teamRoster.map((member) => {
@@ -545,7 +522,7 @@ export function WebsiteStudioPage() {
                       published ? 'bg-[#0E6954] text-white' : 'bg-slate-200 text-slate-700'
                     }`}
                   >
-                    {published ? 'Synced' : 'Hidden'}
+                    {published ? 'Shown' : 'Hidden'}
                   </button>
                 </SpotlightSurface>
               );
@@ -556,29 +533,7 @@ export function WebsiteStudioPage() {
 
       {/* Tab 6: Live Integration Status & Preview */}
       {tab === 'integration' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <SectionCard title="Public API & Website Bridge Endpoints" actions={<ShieldCheck className="w-4 h-4 text-[#0E6954]" />}>
-            <div className="space-y-2 text-xs">
-              {[
-                { label: 'Public Website CMS Bundle', url: overview?.integrationStatus.cmsEndpoint || '/api/v1/public/website/content' },
-                { label: 'Public Live EIBOR & Bank Rates', url: overview?.integrationStatus.ratesEndpoint || '/api/v1/public/rates' },
-                { label: 'HMAC Signed Lead Intake', url: overview?.integrationStatus.leadIntakeEndpoint || '/api/v1/intake/lead' },
-                { label: 'Full Application Intake', url: overview?.integrationStatus.applicationIntakeEndpoint || '/api/v1/intake/application' },
-                { label: 'Public vCard Download', url: overview?.integrationStatus.vcardBaseEndpoint || '/api/v1/public/vcard/:slug' },
-              ].map((ep) => (
-                <div key={ep.label} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-bold">{ep.label}</div>
-                    <div className="font-mono text-[11px] opacity-75">{ep.url}</div>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[#0E6954] font-bold text-[11px]">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Online
-                  </span>
-                </div>
-              ))}
-            </div>
-          </SectionCard>
-
+        <div className="max-w-2xl">
           <SpotlightSurface className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[#070E1A] text-white p-5 space-y-3">
             <div className="text-[10.5px] font-bold uppercase tracking-widest text-[#D7B158]">
               Live Hero Preview · {overview?.site || 'betterwaymortgages.ae'}

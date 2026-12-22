@@ -620,7 +620,7 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
         bullets: [
           'Mandatory Co-Borrower 1:1 Parity: Every joint application requires identical personal details AND the full matching document checklist for BOTH Main Applicant and Co-Borrower.',
           'Mandatory Official Work Email: Both Main Applicant and Co-Borrower must provide valid corporate/official work emails (required for UAE bank employer verification).',
-          'Private Client Portal Vault (/portal): Never collect sensitive Emirates IDs or bank statements over insecure public forms — auto-provision the Client Portal upon Case Login so files land securely inside Supabase client-vault.',
+          'Private Client Portal Vault (/portal): Never collect sensitive Emirates IDs or bank statements over insecure public forms — auto-provision the Client Portal upon Case Login so files arrive safely in the Client Vault.',
           'Creator-Only Isolation & Integrity: Staff only view/edit their own created Clients/Case Logins; Ownership maintains global visibility on /os/executive. Commission vests strictly on verified compliant files.',
         ],
       },

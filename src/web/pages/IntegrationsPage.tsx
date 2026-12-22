@@ -280,7 +280,7 @@ export function IntegrationsPage() {
       <PageHeader
         eyebrow="Connectivity"
         title="Integrations, AI Omni-Route & Google Workspace"
-        subtitle="Multi-provider AI Models & Omni-Route Studio (7 providers), Google Workspace (@betterwaymortgages.ae) OIDC SSO / Gmail / Calendar / Directory, Cloud PBX, WhatsApp Cloud API & Bank Webhooks."
+        subtitle="Connect the AI helper, Google sign-in and mail, phone lines, WhatsApp and bank mail."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh Status
@@ -299,7 +299,7 @@ export function IntegrationsPage() {
             <span>Google Workspace ({gws.domain}) Integration Studio</span>
           </span>
         }
-        subtitle="1-click @betterwaymortgages.ae OIDC Single Sign-On, Admin SDK Directory Sync, Gmail API outbound & Google Calendar scheduling. All secrets AES-256-GCM encrypted at rest."
+        subtitle="Sign in with your @betterwaymortgages.ae Google account, send mail and plan meetings. Keys are stored encrypted."
         actions={
           <StatusBadge
             status={gws.ssoEnabled && gwsConnected ? 'ACTIVE' : gwsConnected ? 'READY' : 'PENDING'}

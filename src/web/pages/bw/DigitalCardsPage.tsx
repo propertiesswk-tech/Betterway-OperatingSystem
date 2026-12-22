@@ -320,7 +320,7 @@ export function DigitalCardsPage() {
       {activeStaff && (
         <SectionCard
           title={`${CARD_FINISHES[finish].name} — ${activeStaff.name}`}
-          subtitle={`CR80 Print-Ready 1050×662 · Live QR points to /api/v1/public/vcard/${activeStaff.slug}`}
+          subtitle={'Ready to print (card size). The code opens the contact card.'}
           actions={
             viewMode === 'flip' ? (
               <ActionButton variant="gold" size="sm" icon={<FlipHorizontal2 className="w-3.5 h-3.5" />} onClick={() => setFlipped((f) => !f)}>

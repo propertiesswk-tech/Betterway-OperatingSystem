@@ -32,7 +32,7 @@ export function WithdrawalsPage() {
       await apiPost('/api/bw-ops/withdrawals', { amount_aed: Number(amount) || 0, reason: purpose.trim() });
       setAmount('');
       setPurpose('');
-      toast.success('Withdrawal request queued for 2-of-2 Co-Owner quorum');
+      toast.success('Request sent to both Co-Owners');
       load();
     } catch (err) {
       toast.error(err);
@@ -41,7 +41,7 @@ export function WithdrawalsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Co-Owner Treasury" title="Capital & Partner Withdrawals" subtitle="Every disbursement requires dual 2-of-2 Co-Owner sign-off." />
+      <PageHeader eyebrow="Co-Owner Treasury" title="Capital & Partner Withdrawals" subtitle="Every withdrawal needs the approval of both Co-Owners." />
       <SectionCard title="Request Withdrawal">
         <form onSubmit={requestWithdrawal} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <input required type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount (AED)" className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />

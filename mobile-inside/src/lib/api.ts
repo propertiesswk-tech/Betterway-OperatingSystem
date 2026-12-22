@@ -87,7 +87,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   }
   if (!res) {
     throw new ApiError(
-      timedOut ? 'The server is taking too long. Check your connection and try again.' : 'No connection. Check your internet and try again.',
+      timedOut ? 'This is taking too long. Check your internet connection and try again.' : 'No connection. Check your internet and try again.',
       0,
     );
   }
@@ -119,8 +119,8 @@ export function httpErrorText(status: number, serverText?: unknown): string {
   if (status === 409) return 'This was just changed by someone else. Refresh and try again.';
   if (status === 413) return 'This file is too large. Try a smaller file.';
   if (status === 429) return 'Too many attempts in a short time. Wait a minute, then try again.';
-  if (status === 408 || status === 504) return 'The server took too long to answer. Please try again.';
-  if (status === 502 || status === 503) return 'The server is updating or briefly unavailable. Try again in a minute.';
+  if (status === 408 || status === 504) return 'This is taking too long. Please try again.';
+  if (status === 502 || status === 503) return 'Betterway is updating. Try again in a minute.';
   if (status >= 500) return 'Something went wrong on our side. Please try again in a moment.';
   return 'Something went wrong. Please try again.';
 }

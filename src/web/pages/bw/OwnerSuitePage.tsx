@@ -462,7 +462,7 @@ export function OwnerSuitePage() {
       referenceCode: `FTA-VAT201-${vatYear}-${vatQuarter}`,
       issueDate: new Date().toISOString().slice(0, 10),
       advisorName: user?.name || 'Managing Partner',
-      advisorTitle: `TRN: ${vatData?.trn || 'Pending TRN Configuration'} · DET ${BW_DET_LICENCE}`,
+      advisorTitle: `TRN: ${vatData?.trn || 'not set'} · DET ${BW_DET_LICENCE}`,
       executiveSummary: `Quarterly UAE Federal Tax Authority (FTA) VAT 201 reconciliation for ${periodLabel} (${vatData?.period?.from || ''} to ${vatData?.period?.to || ''}).`,
       metrics: [
         { label: 'Box 1 · Standard 5% Supplies', value: fmtMoney(stdSupplies) },
@@ -587,7 +587,7 @@ export function OwnerSuitePage() {
         <MetricTile label="7D Cold Calls" value={totals7d.coldCalls} hint="Outbound desk activity" tone="navy" />
         <MetricTile label="7D New BW-REF Leads" value={totals7d.newLeads} hint={`${totals7d.caseLogins} Case Logins`} tone="emerald" />
         <MetricTile label="7D Disbursals & FOLs" value={`${totals7d.disbursals} / ${totals7d.fols}`} hint={`${totals7d.preApprovals} Pre-Approvals`} tone="gold" />
-        <MetricTile label="7D Billed Revenue" value={fmtMoney(totals7d.revenueAed)} hint={`${decisions.length} Pending Quorum`} tone="default" />
+        <MetricTile label="7D Billed Revenue" value={fmtMoney(totals7d.revenueAed)} hint={`${decisions.length} waiting`} tone="default" />
       </div>
 
       <AnimatedTabRail
@@ -602,7 +602,7 @@ export function OwnerSuitePage() {
           { id: 'fast_vat_invoice', label: '5. Fast-Track 5% VAT', icon: <Receipt className="w-3.5 h-3.5" /> },
           { id: 'bulk_parser', label: '6. Bulk WA/CSV Parser', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
           { id: 'vat_201', label: '7. FTA VAT 201', icon: <FileSpreadsheet className="w-3.5 h-3.5" /> },
-          { id: 'private_vault', label: 'Private Vault & Quorum', icon: <Lock className="w-3.5 h-3.5" />, count: decisions.length },
+          { id: 'private_vault', label: 'Private clients and approvals', icon: <Lock className="w-3.5 h-3.5" />, count: decisions.length },
           { id: 'staff_accounts', label: 'Staff & Passwords', icon: <Users className="w-3.5 h-3.5" /> },
         ]}
       />
@@ -614,7 +614,7 @@ export function OwnerSuitePage() {
             <div>
               <h2 className="text-sm font-bold">Day-by-Day Executive Operations Matrix</h2>
               <p className="text-xs text-[var(--bwos-muted,#516075)]">
-                Live rolling 7-day operational telemetry across all Betterway desks.
+                The last 7 days across the company.
               </p>
             </div>
             <CorporateActionButton variant="secondary" size="sm" icon={<Printer className="w-3.5 h-3.5" />} onClick={openDailyReportStudio}>
@@ -1323,7 +1323,7 @@ export function OwnerSuitePage() {
               </div>
             </SectionCard>
 
-            <SectionCard title="2-of-2 Dual-Owner Quorum Queue">
+            <SectionCard title="Waiting for both Owners">
               <OwnerDecisionList decisions={decisions} onDecided={loadAll} />
             </SectionCard>
           </div>

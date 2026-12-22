@@ -37,8 +37,8 @@ const STATUS_MESSAGES: Record<number, string> = {
   413: 'The uploaded file is too large for this desk limit.',
   422: 'Some fields need attention before saving.',
   429: 'Too many requests right now. Please wait a moment and retry.',
-  500: 'Betterway OS encountered an unexpected server issue.',
-  502: 'Service gateway is restarting. Please retry shortly.',
+  500: 'Something went wrong. Please try again.',
+  502: 'Betterway OS is restarting. Please try again in a minute.',
   503: 'This service is temporarily offline for maintenance.',
 };
 
