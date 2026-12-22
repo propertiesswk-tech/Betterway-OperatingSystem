@@ -8,6 +8,7 @@ import { pgPubSub } from '../lib/pg-pubsub'
 import { getSetting } from '../settings'
 import { bad, forbidden, notFound, nowIso, safeJson } from '../util'
 import { body } from './helpers'
+import { isOpenMeetingRoom } from './meetings'
 import { dispatchPushWithLiveDedup } from './push'
 
 export type CallStatus = 'ringing' | 'accepted' | 'declined' | 'missed' | 'cancelled' | 'ended'
@@ -595,9 +596,9 @@ export const pbxRoutes: FastifyPluginAsync = async app => {
     const user = req.user!
     const b = body<{ roomName?: string; token?: string }>(req)
     if (user.party_id) throw forbidden('Staff only')
-    // A token opens the microphone and camera of a room, so it is only given for the person's own lobby or a call they are in.
+    // A token opens the microphone and camera of a room, so it is only given for the person's own lobby a meeting that is open, or a call they are in.
     const roomName = String(b.roomName || `bw-lobby-${user.id}`).trim()
-    if (roomName !== `bw-lobby-${user.id}`) {
+    if (roomName !== `bw-lobby-${user.id}` && !isOpenMeetingRoom(roomName)) {
       const row = q.get<Record<string, any>>(`SELECT * FROM video_calls WHERE room = ? ORDER BY id DESC LIMIT 1`, roomName)
       const call = row ? normalizeCallRow(row) : null
       if (!call || isTerminalCallStatus(call.status) || !participantIdsOf(call).includes(Number(user.id))) {

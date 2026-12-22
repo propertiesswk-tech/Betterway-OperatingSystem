@@ -121,7 +121,7 @@ function rowHighlightClass(row: ColdCallRow): string {
 
 function waTemplateUrl(row: ColdCallRow): string {
   const digits = row.phone.replace(/\D/g, '');
-  const text = `Hello ${row.full_name || 'there'}, this is Betterway Mortgages DIFC. Following up regarding UAE mortgage pre-approval & live 2026 bank rates (0% broker fee). Would you have 3 minutes to review your best 3-bank options?`;
+  const text = `Hello ${row.full_name || 'there'}, this is Betterway Mortgages. Following up regarding UAE mortgage pre-approval & live 2026 bank rates (0% broker fee). Would you have 3 minutes to review your best 3-bank options?`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
@@ -685,13 +685,13 @@ export function ColdCallingPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              startOutboundCall({ phone: row.phone, contactName: row.full_name });
+                              void startOutboundCall({ phone: row.phone, contactName: row.full_name });
                               void handleLogCall(row);
                             }}
-                            title="Dial via Betterway SIP PBX and increment call count"
+                            title="Record the call and open your phone app"
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0E6954] text-white text-[10.5px] font-bold cursor-pointer hover:brightness-110"
                           >
-                            <PhoneOutgoing className="w-3 h-3" /> SIP Dial
+                            <PhoneOutgoing className="w-3 h-3" /> Call
                           </button>
                           <a
                             href={`tel:${row.phone.replace(/\s+/g, '')}`}

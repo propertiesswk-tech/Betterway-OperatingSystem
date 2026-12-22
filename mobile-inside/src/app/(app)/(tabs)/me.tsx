@@ -73,21 +73,15 @@ export default function Me() {
           </Txt>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
             <Pill label={user.role} tone={t.brand} />
-            <Pill label={live ? 'Live SSE Active' : 'Reconnecting…'} tone={live ? t.success : t.warning} />
+            <Pill label={live ? 'Connected' : 'Reconnecting…'} tone={live ? t.success : t.warning} />
           </View>
         </LinearGradient>
 
         <UpdateBanner />
 
-        <SectionTitle>My line & live status</SectionTitle>
+        <SectionTitle>Connection</SectionTitle>
         <Card style={{ marginHorizontal: 18, borderRadius: 24, gap: space.md }}>
           <Row label="Live connection" ok={live} text={live ? 'Connected to Betterway OS' : 'Reconnecting…'} />
-          <Row
-            label="Cloud PBX"
-            ok={line.pbx_configured && Boolean(line.extension)}
-            text={line.extension ? `Ext ${line.extension.number}` : line.pbx_configured ? 'No extension yet' : 'Ready'}
-          />
-          <Row label="SMS gateway" ok={line.sms_enabled} text={line.sms_enabled ? 'Available' : 'Unavailable'} />
           {eibor?.threeMonth ? (
             <Row label="3M EIBOR" ok text={`${Number(eibor.threeMonth).toFixed(2)}%`} />
           ) : null}

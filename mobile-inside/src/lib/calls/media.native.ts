@@ -137,7 +137,7 @@ export function createCallMedia(call: CallRecord, lk: LiveKitJoin, meId: string,
         await cleanupAudioSession();
         throw new CallMediaError(
           'LIVEKIT_CONNECT_FAILED',
-          err instanceof Error && err.message ? err.message : 'Could not reach the LiveKit calling server.',
+          'Could not join the call. Check your connection and try again.',
         );
       }
       if (stopped) {
@@ -165,7 +165,7 @@ export function createCallMedia(call: CallRecord, lk: LiveKitJoin, meId: string,
             ? call.video
               ? 'Allow Camera and Microphone access in Settings to join video calls.'
               : 'Allow Microphone access in Settings to join voice calls.'
-            : msg || 'Could not start call audio.',
+            : 'Could not start call audio. Please try again.',
         );
       }
       if (stopped) {

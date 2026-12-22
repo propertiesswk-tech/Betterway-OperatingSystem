@@ -130,7 +130,7 @@ export function ReceptionQrPosterPage() {
                     </div>
                     <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{BW_COMPANY_NAME}</h1>
                     <div className="text-xs opacity-85 mt-0.5">
-                      Oud Metha Headquarters · Dubai, United Arab Emirates
+                      {BW_COMPANY_ADDRESS}
                     </div>
                   </div>
                 </div>
@@ -147,10 +147,10 @@ export function ReceptionQrPosterPage() {
                   WELCOME TO BETTERWAY MORTGAGES
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#070E1A]">
-                  Walk-In Client &amp; Staff Reception Check-In
+                  Reception check-in
                 </h2>
                 <p className="text-sm text-[#516075] max-w-xl mx-auto">
-                  Scan the QR code below with your smartphone camera to check in at reception, access your isolated Client Mortgage Portal, or verify office attendance.
+                  Scan with your phone camera. Staff check in with the first code; clients open their portal with the second.
                 </p>
               </div>
 
@@ -163,19 +163,19 @@ export function ReceptionQrPosterPage() {
                     {checkinQr && <img src={checkinQr} alt="Walk-In Reception Check-In QR" className="w-48 h-48 object-contain" />}
                   </div>
                   <div className="text-xs text-[#516075]">
-                    Instant walk-in registration &amp; HMAC staff attendance verification
+                    Staff check in here. Visitors: please tell reception you have arrived.
                   </div>
                 </div>
 
                 <div className="p-6 rounded-3xl bg-[#070E1A] text-white border-2 border-[#D7B158]/45 flex flex-col items-center text-center justify-between">
                   <div className="text-xs font-extrabold uppercase tracking-wider text-[#D7B158]">
-                    2. Isolated Client Portal QR
+                    2. Client portal
                   </div>
                   <div className="my-4 p-4 rounded-2xl bg-white shadow-sm">
                     {portalQr && <img src={portalQr} alt="Client Portal QR" className="w-44 h-44 object-contain" />}
                   </div>
                   <div className="text-xs text-white/85">
-                    Upload KYC documents securely &amp; track your 12-stage bank progress live
+                    Send your documents securely and follow your application
                   </div>
                 </div>
               </div>

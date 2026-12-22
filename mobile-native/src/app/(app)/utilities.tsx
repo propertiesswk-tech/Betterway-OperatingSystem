@@ -70,7 +70,7 @@ export default function Utilities() {
           <View style={{ flex: 1 }}>
             <Txt variant="bodyStrong">Betterway Inside</Txt>
             <Txt variant="caption" tone="muted">
-              Team chat, WhatsApp lines, PBX calling and voice notes live in the standalone Betterway Inside app
+              Team chat, WhatsApp, calls and voice notes live in the standalone Betterway Inside app
             </Txt>
           </View>
         </Card>

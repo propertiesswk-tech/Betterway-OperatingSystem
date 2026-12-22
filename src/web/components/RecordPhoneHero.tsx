@@ -25,8 +25,8 @@ export function RecordPhoneHero({
 
   async function handleCall() {
     const res = await startOutboundCall({ phone: phone!, contactName: name, leadId, partyId });
-    if (res.ok) toast.info(`Dialing ${fmtPhone(phone)} (${res.mode.toUpperCase()})`);
-    else toast.warn(res.message || 'Unable to launch call');
+    if (res.ok) toast.info(res.message);
+    else toast.warn(res.message);
   }
 
   return (

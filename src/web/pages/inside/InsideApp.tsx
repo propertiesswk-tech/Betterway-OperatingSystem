@@ -42,7 +42,7 @@ import { StaffPhoto } from '../../components/ui/staff-photo';
 import { apiGet, apiPost } from '../../lib/api';
 import { fmtDateTime, fmtMoney, fmtRelativeTime } from '../../lib/format';
 import { useMeta } from '../../lib/meta';
-import { startOutboundCall } from '../../lib/pbxLive';
+import { startOutboundCall, waLink } from '../../lib/pbxLive';
 import { useToast } from '../../lib/toast';
 import { StatusPill } from '../../components/os/UiKit';
 import { ActionButton, CorporateFooterBar, SectionCard, StatTile, StatusBadge, TabsBar } from '../../ui/kit';
@@ -57,6 +57,7 @@ interface VaultLead {
   loan_band: string;
   status: string;
   assigned_user_id?: number | null;
+  share_mode?: string;
 }
 
 interface ChatThread {
@@ -83,12 +84,13 @@ interface TeamOption {
 }
 
 interface ExternalFeedItem {
-  id: string;
-  channel: 'WhatsApp' | 'Email' | 'Client Portal';
-  from: string;
-  ref?: string;
-  preview: string;
-  at: string;
+  phoneKey: string;
+  phoneE164: string;
+  displayName: string;
+  caseRef?: string;
+  vaultLocked?: boolean;
+  lastMessagePreview: string;
+  lastMessageAt: string;
 }
 
 interface LiveCallSignal {
@@ -169,38 +171,13 @@ export function InsideApp() {
   const [dialLeadId, setDialLeadId] = useState<string | undefined>(undefined);
   const [smsPhone, setSmsPhone] = useState('');
   const [smsMessage, setSmsMessage] = useState('');
-  const [externalChannelFilter, setExternalChannelFilter] = useState<'ALL' | 'WhatsApp' | 'Email' | 'Client Portal'>('ALL');
-  const [externalFeed, setExternalFeed] = useState<ExternalFeedItem[]>([
-    {
-      id: 'ext-1',
-      channel: 'WhatsApp',
-      from: 'Rashid Al Nuaimi (+971 50 *** 1234)',
-      ref: 'BW-REF-2026-000101',
-      preview: 'Sent updated 6-month ENBD salary statements & Emirates ID copy for Dubai Hills pre-approval.',
-      at: new Date(Date.now() - 18 * 60_000).toISOString(),
-    },
-    {
-      id: 'ext-2',
-      channel: 'Email',
-      from: 'ENBD Mortgage Credit Desk <mortgages@emiratesnbd.com>',
-      ref: 'BW-REF-2026-000102',
-      preview: 'Valuation report received at AED 4,200,000. Ready for Final Offer Letter (FOL) issuance.',
-      at: new Date(Date.now() - 45 * 60_000).toISOString(),
-    },
-    {
-      id: 'ext-3',
-      channel: 'Client Portal',
-      from: 'Tariq Al-Mansoori (Borrower Portal)',
-      ref: 'BW-REF-2026-000103',
-      preview: 'Uploaded Signed Form F (MOU) & Title Deed verification to 18-Doc CBUAE Client Vault.',
-      at: new Date(Date.now() - 95 * 60_000).toISOString(),
-    },
-  ]);
+  const [externalFeed, setExternalFeed] = useState<ExternalFeedItem[]>([]);
 
   // Vault Quick-Assign Drawer
   const [assignLead, setAssignLead] = useState<VaultLead | null>(null);
   const [assignUserId, setAssignUserId] = useState('');
   const [assignBrief, setAssignBrief] = useState('');
+  const [assignShare, setAssignShare] = useState(false);
 
   // Real LiveKit WebRTC Session + Incoming Call Ringing Modal
   const [liveKitOverlay, setLiveKitOverlay] = useState<ActiveLiveKitSession | null>(null);
@@ -319,8 +296,8 @@ export function InsideApp() {
             ? {
                 ...prev,
                 configured: false,
-                connState: 'connected',
-                errorMsg: 'LiveKit credentials not configured in Admin → Integrations.',
+                connState: 'ended',
+                errorMsg: 'Team calling is not switched on. Ask an Owner or the Office Admin to switch it on.',
               }
             : null,
         );
@@ -393,11 +370,11 @@ export function InsideApp() {
             ? {
                 ...prev,
                 connState: 'ended',
-                errorMsg: err instanceof Error ? err.message : 'Unable to connect to LiveKit calling server.',
+                errorMsg: 'Could not join the call. Check your connection and try again.',
               }
             : null,
         );
-        toast.error(err, 'Could not connect LiveKit call');
+        toast.error('Could not join the call');
       }
     },
     [syncVideoDom, teardownLiveKitMedia, toast],
@@ -413,7 +390,7 @@ export function InsideApp() {
   }, []);
 
   const loadAll = useCallback(async () => {
-    const [boot, vault, callRes, cdrRes, sumRes, taskRes, teamRes] = await Promise.all([
+    const [boot, vault, callRes, cdrRes, sumRes, taskRes, teamRes, waRes] = await Promise.all([
       apiGet<typeof bootstrap>('/api/inside/bootstrap').catch(() => null),
       apiGet<{ leads?: VaultLead[] }>('/api/inside/vault').catch(() => null),
       apiGet<{ calls?: Array<Record<string, unknown>> }>('/api/inside/calls').catch(() => null),
@@ -421,6 +398,7 @@ export function InsideApp() {
       apiGet<typeof summary>('/api/inside/summary').catch(() => null),
       apiGet<{ tasks?: Array<Record<string, unknown>> }>('/api/home/tasks').catch(() => null),
       apiGet<{ members?: TeamOption[] }>('/api/team').catch(() => null),
+      apiGet<{ threads?: ExternalFeedItem[] }>('/api/chat/whatsapp').catch(() => null),
     ]);
     if (boot) {
       setBootstrap(boot);
@@ -431,6 +409,7 @@ export function InsideApp() {
         loadMessages(tList[0].id);
       }
     }
+    if (waRes) setExternalFeed(Array.isArray(waRes.threads) ? waRes.threads : []);
     if (vault) setVaultLeads(Array.isArray(vault.leads) ? vault.leads : []);
     if (callRes) setCalls(Array.isArray(callRes.calls) ? callRes.calls : []);
     if (cdrRes) setCdrs(Array.isArray(cdrRes.calls) ? cdrRes.calls : []);
@@ -510,13 +489,15 @@ export function InsideApp() {
     return threads;
   }, [threads, chatFilter]);
 
-  const filteredExternal = useMemo(() => {
-    if (externalChannelFilter === 'ALL') return externalFeed;
-    return externalFeed.filter((item) => item.channel === externalChannelFilter);
-  }, [externalFeed, externalChannelFilter]);
-
   async function revealAndDial(lead: VaultLead) {
     try {
+      if (!isOwner) {
+        // An Owner shared this number with the assigned person: record the call and open the phone app.
+        const res = await apiPost<{ dial: string }>('/api/v1/pbx/call', { vaultId: lead.id });
+        window.location.href = `tel:${res.dial.replace(/[^\d+]/g, '')}`;
+        toast.success('Call recorded. Finish dialling in your phone app.');
+        return;
+      }
       const res = await apiPost<{ phone?: string; clientName?: string }>(
         `/api/crm-vault/leads/${lead.id}/reveal`,
         { reason: 'Betterway Inside Live Calling' },
@@ -525,7 +506,7 @@ export function InsideApp() {
         setDialPhone(res.phone);
         setDialName(res.clientName || lead.vault_ref);
         setDialLeadId(String(lead.id));
-        toast.success(`Audited contact revealed for ${lead.vault_ref}`);
+        toast.success('Number opened. This was recorded.');
       }
     } catch (err) {
       toast.error(err);
@@ -541,14 +522,10 @@ export function InsideApp() {
       leadId: dialLeadId,
     });
     if (res.ok) {
-      toast.success(
-        res.pbxConfigured
-          ? `Cloud PBX call started (${res.mode.toUpperCase()})`
-          : res.message || 'Call logged to CDR & opened device dialer',
-      );
+      toast.success(res.message);
       loadAll();
     } else {
-      toast.warn(res.message || 'Could not initiate call');
+      toast.warn(res.message);
     }
   }
 
@@ -587,8 +564,8 @@ export function InsideApp() {
       });
       toast.success(
         hasRingingTarget
-          ? `Ringing ${res?.call?.title || target.title || 'colleague'} via Betterway Inside…`
-          : `LiveKit call room connected: ${roomName}`,
+          ? `Ringing ${res?.call?.title || target.title || 'colleague'}…`
+          : 'Call room is open',
       );
       loadAll();
     } catch (err) {
@@ -648,16 +625,6 @@ export function InsideApp() {
     setLiveKitOverlay((prev) => (prev ? { ...prev, camOn: nextCam } : null));
   }
 
-  async function ackQueue() {
-    try {
-      const eventId = `inside-live-${Date.now()}`;
-      await apiPost('/api/inside/live-ack', { eventId, ttlSec: 180 });
-      toast.success(`Live presence acknowledged (${eventId})`);
-    } catch (err) {
-      toast.error(err, 'Unable to acknowledge live queue');
-    }
-  }
-
   async function createCustomGroup(e: React.FormEvent) {
     e.preventDefault();
     if (!groupTitle.trim()) return;
@@ -699,19 +666,11 @@ export function InsideApp() {
     e.preventDefault();
     if (!smsPhone.trim() || !smsMessage.trim()) return;
     try {
-      await apiPost('/api/pbx/sms', { to: smsPhone.trim(), message: smsMessage.trim() });
-      setExternalFeed((prev) => [
-        {
-          id: `ext-${Date.now()}`,
-          channel: 'WhatsApp',
-          from: `Outbound to ${smsPhone.trim()}`,
-          preview: smsMessage.trim(),
-          at: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
+      await apiPost(`/api/chat/whatsapp/${encodeURIComponent(smsPhone.trim())}`, { mode: 'WHATSAPP', body: smsMessage.trim() });
+      window.open(waLink(smsPhone, smsMessage.trim()), '_blank', 'noopener,noreferrer');
       setSmsMessage('');
-      toast.success('Outbound message queued via Betterway External Lines');
+      toast.success('Saved here and opened in WhatsApp. Press send there.');
+      loadAll();
     } catch (err) {
       toast.error(err);
     }
@@ -724,8 +683,10 @@ export function InsideApp() {
       await apiPost(`/api/crm-vault/leads/${assignLead.id}/assign`, {
         user_id: Number(assignUserId),
         advisor_brief: assignBrief.trim() || undefined,
+        share_mode: assignShare ? 'unmasked' : 'masked',
       });
-      toast.success(`${assignLead.vault_ref} assigned cleanly`);
+      toast.success(`${assignLead.vault_ref} assigned`);
+      setAssignShare(false);
       setAssignLead(null);
       setAssignBrief('');
       loadAll();
@@ -759,7 +720,7 @@ export function InsideApp() {
           <div className="min-w-0">
             <div className="text-sm font-bold text-[#D7B158] truncate">Betterway Inside</div>
             <div className="text-[10px] text-slate-300 truncate">
-              LiveKit Team Voice/Video, Cloud PBX Softphone, Chat & Vault • SSE: {sseStatus.toUpperCase()}
+              Team chat, calls and protected clients{sseStatus === 'offline' ? ' · Reconnecting…' : ''}
             </div>
           </div>
         </div>
@@ -767,9 +728,6 @@ export function InsideApp() {
         <div className="flex items-center gap-2 shrink-0">
           <ActionButton variant="gold" size="sm" icon={<Video className="w-3.5 h-3.5" />} onClick={() => setCallPickerOpen(true)}>
             Team Call
-          </ActionButton>
-          <ActionButton variant="secondary" size="sm" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={ackQueue}>
-            Ack Live
           </ActionButton>
           <Link to="/home">
             <ActionButton variant="ghost" size="sm" className="text-white hover:bg-white/10" icon={<ArrowLeft className="w-3.5 h-3.5" />}>
@@ -783,30 +741,30 @@ export function InsideApp() {
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <StatTile
-            label="PBX Calls & CDRs"
+            label="Calls"
             value={Math.max(calls.length, cdrs.length)}
             hint={`${bwRole || 'Advisor'} desk`}
             tone="emerald"
             icon={<PhoneCall className="w-4 h-4" />}
           />
           <StatTile
-            label="Live Vault Records"
+            label="Protected clients"
             value={vaultLeads.length}
-            hint="Quick-Assign & Masked Dial"
+            hint="In your vault"
             tone="gold"
             icon={<FolderLock className="w-4 h-4" />}
           />
           <StatTile
             label="My Active Cases / Logins"
             value={`${summary?.myCases ?? 0} / ${summary?.myLogins ?? 0}`}
-            hint={`3M EIBOR ${bootstrap?.eibor?.threeMonth ?? 4.24}%`}
+            hint={bootstrap?.eibor?.threeMonth ? `3M EIBOR ${bootstrap.eibor.threeMonth}%` : 'Cases / bank logins'}
             tone="navy"
             icon={<Landmark className="w-4 h-4" />}
           />
           <StatTile
             label="Unread Alerts / Tasks"
             value={`${bootstrap?.unreadNotifications ?? 0} / ${bootstrap?.openTasks ?? 0}`}
-            hint={`Stream: ${sseStatus}`}
+            hint={sseStatus === 'live' ? 'Up to date' : 'Reconnecting'}
             tone="emerald"
             icon={<Activity className="w-4 h-4" />}
           />
@@ -816,10 +774,10 @@ export function InsideApp() {
           value={tab}
           onChange={setTab}
           tabs={[
-            { id: 'vault', label: 'Vault & Softphone', count: vaultLeads.length },
+            { id: 'vault', label: 'Clients & dial pad', count: vaultLeads.length },
             { id: 'chat', label: 'Team Chat', count: threads.length },
-            { id: 'external', label: 'External Lines Inbox', count: externalFeed.length },
-            { id: 'calls', label: 'Team Calls & PBX CDRs', count: colleagues.length },
+            { id: 'external', label: 'Client WhatsApp', count: externalFeed.length },
+            { id: 'calls', label: 'Calls', count: colleagues.length },
             { id: 'myday', label: 'My Day', count: tasks.length },
           ]}
         />
@@ -828,7 +786,7 @@ export function InsideApp() {
         {tab === 'vault' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="space-y-5">
-              <SectionCard title="Cloud PBX WebRTC Softphone Dialpad" subtitle="Interactive SIP keypad & outbound dialer bridge">
+              <SectionCard title="Dial pad" subtitle="Records the call, then opens your phone app">
                 <form onSubmit={quickDial} className="space-y-3 text-[#070E1A]">
                   <input
                     type="text"
@@ -872,7 +830,7 @@ export function InsideApp() {
 
                   <div className="grid grid-cols-2 gap-2">
                     <ActionButton type="submit" variant="primary" size="md" icon={<PhoneCall className="w-4 h-4" />}>
-                      Dial Line
+                      Call
                     </ActionButton>
                     <ActionButton
                       type="button"
@@ -933,7 +891,7 @@ export function InsideApp() {
             <div className="lg:col-span-2">
               <SectionCard
                 title={`CRM Privacy Vault Queue (${vaultLeads.length})`}
-                subtitle="PDPL masked leads — audited reveal to dial or open Quick-Assign Drawer"
+                subtitle="Contact details stay hidden. Each time a number is opened, it is recorded."
                 actions={<ShieldCheck className="w-4 h-4 text-[#0E6954]" />}
               >
                 {vaultLeads.length === 0 ? (
@@ -953,9 +911,13 @@ export function InsideApp() {
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <ActionButton variant="secondary" size="sm" icon={<PhoneCall className="w-3.5 h-3.5" />} onClick={() => revealAndDial(lead)}>
-                            Reveal & Dial
-                          </ActionButton>
+                          {isOwner || lead.share_mode === 'unmasked' ? (
+                            <ActionButton variant="secondary" size="sm" icon={<PhoneCall className="w-3.5 h-3.5" />} onClick={() => revealAndDial(lead)}>
+                              {isOwner ? 'Show number' : 'Call'}
+                            </ActionButton>
+                          ) : (
+                            <span className="text-[11px] opacity-75">Ask an Owner to share the number</span>
+                          )}
                           {isOwner && (
                             <ActionButton variant="gold" size="sm" icon={<UserPlus className="w-3.5 h-3.5" />} onClick={() => setAssignLead(lead)}>
                               Quick-Assign
@@ -988,52 +950,36 @@ export function InsideApp() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="lg:col-span-2">
               <SectionCard
-                title="Unified External Lines Inbox"
-                subtitle="WhatsApp Business, Bank RM Emails & Client Document Portal messages in one stream"
+                title="Client WhatsApp"
+                subtitle="Messages saved here by you and your team"
                 actions={<Inbox className="w-4 h-4 text-[#0E6954]" />}
               >
-                <div className="flex flex-wrap gap-1.5 mb-3">
-                  {(['ALL', 'WhatsApp', 'Email', 'Client Portal'] as const).map((ch) => (
-                    <button
-                      key={ch}
-                      type="button"
-                      onClick={() => setExternalChannelFilter(ch)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                        externalChannelFilter === ch ? 'bg-[#0E6954] text-white' : 'bg-[var(--bwos-surface-2,#F6F4EF)] text-[#070E1A]'
-                      }`}
-                    >
-                      {ch}
-                    </button>
-                  ))}
-                </div>
                 <div className="space-y-2.5 text-xs text-[#070E1A]">
-                  {filteredExternal.map((item) => (
-                    <div key={item.id} className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1">
+                  {externalFeed.length === 0 && (
+                    <div className="py-8 text-center text-slate-500">No client conversations yet.</div>
+                  )}
+                  {externalFeed.map((item) => (
+                    <div key={item.phoneKey} className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 font-bold">
-                          {item.channel === 'WhatsApp' ? (
-                            <MessageCircle className="w-3.5 h-3.5 text-[#0E6954]" />
-                          ) : item.channel === 'Email' ? (
-                            <Mail className="w-3.5 h-3.5 text-blue-600" />
-                          ) : (
+                          {item.vaultLocked ? (
                             <ShieldCheck className="w-3.5 h-3.5 text-[#8F6B17]" />
+                          ) : (
+                            <MessageCircle className="w-3.5 h-3.5 text-[#0E6954]" />
                           )}
-                          <span>{item.from}</span>
+                          <span>{item.displayName}</span>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          {item.ref && <StatusPill label={item.ref} tone="gold" />}
-                          <StatusPill label={item.channel} tone={item.channel === 'WhatsApp' ? 'emerald' : item.channel === 'Email' ? 'blue' : 'navy'} />
-                        </div>
+                        {item.caseRef && <StatusPill label={item.caseRef} tone="gold" />}
                       </div>
-                      <p className="opacity-85 leading-relaxed">{item.preview}</p>
-                      <div className="text-[10px] opacity-65">{fmtRelativeTime(item.at)}</div>
+                      <p className="opacity-85 leading-relaxed">{item.lastMessagePreview}</p>
+                      <div className="text-[10px] opacity-65">{fmtRelativeTime(item.lastMessageAt)}</div>
                     </div>
                   ))}
                 </div>
               </SectionCard>
             </div>
 
-            <SectionCard title="Quick WhatsApp / SMS Dispatch" subtitle="Send direct borrower follow-up via Betterway PBX">
+            <SectionCard title="Write to a client" subtitle="Opens in WhatsApp, where you press send">
               <form onSubmit={sendExternalReply} className="space-y-3 text-xs text-[#070E1A]">
                 <input
                   required
@@ -1047,11 +993,11 @@ export function InsideApp() {
                   rows={4}
                   value={smsMessage}
                   onChange={(e) => setSmsMessage(e.target.value)}
-                  placeholder="Write borrower WhatsApp / SMS update…"
+                  placeholder="Write your message…"
                   className="w-full p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-slate-300"
                 />
                 <ActionButton type="submit" variant="primary" size="md" className="w-full" icon={<Send className="w-3.5 h-3.5" />}>
-                  Queue External Message
+                  Open in WhatsApp
                 </ActionButton>
               </form>
             </SectionCard>
@@ -1063,8 +1009,8 @@ export function InsideApp() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="lg:col-span-1">
               <SectionCard
-                title={`LiveKit Team Directory (${colleagues.length})`}
-                subtitle="1:1 & group HD voice/video calls across Android & Web"
+                title={`Colleagues (${colleagues.length})`}
+                subtitle="Voice and video calls, one person or a group"
                 actions={
                   <ActionButton variant="gold" size="sm" icon={<Users className="w-3.5 h-3.5" />} onClick={() => setCallPickerOpen(true)}>
                     Group Call
@@ -1116,17 +1062,17 @@ export function InsideApp() {
 
             <div className="lg:col-span-2">
               <SectionCard
-                title={`Cloud PBX CDR & Call Recordings Ledger (${Math.max(cdrs.length, calls.length)})`}
-                subtitle="Complete outbound/inbound call detail records"
+                title={`Call log (${Math.max(cdrs.length, calls.length)})`}
+                subtitle="Client calls started from Betterway"
                 actions={
                   <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={loadAll}>
-                    Refresh CDRs
+                    Refresh
                   </ActionButton>
                 }
               >
                 {(cdrs.length ? cdrs : calls).length === 0 ? (
                   <div className="py-8 text-center text-xs text-slate-500">
-                    No PBX calls recorded yet. Use the Softphone Dialpad or Team Directory to place a call.
+                    No calls yet. Use the dial pad or call a colleague.
                   </div>
                 ) : (
                   <div className="space-y-2 text-xs text-[#070E1A]">
@@ -1142,19 +1088,9 @@ export function InsideApp() {
                               <span className="font-mono text-[#0E6954]">{String(c.destination || '')}</span>
                             </div>
                             <div className="text-[11px] opacity-70">
-                              {String(c.pbx_call_id || '')} • {String(c.direction || 'out').toUpperCase()} • {fmtDateTime(c.created_at)}
+                              {String(c.direction || 'out') === 'in' ? 'Incoming' : 'Outgoing'} • {fmtDateTime(c.created_at)}
                             </div>
                           </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <StatusBadge status={c.event_state || 'initiated'} />
-                          <button
-                            type="button"
-                            onClick={() => toast.info(`CDR Recording stream archived for ${String(c.pbx_call_id || c.id)}`)}
-                            className="h-7 px-2.5 rounded-lg bg-[#0E6954]/10 text-[#0E6954] font-bold inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Play className="w-3 h-3" /> Recording
-                          </button>
                         </div>
                       </div>
                     ))}
@@ -1190,7 +1126,7 @@ export function InsideApp() {
           <div className="max-w-md w-full rounded-2xl bg-[#0D1829] border border-white/15 p-5 space-y-4 text-white shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <PhoneCall className="w-4 h-4 text-[#D7B158]" /> Start LiveKit Team Voice / Video Call
+                <PhoneCall className="w-4 h-4 text-[#D7B158]" /> Call your team
               </h3>
               <button type="button" onClick={() => setCallPickerOpen(false)} className="p-1 cursor-pointer" aria-label="Close">
                 <X className="w-4 h-4" />
@@ -1278,7 +1214,7 @@ export function InsideApp() {
               <h3 className="text-lg font-bold mt-1">
                 {incomingCall.group ? incomingCall.group.title : incomingCall.callerName || incomingCall.title}
               </h3>
-              <div className="text-xs text-slate-300 mt-0.5">Betterway Inside LiveKit HD</div>
+              <div className="text-xs text-slate-300 mt-0.5">Betterway Inside</div>
             </div>
             <div className="grid grid-cols-2 gap-3 pt-2">
               <button
@@ -1374,7 +1310,7 @@ export function InsideApp() {
             <div className="space-y-4">
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
                 <div>
-                  <div className="text-[10px] uppercase tracking-widest text-[#D7B158] font-bold">Vault Quick-Assign Drawer</div>
+                  <div className="text-[10px] uppercase tracking-widest text-[#D7B158] font-bold">Assign client</div>
                   <h3 className="text-base font-bold mt-0.5">{assignLead.vault_ref}</h3>
                 </div>
                 <button type="button" onClick={() => setAssignLead(null)} className="p-1 cursor-pointer" aria-label="Close drawer">
@@ -1411,13 +1347,17 @@ export function InsideApp() {
                     className="w-full p-3 rounded-xl bg-white/10 border border-white/15 text-white placeholder:text-slate-400"
                   />
                 </div>
+                <label className="flex items-start gap-2 text-slate-200">
+                  <input type="checkbox" checked={assignShare} onChange={(e) => setAssignShare(e.target.checked)} className="mt-0.5" />
+                  <span>Share the client's name and number with this person. Leave it off to keep them hidden.</span>
+                </label>
                 <ActionButton type="submit" variant="gold" size="md" className="w-full" icon={<UserPlus className="w-4 h-4" />}>
-                  Confirm Vault Assignment
+                  Assign client
                 </ActionButton>
               </form>
             </div>
             <div className="text-[10.5px] text-slate-400 pt-4 border-t border-white/10">
-              All Vault lead allocations &amp; PII reveals are logged to the immutable PDPL audit trail.
+              Every assignment, and every time contact details are opened, is recorded.
             </div>
           </div>
         </div>
@@ -1428,12 +1368,12 @@ export function InsideApp() {
         <div
           className="fixed bottom-4 right-4 z-50 w-96 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0B172A] border border-[#D7B158]/50 p-4 shadow-2xl space-y-3 text-white"
           role="dialog"
-          aria-label="LiveKit Team Call"
+          aria-label="Team call"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[10px] uppercase tracking-widest text-[#D7B158] font-bold">
-                {liveKitOverlay.isVideo ? 'LiveKit HD Video Call' : 'LiveKit HD Voice Call'}
+                {liveKitOverlay.isVideo ? 'Video call' : 'Voice call'}
               </div>
               <div className="text-sm font-bold truncate">{liveKitOverlay.title}</div>
             </div>
@@ -1462,7 +1402,7 @@ export function InsideApp() {
             ) : liveKitOverlay.connState === 'ringing' ? (
               <div>Ringing colleague device(s) on Betterway Inside…</div>
             ) : (
-              <div>Connected to LiveKit SFU ({liveKitOverlay.roomName}). Waiting for colleagues…</div>
+              <div>{liveKitOverlay.connState === 'ended' ? 'The call has ended.' : 'Waiting for colleagues to join…'}</div>
             )}
           </div>
 

@@ -633,7 +633,7 @@ export function CrmHubPage() {
 
       {/* Tab 3: Client Vault Assignment */}
       {tab === 'vault_assign' && (
-        <SectionCard title={`Encrypted Client Vault Assignment (${vaultLeads.length})`} subtitle="Allocate AES-256-GCM masked HNW vault leads to licensed mortgage advisors">
+        <SectionCard title={`Encrypted Client Vault Assignment (${vaultLeads.length})`} subtitle="Allocate hidden HNW vault leads to licensed mortgage advisors">
           {vaultLeads.length === 0 ? (
             <div className="py-5 text-xs text-[var(--bwos-muted,#516075)]">No encrypted CRM vault leads loaded.</div>
           ) : (

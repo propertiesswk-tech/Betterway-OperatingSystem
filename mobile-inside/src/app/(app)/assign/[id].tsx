@@ -74,6 +74,7 @@ export default function AssignLeadScreen() {
         await apiPost(`/api/crm-vault/leads/${id}/assign`, {
           user_id: userId,
           advisor_brief: note.trim() || undefined,
+          share_mode: mode,
         });
       }
       void vault.reload();
@@ -107,7 +108,7 @@ export default function AssignLeadScreen() {
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <Header
         title={isNew ? 'New Vault lead' : lead ? lead.vaultRef : 'Assign Vault lead'}
-        subtitle={isNew ? 'AES-256-GCM Client Privacy Vault' : lead?.assignedUserId ? `Assigned · Advisor #${lead.assignedUserId}` : 'In Vault (unassigned)'}
+        subtitle={isNew ? 'Client Privacy Vault' : lead?.assignedUserId ? `Assigned · Advisor #${lead.assignedUserId}` : 'In Vault (unassigned)'}
         onBack={() => router.back()}
       />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 60 }}>
@@ -140,21 +141,21 @@ export default function AssignLeadScreen() {
           </Card>
         ) : null}
 
-        {isNew ? (
+        {isNew || userId ? (
           <>
-            <SectionTitle>Share visibility mode</SectionTitle>
+            <SectionTitle>Client contact details</SectionTitle>
             <Segmented<Mode>
               value={mode}
               onChange={setMode}
               options={[
-                { value: 'masked', label: 'Masked' },
-                { value: 'unmasked', label: 'Unmasked' },
+                { value: 'masked', label: 'Hidden' },
+                { value: 'unmasked', label: 'Shared' },
               ]}
             />
             <Txt variant="muted">
               {mode === 'masked'
-                ? 'The advisor calls and logs outreach through Betterway Vault without seeing the client number.'
-                : 'The advisor sees the client name and contact details on this lead.'}
+                ? 'The advisor sees the brief and can add remarks. Only an Owner can open the number and call the client.'
+                : 'The advisor sees the client name and number, and can call or message them.'}
             </Txt>
           </>
         ) : null}

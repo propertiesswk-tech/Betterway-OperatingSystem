@@ -55,6 +55,15 @@ function meetingByCode(code: string): Record<string, any> {
   return row
 }
 
+/** True for a room code of a meeting that has not ended. Staff who hold the code may join its audio and video. */
+export function isOpenMeetingRoom(roomCode: string): boolean {
+  const code = roomCode.trim().toUpperCase()
+  return Boolean(
+    /^BW-MTG-[0-9A-F]{6,}$/.test(code) &&
+      q.get(`SELECT id FROM team_meetings WHERE upper(room_code) = ? AND status <> 'ended' AND deleted_at IS NULL`, code),
+  )
+}
+
 export const meetingsRoutes: FastifyPluginAsync = async app => {
   app.get('/api/v1/meetings', async req => {
     const user = req.user!

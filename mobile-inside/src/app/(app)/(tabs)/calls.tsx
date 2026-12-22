@@ -6,6 +6,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { SirenActivityCard, SirenFilterPills, SirenTopBar } from '@/components/siren-ui';
 import { Avatar, Button, Card, Empty, ErrorNote, Field, Loading, Screen, SearchBar, Sheet, tap, Txt } from '@/components/ui';
 import { apiPost, errorText } from '@/lib/api';
+import { openSms } from '@/lib/contact';
 import { useAuth } from '@/lib/auth';
 import { startTeamCall } from '@/lib/calls/actions';
 import { duration, timeShort } from '@/lib/format';
@@ -100,7 +101,7 @@ function TeamCalls() {
             <Empty
               icon="team"
               title={q ? 'No colleagues found' : 'No colleagues available'}
-              body="LiveKit team voice and video calls work over Wi-Fi and mobile data."
+              body="Team voice and video calls work over Wi-Fi and mobile data."
             />
           }
           renderItem={({ item }) => (
@@ -155,33 +156,17 @@ export default function Calls() {
   });
 
   const rows = (calls.data?.calls ?? []).filter((c) => filter === 'all' || callIcon(c).missed);
-  const ext = boot?.line.extension;
 
   const dial = async (to: string, contactName?: string) => {
     if (!to.trim()) return;
     setDialing(true);
     tap();
     try {
-      const r = await apiPost<{ ok: boolean; callId?: string; status?: string; pbxConfigured?: boolean }>('/api/pbx/call', {
-        to: to.trim(),
-        ...(contactName ? { contact_name: contactName } : {}),
-      });
+      await apiPost('/api/pbx/call', { to: to.trim(), ...(contactName ? { contact_name: contactName } : {}) });
       setPad(false);
       setNum('');
       void calls.reload();
-      if (r.pbxConfigured) {
-        Alert.alert(
-          'Cloud PBX Call Initiated',
-          `Ref ${r.callId || 'PBX'} (${r.status || 'initiated'}). Zadarma Cloud PBX is ringing your extension.`,
-        );
-      } else {
-        const cleanTel = to.replace(/[^\d+*#]/g, '');
-        if (cleanTel) {
-          await Linking.openURL(`tel:${cleanTel}`).catch(() => {
-            Alert.alert('Call Logged', `Logged outbound call to ${to.trim()} (${r.callId || 'CDR'}).`);
-          });
-        }
-      }
+      await Linking.openURL(`tel:${to.replace(/[^\d+*#]/g, '')}`);
     } catch (e) {
       Alert.alert('Could not place call', errorText(e));
     } finally {
@@ -196,9 +181,9 @@ export default function Calls() {
       await apiPost('/api/pbx/sms', { to: num.trim(), message: smsText.trim() });
       setSmsSheet(false);
       setSmsText('');
-      Alert.alert('SMS Queued', 'Your Cloud PBX SMS has been queued for delivery.');
+      await openSms(num.trim(), smsText.trim());
     } catch (e) {
-      Alert.alert('Could not send SMS', errorText(e));
+      Alert.alert('Could not open Messages', errorText(e));
     } finally {
       setDialing(false);
     }
@@ -206,14 +191,7 @@ export default function Calls() {
 
   const nameOf = (c: PbxCall) => c.contact_name || c.destination || c.caller_id || 'Unknown';
 
-  const statusLine =
-    mode === 'team'
-      ? 'LiveKit HD Voice & Video'
-      : ext
-        ? `Zadarma Cloud PBX · Ext ${ext.number}`
-        : boot?.line.pbx_configured
-          ? 'Zadarma Cloud PBX · Ready'
-          : 'Cloud PBX Dialer & History';
+  const statusLine = mode === 'team' ? 'Team voice and video' : 'Client calls from this phone';
 
   return (
     <Screen>
@@ -239,8 +217,8 @@ export default function Calls() {
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'team', label: 'Team LiveKit', icon: 'video' },
-            { value: 'line', label: 'Cloud PBX Line', count: calls.data?.calls?.length || undefined, icon: 'call' },
+            { value: 'team', label: 'Team', icon: 'video' },
+            { value: 'line', label: 'Clients', count: calls.data?.calls?.length || undefined, icon: 'call' },
           ]}
         />
         {mode === 'line' ? (
@@ -271,8 +249,8 @@ export default function Calls() {
           ListEmptyComponent={
             <Empty
               icon="call"
-              title={filter === 'missed' ? 'No missed calls' : 'No PBX calls yet'}
-              body="Calls made and received on Betterway Cloud PBX appear here."
+              title={filter === 'missed' ? 'No missed calls' : 'No client calls yet'}
+              body="Calls you start from Betterway appear here."
             />
           }
           renderItem={({ item }) => {
@@ -291,13 +269,13 @@ export default function Calls() {
               <SirenActivityCard
                 icon={ci.icon}
                 tone={ci.missed ? t.danger : '#0E6954'}
-                orgTitle="Zadarma Cloud PBX"
-                verifiedText={item.lead_id ? 'Linked to Client Vault' : 'CDR Call Log'}
+                orgTitle="Client call"
+                verifiedText={item.lead_id ? 'Linked to Client Vault' : 'Call log'}
                 metaRight={timeShort(item.created_at)}
                 badgeIcon={ci.icon}
                 badgeTone={ci.missed ? t.danger : '#0E6954'}
                 headline={name}
-                subtitle={target && target !== name ? target : 'Tap to return call or queue Cloud PBX SMS'}
+                subtitle={target && target !== name ? target : 'Tap to call or text'}
                 pills={[
                   dirLabel,
                   ...(item.duration ? [duration(item.duration)] : []),
@@ -326,7 +304,7 @@ export default function Calls() {
         />
       )}
 
-      <Sheet visible={pad} onClose={() => setPad(false)} title="Cloud PBX Dial Pad">
+      <Sheet visible={pad} onClose={() => setPad(false)} title="Dial pad">
         <Text
           style={{
             fontFamily: font.bold,
@@ -341,7 +319,7 @@ export default function Calls() {
           {num || ' '}
         </Text>
         <Txt variant="muted" style={{ textAlign: 'center', marginBottom: space.md }}>
-          Zadarma Cloud PBX rings your extension first, then bridges the client number.
+          The call is recorded in Betterway and goes out from this phone.
         </Txt>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md }}>
           {KEYS.map((k) => (
@@ -391,10 +369,10 @@ export default function Calls() {
         </View>
       </Sheet>
 
-      <Sheet visible={smsSheet} onClose={() => setSmsSheet(false)} title="Send Cloud PBX SMS">
+      <Sheet visible={smsSheet} onClose={() => setSmsSheet(false)} title="Text a client">
         <Field label="Recipient number" value={num} onChangeText={setNum} keyboardType="phone-pad" placeholder="+971 5x xxx xxxx" />
         <Field label="Message" value={smsText} onChangeText={setSmsText} multiline placeholder="Hello from Betterway Mortgages…" />
-        <Button label="Send SMS" icon="send" loading={dialing} disabled={!num.trim() || !smsText.trim()} onPress={() => void sendSms()} />
+        <Button label="Open in Messages" icon="send" loading={dialing} disabled={!num.trim() || !smsText.trim()} onPress={() => void sendSms()} />
       </Sheet>
     </Screen>
   );

@@ -260,8 +260,8 @@ export default function CallScreen() {
         if (!active || closing.current) return;
         if (!res.configured || !res.token || !res.url) {
           Alert.alert(
-            'LiveKit not configured yet',
-            'Ask an Owner or Office Admin to set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET in Betterway OS → Admin → Integrations.',
+            'Team calling is not switched on',
+            'Ask an Owner or the Office Admin to switch it on.',
           );
           endCall('end');
           return;
@@ -357,7 +357,7 @@ export default function CallScreen() {
     }
     if (media === 'reconnecting') return 'Reconnecting…';
     if (media === 'failed') return 'Disconnected';
-    return 'Connecting to LiveKit…';
+    return 'Connecting…';
   })();
 
   const livePeers = peers.filter((p) => p.streamUrl);

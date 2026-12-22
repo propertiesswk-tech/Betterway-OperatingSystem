@@ -33,7 +33,9 @@ export const people: EntityDef[] = [
       R('manager_id', 'Reports to', 'employees'),
       S('status', 'Status', ['Active', 'On leave', 'Probation', 'Resigned', 'Terminated'], { default: 'Active', list: true }),
       D('join_date', 'Join date', { list: true }),
-      S('contract_type', 'Contract', ['Unlimited', 'Limited', 'Part-time', 'Contractor']),
+      S('contract_type', 'Contract', ['Limited', 'Part-time', 'Contractor', 'Unlimited'], {
+        help: 'UAE law allows fixed-term contracts only. Change any older unlimited contract to a limited one.',
+      }),
       PH('phone', 'Phone'),
       E('email', 'Work e-mail', { list: true, search: true }),
       T('nationality', 'Nationality'),
@@ -547,6 +549,7 @@ export const people: EntityDef[] = [
       T('name', 'Name', { required: true, list: true, search: true }),
       S('category', 'Category', ['Office Equipment', 'Furniture', 'Vehicles', 'IT Hardware', 'Software Licences', 'Signage'], { list: true }),
       R('branch_id', 'Branch', 'branches', { list: true }),
+      R('assigned_to_id', 'Given to', 'employees', { list: true, help: 'The person who has this item now. It shows on their staff file.' }),
       M('cost', 'Cost'),
       D('purchase_date', 'Purchased'),
       N('useful_life_years', 'Useful life (years)'),

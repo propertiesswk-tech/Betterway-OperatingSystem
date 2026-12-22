@@ -165,9 +165,7 @@ export default function Chats() {
 
   const linePart = isExternalUser
     ? 'External Partner Bridge'
-    : boot?.line.extension
-      ? `PBX Ext ${boot.line.extension.number}`
-      : 'WhatsApp & LiveKit Ready';
+    : 'Team and client chats';
   const eiborPart = boot?.eibor?.threeMonth
     ? `3M EIBOR ${Number(boot.eibor.threeMonth).toFixed(2)}%`
     : 'Dubai GST';
@@ -223,7 +221,7 @@ export default function Chats() {
               <SirenFeaturedCard
                 featured={false}
                 icon="call"
-                orgTitle="LiveKit Rooms"
+                orgTitle="Team calls"
                 orgSubtitle="Team Calling"
                 badgeLabel="HD"
                 pinIcon="pin"
@@ -240,10 +238,10 @@ export default function Chats() {
                 icon="shield"
                 orgTitle="Client Privacy Vault"
                 orgSubtitle="Screen Protected"
-                badgeLabel="FLAG_SECURE"
+                badgeLabel="Private"
                 pinIcon="shield"
-                headline="Masked Client Outreach"
-                subtitle="Audited masked calls & persistent client WhatsApp lines"
+                headline="Protected clients"
+                subtitle="Clients an Owner assigned to you"
                 avatars={['Vault', 'WhatsApp']}
                 ctaLabel="Open ↗"
                 onPress={() => setFilter('whatsapp')}

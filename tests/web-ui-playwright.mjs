@@ -512,7 +512,7 @@ try {
     { path: '/owner-suite', expectText: 'Day-by-Day Executive Operations Matrix' },
     { path: '/team', expectText: '360° Staff HR Dossiers' },
     { path: '/admin/roles', expectText: 'Roles & Access by Department' },
-    { path: '/meetings', expectText: 'WebRTC Video Room' },
+    { path: '/meetings', expectText: 'Team meetings' },
     { path: '/partner-agents', expectText: 'Partner Real Estate Agencies' },
     { path: '/website-studio', expectText: '6-Tab Website CMS Studio' },
     { path: '/crm', expectText: 'CRM Hub & Permanent BW-REF Ledger' },

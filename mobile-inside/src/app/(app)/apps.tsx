@@ -142,7 +142,7 @@ export default function InsideLatestAppsScreen() {
 
         {renderCard(
           'Betterway Inside',
-          'LiveKit HD Calling, Always-On Alerts, Social Media Hub & Client Vault',
+          'Team chat and calls, alerts, social media and the client vault',
           insideRel,
           '1.3.5',
           14,

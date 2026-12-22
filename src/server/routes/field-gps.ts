@@ -3,12 +3,13 @@ import type { FastifyPluginAsync } from 'fastify'
 import { inDemo, q } from '../db'
 import { audit, createRecord, getDef } from '../engine'
 import { BW_STAFF_ACCOUNTS, isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
-import { calculateUaeEosbGratuity, generateMohreWpsSif } from '../../shared/mortgage/statutory'
+import { calculateUaeEosbGratuity, generateMohreWpsSif, isValidUaeIban } from '../../shared/mortgage/statutory'
 import { evaluateDubaiArrival, getDutyScheduleForDate, isWithinDubaiDutyHours } from '../../shared/uae-company-standards'
 import { pgPubSub } from '../lib/pg-pubsub'
 import { hmacWithAppSecret, loadSettings } from '../settings'
 import { bad, forbidden, fromCents, notFound, nowIso, todayStr } from '../util'
 import { extractProxyClientIp } from '../app'
+import { recordAttendance } from './mobile-v1'
 import { importLegacyOfficePapers, warningsFor } from './office-records'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
 
@@ -162,57 +163,17 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
     return { ok: true, token: `${bucket}.${nonce}.${sig}`, ttlSeconds: 20 }
   })
 
-  app.post('/api/reception-qr/punch', async req => {
-    const user = req.user!
+  // The reception screen's own Check In button: the same attendance record as a scan from the phone app.
+  app.post('/api/reception-qr/punch', async (req, reply) => {
     const b = body<{ token?: string; lat?: number; lng?: number; kind?: 'IN' | 'OUT' }>(req)
-    const parts = String(b.token ?? '').trim().split('.')
-    if (parts.length !== 3) throw bad('Invalid QR token format')
-    const [bucketStr, nonce, sig] = parts
-    const bucket = Number(bucketStr)
-    const currentBucket = Math.floor(Date.now() / 20_000)
-    if (!Number.isInteger(bucket) || Math.abs(currentBucket - bucket) > 1) throw bad('Reception QR code expired — scan current code')
-    const expected = hmacWithAppSecret(`rec_qr:${bucket}:${nonce}`).slice(0, 24)
-    if (sig !== expected) throw bad('Invalid reception QR signature')
-
-    if (b.lat !== undefined && b.lng !== undefined) {
-      const dist = haversineMeters(Number(b.lat), Number(b.lng), OUD_METHA_LAT, OUD_METHA_LNG)
-      if (dist > OFFICE_RADIUS_M) throw bad(`Outside Oud Metha HQ geofence (${dist}m away; max ${OFFICE_RADIUS_M}m)`)
-    }
-
-    const nonceHash = crypto.createHash('sha256').update(String(nonce)).digest('hex')
-    const used = q.get<{ nonce_hash: string }>(`SELECT nonce_hash FROM qr_used_nonces WHERE nonce_hash = ?`, nonceHash)
-    if (used) throw bad('QR nonce already redeemed')
-    const nowDate = new Date()
-    const now = nowIso()
-    const exp = new Date(Date.now() + 120_000).toISOString()
-    const dutySettings = loadSettings()
-    const schedule = getDutyScheduleForDate(nowDate, dutySettings)
-    const arrival = evaluateDubaiArrival(nowDate, dutySettings)
-    const withinHours = isWithinDubaiDutyHours(nowDate, dutySettings)
-    const kind = b.kind || 'IN'
-    q.run(
-      `INSERT INTO qr_used_nonces(nonce_hash, user_id, window_id, used_at, expires_at) VALUES (?, ?, ?, ?, ?)`,
-      nonceHash,
-      user.id,
-      bucket,
-      now,
-      exp,
+    const token = String(b.token ?? '').trim()
+    if (!token) throw bad('Scan or enter the reception code first')
+    const res = await recordAttendance(
+      req,
+      reply,
+      b.kind === 'OUT' ? { action: 'checkout' } : { qrToken: token, latitude: b.lat, longitude: b.lng },
     )
-    logAudit(reqCtx(req), 'attendance', user.id, 'qr_punch', {
-      kind,
-      shiftName: schedule.shiftName,
-      isWithinWorkHours: withinHours,
-      lateMinutes: kind === 'IN' ? arrival.lateMinutes : 0,
-    })
-    return {
-      ok: true,
-      kind,
-      at: now,
-      shiftName: schedule.shiftName,
-      dutyDisplay: schedule.display,
-      isWithinWorkHours: withinHours,
-      lateMinutes: kind === 'IN' ? arrival.lateMinutes : 0,
-    }
+    return { ...res, kind: b.kind === 'OUT' ? 'OUT' : 'IN' }
   })
 
   app.get('/api/hr/wps', async req => {
@@ -228,24 +189,47 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
     need(req, 'hr', 'export')
     const query = (req.query ?? {}) as { month?: string }
     const periodYm = query.month || todayStr().slice(0, 7)
-    const rows = q.all<any>(
-      `SELECT id, emp_no, mol_person_id, bank_routing_code, bank_iban, basic_salary, housing_allowance, transport_allowance, other_allowance
-       FROM employees WHERE deleted_at IS NULL AND COALESCE(status, 'Active') IN ('Active', 'Probation')`,
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodYm)) throw bad('Choose the salary month as YYYY-MM')
+    const settings = loadSettings()
+    const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '')
+    const employerId = digits(settings.wps_employer_id)
+    const employerRouting = digits(settings.hr_wps_bank_routing || settings.wps_bank_routing)
+    const rows = q.all<Record<string, any>>(
+      `SELECT id, emp_no, name, mol_person_id, bank_routing_code, bank_iban, basic_salary, housing_allowance, transport_allowance, other_allowance
+       FROM employees WHERE deleted_at IS NULL AND COALESCE(status, 'Active') IN ('Active', 'Probation', 'On leave') ORDER BY id`,
     )
+    // A wrong or made-up number would be rejected by the bank or pay the wrong account, so nothing is filled in here.
+    const missing: string[] = []
+    if (employerId.length < 1 || employerId.length > 13) missing.push('the company’s MOHRE employer number (Admin, HR settings)')
+    if (employerRouting.length !== 9) missing.push('the company bank’s 9-digit routing code (Admin, HR settings)')
+    const paid = rows.filter(r => Number(r.basic_salary || 0) + Number(r.housing_allowance || 0) + Number(r.transport_allowance || 0) + Number(r.other_allowance || 0) > 0)
+    for (const r of paid) {
+      const gaps = [
+        digits(r.mol_person_id).length === 14 ? '' : 'MOHRE person number (14 digits)',
+        digits(r.bank_routing_code).length === 9 ? '' : 'bank routing code (9 digits)',
+        isValidUaeIban(String(r.bank_iban || '')) ? '' : 'IBAN',
+      ].filter(Boolean)
+      if (gaps.length) missing.push(`${r.name}: ${gaps.join(', ')}`)
+    }
+    if (!paid.length) missing.push('at least one employee with a salary')
+    if (missing.length) throw bad(`The salary file cannot be made yet. Add: ${missing.join('; ')}.`)
     const sif = generateMohreWpsSif(
-      'BW-1193921',
+      employerId.padStart(13, '0'),
       periodYm,
-      rows.map(r => ({
-        molId: String(r.mol_person_id || r.emp_no || r.id),
-        routingCode: String(r.bank_routing_code || '026100101'),
-        iban: String(r.bank_iban || 'AE000000000000000000000'),
-        fixedAed: fromCents(Number(r.basic_salary || 0)),
-        variableAed: fromCents(Number(r.housing_allowance || 0) + Number(r.transport_allowance || 0) + Number(r.other_allowance || 0)),
+      paid.map(r => ({
+        molId: digits(r.mol_person_id),
+        routingCode: digits(r.bank_routing_code),
+        iban: String(r.bank_iban).replace(/\s+/g, '').toUpperCase(),
+        fixedAed: fromCents(Number(r.basic_salary || 0) + Number(r.housing_allowance || 0) + Number(r.transport_allowance || 0) + Number(r.other_allowance || 0)),
+        variableAed: 0,
       })),
+      employerRouting,
     )
+    logAudit(reqCtx(req), 'employees', 0, 'wps_file', { period: periodYm, employees: paid.length })
+    const stamp = new Date(Date.now() + 4 * 3600_000).toISOString().replace(/\D/g, '').slice(2, 14)
     reply
       .header('content-type', 'text/plain; charset=utf-8')
-      .header('content-disposition', `attachment; filename="betterway-wps-${periodYm}.sif"`)
+      .header('content-disposition', `attachment; filename="${employerId.padStart(13, '0')}${stamp}.SIF"`)
     return sif
   })
 
@@ -355,33 +339,48 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
       if (c.email && c.slug) cardByEmail.set(String(c.email).toLowerCase(), String(c.slug))
     }
 
-    const dossiers = users.map((u, idx) => {
+    const today = todayStr()
+    const yearStart = `${today.slice(0, 4)}-01-01`
+    const dossiers = users.map(u => {
       const emailLower = String(u.email || '').toLowerCase()
       const canonical = BW_STAFF_ACCOUNTS.find(a => a.email.toLowerCase() === emailLower)
       const emp = empByUserId.get(Number(u.id)) || employees.find(e => String(e.email || '').toLowerCase() === emailLower)
+      const closedStages = `('10_DISBURSAL', '11_COMMISSION', '12_CLIENT_CARE')`
+      const totals = q.get<Record<string, any>>(
+        `SELECT SUM(CASE WHEN stage IN ${closedStages} THEN 0 ELSE 1 END) AS open_cases,
+                SUM(CASE WHEN stage IN ${closedStages} THEN 0 ELSE COALESCE(loan_amount_aed, 0) END) AS open_amount,
+                SUM(CASE WHEN stage IN ${closedStages} THEN COALESCE(loan_amount_aed, 0) ELSE 0 END) AS paid_amount
+         FROM mortgage_cases WHERE deleted_at IS NULL AND advisor_id = ?`,
+        u.id,
+      )
       const activeCases = q.all<Record<string, any>>(
         `SELECT mc.id, mc.case_no, mc.permanent_ref, mc.client_name, b.name AS bank_name, mc.loan_amount_aed, mc.stage
          FROM mortgage_cases mc
          LEFT JOIN banks b ON b.id = mc.bank_id
-         WHERE mc.deleted_at IS NULL AND mc.advisor_id = ? ORDER BY mc.id DESC LIMIT 20`,
+         WHERE mc.deleted_at IS NULL AND mc.advisor_id = ? AND COALESCE(mc.stage, '') NOT IN ${closedStages} ORDER BY mc.id DESC LIMIT 20`,
         u.id,
       )
-      const disbursedVolumeAed = activeCases
-        .filter(c => ['10_DISBURSAL', '11_COMMISSION', '12_CLIENT_CARE'].includes(String(c.stage || '')))
-        .reduce((sum, c) => sum + fromCents(Number(c.loan_amount_aed || 0)), 0)
-      const totalPipelineAed = activeCases.reduce((sum, c) => sum + fromCents(Number(c.loan_amount_aed || 0)), 0)
-      const attendanceDays = emp
-        ? q.val<number>(`SELECT COUNT(*) FROM attendance WHERE employee_id = ? AND deleted_at IS NULL`, emp.id) ?? 0
-        : 0
-      const fieldVisitsCount = q.val<number>(`SELECT COUNT(*) FROM field_sessions WHERE user_id = ? AND deleted_at IS NULL`, u.id) ?? 0
-      const warningsCount = emp
-        ? q.val<number>(`SELECT COUNT(*) FROM employee_warnings WHERE employee_id = ? AND deleted_at IS NULL`, emp.id) ?? 0
-        : 0
-      const slug = cardByEmail.get(emailLower) || canonical?.slug || `bw-staff-${u.id}`
-
-      // Deterministic UAE compliance dates fallback when not populated on employee record
-      const baseYear = 2027
-      const monthPad = String(((idx * 2) % 12) + 1).padStart(2, '0')
+      const count = (sql: string, ...args: unknown[]) => Number(q.val<number>(sql, ...args) ?? 0)
+      const leaveTaken = (type: string) =>
+        emp
+          ? count(
+              `SELECT COALESCE(SUM(days), 0) FROM leave_requests WHERE employee_id = ? AND type = ? AND status = 'Approved' AND from_date >= ? AND deleted_at IS NULL`,
+              emp.id,
+              type,
+              yearStart,
+            )
+          : 0
+      const auth = emp
+        ? q.get<Record<string, any>>(`SELECT * FROM agent_authorisations WHERE employee_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`, emp.id)
+        : undefined
+      const files = q.all<Record<string, any>>(
+        `SELECT title, status, expiry_date FROM company_staff_vault_docs WHERE scope = 'staff' AND staff_user_id = ? ORDER BY title LIMIT 40`,
+        u.id,
+      )
+      const assets = emp
+        ? q.all<Record<string, any>>(`SELECT name, asset_no, active FROM fixed_assets WHERE assigned_to_id = ? AND deleted_at IS NULL ORDER BY id LIMIT 40`, emp.id)
+        : []
+      const money = (v: unknown) => (v === null || v === undefined ? null : fromCents(Number(v)))
       const liveRole = String(u.role_name || canonical?.role || 'ADVISOR')
       const liveTier =
         liveRole === 'OWNER'
@@ -391,62 +390,67 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
             : liveRole === 'TEAM_MANAGER' || liveRole === 'OPERATIONS_MANAGER'
               ? 'Management'
               : 'Specialist'
+      // Only what is on file. An empty value is shown as "Not on file", never filled in.
       return {
         id: Number(u.id),
-        empCode: String(u.emp_code || canonical?.empCode || `BW-${String(u.id).padStart(3, '0')}`),
+        employeeId: emp ? Number(emp.id) : null,
+        empCode: String(u.emp_code || emp?.emp_no || canonical?.empCode || ''),
         name: String(u.name || canonical?.name || 'Betterway Staff'),
         nameAr: canonical?.nameAr || '',
         email: String(u.email || ''),
-        phone: String(u.phone || canonical?.phone || '+971 55 155 4680'),
+        phone: String(u.phone || emp?.phone || ''),
         role: liveRole,
         tier: liveTier,
-        designation: String(u.designation || canonical?.designation || 'Mortgage Advisor'),
-        department: canonical?.department || 'Mortgage Advisory',
-        joinDate: String(emp?.join_date || (u.created_at ? String(u.created_at).slice(0, 10) : '2025-01-15')),
-        seatLabel: liveRole === 'OWNER' ? 'Executive Boardroom · Oud Metha HQ' : `Desk #${idx + 1} · Al Nasr Plaza HQ`,
-        digitalCardSlug: slug,
-        emiratesIdNo: String(emp?.emirates_id || `784-199${idx}-${1000000 + idx * 1357}-1`),
-        emiratesIdExpiry: String(emp?.emirates_id_expiry || `${baseYear}-${monthPad}-18`),
-        visaNumber: String(emp?.visa_no || `201/2025/${1193921 + idx * 17}`),
-        visaExpiry: String(emp?.visa_expiry || `${baseYear}-${monthPad}-25`),
-        reraDetLicenceNo: liveRole === 'OWNER' ? 'DET-1193921 · DUL-CC5804' : `BW-ADV-1193921-${String(idx + 1).padStart(2, '0')}`,
-        reraDetExpiry: `${baseYear + 1}-03-31`,
-        molPersonId: String(emp?.mol_person_id || `MOL-${11939210 + idx}`),
-        basicSalaryAed: emp?.basic_salary ? fromCents(Number(emp.basic_salary)) : canonical?.basicSalaryAed ?? 12000,
-        housingAllowanceAed: emp?.housing_allowance ? fromCents(Number(emp.housing_allowance)) : 3000,
-        transportAllowanceAed: emp?.transport_allowance ? fromCents(Number(emp.transport_allowance)) : 1500,
-        commissionSplitPct: liveRole === 'OWNER' ? 100 : liveRole === 'ADVISOR' || liveRole === 'TEAM_MANAGER' ? 50 : 0,
-        monthlyTargetAed: canonical?.monthlyTargetAed ?? 8_000_000,
+        designation: String(u.designation || emp?.designation || canonical?.designation || ''),
+        department: canonical?.department || '',
+        joinDate: String(emp?.join_date || ''),
+        contractType: String(emp?.contract_type || ''),
+        digitalCardSlug: cardByEmail.get(emailLower) || '',
+        emiratesIdNo: String(emp?.emirates_id || ''),
+        emiratesIdExpiry: String(emp?.eid_expiry || ''),
+        visaNumber: String(emp?.visa_no || ''),
+        visaExpiry: String(emp?.visa_expiry || ''),
+        workPermitNo: String(emp?.work_permit_no || emp?.labour_card_no || ''),
+        workPermitExpiry: String(emp?.work_permit_expiry || ''),
+        passportExpiry: String(emp?.passport_expiry || ''),
+        healthCardExpiry: String(emp?.health_card_expiry || ''),
+        iloeStatus: String(emp?.iloe_status || ''),
+        molPersonId: String(emp?.mol_person_id || ''),
+        basicSalaryAed: money(emp?.basic_salary),
+        housingAllowanceAed: money(emp?.housing_allowance),
+        transportAllowanceAed: money(emp?.transport_allowance),
+        otherAllowanceAed: money(emp?.other_allowance),
+        commissionSplitPct: emp ? Number(emp.commission_split_advisor_pct ?? 0) : null,
         iban: String(emp?.bank_iban || ''),
-        activeCasesCount: activeCases.length,
-        disbursedVolumeAed,
-        totalPipelineAed,
+        activeCasesCount: Number(totals?.open_cases || 0),
+        disbursedVolumeAed: fromCents(Number(totals?.paid_amount || 0)),
+        totalPipelineAed: fromCents(Number(totals?.open_amount || 0)),
         activeCases: activeCases.map(c => ({
           id: c.id,
           ref: String(c.permanent_ref || c.case_no || `CASE-${c.id}`),
           clientName: String(c.client_name || 'Client'),
-          bankName: String(c.bank_name || 'UAE Panel Bank'),
+          bankName: String(c.bank_name || ''),
           loanAmountAed: fromCents(Number(c.loan_amount_aed || 0)),
           stage: String(c.stage || '01_ENQUIRY'),
         })),
-        attendanceDays,
-        fieldVisitsCount,
-        annualLeaveQuotaDays: 30,
-        annualLeaveTakenDays: (idx * 3) % 12,
-        sickLeaveTakenDays: idx % 3,
-        warningsCount,
-        devices: [
-          { item: 'Betterway Corporate Workstation / Laptop', tag: `BW-IT-${100 + idx}`, status: 'Active' },
-          { item: 'Hikvision Biometric & Oud Metha Access Card', tag: `BW-ACC-${200 + idx}`, status: 'Active' },
-          { item: 'Cloud PBX SIP Softphone Extension', tag: `EXT-${300 + idx}`, status: 'Provisioned' },
-        ],
-        complianceItems: [
-          { label: 'UAE MOHRE Employment Contract Signed', done: true },
-          { label: 'Betterway Confidentiality & PDPL Data NDA', done: true },
-          { label: 'CBUAE Mortgage Broker Code of Conduct', done: true },
-          { label: 'AML / GoAML & KYC Screening Training', done: true },
-          { label: 'Emirates ID & Visa Biometric Verification', done: true },
-          { label: 'Digital Business Card & Corporate Email Active', done: true },
+        attendanceDays: emp ? count(`SELECT COUNT(*) FROM attendance WHERE employee_id = ? AND deleted_at IS NULL`, emp.id) : 0,
+        fieldVisitsCount: count(`SELECT COUNT(*) FROM field_sessions WHERE user_id = ? AND deleted_at IS NULL`, u.id),
+        annualLeaveQuotaDays: Number(emp?.annual_leave_days ?? 30),
+        annualLeaveTakenDays: leaveTaken('Annual'),
+        sickLeaveTakenDays: leaveTaken('Sick'),
+        warningsCount: emp ? count(`SELECT COUNT(*) FROM employee_warnings WHERE employee_id = ? AND deleted_at IS NULL`, emp.id) : 0,
+        assets: assets.map(a => ({ item: String(a.name || ''), tag: String(a.asset_no || ''), status: a.active ? 'In use' : 'Returned' })),
+        documents: files.map(d => ({
+          title: String(d.title),
+          expiry: String(d.expiry_date || ''),
+          state: d.expiry_date && String(d.expiry_date) < today ? 'Expired' : d.status === 'verified' ? 'Checked' : 'On file',
+        })),
+        checks: [
+          { label: 'Mortgage rules training passed', done: Boolean(auth?.cbuae_exam_passed) },
+          { label: 'Anti-money-laundering and data protection training completed', done: Boolean(auth?.aml_training_completed) },
+          { label: 'Code of conduct signed', done: Boolean(auth?.conduct_policy_acknowledged) },
+          { label: 'Right to work in the UAE checked', done: Boolean(auth?.work_auth_verified) },
+          { label: 'Authorised to advise clients', done: auth?.status === 'Authorised' },
         ],
       }
     })

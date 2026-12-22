@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, FlatList, Pressable, View } from 'react-native';
 
 import { Button, ListRow, SectionHeader, Txt } from '@/components/ui';
-import { api } from '@/lib/api';
+import { callClient } from '@/lib/contact';
 import { timeAgo } from '@/lib/format';
 import { space, useTheme } from '@/lib/theme';
 import type { PbxCdr } from '@/lib/types';
@@ -21,12 +21,11 @@ export default function Phone() {
     if (!to || busy) return;
     setBusy(true);
     try {
-      const r = await api<{ message?: string }>('/pbx/call', { body: { to, contactName: name } });
-      Alert.alert('Calling', r.message || 'Your phone will ring first, then we connect the client.');
+      await callClient({ to, contactName: name });
       setNum('');
       reload();
     } catch (e) {
-      Alert.alert('Call failed', e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert('Could not start the call', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setBusy(false);
     }
@@ -40,7 +39,7 @@ export default function Phone() {
       contentContainerStyle={{ paddingBottom: 80 }}
       ListHeaderComponent={
         <View style={{ padding: space.xl, gap: space.md }}>
-          <Txt tone="muted">Calls to clients go through the office phone line. Your phone rings first, then we connect the client.</Txt>
+          <Txt tone="muted">The call is recorded in Betterway and goes out from this phone.</Txt>
           <Txt variant="title" style={{ textAlign: 'center', minHeight: 40 }} numberOfLines={1}>
             {num || ' '}
           </Txt>

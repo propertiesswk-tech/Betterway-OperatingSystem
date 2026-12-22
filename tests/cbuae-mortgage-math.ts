@@ -455,11 +455,11 @@ function collectFiles(relDir: string): string[] {
 
   const wpsSif = generateMohreWpsSif('MOL123456', '2026-12', [
     { molId: '10000000000001', routingCode: '302620122', iban: validUaeIban, fixedAed: 15_000, variableAed: 2_500 },
-  ])
+  ], '302620122')
   const sifLines = wpsSif.split('\n')
   assert.equal(sifLines.length, 2)
   assert.ok(sifLines[0].startsWith('EDR,10000000000001,'), 'WPS SIF must contain EDR employee line')
-  assert.ok(sifLines[1].startsWith('SCR,MOL123456,') && sifLines[1].includes(',17500.00,AED,'), 'WPS SIF must contain SCR summary line')
+  assert.ok(sifLines[1].startsWith('SCR,MOL123456,302620122,') && sifLines[1].includes(',17500.00,AED,'), 'WPS SIF must contain SCR summary line')
 
   // UAE EOSB Gratuity: 0 (<1 yr), 21 days/yr first 5 yrs, 30 days/yr thereafter, capped at 24 months
   assert.equal(calculateUaeEosbGratuity(15_000, 0.5), 0, 'EOSB under 1 year must be 0')

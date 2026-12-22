@@ -22,6 +22,7 @@ interface BankForm {
   lastCheckedAt: string | null;
   lastChangedAt: string | null;
   fileUrl: string;
+  createdBy?: number | null;
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -37,6 +38,8 @@ export function BankFormsPage() {
   const toast = useToast();
   const [forms, setForms] = useState<BankForm[]>([]);
   const [busy, setBusy] = useState(false);
+  const [access, setAccess] = useState({ manage: false, me: 0 });
+  const [history, setHistory] = useState<{ id: number; rows: Array<{ version: number; file_name: string; source: string; created_at: string }> } | null>(null);
   const [bankCode, setBankCode] = useState(UAE_BANKS[0]?.key ?? '');
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
@@ -46,7 +49,7 @@ export function BankFormsPage() {
   const newCopyFor = useRef<BankForm | null>(null);
 
   const bankName = (code: string) => UAE_BANKS.find((b) => b.key === code)?.name || code;
-  const load = () => apiGet<{ forms: BankForm[] }>('/api/bank-forms').then((r) => setForms(r.forms || [])).catch((e) => toast.error(e));
+  const load = () => apiGet<{ forms: BankForm[]; canManage?: boolean; userId?: number }>('/api/bank-forms').then((r) => { setForms(r.forms || []); setAccess({ manage: Boolean(r.canManage), me: Number(r.userId || 0) }); }).catch((e) => toast.error(e));
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,9 +120,11 @@ export function BankFormsPage() {
         subtitle="Forms are downloaded from each bank's website and checked every day; when a bank changes a form the new copy is stored as the next version. Fill any form in the editor with text, photos, signatures and stamps."
         actions={
           <div className="flex flex-wrap gap-2">
-            <ActionButton size="sm" variant="secondary" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => void run(() => apiPost('/api/bank-forms/check-all'), 'All forms checked')} disabled={busy}>
-              Check all banks now
-            </ActionButton>
+            {access.manage && (
+              <ActionButton size="sm" variant="secondary" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => void run(() => apiPost('/api/bank-forms/check-all'), 'All forms checked')} disabled={busy}>
+                Check all banks now
+              </ActionButton>
+            )}
             <ActionButton size="sm" variant="gold" icon={<PenLine className="w-3.5 h-3.5" />} onClick={() => openRef.current?.click()}>
               Edit a PDF from my computer
             </ActionButton>
@@ -157,7 +162,7 @@ export function BankFormsPage() {
         </div>
       </SectionCard>
 
-      {grouped.length === 0 && <div className="text-center text-xs opacity-70 py-6">No forms yet. Click “Check all banks now” to download the known forms.</div>}
+      {grouped.length === 0 && <div className="text-center text-xs opacity-70 py-6">No forms yet. {access.manage ? 'Click “Check all banks now” to download the known forms.' : 'They are downloaded every day.'}</div>}
       {grouped.map(([bank, list]) => (
         <SectionCard key={bank} title={bank} subtitle={`${list.length} form${list.length === 1 ? '' : 's'}`}>
           <div className="space-y-2 text-xs">
@@ -186,8 +191,34 @@ export function BankFormsPage() {
                     <ActionButton size="sm" variant="secondary" icon={<RefreshCw className="w-3.5 h-3.5" />} disabled={busy} onClick={() => void run(() => apiPost(`/api/bank-forms/${f.id}/check`), 'Checked')}>Check</ActionButton>
                   )}
                   <ActionButton size="sm" variant="secondary" icon={<FilePlus2 className="w-3.5 h-3.5" />} disabled={busy} onClick={() => { newCopyFor.current = f; uploadRef.current?.click(); }}>New copy</ActionButton>
-                  <ActionButton size="sm" variant="secondary" icon={<Trash2 className="w-3.5 h-3.5" />} disabled={busy} onClick={() => window.confirm(`Remove ${f.title}?`) && void run(() => apiDelete(`/api/bank-forms/${f.id}`))}>Remove</ActionButton>
+                  {f.version > 1 && (
+                    <ActionButton
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        history?.id === f.id
+                          ? setHistory(null)
+                          : void apiGet<{ versions: NonNullable<typeof history>['rows'] }>(`/api/bank-forms/${f.id}/versions`)
+                              .then((r) => setHistory({ id: f.id, rows: r.versions || [] }))
+                              .catch((e) => toast.error(e))
+                      }
+                    >
+                      Older copies
+                    </ActionButton>
+                  )}
+                  {(access.manage || f.createdBy === access.me) && (
+                    <ActionButton size="sm" variant="secondary" icon={<Trash2 className="w-3.5 h-3.5" />} disabled={busy} onClick={() => window.confirm(`Remove ${f.title}?`) && void run(() => apiDelete(`/api/bank-forms/${f.id}`))}>Remove</ActionButton>
+                  )}
                 </div>
+                {history?.id === f.id && (
+                  <div className="w-full flex flex-wrap gap-1.5">
+                    {history.rows.map((v) => (
+                      <ActionButton key={v.version} size="sm" variant="secondary" icon={<Download className="w-3.5 h-3.5" />} onClick={() => void downloadAuthFile(`/api/bank-forms/${f.id}/file?version=${v.version}`, v.file_name || 'form.pdf').catch((e) => toast.error(e))}>
+                        Version {v.version} · {fmtRelativeTime(v.created_at)}
+                      </ActionButton>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>

@@ -121,6 +121,7 @@ export function generateMohreWpsSif(
   molEmployerId: string,
   periodYm: string,
   employees: Array<{ molId: string; routingCode: string; iban: string; fixedAed: number; variableAed: number }>,
+  employerRoutingCode: string,
 ): string {
   const [y, m] = String(periodYm || '').split('-');
   const yearNum = Number.isFinite(Number(y)) && Number(y) >= 2000 && Number(y) <= 2100 ? Number(y) : new Date().getUTCFullYear();
@@ -156,7 +157,7 @@ export function generateMohreWpsSif(
     hourCycle: 'h23',
   }).formatToParts(now);
   const dubaiHhMm = `${timeParts.find((p) => p.type === 'hour')?.value ?? '12'}${timeParts.find((p) => p.type === 'minute')?.value ?? '00'}`;
-  const scr = `SCR,${safeEmployerId},026100101,${dubaiDate},${dubaiHhMm},${paddedMonth}${yearNum},${employees.length},${(totalFils / 100).toFixed(2)},AED,Betterway Mortgages LLC`;
+  const scr = `SCR,${safeEmployerId},${sanitizeSifField(employerRoutingCode, 9)},${dubaiDate},${dubaiHhMm},${paddedMonth}${yearNum},${employees.length},${(totalFils / 100).toFixed(2)},AED,`;
   return [...edrLines, scr].join('\n');
 }
 
