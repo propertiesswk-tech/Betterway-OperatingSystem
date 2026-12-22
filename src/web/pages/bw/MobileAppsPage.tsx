@@ -62,8 +62,8 @@ export function MobileAppsPage() {
           manifest={mobileRelease}
           subtitle="Full native Betterway Mortgages OS companion for field advisors, CBUAE calculators, Social Media Hub, GPS check-in & owner approvals."
           fallbackIcon="/brand/betterway-os-ios-icon-3d.png"
-          fallbackVersion="4.7.0"
-          fallbackBuild={59}
+          fallbackVersion="4.8.0"
+          fallbackBuild={60}
           fallbackApkPath="/api/public/app/apk"
           secondaryAction={
             <Link to="/get-app">

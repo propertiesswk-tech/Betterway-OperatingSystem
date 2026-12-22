@@ -144,6 +144,17 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
                 subtitle="What the client can borrow, bank by bank"
                 onPress={() => router.push('/calculator')}
               />
+              {hasPerm('mortgage.proposal_generate') ? (
+                <>
+                  <Divider inset={64} />
+                  <ListRow
+                    left={<IconBubble name="doc" color={t.accent} />}
+                    title="Proposal studio"
+                    subtitle="Compare up to 3 banks, edit every term, send as PDF"
+                    onPress={() => router.push({ pathname: '/calculator', params: { tab: 'proposal' } })}
+                  />
+                </>
+              ) : null}
               <Divider inset={64} />
               <ListRow
                 left={<IconBubble name="calculator" color={t.info} />}

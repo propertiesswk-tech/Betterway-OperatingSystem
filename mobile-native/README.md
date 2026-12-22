@@ -22,7 +22,7 @@ Canonical native Android companion app for **Betterway Mortgage Broker L.L.C** b
 
 - **Advisor Desk (`/advisor-desk`, `/desk/[id]`):** Create and track mortgage cases, bank logins, valuations, NOCs, and contacts synced directly with `/api/advisor-desk/*`.
 - **Betterway Mortgage Academy (`/academy`):** Core UAE mortgage modules, Sales Mastery lessons, CBUAE encyclopedia, jargon dictionary, and live quiz grading via `/api/academy*`.
-- **12 UAE CBUAE Calculators + Quick Quote:** Byte-locked math engine in `src/lib/shared/` (`types.ts`, `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, `workflow.ts`) kept byte-for-byte identical to `src/shared/mortgage/`.
+- **12 UAE CBUAE Calculators + Quick Quote:** Byte-locked math engine in `src/lib/shared/` (`types.ts`, `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, `workflow.ts`, `desk.ts`) kept byte-for-byte identical to `src/shared/mortgage/`.
 - **Dual-Owner Biometric Approvals (`/approval/[id]`):** Biometric confirmation with 1-of-2 and 2-of-2 Dual-Owner status tracking.
 - **Field Operations & Governance:** Geofenced reception QR & office Wi-Fi check-in, field duty GPS & SOS, field reports, daily close, letter studio, multi-page scan to PDF, mortgage glossary, unified search, digital NFC card, and Office suite (Home Board, Notes, Invoices, Commissions, Warnings).
 - **Live Update Banner (`src/lib/update.ts`):** Polls `/api/v1/mobile/update-status` with `X-BW-Client: native` and `X-BW-App-Build: 50`.

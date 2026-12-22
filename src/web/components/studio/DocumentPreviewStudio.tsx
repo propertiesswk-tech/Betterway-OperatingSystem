@@ -43,6 +43,7 @@ import {
   type StandaloneHtmlVisibility,
 } from './CorporateLetterheadShell';
 import { CorporateActionButton } from '../motion/CorporatePrimitives21';
+import { maskBankNames } from '@shared/mortgage/desk';
 import { captureCalcBase, lookupBoundValue, recalcSections, type StudioCalcRules } from '@shared/studio-recalc';
 
 export interface StudioMetricItem {
@@ -228,18 +229,6 @@ function csvSafeCell(raw: string | number): string {
   const s = String(raw ?? '');
   const guarded = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return `"${guarded.replace(/"/g, '""')}"`;
-}
-
-function maskBankText(text: string, aliases?: Record<string, string>): string {
-  if (!aliases || !text) return text;
-  let out = text;
-  const entries = Object.entries(aliases).sort((a, b) => b[0].length - a[0].length);
-  for (const [bankName, alias] of entries) {
-    if (!bankName || bankName.length < 2) continue;
-    const escaped = bankName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    out = out.replace(new RegExp(escaped, 'gi'), alias);
-  }
-  return out;
 }
 
 /**
@@ -615,7 +604,7 @@ export function DocumentPreviewStudio({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  const applyMask = (s: string) => (blindMode && doc?.bankAliases ? maskBankText(s, doc.bankAliases) : s);
+  const applyMask = (s: string) => (blindMode && doc?.bankAliases ? maskBankNames(s, doc.bankAliases) : s);
 
   const liveMetrics = useMemo<EditableMetric[]>(
     () =>
@@ -913,7 +902,7 @@ export function DocumentPreviewStudio({
     } else if (doc.csvExport && doc.csvExport.headers.length > 0) {
       headers = doc.csvExport.headers;
       rows = doc.csvExport.rows.map((r) =>
-        r.map((cell) => (blindMode ? maskBankText(String(cell), doc.bankAliases) : cell)),
+        r.map((cell) => (blindMode ? maskBankNames(String(cell), doc.bankAliases) : cell)),
       );
     } else {
       headers = ['Section', 'Item', 'Value'];
