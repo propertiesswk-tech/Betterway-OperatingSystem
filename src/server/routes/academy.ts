@@ -3,10 +3,13 @@ import { q } from '../db'
 import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import {
   ACADEMY_MODULES,
+  CALL_SCRIPTS,
+  CLIENT_SCENARIOS,
   CAPSTONE_EXAM_QUESTIONS,
   CORPORATE_WORKBOOK_SHEETS,
   ENCYCLOPEDIA_ARTICLES,
   FREE_CERTIFIED_COURSES,
+  HOW_TO_GUIDES,
   INTERACTIVE_DEAL_LABS,
   JARGONS_DICTIONARY,
   MORTGAGE_ACADEMY_LIBRARY,
@@ -37,6 +40,9 @@ export const academyRoutes: FastifyPluginAsync = async app => {
       roleChecklists: STAFF_ROLE_CHECKLISTS,
       objectionScenarios: OBJECTION_SIMULATOR_SCENARIOS,
       dealLabs: INTERACTIVE_DEAL_LABS,
+      clientScenarios: CLIENT_SCENARIOS,
+      callScripts: CALL_SCRIPTS,
+      howToGuides: HOW_TO_GUIDES,
       certifiedCourses: FREE_CERTIFIED_COURSES,
       roadmaps: ROLE_CERTIFICATION_ROADMAPS,
       workbookSheets: CORPORATE_WORKBOOK_SHEETS,

@@ -8,6 +8,7 @@ import { api } from './api';
 import { CHANNELS, dmChannel } from './channels';
 import { CALL_ANSWER, CALL_CATEGORY, CALL_DECLINE, CHAT_CATEGORY, CHAT_READ, CHAT_REPLY, isActiveThread } from './chat-notify';
 import type { LiveNotification } from './live';
+import { leaveIdFromLink } from './shared/hr-desk';
 import { secure } from './secure';
 import type { ChannelSummary, NotificationItem } from './types';
 
@@ -196,6 +197,10 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null, current
     clean.startsWith('/os/command-center?tab=approvals')
   ) {
     return '/approvals';
+  }
+  if (clean.startsWith('/hr-desk')) {
+    const id = leaveIdFromLink(clean);
+    return id ? `/hr/leave?id=${id}` : clean.includes('tab=documents') ? '/hr/documents' : '/hr/leave';
   }
   if (clean.startsWith('/check-in') || clean.startsWith('/os/qr-scanner')) return '/check-in';
   if (clean.startsWith('/day-close') || clean.startsWith('/os/attendance')) return '/day-close';

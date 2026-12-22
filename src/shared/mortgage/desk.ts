@@ -810,6 +810,9 @@ type DeskBind = { section: string; row: string; col?: number };
 
 /** A client document: the web Preview Studio and the app's preview both open this. */
 export interface DeskDocument {
+  /** 'staff' documents (HR) carry no client or advisor wording. */
+  audience?: 'client' | 'staff';
+  disclaimerText?: string;
   title: string;
   subtitle?: string;
   docCategory: string;
@@ -819,7 +822,7 @@ export interface DeskDocument {
   advisorEmail: string;
   executiveSummary: string;
   showSignatureBlock?: boolean;
-  blindModeSupported: true;
+  blindModeSupported: boolean;
   blindMode: boolean;
   bankAliases: Record<string, string>;
   metrics: Array<{ label: string; value: string; hint?: string; hintBind?: DeskBind; hintTemplate?: string }>;

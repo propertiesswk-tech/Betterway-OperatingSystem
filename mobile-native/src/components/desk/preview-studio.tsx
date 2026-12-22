@@ -125,9 +125,9 @@ export function PreviewStudio({ source, onClose }: { source: DeskDocument; onClo
             <Field label="Title" value={doc.title} multiline onChangeText={(title) => setDoc({ ...doc, title })} />
             {doc.subtitle != null ? <Field label="Subtitle" value={doc.subtitle} multiline onChangeText={(subtitle) => setDoc({ ...doc, subtitle })} /> : null}
             <Field label="Summary" value={doc.executiveSummary} multiline onChangeText={(executiveSummary) => setDoc({ ...doc, executiveSummary })} />
-            <Field label="Your note to the client" value={doc.note} multiline onChangeText={(note) => setDoc({ ...doc, note })} />
+            <Field label={doc.audience === 'staff' ? 'Note' : 'Your note to the client'} value={doc.note} multiline onChangeText={(note) => setDoc({ ...doc, note })} />
           </Card>
-          <Card style={{ gap: space.sm }}>
+          <Card style={{ gap: space.sm, display: doc.metrics.length ? 'flex' : 'none' }}>
             <Row>
               <Txt variant="bodyStrong" style={{ flex: 1 }}>
                 Key figures

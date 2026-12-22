@@ -683,6 +683,7 @@ export const ENTITY_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> =
   immigration_cases: 'governance.hr_360_dossiers',
   employee_warnings: 'governance.hr_360_dossiers',
   payslips: 'governance.wps_payroll_eosb',
+  hr_documents: 'governance.wps_payroll_eosb',
 
   // Website & Social
   website_offers: 'tools.website_cms_studio',
@@ -776,6 +777,8 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
 
   // HR & Team
   'sb-op-team-hr': ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'],
+  // Everyone files their own leave here; the approval and document tabs check HR access on the server.
+  'sb-hr-desk': [],
   'sb-op-positions': 'governance.hr_360_dossiers',
   'sb-op-reception-qr': ['governance.hr_360_dossiers', 'governance.admin_console'],
   'sb-op-field-visits': ['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'],

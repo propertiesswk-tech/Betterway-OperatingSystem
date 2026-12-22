@@ -4,6 +4,8 @@
  * Written in simple, crystal-clear plain English for zero-confusion self-learning.
  */
 
+import { EXTRA_ARTICLES, EXTRA_JARGONS, EXTRA_MODULES } from './academy-extended';
+
 export interface AcademyQuizQuestion {
   id: string;
   question: string;
@@ -142,7 +144,7 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
     ],
     plainEnglishGuide: [
       'LTV stands for Loan-to-Value: the percentage of the property value that the bank will lend. The rest is the buyer’s Down Payment — which MUST come from genuine savings/equity, NEVER from a UAE personal loan.',
-      'Important Dubai reality check: Upfront cash is NOT just the 20% down payment! Buyers also need ~6.5%–7% in Dubai closing fees (4% DLD transfer fee + 2% brokerage + 0.25% mortgage registration + trustee & valuation fees). Some banks let first-time buyers finance part of DLD/agency fees up to CBUAE caps.',
+      'Important Dubai reality check: Upfront cash is NOT just the 20% down payment! Buyers also need ~6.5%–7% in Dubai closing fees (4% DLD transfer fee + 2% brokerage + 0.25% mortgage registration + trustee & valuation fees). Since 1 February 2025 banks no longer finance the DLD fee or the agent commission, so this money must be in the client’s own account.',
       'Banks always calculate LTV on the LOWER of the Purchase Price (Form F / SPA) or the Independent Bank Valuation.',
     ],
     realExample: 'Expat buying first AED 4,000,000 home → Max Loan = 80% = AED 3,200,000. Down Payment = AED 800,000 + Closing Costs (~AED 275,000) = ~AED 1,075,000 total cash required.',
@@ -281,9 +283,9 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
     plainEnglishGuide: [
       'In an Islamic Ijara mortgage, the bank buys the property and leases it to the client with a binding promise to transfer full ownership at the end (or upon early settlement). Early settlement is still capped by CBUAE at 1% or AED 10,000 max.',
       'For Non-Residents buying remotely in Dubai, remember: (1) Income in GBP/EUR/USD/INR is haircut for home taxes + FX volatility; (2) Only ready properties from approved Tier-1 developers usually qualify; (3) If the buyer cannot fly to Dubai for Transfer Day, a Dubai Courts online video e-Power of Attorney (e-PoA) completes the closing smoothly!',
-      'Bonus Golden Visa hook: Any ready or mortgaged property valued at AED 2,000,000+ qualifies the owner for the 10-Year UAE Golden Visa (with Bank NOC confirming paid amount / property value).',
+      'Golden Visa: owners of property worth AED 2,000,000 or more can apply for the ten-year visa. A mortgaged home can count, with a letter from the bank. The conditions change, and the authority decides: the client confirms the current rule with DLD or GDRFA first (module 17).',
     ],
-    realExample: 'UK resident earning £140,000/yr (~AED 650k) → After 30% UK Tax + 15% FX buffer → ~AED 32,000/mo qualifying income → Easily qualifies for 60% LTV on a AED 3.0M Downtown 2BR + 10-Year Golden Visa.',
+    realExample: 'UK resident earning £140,000/yr (~AED 650k) → After 30% UK Tax + 15% FX buffer → ~AED 32,000/mo qualifying income → Easily qualifies for 60% LTV on an AED 3.0M Downtown 2BR.',
     quiz: [
       {
         id: 'q5-1',
@@ -302,9 +304,9 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
       {
         id: 'q5-3',
         question: 'Does a mortgaged Dubai property worth AED 2.5M qualify for the 10-Year UAE Golden Visa?',
-        options: ['Yes — properties ≥ AED 2M qualify with Bank NOC & Title Deed', 'No, only cash purchases qualify', 'Only for properties above AED 10M'],
+        options: ['The owner can apply with a bank letter and the title deed. The authority decides', 'No, only cash purchases qualify', 'Only for properties above AED 10M'],
         correctIndex: 0,
-        explanation: 'Under current Dubai DLD rules, mortgaged properties valued at AED 2M+ are eligible for the 10-Year Golden Visa.',
+        explanation: 'Mortgaged homes worth AED 2M or more can support an application. Confirm the current conditions with DLD or GDRFA before you advise.',
       },
     ],
   },
@@ -445,6 +447,7 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
       },
     ],
   },
+  ...EXTRA_MODULES,
 ];
 
 export const ENCYCLOPEDIA_ARTICLES: readonly EncyclopediaArticle[] = [
@@ -456,7 +459,7 @@ export const ENCYCLOPEDIA_ARTICLES: readonly EncyclopediaArticle[] = [
     body: [
       'The CBUAE sets hard legal ceilings on Loan-to-Value (LTV) across all UAE banks to protect borrowers and the housing market.',
       'For properties above AED 5,000,000, the lower LTV (70% Expat / 75% National) applies to the ENTIRE purchase price, not just the portion above AED 5M.',
-      'First-time buyers may optionally finance up to ~80% of DLD 4% + brokerage fees with select banks, increasing effective gross financing slightly while remaining inside CBUAE guidelines.',
+      'Since 1 February 2025 banks no longer finance the 4% DLD fee or the 2% agent fee. Buyers pay both in cash on top of the down payment.',
     ],
     advisorTip: 'Always confirm if the client already owns ANY mortgaged property in the UAE — if yes, the new purchase drops to Second Home LTV (60% Expat / 65% National).',
   },
@@ -630,13 +633,14 @@ export const ENCYCLOPEDIA_ARTICLES: readonly EncyclopediaArticle[] = [
     id: 'enc-16',
     category: 'Compliance',
     title: '10-Year UAE Golden Visa via Mortgaged Property (AED 2M+)',
-    tldr: 'Buyers of Dubai properties valued at AED 2,000,000+ qualify for the 10-Year Golden Visa even with an active mortgage.',
+    tldr: 'Owners of property worth AED 2,000,000 or more can apply for the ten-year Golden Visa, also with a mortgage. The authority decides.',
     body: [
-      'Dubai Land Department (DLD) Cube accepts mortgaged Title Deeds showing property value ≥ AED 2,000,000 together with a Bank NOC letter.',
-      'Golden Visa covers spouse, children of any age, and domestic staff, with zero sponsor dependency.',
+      'A mortgaged home needs a no-objection letter from the bank. Reports say Dubai dropped the condition of a minimum paid share in February 2026; Abu Dhabi has been reported to look at paid equity. (Checked December 2026.)',
+      'The holder can sponsor close family. The list of who and which papers is with GDRFA and ICP.',
     ],
-    advisorTip: 'Mention the AED 2M Golden Visa threshold to buyers shopping around AED 1.85M — stepping up slightly unlocks 10-year residency!',
+    advisorTip: 'Never push a client to a higher price for a visa. Tell them the level, and send them to DLD or GDRFA for the current rule before they sign.',
   },
+  ...EXTRA_ARTICLES,
 ];
 
 export const JARGONS_DICTIONARY: readonly JargonEntry[] = [
@@ -700,7 +704,7 @@ export const JARGONS_DICTIONARY: readonly JargonEntry[] = [
   { term: 'SOA', fullName: 'Developer Statement of Account', category: 'DLD & Property', plainMeaning: 'Official ledger from developer showing exact AED already paid vs exact handover balance due.', example: 'Mandatory document for Off-Plan Handover financing.' },
   { term: 'Snagging', fullName: 'Pre-Handover Inspection', category: 'DLD & Property', plainMeaning: 'Detailed technical defect check of a brand-new off-plan unit before final keys & handover settlement.', example: 'Book snagging 30 days before completion.' },
   { term: 'e-PoA', fullName: 'Electronic Power of Attorney', category: 'DLD & Property', plainMeaning: 'Dubai Courts video-notarized legal authority letting a trusted representative sign Transfer Day remotely.', example: 'Saves non-resident investors a flight to Dubai.' },
-  { term: 'Golden Visa', fullName: '10-Year UAE Investor Residency', category: 'DLD & Property', plainMeaning: 'Long-term renewable UAE residency granted to property owners holding ≥ AED 2,000,000 in Dubai real estate.', example: 'Available on mortgaged properties with Bank NOC.' },
+  { term: 'Golden Visa', fullName: '10-Year UAE Investor Residency', category: 'DLD & Property', plainMeaning: 'Ten-year renewable UAE residency that owners of property worth AED 2,000,000 or more can apply for. The authority decides.', example: 'Available on mortgaged properties with Bank NOC.' },
   { term: 'Freehold', fullName: '100% Foreign Ownership Zone', category: 'DLD & Property', plainMeaning: 'Designated Dubai communities (Downtown, Marina, Hills, Palm, JVC, Creek, etc.) where any nationality owns 100%.', example: 'Banks finance ready freehold homes easily.' },
   { term: 'Service Charge', fullName: 'Annual Community Maintenance Fee', category: 'DLD & Property', plainMeaning: 'Yearly per-sq-ft fee paid to master developer/owners association for building & community upkeep.', example: 'AED 16/sqft × 1,200 sqft = AED 19,200/year.' },
 
@@ -717,6 +721,7 @@ export const JARGONS_DICTIONARY: readonly JargonEntry[] = [
   { term: 'Information Sheet', fullName: 'Betterway Corporate Case Summary', category: 'Betterway OS', plainMeaning: 'Standardized signed summary of applicant income, liabilities, property, and bank choices attached to Bank Login mail.', example: 'Reviewed by Operations Manager before bank submission.' },
   { term: 'Client Portal', fullName: 'Isolated Borrower Upload Vault', category: 'Betterway OS', plainMeaning: 'Private borrower link (/portal) where a client securely uploads documents & tracks ONLY their own single application.', example: 'Auto-created with one-time Temp Password.' },
   { term: 'Daily Close', fullName: 'Mandatory EOD Report', category: 'Betterway OS', plainMeaning: '60-second end-of-shift log of calls, enquiries & cases progressed required before QR Shift Check-Out.', example: 'Submitted in Employees → Attendance Log.' },
+  ...EXTRA_JARGONS,
 ];
 
 export const MORTGAGE_FORMULAS: readonly FormulaSpec[] = [

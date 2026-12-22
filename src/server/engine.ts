@@ -322,6 +322,7 @@ const SCOPE: Record<string, string> = {
 const RESTRICTED_HR_PII_ENTITIES = new Set([
   'employees',
   'payslips',
+  'hr_documents',
   'employee_warnings',
   'immigration_cases',
   'hr_lifecycle_cases',

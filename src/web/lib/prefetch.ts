@@ -6,6 +6,7 @@ const ROUTE_WARM_IMPORTS: Array<{ prefix: string; load: () => Promise<unknown> }
   { prefix: '/coordinator', load: () => import('../pages/bw/CoordinatorPage') },
   { prefix: '/pipeline', load: () => import('../pages/bw/PipelinePage') },
   { prefix: '/calculators', load: () => import('../pages/bw/CalculatorsPage') },
+  { prefix: '/hr-desk', load: () => import('../pages/bw/HrDeskPage') },
   { prefix: '/academy', load: () => import('../pages/bw/AcademyPage') },
   { prefix: '/studio', load: () => import('../pages/StudioPage') },
   { prefix: '/inside', load: () => import('../pages/inside/InsideApp') },

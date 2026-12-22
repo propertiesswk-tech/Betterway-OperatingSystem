@@ -131,7 +131,7 @@ function isOfficeWifiConnection(req: FastifyRequest, localIpRaw?: unknown, branc
   return false
 }
 
-function resolveOrEnsureEmployeeForUser(user: {
+export function resolveOrEnsureEmployeeForUser(user: {
   id: number
   name: string
   email: string

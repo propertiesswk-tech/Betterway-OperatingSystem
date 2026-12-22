@@ -1,6 +1,6 @@
 # Sidebar Guide: Every Desk and Why It Is Needed
 
-The sidebar has 7 folders and 70 desks, each listed once (`src/shared/sidebar-catalog.ts`). It starts with your own day, then follows a mortgage from the first call to client care, then the company folders. Each role sees only the desks its permissions open (Settings › Roles & Access). Desks marked **Owners** are shown to the Co-Owners only.
+The sidebar has 7 folders and 71 desks, each listed once (`src/shared/sidebar-catalog.ts`). It starts with your own day, then follows a mortgage from the first call to client care, then the company folders. Each role sees only the desks its permissions open (Settings › Roles & Access). Desks marked **Owners** are shown to the Co-Owners only.
 
 What was removed, and why, is in `SIDEBAR-CLEANUP.md`.
 
@@ -68,6 +68,7 @@ Running the company after the pipeline: approvals, reports, calendar, communicat
 | Desk | What you do there | Why it is needed |
 |---|---|---|
 | **Team & HR 360°** | Staff files, WPS payroll and end-of-service. | UAE labour rules require WPS salary payment and correct end-of-service pay. Staff records are kept here. |
+| **Leave & HR Documents** | Request leave and open your own HR documents. HR, Office Admin and Owners approve leave and issue salary certificates and commission slips. | Requests are answered the same day and nobody is double-booked. Every certificate and slip has a number and a copy. |
 | **Positions & Teams** | Positions, who holds each one, who reports to whom, and teams. | Teams are built from positions, so when someone joins or leaves only the holder changes, and team leaders see the right people. |
 | **Attendance QR** | Reception QR check-in and its printable poster. | Records arrival times for attendance and the late rule. |
 | **Field Visits GPS** | GPS check-in at banks, valuations and trustee offices. | Much of the work happens outside the office. This records where staff were and when. |
@@ -75,7 +76,7 @@ Running the company after the pipeline: approvals, reports, calendar, communicat
 | **Company & Staff Vault** | Company licences and staff documents (visas, IDs) with expiry alerts. | Expired visas or licences cause fines. The vault warns before they expire. |
 | **Onboarding & Brand Kits** | Each role's onboarding kit, manuals and personal brand assets. | New staff learn the procedure and the brand rules from one kit. |
 | **Digital Business Cards** | QR business cards and email signatures. | Every staff member presents the same company details. |
-| **Mortgage Academy** | Training courses, videos and quizzes. | Advisors must know the CBUAE rules and the procedure. New and existing staff train here. |
+| **Mortgage Academy** | Course modules with tests, client scenarios, call scripts, how-to guides, videos and the final exam. | Advisors must know the CBUAE rules and the procedure. New and existing staff train here. |
 
 ## 5. Accounts & Compliance
 

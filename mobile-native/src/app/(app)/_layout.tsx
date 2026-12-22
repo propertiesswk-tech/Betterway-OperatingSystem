@@ -71,6 +71,9 @@ export default function AppLayout() {
       <Stack.Screen name="field-duty" options={{ title: 'Field duty' }} />
       <Stack.Screen name="field-report" options={{ title: 'Field report' }} />
       <Stack.Screen name="reports" options={{ title: 'Excel reports' }} />
+      <Stack.Screen name="hr/leave" options={{ title: 'Leave' }} />
+      <Stack.Screen name="hr/new-leave" options={sheet} />
+      <Stack.Screen name="hr/documents" options={{ title: 'HR documents' }} />
       <Stack.Screen name="office/board" options={{ title: 'Home board' }} />
       <Stack.Screen name="office/notes" options={{ title: 'Notes & alarms' }} />
       <Stack.Screen name="office/new-note" options={sheet} />

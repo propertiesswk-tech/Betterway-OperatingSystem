@@ -25,6 +25,8 @@ const SUITES = auditOnly
       'tests/api-smoke-mortgage.ts',
       'tests/staff-day-desk.ts',
       'tests/team-positions.ts',
+      'tests/hr-desk.ts',
+      'tests/academy-content.ts',
       'tests/record-files.ts',
       'tests/co-applicants.ts',
       'tests/batch-c-ai-and-rates.ts',

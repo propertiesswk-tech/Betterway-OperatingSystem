@@ -4,7 +4,7 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
 
 | Platform / App | Package ID & Version | Workflow & Portal | Core Purpose |
 |---|---|---|---|
-| **Betterway OS** (`mobile-native/`) | `com.betterwaymortgages.os` · v`4.8.0` (`versionCode: 60`) | `.github/workflows/mobile-android.yml` (`mobile-latest`, `/get-app`) | Full brokerage operations: Command / Today, 2-of-2 Biometric Owner Approvals, 12-stage Pipeline, Advisor Desk, Eligibility, Proposal Studio & Mortgage Calculator, 12 CBUAE Calculators, Document Studio & Scan-to-PDF, Reception QR Check-in, Field Duty GPS/SOS, Mortgage Academy |
+| **Betterway OS** (`mobile-native/`) | `com.betterwaymortgages.os` · v`4.9.0` (`versionCode: 61`) | `.github/workflows/mobile-android.yml` (`mobile-latest`, `/get-app`) | Full brokerage operations: Command / Today, 2-of-2 Biometric Owner Approvals, 12-stage Pipeline, Advisor Desk, Eligibility, Proposal Studio & Mortgage Calculator, 12 CBUAE Calculators, Document Studio & Scan-to-PDF, Reception QR Check-in, Field Duty GPS/SOS, Mortgage Academy |
 | **Betterway Inside** (`mobile-inside/`) | `com.betterwaymortgages.inside` · v`1.3.3` (`versionCode: 12`) | `.github/workflows/inside-native-build.yml` (`inside-latest`, `/get-inside`) | Always-on messenger & dialer: Kotlin `BwLiveService` foreground SSE + live-ack, LiveKit voice/video calling (`IncomingCallActivity`), Zadarma Cloud PBX dialer, WhatsApp Business inbox, masked Client Vault with `FLAG_SECURE`, Advisor Desk, Mortgage Academy |
 | **iPhone / iPad PWA** | Safari → `https://os.betterwaymortgages.ae` → **Add to Home Screen** | Served directly from `public/manifest.webmanifest` & `public/inside-manifest.webmanifest` | Instant web-pushed mobile workspace with zero App Store binary |
 
@@ -29,6 +29,7 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
     - **Daily work (`day-log.tsx`):** calls, visits, meetings, bank, documents and follow-ups today, with today's plan as a progress bar.
     - **Next-day plan (`day-plan.tsx`):** the next working day's plan, missed items that need a reason and, for leaders, a *Team today* line that opens `team-day.tsx` (juniors only).
     - **My team (`my-team.tsx`, `GET /api/v1/my-team`):** shown once the person's position sits in a team in *Positions & Teams*. The team leader's position sees each position's attendance, work logged, plan against work done and a team updates feed, and can open each member's day. Members see the same team without teammates' client phone numbers or private notes. Vacant positions show as *Vacant*.
+    - **Leave and HR papers (`hr/leave.tsx`, `hr/new-leave.tsx`, `hr/documents.tsx`, `/api/hr-desk`):** request leave and open your own certificates and slips. HR, Office Admin and Owners approve or refuse in the notification pop-up or on the screen, and issue salary certificates and commission slips.
     - **Follow-ups (`follow-ups.tsx`):** overdue, today, later and no date.
     - **Bank logins (`bank-logins.tsx`):** live at banks, in all, and a badge per status.
   - **Below the working day:** unread notifications, then the owner block (needs you now, business today, team) or *Coming up* for staff, and the office desk.

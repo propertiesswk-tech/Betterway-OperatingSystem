@@ -25,9 +25,12 @@ import {
 } from 'lucide-react';
 import {
   ACADEMY_MODULES,
+  CALL_SCRIPTS,
+  CLIENT_SCENARIOS,
   CAPSTONE_EXAM_QUESTIONS,
   ENCYCLOPEDIA_ARTICLES,
   FREE_CERTIFIED_COURSES,
+  HOW_TO_GUIDES,
   INTERACTIVE_DEAL_LABS,
   JARGONS_DICTIONARY,
   MORTGAGE_ACADEMY_LIBRARY,
@@ -41,9 +44,10 @@ import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import { PageHeader, SectionCard } from '../../ui/kit';
 import { MetricTile, StatusPill, fmtAed } from '../../components/os/UiKit';
+import { HowToTab, ModulesTab, ScenariosTab, ScriptsTab } from '../../components/academy/AcademyStudy';
 import { AnimatedTabRail, CorporateActionButton, SpotlightSurface } from '../../components/motion/CorporatePrimitives21';
 
-type AcademyTab = 'videos' | 'library' | 'courses' | 'capstone' | 'commission' | 'phrasebook';
+type AcademyTab = 'modules' | 'scenarios' | 'scripts' | 'howto' | 'videos' | 'library' | 'courses' | 'capstone' | 'commission' | 'phrasebook';
 
 const VIDEO_DONE_STORAGE_KEY = 'bw_academy_videos_done_v2';
 const EXT_COURSES_STORAGE_KEY = 'bw_academy_ext_courses_v2';
@@ -151,7 +155,7 @@ export function AcademyPage() {
   const { user } = useMeta();
   const toast = useToast();
 
-  const [tab, setTab] = useState<AcademyTab>('videos');
+  const [tab, setTab] = useState<AcademyTab>('modules');
 
   // 1. Video Masterclasses state
   const [activeLessonId, setActiveLessonId] = useState(SALES_CLASS_LESSONS[0]!.id);
@@ -399,7 +403,7 @@ export function AcademyPage() {
       <PageHeader
         eyebrow="Certification · Video Masterclasses · Institutional Library"
         title="Betterway Mortgage Academy"
-        subtitle="6 HD Video Masterclasses, 11 real PPTX/PDF Playbooks, 18 Free Certified Courses & 30-60-90 Roadmaps, 12-Q Capstone Certificate, Shared Commission Lab & 6-Language Client Phrasebook."
+        subtitle="Course modules with tests, client scenarios, call scripts and how-to guides, plus videos, slide decks, certified courses and the final exam."
         badge={<GraduationCap className="w-5 h-5 text-[#0E6954]" />}
         actions={
           <div className="flex flex-wrap items-center gap-2 no-print">
@@ -416,6 +420,10 @@ export function AcademyPage() {
           value={tab}
           onChange={setTab}
           tabs={[
+            { id: 'modules', label: 'Course Modules', icon: <BookOpen className="w-3.5 h-3.5" />, count: ACADEMY_MODULES.length },
+            { id: 'scenarios', label: 'Client Scenarios', icon: <Target className="w-3.5 h-3.5" />, count: CLIENT_SCENARIOS.length },
+            { id: 'scripts', label: 'Call Scripts', icon: <MessageSquareWarning className="w-3.5 h-3.5" />, count: CALL_SCRIPTS.length },
+            { id: 'howto', label: 'How to Use OS & App', icon: <CheckCircle2 className="w-3.5 h-3.5" />, count: HOW_TO_GUIDES.length },
             { id: 'videos', label: 'Video Masterclasses', icon: <Video className="w-3.5 h-3.5" />, count: SALES_CLASS_LESSONS.length },
             { id: 'library', label: 'Slide Decks & Playbooks', icon: <Download className="w-3.5 h-3.5" />, count: LIBRARY_ASSETS.length },
             { id: 'courses', label: '18 Courses & 30-60-90', icon: <FileBadge2 className="w-3.5 h-3.5" />, count: FREE_CERTIFIED_COURSES.length },
@@ -429,6 +437,10 @@ export function AcademyPage() {
       {/* ================================================================
           TAB 1: VIDEO MASTERCLASSES (6 REAL HD MP4 + REAL POSTERS)
          ================================================================ */}
+      {tab === 'modules' && <ModulesTab />}
+      {tab === 'scenarios' && <ScenariosTab />}
+      {tab === 'scripts' && <ScriptsTab />}
+      {tab === 'howto' && <HowToTab />}
       {tab === 'videos' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="lg:col-span-2 space-y-4">
@@ -784,23 +796,6 @@ export function AcademyPage() {
                   </div>
                 );
               })}
-            </div>
-          </SectionCard>
-
-          {/* 8 Core Internal Curriculum Modules */}
-          <SectionCard title={`8 Core Betterway Underwriting Modules (${ACADEMY_MODULES.length})`}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              {ACADEMY_MODULES.map((m) => (
-                <div key={m.id} className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-sm">
-                      {m.number}. {m.title}
-                    </span>
-                    <StatusPill label={`${m.durationMin}m · ${m.level}`} tone="slate" />
-                  </div>
-                  <p className="opacity-80">{m.summary}</p>
-                </div>
-              ))}
             </div>
           </SectionCard>
         </div>
@@ -1259,7 +1254,10 @@ export function AcademyPage() {
                         <StatusPill label={art.category} tone="slate" />
                       </div>
                       <p className="font-semibold text-[#0E6954] dark:text-[#8ADBC4]">{art.tldr}</p>
-                      <p className="opacity-80 leading-relaxed">{art.body[0]}</p>
+                      {art.body.map((p) => (
+                        <p key={p} className="opacity-80 leading-relaxed">{p}</p>
+                      ))}
+                      <p className="leading-relaxed"><strong>Tip:</strong> {art.advisorTip}</p>
                     </div>
                   ))}
                 </div>
@@ -1295,7 +1293,7 @@ export function AcademyPage() {
 
           {refSubTab === 'labs' && (
             <div className="space-y-4">
-              <SectionCard title={`12 Objection Simulator Scenarios`}>
+              <SectionCard title={`Objection Simulator (${OBJECTION_SIMULATOR_SCENARIOS.length})`}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   {OBJECTION_SIMULATOR_SCENARIOS.map((obj) => {
                     const picked = objectionChoice[obj.id];
@@ -1331,7 +1329,7 @@ export function AcademyPage() {
                 </div>
               </SectionCard>
 
-              <SectionCard title="5 Interactive Deal Structuring Labs">
+              <SectionCard title={`Deal Structuring Labs (${INTERACTIVE_DEAL_LABS.length})`}>
                 <div className="space-y-4 text-xs">
                   {INTERACTIVE_DEAL_LABS.map((lab) => {
                     const picked = labChoice[lab.id];

@@ -106,6 +106,7 @@ export const SIDEBAR_CATALOG: readonly SidebarCatalogFolder[] = [
     subtitle: 'Staff, attendance, documents and training',
     items: [
       { id: 'sb-op-team-hr', label: 'Team & HR 360°', path: '/team', description: 'Staff files, WPS payroll and end-of-service.', keywords: ['staff', 'payroll', 'wps', 'eosb'] },
+      { id: 'sb-hr-desk', label: 'Leave & HR Documents', path: '/hr-desk', description: 'Ask for leave, approve leave, and issue salary certificates and commission slips.', keywords: ['leave', 'holiday', 'vacation', 'sick', 'salary certificate', 'commission slip'] },
       { id: 'sb-op-positions', label: 'Positions & Teams', path: '/e/positions', description: 'Positions, who holds them and how teams are built.' },
       { id: 'sb-op-reception-qr', label: 'Attendance QR', path: '/reception-qr', description: 'Reception QR check-in and the printable poster.', keywords: ['attendance', 'check-in', 'poster'] },
       { id: 'sb-op-field-visits', label: 'Field Visits GPS', path: '/field-duty', description: 'GPS check-in at banks, valuations and trustee offices.', keywords: ['field', 'gps', 'sos'] },

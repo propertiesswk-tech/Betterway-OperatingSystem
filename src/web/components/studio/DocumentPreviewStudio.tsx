@@ -72,6 +72,8 @@ export interface StudioSectionItem {
 }
 
 export interface StudioDocumentPayload {
+  /** 'staff' documents (HR) leave out the client and advisor block. */
+  audience?: 'client' | 'staff';
   title: string;
   subtitle?: string;
   docCategory?: string;
@@ -509,6 +511,7 @@ export function DocumentPreviewStudio({
       ...DEFAULT_STUDIO_VISIBILITY,
       ...saved.visibility,
       showSignatureBlock: doc.showSignatureBlock ?? saved.visibility.showSignatureBlock,
+      ...(doc.audience === 'staff' ? { showClientBlock: false } : {}),
     });
     setCompanyName(BW_COMPANY_NAME);
     setDocCategory(doc.docCategory || 'UAE MORTGAGE ADVISORY');
@@ -809,6 +812,7 @@ export function DocumentPreviewStudio({
 
   const getHtml = (forWord = false) =>
     buildStandaloneLetterheadHtml({
+      audience: doc.audience,
       docTitle: title || doc.title,
       docSubtitle: subtitle || undefined,
       docCategory,
@@ -958,7 +962,7 @@ export function DocumentPreviewStudio({
       lines.push(`${companyName} | DET ${BW_DET_LICENCE} | DUL ${BW_DUL_NUMBER}`);
     }
     if (vis.showContactBar) {
-      lines.push(`${BW_FEE_POLICY} · ${BW_COMPANY_PHONE} · ${BW_COMPANY_PRIMARY_WEBSITE}`);
+      lines.push(`${doc.audience === 'staff' ? '' : `${BW_FEE_POLICY} · `}${BW_COMPANY_PHONE} · ${BW_COMPANY_PRIMARY_WEBSITE}`);
     }
     return lines.join('\n');
   };
@@ -1731,6 +1735,7 @@ export function DocumentPreviewStudio({
 
             <div className="max-w-[820px] mx-auto">
               <CorporateLetterheadShell
+                audience={doc.audience}
                 docTitle={title || doc.title}
                 docSubtitle={subtitle || undefined}
                 docCategory={docCategory}
@@ -1849,7 +1854,7 @@ export function DocumentPreviewStudio({
                 {vis.showExecutiveSummary && (resolvedSummary || inlineEditMode) && (
                   <div className="rounded-xl bg-[#EDF7F4] border-l-4 border-l-[#0E6954] p-3.5 text-xs text-[#0B1320]">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-[#0E6954] mb-1">
-                      Executive Summary
+                      {doc.audience === 'staff' ? 'Statement' : 'Executive Summary'}
                     </div>
                     {inlineEditMode ? (
                       <textarea
@@ -2221,7 +2226,7 @@ export function DocumentPreviewStudio({
                 {/* Advisor Note */}
                 {vis.showNotes && (advisorNote || inlineEditMode) && (
                   <div className="rounded-xl bg-[#FAF5E8] border border-[#E6D6AA] p-3 text-xs text-[#5B4D2A]">
-                    <div className="font-bold mb-0.5">Advisor Note:</div>
+                    <div className="font-bold mb-0.5">{doc.audience === 'staff' ? 'Note' : 'Advisor Note'}:</div>
                     {inlineEditMode ? (
                       <textarea
                         rows={2}
