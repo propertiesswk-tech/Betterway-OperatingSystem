@@ -126,6 +126,7 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
         { key: 'team', icon: 'team', label: 'Team', onPress: () => router.navigate('/team') },
         { key: 'desk', icon: 'pipeline', label: 'Advisor desk', onPress: () => router.push('/advisor-desk') },
         { key: 'elig', icon: 'approvals', label: 'Eligibility', onPress: () => router.push('/calculator') },
+        { key: 'proposal', icon: 'doc', label: 'Proposal', onPress: () => router.push({ pathname: '/calculator', params: { tab: 'proposal' } }) },
         { key: 'calc', icon: 'calculator', label: 'Calculator', onPress: () => router.push('/mortgage-calculator') },
         { key: 'academy', icon: 'book', label: 'Academy', onPress: () => router.push('/academy') },
         { key: 'utilities', icon: 'bolt', label: 'Utilities', onPress: () => router.push('/utilities') },
@@ -142,6 +143,13 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
           allowed: hasPerm(['mortgage.eligibility_run', 'crm.cold_calling_desk']),
         },
         { key: 'elig', icon: 'approvals', label: 'Eligibility', onPress: () => router.push('/calculator'), allowed: hasPerm('mortgage.calculators_access') },
+        {
+          key: 'proposal',
+          icon: 'doc',
+          label: 'Proposal',
+          onPress: () => router.push({ pathname: '/calculator', params: { tab: 'proposal' } }),
+          allowed: hasPerm('mortgage.proposal_generate'),
+        },
         {
           key: 'calc',
           icon: 'calculator',

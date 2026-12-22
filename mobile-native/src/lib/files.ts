@@ -1,8 +1,9 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
 
-import { api, getAuthToken, nativeClientHeaders } from './api';
+import { api, getAuthToken, httpErrorText, nativeClientHeaders } from './api';
 import { getActiveApiBaseUrl } from './config';
 
 function safeDownloadName(raw: string): string {
@@ -34,6 +35,34 @@ export async function downloadAndShare(path: string, filename: string, mimeType:
     headers: { ...nativeClientHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });
   await safeShareFile(file.uri, { mimeType, dialogTitle: safeName });
+}
+
+/** Post the figures on screen, get the finished file back (the proposal workbook), and open the share sheet. */
+export async function postAndShare(path: string, body: unknown, filename: string, mimeType: string) {
+  const token = getAuthToken();
+  const res = await fetch(`${getActiveApiBaseUrl()}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...nativeClientHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(httpErrorText(res.status, data.error));
+  }
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const safeName = safeDownloadName(filename);
+  if (Platform.OS === 'web') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+    a.download = safeName;
+    a.click();
+    return;
+  }
+  const dir = new Directory(Paths.cache, 'downloads');
+  if (!dir.exists) dir.create();
+  const target = new File(dir, safeName);
+  await target.write(bytes);
+  await safeShareFile(target.uri, { mimeType, dialogTitle: safeName });
 }
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

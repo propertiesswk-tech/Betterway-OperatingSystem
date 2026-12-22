@@ -84,13 +84,13 @@ export function CustomSectionBlocks({
   allowAllStaff?: boolean;
   compact?: boolean;
 }) {
-  const { canEdit, editMode, getCustomSections, saveCustomSections } = useUiCustomiser();
+  const { canEdit, canCustomise, editMode, getCustomSections, saveCustomSections } = useUiCustomiser();
   const blocks = getCustomSections(scope);
   const [newTitle, setNewTitle] = useState('');
   const [newKind, setNewKind] = useState<CustomSectionBlockItem['kind']>('note');
   const [showBuilder, setShowBuilder] = useState(false);
 
-  const permitted = allowAllStaff || canEdit;
+  const permitted = canEdit || (allowAllStaff && canCustomise);
   const visibleBlocks = blocks.filter((b) => !b.hidden || editMode || showBuilder);
 
   if (visibleBlocks.length === 0 && !editMode && !showBuilder && !permitted) return null;

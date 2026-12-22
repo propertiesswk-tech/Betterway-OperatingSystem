@@ -65,12 +65,12 @@ const CHANNEL_DEFAULTS: Record<
   mobile: {
     appName: 'Betterway Mortgages OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.7.0',
-    defaultBuild: 59,
+    defaultVersion: '4.8.0',
+    defaultBuild: 60,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Betterway OS v4.7.0 — Eligibility and the Mortgage calculator on Home and on every case: bank-by-bank eligibility, the monthly instalment, cash to buy and a year-by-year repayment table, exact to the fils',
+    defaultNotes: 'Betterway OS v4.8.0 — The full Mortgage Desk on the phone: eligibility for every bank with policy overrides, and the Proposal Studio (choose 1 to 3 banks, edit every rate and fee, save, PDF, Excel, WhatsApp); Eligibility and the Mortgage calculator on Home and on every case: bank-by-bank eligibility, the monthly instalment, cash to buy and a year-by-year repayment table, exact to the fils',
   },
   inside: {
     appName: 'Betterway Inside',

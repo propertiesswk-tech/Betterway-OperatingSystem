@@ -106,6 +106,7 @@ export function CustomiseUiDrawer() {
   const {
     config,
     canEdit,
+    canCustomise,
     editMode,
     setEditMode,
     dirty,
@@ -130,7 +131,7 @@ export function CustomiseUiDrawer() {
   const [tab, setTab] = useState<'theme' | 'sidebar' | 'widgets'>('theme');
   const [expandedFolder, setExpandedFolder] = useState<string>('my_day');
 
-  if (!drawerOpen) return null;
+  if (!drawerOpen || !canCustomise) return null;
 
   const handleResetEverything = async () => {
     resetPrefs();

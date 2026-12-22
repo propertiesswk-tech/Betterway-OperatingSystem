@@ -65,6 +65,7 @@ export default function CaseDetail() {
     employment: c.employment_profile || c.borrower_profile,
     client: c.borrower_name,
     caseCode: c.case_code,
+    caseId: c.id,
   };
 
   const openNewTask = () =>
@@ -250,6 +251,16 @@ export default function CaseDetail() {
                       style={{ flexGrow: 1, minWidth: 130 }}
                       onPress={() => router.push({ pathname: '/calculator', params: clientFigures })}
                     />
+                    {hasPerm('mortgage.proposal_generate') ? (
+                      <Button
+                        small
+                        kind="secondary"
+                        icon="doc"
+                        title="Proposal"
+                        style={{ flexGrow: 1, minWidth: 130 }}
+                        onPress={() => router.push({ pathname: '/calculator', params: { ...clientFigures, tab: 'proposal' } })}
+                      />
+                    ) : null}
                     <Button
                       small
                       kind="secondary"

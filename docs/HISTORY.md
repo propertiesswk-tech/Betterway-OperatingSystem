@@ -6,6 +6,18 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Phone app 4.8.0 (build 60): the full Mortgage Desk, with the Proposal Studio (`mobile-native`):**
+  - **Eligibility** (`/calculator`) now has every OS field: all panel banks, bank profile, ready or off-plan, Islamic or conventional, bonus and rent, self-employed income methods and the policy overrides (stress rate, DBR, LTV, income multiple, age). *Propose the top 3 banks* and *Add to proposal* carry banks over.
+  - **Proposal studio** (`/calculator?tab=proposal`, needs `mortgage.proposal_generate`): 1 to 3 banks chosen from the full list or typed by hand; every rate, year, margin, fee, insurance, cashback and closing fee can be edited; loan by eligibility, maximum LTV or typed. The comparison follows each change. *Save proposal* writes the same record as the OS.
+  - **Preview, edit and send:** any line can be reworded or hidden and totals follow, then PDF on the letterhead or WhatsApp; Excel from the same workbook as the OS. *Hide bank names* works as on the OS.
+  - **Opened from** Home, *Utilities*, *Profile* and every case (*Proposal*), with the case's figures. Company figures of a self-employed client start empty, so the monthly income counts until they are typed.
+  - **One engine (`src/shared/mortgage/desk.ts`):** the bank list, 24-bank grid, loan plan, saved payload, 5-year cost and both documents moved out of `MortgageDeskPage.tsx` into one file that the web page and the app both run. The OS page shows the same figures as before.
+  - **Fixed with it:** hiding the bank name EIB also changed the word "EIBOR" in client documents. Names are now replaced as whole words, on the OS and in the app.
+  - Version pins, release notes and tests follow 4.8.0 / 60. Covered in `tests/mortgage-desk-app.ts` and `tests/mobile-native-parity.ts`.
+- **Customise UI is not for advisors (`tools.ui_customise`, `src/shared/rbac-matrix.ts`):** Owners, Office Admin, managers, HR and Marketing & IT keep it. An Owner can give or remove it for one person in *Roles & Access*.
+  - Without it, the menu desk, the `/customise-ui` page, the *Customise Theme & RTL* drawer and the field, column and section editors on the Mortgage Desk are hidden, and menu changes that browser kept earlier are dropped. Everyone keeps the light/dark and Arabic/English switches.
+  - Publishing for all staff stays with Owners and Office Admin (`/api/office/ui-customisation`).
+  - Covered in `tests/sidebar-pipeline.ts` and `tests/strict-rbac-enforcement.ts`.
 - **Pages a person cannot open are hidden (`src/shared/entity-access.ts`):** the menu checked only the RBAC matrix, while the server also needs view access to the record's module, so Team Managers and Advisors were shown closing pages that answered *You do not have view access to disbursal*.
   - The sidebar, Home, launcher, search, page guard and *Sales & Disbursal* tabs now use the record types `/api/meta` lists for the person; the Owner access previews and onboarding kits use the same rule. No access rights change.
   - By default FOL, Developer NOC, Manager Cheques and DLD Transfer are hidden from Team Managers and Advisors, and Withdrawals & Refunds from Team Managers. An Owner grant of a permission for that module shows them again.

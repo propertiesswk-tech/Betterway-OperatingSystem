@@ -431,7 +431,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER', 'OPERATIONS_MANAGER'],
   },
 
-  // 7. Tools, Comms, CMS & Backups (11)
+  // 7. Tools, Comms, CMS & Backups (12)
   {
     key: 'tools.document_word_pdf_studio',
     moduleId: 'tools_backups',
@@ -494,6 +494,13 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     label: 'Access Betterway Mortgage Academy',
     description: 'Watch CBUAE masterclasses, download study decks & take certification quizzes.',
     defaultRoles: ALL,
+  },
+  {
+    key: 'tools.ui_customise',
+    moduleId: 'tools_backups',
+    label: 'Use Customise UI',
+    description: 'Open Customise UI and the field, column and section editors. Only Owners and Office Admin publish for all staff.',
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'HR_MANAGER', 'IT_MARKETING'],
   },
   {
     key: 'tools.mobile_app_downloads',
@@ -723,7 +730,7 @@ export const MODULE_TO_RBAC_PERMS: Readonly<Record<string, readonly string[]>> =
 /**
  * The permission each sidebar desk needs (ids from `SIDEBAR_CATALOG` in `sidebar-catalog.ts`),
  * kept equal to the desk's route guard in `ROUTE_PERMISSIONS` so a link never opens onto
- * "Access restricted". Desks left out (`sb-pin-home`, `sb-pin-my-team`, `sb-ts-customise`)
+ * "Access restricted". Desks left out (`sb-pin-home`, `sb-pin-my-team`)
  * are open to every signed-in staff member; an empty list means the same.
  */
 export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> = {
@@ -805,6 +812,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'sb-ts-staff-accounts': 'governance.admin_console',
   'sb-ts-roles': 'governance.admin_console',
   'sb-ts-integrations': 'tools.integrations_manage',
+  'sb-ts-customise': 'tools.ui_customise',
   'sb-ts-backups': 'tools.master_backup_export',
   'sb-ts-audit': 'governance.admin_console',
 
@@ -905,6 +913,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
   { prefix: '/ai-training', permission: 'tools.academy_access' },
   { prefix: '/academy', permission: 'tools.academy_access' },
   { prefix: '/ai', permission: 'tools.ai_copilot' },
+  { prefix: '/customise-ui', permission: 'tools.ui_customise' },
   { prefix: '/mobile-apps', permission: 'tools.mobile_app_downloads' },
   { prefix: '/integrations', permission: 'tools.integrations_manage' },
   { prefix: '/automations', permission: ['governance.admin_console', 'crm.routing_rules_manage'] },
@@ -918,7 +927,6 @@ const ALWAYS_ALLOWED_PREFIXES = [
   '/onboarding-kits',
   '/profile',
   '/my-work',
-  '/customise-ui',
   '/search',
   '/login',
   '/forgot-password',

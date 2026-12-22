@@ -89,7 +89,7 @@ const appJsonPath = path.join(MOBILE_DIR, 'app.json')
 assert.ok(fs.existsSync(appJsonPath), 'mobile-native/app.json must exist')
 const appJson = JSON.parse(readText(appJsonPath))
 assert.equal(appJson.expo.android.package, 'com.betterwaymortgages.os')
-assert.equal(appJson.expo.version, '4.7.0')
+assert.equal(appJson.expo.version, '4.8.0')
 assert.ok(appJson.expo.android.versionCode >= 53, `Expected versionCode >= 53, got ${appJson.expo.android.versionCode}`)
 assert.equal(appJson.expo.scheme, 'betterwayos')
 assert.equal(appJson.expo.userInterfaceStyle, 'light')
@@ -112,7 +112,7 @@ assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'patches/expo-callkit-telecom+1.0.
 // 3. package.json identity & Expo 58 dependencies
 const pkgJson = JSON.parse(readText(path.join(MOBILE_DIR, 'package.json')))
 assert.equal(pkgJson.name, 'betterway-mortgages-mobile')
-assert.equal(pkgJson.version, '4.7.0')
+assert.equal(pkgJson.version, '4.8.0')
 for (const dep of [
   'expo',
   'react-native',
@@ -156,7 +156,7 @@ assert.match(themeSrc, /#d7b158/i)
 assert.match(themeSrc, /const scheme = 'light'/)
 
 // 6. Byte-for-byte identical shared mortgage math modules (zero Node-only imports)
-const SHARED_FILES = ['types.ts', 'cbuae-math.ts', 'proposal-sheet.ts', 'proposal-rates.ts', 'eligibility.ts', 'uae-calculators.ts', 'banks.ts', 'workflow.ts'] as const
+const SHARED_FILES = ['types.ts', 'cbuae-math.ts', 'proposal-sheet.ts', 'proposal-rates.ts', 'eligibility.ts', 'uae-calculators.ts', 'banks.ts', 'workflow.ts', 'desk.ts'] as const
 for (const file of SHARED_FILES) {
   const srcPath = path.join(ROOT, 'src/shared/mortgage', file)
   const dstPath = path.join(MOBILE_DIR, 'src/lib/shared', file)
@@ -167,6 +167,11 @@ for (const file of SHARED_FILES) {
   const text = dstBuf.toString('utf8')
   assert.doesNotMatch(text, /from\s+['"]node:|require\(['"](?:node:|fs|path|crypto|os|child_process)/, `Node-only import found in ${file}`)
 }
+
+assert.ok(
+  fs.readFileSync(path.join(ROOT, 'src/shared/studio-recalc.ts')).equals(fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/shared/studio-recalc.ts'))),
+  'mobile-native/src/lib/shared/studio-recalc.ts must match src/shared/studio-recalc.ts, so previews recompute totals the same way',
+)
 
 // 7. LAUNCH.md privacy link & role-only governance
 const launchMdPath = path.join(MOBILE_DIR, 'LAUNCH.md')
@@ -387,5 +392,5 @@ assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'src/app/(app)/social-media.tsx'))
 assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'src/app/(app)/apps.tsx')), 'mobile-native apps.tsx must exist')
 
 console.log(
-  `PASS: mobile-native-parity verified (${mobileTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, ${SHARED_FILES.length} shared math modules byte-identical, com.betterwaymortgages.os v4.7.0 build 59, zero SWK/vercel leakage).`,
+  `PASS: mobile-native-parity verified (${mobileTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, ${SHARED_FILES.length} shared math modules byte-identical, com.betterwaymortgages.os v4.8.0 build 60, zero SWK/vercel leakage).`,
 )

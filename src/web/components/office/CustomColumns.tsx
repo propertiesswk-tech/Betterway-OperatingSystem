@@ -9,6 +9,7 @@ import {
 export function useCustomColumns(scope: string) {
   const {
     canEdit,
+    canCustomise,
     getCustomColumns,
     saveCustomColumns,
     getCustomColumnValue,
@@ -20,6 +21,7 @@ export function useCustomColumns(scope: string) {
   return {
     scope,
     canEdit,
+    canCustomise,
     columns,
     visibleColumns,
     saveColumns: (cols: CustomColumnDef[]) => saveCustomColumns(scope, cols),
@@ -89,7 +91,7 @@ export function CustomColumnsManager({
   const [label, setLabel] = useState('');
   const [type, setType] = useState<CustomColumnDef['type']>('text');
 
-  if (!allowAllStaff && !c.canEdit) return null;
+  if (!c.canEdit && !(allowAllStaff && c.canCustomise)) return null;
 
   const addColumn = () => {
     const clean = label.trim();

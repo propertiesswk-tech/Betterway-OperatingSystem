@@ -45,6 +45,7 @@ export default function Utilities() {
   ];
 
   const canCalc = hasPerm('mortgage.calculators_access');
+  const canPropose = hasPerm('mortgage.proposal_generate');
   const canReports = (isSupervisor(user) || user?.role === 'HR_MANAGER') && hasPerm(['tools.master_backup_export', 'finance.statements_view', 'cases.login_view_all']);
 
   const list = (items: Item[]) => (
@@ -86,7 +87,7 @@ export default function Utilities() {
 
       {canCalc ? (
         <>
-          <SectionHeader title={`CBUAE calculators & converters · ${CALCULATORS.length + 2}`} />
+          <SectionHeader title={`CBUAE calculators & converters · ${CALCULATORS.length + 2 + (canPropose ? 1 : 0)}`} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             <Card onPress={() => router.push('/calculator')} style={{ width: '48.5%' }}>
               <IconBubble name="approvals" color={t.success} size={32} />
@@ -97,6 +98,17 @@ export default function Utilities() {
                 Bank by bank · checks
               </Txt>
             </Card>
+            {canPropose ? (
+              <Card onPress={() => router.push({ pathname: '/calculator', params: { tab: 'proposal' } })} style={{ width: '48.5%' }}>
+                <IconBubble name="doc" color={t.accent} size={32} />
+                <Txt variant="bodyStrong" style={{ marginTop: space.sm }}>
+                  Proposal studio
+                </Txt>
+                <Txt variant="caption" tone="faint" numberOfLines={1}>
+                  1 to 3 banks · PDF, Excel
+                </Txt>
+              </Card>
+            ) : null}
             <Card onPress={() => router.push('/mortgage-calculator')} style={{ width: '48.5%' }}>
               <IconBubble name="calculator" color={t.primary} size={32} />
               <Txt variant="bodyStrong" style={{ marginTop: space.sm }}>
