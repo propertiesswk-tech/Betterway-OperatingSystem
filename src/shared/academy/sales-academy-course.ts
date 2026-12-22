@@ -5,6 +5,8 @@
  * 18 Verified Free External Certified Courses (Positions-Only, Zero Personal Names).
  */
 
+import { EXTRA_LABS, EXTRA_OBJECTIONS } from './academy-extended';
+
 export interface SalesLessonSection {
   heading: string;
   body: string[];
@@ -874,6 +876,7 @@ export const OBJECTION_SIMULATOR_SCENARIOS: readonly ObjectionScenario[] = [
       '“Completely respect that — we never run sales pitches inside workplaces. Our 45-minute session is strictly educational UAE financial literacy: rent-vs-buy math, how credit card limits affect CBUAE DBR, actual DLD closing budgets, and Form F deposit protection. Zero product selling, zero mandatory forms — employees simply leave better informed and can opt in privately later if they wish.”',
     keyMathOrRule: 'HR-to-HR Education First: Pure CBUAE literacy converts 25%–35% of attendees into warm voluntary Enquiries.',
   },
+  ...EXTRA_OBJECTIONS,
 ];
 
 export const INTERACTIVE_DEAL_LABS: readonly DealStructuringLab[] = [
@@ -1014,6 +1017,7 @@ export const INTERACTIVE_DEAL_LABS: readonly DealStructuringLab[] = [
     bankStrategy: 'Start pre-approval today (valid 60–90 days), coordinate valuation right as developer opens snagging/access, and share Betterway-OffPlan-90-Day-Handover-Timeline.pdf.',
     closingLine: '“Because you already paid 60% during construction, the bank can fund 100% of your final AED 880,000 handover balance with zero extra deposit needed — let’s lock pre-approval now so you beat the developer’s deadline.”',
   },
+  ...EXTRA_LABS,
 ];
 
 export const FREE_CERTIFIED_COURSES: readonly FreeCertifiedCourse[] = [

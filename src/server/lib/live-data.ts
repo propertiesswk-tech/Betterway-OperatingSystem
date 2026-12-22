@@ -19,6 +19,7 @@ const AREAS: [RegExp, string][] = [
   [/^\/api\/(v1\/office|home\/notes)(\/|$)/, 'office'],
   [/^\/api\/(seal-approvals|decisions|owner-suite\/decisions|e\/approvals)(\/|$)/, 'approvals'],
   [/^\/api\/v1\/files(\/|$)/, 'files'],
+  [/^\/api\/hr-desk(\/|$)/, 'hr'],
 ]
 
 /** Areas a write to `path` changes, or null when phones need no refresh. */

@@ -10,7 +10,9 @@ import {
   syncLiveNotificationsAndBadge,
   type PopupAlert,
 } from '@/lib/notifications-engine';
+import { leaveIdFromLink } from '@/lib/shared/hr-desk';
 import { radius, space, useTheme, type Theme } from '@/lib/theme';
+import { LeaveDecision } from './hr/leave-decision';
 import { Icon, type IconName } from './icon';
 import { Button, Txt } from './ui';
 
@@ -119,6 +121,7 @@ export function NotificationPopup({ userId }: { userId?: string }) {
   const s = kindStyle(current.kind, t);
   const owner = current.kind === 'owner';
   const more = queue.length - 1;
+  const leaveId = current.kind === 'approval' ? leaveIdFromLink(current.href) : null;
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={dismiss}>
@@ -162,10 +165,20 @@ export function NotificationPopup({ userId }: { userId?: string }) {
               </Txt>
             ) : null}
             <View style={{ gap: space.sm, marginTop: space.sm }}>
+              {leaveId != null ? (
+                <LeaveDecision
+                  key={leaveId}
+                  leaveId={leaveId}
+                  onDone={() => {
+                    markRead(current.id);
+                    dismiss();
+                  }}
+                />
+              ) : null}
               <Button
-                title="Open"
+                title={leaveId != null ? 'See details' : 'Open'}
                 icon="arrow"
-                kind={owner ? 'gold' : 'primary'}
+                kind={leaveId != null ? 'secondary' : owner ? 'gold' : 'primary'}
                 onPress={() => {
                   const target = mapWebHrefToNativeRoute(current.href, userId);
                   markRead(current.id);

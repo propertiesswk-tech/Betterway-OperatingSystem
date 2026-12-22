@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Bell, BellRing, CheckCheck, ClipboardList, Crown, Info, Siren, X } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
 import { fmtRelativeTime } from '../lib/format';
+import { leaveIdFromLink } from '@shared/hr-documents';
+import { LeaveDecision } from './hr/LeaveDecision';
 
 interface NotifRow {
   id: number | string;
@@ -157,6 +159,10 @@ export function LiveNotifications() {
         const since = lastSeenId.current;
         const fresh = list.filter((r) => Number(r.id) > since && !r.read_at).reverse();
         if (fresh.length) announce(fresh);
+      } else {
+        // First load: leave requests still waiting for this approver pop up again, so none is forgotten overnight.
+        const waiting = list.filter((r) => r.kind === 'approval' && !r.read_at && leaveIdFromLink(r.link) != null).reverse();
+        if (waiting.length && popupsRef.current) setQueue((prev) => [...prev, ...waiting.filter((r) => !prev.some((p) => String(p.id) === String(r.id)))]);
       }
       noteSeen(list);
       setRows(list);
@@ -291,6 +297,7 @@ export function LiveNotifications() {
 
   const style = current ? styleFor(current.kind) : null;
   const Icon = style?.icon ?? Bell;
+  const leaveId = current?.kind === 'approval' ? leaveIdFromLink(current.link) : null;
 
   return (
     <div className="relative" ref={ref}>
@@ -420,6 +427,18 @@ export function LiveNotifications() {
                 </p>
               )}
             </div>
+            {leaveId != null && (
+              <div className="px-5 pb-4">
+                <LeaveDecision
+                  key={leaveId}
+                  leaveId={leaveId}
+                  onDone={() => {
+                    void markRead(current.id);
+                    nextPopup();
+                  }}
+                />
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] px-5 py-3">
               <button
                 type="button"

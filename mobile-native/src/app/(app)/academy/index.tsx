@@ -1,8 +1,8 @@
-import { router, Stack } from 'expo-router';
-import { useState } from 'react';
+import { router, Stack, type Href } from 'expo-router';
+import { useState, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, TextInput, View } from 'react-native';
 
-import { Badge, Card, ErrorBanner, KpiTile, ProgressBar, Segmented, Skeleton, Txt } from '@/components/ui';
+import { Badge, Button, Card, Chip, ErrorBanner, KpiTile, ProgressBar, Skeleton, Txt } from '@/components/ui';
 import { Brand, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
@@ -30,6 +30,7 @@ interface EncyclopediaArticle {
   category: string;
   title: string;
   tldr: string;
+  body: string[];
   advisorTip: string;
 }
 
@@ -48,6 +49,42 @@ interface ProgressRow {
   completed_at: string;
 }
 
+interface ClientScenario {
+  id: string;
+  group: string;
+  title: string;
+  client: string;
+  ask: string[];
+  numbers: string[];
+  plan: string[];
+  avoid: string;
+}
+
+interface CallScript {
+  id: string;
+  title: string;
+  when: string;
+  lines: { who: string; text: string }[];
+  tip: string;
+}
+
+interface HowToGuide {
+  id: string;
+  place: string;
+  title: string;
+  why: string;
+  steps: string[];
+  appPath?: string;
+}
+
+interface Objection {
+  id: string;
+  persona: string;
+  objection: string;
+  winningScript: string;
+  keyMathOrRule: string;
+}
+
 interface AcademyPayload {
   ok: boolean;
   courses: AcademyModuleSummary[];
@@ -55,11 +92,55 @@ interface AcademyPayload {
   encyclopedia: EncyclopediaArticle[];
   jargons: JargonEntry[];
   progress: ProgressRow[];
+  objectionScenarios?: Objection[];
+  clientScenarios?: ClientScenario[];
+  callScripts?: CallScript[];
+  howToGuides?: HowToGuide[];
+}
+
+type Tab = 'courses' | 'scenarios' | 'scripts' | 'objections' | 'howto' | 'sales' | 'encyclopedia';
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'courses', label: 'Modules' },
+  { value: 'scenarios', label: 'Client scenarios' },
+  { value: 'scripts', label: 'Call scripts' },
+  { value: 'objections', label: 'Objections' },
+  { value: 'howto', label: 'How to use' },
+  { value: 'sales', label: 'Sales lessons' },
+  { value: 'encyclopedia', label: 'Encyclopedia' },
+];
+
+function Lines({ title, items }: { title: string; items: string[] }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Txt variant="bodyStrong">{title}</Txt>
+      {items.map((i) => (
+        <Txt key={i}>• {i}</Txt>
+      ))}
+    </View>
+  );
+}
+
+/** A card that shows the question first and the answer after a tap. */
+function Reveal({ caption, title, intro, children }: { caption?: string; title: string; intro?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card style={{ gap: space.md }}>
+      {caption ? (
+        <Txt variant="caption" tone="muted">
+          {caption}
+        </Txt>
+      ) : null}
+      <Txt variant="bodyStrong">{title}</Txt>
+      {intro ? <Txt>{intro}</Txt> : null}
+      {open ? children : null}
+      <Button small kind="secondary" title={open ? 'Hide' : 'Show'} onPress={() => setOpen(!open)} />
+    </Card>
+  );
 }
 
 export default function MortgageAcademyScreen() {
   const t = useTheme();
-  const [tab, setTab] = useState<'courses' | 'sales' | 'encyclopedia'>('courses');
+  const [tab, setTab] = useState<Tab>('courses');
   const [query, setQuery] = useState('');
   const academy = useApi<AcademyPayload>('/api/academy');
   const d = academy.data;
@@ -81,15 +162,11 @@ export default function MortgageAcademyScreen() {
       refreshControl={<RefreshControl refreshing={academy.refreshing} onRefresh={academy.refresh} tintColor={t.brand} />}>
       <Stack.Screen options={{ title: 'Mortgage Academy' }} />
 
-      <Segmented
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'courses', label: 'Core Modules' },
-          { value: 'sales', label: 'Sales Mastery' },
-          { value: 'encyclopedia', label: 'Encyclopedia' },
-        ]}
-      />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {TABS.map((x) => (
+          <Chip key={x.value} label={x.label} selected={x.value === tab} onPress={() => setTab(x.value)} />
+        ))}
+      </View>
 
       {academy.error && !d ? <ErrorBanner message={academy.error.message} onRetry={academy.reload} /> : null}
 
@@ -121,6 +198,56 @@ export default function MortgageAcademyScreen() {
             );
           })}
         </>
+      ) : tab === 'scenarios' ? (
+        <>
+          <Txt tone="muted">Read the client and decide what you would do. Then show the answer.</Txt>
+          {(d.clientScenarios ?? []).map((c) => (
+            <Reveal key={c.id} caption={c.group} title={c.title} intro={c.client}>
+              <Lines title="Ask" items={c.ask} />
+              <Lines title="Numbers" items={c.numbers} />
+              <Lines title="Plan" items={c.plan} />
+              <Txt>Avoid: {c.avoid}</Txt>
+            </Reveal>
+          ))}
+        </>
+      ) : tab === 'scripts' ? (
+        <>
+          <Txt tone="muted">Read them aloud, then say them in your own words.</Txt>
+          {(d.callScripts ?? []).map((c) => (
+            <Reveal key={c.id} title={c.title} intro={c.when}>
+              {c.lines.map((l, i) => (
+                <View key={i} style={{ flexDirection: 'row', gap: space.sm }}>
+                  <Txt variant="caption" tone={l.who === 'You' ? 'accent' : 'muted'} style={{ width: 44, paddingTop: 2 }}>
+                    {l.who}
+                  </Txt>
+                  <Txt style={{ flex: 1 }}>{l.text}</Txt>
+                </View>
+              ))}
+              <Txt tone="muted">Tip: {c.tip}</Txt>
+            </Reveal>
+          ))}
+        </>
+      ) : tab === 'objections' ? (
+        <>
+          <Txt tone="muted">What would you answer? Say it aloud, then show a good reply.</Txt>
+          {(d.objectionScenarios ?? []).map((o) => (
+            <Reveal key={o.id} caption={o.persona} title={o.objection}>
+              <Txt>{o.winningScript}</Txt>
+              <Txt tone="muted">{o.keyMathOrRule}</Txt>
+            </Reveal>
+          ))}
+        </>
+      ) : tab === 'howto' ? (
+        (d.howToGuides ?? []).map((g) => (
+          <Reveal key={g.id} caption={g.place} title={g.title} intro={g.why}>
+            {g.steps.map((x, i) => (
+              <Txt key={x}>
+                {i + 1}. {x}
+              </Txt>
+            ))}
+            {g.appPath ? <Button small title="Open it" icon="arrow" onPress={() => router.push(g.appPath as Href)} /> : null}
+          </Reveal>
+        ))
       ) : tab === 'sales' ? (
         <>
           <Txt tone="muted">UAE mortgage advisory scripts, Dubai buyer case studies and underwriting masterclasses.</Txt>
@@ -164,7 +291,7 @@ export default function MortgageAcademyScreen() {
             .filter(
               (a) =>
                 !searchTerm ||
-                `${a.title} ${a.category} ${a.tldr} ${a.advisorTip}`.toLowerCase().includes(searchTerm),
+                `${a.title} ${a.category} ${a.tldr} ${a.body.join(' ')} ${a.advisorTip}`.toLowerCase().includes(searchTerm),
             )
             .map((a) => (
               <Card key={a.id} style={{ gap: 6 }}>
@@ -173,6 +300,11 @@ export default function MortgageAcademyScreen() {
                 </Txt>
                 <Txt variant="bodyStrong">{a.title}</Txt>
                 <Txt>{a.tldr}</Txt>
+                {a.body.map((p) => (
+                  <Txt key={p} tone="muted">
+                    {p}
+                  </Txt>
+                ))}
                 <Txt variant="caption" tone="muted">
                   Advisor tip: {a.advisorTip}
                 </Txt>
@@ -184,7 +316,7 @@ export default function MortgageAcademyScreen() {
                 !searchTerm ||
                 `${j.term} ${j.fullName} ${j.category} ${j.plainMeaning}`.toLowerCase().includes(searchTerm),
             )
-            .slice(0, 30)
+            .slice(0, 60)
             .map((j) => (
               <Card key={j.term} style={{ gap: 4 }}>
                 <Txt variant="bodyStrong">

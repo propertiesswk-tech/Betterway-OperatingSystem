@@ -129,6 +129,8 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
         { key: 'proposal', icon: 'doc', label: 'Proposal', onPress: () => router.push({ pathname: '/calculator', params: { tab: 'proposal' } }) },
         { key: 'calc', icon: 'calculator', label: 'Calculator', onPress: () => router.push('/mortgage-calculator') },
         { key: 'academy', icon: 'book', label: 'Academy', onPress: () => router.push('/academy') },
+        { key: 'leave', icon: 'clock', label: 'Leave', onPress: () => router.push('/hr/leave') },
+        { key: 'hrdocs', icon: 'money', label: 'HR papers', onPress: () => router.push('/hr/documents') },
         { key: 'utilities', icon: 'bolt', label: 'Utilities', onPress: () => router.push('/utilities') },
         { key: 'search', icon: 'search', label: 'Search', onPress: () => router.push('/search') },
       ]
@@ -158,6 +160,8 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
           allowed: hasPerm('mortgage.calculators_access'),
         },
         { key: 'academy', icon: 'book', label: 'Academy', onPress: () => router.push('/academy'), allowed: hasPerm('tools.academy_access') },
+        { key: 'leave', icon: 'clock', label: 'Leave', onPress: () => router.push('/hr/leave') },
+        { key: 'hrdocs', icon: 'money', label: 'HR papers', onPress: () => router.push('/hr/documents') },
         {
           key: 'field',
           icon: 'pin',

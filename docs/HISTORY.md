@@ -6,6 +6,13 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **HR desk and a larger Academy; phone app 4.9.0 (build 61):**
+  - **Leave & HR Documents** (`/hr-desk`, `src/server/routes/hr-desk.ts`; app: `hr/leave`, `hr/new-leave`, `hr/documents`): everyone requests leave in a pop-up form and opens their own documents. HR, Office Admin and Owners get each request as a pop-up with Approve and Refuse (a refusal needs a reason), see the balance and who else is away, and issue **salary certificates** and **commission slips**.
+  - **Approval rules:** `governance.hr_360_dossiers` decides leave; nobody except an Owner decides their own. Once one person has decided, the alert closes for the others. `governance.wps_payroll_eosb` issues documents.
+  - **Documents** (`hr_documents`, number `HRD-…`) are kept exactly as issued. A mistake is cancelled with a reason and issued again. The certificate uses the staff file only, and leaves out what is missing.
+  - **Academy** (`src/shared/academy/academy-extended.ts`, `academy-practice.ts`): 12 new modules (20 in all) that open in full with a test on the web too, 16 new articles, 12 objections, 5 deal labs, 20 client scenarios, 9 call scripts and 22 how-to guides for the OS and the app.
+  - **Corrected:** the Academy no longer says that banks finance the DLD fee and agent commission (ended 1 February 2025), and the Golden Visa text now sends clients to the authority for the current conditions.
+  - **Tests:** `tests/hr-desk.ts`, `tests/academy-content.ts`.
 - **Phone app 4.8.0 (build 60): the full Mortgage Desk, with the Proposal Studio (`mobile-native`):**
   - **Eligibility** (`/calculator`) now has every OS field: all panel banks, bank profile, ready or off-plan, Islamic or conventional, bonus and rent, self-employed income methods and the policy overrides (stress rate, DBR, LTV, income multiple, age). *Propose the top 3 banks* and *Add to proposal* carry banks over.
   - **Proposal studio** (`/calculator?tab=proposal`, needs `mortgage.proposal_generate`): 1 to 3 banks chosen from the full list or typed by hand; every rate, year, margin, fee, insurance, cashback and closing fee can be edited; loan by eligibility, maximum LTV or typed. The comparison follows each change. *Save proposal* writes the same record as the OS.

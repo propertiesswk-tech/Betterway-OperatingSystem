@@ -110,10 +110,11 @@ export function documentHtml(doc: EditableDocument): string {
   const x = (s: string) => esc(maskText(s, doc));
   const out: string[] = [];
   if (doc.subtitle) out.push(`<div class="sub">${x(doc.subtitle)}</div>`);
-  const people = [`Ref ${doc.referenceCode}`, doc.clientName && `Client: ${doc.clientName}`, `Advisor: ${doc.advisorName}`];
+  const staff = doc.audience === 'staff';
+  const people = [`Ref ${doc.referenceCode}`, doc.clientName && `Client: ${doc.clientName}`, `${staff ? 'Issued by' : 'Advisor'}: ${doc.advisorName}`];
   out.push(`<div class="sub">${people.filter(Boolean).map((p) => esc(String(p))).join(' · ')}</div>`);
   if (doc.executiveSummary.trim()) out.push(`<div class="sum">${x(doc.executiveSummary)}</div>`);
-  if (doc.showFigures) {
+  if (doc.showFigures && doc.metrics.length) {
     const cards = liveMetrics(doc).map((m) => `<div class="kpi"><span>${x(m.label)}</span><b>${x(m.value)}</b><span>${x(m.hint ?? '')}</span></div>`);
     out.push(`<div class="kpis">${cards.join('')}</div>`);
   }
@@ -132,8 +133,12 @@ export function documentHtml(doc: EditableDocument): string {
     );
     out.push(`<table${(s.headers?.length ?? 0) > 5 ? ' class="wide"' : ''}>${head}${body.join('')}</table>`);
   }
-  if (doc.note.trim()) out.push(`<h2>Advisor note</h2><p style="font-size:10pt">${x(doc.note)}</p>`);
-  if (doc.showSignatureBlock) out.push('<div class="sign"><div>Client signature &amp; date</div><div>Betterway advisor</div></div>');
+  if (doc.note.trim()) out.push(`<h2>${staff ? 'Note' : 'Advisor note'}</h2><p style="font-size:10pt">${x(doc.note)}</p>`);
+  if (doc.showSignatureBlock) {
+    const [left, right] = staff ? [`${esc(doc.advisorName)}<br/>Authorised signatory`, 'Company stamp'] : ['Client signature &amp; date', 'Betterway advisor'];
+    out.push(`<div class="sign"><div>${left}</div><div>${right}</div></div>`);
+  }
+  if (doc.disclaimerText?.trim()) out.push(`<p style="font-size:8.5pt;color:#646d67;margin-top:18px">${x(doc.disclaimerText)}</p>`);
   return out.join('\n');
 }
 
@@ -153,6 +158,7 @@ export function documentMessage(doc: EditableDocument): string {
     }
   }
   if (doc.note.trim()) lines.push(doc.note.trim(), '');
-  lines.push(`Ref ${doc.referenceCode}`, 'Estimate only. Banks confirm in writing.');
+  if (doc.audience === 'staff') lines.push(doc.executiveSummary, '', `Ref ${doc.referenceCode}`);
+  else lines.push(`Ref ${doc.referenceCode}`, 'Estimate only. Banks confirm in writing.');
   return maskText(lines.join('\n').replace(/\n{3,}/g, '\n\n'), doc);
 }

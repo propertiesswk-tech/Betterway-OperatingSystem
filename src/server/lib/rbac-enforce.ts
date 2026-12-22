@@ -428,6 +428,18 @@ export function resolveRequiredApiPermission(
   if (matchPrefix(pathOnly, '/api/v1/company-vault')) {
     return ['governance.company_staff_vault', 'governance.hr_360_dossiers', 'governance.admin_console']
   }
+  if (matchPrefix(pathOnly, '/api/hr-desk')) {
+    // Own leave and own documents are open to every member of staff (the route checks whose record it is).
+    if (
+      matchPrefix(pathOnly, '/api/hr-desk/me') ||
+      (pathOnly === '/api/hr-desk/leave' && method === 'POST') ||
+      /^\/api\/hr-desk\/leave\/\d+(\/cancel)?$/.test(pathOnly)
+    ) {
+      return null
+    }
+    if (matchPrefix(pathOnly, '/api/hr-desk/leave')) return 'governance.hr_360_dossiers'
+    return 'governance.wps_payroll_eosb'
+  }
   if (matchPrefix(pathOnly, '/api/team/dossiers')) {
     return 'governance.hr_360_dossiers'
   }

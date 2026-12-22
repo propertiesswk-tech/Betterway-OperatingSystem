@@ -86,6 +86,7 @@ const ExpensesPage = lazy(() => import('./pages/bw/ExpensesPage').then((m) => ({
 const CommissionsPage = lazy(() => import('./pages/bw/CommissionsPage').then((m) => ({ default: m.CommissionsPage })));
 const InvoiceDesignerPage = lazy(() => import('./pages/bw/InvoiceDesignerPage').then((m) => ({ default: m.InvoiceDesignerPage })));
 const CompliancePage = lazy(() => import('./pages/bw/CompliancePage').then((m) => ({ default: m.CompliancePage })));
+const HrDeskPage = lazy(() => import('./pages/bw/HrDeskPage').then((m) => ({ default: m.HrDeskPage })));
 const TeamPage = lazy(() => import('./pages/bw/TeamPage').then((m) => ({ default: m.TeamPage })));
 const WarningsPage = lazy(() => import('./pages/bw/WarningsPage').then((m) => ({ default: m.WarningsPage })));
 const MyWorkPage = lazy(() => import('./pages/bw/MyWorkPage').then((m) => ({ default: m.MyWorkPage })));
@@ -353,6 +354,7 @@ export function App() {
           <Route path="/finance/bank-import" element={<WrappedShellRoute><BankImportPage /></WrappedShellRoute>} />
           <Route path="/finance/year-end" element={<WrappedShellRoute><YearEndPage /></WrappedShellRoute>} />
           <Route path="/compliance" element={<WrappedShellRoute><CompliancePage /></WrappedShellRoute>} />
+          <Route path="/hr-desk" element={<WrappedShellRoute><HrDeskPage /></WrappedShellRoute>} />
           <Route path="/team" element={<WrappedShellRoute><TeamPage /></WrappedShellRoute>} />
           <Route path="/company-vault" element={<WrappedShellRoute><CompanyStaffVaultPage /></WrappedShellRoute>} />
           <Route path="/onboarding-kits" element={<WrappedShellRoute><OnboardingKitsPage /></WrappedShellRoute>} />

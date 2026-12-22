@@ -74,6 +74,8 @@ export interface CorporateLetterheadConfig {
 }
 
 export interface CorporateLetterheadShellProps {
+  /** 'staff' documents (HR) leave out the client fee line. */
+  audience?: 'client' | 'staff';
   docTitle: string;
   docSubtitle?: string;
   docCategory?: string;
@@ -140,6 +142,7 @@ export function getStyleTokens(style: LetterheadVisualStyle) {
 }
 
 export function CorporateLetterheadShell({
+  audience,
   docTitle,
   docSubtitle,
   docCategory = 'UAE MORTGAGE ADVISORY',
@@ -173,6 +176,7 @@ export function CorporateLetterheadShell({
   const formattedDate =
     issueDate ||
     new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const feeLine = audience === 'staff' ? '' : ` · ${BW_FEE_POLICY}`;
   const showLogo = config?.showLogo !== false;
   const showCompanyName = config?.showCompanyName !== false;
   const showLicenses = config?.showLicenses !== false;
@@ -253,7 +257,7 @@ export function CorporateLetterheadShell({
                 )}
                 {showLicenses && (
                   <div className="text-[11px] opacity-85">
-                    DET Licence {details.detLicence} · DUL {details.dulNumber} · {BW_FEE_POLICY}
+                    DET Licence {details.detLicence} · DUL {details.dulNumber}{feeLine}
                   </div>
                 )}
                 {showContactBar && (
@@ -325,7 +329,7 @@ export function CorporateLetterheadShell({
                 )}
                 {showLicenses && (
                   <div className="text-[10.5px] text-[#516075]">
-                    DET {details.detLicence} · DUL {details.dulNumber} · {BW_FEE_POLICY}
+                    DET {details.detLicence} · DUL {details.dulNumber}{feeLine}
                   </div>
                 )}
                 {showContactBar && (
@@ -557,7 +561,7 @@ export function CorporateLetterheadShell({
               </div>
               <div>{details.addressLine1}</div>
               <div>
-                {details.addressLine2} · {BW_FEE_POLICY}
+                {details.addressLine2}{feeLine}
               </div>
             </div>
             <div className="sm:text-center">
@@ -630,6 +634,7 @@ export interface StandaloneHtmlVisibility {
 }
 
 export interface StandaloneHtmlInput {
+  audience?: 'client' | 'staff';
   docTitle: string;
   docSubtitle?: string;
   docCategory?: string;
@@ -727,7 +732,7 @@ export function buildStandaloneLetterheadHtml(input: StandaloneHtmlInput): strin
   const summaryHtml =
     showExecutiveSummary && input.executiveSummary?.trim()
       ? `<div style="background:#EDF7F4;border-left:4px solid #0E6954;padding:10px 14px;border-radius:6px;margin:12px 0;font-size:12px;color:#0B1320">
-        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:#0E6954;margin-bottom:4px">Executive Summary</div>
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:#0E6954;margin-bottom:4px">${input.audience === 'staff' ? 'Statement' : 'Executive Summary'}</div>
         <div>${escHtml(input.executiveSummary).replace(/\n/g, '<br/>')}</div>
       </div>`
       : '';
@@ -792,7 +797,7 @@ export function buildStandaloneLetterheadHtml(input: StandaloneHtmlInput): strin
   const noteHtml =
     showNotes && input.advisorNote?.trim()
       ? `<div style="margin-top:16px;padding:10px 12px;background:#FAF5E8;border:1px solid #E6D6AA;border-radius:6px;font-size:11px;color:#5B4D2A">
-        <strong>Advisor Note:</strong> ${escHtml(input.advisorNote).replace(/\n/g, '<br/>')}
+        <strong>${input.audience === 'staff' ? 'Note' : 'Advisor Note'}:</strong> ${escHtml(input.advisorNote).replace(/\n/g, '<br/>')}
       </div>`
       : '';
 
@@ -881,7 +886,7 @@ export function buildStandaloneLetterheadHtml(input: StandaloneHtmlInput): strin
           <td style="vertical-align:middle">
             <div style="font-size:9.5px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:${headerFg === '#FFFFFF' ? '#ECD9A2' : '#0E6954'}">${escHtml(input.docCategory || 'UAE MORTGAGE ADVISORY')}</div>
             ${showCompanyName ? `<div style="font-size:17px;font-weight:800;margin-top:2px">${escHtml(details.name || BW_COMPANY_NAME)}</div>` : ''}
-            ${showLicenses ? `<div style="font-size:10.5px;opacity:0.88">DET Licence ${escHtml(details.detLicence || BW_DET_LICENCE)} · DUL ${escHtml(details.dulNumber || BW_DUL_NUMBER)} · ${escHtml(BW_FEE_POLICY)}</div>` : ''}
+            ${showLicenses ? `<div style="font-size:10.5px;opacity:0.88">DET Licence ${escHtml(details.detLicence || BW_DET_LICENCE)} · DUL ${escHtml(details.dulNumber || BW_DUL_NUMBER)}${input.audience === 'staff' ? '' : ` · ${escHtml(BW_FEE_POLICY)}`}</div>` : ''}
             ${showContactBar ? `<div style="font-size:10px;opacity:0.82;margin-top:2px">${escHtml(details.phone || BW_COMPANY_PHONE)} · ${escHtml(details.email || BW_COMPANY_EMAIL)} · ${escHtml(details.primaryWebsite || BW_COMPANY_PRIMARY_WEBSITE)}</div>` : ''}
             ${arabicHeaderExtra}
           </td>

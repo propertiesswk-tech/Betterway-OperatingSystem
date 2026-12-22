@@ -166,6 +166,7 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
   'sb-op-delete-requests': Trash2,
   // HR & Team
   'sb-op-team-hr': Users,
+  'sb-hr-desk': CalendarDays,
   'sb-op-positions': Network,
   'sb-op-reception-qr': QrCode,
   'sb-op-field-visits': MapPin,
@@ -247,6 +248,13 @@ export const QUICK_CREATE: QuickCreateItem[] = [
     subtitle: 'Open a case file',
     path: '/e/mortgage_cases/new',
     icon: Briefcase,
+  },
+  {
+    id: 'qc-leave',
+    label: 'Leave Request',
+    subtitle: 'Ask for holiday or sick leave',
+    path: '/hr-desk?new=leave',
+    icon: CalendarDays,
   },
 ];
 
