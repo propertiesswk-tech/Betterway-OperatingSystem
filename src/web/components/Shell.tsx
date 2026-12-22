@@ -88,6 +88,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { prefs, toggleTheme, updatePrefs, setDrawerOpen } = useUiCustomization();
   const {
     canEdit: canEditUi,
+    canCustomise,
     editMode: uiEditMode,
     toggleEditMode: toggleUiEditMode,
     isFolderHidden,
@@ -563,17 +564,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <User className="w-3.5 h-3.5" />
                   Profile, 2FA & Sessions
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    setDrawerOpen(true);
-                  }}
-                  className="w-full text-left flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer"
-                >
-                  <Palette className="w-3.5 h-3.5" />
-                  Customise Theme & RTL
-                </button>
+                {canCustomise && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      setDrawerOpen(true);
+                    }}
+                    className="w-full text-left flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer"
+                  >
+                    <Palette className="w-3.5 h-3.5" />
+                    Customise Theme & RTL
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -694,12 +697,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => {
+                    if (!canCustomise) return toggleTheme();
                     setMobileMenuOpen(false);
                     setDrawerOpen(true);
                   }}
                   className="flex-1 py-1.5 px-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] text-xs font-semibold"
                 >
-                  Theme / UI
+                  {canCustomise ? 'Theme / UI' : prefs.theme === 'dark' ? 'Light mode' : 'Dark mode'}
                 </button>
               </div>
 

@@ -75,7 +75,7 @@ for (const item of SIDEBAR_CATALOG_ITEMS) {
 
 // 5. Every permission named exists, and every desk is either permissioned or deliberately open.
 const permKeys = new Set(RBAC_PERMISSIONS.map(p => p.key))
-const OPEN_TO_ALL = new Set(['sb-pin-home', 'sb-pin-my-team', 'sb-ts-customise'])
+const OPEN_TO_ALL = new Set(['sb-pin-home', 'sb-pin-my-team'])
 for (const item of SIDEBAR_CATALOG_ITEMS) {
   if (item.ownerOnly || OPEN_TO_ALL.has(item.id)) continue
   assert.ok(item.id in NAV_ITEM_PERMISSIONS, `${item.label} (${item.id}) has no permission entry`)
@@ -115,6 +115,12 @@ for (const id of CLOSING_DESKS) {
   assert.ok(deskIds('OWNER').includes(id), `OWNER must keep ${id}`)
 }
 assert.ok(deskIds('TEAM_MANAGER', { 'pipeline.withdrawals_request': true }).includes('sb-mw-refunds'), 'An Owner grant shows the desk again')
+for (const role of BW_ALL_ROLES) {
+  const allowed = role !== 'ADVISOR'
+  assert.equal(deskIds(role).includes('sb-ts-customise'), allowed, `Customise UI for ${role}`)
+  assert.equal(canAccessRoutePath('/customise-ui', resolveEffectiveRbac(role), role === 'OWNER').allowed, allowed, `/customise-ui for ${role}`)
+}
+assert.ok(deskIds('ADVISOR', { 'tools.ui_customise': true }).includes('sb-ts-customise'), 'An Owner can give one advisor Customise UI')
 const managerRbac = resolveEffectiveRbac('TEAM_MANAGER')
 const managerOpen = resolveOpenEntities('TEAM_MANAGER')
 assert.equal(canAccessRoutePath('/e/deal_withdrawals/5', managerRbac, false, managerOpen).allowed, false)

@@ -10,7 +10,8 @@ import {
   type LetterheadAddressPreset,
 } from '../../shared/mortgage/document-studio-templates'
 import { BW_COMPANY_NAME, corporateFooterDetails } from '../../shared/corporate-footer'
-import { canAccessDocumentTemplates, isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import { canAccessDocumentTemplates, isOwnerBwUser, resolveBwRole, type BwAccessUser } from '../../shared/bw-staff-access'
+import { userHasRbacPermission } from '../lib/rbac-enforce'
 import { renderHtmlPdf, type DocumentCustomization } from '../lib/pdf-chromium'
 import { publicSettings } from '../settings'
 import { bad, forbidden, notFound, nowIso, safeJson, todayStr } from '../util'
@@ -243,19 +244,19 @@ export const studioRoutes: FastifyPluginAsync = async app => {
     'sb-ts-roles',
   ])
 
+  const canPublishUi = (user: BwAccessUser) =>
+    (isOwnerBwUser(user) || resolveBwRole(user) === 'OFFICE_ADMIN') && userHasRbacPermission(user, 'tools.ui_customise')
+
   app.get('/api/office/ui-customisation', async req => {
     if (!req.user || req.user.party_id) throw forbidden('Staff access required')
     const row = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, 'ui_customisation_v1')
     const config = safeJson<Record<string, unknown>>(row?.value, {})
-    const role = resolveBwRole(req.user)
-    const canEdit = isOwnerBwUser(req.user) || role === 'OFFICE_ADMIN'
-    return { ok: true, config, canEdit }
+    return { ok: true, config, canEdit: canPublishUi(req.user) }
   })
 
   app.put('/api/office/ui-customisation', async req => {
     if (!req.user || req.user.party_id) throw forbidden('Staff access required')
-    const role = resolveBwRole(req.user)
-    if (!isOwnerBwUser(req.user) && role !== 'OFFICE_ADMIN') {
+    if (!canPublishUi(req.user)) {
       throw forbidden('Only Co-Owners or Office Admin can publish workspace UI customisations')
     }
     const raw = body<{ config?: Record<string, unknown> } & Record<string, unknown>>(req)

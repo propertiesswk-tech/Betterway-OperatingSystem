@@ -52,7 +52,7 @@ import {
   BW_DUL_NUMBER,
   BW_FEE_POLICY,
 } from '@shared/corporate-footer';
-import type { PermittedFolderSummary } from '@shared/rbac-matrix';
+import { canAccessRoutePath, type PermittedFolderSummary } from '@shared/rbac-matrix';
 import type { VaultChecklistSlot } from '@shared/uae-company-standards';
 import {
   buildZipArchiveBlob,
@@ -71,6 +71,7 @@ import {
   type DigitalCardStaffProfile,
 } from '@shared/assets/staff-digital-assets';
 import { apiGet } from '../../lib/api';
+import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import {
   registerAvailableStaffPortraitSlugs,
@@ -346,6 +347,7 @@ function triggerBlobDownload(blob: Blob, filename: string) {
 const svgToDataUri = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
 export function OnboardingKitsPage() {
+  const { rbacPermissions, isOwner, openEntities } = useMeta();
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -1547,11 +1549,13 @@ export function OnboardingKitsPage() {
                         ))}
                       </ul>
                     </div>
-                    <div className="pt-2 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))]">
-                      <Link to={ch.link} className="inline-flex items-center gap-1 font-bold text-[#0E6954] hover:underline">
-                        {ch.linkLabel}
-                      </Link>
-                    </div>
+                    {canAccessRoutePath(ch.link, rbacPermissions, isOwner, openEntities).allowed && (
+                      <div className="pt-2 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))]">
+                        <Link to={ch.link} className="inline-flex items-center gap-1 font-bold text-[#0E6954] hover:underline">
+                          {ch.linkLabel}
+                        </Link>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

@@ -30,7 +30,7 @@ export function useFormCustomisation(form: string) {
 /**
  * Granular Form & Field Customiser:
  * Hide/unhide built-in fields, rename built-in field labels, and add custom fields/sections.
- * Owners/Admins publish to the workspace server; Advisors save locally on their desk seamlessly.
+ * Owners/Admins publish to the workspace server; others with Customise UI access save on their own browser.
  */
 export function FormCustomiser({
   form,
@@ -45,7 +45,7 @@ export function FormCustomiser({
   allowAllStaff?: boolean;
   buttonLabel?: string;
 }) {
-  const { canEdit, getFormLayout, saveFormLayout } = useUiCustomiser();
+  const { canEdit, canCustomise, getFormLayout, saveFormLayout } = useUiCustomiser();
   const layout = getFormLayout(form);
   const [open, setOpen] = useState(false);
   const [fields, setFields] = useState<FormCustomField[]>([]);
@@ -59,7 +59,7 @@ export function FormCustomiser({
   });
   const [busy, setBusy] = useState(false);
 
-  const permitted = allowAllStaff || canEdit;
+  const permitted = canEdit || (allowAllStaff && canCustomise);
 
   useEffect(() => {
     if (!open) return;

@@ -6,6 +6,10 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Customise UI is not for advisors (`tools.ui_customise`, `src/shared/rbac-matrix.ts`):** Owners, Office Admin, managers, HR and Marketing & IT keep it. An Owner can give or remove it for one person in *Roles & Access*.
+  - Without it, the menu desk, the `/customise-ui` page, the *Customise Theme & RTL* drawer and the field, column and section editors on the Mortgage Desk are hidden, and menu changes that browser kept earlier are dropped. Everyone keeps the light/dark and Arabic/English switches.
+  - Publishing for all staff stays with Owners and Office Admin (`/api/office/ui-customisation`).
+  - Covered in `tests/sidebar-pipeline.ts` and `tests/strict-rbac-enforcement.ts`.
 - **Pages a person cannot open are hidden (`src/shared/entity-access.ts`):** the menu checked only the RBAC matrix, while the server also needs view access to the record's module, so Team Managers and Advisors were shown closing pages that answered *You do not have view access to disbursal*.
   - The sidebar, Home, launcher, search, page guard and *Sales & Disbursal* tabs now use the record types `/api/meta` lists for the person; the Owner access previews and onboarding kits use the same rule. No access rights change.
   - By default FOL, Developer NOC, Manager Cheques and DLD Transfer are hidden from Team Managers and Advisors, and Withdrawals & Refunds from Team Managers. An Owner grant of a permission for that module shows them again.

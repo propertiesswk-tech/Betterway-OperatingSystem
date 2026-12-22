@@ -126,7 +126,10 @@ function saveLocalConfig(cfg: WorkspaceUiCustomisation): void {
 
 export interface UiCustomiserContextValue {
   config: WorkspaceUiCustomisation;
+  /** May publish changes for all staff (Owners and Office Admin). */
   canEdit: boolean;
+  /** May use Customise UI and its editors at all. */
+  canCustomise: boolean;
   editMode: boolean;
   setEditMode: (next: boolean) => void;
   toggleEditMode: () => void;
@@ -165,7 +168,8 @@ export interface UiCustomiserContextValue {
 const UiCustomiserContext = createContext<UiCustomiserContextValue | null>(null);
 
 export function UiCustomiserProvider({ children }: { children: React.ReactNode }) {
-  const { user, authenticated } = useMeta();
+  const { user, authenticated, hasPerm } = useMeta();
+  const canCustomise = hasPerm('tools.ui_customise');
   const toast = useToast();
   const [config, setConfig] = useState<WorkspaceUiCustomisation>(() => loadLocalConfig());
   const [editMode, setEditMode] = useState(false);
@@ -190,7 +194,8 @@ export function UiCustomiserProvider({ children }: { children: React.ReactNode }
       .then((res) => {
         if (!active || !res?.ok) return;
         if (typeof res.canEdit === 'boolean') setServerCanEdit(res.canEdit);
-        if (res.config && Object.keys(res.config).length > 0) {
+        // Without Customise UI, changes this browser kept earlier are dropped: the person could not undo them.
+        if (!canCustomise || (res.config && Object.keys(res.config).length > 0)) {
           const normalized = normalizeConfig(res.config);
           setConfig(normalized);
           saveLocalConfig(normalized);
@@ -201,7 +206,7 @@ export function UiCustomiserProvider({ children }: { children: React.ReactNode }
     return () => {
       active = false;
     };
-  }, [authenticated, user]);
+  }, [authenticated, user, canCustomise]);
 
   useEffect(() => {
     if (!canEdit && editMode) setEditMode(false);
@@ -484,6 +489,7 @@ export function UiCustomiserProvider({ children }: { children: React.ReactNode }
     () => ({
       config,
       canEdit,
+      canCustomise,
       editMode,
       setEditMode,
       toggleEditMode,
@@ -517,6 +523,7 @@ export function UiCustomiserProvider({ children }: { children: React.ReactNode }
     [
       config,
       canEdit,
+      canCustomise,
       editMode,
       toggleEditMode,
       dirty,
