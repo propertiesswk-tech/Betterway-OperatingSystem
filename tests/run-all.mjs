@@ -22,6 +22,7 @@ const SUITES = auditOnly
       'tests/ecs-multitask-state.ts',
       'tests/website-compat.ts',
       'tests/dubai-news.ts',
+      'tests/app-downloads.ts',
       'tests/legacy-migration-auth.ts',
       'tests/api-smoke-mortgage.ts',
       'tests/staff-day-desk.ts',

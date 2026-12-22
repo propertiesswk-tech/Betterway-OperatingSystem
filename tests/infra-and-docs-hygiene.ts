@@ -407,7 +407,7 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
 
         const updatedInside = await app.inject({ method: 'GET', url: '/api/v1/public/inside-release' })
         assert.equal(updatedInside.json().build, 6)
-        assert.match(updatedInside.json().androidApkUrl, /Betterway-Inside-Android-v1\.2\.1\.apk/)
+        assert.match(updatedInside.json().androidApkUrl, /\/api\/public\/inside\/apk$/, 'the download link is always our own address')
 
         const insideStatus = await app.inject({ method: 'GET', url: '/api/inside/update-status' })
         assert.equal(insideStatus.statusCode, 200)
@@ -419,7 +419,7 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
           /^https:\/\/os\.betterwaymortgages\.ae\/api\/public\/inside\/apk$/,
           'inside update-status downloadUrl must point to trusted server /api/public/inside/apk endpoint',
         )
-        assert.match(insideStatus.json().releaseUrl, /Betterway-Inside-Android-v1\.2\.1\.apk/)
+        for (const text of [updatedInside.body, insideStatus.body, goodPost.body, mobPost.body]) assert.doesNotMatch(text, /github|commit|releaseUrl|"tag"/i)
 
         await app.close()
       })

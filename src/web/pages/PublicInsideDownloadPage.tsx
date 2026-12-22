@@ -38,7 +38,7 @@ export function PublicInsideDownloadPage() {
             {authenticated ? (
               <Link to="/inside">
                 <ActionButton variant="primary" size="sm" icon={<PhoneCall className="w-3.5 h-3.5" />}>
-                  Launch Betterway Inside
+                  Open Betterway Inside
                 </ActionButton>
               </Link>
             ) : (
@@ -54,15 +54,15 @@ export function PublicInsideDownloadPage() {
         <LatestAppDeploymentCard
           channel="inside"
           manifest={release}
-          subtitle="Standalone live calling desk, LiveKit HD voice/video, FLAG_SECURE Client Vault, Social Media Hub & always-on borrower alerts."
+          subtitle="Team chat and calls, client alerts, social media posts and the protected client list, on your phone."
           fallbackIcon="/brand/betterway-inside-ios-icon-3d.png"
           fallbackVersion="1.3.5"
-          fallbackBuild={12}
+          fallbackBuild={14}
           fallbackApkPath="/api/public/inside/apk"
           secondaryAction={
             <Link to="/inside">
               <CorporateActionButton variant="gold" size="md" icon={<PhoneCall className="w-3.5 h-3.5" />}>
-                Open /inside Web Desk
+                Open in browser
               </CorporateActionButton>
             </Link>
           }

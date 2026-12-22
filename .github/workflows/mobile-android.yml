@@ -197,49 +197,49 @@ jobs:
           fi
           echo "published_at=${PUBLISHED_AT}" >> "$GITHUB_OUTPUT"
           echo "commit_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+      - name: Send the app file to Betterway OS
+        env:
+          BW_OS_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
+          WEBHOOK_SECRET: ${{ secrets.BW_CMS_REVALIDATE_SECRET || secrets.BW_INTAKE_HMAC_SECRET }}
+        run: |
+          set -eo pipefail
+          if [ -z "$WEBHOOK_SECRET" ]; then
+            echo "::warning::No signing secret is set, so the app file was not sent to the server."
+            exit 0
+          fi
+          APK_FILE=$(ls out/*.apk | head -n1)
+          SHA=$(sha256sum "$APK_FILE" | cut -d' ' -f1)
+          TS=$(date +%s)
+          SIG=$(node -e 'process.stdout.write("sha256=" + require("crypto").createHmac("sha256", process.env.WEBHOOK_SECRET).update(process.argv.slice(1).join("|")).digest("hex"))' mobile "$APP_VERSION" "$APP_BUILD" "$SHA" "$TS")
+          curl -fsS --retry 3 -X PUT "${BW_OS_URL%/}/api/v1/public/mobile-release/file" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            -H "x-bw-app-version: ${APP_VERSION}" -H "x-bw-app-build: ${APP_BUILD}" \
+            -H "x-bw-file-sha256: ${SHA}" -H "x-betterway-timestamp: ${TS}" -H "x-betterway-signature: ${SIG}" \
+            --data-binary @"$APK_FILE" || echo "::warning::The app file could not be sent; the server will fetch it when asked."
       - name: Notify Betterway OS of new mobile-latest release
         env:
           BW_OS_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
           WEBHOOK_SECRET: ${{ secrets.BW_CMS_REVALIDATE_SECRET || secrets.BW_INTAKE_HMAC_SECRET }}
-          REPO: ${{ github.repository }}
           PUBLISHED_AT: ${{ steps.release.outputs.published_at }}
           COMMIT_SHA: ${{ steps.release.outputs.commit_sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -eo pipefail
           if [ -z "$WEBHOOK_SECRET" ]; then
             echo "::notice::BW_CMS_REVALIDATE_SECRET / BW_INTAKE_HMAC_SECRET not configured — skipping webhook notification."
             exit 0
           fi
-          export BASE_DL="https://github.com/${REPO}/releases/download/mobile-latest"
           export APK_FILE=$(ls out/*.apk 2>/dev/null | head -n1 || true)
-          export AAB_FILE=$(ls out/*.aab 2>/dev/null | head -n1 || true)
 
           export PAYLOAD=$(node -e '
             const fs = require("fs");
             const path = require("path");
-            const base = process.env.BASE_DL;
-            const mk = (f) => {
-              if (!f) return null;
-              const name = path.basename(f);
-              const sizeBytes = fs.statSync(f).size;
-              return { name, url: `${base}/${encodeURIComponent(name)}`, sizeBytes };
-            };
+            const f = process.env.APK_FILE;
             process.stdout.write(JSON.stringify({
               packageId: "com.betterwaymortgages.os",
               version: process.env.APP_VERSION,
               buildNumber: Number(process.env.APP_BUILD),
-              tag: "mobile-latest",
-              title: `Betterway Mortgages OS app v${process.env.APP_VERSION} build ${process.env.APP_BUILD} (${process.env.COMMIT_SHA})`,
-              notes: "Auto-published after green CI merge to main.",
               publishedAt: process.env.PUBLISHED_AT,
-              releaseUrl: `https://github.com/${process.env.REPO}/releases/tag/mobile-latest`,
-              commitSha: process.env.COMMIT_SHA,
-              workflowRunUrl: process.env.RUN_URL,
-              assets: {
-                androidApk: mk(process.env.APK_FILE),
-                androidAab: mk(process.env.AAB_FILE),
-              },
+              assets: { androidApk: f ? { name: path.basename(f), sizeBytes: fs.statSync(f).size } : null },
             }));
           ')
 

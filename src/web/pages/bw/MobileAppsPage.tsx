@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { ExternalLink, PhoneCall, RefreshCw } from 'lucide-react';
 import { apiGet } from '../../lib/api';
 import { CorporateActionButton } from '../../components/motion/CorporatePrimitives21';
-import { StatusPill } from '../../components/os/UiKit';
 import {
   IosPwaQuickInstallCard,
   LatestAppDeploymentCard,
@@ -39,10 +38,9 @@ export function MobileAppsPage() {
   return (
     <div className="space-y-5 min-w-0">
       <PageHeader
-        eyebrow="Latest-Only Companion Deployments"
-        title="Betterway OS & Betterway Inside Mobile Apps"
-        subtitle="Download strictly the single current latest corporate Android APK build or install the 3D iPhone / iPad Safari PWA."
-        badge={<StatusPill label="Current Latest Deployment Only" tone="emerald" />}
+        eyebrow="Mobile apps"
+        title="Betterway OS and Betterway Inside"
+        subtitle="Get the Android apps, or add Betterway to the home screen of an iPhone or iPad."
         actions={
           <CorporateActionButton
             variant="secondary"
@@ -51,7 +49,7 @@ export function MobileAppsPage() {
             onClick={() => void load()}
             icon={<RefreshCw className="w-3.5 h-3.5" />}
           >
-            Refresh Build Info
+            Refresh
           </CorporateActionButton>
         }
       />
@@ -60,7 +58,7 @@ export function MobileAppsPage() {
         <LatestAppDeploymentCard
           channel="mobile"
           manifest={mobileRelease}
-          subtitle="Full native Betterway Mortgages OS companion for field advisors, CBUAE calculators, Social Media Hub, GPS check-in & owner approvals."
+          subtitle="Calculators, cases, tasks, check-in, field visits and approvals on your phone."
           fallbackIcon="/brand/betterway-os-ios-icon-3d.png"
           fallbackVersion="4.11.0"
           fallbackBuild={63}
@@ -68,7 +66,7 @@ export function MobileAppsPage() {
           secondaryAction={
             <Link to="/get-app">
               <CorporateActionButton variant="ghost" size="md" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                Public Install Page
+                Install page to share
               </CorporateActionButton>
             </Link>
           }
@@ -77,15 +75,15 @@ export function MobileAppsPage() {
         <LatestAppDeploymentCard
           channel="inside"
           manifest={insideRelease}
-          subtitle="Dedicated always-on advisor dialer, LiveKit HD team calls, FLAG_SECURE Client Vault, Social Media Hub & instant borrower alerts."
+          subtitle="Team chat and calls, client alerts, social media posts and the protected client list."
           fallbackIcon="/brand/betterway-inside-ios-icon-3d.png"
           fallbackVersion="1.3.5"
-          fallbackBuild={12}
+          fallbackBuild={14}
           fallbackApkPath="/api/public/inside/apk"
           secondaryAction={
             <Link to="/inside">
               <CorporateActionButton variant="gold" size="md" icon={<PhoneCall className="w-3.5 h-3.5" />}>
-                Launch /inside
+                Open in browser
               </CorporateActionButton>
             </Link>
           }
