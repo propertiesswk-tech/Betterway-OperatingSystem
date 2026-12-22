@@ -89,8 +89,9 @@ export const bwOpsRoutes: FastifyPluginAsync = async app => {
     }
   })
 
+  // Who may open this list is decided by the access list (rbac-enforce); only Owners can decide.
   app.get('/api/bw-ops/recycle-bin', async req => {
-    need(req, 'admin', 'view')
+    if (req.user!.party_id) throw forbidden('Staff only')
     const items = q.all(`SELECT * FROM recycle_bin_requests WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 200`)
     return { ok: true, items }
   })

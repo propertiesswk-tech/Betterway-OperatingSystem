@@ -88,6 +88,7 @@ function collectTextFilesFromDir(relDir: string): string[] {
       if (entry.isDirectory()) {
         if (SKIP_DIRS.has(entry.name)) continue
         if (rel === 'docs/superpowers' || rel.startsWith('docs/superpowers/')) continue
+        if (rel === 'public/legal') continue // licence texts written by others: "form a larger program"
         if (rel.endsWith('/android/build') || rel.endsWith('/android/app/build') || rel.endsWith('/ios/build')) continue
         walk(full)
       } else if (entry.isFile() && isTextCandidate(full)) {

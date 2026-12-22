@@ -129,6 +129,7 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
   'sb-pin-owner': Crown,
   'sb-pin-home': Home,
   'sb-mw-advisor-desk': Headset,
+  'sb-pin-my-work': ListChecks,
   'sb-pin-my-team': Users,
   // Mortgage Pipeline
   'sb-mw-pipeline': Workflow,

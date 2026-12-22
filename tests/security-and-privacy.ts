@@ -165,6 +165,39 @@ try {
     assert.equal(consentOf(upsertWebsiteLead({ contactName: 'Asked Nothing', contactPhone: '+971507778899' }).lead.id), 'Unknown')
     assert.equal(consentOf(upsertWebsiteLead({ contactName: 'Said Yes', contactPhone: '+971507778800', marketingConsent: 'Opted in' }).lead.id), 'Opted in')
 
+    // 13. A handover reaches only the colleague it is for, and only that person can mark it as read.
+    const handed = await advisor1('POST', '/api/work/shift-handovers', { toUserId: idFor('advisor2@betterwaymortgages.ae'), note: 'Call the bank about the valuation' })
+    assert.equal(handed.status, 201, handed.text)
+    const inbox = (await advisor2('GET', '/api/work/shift-handovers')).json.handovers
+    assert.equal(inbox.length, 1)
+    assert.equal(inbox[0].note, 'Call the bank about the valuation')
+    assert.equal((await hr('GET', '/api/work/shift-handovers')).json.handovers.length, 0)
+    assert.equal((await hr('POST', `/api/work/shift-handovers/${inbox[0].id}/acknowledge`)).status, 400)
+    assert.equal((await advisor2('POST', `/api/work/shift-handovers/${inbox[0].id}/acknowledge`)).status, 200)
+    assert.equal((await advisor1('POST', '/api/work/shift-handovers', { toUserId: 999999, note: 'Nobody' })).status, 400)
+
+    // 14. The calendar shows each person the dates of their own work, and company deadlines only with compliance access.
+    const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10)
+    assert.equal((await advisor1('POST', '/api/home/tasks', { title: 'Meet the valuer', due_date: day })).status, 201)
+    const datedCase = q.insert(`INSERT INTO mortgage_cases(client_name, advisor_id, created_by, created_at, updated_at) VALUES ('Calendar Case', ?, ?, ?, ?)`, idFor('advisor1@betterwaymortgages.ae'), idFor('advisor1@betterwaymortgages.ae'), day, day)
+    q.insert(`INSERT INTO case_valuations(mortgage_case_id, scheduled_date, created_at, updated_at) VALUES (?, ?, ?, ?)`, datedCase, day, day, day)
+    const datesOf = async (who: typeof advisor1) => {
+      const r = await who('GET', '/api/compliance/calendar')
+      assert.equal(r.status, 200, r.text)
+      return (r.json.calendar as Array<{ title: string; frequency: string }>)
+    }
+    const mine = await datesOf(advisor1)
+    assert.deepEqual(mine.map(d => d.title).sort(), ['Meet the valuer', 'Valuation visit'])
+    assert.deepEqual(await datesOf(advisor2), [])
+    const owners = await datesOf(warda)
+    assert.ok(owners.some(d => !['Case date', 'Your task'].includes(d.frequency)), 'Owners see the company deadlines')
+    assert.ok(!owners.some(d => d.title === 'Meet the valuer'), 'A colleague\'s own task stays off the Owner calendar')
+
+    // 15. Operations can open the list of delete requests, but only an Owner can decide one.
+    assert.equal((await operations('GET', '/api/bw-ops/recycle-bin')).status, 200)
+    assert.equal((await advisor1('GET', '/api/bw-ops/recycle-bin')).status, 403)
+    assert.equal((await operations('POST', '/api/bw-ops/recycle-bin/1/decide', { decision: 'APPROVED' })).status, 403)
+
     await app.close()
   })
   console.log('PASS: security-and-privacy')

@@ -587,19 +587,6 @@ export async function recordAttendance(req: FastifyRequest, reply: FastifyReply,
       emp.id,
       workDate,
     )
-    try {
-      q.insert(
-        `INSERT INTO shift_handovers(shift_date, from_user_id, summary, pending_items, created_at)
-         VALUES (?, ?, ?, ?, ?)`,
-        workDate,
-        user.id,
-        payload.summaryToday || 'Daily close submitted',
-        payload.planTomorrow || '',
-        now,
-      )
-    } catch {
-      /* optional shift_handovers mirror */
-    }
     return {
       ok: true,
       eventKind: 'DAILY_CLOSE',

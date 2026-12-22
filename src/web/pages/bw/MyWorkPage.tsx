@@ -1,69 +1,125 @@
 import React, { useEffect, useState } from 'react';
-import { CheckSquare, Plus } from 'lucide-react';
-import { apiGet, apiPost } from '../../lib/api';
-import { fmtDateTime } from '../../lib/format';
+import { Check, Plus } from 'lucide-react';
+import { apiGet, apiPatch, apiPost } from '../../lib/api';
+import { fmtDate, fmtDateTime } from '../../lib/format';
+import { useLiveReload } from '../../lib/live';
+import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
-import { useLiveReload } from '../../lib/live';
+
+interface Task {
+  id: number;
+  title: string;
+  status?: string;
+  due_date?: string;
+}
+
+interface Handover {
+  id: number;
+  note?: string;
+  status?: string;
+  sent_at?: string;
+  to_user_id?: number;
+  from_name?: string;
+  to_name?: string;
+}
+
+const FIELD = 'px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]';
+const EMPTY = 'py-6 text-center text-[var(--bwos-muted,#516075)]';
 
 export function MyWorkPage() {
   const toast = useToast();
-  const [items, setItems] = useState<Array<Record<string, unknown>>>([]);
-  const [handovers, setHandovers] = useState<Array<Record<string, unknown>>>([]);
-  const [summary, setSummary] = useState('');
+  const { user } = useMeta();
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [handovers, setHandovers] = useState<Handover[]>([]);
+  const [team, setTeam] = useState<Array<{ id: number; name: string }>>([]);
+  const [toUserId, setToUserId] = useState('');
+  const [note, setNote] = useState('');
 
   async function load() {
-    const [it, ho] = await Promise.all([
-      apiGet<{ items?: Array<Record<string, unknown>> }>('/api/work/items').catch(() => null),
-      apiGet<{ handovers?: Array<Record<string, unknown>> }>('/api/work/shift-handovers').catch(() => null),
+    const [t, h] = await Promise.all([
+      apiGet<{ tasks?: Task[] }>('/api/home/tasks').catch(() => null),
+      apiGet<{ handovers?: Handover[] }>('/api/work/shift-handovers').catch(() => null),
     ]);
-    setItems(it?.items || []);
-    setHandovers(ho?.handovers || []);
+    if (t?.tasks) setTasks(t.tasks.filter((x) => x.status !== 'Done'));
+    if (h?.handovers) setHandovers(h.handovers);
   }
 
   useEffect(() => {
     load();
+    apiGet<{ members?: Array<{ id: number; name: string }> }>('/api/team')
+      .then((r) => setTeam(r?.members || []))
+      .catch(() => undefined);
   }, []);
   useLiveReload(load, ['tasks', 'day']);
 
-  async function submitHandover(e: React.FormEvent) {
-    e.preventDefault();
-    if (!summary.trim()) return;
+  async function run(job: () => Promise<unknown>, done: string) {
     try {
-      await apiPost('/api/work/shift-handovers', { summary: summary.trim() });
-      setSummary('');
-      toast.success('Shift handover submitted');
+      await job();
+      toast.success(done);
       load();
     } catch (err) {
       toast.error(err);
     }
   }
 
+  function send(e: React.FormEvent) {
+    e.preventDefault();
+    run(async () => {
+      await apiPost('/api/work/shift-handovers', { toUserId: Number(toUserId), note: note.trim() });
+      setNote('');
+    }, 'Handover sent');
+  }
+
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Daily Desk Operations" title="My Work Items & Shift Handovers" />
+      <PageHeader eyebrow="Your day" title="My work and handovers" subtitle="Your open tasks, and notes for the colleague who takes over from you." />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <SectionCard title={`Assigned Work (${items.length})`} actions={<CheckSquare className="w-4 h-4 text-[#0E6954]" />}>
+        <SectionCard title={`Open tasks (${tasks.length})`}>
           <div className="space-y-2 text-xs">
-            {items.map((x, i) => (
-              <div key={String(x.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between items-center">
-                <span className="font-semibold">{String(x.title || x.name || 'Task')}</span>
-                <StatusBadge status={x.status || 'OPEN'} />
+            {tasks.length === 0 && <div className={EMPTY}>No open tasks.</div>}
+            {tasks.map((t) => (
+              <div key={t.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap justify-between items-center gap-2">
+                <div>
+                  <div className="font-semibold">{t.title}</div>
+                  {t.due_date && <div className="text-[11px] opacity-70 mt-0.5">Due {fmtDate(t.due_date)}</div>}
+                </div>
+                <ActionButton variant="secondary" size="sm" icon={<Check className="w-3.5 h-3.5" />} onClick={() => run(() => apiPatch(`/api/home/tasks/${t.id}`, { status: 'Done' }), 'Task done')}>
+                  Done
+                </ActionButton>
               </div>
             ))}
           </div>
         </SectionCard>
 
-        <SectionCard title="Shift Handover Log">
-          <form onSubmit={submitHandover} className="flex gap-2 mb-3">
-            <input required value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Handover notes for next shift / Coordinator…" className="flex-1 h-9 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
-            <ActionButton type="submit" variant="primary" size="sm" icon={<Plus className="w-3.5 h-3.5" />}>Submit</ActionButton>
+        <SectionCard title="Handovers">
+          <form onSubmit={send} className="grid gap-2 mb-3">
+            <select required aria-label="Colleague" value={toUserId} onChange={(e) => setToUserId(e.target.value)} className={`h-9 ${FIELD}`}>
+              <option value="">Who takes over?</option>
+              {team.filter((m) => m.id !== Number(user?.id)).map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+            <textarea required aria-label="Handover note" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What is open, and what needs doing next?" className={`py-2 ${FIELD}`} />
+            <ActionButton type="submit" variant="primary" size="sm" icon={<Plus className="w-3.5 h-3.5" />}>Send handover</ActionButton>
           </form>
           <div className="space-y-2 text-xs">
-            {handovers.map((h, i) => (
-              <div key={String(h.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                <div className="font-semibold">{String(h.summary || '')}</div>
-                <div className="text-[10px] opacity-70 mt-0.5">{fmtDateTime(h.created_at)}</div>
+            {handovers.length === 0 && <div className={EMPTY}>No handovers yet.</div>}
+            {handovers.map((h) => (
+              <div key={h.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold">{h.from_name} to {h.to_name}</span>
+                  <StatusBadge status={h.status || ''} label={h.status === 'Acknowledged' ? 'Read' : 'Not read yet'} />
+                </div>
+                <div className="mt-1 whitespace-pre-wrap">{h.note}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-1">
+                  <span className="text-[11px] opacity-70">{fmtDateTime(h.sent_at)}</span>
+                  {h.to_user_id === Number(user?.id) && h.status !== 'Acknowledged' && (
+                    <ActionButton variant="secondary" size="sm" onClick={() => run(() => apiPost(`/api/work/shift-handovers/${h.id}/acknowledge`, {}), 'Marked as read')}>
+                      I have read this
+                    </ActionButton>
+                  )}
+                </div>
               </div>
             ))}
           </div>

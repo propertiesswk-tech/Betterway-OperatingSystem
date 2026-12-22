@@ -130,6 +130,8 @@ export function resolveRequiredApiPermission(
     matchPrefix(pathOnly, '/api/v1/notifications') ||
     matchPrefix(pathOnly, '/api/home') ||
     matchPrefix(pathOnly, '/api/work') ||
+    // Own work dates for all staff; the handler adds company deadlines only for compliance access.
+    pathOnly === '/api/compliance/calendar' ||
     matchPrefix(pathOnly, '/api/layout') ||
     // The desk list and each desk's fields check the person's own access.
     matchPrefix(pathOnly, '/api/v1/desks') ||

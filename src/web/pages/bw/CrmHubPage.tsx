@@ -141,7 +141,8 @@ function maskEmailValue(raw?: string): string {
 }
 
 export function CrmHubPage() {
-  const { user, isOwner } = useMeta();
+  const { user, isOwner, hasPerm } = useMeta();
+  const setsRouting = hasPerm('crm.routing_rules_manage');
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const refParam = (searchParams.get('ref') || '').trim().toUpperCase();
@@ -195,7 +196,7 @@ export function CrmHubPage() {
     const [leadRes, vaultRes, ruleRes, teamRes] = await Promise.all([
       apiGet<{ rows?: LeadRow[] }>('/api/e/leads?pageSize=120').catch(() => null),
       apiGet<{ leads?: VaultLeadRow[] }>('/api/crm-vault/leads').catch(() => null),
-      apiGet<{ rules?: RoutingRule[] }>('/api/crm/routing-rules').catch(() => null),
+      setsRouting ? apiGet<{ rules?: RoutingRule[] }>('/api/crm/routing-rules').catch(() => null) : null,
       apiGet<{ members?: TeamMember[] }>('/api/team').catch(() => null),
     ]);
     if (leadRes?.rows) setLeads(leadRes.rows);
@@ -205,7 +206,7 @@ export function CrmHubPage() {
       setTeam(teamRes.members);
       if (teamRes.members[0] && !ruleAdvisorId) setRuleAdvisorId(String(teamRes.members[0].id));
     }
-  }, [ruleAdvisorId]);
+  }, [ruleAdvisorId, setsRouting]);
 
   useEffect(() => {
     load();
@@ -421,15 +422,15 @@ export function CrmHubPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'ledger', label: '1. BW-REF Ledger', icon: <Inbox className="w-3.5 h-3.5" />, count: leads.length },
-          { id: 'contacts', label: '2. Masked Contacts', icon: <Eye className="w-3.5 h-3.5" /> },
-          { id: 'vault_assign', label: '3. Vault Assignment', icon: <FolderLock className="w-3.5 h-3.5" />, count: vaultLeads.length },
-          { id: 'stages', label: '4. Opportunities', icon: <Kanban className="w-3.5 h-3.5" /> },
-          { id: 'routing', label: '5. Routing Rules', icon: <GitBranch className="w-3.5 h-3.5" />, count: routingRules.length },
-          { id: 'templates', label: '6. WA & Email Templates', icon: <MessageCircle className="w-3.5 h-3.5" /> },
-          { id: 'hygiene', label: '7. Hygiene Audit', icon: <AlertTriangle className="w-3.5 h-3.5" />, count: hygieneAudit.duplicates.length },
-          { id: 'attribution', label: '8. Source KPIs', icon: <BarChart3 className="w-3.5 h-3.5" /> },
-          { id: 'bulk_import', label: '9. Bulk WA/CSV Import', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
+          { id: 'ledger', label: 'BW-REF Ledger', icon: <Inbox className="w-3.5 h-3.5" />, count: leads.length },
+          { id: 'contacts', label: 'Masked Contacts', icon: <Eye className="w-3.5 h-3.5" /> },
+          { id: 'vault_assign', label: 'Vault Assignment', icon: <FolderLock className="w-3.5 h-3.5" />, count: vaultLeads.length },
+          { id: 'stages', label: 'Opportunities', icon: <Kanban className="w-3.5 h-3.5" /> },
+          ...(setsRouting ? [{ id: 'routing', label: 'Routing Rules', icon: <GitBranch className="w-3.5 h-3.5" />, count: routingRules.length } as const] : []),
+          { id: 'templates', label: 'WA & Email Templates', icon: <MessageCircle className="w-3.5 h-3.5" /> },
+          { id: 'hygiene', label: 'Hygiene Audit', icon: <AlertTriangle className="w-3.5 h-3.5" />, count: hygieneAudit.duplicates.length },
+          { id: 'attribution', label: 'Source KPIs', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+          { id: 'bulk_import', label: 'Bulk WA/CSV Import', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
         ]}
       />
 

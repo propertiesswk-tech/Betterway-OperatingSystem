@@ -2,9 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { BarChart3, Download } from 'lucide-react';
 import { apiGet, downloadAuthFile } from '../lib/api';
 import { fmtCompactMoney } from '../lib/format';
+import { useMeta } from '../lib/meta';
 import { ActionButton, PageHeader, SectionCard, StatTile } from '../ui/kit';
 
 export function ReportsPage() {
+  const { hasPerm, entities } = useMeta();
+  const seesFinance = hasPerm('finance.statements_view');
   const [dash, setDash] = useState<{
     totalCases?: number;
     activeCaseLogins?: number;
@@ -19,8 +22,8 @@ export function ReportsPage() {
 
   useEffect(() => {
     apiGet<typeof dash>('/api/bw-ops/dashboard').then(setDash).catch(() => undefined);
-    apiGet<typeof fin>('/api/finance/statements').then(setFin).catch(() => undefined);
-  }, []);
+    if (seesFinance) apiGet<typeof fin>('/api/finance/statements').then(setFin).catch(() => undefined);
+  }, [seesFinance]);
 
   const totalPipelineVolume = Object.values(dash?.stages || {}).reduce(
     (sum, s) => sum + Number(s?.loanVolumeAed || 0),
@@ -34,7 +37,7 @@ export function ReportsPage() {
         eyebrow="Executive Reporting"
         title="MIS Reports & Regulatory Exports"
         subtitle="Download live Excel workbooks, FTA VAT-201 summaries & case login audit tables."
-        actions={
+        actions={hasPerm(['tools.master_backup_export', 'mortgage.proposal_generate']) && (
           <ActionButton
             variant="primary"
             size="sm"
@@ -43,19 +46,19 @@ export function ReportsPage() {
           >
             Download Master MIS Excel
           </ActionButton>
-        }
+        )}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <StatTile label="Active Pipeline Volume" value={fmtCompactMoney(totalPipelineVolume)} tone="emerald" icon={<BarChart3 className="w-4 h-4" />} />
         <StatTile label="Disbursed Loan Volume" value={fmtCompactMoney(disbursedVolume)} tone="gold" />
         <StatTile label="Active Cases / Logins" value={`${dash?.totalCases ?? 0} / ${dash?.activeCaseLogins ?? 0}`} tone="navy" />
-        <StatTile label="Collected Revenue" value={fmtCompactMoney(fin?.cashflow?.collectedAed ?? fin?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" />
+        {seesFinance && <StatTile label="Collected Revenue" value={fmtCompactMoney(fin?.cashflow?.collectedAed ?? fin?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" />}
       </div>
 
       <SectionCard title="One-Click CSV Exports">
         <div className="flex flex-wrap gap-2">
-          {['mortgage_cases', 'leads', 'bank_submissions', 'agent_commissions', 'invoices', 'payments'].map((entity) => (
+          {['mortgage_cases', 'leads', 'bank_submissions', 'agent_commissions', 'invoices', 'payments'].filter((entity) => entities[entity]?.rights?.export).map((entity) => (
             <ActionButton
               key={entity}
               variant="secondary"

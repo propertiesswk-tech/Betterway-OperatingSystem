@@ -484,7 +484,7 @@ try {
   await page.goto(`${baseUrl}/ai`, { waitUntil: 'networkidle' })
   await page.waitForSelector('[data-testid="ai-omni-picker-bar"]', { timeout: 10000 })
   const aiText = await page.locator('body').innerText()
-  assert.ok(aiText.includes('Betterway AI Copilot') && aiText.includes('PDPL Shield'), '/ai must render AI Omni-Route Copilot & PDPL Shield')
+  assert.ok(aiText.includes('Betterway AI Copilot') && aiText.includes('Personal details hidden'), '/ai must render the assistant and say that personal details are hidden')
   assertNoForbiddenText(aiText, '/ai')
 
   // 10b. Wave 3 Studios: /word-studio, /document-tools, /utilities, /digital-cards, /invoice-designer, /expenses, /reception-qr/poster
@@ -508,7 +508,7 @@ try {
   // 10c. Wave 4 Executive, HR, RBAC, Meetings, Partners, Website Studio, 9-Tab CRM & Demo Scenarios
   const wave4Checks = [
     { path: '/owner-suite', expectText: 'Day-by-Day Executive Operations Matrix' },
-    { path: '/team', expectText: '360° Staff HR Dossiers' },
+    { path: '/team', expectText: 'Team and staff files' },
     { path: '/admin/roles', expectText: 'Roles & Access by Department' },
     { path: '/meetings', expectText: 'Team meetings' },
     { path: '/partner-agents', expectText: 'Partner Real Estate Agencies' },
@@ -516,9 +516,9 @@ try {
     { path: '/crm', expectText: 'CRM Hub & Permanent BW-REF Ledger' },
     { path: '/demo-scenarios', expectText: '16 UAE Mortgage Demo Scenarios' },
     { path: '/social-media', expectText: 'Social Media Hub' },
-    { path: '/mobile-apps', expectText: 'Current Latest Deployment Only' },
+    { path: '/mobile-apps', expectText: 'Betterway OS and Betterway Inside' },
     { path: '/company-vault', expectText: 'Company & Staff Document Vault' },
-    { path: '/admin/settings', expectText: 'Standard UAE Company Systems & Settings' },
+    { path: '/admin/settings', expectText: 'Company details and UAE rules' },
   ]
   for (const w4 of wave4Checks) {
     await page.goto(`${baseUrl}${w4.path}`, { waitUntil: 'networkidle' })
@@ -579,7 +579,7 @@ try {
   await page.goto(`${baseUrl}/meetings`, { waitUntil: 'networkidle' })
   const [mtgRes] = await Promise.all([
     page.waitForResponse(r => r.url().includes('/api/v1/meetings') && r.request().method() === 'POST'),
-    page.click('button:has-text("Start Instant Meeting Room")'),
+    page.click('button:has-text("Start a meeting now")'),
   ])
   assert.equal(mtgRes.status(), 201, 'Instant Meeting Room POST must return HTTP 201')
   await page.waitForFunction(() => document.body.innerText.includes('BW-MTG-'), { timeout: 6000 })
@@ -604,8 +604,8 @@ try {
   )
   assertNoForbiddenText(await page.locator('body').innerText(), '/inside')
 
-  // 12. /get-app, /get-inside, /privacy
-  for (const pubPath of ['/get-app', '/get-inside', '/privacy']) {
+  // 12. /get-app, /get-inside, /privacy, /legal
+  for (const pubPath of ['/get-app', '/get-inside', '/privacy', '/legal']) {
     await page.goto(`${baseUrl}${pubPath}`, { waitUntil: 'networkidle' })
     const txt = await page.locator('body').innerText()
     assert.ok(txt.includes('Betterway'), `${pubPath} must render Betterway branding`)

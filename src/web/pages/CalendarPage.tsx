@@ -31,9 +31,9 @@ export function CalendarPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Compliance"
-        title="Compliance calendar"
-        subtitle="Licence, wages, tax and reporting dates. Some come from UAE rules and your settings, the rest from the records your team keeps."
+        eyebrow="Dates"
+        title="Calendar"
+        subtitle="Your tasks and case dates. Owners and staff with compliance access also see licence, wages, tax and reporting dates."
       />
 
       <SectionCard title="Coming up">
