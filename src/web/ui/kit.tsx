@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ChevronRight, Loader2, X } from 'lucide-react';
@@ -319,7 +320,9 @@ export function ModalDialog({
   maxWidth?: string;
 }) {
   if (!open) return null;
-  return (
+  // Rendered at the top of the page (a portal): inside the page area it would sit under the top bar and the
+  // company footer, which the shell lifts onto their own layers.
+  const dialog = (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-5 bg-slate-950/55 backdrop-blur-xs"
       role="dialog"
@@ -351,6 +354,7 @@ export function ModalDialog({
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 }
 
 export function ErrorBox({

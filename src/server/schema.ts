@@ -1470,6 +1470,23 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
                     OR (s2.key = 'duty_mon_fri_end' AND s2.value = '"18:00"'));
     `,
   },
+  {
+    // CTO: the dates each statement covers (printed, assumed or corrected), so part months are left out of the
+    // averages; and the client's figures the analyst corrected for a case's statement check, kept per case.
+    id: '028_statement_period_and_case_inputs',
+    sql: `
+    ALTER TABLE statement_analyses ADD COLUMN period_from TEXT;
+    ALTER TABLE statement_analyses ADD COLUMN period_to TEXT;
+    ALTER TABLE statement_analyses ADD COLUMN period_source TEXT NOT NULL DEFAULT '';
+
+    CREATE TABLE IF NOT EXISTS statement_case_inputs (
+      case_id INTEGER PRIMARY KEY,
+      inputs_json TEXT NOT NULL DEFAULT '{}',
+      updated_by INTEGER,
+      updated_at TEXT NOT NULL
+    );
+    `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */

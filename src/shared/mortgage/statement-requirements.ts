@@ -11,7 +11,7 @@
  * Every check says what was required, what the statements show and whether it passes. Things a person
  * should look at (a name not printed on a pasted statement, a large credit) are "check", not "fail".
  */
-import { analyzeStatement, counterparty, type StatementAnalysis, type StatementTxn } from './statement-analysis';
+import { analyzeStatement, counterparty, sumMoney, USD_PEG, type StatementAnalysis, type StatementPeriod, type StatementTxn } from './statement-analysis';
 import { UAE_BANKS } from './banks';
 import { calculateAssessedMonthlyIncome, calculateDldClosingCosts, calculateMonthlyEmi, type CbuaeBorrowerProfile, type CbuaeResidency } from './cbuae-math';
 
@@ -46,6 +46,8 @@ export interface StatementForMatch {
   currency: string;
   /** Whose name the statement text shows (statementHolder); null when the text is not available. */
   holder: StatementHolder | null;
+  /** The dates the statement covers; assumed from the transactions when not given. */
+  period?: StatementPeriod | null;
 }
 
 export type StatementHolder = 'client' | 'co_borrower' | 'not_found';
@@ -71,6 +73,10 @@ export interface SalaryMonth {
   day: number | null;
   /** The statement ends before this month's salary was due. */
   notYetDue?: boolean;
+  /** The statement covers only part of this month: shown, not in the average. */
+  partial?: boolean;
+  /** The salary for this month arrived at the end of the month before or the start of the next. */
+  shiftedFrom?: string;
 }
 
 export interface RequirementMatch {
@@ -89,11 +95,12 @@ export interface RequirementMatch {
   dbrPct: number | null;
 }
 
-const USD_PEG = 3.6725;
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const aed = (n: number) => `AED ${Math.round(n).toLocaleString('en-US')}`;
 const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString('en-US')}%`;
 const monthLabel = (mk: string) => `${MONTH_SHORT[Number(mk.slice(5, 7)) - 1]}'${mk.slice(2, 4)}`;
+const dayNum = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86_400_000;
+const r2 = (n: number) => Math.round(n * 100) / 100;
 const dayLabel = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTH_SHORT[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 
 const fold = (s: string) =>
@@ -167,6 +174,7 @@ function samePayer(a: string, b: string): boolean {
 }
 
 interface Line {
+  id: string;
   date: string;
   month: string;
   day: number;
@@ -196,10 +204,12 @@ export function matchStatementRequirements(
   const checks: RequirementCheck[] = [];
   const add = (c: RequirementCheck) => checks.push(c);
 
-  const analyses: StatementAnalysis[] = statements.map((s) => analyzeStatement(s.transactions, { openingBalance: s.openingBalance, currency: s.currency }));
+  const analyses: StatementAnalysis[] = statements.map((s) =>
+    analyzeStatement(s.transactions, { openingBalance: s.openingBalance, currency: s.currency, period: s.period ?? null, window: monthsRequired, today }),
+  );
   const fxOf = (i: number) => (statements[i]!.currency === 'USD' ? USD_PEG : 1);
   const lines: Line[] = statements.flatMap((s, i) =>
-    s.transactions.map((t) => ({
+    s.transactions.filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date)).map((t) => ({
       date: t.date,
       month: t.date.slice(0, 7),
       day: Number(t.date.slice(8, 10)),
@@ -211,12 +221,18 @@ export function matchStatementRequirements(
       flags: t.flags,
       excluded: t.excluded,
       stmt: i,
+      id: t.id,
     })),
   );
   const counted = lines.filter((l) => l.credit > 0 && !l.excluded);
-  const allMonths = Array.from(new Set(analyses.flatMap((a) => a.months.map((m) => m.month)))).sort();
-  const period = allMonths.slice(-monthsRequired);
-  const lastDate = lines.reduce((m, l) => (l.date > m ? l.date : m), '');
+  // Months any statement covers in full: the salary is looked for in the latest of these. A part month after
+  // them (the statement ends mid-month) is shown too, its salary not yet due when the statement ends first.
+  const fullMonths = Array.from(new Set(analyses.flatMap((a) => a.months.filter((m) => !m.partial).map((m) => m.month)))).sort();
+  const anyMonths = Array.from(new Set(analyses.flatMap((a) => a.months.map((m) => m.month)))).sort();
+  const period = (fullMonths.length ? fullMonths : anyMonths).slice(-monthsRequired);
+  const trailing = anyMonths.filter((mk) => period.length && mk > period[period.length - 1]!);
+  // Where the statements end: the latest period end (the last line when no period is known).
+  const lastDate = analyses.reduce((m, a) => (a.period && a.period.to > m ? a.period.to : m), lines.reduce((m, l) => (l.date > m ? l.date : m), ''));
 
   // ---- The account is the client's
   if (statements.length) {
@@ -236,18 +252,67 @@ export function matchStatementRequirements(
     });
   }
 
+  // ---- Nothing counted twice: the same statement added twice, or money moved between the client's accounts.
+  if (statements.length > 1) {
+    const names = statements.map((st, i) => (statements.filter((o) => o.label === st.label).length > 1 ? `${st.label} #${i + 1}` : st.label));
+    const keyOf = (t: StatementTxn) => `${t.date}|${t.credit}|${t.debit}|${t.balance ?? ''}`;
+    const sets = statements.map((st) => new Set(st.transactions.map(keyOf)));
+    const dups: string[] = [];
+    for (let i = 0; i < statements.length; i++) {
+      for (let j = i + 1; j < statements.length; j++) {
+        const small = Math.min(sets[i]!.size, sets[j]!.size);
+        let shared = 0;
+        for (const k of sets[i]!) if (sets[j]!.has(k)) shared += 1;
+        if (small && shared >= 3 && shared / small >= 0.5) dups.push(`${names[i]} and ${names[j]} share ${shared} lines`);
+      }
+    }
+    add({
+      key: 'duplicate_statements',
+      label: 'No statement counted twice',
+      required: 'Each account and month added once',
+      found: dups.length ? dups.join('; ') : `${statements.length} statements, no repeated lines`,
+      status: dups.length ? 'fail' : 'pass',
+      action: dups.length ? 'Remove the repeated statement (or its overlapping months): its credits are counted twice in the combined CTO.' : undefined,
+    });
+
+    const debitsByAmount = new Map<number, Line[]>();
+    for (const l of lines) if (l.debit > 0) debitsByAmount.set(Math.round(l.debit * 100), [...(debitsByAmount.get(Math.round(l.debit * 100)) ?? []), l]);
+    const moves: string[] = [];
+    for (const c of counted) {
+      if (c.credit < 1000) continue;
+      const out = (debitsByAmount.get(Math.round(c.credit * 100)) ?? []).find((d) => d.stmt !== c.stmt && Math.abs(dayNum(d.date) - dayNum(c.date)) <= 3);
+      if (out) moves.push(`${aed(c.credit)} out of ${names[out.stmt]} on ${dayLabel(out.date)}, into ${names[c.stmt]} on ${dayLabel(c.date)}`);
+    }
+    add({
+      key: 'transfers_between_accounts',
+      label: "Transfers between the client's accounts left out",
+      required: 'Money moved between the statements added is not counted as turnover',
+      found: moves.length ? `${moves.length} still counted: ${moves.slice(0, 3).join('; ')}` : 'None found',
+      status: moves.length ? 'check' : 'pass',
+      action: moves.length ? "If both are the client's accounts, set the credit's type to Own transfer so it is not counted twice." : undefined,
+    });
+  }
+
   // ---- Enough months, and recent
-  const best = analyses.reduce<{ i: number; n: number }>((b, a, i) => (a.months.length > b.n ? { i, n: a.months.length } : b), { i: -1, n: 0 });
-  if (best.i >= 0) {
+  const fullCount = (a: StatementAnalysis) => a.months.filter((m) => !m.partial).length;
+  const best = analyses.reduce<{ i: number; n: number }>((b, a, i) => (b.i < 0 || fullCount(a) > b.n ? { i, n: fullCount(a) } : b), { i: -1, n: 0 });
+  if (best.i >= 0 && analyses[best.i]!.months.length) {
     const a = analyses[best.i]!;
-    const quiet = a.months.slice(-monthsRequired).filter((m) => m.creditsAll === 0 && m.debits === 0);
+    const full = a.months.filter((m) => !m.partial);
+    const parts = a.months.filter((m) => m.partial);
+    const quiet = full.slice(-monthsRequired).filter((m) => m.creditsAll === 0 && m.debits === 0);
     add({
       key: 'months_covered',
       label: 'Months covered',
-      required: `${monthsRequired} continuous months (${isSelfEmployed ? 'self-employed' : 'salaried'})`,
-      found: `${statements[best.i]!.label}: ${a.months[0]!.label} – ${a.months[a.months.length - 1]!.label} (${a.months.length} month${a.months.length === 1 ? '' : 's'})${quiet.length ? `, no activity in ${quiet.map((m) => m.label).join(', ')}` : ''}`,
-      status: a.months.length < monthsRequired ? 'fail' : quiet.length ? 'check' : 'pass',
-      action: a.months.length < monthsRequired ? `Ask for ${monthsRequired - a.months.length} more month(s) of statements.` : quiet.length ? 'A month with no activity can mean a missing page: check the original.' : undefined,
+      required: `${monthsRequired} full continuous months (${isSelfEmployed ? 'self-employed' : 'salaried'})`,
+      found: `${statements[best.i]!.label}: ${full.length ? `${full[0]!.label} – ${full[full.length - 1]!.label} (${full.length} full month${full.length === 1 ? '' : 's'})` : 'no full month'}${parts.length ? `; part month${parts.length > 1 ? 's' : ''} ${parts.map((m) => `${m.label} ${m.daysCovered}/${m.daysInMonth} days`).join(', ')}` : ''}${quiet.length ? `; no activity in ${quiet.map((m) => m.label).join(', ')}` : ''}`,
+      status: full.length < monthsRequired ? 'fail' : quiet.length ? 'check' : 'pass',
+      action:
+        full.length < monthsRequired
+          ? `Ask for ${monthsRequired - full.length} more full month(s) of statements${parts.length ? ' (part months do not count)' : ''}. If the statement covers more than shown, correct its period.`
+          : quiet.length
+            ? 'A month with no activity can mean a missing page: check the original.'
+            : undefined,
     });
   }
   if (lastDate) {
@@ -255,7 +320,7 @@ export function matchStatementRequirements(
     add({
       key: 'statement_recent',
       label: 'Statement is recent',
-      required: 'Last transaction within 30 days',
+      required: 'Statement ends within 30 days',
       found: `${dayLabel(lastDate)} (${Math.max(0, age)} day${age === 1 ? '' : 's'} ago)`,
       status: age <= 30 ? 'pass' : age <= 45 ? 'check' : 'fail',
       action: age > 30 ? 'Ask the client for an updated statement before submitting.' : undefined,
@@ -270,14 +335,17 @@ export function matchStatementRequirements(
 
   if (!isSelfEmployed && lines.length) {
     const employerTokens = tokens(req.employerName, COMPANY_STOP, 3);
+    // A line the analyst typed as salary is salary; one they typed as something else is not, whatever it says.
     let salary = counted.filter(
-      (l) => l.credit >= 500 && (l.flags.includes('salary') || (employerTokens.length > 0 && employerTokens.some((t) => l.lower.includes(t)))),
+      (l) =>
+        l.credit >= 500 &&
+        (l.flags.includes('salary') || (!l.flags.includes('reviewed') && employerTokens.length > 0 && employerTokens.some((t) => l.lower.includes(t)))),
     );
     let foundBy = 'salary narration';
     if (!salary.length) {
       // No narration says salary: the largest credit from one payer that repeats most months, at a similar amount.
       const groups = new Map<string, Line[]>();
-      for (const l of counted) groups.set(l.payer, [...(groups.get(l.payer) ?? []), l]);
+      for (const l of counted.filter((x) => !x.flags.includes('reviewed'))) groups.set(l.payer, [...(groups.get(l.payer) ?? []), l]);
       let pick: Line[] = [];
       let pickMedian = 0;
       for (const list of groups.values()) {
@@ -294,18 +362,54 @@ export function matchStatementRequirements(
     }
     const salaryDays = salary.map((l) => l.day).sort((x, y) => x - y);
     const usualDay = salaryDays.length ? salaryDays[Math.floor(salaryDays.length / 2)]! : 28;
-    salaryByMonth = period.map((mk) => {
-      const list = salary.filter((l) => l.month === mk);
+    const salaryMedian = salary.length ? [...salary].sort((x, y) => x.credit - y.credit)[Math.floor(salary.length / 2)]!.credit : 0;
+    const byMonth = new Map<string, Line[]>(anyMonths.map((mk) => [mk, salary.filter((l) => l.month === mk)]));
+    // A salary paid a few days early or late lands in the month before or after: two in one month, none in
+    // the other. It is moved to the month it is for, so neither month looks wrong.
+    const shifted = new Map<string, string>();
+    anyMonths.forEach((mk, i) => {
+      if (byMonth.get(mk)!.length || !period.includes(mk)) return;
+      for (const j of [i - 1, i + 1]) {
+        const other = anyMonths[j];
+        const list = other ? byMonth.get(other)! : [];
+        if (list.length < 2) continue;
+        const near = [...list].sort((x, y) => (j < i ? y.date.localeCompare(x.date) : x.date.localeCompare(y.date)))[0]!;
+        const dim = new Date(+other!.slice(0, 4), +other!.slice(5, 7), 0).getDate();
+        if (Math.abs(near.credit - salaryMedian) > salaryMedian * 0.2 || (j < i ? near.day < dim - 6 : near.day > 7)) continue;
+        byMonth.set(other!, list.filter((l) => l !== near));
+        byMonth.set(mk, [near]);
+        shifted.set(mk, near.date);
+        break;
+      }
+    });
+    const endMonth = lastDate.slice(0, 7);
+    const endDay = Number(lastDate.slice(8, 10));
+    salaryByMonth = [...period, ...trailing].map((mk) => {
+      const list = byMonth.get(mk) ?? [];
       const top = [...list].sort((x, y) => y.credit - x.credit)[0];
-      const amount = Math.round(list.reduce((s, l) => s + l.credit, 0) * 100) / 100;
-      const notYetDue = !list.length && mk === lastDate.slice(0, 7) && Number(lastDate.slice(8, 10)) < usualDay;
-      return { month: mk, label: monthLabel(mk), amount, payer: top?.payer ?? '', day: top?.day ?? null, ...(notYetDue ? { notYetDue } : {}) };
+      const amount = sumMoney(list.map((l) => l.credit));
+      const notYetDue = !list.length && mk === endMonth && endDay < usualDay;
+      const partial = trailing.includes(mk);
+      return {
+        month: mk,
+        label: monthLabel(mk),
+        amount,
+        payer: top?.payer ?? '',
+        day: top?.day ?? null,
+        ...(notYetDue ? { notYetDue } : {}),
+        ...(partial ? { partial } : {}),
+        ...(shifted.has(mk) ? { shiftedFrom: shifted.get(mk)! } : {}),
+      };
     });
     const due = salaryByMonth.filter((m) => !m.notYetDue);
     const paid = due.filter((m) => m.amount > 0);
     const missing = due.filter((m) => m.amount <= 0);
-    averageSalaryAed = paid.length ? Math.round(paid.reduce((s, m) => s + m.amount, 0) / paid.length) : null;
+    // The average uses the full months; a part month's salary only shows that it arrived.
+    const paidFull = paid.filter((m) => !m.partial);
+    const avgOf = paidFull.length ? paidFull : paid;
+    averageSalaryAed = avgOf.length ? r2(sumMoney(avgOf.map((m) => m.amount)) / avgOf.length) : null;
     statementIncomeAed = averageSalaryAed;
+    const shiftNote = [...shifted.entries()].map(([mk, d]) => `${monthLabel(mk)} salary paid on ${dayLabel(d)}`).join('; ');
 
     add({
       key: 'salary_each_month',
@@ -313,7 +417,7 @@ export function matchStatementRequirements(
       required: `Salary credited in each of the last ${due.length || monthsRequired} months`,
       found: !salary.length
         ? 'No salary credit found'
-        : `${paid.length} of ${due.length} months (found by ${foundBy})${missing.length ? `; none in ${missing.map((m) => m.label).join(', ')}` : ''}${salaryByMonth.some((m) => m.notYetDue) ? `; ${salaryByMonth.find((m) => m.notYetDue)!.label} not yet due` : ''}`,
+        : `${paid.length} of ${due.length} months (found by ${foundBy})${missing.length ? `; none in ${missing.map((m) => m.label).join(', ')}` : ''}${salaryByMonth.some((m) => m.notYetDue) ? `; ${salaryByMonth.find((m) => m.notYetDue)!.label} not yet due` : ''}${shiftNote ? `; ${shiftNote}` : ''}`,
       status: !salary.length || missing.length >= 2 ? 'fail' : missing.length === 1 ? 'check' : 'pass',
       action: !salary.length
         ? 'Check this is the salary account. If the salary arrives under another name, enter the employer above so it is recognised.'
@@ -392,7 +496,7 @@ export function matchStatementRequirements(
   }
 
   if (isSelfEmployed && analyses.length) {
-    const cto = analyses.reduce((s, a) => s + a.avgMonthlyCreditsAed, 0);
+    const cto = sumMoney(analyses.map((a) => a.avgMonthlyCreditsAed));
     const lowDoc = profile === 'self_employed_low_doc';
     const assessed = calculateAssessedMonthlyIncome({
       residency: (isNonResident ? 'non_resident' : req.residency === 'uae_national' ? 'uae_national' : 'expat_resident') as CbuaeResidency,
@@ -420,8 +524,8 @@ export function matchStatementRequirements(
             ? `The statements support ${aed(statementIncomeAed)} a month. Use audited accounts if they show more, add the other business account, or lower the income on the case.`
             : undefined,
     });
-    const months = analyses[best.i]?.months.slice(-monthsRequired) ?? [];
-    const avg = months.length ? months.reduce((s, m) => s + m.credits, 0) / months.length : 0;
+    const months = analyses[best.i]?.months.filter((m) => m.inAverage) ?? [];
+    const avg = months.length ? sumMoney(months.map((m) => m.credits)) / months.length : 0;
     const weak = months.filter((m) => avg > 0 && m.credits < avg * 0.5);
     add({
       key: 'turnover_steady',
@@ -435,9 +539,12 @@ export function matchStatementRequirements(
 
   // ---- Existing debts and the DBR with the new loan
   const regular = analyses.flatMap((a, i) => a.regularDebits.map((d) => ({ ...d, amount: d.amount * fxOf(i) })));
-  const loanLike = regular.filter((d) => LOAN_WORDS.test(d.description));
-  const other = regular.filter((d) => !LOAN_WORDS.test(d.description));
-  const loanLikeTotal = Math.round(loanLike.reduce((s, d) => s + d.amount, 0));
+  // A repeating debit the analyst typed as a loan / card payment is a debt; one typed as anything else is not;
+  // otherwise its words decide.
+  const isDebt = (d: { description: string; debt: boolean | null }) => d.debt === true || (d.debt == null && LOAN_WORDS.test(d.description));
+  const loanLike = regular.filter(isDebt);
+  const other = regular.filter((d) => !isDebt(d));
+  const loanLikeTotal = sumMoney(loanLike.map((d) => d.amount));
   const declaredEmis = req.declaredEmisAed;
   if (lines.length) {
     const over = loanLikeTotal - (declaredEmis ?? 0);
@@ -556,11 +663,7 @@ export function matchStatementRequirements(
   if (PURCHASE_TYPES.test(req.transactionType) && req.propertyValueAed > 0 && req.loanAmountAed > 0 && lines.length) {
     const fees = calculateDldClosingCosts(req.propertyValueAed, req.loanAmountAed, { transactionType: 'Resale' }).total;
     const needed = Math.max(0, req.propertyValueAed - req.loanAmountAed) + fees;
-    const latest = statements.reduce((sum, s, i) => {
-      const withBal = [...s.transactions].filter((t) => t.balance != null).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
-      const last = withBal[withBal.length - 1];
-      return sum + (last?.balance != null ? last.balance * fxOf(i) : 0);
-    }, 0);
+    const latest = sumMoney(analyses.map((a, i) => (a.closingBalance ?? 0) * fxOf(i)));
     add({
       key: 'down_payment_funds',
       label: 'Funds for the down payment and fees',
