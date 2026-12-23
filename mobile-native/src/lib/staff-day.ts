@@ -84,6 +84,9 @@ export type Attendance = {
   dailyClose: boolean;
 };
 
+/** Every area a my-day number depends on: a save in any of them refreshes the home screen straight away. */
+export const MY_DAY_AREAS = ['tasks', 'leads', 'cases', 'day', 'attendance'];
+
 export type MyDay = {
   today: string;
   working: boolean;

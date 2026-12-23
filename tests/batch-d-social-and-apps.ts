@@ -9,7 +9,7 @@ process.env.BW_DISABLE_GITHUB_RELEASE_LOOKUP = '1'
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-batch-d-'))
 process.env.DATA_DIR = tmpDir
 
-const { mainDb, openDatabase, runInDb } = await import('../src/server/db')
+const { mainDb, openDatabase, q, runInDb } = await import('../src/server/db')
 const { syncSchema } = await import('../src/server/schema')
 const { seedReference } = await import('../src/server/seed')
 const { createSession } = await import('../src/server/auth')
@@ -232,8 +232,8 @@ try {
     assert.equal(mobRel.statusCode, 200)
     const mobJson = mobRel.json()
     assert.equal(mobJson.currentLatestOnly, true)
-    assert.equal(mobJson.version, '4.14.0')
-    assert.equal(mobJson.build, 67)
+    assert.equal(mobJson.version, '4.15.0')
+    assert.equal(mobJson.build, 68)
     assert.equal(mobJson.iconUrl, '/brand/betterway-os-ios-icon-3d.png')
     assert.equal('releases' in mobJson, false, 'mobile-release must NOT return historical releases array')
     assert.equal('history' in mobJson, false, 'mobile-release must NOT return history array')
@@ -245,6 +245,24 @@ try {
     assert.equal(insideJson.version, '1.3.6')
     assert.equal(insideJson.build, 15)
     assert.equal(insideJson.iconUrl, '/brand/betterway-inside-ios-icon-3d.png')
+    // The update text belongs to the version: each release needs its own, and an old one is never shown again.
+    const { APP_RELEASE_NOTES, releaseNotesFor } = await import('../src/shared/app-release-notes')
+    for (const [channel, json] of [['mobile', mobJson], ['inside', insideJson]] as const) {
+      const text = APP_RELEASE_NOTES[channel][json.version]
+      assert.ok(text, `write what is new in ${channel} ${json.version} in src/shared/app-release-notes.ts before releasing it`)
+      assert.equal(json.release.notes, text)
+      assert.ok(text.length <= 260, 'the update text fits in a pop-up')
+      assert.equal(new Set(Object.values(APP_RELEASE_NOTES[channel])).size, Object.keys(APP_RELEASE_NOTES[channel]).length, 'every version has its own text')
+    }
+    const kept = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = 'release:mobile_latest'`)?.value
+    q.run(`INSERT INTO settings(key, value, updated_at) VALUES ('release:mobile_latest', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, JSON.stringify({ version: '4.14.0', build: 67, notes: 'Text of an older version.', publishedAt: '' }), new Date().toISOString())
+    const phone = await app.inject({ method: 'GET', url: '/api/v1/mobile/update-status', headers: { ...authHeaders(advSess.token), 'x-bw-client': 'native', 'x-bw-app-build': '63' } })
+    assert.equal(phone.json().latestVersion, '4.14.0')
+    assert.equal(phone.json().releaseNotes, APP_RELEASE_NOTES.mobile['4.14.0'], 'a text saved with an earlier release does not hide the text of this version')
+    if (kept) q.run(`UPDATE settings SET value = ? WHERE key = 'release:mobile_latest'`, kept)
+    else q.run(`DELETE FROM settings WHERE key = 'release:mobile_latest'`)
+    assert.equal(releaseNotesFor('mobile', '9.9.9', ' Sent with the release. '), 'Sent with the release.')
+    assert.equal(releaseNotesFor('mobile', '9.9.9'), 'Improvements and small fixes.')
     assert.equal('releases' in insideJson, false, 'inside-release must NOT return historical releases array')
     assert.equal('history' in insideJson, false, 'inside-release must NOT return history array')
 
