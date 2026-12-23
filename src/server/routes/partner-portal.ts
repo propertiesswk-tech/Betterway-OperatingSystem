@@ -17,6 +17,7 @@ import {
   resolveIntakeClientIp,
   signPartnerToken,
   verifyWebsiteSignature,
+  isHubApplyOrigin,
 } from '../lib/website-security'
 import {
   buildPartnerDashboard,
@@ -36,6 +37,7 @@ import {
   listPartnerPayouts,
   listPartnerResources,
   listPartnerUpdates,
+  partnerPulse,
   partnerClientLink,
   partnerContact,
   partnerTermsForStaff,
@@ -175,13 +177,6 @@ function portalContext(partner: Record<string, any>) {
     contact: partnerContact(partner),
     clientLink: eff.features.client_link ? partnerClientLink(partner) : null,
   }
-}
-
-/** Browser origins allowed to submit the hub's own partner application (no website HMAC). */
-export function isHubApplyOrigin(origin: string, prod = isProdEnv()): boolean {
-  const o = origin.trim().replace(/\/+$/, '').toLowerCase()
-  if (/^https:\/\/(hub|os)\.betterwaymortgages\.(ae|com)$/.test(o)) return true
-  return !prod && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)
 }
 
 function registrationReply(reply: FastifyReply, partner: Record<string, any>) {
@@ -367,6 +362,13 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
     const parsed = updateRequestSchema.parse(req.body ?? {})
     const ref = String((req.params as Record<string, unknown>).ref || '').slice(0, 60)
     return reply.code(200).send(requestPartnerCaseUpdate(partner, ref, parsed.message))
+  })
+
+  app.get('/api/v1/partner-portal/pulse', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner) return reply
+    reply.header('cache-control', 'no-store')
+    return reply.send({ ok: true, ...partnerPulse(partner) })
   })
 
   // Messages between the partner and our team. Answers are written in the OS enquiry inbox.

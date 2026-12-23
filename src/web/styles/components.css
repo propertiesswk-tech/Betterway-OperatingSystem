@@ -578,6 +578,10 @@
     border: 1px solid var(--line);
     box-shadow: var(--surface-raised);
   }
+  @media (max-width: 640px) {
+    /* On a phone the buttons go under the title instead of squeezing it. */
+    .bwos-module-head > :first-child { flex-basis: 100% !important; }
+  }
   .page-header h1,
   .bwos-module-title,
   .web-title {

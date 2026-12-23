@@ -128,7 +128,7 @@ export const partners: EntityDef[] = [
     title: ['title'],
     panel: true,
     statusField: 'status',
-    description: 'Files and videos shown to partners under Documents centre and Tutorials.',
+    description: 'Files and videos shown to partners under Documents and How-to videos.',
     fields: [
       T('title', 'Title', { required: true, list: true, search: true, section: 'Resource' }),
       S('kind', 'Shown Under', ['Documents centre', 'Tutorials'], { default: 'Documents centre', list: true }),

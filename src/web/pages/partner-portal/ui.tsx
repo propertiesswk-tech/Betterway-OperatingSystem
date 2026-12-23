@@ -1,33 +1,33 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { ActionButton, SectionCard, StatTile as KitStatTile } from '../../ui/kit';
+import { usePortalRefresh } from '../../components/portal/live';
 import { apiGet } from '../../lib/api';
 import { extractErrorMessage } from '../../lib/http-messages';
 import type { PartnerPayoutTerms } from '../../../shared/partner-features';
+import { CASE_STEPS } from '../../../shared/case-steps';
 import type { PayoutState } from './types';
 
-/** Betterway partner portal palette. Gold text uses the deep tone for contrast on light surfaces. */
+/** The colours of Betterway OS, for the places that need a value instead of a class. */
 export const PP = {
   navy: '#070E1A',
-  navyRaised: '#0C1524',
-  navyLine: '#1D2D45',
-  canvas: '#F4F2EC',
-  card: '#FFFFFF',
-  line: '#E4DFD3',
-  ink: '#0B1320',
-  body: '#273449',
-  muted: '#5B6676',
+  card: 'var(--bwos-surface, #FFFFFF)',
+  line: 'var(--bwos-border, rgba(7,14,26,0.1))',
+  ink: 'var(--bwos-ink, #070E1A)',
+  body: 'var(--bw-body, #273449)',
+  muted: 'var(--bwos-muted, #5E6B7B)',
   gold: '#D7B158',
   goldText: '#8A6518',
   goldTint: '#FBF5E6',
-  // Chart series, validated for colour-blind separation and 3:1 contrast on white.
-  series1: '#2F5E9E',
+  // Chart series in the two brand colours; both keep 3:1 contrast on white.
+  series1: '#0E6954',
   series2: '#A87B1E',
   track: '#ECE8DE',
   // Ordered stages, light to dark in one hue; closed cases in neutral grey.
-  stageRamp: ['#C7D5EA', '#9BB4D9', '#6F92C4', '#4A71AB', '#2F5E9E', '#1D3E6E'],
+  stageRamp: ['#C5E4DA', '#94CBB8', '#5FAE95', '#2F8F74', '#0E6954', '#07382F'],
   closed: '#B8B2A6',
   good: '#0E6954',
-  goodTint: '#EAF4F0',
+  goodTint: '#EDF7F4',
   warn: '#8A5A00',
   warnTint: '#FDF3DC',
 };
@@ -77,7 +77,9 @@ export function usePortalData<T>(path: string | null) {
       .catch(e => setError(extractErrorMessage(e)))
       .finally(() => setLoading(false));
   }, [path]);
-  useEffect(load, [load]);
+  // Loads when the page opens and again, without blinking, each time something changed in the OS.
+  const refresh = usePortalRefresh();
+  useEffect(load, [load, refresh]);
   return { data, error, loading, reload: load };
 }
 
@@ -97,53 +99,20 @@ export function Card({
   padded?: boolean;
 }) {
   return (
-    <section className={`rounded-2xl border bg-white ${className}`} style={{ borderColor: PP.line }}>
-      {(title || action) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
-          <div className="min-w-0">
-            {title && <h2 className="text-[15px] font-semibold" style={{ color: PP.ink }}>{title}</h2>}
-            {subtitle && <p className="mt-0.5 text-[13px]" style={{ color: PP.muted }}>{subtitle}</p>}
-          </div>
-          {action}
-        </header>
-      )}
-      <div className={padded ? 'p-5' : ''}>{children}</div>
-    </section>
+    <SectionCard title={title} subtitle={subtitle} actions={action} className={className} noPad={!padded}>
+      {children}
+    </SectionCard>
   );
 }
 
-export function StatTile({
-  label,
-  value,
-  hint,
-  icon,
-  accent = false,
-}: {
-  label: string;
-  value: string;
-  hint?: React.ReactNode;
-  icon?: React.ReactNode;
-  accent?: boolean;
-}) {
-  return (
-    <div
-      className="rounded-2xl border p-5"
-      style={{ borderColor: accent ? '#E9D9AE' : PP.line, background: accent ? PP.goldTint : PP.card }}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[13px] font-medium" style={{ color: PP.muted }}>{label}</p>
-        {icon && <span style={{ color: accent ? PP.goldText : PP.muted }}>{icon}</span>}
-      </div>
-      <p className="mt-2 text-[26px] font-semibold leading-tight tabular-nums" style={{ color: PP.ink }}>{value}</p>
-      {hint && <p className="mt-1 text-[12.5px]" style={{ color: PP.muted }}>{hint}</p>}
-    </div>
-  );
+export function StatTile({ label, value, hint, icon, accent = false }: { label: string; value: string; hint?: React.ReactNode; icon?: React.ReactNode; accent?: boolean }) {
+  return <KitStatTile label={label} value={value} hint={hint} icon={icon} tone={accent ? 'gold' : 'emerald'} />;
 }
 
 export function SectionTitle({ title, note }: { title: string; note?: string }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h2 className="text-lg font-semibold" style={{ color: PP.ink }}>{title}</h2>
+      <h2 className="text-sm font-bold md:text-base" style={{ color: PP.ink }}>{title}</h2>
       {note && <p className="text-[13px]" style={{ color: PP.muted }}>{note}</p>}
     </div>
   );
@@ -151,7 +120,7 @@ export function SectionTitle({ title, note }: { title: string; note?: string }) 
 
 const PAYOUT_STYLE: Record<PayoutState, { bg: string; fg: string; label: string }> = {
   Paid: { bg: PP.goodTint, fg: PP.good, label: 'Paid' },
-  Processing: { bg: '#E8EEF7', fg: '#1D3E6E', label: 'Being processed' },
+  Processing: { bg: '#E8EEF7', fg: '#24406B', label: 'Being processed' },
   Due: { bg: PP.warnTint, fg: PP.warn, label: 'Payout due' },
   'After disbursal': { bg: '#F1EFE9', fg: PP.muted, label: 'After disbursal' },
   'Not payable': { bg: '#F1EFE9', fg: PP.muted, label: 'No payout' },
@@ -166,14 +135,7 @@ export function PayoutPill({ state }: { state: PayoutState }) {
   );
 }
 
-const MILESTONES = [
-  { key: 'new', label: 'Referred' },
-  { key: 'preparing', label: 'Preparing' },
-  { key: 'bank', label: 'With bank' },
-  { key: 'valuation', label: 'Valuation' },
-  { key: 'offer', label: 'Final offer' },
-  { key: 'disbursed', label: 'Disbursed' },
-];
+const MILESTONES = CASE_STEPS;
 
 /** Six-milestone tracker; the 12 internal steps fold into these. */
 export function StageTracker({ milestoneKey, compact = false }: { milestoneKey: string; compact?: boolean }) {
@@ -192,7 +154,7 @@ export function StageTracker({ milestoneKey, compact = false }: { milestoneKey: 
           />
           {!compact && (
             <span className="hidden truncate text-[11px] sm:block" style={{ color: i === idx ? PP.ink : PP.muted, fontWeight: i === idx ? 600 : 400 }}>
-              {m.label}
+              {m.short}
             </span>
           )}
         </li>
@@ -212,8 +174,8 @@ export function CopyField({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <p className="mb-1 text-[12.5px] font-medium" style={{ color: PP.muted }}>{label}</p>
-      <div className="flex items-stretch overflow-hidden rounded-xl border" style={{ borderColor: PP.line }}>
-        <input readOnly value={value} className="min-w-0 flex-1 bg-[#FBFAF7] px-3 py-2.5 text-[13px] outline-none" style={{ color: PP.body }} onFocus={e => e.currentTarget.select()} aria-label={label} />
+      <div className="flex items-stretch overflow-hidden rounded-xl border bg-white" style={{ borderColor: PP.line }}>
+        <input readOnly value={value} className="min-w-0 flex-1 bg-[var(--bwos-surface-2,#F6F4EF)] px-3 py-2.5 text-[13px] outline-none" style={{ color: PP.body }} onFocus={e => e.currentTarget.select()} aria-label={label} />
         <button
           type="button"
           onClick={() => {
@@ -222,8 +184,8 @@ export function CopyField({ label, value }: { label: string; value: string }) {
               window.setTimeout(() => setCopied(false), 1800);
             });
           }}
-          className="inline-flex items-center gap-1.5 border-l px-3.5 text-[13px] font-medium transition-colors hover:bg-[#FBF5E6]"
-          style={{ borderColor: PP.line, color: PP.goldText }}
+          className="inline-flex items-center gap-1.5 border-l px-3.5 text-[13px] font-medium transition-colors hover:bg-[#0E6954]/5"
+          style={{ borderColor: PP.line, color: PP.good }}
         >
           {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
           {copied ? 'Copied' : 'Copy'}
@@ -235,10 +197,10 @@ export function CopyField({ label, value }: { label: string; value: string }) {
 
 export function EmptyNote({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed px-5 py-8 text-center" style={{ borderColor: PP.line }}>
-      <p className="text-[14px] font-semibold" style={{ color: PP.ink }}>{title}</p>
-      {children && <p className="mx-auto mt-1 max-w-md text-[13px]" style={{ color: PP.muted }}>{children}</p>}
-      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    <div>
+      <p className="pt-6 text-center text-sm font-semibold" style={{ color: PP.ink }}>{title}</p>
+      {children && <p className="mx-auto mt-1 max-w-md text-center text-xs" style={{ color: PP.muted }}>{children}</p>}
+      <div className="flex justify-center pb-6 pt-3">{action}</div>
     </div>
   );
 }
@@ -268,60 +230,25 @@ export function LoadState({ loading, error, onRetry }: { loading: boolean; error
   return null;
 }
 
-export function GoldButton({
-  children,
-  onClick,
-  type = 'button',
-  disabled,
-  className = '',
-}: {
+interface ButtonProps {
   children: React.ReactNode;
   onClick?: () => void;
   type?: 'button' | 'submit';
   disabled?: boolean;
   className?: string;
-}) {
-  return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold transition-[filter,transform] hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
-      style={{ background: PP.gold, color: PP.navy }}
-    >
-      {children}
-    </button>
-  );
 }
 
-export function GhostButton({
-  children,
-  onClick,
-  type = 'button',
-  disabled,
-  className = '',
-}: {
-  children: React.ReactNode;
-  onClick?: () => void;
-  type?: 'button' | 'submit';
-  disabled?: boolean;
-  className?: string;
-}) {
-  return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl border bg-white px-3.5 py-2 text-[13.5px] font-medium transition-colors hover:bg-[#FBFAF7] disabled:opacity-60 ${className}`}
-      style={{ borderColor: PP.line, color: PP.body }}
-    >
-      {children}
-    </button>
-  );
+/** The main button of a page. */
+export function MainButton({ children, ...rest }: ButtonProps) {
+  return <ActionButton variant="primary" {...rest}><span className="inline-flex items-center gap-1.5">{children}</span></ActionButton>;
+}
+
+export function QuietButton({ children, ...rest }: ButtonProps) {
+  return <ActionButton variant="secondary" {...rest}><span className="inline-flex items-center gap-1.5">{children}</span></ActionButton>;
 }
 
 export const inputClass =
-  'w-full rounded-xl border bg-white px-3.5 py-2.5 text-[14px] outline-none transition-shadow focus:shadow-[0_0_0_3px_rgba(215,177,88,0.35)] border-[#E4DFD3] text-[#0B1320] placeholder:text-[#8A93A1]';
+  'w-full min-h-10 rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-[var(--bwos-surface-2,#F6F4EF)] px-3 py-2 text-base sm:text-sm text-[var(--bwos-ink,#070E1A)] placeholder:text-[#7A8594] focus:border-[#0E6954] focus:outline-none';
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (

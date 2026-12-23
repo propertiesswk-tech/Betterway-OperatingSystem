@@ -1,7 +1,7 @@
 // Offline check of the hub news bulletin parser (no network).
 import assert from 'node:assert/strict'
 import { decodeEntities, mergeNews, parseRss } from '../src/server/lib/dubai-news'
-import { isHubApplyOrigin } from '../src/server/routes/partner-portal'
+import { isHubApplyOrigin } from '../src/server/lib/website-security'
 
 const xml = `<rss><channel>
 <item><title>Dubai home prices climb 5% &amp; rents ease - Gulf News</title><link>https://news.example/a</link><pubDate>Tue, 15 Dec 2026 08:00:00 GMT</pubDate><source url="https://gulfnews.com">Gulf News</source></item>

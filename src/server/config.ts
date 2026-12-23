@@ -89,6 +89,8 @@ export const config = {
   publicUrl: resolvedPublicUrl,
   baseUrl: resolvedPublicUrl,
   websiteUrl: resolvedWebsiteUrl,
+  /** Betterway Hub: where clients and partners apply and sign in. */
+  hubUrl: (env.BW_HUB_URL ?? 'https://hub.betterwaymortgages.ae').replace(/\/+$/, ''),
   timezone: env.APP_TIMEZONE ?? 'Asia/Dubai',
   schedulerEnabled: bool(env.SCHEDULER_ENABLED, true),
   /** Keep production database clean at first start unless STARTER_DATA=true is explicitly set. */

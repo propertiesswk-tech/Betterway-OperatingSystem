@@ -258,7 +258,7 @@ function WrappedShellRoute({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** hub.betterwaymortgages.ae serves only the partner hub; every path opens it. */
+/** hub.betterwaymortgages.ae serves the Hub for clients and partners; every path opens it. */
 const IS_HUB_HOST = typeof window !== 'undefined' && /^hub\./i.test(window.location.hostname);
 
 export function App() {

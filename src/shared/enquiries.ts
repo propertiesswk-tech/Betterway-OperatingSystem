@@ -1,6 +1,7 @@
 /** The enquiry inbox: everything people outside the office send us, by where it came from. Shared by the OS and the app. */
 export const ENQUIRY_SOURCES = {
   website_form: { label: 'Website form', alert: 'New website enquiry' },
+  hub_form: { label: 'Question from the Hub', alert: 'New question from the Hub' },
   website_chat: { label: 'Website live chat', alert: 'Live chat message' },
   application: { label: 'Online mortgage application', alert: 'New online mortgage application' },
   partner_message: { label: 'Partner message', alert: 'Message from a partner' },

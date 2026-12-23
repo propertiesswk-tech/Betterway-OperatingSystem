@@ -285,6 +285,45 @@ try {
     assert.equal(alerts(manager.id, 'Attendance today: 1 not in, 0 late'), 1)
     assert.equal(sendAttendanceAlerts(new Date(`${day}T10:36:00+04:00`)), 0, 'once a day')
 
+    {
+      // ---- 11. The Hub: a client applies and signs in, a visitor asks, and both portals see what changed in the OS ----
+      const hub = { origin: 'https://hub.betterwaymortgages.ae', 'content-type': 'application/json' }
+      const application = {
+        applicant: { fullName: 'Hana Client', email: 'hana@example.com', phone: '+971501239876', monthlyIncomeAed: 30000 },
+        property: { propertyValueAed: 2000000, requestedLoanAed: 1500000 },
+        consent: { creditCheck: true, shareWithBanks: true, privacyNotice: true },
+        password: 'HanaPortal2026!',
+      }
+      assert.equal((await app.inject({ method: 'POST', url: '/api/v1/portal/apply', headers: { ...hub, origin: 'https://elsewhere.example' }, payload: application })).statusCode, 403, 'only from the Hub itself')
+      const robot = await app.inject({ method: 'POST', url: '/api/v1/portal/apply', headers: hub, payload: { ...application, website: 'http://spam.example' } })
+      assert.deepEqual([robot.statusCode, robot.json().application], [201, undefined], 'a robot gets a polite answer and no case')
+      const applied = await app.inject({ method: 'POST', url: '/api/v1/portal/apply', headers: hub, payload: application })
+      assert.equal(applied.statusCode, 201, applied.body)
+      const caseRef = applied.json().application.permanentRef
+      assert.ok(!applied.body.includes('HanaPortal2026!'))
+      assert.ok(!q.get(`SELECT 1 FROM lead_source_events WHERE payload_json LIKE '%HanaPortal2026!%'`), 'the password the client chose is never stored in readable form')
+      const threadOf = async (name: string) => (await call(admin, 'GET', '/api/v1/enquiry-desk')).json.threads.find((x: any) => x.name === name)
+      const hanaThread = await threadOf('Hana Client')
+      assert.equal(hanaThread.source, 'application')
+      const client = { headers: { cookie: String(applied.headers['set-cookie']).split(';')[0] } }
+      assert.equal((await call(admin, 'POST', `/api/v1/enquiry-desk/${hanaThread.id}/reply`, { message: 'Welcome Hana, please send your passport.' })).status, 200)
+      const portal = await call(client, 'GET', '/api/v1/portal/me')
+      assert.equal(portal.json.application.permanentRef, caseRef)
+      assert.ok(portal.json.application.notes.some((n: any) => n.authorType === 'staff' && n.message.startsWith('Welcome Hana')))
+      assert.equal((await app.inject({ method: 'POST', url: '/api/v1/portal/auth', payload: { refId: caseRef, password: 'HanaPortal2026!' } })).statusCode, 200)
+
+      const question = await app.inject({ method: 'POST', url: '/api/v1/portal/ask', headers: hub, payload: { name: 'Sami Visitor', phone: '+971507771234', message: 'How much can I borrow?' } })
+      assert.equal(question.statusCode, 201, question.body)
+      assert.deepEqual([(await threadOf('Sami Visitor')).source, (await threadOf('Sami Visitor')).lastMessage], ['hub_form', 'How much can I borrow?'])
+
+      const before = (await call(partnerWho, 'GET', '/api/v1/partner-portal/pulse')).json
+      const partnerThread = q.get<any>(`SELECT id FROM enquiry_threads WHERE thread_key LIKE 'partner:%'`)
+      await call(admin, 'POST', `/api/v1/enquiry-desk/${partnerThread.id}/reply`, { message: 'Your payout leaves tomorrow.' })
+      const after = (await call(partnerWho, 'GET', '/api/v1/partner-portal/pulse')).json
+      assert.ok(after.message.id > (before.message?.id ?? 0) && after.message.body === 'Your payout leaves tomorrow.')
+      assert.equal((await call({ headers: {} }, 'GET', '/api/v1/partner-portal/pulse')).status, 401)
+    }
+
     await app.close()
   })
   console.log('team-activity-and-enquiries: all checks passed')

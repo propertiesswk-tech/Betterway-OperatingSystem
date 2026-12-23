@@ -3,7 +3,8 @@ import QRCode from 'qrcode';
 import { Download, FileText, Printer, RotateCcw } from 'lucide-react';
 import { apiGet } from '../../lib/api';
 import { BW_COMPANY_PHONE } from '../../../shared/corporate-footer';
-import { Card, Field, GhostButton, GoldButton, inputClass, PP, SectionTitle } from './ui';
+import { Card, Field, QuietButton, MainButton, inputClass, PP } from './ui';
+import { PageHeader } from '../../ui/kit';
 import type { PartnerSession } from './types';
 
 /** Everything a template needs; the partner can edit the text before downloading. */
@@ -283,7 +284,7 @@ function printPdf(t: Template, svg: string) {
 }
 
 /**
- * Marketing studio: Betterway's premium templates rebranded with the partner's own name and
+ * Cards & social posts: Betterway's templates rebranded with the partner's own name and
  * contact details and their tracked client link as a QR code. Everything renders in the browser.
  */
 export function DigitalAssetsView({ session }: { session: PartnerSession }) {
@@ -331,7 +332,7 @@ export function DigitalAssetsView({ session }: { session: PartnerSession }) {
 
   return (
     <div className="space-y-6">
-      <SectionTitle title="Marketing studio" note="Premium Betterway designs with your name, number and client QR. Edit, preview and download." />
+      <PageHeader eyebrow="Tools" title="Cards & social posts" subtitle="Betterway designs with your name, number and QR code. Change the words, look at the result, then download it." />
 
       <div className="flex gap-3 overflow-x-auto pb-1" role="tablist" aria-label="Templates">
         {TEMPLATES.map(t => (
@@ -369,7 +370,7 @@ export function DigitalAssetsView({ session }: { session: PartnerSession }) {
                 Your plan has no personal client link, so designs show your contact details instead of a QR code.
               </p>
             )}
-            <GhostButton
+            <QuietButton
               onClick={() => {
                 setEdits(e => {
                   const next = { ...e };
@@ -380,7 +381,7 @@ export function DigitalAssetsView({ session }: { session: PartnerSession }) {
               className="w-full"
             >
               <RotateCcw className="h-4 w-4" /> Reset this design’s text
-            </GhostButton>
+            </QuietButton>
           </div>
         </Card>
 
@@ -389,10 +390,10 @@ export function DigitalAssetsView({ session }: { session: PartnerSession }) {
           subtitle={tpl.use}
           action={
             <div className="flex flex-wrap gap-2">
-              <GhostButton onClick={() => printPdf(tpl, svg)}>
+              <QuietButton onClick={() => printPdf(tpl, svg)}>
                 {tpl.id === 'flyer' ? <FileText className="h-4 w-4" /> : <Printer className="h-4 w-4" />} {tpl.id === 'flyer' ? 'Save as PDF' : 'Print'}
-              </GhostButton>
-              <GoldButton
+              </QuietButton>
+              <MainButton
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
@@ -404,7 +405,7 @@ export function DigitalAssetsView({ session }: { session: PartnerSession }) {
                 }}
               >
                 <Download className="h-4 w-4" /> {busy ? 'Preparing…' : 'Download PNG'}
-              </GoldButton>
+              </MainButton>
             </div>
           }
         >

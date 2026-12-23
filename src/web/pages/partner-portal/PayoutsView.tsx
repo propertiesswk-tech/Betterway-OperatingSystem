@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Banknote, CheckCircle2, CircleDashed, Clock, Hourglass, Info } from 'lucide-react';
 import type { PartnerPayoutTerms } from '../../../shared/partner-features';
 import type { PartnerPayoutsData, PartnerSession } from './types';
+import { PageHeader } from '../../ui/kit';
 import { aed, Card, daysUntil, describeTerms, EmptyNote, Field, inputClass, LoadState, PP, shortDate, StatTile, usePortalData } from './ui';
 
 function clockLabel(due: string | null): { text: string; tone: string } {
@@ -18,12 +19,7 @@ export function PayoutsView({ session }: { session: PartnerSession }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[26px] font-semibold tracking-tight" style={{ color: PP.ink }}>Payouts</h1>
-        <p className="mt-1 text-[14px]" style={{ color: PP.muted }}>
-          You earn {describeTerms(session.terms)}. Target: paid within {session.terms.payoutDays} days of disbursal.
-        </p>
-      </div>
+      <PageHeader eyebrow="My money" title="Payouts" subtitle={`You earn ${describeTerms(session.terms)}. Target: paid within ${session.terms.payoutDays} days of disbursal.`} />
 
       <LoadState loading={loading && !data} error={error} onRetry={reload} />
 
@@ -143,10 +139,7 @@ export function CalculatorView({ terms }: { terms: PartnerPayoutTerms }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[26px] font-semibold tracking-tight" style={{ color: PP.ink }}>Earnings calculator</h1>
-        <p className="mt-1 text-[14px]" style={{ color: PP.muted }}>Your plan: {describeTerms(terms)}.</p>
-      </div>
+      <PageHeader eyebrow="My money" title="Earnings calculator" subtitle={`Your plan: ${describeTerms(terms)}.`} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title="Your numbers">
           <div className="space-y-4">
@@ -159,7 +152,7 @@ export function CalculatorView({ terms }: { terms: PartnerPayoutTerms }) {
               </Field>
             )}
             <Field label={`Disbursed loans per month: ${perMonth}`}>
-              <input type="range" min={1} max={20} value={perMonth} onChange={e => setPerMonth(Number(e.target.value))} className="w-full accent-[#8A6518]" />
+              <input type="range" min={1} max={20} value={perMonth} onChange={e => setPerMonth(Number(e.target.value))} className="w-full accent-[#0E6954]" />
             </Field>
           </div>
         </Card>
