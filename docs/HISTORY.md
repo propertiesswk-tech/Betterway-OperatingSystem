@@ -18,6 +18,7 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
   - **Button guide** (`src/shared/guide/`): press *Guide* on any page to read what the page is for, what each button does, what to write in each box and what happens next. A second mode explains a button when you press it, without doing it. `tests/button-guide.ts` fails when a new page, button or field has no explanation.
   - **Business cards and pictures** (`src/server/routes/brand-kit.ts`): card, staff badge, e-mail banner, posts and signature drawn from the official logo file in green, navy and gold, light and dark, with print files in the real size. Everyone finds their own in the OS and in the app; partners in the Hub.
   - **Plain names** on every page, field and button, with the words used for mortgages in Dubai. Codes and technical words are no longer shown.
+  - **Sign-in page and reception poster:** plain words, and the app under its own name, *Betterway OS*.
   - **Dark mode:** green links, tinted boxes and gold buttons are readable on every page.
   - **Phone app 4.12.0:** the same pages for activity records, reports, teams, team leads, enquiries, attendance, expenses, business card and button guide, with the same live updates.
   - **Also:** an SOS during a visit alerts the Owners and managers at once; logos in e-mail signatures show in web mail.

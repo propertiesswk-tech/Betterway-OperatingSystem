@@ -25,7 +25,7 @@ export const partners: EntityDef[] = [
       T('rera_orn', 'RERA ORN or licence no.', { list: true, search: true }),
       T('trade_license', 'DED Trade Licence No. (required for RERA agents)', { list: true }),
       T('contact_name', 'Primary Contact', { required: true, list: true, search: true }),
-      E('email', 'Corporate Email', { required: true, unique: true, list: true, search: true }),
+      E('email', 'Company e-mail', { required: true, unique: true, list: true, search: true }),
       PH('phone', 'Phone / WhatsApp', { required: true, list: true }),
       T('corporate_bank_name', 'Corporate Bank Name', { section: 'Corporate Settlement' }),
       T('corporate_iban', 'Company UAE IBAN (23 characters)', { list: true }),

@@ -223,7 +223,7 @@ export const COMMON_BUTTONS: Record<string, string> = {
   'Return to Betterway OS': 'Opens your start page.',
   'Save Configuration': 'Saves these settings. Test the connection afterwards.',
   'Go to sign in': 'Opens the sign-in page.',
-  'Get Betterway ONE': 'Opens the page to install the phone apps.',
+  'Get the Betterway OS app': 'Opens the page to install the phone apps.',
   'Get Inside App': 'Opens the page to install the calls and chat app.',
 }
 

@@ -336,7 +336,7 @@ export function OwnerStaffManager({
               <thead>
                 <tr className="border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-muted,#516075)]">
                   <th className="py-2 pr-3">Staff Member</th>
-                  <th className="py-2 pr-3">Corporate Email</th>
+                  <th className="py-2 pr-3">Work e-mail</th>
                   <th className="py-2 pr-3">Role &amp; Title</th>
                   {!compact && <th className="py-2 pr-3">Phone</th>}
                   <th className="py-2 pr-3">Status</th>

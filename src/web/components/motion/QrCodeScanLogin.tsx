@@ -104,8 +104,7 @@ export function QrCodeScanLogin({ onAuthenticated }: QrCodeScanLoginProps) {
   return (
     <div className="space-y-4 text-center">
       <div className="text-xs text-[var(--bwos-muted,#5E6B7B)] leading-relaxed">
-        Scan with a signed-in <span className="font-semibold text-[var(--bwos-ink,#070E1A)]">Betterway ONE</span> mobile
-        session to authorize this workstation.
+        Scan this code with the <span className="font-semibold text-[var(--bwos-ink,#070E1A)]">Betterway OS</span> app on your phone, where you are already signed in, to sign in on this computer.
       </div>
 
       <div className="relative mx-auto w-[216px] h-[216px] rounded-2xl bg-white p-3 border border-[#D7B158]/45 shadow-md flex items-center justify-center overflow-hidden">
@@ -179,7 +178,7 @@ export function QrCodeScanLogin({ onAuthenticated }: QrCodeScanLoginProps) {
       <div className="flex items-center justify-center gap-4 text-[11px] text-[var(--bwos-muted,#5E6B7B)]">
         <span className="inline-flex items-center gap-1">
           <Smartphone className="w-3.5 h-3.5 text-[#0E6954] dark:text-[#D7B158]" />
-          Betterway ONE App
+          Betterway OS app
         </span>
         <span className="inline-flex items-center gap-1">
           <ShieldCheck className="w-3.5 h-3.5 text-[#0E6954] dark:text-[#D7B158]" />
