@@ -109,17 +109,19 @@ export function notifyRole(permModule: string, title: string, body = '', link = 
   }
 }
 
+export function ownerUserIds(): number[] {
+  return q
+    .all<{ id: number }>(`SELECT id FROM users WHERE deleted_at IS NULL AND active = 1 AND party_id IS NULL`)
+    .filter(u => {
+      const loaded = loadUser(u.id)
+      return !!loaded && isOwnerBwUser(loaded)
+    })
+    .map(u => Number(u.id))
+}
+
 export function notifyOwners(title: string, body = '', link = '', kind = 'audit', dedupe?: string, opts?: NotifyOptions) {
   try {
-    const users = q.all<{ id: number }>(
-      `SELECT id FROM users WHERE deleted_at IS NULL AND active = 1 AND party_id IS NULL`,
-    )
-    for (const u of users) {
-      const loaded = loadUser(u.id)
-      if (loaded && isOwnerBwUser(loaded)) {
-        notify(loaded.id, title, body, link, kind, dedupe ? `${dedupe}:${loaded.id}` : undefined, opts)
-      }
-    }
+    for (const id of ownerUserIds()) notify(id, title, body, link, kind, dedupe ? `${dedupe}:${id}` : undefined, opts)
   } catch {
     /* ignore */
   }

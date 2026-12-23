@@ -27,6 +27,7 @@ import {
   type PartnerPayoutTerms,
 } from '../../shared/partner-features'
 import { clampString, dubaiDateString } from '../lib/website-security'
+import { receiveEnquiry } from './enquiries'
 
 const STAGE_BY_CODE = new Map(PIPELINE_STAGES.map(s => [s.code, s]))
 const DISBURSED_ORDER = STAGE_ORDER_MAP['10_DISBURSAL' as StageCode] ?? 10
@@ -855,6 +856,11 @@ export function requestPartnerCaseUpdate(partner: Record<string, any>, ref: stri
       `partner-update:${partner.id}:${entry.key}:${day}`,
     )
   }
+  receiveEnquiry({
+    key: `partner:${partner.id}`, source: 'partner_message', subject: String(partner.company_name || ''), name: partner.contact_name || partner.company_name,
+    phone: partner.phone, email: partner.email, partnerId: Number(partner.id), alreadyTold: notified,
+    message: `Asked for an update on ${entry.ref} (${entry.clientFirstName}).${note ? ` ${note}` : ''}`,
+  })
   return { ok: true, ref: entry.ref, sentAt: nowIso() }
 }
 

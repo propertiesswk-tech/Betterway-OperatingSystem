@@ -5,6 +5,8 @@ import { seedReference } from './seed'
 import { buildApp } from './app'
 import { triggerBackgroundCbuaeSync } from './domain/live-rates-db'
 import { registerScheduledJob, startScheduler, stopScheduler } from './scheduler'
+import { remindUnansweredEnquiries } from './domain/enquiries'
+import { sendAttendanceAlerts } from './domain/attendance-alerts'
 import { runBankFormsCheck } from './routes/bank-forms'
 import { runRatesUpdateIfDue } from './routes/rates'
 import { runNightlyBackupJob } from './domain/daily-backup'
@@ -26,6 +28,7 @@ async function main() {
   }
 
   let app: Awaited<ReturnType<typeof buildApp>> | null = null
+  let minuteTimer: ReturnType<typeof setInterval> | null = null
 
   await runInDb(mainDb, async () => {
     syncSchema()
@@ -54,6 +57,19 @@ async function main() {
     registerScheduledJob('abandoned-uploads', purgeAbandonedUploads)
     startJobWatch()
     const schedStarted = startScheduler()
+    // Every minute: anyone who wrote to us an hour ago and has no answer yet is brought up again, and an hour after
+    // the office opens each leader hears who is not in.
+    if (schedStarted) {
+      minuteTimer = setInterval(() => {
+        for (const job of [remindUnansweredEnquiries, sendAttendanceAlerts]) {
+          try {
+            job()
+          } catch (err) {
+            console.error('[minute jobs]', job.name, err instanceof Error ? err.message : err)
+          }
+        }
+      }, 60_000)
+    }
     triggerBackgroundCbuaeSync(mainDb, 6, 'Server Boot Live CBUAE Sync')
     console.log(
       `[Betterway OS v5] Listening on http://${config.host}:${config.port} (scheduler=${schedStarted ? 'enabled' : 'disabled'})`,
@@ -66,6 +82,7 @@ async function main() {
     shuttingDown = true
     console.log(`[Betterway OS v5] Received ${signal}; shutting down gracefully...`)
     stopScheduler()
+    if (minuteTimer) clearInterval(minuteTimer)
     try {
       await app?.close()
     } catch {

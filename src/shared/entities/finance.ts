@@ -470,6 +470,7 @@ export const finance: EntityDef[] = [
       D('paid_on', 'Paid on', { readonly: true }),
       R('journal_id', 'Journal', 'journal_entries', { readonly: true }),
       TA('notes', 'Notes'),
+      D('claimed_on', 'Payment asked for on', { readonly: true }),
     ],
     defaultSort: { field: 'id', dir: 'desc' },
   },

@@ -197,8 +197,15 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     key: 'crm.calling_lists_manage',
     moduleId: 'crm_cold_calling',
     label: 'Upload & Assign Bulk Calling Lists',
-    description: 'Upload a file of numbers, share them out for calling and see what was reported on each one.',
-    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'HR_MANAGER'],
+    description: 'Upload a file of numbers, share them out for calling and see what was reported on each one. Managers see the numbers given to their own team under Team Leads.',
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER'],
+  },
+  {
+    key: 'crm.enquiries_desk',
+    moduleId: 'crm_cold_calling',
+    label: 'Answer Website, Partner & Client Enquiries',
+    description: 'See and answer everything sent from the website, live chat, the Partner Hub and the client portal.',
+    defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'IT_MARKETING'],
   },
   {
     key: 'crm.phone_unmask_direct',

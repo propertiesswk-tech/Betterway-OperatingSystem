@@ -116,6 +116,7 @@ export function resolveRequiredApiPermission(
     matchPrefix(pathOnly, '/api/public') ||
     matchPrefix(pathOnly, '/api/v1/public') ||
     matchPrefix(pathOnly, '/api/v1/intake') ||
+    matchPrefix(pathOnly, '/api/v1/live-chat') ||
     matchPrefix(pathOnly, '/api/v1/portal') ||
     matchPrefix(pathOnly, '/api/v1/partner-portal') ||
     matchPrefix(pathOnly, '/api/demo') ||
@@ -153,6 +154,15 @@ export function resolveRequiredApiPermission(
     matchPrefix(pathOnly, '/api/v1/day-plan') ||
     pathOnly === '/api/v1/team-day' ||
     pathOnly === '/api/v1/my-team' ||
+    // Each of these checks who is asking: the person's leaders, HR, the approvers, or the person themselves.
+    matchPrefix(pathOnly, '/api/v1/team') ||
+    matchPrefix(pathOnly, '/api/v1/teams') ||
+    matchPrefix(pathOnly, '/api/v1/team-leads') ||
+    matchPrefix(pathOnly, '/api/v1/staff-reports') ||
+    pathOnly === '/api/v1/staff-report' ||
+    matchPrefix(pathOnly, '/api/v1/expenses') ||
+    matchPrefix(pathOnly, '/api/v1/attendance/month') ||
+    pathOnly === '/api/v1/attendance/policy' ||
     pathOnly === '/api/v1/attendance/history' ||
     pathOnly === '/api/v1/my-day' ||
     matchPrefix(pathOnly, '/api/v1/mobile') ||
@@ -186,6 +196,10 @@ export function resolveRequiredApiPermission(
 
   if (matchPrefix(pathOnly, '/api/v1/calling-lists')) {
     return 'crm.calling_lists_manage'
+  }
+
+  if (matchPrefix(pathOnly, '/api/v1/enquiry-desk')) {
+    return 'crm.enquiries_desk'
   }
 
   // 3. Social Media Hub & Campaign Management

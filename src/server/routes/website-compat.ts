@@ -40,6 +40,7 @@ import {
   sanitizeCaseLoginForClient,
   upsertWebsiteLead,
 } from '../domain/case-logins'
+import { receiveEnquiry } from '../domain/enquiries'
 
 const intakeLeadSchema = z
   .object({
@@ -66,6 +67,9 @@ const intakeLeadSchema = z
     partnerRef: z.string().trim().max(40).optional(),
     advisorHint: z.string().trim().max(80).optional(),
     notes: z.string().trim().max(3000).optional(),
+    topic: z.string().trim().max(160).optional().catch(undefined),
+    message: z.string().trim().max(3000).optional().catch(undefined),
+    slot: z.string().trim().max(120).optional().catch(undefined),
     marketingConsent: z.enum(['Opted in', 'Opted out', 'Unknown']).optional(),
   })
   .passthrough()
@@ -200,6 +204,23 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       marketingConsent: parsed.marketingConsent,
       payloadJson: rawBody.slice(0, 8000),
     })
+    // The same form sent twice (one event id) is one enquiry; a second enquiry from the same person is a new message.
+    if (!res.repeatedEvent) {
+      const aed = (n: unknown) => `AED ${Number(n).toLocaleString('en-US')}`
+      receiveEnquiry({
+        key: `lead:${res.lead.id}`, source: 'website_form', subject: parsed.topic || parsed.goal || 'Website enquiry',
+        name: contactName, phone: contactPhone, email: contactEmail, page: parsed.sourcePage, leadId: Number(res.lead.id),
+        message: [
+          parsed.message || parsed.notes,
+          parsed.goal && parsed.goal !== parsed.topic ? `Looking for: ${parsed.goal}` : '',
+          parsed.propertyPriceAed ?? parsed.propertyValueAed ? `Property price: ${aed(parsed.propertyPriceAed ?? parsed.propertyValueAed)}` : '',
+          parsed.targetLoanAed ?? parsed.loanAmountAed ? `Loan wanted: ${aed(parsed.targetLoanAed ?? parsed.loanAmountAed)}` : '',
+          parsed.monthlyIncomeAed ? `Monthly income: ${aed(parsed.monthlyIncomeAed)}` : '',
+          parsed.community ? `Area: ${parsed.community}` : '',
+          parsed.slot ? `Best time: ${parsed.slot}` : '',
+        ].filter(Boolean).join('\n') || 'Asked to be contacted.',
+      })
+    }
 
     return reply.code(res.duplicate ? 200 : 201).send({
       ok: true,
@@ -280,6 +301,18 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       },
       clientProvidedPassword: parsed.password,
       initialClientNote: parsed.notes,
+    })
+
+    receiveEnquiry({
+      key: `case:${created.row.id}`, source: 'application', subject: `Mortgage application ${created.row.permanent_ref || created.row.ref_id}`,
+      name: parsed.applicant.fullName, phone: parsed.applicant.phone, email: parsed.applicant.email, page: parsed.sourcePage || '/apply',
+      leadId: Number(leadRes.lead.id), caseLoginId: Number(created.row.id),
+      message: [
+        'Applied for a mortgage online.',
+        parsed.property.propertyValueAed ? `Property price: AED ${Number(parsed.property.propertyValueAed).toLocaleString('en-US')}` : '',
+        parsed.property.requestedLoanAed ? `Loan wanted: AED ${Number(parsed.property.requestedLoanAed).toLocaleString('en-US')}` : '',
+        parsed.notes,
+      ].filter(Boolean).join('\n'),
     })
 
     const portalToken = signClientPortalToken({

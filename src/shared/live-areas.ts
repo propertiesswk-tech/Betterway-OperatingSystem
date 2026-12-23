@@ -13,6 +13,9 @@ const ENTITY_AREAS: Record<string, readonly string[]> = {
   parties: ['leads'],
   activities: ['leads'],
   cold_calls: ['leads'],
+  enquiry_threads: ['enquiries'],
+  staff_activity_reports: ['team'],
+  staff_claims: ['finance'],
   lead_assignment_logs: ['leads'],
   mortgage_cases: ['cases'],
   client_mandates: ['cases'],
@@ -34,7 +37,7 @@ const ENTITY_AREAS: Record<string, readonly string[]> = {
   leave_requests: ['hr'],
   hr_documents: ['hr'],
   employees: ['hr', 'users'],
-  positions: ['hr'],
+  positions: ['hr', 'team'],
   employee_warnings: ['hr', 'office'],
   payslips: ['hr'],
   wps_batches: ['hr'],
@@ -73,6 +76,9 @@ const ROUTES: [RegExp, string][] = [
   [/^(tasks|home\/tasks|work)(\/|$)/, 'tasks'],
   [/^(follow-ups|intake|crm|crm-vault|pipeline\/leads|cold-calling|calling-lists|external-lines)(\/|$)/, 'leads'],
   [/^(case-logins|pipeline|proposals|mortgage-desk\/valuations|mortgage-desk\/proposal|bank-forms|permanent-ref)(\/|$)/, 'cases'],
+  [/^enquiry-desk(\/|$)/, 'enquiries'],
+  [/^(teams|staff-reports)(\/|$)/, 'team'],
+  [/^expenses(\/|$)/, 'finance'],
   [/^(daily-work|day-plan|day-log|owner-suite\/next-day-plan)(\/|$)/, 'day'],
   [/^(attendance|reception-qr)(\/|$)/, 'attendance'],
   [/^office\/(ui-customisation|letterhead)(\/|$)/, 'settings'],
@@ -91,7 +97,7 @@ const ROUTES: [RegExp, string][] = [
 
 /** Saves that change nothing other people see: sign-in, chat and calls (their own events), and pure calculations. */
 const SILENT =
-  /^(auth|notifications|push|chat|inside|calls|pbx|public|portal|ai|omni-ai|panel|utilities|integrations|advisor-desk|mortgage-desk|offline-sync|academy|digital-cards)(\/|$)|\/(preview|render|assess|calculate|export|print|reveal)$/
+  /^(auth|notifications|push|chat|inside|calls|pbx|public|portal|live-chat|ai|omni-ai|panel|utilities|integrations|advisor-desk|mortgage-desk|offline-sync|academy|digital-cards)(\/|$)|\/(preview|render|assess|calculate|export|print|reveal)$/
 
 /** Areas a successful write to an API path changes; empty when nobody else needs a refresh. */
 export function areasForPath(url: string): string[] {

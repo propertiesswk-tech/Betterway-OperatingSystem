@@ -36,6 +36,8 @@ export const SETTING_DEFAULTS: Record<string, any> = {
   company_dul: BW_DUL_NUMBER,
   // Company-wide menu layout: hidden / renamed built-in sections and items, plus Owner custom sections.
   nav_layout: {},
+  // Monthly attendance: late days that cost one day of pay (0 = never), and public holidays set by HR.
+  attendance_policy: {},
   base_currency: config.baseCurrency,
   quote_validity_days: 14,
   min_margin_pct: 8,

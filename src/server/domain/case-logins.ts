@@ -7,6 +7,7 @@ import { notifyByEmail, notifyOwners } from '../notify'
 import {
   applyBankStatus,
   caseLoginLink,
+  caseParticipantIds,
   closeBankDocRequestsOnUpload,
   DOC_REQUEST_STATUSES,
   findBankLogin,
@@ -35,6 +36,8 @@ import {
 } from '../lib/website-security'
 import { extractPermanentRef, normalizePermanentRef } from '../../shared/permanent-ref'
 import { normalizeBwEmail, type BwRole } from '../../shared/bw-staff-access'
+import { pingEntityChange } from '../lib/live-data'
+import { answeredElsewhere, receiveEnquiry } from './enquiries'
 
 const VALID_STAGES = new Set<string>(PIPELINE_STAGES.map(s => s.code))
 
@@ -104,6 +107,8 @@ export interface UpsertWebsiteLeadInput {
 
 export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
   duplicate: boolean
+  /** The very same submission sent again (same event id), not a second enquiry. */
+  repeatedEvent?: boolean
   lead: Record<string, any>
   referenceCode: string
   assignedAdvisor: { id: number | null; name: string; designation: string; email: string }
@@ -130,6 +135,7 @@ export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
             : null
           return {
             duplicate: true,
+            repeatedEvent: true,
             lead: existing,
             referenceCode: existing.lead_no,
             assignedAdvisor: adv
@@ -236,15 +242,8 @@ export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
       )
     }
 
+    // The callers put the enquiry in the enquiry inbox, which tells everyone who answers enquiries.
     const tmEmail = tm?.email || 'manager@betterwaymortgages.ae'
-    notifyByEmail(
-      tmEmail,
-      `New Website Lead · ${refCode}`,
-      `${contactName} (${contactPhone}) via ${input.source ?? 'betterwaymortgages.ae'}`,
-      `/e/leads/${lead.id}`,
-      'info',
-      `lead-intake:${lead.id}`,
-    )
     if (assignee && assignee.email.toLowerCase() !== tmEmail.toLowerCase()) {
       notifyByEmail(
         assignee.email,
@@ -1349,6 +1348,7 @@ export function updateCaseLoginStaff(
         msg,
         now,
       )
+      if (patch.addNote.clientVisible) answeredElsewhere({ caseLoginId: caseId }, actor, msg, 'case file')
       events.push({
         title: `${patch.addNote.clientVisible ? 'Client message' : 'Team note'} · ${ref}`,
         body: `${actor.name}: ${msg.slice(0, 160)}`,
@@ -1618,9 +1618,27 @@ export function afterCaseDocumentUploaded(
   )
 }
 
-/** A client message from the portal reaches the whole case team. */
+/** A client message from the portal reaches the whole case team and the enquiry inbox. */
 export function afterClientPortalNote(row: Record<string, any>, authorName: string, message: string): void {
   notifyCaseParticipants(row, null, `Client message · ${row.ref_id}`, `${authorName}: ${message.slice(0, 160)}`, {
     kind: 'approval',
   })
+  const main = safeJson<Record<string, any>>(row.main_applicant_json, {})
+  receiveEnquiry({
+    key: `case:${row.id}`, source: 'client_message', subject: `Mortgage case ${row.permanent_ref || row.ref_id}`,
+    name: authorName, phone: main.phone, email: main.workEmail || main.email, caseLoginId: Number(row.id), leadId: row.source_lead_id ?? null,
+    message, alreadyTold: caseParticipantIds(row),
+  })
+  pingEntityChange('case_logins', 'update')
+}
+
+/** An answer to the client from the enquiry inbox: shown in their portal like any message from the case team. */
+export function sendClientPortalMessage(caseLoginId: number, by: { id: number; name: string }, message: string): void {
+  const now = nowIso()
+  q.run(
+    `INSERT INTO case_login_notes(case_login_id, author_type, author_user_id, author_name, message, created_at) VALUES (?, 'client_visible', ?, ?, ?, ?)`,
+    caseLoginId, by.id, by.name, message, now,
+  )
+  q.run(`UPDATE case_logins SET updated_at = ? WHERE id = ?`, now, caseLoginId)
+  pingEntityChange('case_logins', 'update')
 }

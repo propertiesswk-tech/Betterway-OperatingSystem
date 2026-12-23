@@ -47,6 +47,7 @@ import {
 import { PARTNER_FEATURE_KEYS, PARTNER_PAYOUT_MODELS, type PartnerFeatureKey } from '../../shared/partner-features'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { getDubaiNews } from '../lib/dubai-news'
+import { receiveEnquiry, threadMessages } from '../domain/enquiries'
 
 const registerPartnerSchema = z.object({
   partnerType: z.enum(['agent', 'affiliate']).optional(),
@@ -366,6 +367,34 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
     const parsed = updateRequestSchema.parse(req.body ?? {})
     const ref = String((req.params as Record<string, unknown>).ref || '').slice(0, 60)
     return reply.code(200).send(requestPartnerCaseUpdate(partner, ref, parsed.message))
+  })
+
+  // Messages between the partner and our team. Answers are written in the OS enquiry inbox.
+  app.get('/api/v1/partner-portal/messages', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner) return reply
+    const after = Math.max(0, Math.trunc(Number((req.query as Record<string, unknown>)?.after)) || 0)
+    const id = q.val<number>(`SELECT id FROM enquiry_threads WHERE thread_key = ?`, `partner:${partner.id}`)
+    reply.header('cache-control', 'no-store')
+    return reply.send({
+      ok: true,
+      messages: id
+        ? threadMessages(Number(id), { after, notes: false }).map(m => ({ id: m.id, from: m.direction === 'in' ? 'partner' : 'team', author: m.author, body: m.body, at: m.at }))
+        : [],
+    })
+  })
+
+  app.post('/api/v1/partner-portal/messages', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner) return reply
+    const rl = await checkDbRateLimit(`partner:messages:${partner.id}`, 40, 10 * 60)
+    if (!rl.allowed) return reply.code(429).send({ error: 'You have sent many messages. Please try again in a few minutes.' })
+    const { message } = z.object({ message: z.string().trim().min(1, 'Write your message').max(4000) }).parse(req.body ?? {})
+    const { messageId } = receiveEnquiry({
+      key: `partner:${partner.id}`, source: 'partner_message', subject: String(partner.company_name || ''), name: partner.contact_name || partner.company_name,
+      phone: partner.phone, email: partner.email, partnerId: Number(partner.id), message,
+    })
+    return reply.code(201).send({ ok: true, id: messageId })
   })
 
   app.get('/api/v1/partner-portal/payouts', async (req, reply) => {

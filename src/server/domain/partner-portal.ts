@@ -2,7 +2,7 @@ import { q, tx } from '../db'
 import { hashPassword } from '../auth'
 import { audit, createOwnerApproval, createRecord, getDef, listRecords, SYSTEM_CTX, type SessionUser } from '../engine'
 import { bad, conflict, forbidden, fromCents, notFound, nowIso, toCents } from '../util'
-import { notifyByEmail, notifyOwners } from '../notify'
+import { notifyByEmail, notifyOwners, ownerUserIds } from '../notify'
 import { resolveBwRole } from '../../shared/bw-staff-access'
 import { userHasRbacPermission } from '../lib/rbac-enforce'
 import { PIPELINE_STAGES, STAGE_ORDER_MAP } from '../../shared/mortgage/workflow'
@@ -10,6 +10,7 @@ import { validateCorporateAccountChannel } from '../../shared/mortgage/statutory
 import type { StageCode } from '../../shared/mortgage/types'
 import { clampString, parseFiniteNumber } from '../lib/website-security'
 import { upsertWebsiteLead } from './case-logins'
+import { answeredElsewhere, receiveEnquiry } from './enquiries'
 import { defaultPlanFor, effectiveSplitPct } from './partner-portal-insights'
 
 const STAGE_BY_CODE = new Map(PIPELINE_STAGES.map(s => [s.code, s]))
@@ -145,6 +146,8 @@ export function registerPartnerAgency(input: Record<string, any>): Record<string
   })
 
   const kind = affiliate ? 'Affiliate' : 'Partner'
+  const manager = q.val<number>(`SELECT id FROM users WHERE lower(email) = 'manager@betterwaymortgages.ae' AND deleted_at IS NULL`)
+  const told = [...ownerUserIds(), ...(manager ? [Number(manager)] : [])]
   notifyByEmail(
     'manager@betterwaymortgages.ae',
     `New ${kind} Application · ${rec.company_name}`,
@@ -160,6 +163,12 @@ export function registerPartnerAgency(input: Record<string, any>): Record<string
     'approval',
     `partner-reg-owner:${rec.id}`,
   )
+  receiveEnquiry({
+    key: `partner-app:${rec.id}`, source: 'partner_application', subject: `${kind} request: ${rec.company_name}`,
+    name: rec.contact_name, phone: rec.phone, email: rec.email, partnerId: Number(rec.id),
+    message: `${rec.contact_name} from ${rec.company_name} wants to become ${affiliate ? 'an affiliate' : 'a partner'}.${input.notes ? ` ${input.notes}` : ''}`,
+    alreadyTold: told,
+  })
 
   return rec
 }
@@ -211,6 +220,7 @@ export function decidePartnerAgency(
         audit({ user: actor }, getDef('partner_agencies'), partnerId, 'update', { plan_id: plan.id }, `${row.partner_code} plan ${plan.name} on approval`)
       }
     }
+    answeredElsewhere({ key: `partner-app:${partnerId}` }, actor, `Request ${nextStatus === 'Approved' ? 'approved' : nextStatus.toLowerCase()}.${note ? ` ${note}` : ''}`, 'decision')
     return q.get<Record<string, any>>(`SELECT * FROM partner_agencies WHERE id = ?`, partnerId)!
   })
 }
@@ -266,6 +276,12 @@ export function createPartnerReferralForAgency(
     },
     SYSTEM_CTX,
   )
+
+  receiveEnquiry({
+    key: `lead:${leadRes.lead.id}`, source: 'partner_referral', subject: `Sent by ${partner.company_name}`,
+    name: clientName, phone: clientPhone, email: clientEmail, leadId: Number(leadRes.lead.id), partnerId: Number(partner.id),
+    message: [`${partner.company_name} (${partner.partner_code}) sent this client.`, input.propertyCommunity ? `Area: ${input.propertyCommunity}.` : '', input.propertyPriceAed ? `Property price: AED ${Number(input.propertyPriceAed).toLocaleString('en-US')}.` : '', input.note ?? ''].filter(Boolean).join(' '),
+  })
 
   return {
     referenceCode: leadRes.referenceCode,

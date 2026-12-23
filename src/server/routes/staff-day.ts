@@ -16,6 +16,7 @@ import { addDays, bad, forbidden, fromCents, notFound, nowIso, nowLocal, safeJso
 import { idOf, reqCtx } from './helpers'
 import { BW_ROLE_SENIORITY, isOwnerBwUser, resolveBwRole, type BwRole } from '../../shared/bw-staff-access'
 import { getDutyScheduleForDate } from '../../shared/uae-company-standards'
+import { answeredElsewhere } from '../domain/enquiries'
 import { allTeams, ledUserIds, teamsForUser, type TeamInfo, type TeamMember } from '../domain/teams'
 
 // ----------------------------------------------------------------------------- kinds
@@ -40,12 +41,12 @@ export function normalizeWorkKind(raw: unknown): WorkKind {
 const TEAM_VIEW_ROLES = new Set<BwRole>(['OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'HR_MANAGER'])
 const LEAD_TEAM_ROLES = new Set<BwRole>(['OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'])
 
-function roleOf(user: SessionUser): BwRole | null {
+export function roleOf(user: SessionUser): BwRole | null {
   return user.isOwner || isOwnerBwUser(user) ? 'OWNER' : resolveBwRole(user)
 }
 
 /** Owners, Office Admin and the managers see their juniors' day by role. */
-function roleSeesTeamDay(user: SessionUser): boolean {
+export function roleSeesTeamDay(user: SessionUser): boolean {
   const role = roleOf(user)
   return role === 'OWNER' || (!!role && TEAM_VIEW_ROLES.has(role))
 }
@@ -54,7 +55,7 @@ function roleSeesTeamDay(user: SessionUser): boolean {
  * Sees every junior's day by role. A Team Manager who leads a team by position sees that team only,
  * as on the team day and in visibleStaff.
  */
-function seesStaffByRole(user: SessionUser, led = ledUserIds(user.id)): boolean {
+export function seesStaffByRole(user: SessionUser, led = ledUserIds(user.id)): boolean {
   return roleSeesTeamDay(user) && !(roleOf(user) === 'TEAM_MANAGER' && led.size > 0)
 }
 
@@ -80,7 +81,7 @@ function canSeeAllLeads(user: SessionUser): boolean {
   return role === 'OWNER' || (!!role && LEAD_TEAM_ROLES.has(role))
 }
 
-interface StaffLite {
+export interface StaffLite {
   id: number
   name: string
   designation: string
@@ -92,7 +93,7 @@ interface StaffLite {
  * role) everyone junior to them; a manager does not oversee another manager at the same level, and Owners see all
  * staff. A Team Manager who leads a team by position sees that team only. The Owners' own days are never listed.
  */
-function visibleStaff(viewer: SessionUser): StaffLite[] {
+export function visibleStaff(viewer: SessionUser): StaffLite[] {
   const rows = q.all<{ id: number; name: string; designation: string | null }>(
     `SELECT id, name, designation FROM users WHERE deleted_at IS NULL AND active = 1 AND party_id IS NULL ORDER BY name ASC`,
   )
@@ -118,7 +119,7 @@ function visibleStaff(viewer: SessionUser): StaffLite[] {
 }
 
 /** The user whose day is asked for: the viewer, or a junior the viewer may see. */
-function targetUser(viewer: SessionUser, requested: unknown): StaffLite {
+export function targetUser(viewer: SessionUser, requested: unknown): StaffLite {
   const id = Number(requested)
   if (!requested || !Number.isInteger(id) || id === Number(viewer.id)) {
     return { id: viewer.id, name: viewer.name, designation: '', role: roleOf(viewer) }
@@ -129,7 +130,7 @@ function targetUser(viewer: SessionUser, requested: unknown): StaffLite {
   return found
 }
 
-function staffOnly(req: FastifyRequest): SessionUser {
+export function staffOnly(req: FastifyRequest): SessionUser {
   const user = req.user
   if (!user) throw forbidden('Sign in first')
   if (user.party_id) throw forbidden('Staff only')
@@ -138,16 +139,21 @@ function staffOnly(req: FastifyRequest): SessionUser {
 
 // ----------------------------------------------------------------------------- dates
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-function cleanDate(raw: unknown, fallback: string): string {
+export function cleanDate(raw: unknown, fallback: string): string {
   const s = String(raw ?? '').trim().slice(0, 10)
   return DATE_RE.test(s) && !Number.isNaN(Date.parse(s)) ? s : fallback
 }
 
 /** Dubai day as an ISO (UTC) range, for created_at columns stored in UTC. */
-function dubaiDayRange(date: string): [string, string] {
+export function dubaiDayRange(date: string): [string, string] {
   const start = new Date(`${date}T00:00:00+04:00`).toISOString()
   const end = new Date(`${date}T23:59:59.999+04:00`).toISOString()
   return [start, end]
+}
+
+/** Whether the office works on this date (weekly day off, from the duty settings). */
+export function workingDay(date: string): boolean {
+  return getDutyScheduleForDate(new Date(`${date}T09:00:00+04:00`), loadSettings()).isWorkingDay
 }
 
 /** The next working day after `today` (skips the weekly day off). */
@@ -161,7 +167,7 @@ export function nextWorkDate(today = todayStr()): string {
   return addDays(today, 1)
 }
 
-const PLAN_HORIZON_DAYS = 14
+export const PLAN_HORIZON_DAYS = 14
 
 // ----------------------------------------------------------------------------- DTOs
 const str = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max)
@@ -184,13 +190,15 @@ function entryDto(r: Record<string, any>) {
     notes: r.notes || '',
     planItemId: r.plan_item_id ? String(r.plan_item_id) : null,
     source: r.source || 'manual',
+    /** More than 1 only for a counted entry, such as "25 calls". */
+    qty: Math.max(1, Number(r.qty) || 1),
     createdAt: r.created_at,
   }
 }
 
 export type PlanState = 'done' | 'missed' | 'due' | 'planned'
 
-function planDto(r: Record<string, any>, today: string) {
+export function planDto(r: Record<string, any>, today: string) {
   const done = r.status === 'Done'
   const state: PlanState = done ? 'done' : r.plan_date < today ? 'missed' : r.plan_date === today ? 'due' : 'planned'
   return {
@@ -214,7 +222,7 @@ function planDto(r: Record<string, any>, today: string) {
   }
 }
 
-function hasContent(e: { title?: string; contactName?: string; contactPhone?: string; company?: string; caseRef?: string; notes?: string }) {
+export function hasContent(e: { title?: string; contactName?: string; contactPhone?: string; company?: string; caseRef?: string; notes?: string }) {
   return [e.title, e.contactName, e.contactPhone, e.company, e.caseRef, e.notes].some(v => String(v ?? '').trim())
 }
 
@@ -229,6 +237,25 @@ export interface WorkInput {
   outcome?: string
   notes?: string
   planItemId?: string | number | null
+}
+
+export function insertPlanItem(user: { id: number; name: string }, date: string, kind: WorkKind, item: Partial<Omit<WorkInput, 'kind'>>): number {
+  const now = nowIso()
+  const v = (x: unknown) => String(x ?? '')
+  return q.insert(
+    `INSERT INTO daily_plan_items(user_id, user_name, plan_date, kind, title, contact_name, contact_phone, company, case_ref, notes, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Planned', ?, ?)`,
+    user.id, user.name, date, kind, item.title || item.contactName || item.company || item.caseRef || kind,
+    v(item.contactName), v(item.contactPhone), v(item.company), v(item.caseRef), v(item.notes), now, now,
+  )
+}
+
+/** The day a plan is written for: tomorrow or later, within the plan horizon. */
+function planDay(date: string): string {
+  const today = todayStr()
+  if (date <= today) throw bad('Plan for tomorrow or a later day. Log today\'s work under Daily work.')
+  if (date > addDays(today, PLAN_HORIZON_DAYS)) throw bad(`Plan at most ${PLAN_HORIZON_DAYS} days ahead`)
+  return date
 }
 
 /** An open plan item for this user on `date` that this work fulfils (same kind and same client, case or title). */
@@ -327,7 +354,7 @@ export function listDailyWork(userId: number, date: string) {
     .map(entryDto)
 }
 
-function listPlan(userId: number, date: string, today = todayStr()) {
+export function listPlan(userId: number, date: string, today = todayStr()) {
   return q
     .all<Record<string, any>>(
       `SELECT * FROM daily_plan_items WHERE deleted_at IS NULL AND user_id = ? AND plan_date = ? ORDER BY id ASC LIMIT 200`,
@@ -338,7 +365,7 @@ function listPlan(userId: number, date: string, today = todayStr()) {
 }
 
 /** Work recorded elsewhere in the system on that day: enquiries filed, case logins opened, tasks finished. */
-function systemCounts(userId: number, date: string) {
+export function systemCounts(userId: number, date: string) {
   const [start, end] = dubaiDayRange(date)
   const enquiries =
     q.val<number>(
@@ -363,10 +390,25 @@ function systemCounts(userId: number, date: string) {
   return { enquiries: Number(enquiries), caseLogins: Number(caseLogins), tasksDone: Number(tasksDone) }
 }
 
-function countByKind(entries: Array<{ kind: string }>): Record<string, number> {
+export function countByKind(entries: Array<{ kind: string; qty?: number }>): Record<string, number> {
   const out: Record<string, number> = {}
-  for (const e of entries) out[e.kind] = (out[e.kind] ?? 0) + 1
+  for (const e of entries) out[e.kind] = (out[e.kind] ?? 0) + (e.qty ?? 1)
   return out
+}
+
+/** How much work these entries stand for: one each, or the count for a counted entry. */
+export const workTotal = (entries: Array<{ qty?: number }>): number => entries.reduce((n, e) => n + (e.qty ?? 1), 0)
+
+const MAX_LINES = 100
+
+/** One written line as an entry: "Ahmed 050 123 4567 interested, 2 bed in JVC" gives the client, the phone, the result and the note. */
+export function parseWorkLine(line: string): { contactName: string; contactPhone: string; outcome: string; notes: string } {
+  const phone = /\+?\d[\d\s-]{6,16}\d/.exec(line)?.[0].trim() ?? ''
+  const outcome = [/not interested/i, /no answer/i, /call ?back/i, /interested/i, /documents? (?:sent|received)/i, /meeting (?:booked|done)/i].map(r => r.exec(line)?.[0]).find(Boolean) ?? ''
+  const at = phone ? line.indexOf(phone) : -1
+  const [before, after] = at >= 0 ? [line.slice(0, at), line.slice(at + phone.length)] : [line.split(/[,;:–]/)[0]!, line.split(/[,;:–]/).slice(1).join(',')]
+  const clean = (v: string) => v.replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, '')
+  return { contactName: clean(before), contactPhone: phone, outcome: outcome ? outcome[0]!.toUpperCase() + outcome.slice(1).toLowerCase() : '', notes: clean(after) }
 }
 
 // Entries from the old phone day log (kept in settings) move into daily_work_entries once.
@@ -428,7 +470,7 @@ function employeeIdFor(userId: number): number | null {
   return id ? Number(id) : null
 }
 
-function attendanceFor(userId: number, date: string) {
+export function attendanceFor(userId: number, date: string) {
   const empId = employeeIdFor(userId)
   const att = empId
     ? q.get<Record<string, any>>(
@@ -457,7 +499,7 @@ function attendanceFor(userId: number, date: string) {
 }
 
 // ----------------------------------------------------------------------------- follow-ups
-const CLOSED_LEAD_STATUSES = ['Converted', 'Lost', 'Cancelled', 'Unqualified']
+export const CLOSED_LEAD_STATUSES = ['Converted', 'Lost', 'Cancelled', 'Unqualified']
 const FOLLOW_UP_TYPES = ['Call', 'WhatsApp', 'Meeting', 'E-mail', 'Video call', 'Bank Visit'] as const
 const FOLLOW_UP_OUTCOMES = [
   'Connected',
@@ -571,7 +613,7 @@ function teamDay(viewer: SessionUser, date: string) {
       name: s.name,
       designation: s.designation,
       attendance: attendanceFor(s.id, date),
-      work: { total: entries.length, byKind: countByKind(entries), ...systemCounts(s.id, date) },
+      work: { total: workTotal(entries), byKind: countByKind(entries), ...systemCounts(s.id, date) },
       plan: {
         total: plan.length,
         done: plan.length - open.length,
@@ -626,7 +668,7 @@ interface TeamUpdate {
 }
 
 /** The time `hh:mm` on a Dubai date, as an ISO instant. */
-function dubaiInstant(date: string, hm: string): string {
+export function dubaiInstant(date: string, hm: string): string {
   return new Date(`${date}T${hm}:00+04:00`).toISOString()
 }
 
@@ -722,7 +764,7 @@ function teamBoard(viewer: SessionUser, team: TeamInfo, date: string) {
       ...base,
       canOpenDay: full,
       attendance,
-      work: { total: entries.length, byKind: countByKind(entries), ...systemCounts(uid, date) },
+      work: { total: workTotal(entries), byKind: countByKind(entries), ...systemCounts(uid, date) },
       plan: { total: plan.length, done: plan.length - open.length, notDone: open.length },
       entries: full ? entries : entries.map(teamSafeEntry),
       planItems: full ? plan : plan.map(teamSafePlan),
@@ -918,7 +960,7 @@ function myDay(user: SessionUser) {
     tasks,
     enquiries,
     cases,
-    work: { total: entries.length, byKind: countByKind(entries), ...systemCounts(user.id, today) },
+    work: { total: workTotal(entries), byKind: countByKind(entries), ...systemCounts(user.id, today) },
     plan: {
       today: {
         total: todayPlan.length,
@@ -999,6 +1041,81 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
     return { ok: true }
   })
 
+  // One tap: 5 more calls today. Kept as one counted entry per kind of work; back to 0 removes it.
+  app.post('/api/v1/daily-work/quick', async req => {
+    const user = staffOnly(req)
+    const b = z.object({ kind: z.string().trim().min(1).max(40), delta: z.coerce.number().int().min(-500).max(500) }).parse(req.body ?? {})
+    const kind = normalizeWorkKind(b.kind)
+    const today = todayStr()
+    const now = nowIso()
+    const qty = tx(() => {
+      const row = q.get<{ id: number; qty: number }>(`SELECT id, qty FROM daily_work_entries WHERE deleted_at IS NULL AND user_id = ? AND work_date = ? AND kind = ? AND source = 'count' ORDER BY id LIMIT 1`, user.id, today, kind)
+      const next = Math.min(999, Math.max(0, Number(row?.qty ?? 0) + b.delta))
+      if (row && !next) q.run(`UPDATE daily_work_entries SET deleted_at = ?, updated_at = ? WHERE id = ?`, now, now, row.id)
+      else if (row) q.run(`UPDATE daily_work_entries SET qty = ?, updated_at = ? WHERE id = ?`, next, now, row.id)
+      else if (next) q.insert(`INSERT INTO daily_work_entries(user_id, user_name, work_date, kind, title, source, qty, created_at, updated_at) VALUES (?, ?, ?, ?, 'Counted', 'count', ?, ?, ?)`, user.id, user.name, today, kind, next, now, now)
+      return next
+    })
+    return { ok: true, kind, qty }
+  })
+
+  // Many entries in one go, one client per line, for today's work or for a day's plan.
+  app.post('/api/v1/daily-work/lines', async req => {
+    const user = staffOnly(req)
+    const b = z.object({ target: z.enum(['work', 'plan']), kind: z.string().trim().min(1).max(40), date: z.string().regex(DATE_RE).optional(), text: z.string().trim().min(2, 'Write at least one line').max(12_000) }).parse(req.body ?? {})
+    const kind = normalizeWorkKind(b.kind)
+    const lines = b.text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+    if (lines.length > MAX_LINES) throw bad(`Add up to ${MAX_LINES} lines at a time. You have ${lines.length}.`)
+    const date = b.target === 'plan' ? planDay(b.date ?? nextWorkDate()) : todayStr()
+    tx(() => {
+      for (const line of lines) {
+        const p = parseWorkLine(line)
+        const item = { ...p, contactName: str(p.contactName, 140), contactPhone: str(p.contactPhone, 40), title: str(p.contactName || line, 160), notes: str(p.notes, 2000) }
+        if (b.target === 'plan') insertPlanItem(user, date, kind, item)
+        else logDailyWork(user, { kind, ...item }, 'lines')
+      }
+    })
+    return { ok: true, added: lines.length, date }
+  })
+
+  // The next working day's plan in one tap: follow-ups due by then, call-backs, and today's items not done yet.
+  app.post('/api/v1/day-plan/fill', async req => {
+    const user = staffOnly(req)
+    const today = todayStr()
+    const date = planDay(cleanDate((req.body as { date?: string } | undefined)?.date, nextWorkDate(today)))
+    const have = listPlan(user.id, date, today)
+    const phones = new Set(have.map(p => digits(p.contactPhone)).filter(p => p.length >= 7))
+    const titles = new Set(have.map(p => `${p.kind}|${norm(p.contactName || p.title)}`))
+    let added = 0
+    const put = (kind: WorkKind, item: Partial<Omit<WorkInput, 'kind'>>) => {
+      const phone = digits(item.contactPhone)
+      const key = `${kind}|${norm(item.contactName || item.title)}`
+      if (have.length + added >= MAX_LINES || (phone.length >= 7 && phones.has(phone)) || titles.has(key)) return
+      if (phone.length >= 7) phones.add(phone)
+      titles.add(key)
+      insertPlanItem(user, date, kind, item)
+      added++
+    }
+    tx(() => {
+      for (const p of listPlan(user.id, today, today)) if (p.state !== 'done') put(p.kind as WorkKind, p)
+      const closed = CLOSED_LEAD_STATUSES.map(() => '?').join(', ')
+      const due = q.all<Record<string, any>>(
+        `SELECT id, company, contact_name, phone, permanent_ref, lead_no, next_follow_up, next_follow_up_note FROM leads
+         WHERE deleted_at IS NULL AND owner_id = ? AND COALESCE(status, 'New') NOT IN (${closed}) AND next_follow_up IS NOT NULL AND next_follow_up <> '' AND next_follow_up <= ?
+         ORDER BY next_follow_up LIMIT 60`,
+        user.id, ...CLOSED_LEAD_STATUSES, date,
+      )
+      for (const l of due) {
+        const name = String(l.company || l.contact_name || 'Client')
+        put('FOLLOW_UP', { title: `Follow up ${name}`, contactName: name, contactPhone: String(l.phone || ''), caseRef: String(l.permanent_ref || l.lead_no || ''), notes: `Follow-up due ${String(l.next_follow_up).slice(0, 10)}${l.next_follow_up_note ? `: ${l.next_follow_up_note}` : ''}` })
+      }
+      for (const c of q.all<Record<string, any>>(`SELECT full_name, phone, callback_at, callback_notes FROM cold_calls WHERE deleted_at IS NULL AND assigned_to = ? AND status IN ('callback','follow_up') AND callback_at IS NOT NULL AND callback_at <> '' AND callback_at <= ? ORDER BY callback_at LIMIT 60`, user.id, `${date}T23:59`)) {
+        put('CALL', { title: `Call back ${c.full_name || 'prospect'}`, contactName: String(c.full_name || 'Prospect'), contactPhone: String(c.phone || ''), notes: String(c.callback_notes || `Call back asked for ${String(c.callback_at).replace('T', ' ').slice(0, 16)}`) })
+      }
+    })
+    return { ok: true, added, date }
+  })
+
   // ---- Next-day plan ----
   app.get('/api/v1/day-plan', async req => {
     const viewer = staffOnly(req)
@@ -1048,8 +1165,7 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
     const user = staffOnly(req)
     const b = planSchema.parse(req.body ?? {})
     const today = todayStr()
-    if (b.date <= today) throw bad('Plan for tomorrow or a later day. Log today\'s work under Daily work.')
-    if (b.date > addDays(today, PLAN_HORIZON_DAYS)) throw bad(`Plan at most ${PLAN_HORIZON_DAYS} days ahead`)
+    planDay(b.date)
     const kind = normalizeWorkKind(b.kind)
     const item = {
       title: str(b.title, 160),
@@ -1060,23 +1176,7 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
       notes: str(b.notes, 2000),
     }
     if (!hasContent(item)) throw bad('Add who or what you plan to do')
-    const now = nowIso()
-    const id = q.insert(
-      `INSERT INTO daily_plan_items(user_id, user_name, plan_date, kind, title, contact_name, contact_phone, company, case_ref, notes, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Planned', ?, ?)`,
-      user.id,
-      user.name,
-      b.date,
-      kind,
-      item.title || item.contactName || item.company || item.caseRef || kind,
-      item.contactName,
-      item.contactPhone,
-      item.company,
-      item.caseRef,
-      item.notes,
-      now,
-      now,
-    )
+    const id = insertPlanItem(user, b.date, kind, item)
     reply.code(201)
     return { ok: true, item: planDto(q.get<Record<string, any>>(`SELECT * FROM daily_plan_items WHERE id = ?`, id)!, today) }
   })
@@ -1310,6 +1410,8 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
       },
       'follow-up',
     )
+    // The person may have written from the website or through a partner: they have been answered now.
+    answeredElsewhere({ leadId }, user, `${b.type}: ${b.outcome}${b.notes ? `. ${b.notes}` : ''}`, 'follow-up')
     const fresh = q.get<Record<string, any>>(`SELECT * FROM leads WHERE id = ?`, leadId)!
     maskRecs(getDef('leads'), [fresh], reqCtx(req))
     const names = new Map<number, string>(q.all<{ id: number; name: string }>(`SELECT id, name FROM users`).map(u => [Number(u.id), u.name]))

@@ -1,4 +1,4 @@
-// Bulk calling lists. An Owner, the office admin, HR or a manager uploads a file of numbers (any size, any columns),
+// Bulk calling lists. An Owner, the office admin or HR uploads a file of numbers (any size, any columns),
 // shares the numbers out to the people who will call, and sees what each person reported on each number. The calls
 // themselves are made and reported on the Cold Calling desk and in the phone app: every number of a list is a row there,
 // visible to the person it was given to.
@@ -31,7 +31,7 @@ const json = <T>(raw: unknown, fallback: T): T => {
 function manager(req: FastifyRequest): SessionUser {
   const user = req.user
   if (!user) throw new HttpError(401, 'Authentication required')
-  if (user.party_id || !userHasRbacPermission(user, MANAGE_LISTS)) throw forbidden('Calling lists are managed by the Owners, the office admin, HR and the managers')
+  if (user.party_id || !userHasRbacPermission(user, MANAGE_LISTS)) throw forbidden('Bulk sheets are for the Owners, HR and the office admin. Managers see their team’s numbers under Team Leads.')
   return user
 }
 
@@ -236,7 +236,7 @@ registerBackgroundJob({ table: 'calling_lists', queued: 'queued', working: 'impo
 
 registerUploadPurpose('calling-list', {
   check(user, _target, file) {
-    if (user.party_id || !userHasRbacPermission(user, MANAGE_LISTS)) throw forbidden('Calling lists are managed by the Owners, the office admin, HR and the managers')
+    if (user.party_id || !userHasRbacPermission(user, MANAGE_LISTS)) throw forbidden('Bulk sheets are for the Owners, HR and the office admin. Managers see their team’s numbers under Team Leads.')
     if (/\.(exe|msi|apk|dmg|bat|cmd|ps1|sh|js|jar|com|scr|vbs|pdf|png|jpe?g|heic|docx?|mp[34])$/i.test(file.fileName)) throw bad('Upload the list as Excel (.xlsx, .xls), CSV or a text file.')
   },
   finish(req, user, target, file) {
