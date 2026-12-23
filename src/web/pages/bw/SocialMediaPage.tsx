@@ -200,7 +200,7 @@ function MediaPreview({ url, mime, name }: { url: string | null; mime: string | 
       className="inline-flex items-center gap-2 rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.12))] bg-[var(--bwos-surface-2,#F6F4EF)] px-3 py-2 text-xs font-semibold text-[#0E6954] hover:underline"
     >
       <Paperclip className="w-3.5 h-3.5" />
-      <span className="truncate max-w-[240px]">{name || 'Attached Media Asset'}</span>
+      <span className="truncate max-w-[240px]">{name || 'Attached picture or video'}</span>
       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
     </a>
   );
@@ -255,7 +255,7 @@ export function SocialMediaPage() {
       const res = await apiGet<SocialOverview>('/api/v1/social-media/overview');
       setOverview(res);
     } catch (err: any) {
-      push(err?.message || 'Unable to load Social Media Hub', 'error');
+      push(err?.message || 'Unable to load Social Media', 'error');
     } finally {
       setLoading(false);
     }
@@ -471,14 +471,14 @@ export function SocialMediaPage() {
     const base: Array<{ id: 'queue' | 'submit' | 'command'; label: string; icon: React.ReactNode; count?: number; testId: string }> = [
       {
         id: 'queue',
-        label: 'My Posting Queue',
+        label: 'To post',
         icon: <Share2 className="w-3.5 h-3.5" />,
         count: overview?.summary.myPendingPosts ?? 0,
         testId: 'social-tab-queue',
       },
       {
         id: 'submit',
-        label: 'Submit Content / Video',
+        label: 'Send a video',
         icon: <Film className="w-3.5 h-3.5" />,
         count: overview?.submissions.length ?? 0,
         testId: 'social-tab-submit',
@@ -487,7 +487,7 @@ export function SocialMediaPage() {
     if (overview?.canManage) {
       base.push({
         id: 'command',
-        label: 'Marketing Command & Matrix',
+        label: 'Posts & who has posted',
         icon: <Megaphone className="w-3.5 h-3.5" />,
         count: overview.summary.pendingSubmissions,
         testId: 'social-tab-command',
@@ -509,9 +509,9 @@ export function SocialMediaPage() {
   return (
     <div className="space-y-5 min-w-0">
       <PageHeader
-        eyebrow="Betterway Brand & Growth Studio"
-        title="Social Media Hub"
-        subtitle="Distribute official multi-platform post packs, track per-staff posting compliance across 7 social networks, and review staff videos & reels."
+        eyebrow="Company Operations"
+        title="Social Media"
+        subtitle="Ready posts for every network, who has posted, and staff videos to approve."
         badge={<StatusPill label="7 Platforms" tone="gold" />}
         actions={
           <CorporateActionButton
@@ -531,11 +531,11 @@ export function SocialMediaPage() {
         <MetricTile
           label="Active Campaigns"
           value={overview?.summary.activeCampaigns ?? 0}
-          hint="Live team post packs"
+          hint="Posts ready to share"
           tone="navy"
         />
         <MetricTile
-          label="My Posted Slots"
+          label="Posted by me"
           value={overview?.summary.myPostedCount ?? 0}
           hint={`of ${overview?.summary.myRequiredSlots ?? 0} assigned`}
           tone="emerald"
@@ -543,7 +543,7 @@ export function SocialMediaPage() {
         <MetricTile
           label="My Pending Posts"
           value={overview?.summary.myPendingPosts ?? 0}
-          hint="Click a platform to mark live"
+          hint="Press a network once you have posted"
           tone={overview && overview.summary.myPendingPosts > 0 ? 'gold' : 'emerald'}
         />
         <MetricTile
@@ -569,7 +569,7 @@ export function SocialMediaPage() {
                 title="No active social media post packs yet"
                 description={
                   overview?.canManage
-                    ? 'Open Marketing Command & Matrix to create and distribute your first multi-platform post pack.'
+                    ? 'Open Posts & who has posted to create and distribute your first multi-platform post pack.'
                     : 'New official Betterway social campaigns from Marketing will appear here automatically.'
                 }
                 action={
@@ -618,7 +618,7 @@ export function SocialMediaPage() {
                           {camp.mediaUrl && (
                             <a href={camp.mediaUrl} download={camp.mediaName || 'betterway-creative'} target="_blank" rel="noreferrer">
                               <CorporateActionButton variant="gold" size="sm" icon={<Download className="w-3.5 h-3.5" />}>
-                                Download Creative
+                                Download picture
                               </CorporateActionButton>
                             </a>
                           )}
@@ -714,7 +714,7 @@ export function SocialMediaPage() {
                               onClick={() => void submitMarkPosted(camp.id, activeProof.platform, 'posted')}
                               icon={<Check className="w-3.5 h-3.5" />}
                             >
-                              Mark Posted ✓
+                              I have posted it
                             </CorporateActionButton>
                             {camp.myPosts[activeProof.platform]?.status === 'posted' && (
                               <CorporateActionButton
@@ -841,7 +841,7 @@ export function SocialMediaPage() {
                     onClick={() => subFileRef.current?.click()}
                     icon={<Upload className="w-3.5 h-3.5" />}
                   >
-                    {subMedia ? 'Replace Media File' : 'Upload Video or Image'}
+                    {subMedia ? 'Change the file' : 'Upload Video or Image'}
                   </CorporateActionButton>
                   {subMedia && (
                     <StatusPill label={`${subMedia.name} · ${formatBytes(subMedia.sizeBytes)}`} tone="emerald" />
@@ -857,7 +857,7 @@ export function SocialMediaPage() {
                 loading={busyKey === 'create-submission'}
                 icon={<Send className="w-4 h-4" />}
               >
-                Submit to Marketing Desk
+                Send for approval
               </CorporateActionButton>
             </form>
           </SectionCard>
@@ -1031,7 +1031,7 @@ export function SocialMediaPage() {
                       onClick={() => campFileRef.current?.click()}
                       icon={<ImageIcon className="w-3.5 h-3.5" />}
                     >
-                      {campMedia ? 'Replace Creative' : 'Attach Image / Video'}
+                      {campMedia ? 'Change the picture' : 'Attach Image / Video'}
                     </CorporateActionButton>
                     {campMedia && <StatusPill label={`${campMedia.name} (${formatBytes(campMedia.sizeBytes)})`} tone="emerald" />}
                   </div>
@@ -1045,7 +1045,7 @@ export function SocialMediaPage() {
                   loading={busyKey === 'create-campaign'}
                   icon={<Megaphone className="w-4 h-4" />}
                 >
-                  Publish & Notify All Staff
+                  Publish and tell all staff
                 </CorporateActionButton>
               </form>
             </SectionCard>
@@ -1103,7 +1103,7 @@ export function SocialMediaPage() {
                           loading={busyKey === `review:${sub.id}:revision_requested:n`}
                           onClick={() => void handleReviewSubmission(sub.id, 'revision_requested', false)}
                         >
-                          Request Revision
+                          Ask for changes
                         </CorporateActionButton>
                         <CorporateActionButton
                           variant="gold"
@@ -1112,7 +1112,7 @@ export function SocialMediaPage() {
                           onClick={() => void handleReviewSubmission(sub.id, 'published', true)}
                           icon={<Sparkles className="w-3.5 h-3.5" />}
                         >
-                          Promote to Team Campaign
+                          Make it a team post
                         </CorporateActionButton>
                       </div>
                     </div>
@@ -1124,7 +1124,7 @@ export function SocialMediaPage() {
 
           {/* Live Team x Platform Compliance Matrix */}
           <SectionCard
-            title="Live Team × Platform Compliance Matrix"
+            title="Who has posted, on each network"
             subtitle="Track every active Betterway staff member across required campaign platforms with clickable live post proof links."
             actions={
               activeCampaigns.length > 0 ? (

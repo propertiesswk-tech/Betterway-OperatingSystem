@@ -53,7 +53,7 @@ export default function FollowUpsScreen() {
       <View>
         <Txt variant="title">Follow-ups</Txt>
         <Txt variant="caption" tone="muted">
-          {scope === 'team' ? 'All open enquiries' : 'Your open enquiries'}, by next follow-up date
+          {scope === 'team' ? 'All open leads' : 'Your open leads'}, by next follow-up date
         </Txt>
       </View>
       {d?.canTeam ? (

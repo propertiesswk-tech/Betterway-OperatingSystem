@@ -10,6 +10,7 @@ import { bankStatusTone, type CaseFile } from '@/lib/staff-day';
 import { stageOf } from '@/lib/stages';
 import { radius, space, useTheme } from '@/lib/theme';
 import type { Lead } from '@/lib/types';
+import { statusWord } from '@/lib/shared/status-words';
 import { useApi } from '@/lib/use-api';
 
 type View_ = 'cases' | 'enquiries';
@@ -50,7 +51,7 @@ export default function MyCases() {
       <View>
         <Txt variant="title">My cases</Txt>
         <Txt variant="caption" tone="muted">
-          {leader ? 'Case files and enquiries you oversee' : 'Only your own clients’ case files and enquiries'}
+          {leader ? 'Mortgage cases and leads of your people' : 'Only your own clients’ mortgage cases and leads'}
         </Txt>
       </View>
       <Segmented<View_>
@@ -58,7 +59,7 @@ export default function MyCases() {
         onChange={setView}
         options={[
           { value: 'cases', label: `Case files${cases.data ? ` · ${cases.data.caseLogins.length}` : ''}` },
-          { value: 'enquiries', label: `Enquiries${leads.data ? ` · ${leads.data.leads.length}` : ''}` },
+          { value: 'enquiries', label: `Leads${leads.data ? ` · ${leads.data.leads.length}` : ''}` },
         ]}
       />
       <Row style={{ gap: space.sm }}>
@@ -70,7 +71,7 @@ export default function MyCases() {
           autoCorrect={false}
           style={{ flex: 1, backgroundColor: t.surfaceAlt, color: t.text, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 10 }}
         />
-        {view === 'enquiries' && hasPerm('crm.leads_create_edit') ? <Button small icon="plus" title="Enquiry" onPress={() => router.push('/new-lead')} /> : null}
+        {view === 'enquiries' && hasPerm('crm.leads_create_edit') ? <Button small icon="plus" title="Lead" onPress={() => router.push('/new-lead')} /> : null}
         {view === 'cases' ? <Button small kind="secondary" icon="bank" title="Logins" onPress={() => router.push('/bank-logins')} /> : null}
       </Row>
       {active.error ? <ErrorBanner message={active.error.message} onRetry={active.reload} /> : null}
@@ -82,7 +83,7 @@ export default function MyCases() {
         </View>
       ) : view === 'cases' ? (
         caseList.length === 0 ? (
-          <EmptyState icon="doc" title="No case files" body="Case logins you open for your clients appear here." />
+          <EmptyState icon="doc" title="No case files" body="Mortgage cases you open for your clients appear here." />
         ) : (
           caseList.map((c) => {
             const stage = stageOf(c.pipelineStage);
@@ -120,7 +121,7 @@ export default function MyCases() {
           })
         )
       ) : leadList.length === 0 ? (
-        <EmptyState icon="personAdd" title="No enquiries" body="Enquiries you file appear here." />
+        <EmptyState icon="personAdd" title="No leads" body="Leads you add appear here." />
       ) : (
         leadList.map((l) => {
           const due = l.next_follow_up ? dueLabel(l.next_follow_up) : null;
@@ -135,7 +136,7 @@ export default function MyCases() {
                     {l.reference_code} · {l.source_channel} · {dayLabel(l.received_date_dubai)}
                   </Txt>
                 </View>
-                <Badge label={l.status} tone="info" />
+                <Badge label={statusWord(l.status)} tone="info" />
               </Row>
               <Txt variant="caption" tone={due?.overdue ? 'danger' : due?.today ? 'warning' : 'muted'} style={{ marginTop: 6 }}>
                 {[l.interest, l.property_price_aed ? `Property ${aed(l.property_price_aed)}` : '', due ? `Follow-up ${due.text}` : 'No follow-up date'].filter(Boolean).join(' · ')}

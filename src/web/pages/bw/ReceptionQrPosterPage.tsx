@@ -252,7 +252,7 @@ export function ReceptionQrPosterPage() {
                   <div className="text-[11px] text-[#516075]">Remunerated directly by partner UAE banks</div>
                 </div>
                 <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#DEDAD0]">
-                  <div className="text-[10px] font-bold uppercase text-[#8A6518]">CBUAE Governance</div>
+                  <div className="text-[10px] font-bold uppercase text-[#8A6518]">Central Bank rules</div>
                   <div className="text-xl font-extrabold text-[#070E1A] mt-1">50% DBR · 85% LTV</div>
                   <div className="text-[11px] text-[#516075]">Salaried, Self-Employed &amp; Non-Resident</div>
                 </div>

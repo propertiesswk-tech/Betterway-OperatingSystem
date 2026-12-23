@@ -88,7 +88,7 @@ export function CatalogBrochureStudioTab() {
     if (secShow.cbuaeRules) {
       sections.push({
         id: 'cbuae-rules',
-        title: 'CBUAE 2026 Lending Ceilings & Policy Matrix',
+        title: 'Central Bank lending limits 2026',
         type: 'kv',
         kv: [
           { label: 'Debt Burden Ratio (DBR) Cap', value: 'Strictly 50% of verified monthly income (incl. 5% of credit card limits)' },
@@ -123,7 +123,7 @@ export function CatalogBrochureStudioTab() {
         type: 'bullets',
         bullets: [
           '1. Eligibility & 3-Bank Comparison Proposal (24h turnaround)',
-          '2. Isolated Client Document Vault & Official Case Login (BW-REF)',
+          '2. Isolated Client Document Vault & Official Mortgage Application (BW-REF)',
           '3. Bank Pre-Approval (AIP) — typically 3 to 5 working days',
           '4. RERA-Accredited Property Valuation & Final Offer Letter (FOL)',
           '5. Developer SOA / e-NOC, Manager’s Cheques & DLD Trustee Transfer',
@@ -252,7 +252,7 @@ export function CatalogBrochureStudioTab() {
 
               <div className="pt-2 flex flex-wrap gap-2">
                 <ActionButton variant="primary" icon={<Printer className="w-4 h-4" />} onClick={() => setStudioOpen(true)}>
-                  Open Brochure in A4 Print / PDF Studio
+                  Print or save as PDF
                 </ActionButton>
               </div>
             </div>

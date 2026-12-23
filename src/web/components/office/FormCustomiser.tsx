@@ -30,7 +30,7 @@ export function useFormCustomisation(form: string) {
 /**
  * Granular Form & Field Customiser:
  * Hide/unhide built-in fields, rename built-in field labels, and add custom fields/sections.
- * Owners/Admins publish to the workspace server; others with Customise UI access save on their own browser.
+ * Owners/Admins publish to the workspace server; others with Change the Layout access save on their own browser.
  */
 export function FormCustomiser({
   form,
@@ -372,7 +372,7 @@ export function FormCustomiser({
                   onClick={handleSave}
                   className="h-8 px-4 rounded-lg bg-[#0E6954] hover:bg-[#0b5645] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                 >
-                  {busy ? 'Saving…' : canEdit ? 'Save for Workspace' : 'Save Layout'}
+                  {busy ? 'Saving…' : canEdit ? 'Save for everyone' : 'Save Layout'}
                 </button>
               </div>
             </div>

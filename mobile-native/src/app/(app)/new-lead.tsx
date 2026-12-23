@@ -227,7 +227,7 @@ export default function NewLead() {
   const save = async () => {
     if (missing.length) {
       warn();
-      return Alert.alert('Fill in the enquiry', `Still needed:\n• ${missing.join('\n• ')}`);
+      return Alert.alert('Fill in the form', `Still needed:\n• ${missing.join('\n• ')}`);
     }
     if (f.dob && !DATE_RE.test(f.dob)) {
       warn();
@@ -293,7 +293,7 @@ export default function NewLead() {
       router.back();
     } catch (err) {
       warn();
-      Alert.alert('Could not save enquiry', (err as Error).message);
+      Alert.alert('Could not save the lead', (err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -336,7 +336,7 @@ export default function NewLead() {
       contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xl, gap: space.lg }}
       keyboardShouldPersistTaps="handled">
       <View style={{ gap: space.xs }}>
-        <Txt variant="title">File an enquiry</Txt>
+        <Txt variant="title">Add a lead</Txt>
         <Txt variant="caption" tone="muted">
           Fill in everything the case needs. It is saved to your enquiries and only you and your managers see it.
         </Txt>
@@ -387,7 +387,7 @@ export default function NewLead() {
       <Field label="Dependents" value={f.dependents} onChangeText={set('dependents')} keyboardType="number-pad" maxLength={2} />
 
       <Section title="2. Source" />
-      {group('Where did the enquiry come from? *', chips('source', SOURCES))}
+      {group('Where did the client come from? *', chips('source', SOURCES))}
       {REFERRAL_SOURCES.has(f.source) ? (
         <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
           <View style={half}>
@@ -529,7 +529,7 @@ export default function NewLead() {
       <Field label="Follow-up purpose" value={f.followUpNote} onChangeText={set('followUpNote')} placeholder="e.g. Collect salary certificate" maxLength={200} />
       <Field label="Notes" value={f.notes} onChangeText={set('notes')} multiline maxLength={4000} />
 
-      <Button title={missing.length ? `File enquiry (${missing.length} required left)` : 'File enquiry'} loading={busy} onPress={save} />
+      <Button title={missing.length ? `Save the lead (${missing.length} still needed)` : 'Save the lead'} loading={busy} onPress={save} />
       <Txt variant="caption" tone="faint" style={{ textAlign: 'center' }}>
         Saved to the CRM with consent tracking. Phone numbers stay masked for non-owners.
       </Txt>

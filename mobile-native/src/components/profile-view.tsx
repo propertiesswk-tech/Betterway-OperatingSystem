@@ -93,7 +93,7 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
             <>
               <ListRow
                 left={<IconBubble name="globe" color={t.accent} />}
-                title="Social Media Hub"
+                title="Social Media"
                 subtitle="Post packs, submit videos & track compliance"
                 onPress={() => router.push('/social-media')}
               />

@@ -25,7 +25,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 assert.deepEqual(
   SIDEBAR_CATALOG.map(f => f.id),
   ['my_day', 'pipeline', 'operations', 'hr', 'accounts', 'tools', 'settings'],
-  'Sidebar folders must run: My Day, Mortgage Pipeline, Company Operations, HR, Accounts, Tools, Settings',
+  'Sidebar folders must run: My Day, Leads & Cases, Company Operations, HR, Accounts, Tools, Settings',
 )
 assert.deepEqual([...SIDEBAR_FOLDER_ORDER], SIDEBAR_CATALOG.map(f => f.id), 'Folder order constant must match the catalog')
 assert.deepEqual([...assertV1BaseModelIntegrity().invariants.sidebarFolderOrder], [...SIDEBAR_FOLDER_ORDER])
@@ -41,7 +41,7 @@ assert.deepEqual(dupes(labels), [], 'A desk name appears twice in the sidebar')
 
 // 3. Pipeline runs in 12-stage order; only pipeline desks carry a step.
 const pipeline = SIDEBAR_CATALOG.find(f => f.id === 'pipeline')!
-assert.equal(pipeline.items[0]!.path, '/pipeline', 'The Deals Board opens the pipeline folder')
+assert.equal(pipeline.items[0]!.path, '/pipeline', 'All Mortgage Cases opens the pipeline folder')
 const stepped = pipeline.items.slice(1).filter(i => i.step)
 const firstStage = (step: string) => Number(step.split('–')[0])
 for (let i = 1; i < stepped.length; i++) {
@@ -116,7 +116,7 @@ for (const id of CLOSING_DESKS) {
 }
 for (const role of BW_ALL_ROLES) {
   const allowed = role !== 'ADVISOR'
-  assert.equal(deskIds(role).includes('sb-ts-customise'), allowed, `Customise UI for ${role}`)
+  assert.equal(deskIds(role).includes('sb-ts-customise'), allowed, `Change the Layout for ${role}`)
   assert.equal(canAccessRoutePath('/customise-ui', resolveEffectiveRbac(role), role === 'OWNER').allowed, allowed, `/customise-ui for ${role}`)
 }
 const managerRbac = resolveEffectiveRbac('TEAM_MANAGER')

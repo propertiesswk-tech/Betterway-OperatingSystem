@@ -34,7 +34,7 @@ function CaseLoginRedirect() {
   return <Navigate to={`/coordinator?case=${encodeURIComponent(id || '')}`} replace />;
 }
 
-// Lazy-loaded Workspace & Mortgage Desks
+// Lazy-loaded Workspace & Eligibility & Bank Offers pages
 const InsideApp = lazy(() => import('./pages/inside/InsideApp').then((m) => ({ default: m.InsideApp })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
 const EntityListPage = lazy(() => import('./pages/EntityPages').then((m) => ({ default: m.EntityListPage })));
@@ -83,6 +83,11 @@ const ClientVaultPage = lazy(() => import('./pages/bw/ClientVaultPage').then((m)
 const MyAssignedDealsPage = lazy(() => import('./pages/bw/MyAssignedDealsPage').then((m) => ({ default: m.MyAssignedDealsPage })));
 const CommandCenterPage = lazy(() => import('./pages/bw/CommandCenterPage').then((m) => ({ default: m.CommandCenterPage })));
 const MyTeamPage = lazy(() => import('./pages/bw/MyTeamPage').then((m) => ({ default: m.MyTeamPage })));
+const EnquiriesPage = lazy(() => import('./pages/bw/EnquiriesPage').then((m) => ({ default: m.EnquiriesPage })));
+const TeamLeadsPage = lazy(() => import('./pages/bw/TeamLeadsPage').then((m) => ({ default: m.TeamLeadsPage })));
+const MyExpensesPage = lazy(() => import('./pages/bw/MyExpensesPage').then((m) => ({ default: m.MyExpensesPage })));
+const AttendanceSheetPage = lazy(() => import('./pages/bw/AttendanceSheetPage').then((m) => ({ default: m.AttendanceSheetPage })));
+const DailyWorkPage = lazy(() => import('./pages/bw/DailyWorkPage').then((m) => ({ default: m.DailyWorkPage })));
 const MasterLogPage = lazy(() => import('./pages/bw/MasterLogPage').then((m) => ({ default: m.MasterLogPage })));
 const ExpensesPage = lazy(() => import('./pages/bw/ExpensesPage').then((m) => ({ default: m.ExpensesPage })));
 const CommissionsPage = lazy(() => import('./pages/bw/CommissionsPage').then((m) => ({ default: m.CommissionsPage })));
@@ -253,7 +258,7 @@ function WrappedShellRoute({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** hub.betterwaymortgages.ae serves only the partner hub; every path opens it. */
+/** hub.betterwaymortgages.ae serves the Hub for clients and partners; every path opens it. */
 const IS_HUB_HOST = typeof window !== 'undefined' && /^hub\./i.test(window.location.hostname);
 
 export function App() {
@@ -363,6 +368,11 @@ export function App() {
           <Route path="/company-vault" element={<WrappedShellRoute><CompanyStaffVaultPage /></WrappedShellRoute>} />
           <Route path="/onboarding-kits" element={<WrappedShellRoute><OnboardingKitsPage /></WrappedShellRoute>} />
           <Route path="/hr/wps" element={<WrappedShellRoute><TeamPage /></WrappedShellRoute>} />
+          <Route path="/enquiries" element={<WrappedShellRoute><EnquiriesPage /></WrappedShellRoute>} />
+          <Route path="/team-leads" element={<WrappedShellRoute><TeamLeadsPage /></WrappedShellRoute>} />
+          <Route path="/my-expenses" element={<WrappedShellRoute><MyExpensesPage /></WrappedShellRoute>} />
+          <Route path="/attendance-sheet" element={<WrappedShellRoute><AttendanceSheetPage /></WrappedShellRoute>} />
+          <Route path="/daily-work" element={<WrappedShellRoute><DailyWorkPage /></WrappedShellRoute>} />
           <Route path="/warnings" element={<WrappedShellRoute><WarningsPage /></WrappedShellRoute>} />
           <Route path="/my-work" element={<WrappedShellRoute><MyWorkPage /></WrappedShellRoute>} />
           <Route path="/automations" element={<WrappedShellRoute><AutomationsPage /></WrappedShellRoute>} />

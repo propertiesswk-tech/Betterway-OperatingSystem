@@ -156,9 +156,9 @@ assert.equal(getCaseLoginScope(teamMgr), 'TEAM_MANAGER_DESK')
 assert.equal(getCaseLoginScope(advisor1), 'CREATOR_ONLY')
 assert.equal(getCaseLoginScope(advisor2), 'CREATOR_ONLY')
 
-assert.equal(getOwnerSuiteTitle(owner1), 'Executive Suite — Managing Partner')
-assert.equal(getOwnerSuiteTitle(owner2), 'Executive Suite — Founder')
-assert.equal(getOwnerSuiteTitle({ ...owner1, name: 'Managing Partner Custom' }), 'Managing Partner Custom — Executive Suite')
+assert.equal(getOwnerSuiteTitle(owner1), 'Company Overview')
+assert.equal(getOwnerSuiteTitle(owner2), 'Company Overview')
+assert.equal(getOwnerSuiteTitle({ ...owner1, name: 'Managing Partner Custom' }), 'Company Overview')
 assert.equal(getOwnerSuiteTitle(advisor1), '')
 
 assert.equal(canAccessAdminLogic(owner1), true)

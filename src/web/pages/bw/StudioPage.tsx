@@ -168,7 +168,7 @@ export function StudioPage() {
   const [busy, setBusy] = useState(false);
   const [copiedPlain, setCopiedPlain] = useState(false);
 
-  // Persisted Letterhead Presets (4) & Visual Styles (3)
+  // Persisted Letterhead settings & Visual Styles (3)
   const [letterheadPreset, setLetterheadPreset] = useState<LetterheadPreset>('executive-difc');
   const [visualStyle, setVisualStyle] = useState<LetterheadVisualStyle>('emerald-gold');
   const [officePresets, setOfficePresets] = useState<LetterheadAddressPreset[]>(DEFAULT_LETTERHEAD_PRESETS);
@@ -176,7 +176,7 @@ export function StudioPage() {
   const [showLetterheadDrawer, setShowLetterheadDrawer] = useState(false);
   const [savingLetterhead, setSavingLetterhead] = useState(false);
 
-  // 1-Click Auto-Fill from Case Login / Lead
+  // 1-Click Auto-Fill from Mortgage Application / Lead
   const [sources, setSources] = useState<AutofillSource[]>([]);
   const [selectedSourceKey, setSelectedSourceKey] = useState('');
 
@@ -319,7 +319,7 @@ export function StudioPage() {
       setCreatorOpen(false);
       setNewTplTitle('');
       setNewTplCode('');
-      toast.success('Custom reusable template saved to Document Studio');
+      toast.success('Custom reusable template saved to Letters & Templates');
     } catch (err) {
       toast.error(err);
     } finally {
@@ -427,7 +427,7 @@ export function StudioPage() {
         { title: selected.title, content, referenceCode: fields.Case_Ref_ID || selected.code },
         `${selected.code || selected.id}.pdf`,
       );
-      toast.success('Sovereign PDF downloaded');
+      toast.success('PDF downloaded');
     } catch (err) {
       toast.error(err);
     } finally {
@@ -458,9 +458,9 @@ export function StudioPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Sovereign Document Studio"
-        title="Document Studio"
-        subtitle="40+ official Betterway UAE mortgage templates with dynamic [Field_Name] extraction, 1-click Case Login BW-REF auto-fill & persisted letterhead presets."
+        eyebrow="Tools"
+        title="Letters & Templates"
+        subtitle="More than 40 company and mortgage letters. Choose a case and the names and amounts are filled in for you."
         badge={
           <span
             data-testid="studio-template-count"
@@ -477,7 +477,7 @@ export function StudioPage() {
               icon={<Palette className="w-3.5 h-3.5" />}
               onClick={() => setShowLetterheadDrawer((v) => !v)}
             >
-              Letterhead Presets (4)
+              Letterhead settings
             </ActionButton>
             <ActionButton
               variant="primary"
@@ -494,8 +494,8 @@ export function StudioPage() {
       {/* Persisted 4 Letterhead Presets & 3 Visual Styles Panel */}
       {showLetterheadDrawer && (
         <SectionCard
-          title="Corporate Letterhead Presets (4) & Visual Styles (3)"
-          subtitle="Used on every document in Document Studio and Word Studio"
+          title="Corporate Letterhead settings & Visual Styles (3)"
+          subtitle="Used on every document in Letters & Templates and Write a Letter"
           actions={
             <ActionButton
               variant="primary"
@@ -504,7 +504,7 @@ export function StudioPage() {
               icon={<Save className="w-3.5 h-3.5" />}
               onClick={saveLetterheadConfig}
             >
-              Save Presets
+              Save letterhead settings
             </ActionButton>
           }
         >
@@ -680,11 +680,11 @@ export function StudioPage() {
           >
             {selected && (
               <div className="space-y-3 text-xs">
-                {/* 1-Click Auto-Fill from Live Case Login / Lead */}
+                {/* 1-Click Auto-Fill from Live Mortgage Application / Lead */}
                 <div className="p-3 rounded-xl bg-[#0E6954]/8 border border-[#0E6954]/25 space-y-1.5">
                   <label className="flex items-center gap-1.5 font-bold text-[#0E6954]">
                     <UserCheck className="w-3.5 h-3.5" />
-                    1-Click Auto-Fill from Case Login / Lead (BW-REF)
+                    Fill in from a case or lead
                   </label>
                   <select
                     value={selectedSourceKey}
@@ -694,8 +694,8 @@ export function StudioPage() {
                   >
                     <option value="">
                       {sources.length > 0
-                        ? `Select from ${sources.length} live Case Logins & Leads…`
-                        : 'No live Case Logins or Leads yet — enter fields below'}
+                        ? `Select from ${sources.length} live Mortgage Applications & Leads…`
+                        : 'No live Mortgage Applications or Leads yet — enter fields below'}
                     </option>
                     {sources.map((s) => (
                       <option key={`${s.kind}:${s.id}`} value={`${s.kind}:${s.id}`}>
@@ -746,7 +746,7 @@ export function StudioPage() {
                     icon={<Sparkles className="w-4 h-4" />}
                     onClick={() => generateAndPreview(selected)}
                   >
-                    Generate & Preview Packet
+                    Make and preview
                   </ActionButton>
                   <div className="grid grid-cols-2 gap-2">
                     <ActionButton
@@ -755,7 +755,7 @@ export function StudioPage() {
                       icon={<Eye className="w-3.5 h-3.5" />}
                       onClick={openInStudioDirect}
                     >
-                      Open in Preview Studio
+                      Preview and edit
                     </ActionButton>
                     <ActionButton
                       variant="secondary"

@@ -19,7 +19,7 @@ export const PIPELINE_STAGES: readonly PipelineStageDef[] = [
   { order: 4, code: '04_COLLECT_PAPERS', label: 'Collect Papers', shortLabel: '04 Papers', labelAr: 'جمع المستندات', ownerDesk: 'Advisory / Docs', slaHours: 48, requiredEvidence: 'All mandatory Vault documents uploaded & recency verified', accentHex: '#0F766E' },
   { order: 5, code: '05_SUBMIT', label: 'Submit to Bank', shortLabel: '05 Submit', labelAr: 'التقديم للبنك', ownerDesk: 'Operations', slaHours: 24, requiredEvidence: 'Bank application submitted & lender reference logged', accentHex: '#0D8A6A' },
   { order: 6, code: '06_PRE_APPROVAL', label: 'Get Pre-Approval', shortLabel: '06 Pre-Approval', labelAr: 'الموافقة المبدئية', ownerDesk: 'Operations', slaHours: 96, requiredEvidence: 'Written Pre-Approval (AIP) uploaded & expiry date set', accentHex: '#059669' },
-  { order: 7, code: '07_VALUATION', label: 'Property Valuation', shortLabel: '07 Valuation', labelAr: 'تقييم العقار', ownerDesk: 'Mortgage Desk', slaHours: 72, requiredEvidence: 'Bank valuation booked, inspected & valuation value logged', accentHex: '#B45309' },
+  { order: 7, code: '07_VALUATION', label: 'Property Valuation', shortLabel: '07 Valuation', labelAr: 'تقييم العقار', ownerDesk: 'Eligibility & Bank Offers', slaHours: 72, requiredEvidence: 'Bank valuation booked, inspected & valuation value logged', accentHex: '#B45309' },
   { order: 8, code: '08_FOL', label: 'Final Offer (FOL)', shortLabel: '08 FOL', labelAr: 'العرض النهائي', ownerDesk: 'Operations', slaHours: 72, requiredEvidence: 'Final Offer Letter signed, Joint KFS & Takaful confirmed', accentHex: '#C2410C' },
   { order: 9, code: '09_DEVELOPER_NOC', label: 'Developer NOC', shortLabel: '09 Dev NOC', labelAr: 'عدم ممانعة المطور', ownerDesk: 'Operations', slaHours: 96, requiredEvidence: 'Developer SOA settled / e-NOC issued (or Liability Letter)', accentHex: '#7C3AED' },
   { order: 10, code: '10_DISBURSAL', label: 'Transfer & Disbursal', shortLabel: '10 Disbursal', labelAr: 'التحويل والصرف', ownerDesk: 'Operations', slaHours: 48, requiredEvidence: 'DLD Trustee transfer completed & bank disbursal confirmed', accentHex: '#15803D' },
@@ -217,7 +217,7 @@ export function getChecklistForProfile(profile: BorrowerProfileType): CoreDocReq
   return CORE_DOCUMENT_CHECKLIST.filter((d) => d.profiles.includes(profile));
 }
 
-/** Most co-applicants one Case Login takes, besides the main applicant. */
+/** Most co-applicants one Mortgage Application takes, besides the main applicant. */
 export const MAX_CO_APPLICANTS = 5;
 
 /**
@@ -243,7 +243,7 @@ export function applicantOwnerLabel(owner: string): string {
   return n ? `Co-applicant ${n}` : owner.replace(/_/g, ' ');
 }
 
-/** Co-applicants saved on a Case Login: a list, or the one co-borrower object older cases kept. */
+/** Co-applicants saved on a Mortgage Application: a list, or the one co-borrower object older cases kept. */
 export function readCoApplicants(saved: unknown): Array<Record<string, any>> {
   let value = saved;
   if (typeof value === 'string') {
@@ -269,7 +269,7 @@ export interface DualChecklistEntry {
 }
 
 /**
- * Document checklist for a Case Login: the main applicant's documents for their employment and
+ * Document checklist for a Mortgage Application: the main applicant's documents for their employment and
  * residency, the same documents again for every co-applicant (each applicant gives the bank the full
  * set), then the property documents once.
  *

@@ -149,8 +149,8 @@ export const STUDIO_VISIBILITY_META: ReadonlyArray<{
   { key: 'showTitle', label: 'Document Title', group: 'header' },
   { key: 'showSubtitle', label: 'Document Subtitle', group: 'header' },
   { key: 'showClientBlock', label: 'Client & Advisor Block', group: 'header' },
-  { key: 'showKpiStrip', label: 'KPI Metrics Strip', group: 'body' },
-  { key: 'showExecutiveSummary', label: 'Executive Summary', group: 'body' },
+  { key: 'showKpiStrip', label: 'Number cards', group: 'body' },
+  { key: 'showExecutiveSummary', label: 'Summary', group: 'body' },
   { key: 'showTables', label: 'Comparison & Data Tables', group: 'body' },
   { key: 'showNotes', label: 'Advisor Notes Box', group: 'body' },
   { key: 'showWatermark', label: 'Corporate Watermark', group: 'body' },
@@ -769,9 +769,9 @@ export function DocumentPreviewStudio({
         visualStyle,
         studioDefaults: payload,
       });
-      onToast?.('Document Studio layout preset saved to workspace');
+      onToast?.('Letters & Templates layout preset saved to workspace');
     } catch {
-      onToast?.('Document Studio layout preset saved locally');
+      onToast?.('Letters & Templates layout preset saved locally');
     } finally {
       setSavingPreset(false);
     }
@@ -805,7 +805,7 @@ export function DocumentPreviewStudio({
       visualStyle: resetData.visualStyle,
       studioDefaults: null,
     }).catch(() => undefined);
-    onToast?.('Reset Document Studio layout & visibility to defaults');
+    onToast?.('Reset Letters & Templates layout & visibility to defaults');
   };
 
   const baseFileName = `${(title || 'Betterway-Report').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 48)}-${refCode}`;
@@ -1017,10 +1017,10 @@ export function DocumentPreviewStudio({
                   ? 'bg-[#D7B158]/20 text-[#ECD9A2] border-[#D7B158]'
                   : 'bg-white/10 text-white/80 border-white/15 hover:bg-white/15'
               }`}
-              title="Toggle click-to-edit cells, KPIs, and section controls directly on the A4 preview"
+              title="Click any part of the page to change it"
             >
               <Edit3 className="w-3.5 h-3.5" />
-              {inlineEditMode ? 'Inline Edit ON' : 'Clean Preview'}
+              {inlineEditMode ? 'Editing on' : 'Preview only'}
             </button>
             <CorporateActionButton
               variant="gold"
@@ -1081,7 +1081,8 @@ export function DocumentPreviewStudio({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Studio"
+              aria-label="Close"
+              data-testid="studio-close"
               className="ml-1 p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -1136,7 +1137,7 @@ export function DocumentPreviewStudio({
                 <div className="rounded-xl border border-[#D7B158]/50 bg-[#FAF5E8] p-2.5 flex items-center justify-between gap-2">
                   <div>
                     <div className="font-bold text-[#070E1A] text-[11.5px]">Hide Bank Names (Blind Proposal)</div>
-                    <div className="text-[10px] text-[#5B4D2A]">Masks lender names across PDF, Word, PNG, CSV & WhatsApp</div>
+                    <div className="text-[10px] text-[#5B4D2A]">Writes Bank A, Bank B, Bank C in place of the names</div>
                   </div>
                   <button
                     type="button"
@@ -1145,7 +1146,7 @@ export function DocumentPreviewStudio({
                       blindMode ? 'bg-[#070E1A] text-[#D7B158] border-[#D7B158]' : 'bg-white text-slate-700 border-slate-300'
                     }`}
                   >
-                    {blindMode ? 'BLIND ON' : 'NAMED'}
+                    {blindMode ? 'Hidden' : 'Shown'}
                   </button>
                 </div>
               )}
@@ -1198,7 +1199,7 @@ export function DocumentPreviewStudio({
                           onClick={addKpiCard}
                           className="text-[10.5px] font-bold text-[#0E6954] inline-flex items-center gap-0.5 hover:underline cursor-pointer"
                         >
-                          <Plus className="w-3 h-3" /> Add KPI
+                          <Plus className="w-3 h-3" /> Add a number card
                         </button>
                       </div>
                       <div className="space-y-1">
@@ -1552,7 +1553,7 @@ export function DocumentPreviewStudio({
                       Narrative, Disclaimer & Footer
                     </div>
                     <div>
-                      <label className="block font-semibold mb-1">Executive Summary</label>
+                      <label className="block font-semibold mb-1">Summary</label>
                       <textarea
                         rows={3}
                         value={executiveSummary}
@@ -1727,7 +1728,7 @@ export function DocumentPreviewStudio({
             {inlineEditMode && (
               <div className="max-w-[820px] mx-auto mb-2.5 px-3 py-1.5 rounded-xl bg-[#070E1A]/90 text-[#ECD9A2] text-[11px] flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  Click any KPI card, section heading, table header, cell, row, or note below to edit directly in place.
+                  Click any number, heading, table cell or note below and type to change it.
                 </span>
                 <span className="font-mono text-[10px] opacity-80">Exports sync live</span>
               </div>
@@ -1793,7 +1794,7 @@ export function DocumentPreviewStudio({
                                   prev.map((x) => (x.id === m.id ? { ...x, visible: false } : x)),
                                 )
                               }
-                              title="Hide KPI card"
+                              title="Hide this card"
                               className="opacity-0 group-hover:opacity-100 absolute top-1.5 right-1.5 p-0.5 rounded bg-white/90 text-slate-500 hover:text-rose-600 cursor-pointer"
                             >
                               <EyeOff className="w-3 h-3" />
@@ -1808,7 +1809,7 @@ export function DocumentPreviewStudio({
                                     prev.map((x) => (x.id === m.id ? { ...x, label: e.target.value } : x)),
                                   )
                                 }
-                                aria-label="KPI Label"
+                                aria-label="Name of the number"
                                 className="w-full bg-transparent text-[9.5px] font-bold uppercase tracking-wider text-[#516075] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#D7B158] rounded px-0.5"
                               />
                               <input
@@ -1818,7 +1819,7 @@ export function DocumentPreviewStudio({
                                     prev.map((x) => (x.id === m.id ? { ...x, value: e.target.value, manualValue: true } : x)),
                                   )
                                 }
-                                aria-label="KPI Value"
+                                aria-label="The number"
                                 className="w-full bg-transparent text-sm sm:text-base font-extrabold font-mono text-[#070E1A] mt-1 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#D7B158] rounded px-0.5"
                               />
                               <input
@@ -1829,7 +1830,7 @@ export function DocumentPreviewStudio({
                                   )
                                 }
                                 placeholder="Optional subtext"
-                                aria-label="KPI Subtext"
+                                aria-label="Small text below"
                                 className="w-full bg-transparent text-[10px] text-[#516075] mt-0.5 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#D7B158] rounded px-0.5"
                               />
                             </>
@@ -1854,7 +1855,7 @@ export function DocumentPreviewStudio({
                 {vis.showExecutiveSummary && (resolvedSummary || inlineEditMode) && (
                   <div className="rounded-xl bg-[#EDF7F4] border-l-4 border-l-[#0E6954] p-3.5 text-xs text-[#0B1320]">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-[#0E6954] mb-1">
-                      {doc.audience === 'staff' ? 'Statement' : 'Executive Summary'}
+                      {doc.audience === 'staff' ? 'Statement' : 'Summary'}
                     </div>
                     {inlineEditMode ? (
                       <textarea

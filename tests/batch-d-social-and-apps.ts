@@ -232,8 +232,8 @@ try {
     assert.equal(mobRel.statusCode, 200)
     const mobJson = mobRel.json()
     assert.equal(mobJson.currentLatestOnly, true)
-    assert.equal(mobJson.version, '4.11.1')
-    assert.equal(mobJson.build, 64)
+    assert.equal(mobJson.version, '4.12.0')
+    assert.equal(mobJson.build, 65)
     assert.equal(mobJson.iconUrl, '/brand/betterway-os-ios-icon-3d.png')
     assert.equal('releases' in mobJson, false, 'mobile-release must NOT return historical releases array')
     assert.equal('history' in mobJson, false, 'mobile-release must NOT return history array')
@@ -250,7 +250,7 @@ try {
 
     await app.close()
     console.log(
-      'PASS: Batch D Social Media Hub lifecycle (campaign, mark-posted, compliance matrix, video upload, promote-to-campaign) & Latest-Only 3D App Releases verified!',
+      'PASS: Batch D Social Media lifecycle (campaign, mark-posted, compliance matrix, video upload, promote-to-campaign) & Latest-Only 3D App Releases verified!',
     )
   })
 } finally {

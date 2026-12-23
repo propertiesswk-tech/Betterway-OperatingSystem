@@ -13,7 +13,7 @@ import { readLayout } from './layout'
 
 /**
  * The desk list for the phone app: exactly the OS sidebar for this person, from the same catalogue and the same
- * fixed access rules, minus the desks and folders hidden under Customise UI. The app never keeps a list of its own.
+ * fixed access rules, minus the desks and folders hidden under Change the Layout. The app never keeps a list of its own.
  */
 type User = NonNullable<FastifyRequest['user']>
 
@@ -63,7 +63,7 @@ export const desksRoutes: FastifyPluginAsync = async (app) => {
     if (user.party_id) throw forbidden('Staff only')
     const def = ENTITIES[(req.params as { entity: string }).entity]
     if (!def) throw notFound('Unknown desk')
-    if (!canOpen(user, def)) throw forbidden("This desk is not part of your department's access")
+    if (!canOpen(user, def)) throw forbidden('Your role does not include this page. Ask an Owner or the office admin if you need it')
     return {
       ok: true,
       desk: {

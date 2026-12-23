@@ -164,7 +164,7 @@ try {
     const studioRes = await app.inject({ method: 'GET', url: '/api/studio', headers: ownerHeaders })
     assert.equal(studioRes.statusCode, 200, `/api/studio failed: ${studioRes.body}`)
     const studioJson = JSON.parse(studioRes.body)
-    assert.equal(studioJson.templates?.length, 40, `Expected 40 Document Studio templates, got ${studioJson.templates?.length}`)
+    assert.equal(studioJson.templates?.length, 40, `Expected 40 Letters & Templates, got ${studioJson.templates?.length}`)
 
     // 8. /api/academy
     const acadRes = await app.inject({ method: 'GET', url: '/api/academy', headers: ownerHeaders })
@@ -268,13 +268,13 @@ try {
     assert.equal(propExcel.statusCode, 200, `/api/utilities/proposal-excel failed: ${propExcel.body}`)
     assert.equal(propExcel.rawPayload.slice(0, 2).toString('utf8'), 'PK', 'Proposal workbook must be valid ZIP/XLSX buffer')
 
-    // 13. Document Studio PDF render + PDPL PII Shielded AI chat
+    // 13. Letters & Templates PDF render + PDPL PII Shielded AI chat
     const studioPdf = await app.inject({
       method: 'POST',
       url: '/api/studio/render-pdf',
       headers: ownerHeaders,
       payload: {
-        title: 'Client Engagement Mandate & KFS',
+        title: 'Client Engagement Client Agreement & KFS',
         referenceCode: 'BW-MANDATE-2026-001',
         content: 'AED 0 Client Broker Fee · UAE CBUAE LTV/DBR Advisory Agreement',
         customization: { show: { header: true, footer: true, pageNumbers: true } },

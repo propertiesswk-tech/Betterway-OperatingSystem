@@ -7,7 +7,8 @@ import {
   calculateMonthlyEmi,
 } from '../../../shared/mortgage/cbuae-math';
 import { cbuaeMaxLtvPct, STRESS_ADD_PCT, type Residency } from '../../../shared/mortgage/eligibility';
-import { aed, Card, Field, inputClass, PP, SectionTitle, StatTile } from './ui';
+import { aed, Card, Field, inputClass, PP, StatTile } from './ui';
+import { PageHeader } from '../../ui/kit';
 
 
 const num = (v: string) => {
@@ -65,7 +66,7 @@ export function MortgageToolsView() {
 
   return (
     <div className="space-y-6">
-      <SectionTitle title="Mortgage tools" note="Quick answers for your buyer. Betterway confirms the final figures with the bank." />
+      <PageHeader eyebrow="Tools" title="Mortgage calculators" subtitle="Quick answers for your buyer. Betterway confirms the final figures with the bank." />
 
       <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
         <Card title="Buyer and property">

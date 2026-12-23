@@ -31,7 +31,7 @@ export function TranslatorPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Tools" title="English and Arabic translator" subtitle="For messages and letters. Phone, ID, passport and account numbers are hidden before the text is translated, then put back. For official use, ask a legal translator." />
+      <PageHeader eyebrow="Tools" title="English & Arabic Translator" subtitle="For messages and letters. Phone, ID, passport and account numbers are hidden before the text is translated, then put back. For official use, ask a legal translator." />
       <SectionCard title="Translate text" actions={<Languages className="w-4 h-4 text-[#0E6954]" />}>
         <form onSubmit={translate} className="space-y-3 text-xs">
           <div className="flex gap-2">

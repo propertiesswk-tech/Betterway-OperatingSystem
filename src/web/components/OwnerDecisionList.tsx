@@ -107,7 +107,7 @@ export function OwnerDecisionList({
                     to={d.open_link}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#0E6954] dark:text-[#D7B158] hover:underline"
                   >
-                    Inspect <ExternalLink className="w-3 h-3" />
+                    See details <ExternalLink className="w-3 h-3" />
                   </Link>
                 )}
                 <ActionButton

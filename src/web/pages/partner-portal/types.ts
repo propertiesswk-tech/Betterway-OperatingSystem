@@ -34,6 +34,14 @@ export interface PartnerSession {
   clientLink: string | null;
 }
 
+/** What the portal compares every few seconds (GET /api/v1/partner-portal/pulse). */
+export interface PartnerPulse {
+  message: { id: number; author: string; body: string } | null;
+  clients: Array<{ ref: string; name: string; step: string; label: string; next: string }>;
+  payouts: Array<{ id: number; no: string; status: string; totalAed: number }>;
+  updates: Array<{ id: number; title: string }>;
+}
+
 export type PayoutState = 'Paid' | 'Processing' | 'Due' | 'After disbursal' | 'Not payable';
 
 export interface PartnerClient {
@@ -129,6 +137,7 @@ export interface PartnerReferEarn {
 
 export type PortalView =
   | 'dashboard'
+  | 'messages'
   | 'clients'
   | 'payouts'
   | 'calculator'

@@ -86,7 +86,7 @@ function openingState(p: Record<string, string | string[] | undefined>): DeskSta
 }
 
 /**
- * The Mortgage Desk on the phone: Eligibility for all banks and the 1 to 3 bank Proposal Studio.
+ * Eligibility & Bank Offers on the phone: Eligibility for all banks and the 1 to 3 bank Proposal Studio.
  * One set of client figures feeds both, on the same shared engine as the OS page (src/lib/shared/desk.ts).
  */
 export default function MortgageDesk() {
@@ -135,7 +135,7 @@ export default function MortgageDesk() {
       const res = await api<{ rows?: Lead[] }>('/api/e/leads?limit=60');
       setLeads(res.rows ?? []);
     } catch (err) {
-      Alert.alert('Enquiries did not load', (err as Error).message);
+      Alert.alert('Leads did not load', (err as Error).message);
     }
   };
 
@@ -242,7 +242,7 @@ export default function MortgageDesk() {
             </View>
             <Button kind="secondary" title="Fill" loading={busy === 'ref'} disabled={d.permanentRef.trim().length < 4} onPress={() => void loadRef(d.permanentRef)} />
           </Row>
-          {canLinkLead ? <PickButton label="Or choose an enquiry" value={d.linkedLeadId ? `${d.permanentRef} · ${d.clientName}` : 'Choose…'} onPress={() => void openLeads()} /> : null}
+          {canLinkLead ? <PickButton label="Or choose a lead" value={d.linkedLeadId ? `${d.permanentRef} · ${d.clientName}` : 'Choose…'} onPress={() => void openLeads()} /> : null}
           <Row>
             <View style={{ flex: 1 }}>
               <Txt variant="bodyStrong">Hide bank names</Txt>
@@ -414,10 +414,10 @@ export default function MortgageDesk() {
 
       {leads ? (
         <PickerSheet
-          title="Choose an enquiry"
-          items={leads.map((l) => ({ key: String(l.id), title: l.company || 'Enquiry', subtitle: l.permanent_ref || l.lead_no }))}
+          title="Choose a lead"
+          items={leads.map((l) => ({ key: String(l.id), title: l.company || 'Lead', subtitle: l.permanent_ref || l.lead_no }))}
           selected={d.linkedLeadId ? String(d.linkedLeadId) : undefined}
-          empty="No enquiry matches."
+          empty="No lead matches."
           onClose={() => setLeads(null)}
           onPick={(id) => {
             const l = leads.find((x) => String(x.id) === id);

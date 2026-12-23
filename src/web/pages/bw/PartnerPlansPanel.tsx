@@ -87,7 +87,7 @@ export function PartnerPlansPanel() {
         )}
       </SectionCard>
 
-      <SectionCard title="Portal content" subtitle="What partners read under Bank updates, Documents centre and Tutorials.">
+      <SectionCard title="Portal content" subtitle="What partners read under Bank updates, Documents and How-to videos.">
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] p-4">
             <p className="flex items-center gap-1.5 text-sm font-bold">

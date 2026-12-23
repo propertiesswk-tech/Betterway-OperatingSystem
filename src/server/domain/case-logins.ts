@@ -7,6 +7,7 @@ import { notifyByEmail, notifyOwners } from '../notify'
 import {
   applyBankStatus,
   caseLoginLink,
+  caseParticipantIds,
   closeBankDocRequestsOnUpload,
   DOC_REQUEST_STATUSES,
   findBankLogin,
@@ -35,6 +36,8 @@ import {
 } from '../lib/website-security'
 import { extractPermanentRef, normalizePermanentRef } from '../../shared/permanent-ref'
 import { normalizeBwEmail, type BwRole } from '../../shared/bw-staff-access'
+import { pingEntityChange } from '../lib/live-data'
+import { answeredElsewhere, receiveEnquiry } from './enquiries'
 
 const VALID_STAGES = new Set<string>(PIPELINE_STAGES.map(s => s.code))
 
@@ -104,6 +107,8 @@ export interface UpsertWebsiteLeadInput {
 
 export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
   duplicate: boolean
+  /** The very same submission sent again (same event id), not a second enquiry. */
+  repeatedEvent?: boolean
   lead: Record<string, any>
   referenceCode: string
   assignedAdvisor: { id: number | null; name: string; designation: string; email: string }
@@ -130,6 +135,7 @@ export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
             : null
           return {
             duplicate: true,
+            repeatedEvent: true,
             lead: existing,
             referenceCode: existing.lead_no,
             assignedAdvisor: adv
@@ -236,15 +242,8 @@ export function upsertWebsiteLead(input: UpsertWebsiteLeadInput): {
       )
     }
 
+    // The callers put the enquiry in the enquiry inbox, which tells everyone who answers enquiries.
     const tmEmail = tm?.email || 'manager@betterwaymortgages.ae'
-    notifyByEmail(
-      tmEmail,
-      `New Website Lead · ${refCode}`,
-      `${contactName} (${contactPhone}) via ${input.source ?? 'betterwaymortgages.ae'}`,
-      `/e/leads/${lead.id}`,
-      'info',
-      `lead-intake:${lead.id}`,
-    )
     if (assignee && assignee.email.toLowerCase() !== tmEmail.toLowerCase()) {
       notifyByEmail(
         assignee.email,
@@ -483,7 +482,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
         stage,
         updatedAt: nowStr,
         updatedBy: params.actorName,
-        note: `Case Login ${refId} opened`,
+        note: `Mortgage Application ${refId} opened`,
       },
     ]
     const infoSheet = {
@@ -606,7 +605,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       )
     }
 
-    // Keep 12-Step Mortgage Pipeline (`mortgage_cases`) synced with exact permanent ref
+    // Keep 12-step Mortgage Cases (`mortgage_cases`) synced with exact permanent ref
     try {
       const existingMc = q.get<{ id: number }>(
         `SELECT id FROM mortgage_cases WHERE (upper(case_no) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL LIMIT 1`,
@@ -652,7 +651,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
             tenor_years: propertyDetails.tenureYears,
             stage,
             bank_status: 'Prepared',
-            notes: `Synced with Case Login ${refId}`,
+            notes: `Synced with Mortgage Application ${refId}`,
           },
           SYSTEM_CTX,
         )
@@ -673,14 +672,14 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
   notifyCaseParticipants(
     result.row,
     params.systemCreated ? null : params.actorUserId,
-    `New Case Login · ${result.row.ref_id}`,
+    `New Mortgage Application · ${result.row.ref_id}`,
     `${params.mainApplicant.fullName ?? 'Client'} (${propertyDetails.community}, ${loanText}) logged by ${params.actorName}. Coordinator: review documents and start bank submissions.`,
     { kind: 'approval', dedupe: `case-login-opened:${result.row.id}` },
   )
   if (!result.row.operations_manager_id) {
     notifyByEmail(
       'operations@betterwaymortgages.ae',
-      `New Case Login · ${result.row.ref_id}`,
+      `New Mortgage Application · ${result.row.ref_id}`,
       `${params.mainApplicant.fullName ?? 'Client'} (${propertyDetails.community}, ${loanText}) has no coordinator assigned.`,
       caseLoginLink(result.row),
       'approval',
@@ -1023,7 +1022,7 @@ export function ingestBankMailWebhook(input: {
 
   return tx(() => {
     const row = getCaseLoginByIdOrRef(refFromText)
-    if (!row) throw notFound(`Case Login ${refFromText} not found.`)
+    if (!row) throw notFound(`Mortgage Application ${refFromText} not found.`)
 
     const now = nowIso()
     const thread = safeJson<Array<Record<string, any>>>(row.bank_mail_thread_json, [])
@@ -1224,7 +1223,7 @@ export function updateCaseLoginStaff(
   const events: Array<{ title: string; body: string; kind?: string; extraUserIds?: number[] }> = []
   const result = tx(() => {
     const row = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ? AND deleted_at IS NULL`, caseId)
-    if (!row) throw notFound('Case Login not found')
+    if (!row) throw notFound('Mortgage Application not found')
 
     const now = nowIso()
     let stage = row.pipeline_stage
@@ -1349,6 +1348,7 @@ export function updateCaseLoginStaff(
         msg,
         now,
       )
+      if (patch.addNote.clientVisible) answeredElsewhere({ caseLoginId: caseId }, actor, msg, 'case file')
       events.push({
         title: `${patch.addNote.clientVisible ? 'Client message' : 'Team note'} · ${ref}`,
         body: `${actor.name}: ${msg.slice(0, 160)}`,
@@ -1462,7 +1462,7 @@ export function updateCaseLoginStaff(
 
     audit(
       { user: actor },
-      { key: 'case_logins', label: 'Case Login' } as any,
+      { key: 'case_logins', label: 'Mortgage Application' } as any,
       caseId,
       'update',
       {
@@ -1519,7 +1519,7 @@ export function appendOutboundBankMail(
 ): { row: Record<string, any>; docs: Array<Record<string, any>>; notes: Array<Record<string, any>>; message: Record<string, any> } {
   return tx(() => {
     const row = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ? AND deleted_at IS NULL`, caseId)
-    if (!row) throw notFound('Case Login not found')
+    if (!row) throw notFound('Mortgage Application not found')
 
     const now = nowIso()
     const refTag = `[${String(row.ref_id).toUpperCase()}]`
@@ -1618,9 +1618,27 @@ export function afterCaseDocumentUploaded(
   )
 }
 
-/** A client message from the portal reaches the whole case team. */
+/** A client message from the portal reaches the whole case team and the enquiry inbox. */
 export function afterClientPortalNote(row: Record<string, any>, authorName: string, message: string): void {
   notifyCaseParticipants(row, null, `Client message · ${row.ref_id}`, `${authorName}: ${message.slice(0, 160)}`, {
     kind: 'approval',
   })
+  const main = safeJson<Record<string, any>>(row.main_applicant_json, {})
+  receiveEnquiry({
+    key: `case:${row.id}`, source: 'client_message', subject: `Mortgage case ${row.permanent_ref || row.ref_id}`,
+    name: authorName, phone: main.phone, email: main.workEmail || main.email, caseLoginId: Number(row.id), leadId: row.source_lead_id ?? null,
+    message, alreadyTold: caseParticipantIds(row),
+  })
+  pingEntityChange('case_logins', 'update')
+}
+
+/** An answer to the client from the enquiry inbox: shown in their portal like any message from the case team. */
+export function sendClientPortalMessage(caseLoginId: number, by: { id: number; name: string }, message: string): void {
+  const now = nowIso()
+  q.run(
+    `INSERT INTO case_login_notes(case_login_id, author_type, author_user_id, author_name, message, created_at) VALUES (?, 'client_visible', ?, ?, ?, ?)`,
+    caseLoginId, by.id, by.name, message, now,
+  )
+  q.run(`UPDATE case_logins SET updated_at = ? WHERE id = ?`, now, caseLoginId)
+  pingEntityChange('case_logins', 'update')
 }

@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify'
+import { partnerDesigns, sendPartnerDesign } from './brand-kit'
 import { z } from 'zod'
 import { q } from '../db'
 import { verifyPassword } from '../auth'
@@ -17,6 +18,7 @@ import {
   resolveIntakeClientIp,
   signPartnerToken,
   verifyWebsiteSignature,
+  isHubApplyOrigin,
 } from '../lib/website-security'
 import {
   buildPartnerDashboard,
@@ -36,6 +38,7 @@ import {
   listPartnerPayouts,
   listPartnerResources,
   listPartnerUpdates,
+  partnerPulse,
   partnerClientLink,
   partnerContact,
   partnerTermsForStaff,
@@ -47,6 +50,7 @@ import {
 import { PARTNER_FEATURE_KEYS, PARTNER_PAYOUT_MODELS, type PartnerFeatureKey } from '../../shared/partner-features'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { getDubaiNews } from '../lib/dubai-news'
+import { receiveEnquiry, threadMessages } from '../domain/enquiries'
 
 const registerPartnerSchema = z.object({
   partnerType: z.enum(['agent', 'affiliate']).optional(),
@@ -174,13 +178,6 @@ function portalContext(partner: Record<string, any>) {
     contact: partnerContact(partner),
     clientLink: eff.features.client_link ? partnerClientLink(partner) : null,
   }
-}
-
-/** Browser origins allowed to submit the hub's own partner application (no website HMAC). */
-export function isHubApplyOrigin(origin: string, prod = isProdEnv()): boolean {
-  const o = origin.trim().replace(/\/+$/, '').toLowerCase()
-  if (/^https:\/\/(hub|os)\.betterwaymortgages\.(ae|com)$/.test(o)) return true
-  return !prod && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)
 }
 
 function registrationReply(reply: FastifyReply, partner: Record<string, any>) {
@@ -368,6 +365,41 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
     return reply.code(200).send(requestPartnerCaseUpdate(partner, ref, parsed.message))
   })
 
+  app.get('/api/v1/partner-portal/pulse', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner) return reply
+    reply.header('cache-control', 'no-store')
+    return reply.send({ ok: true, ...partnerPulse(partner) })
+  })
+
+  // Messages between the partner and our team. Answers are written in the OS enquiry inbox.
+  app.get('/api/v1/partner-portal/messages', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner) return reply
+    const after = Math.max(0, Math.trunc(Number((req.query as Record<string, unknown>)?.after)) || 0)
+    const id = q.val<number>(`SELECT id FROM enquiry_threads WHERE thread_key = ?`, `partner:${partner.id}`)
+    reply.header('cache-control', 'no-store')
+    return reply.send({
+      ok: true,
+      messages: id
+        ? threadMessages(Number(id), { after, notes: false }).map(m => ({ id: m.id, from: m.direction === 'in' ? 'partner' : 'team', author: m.author, body: m.body, at: m.at }))
+        : [],
+    })
+  })
+
+  app.post('/api/v1/partner-portal/messages', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner) return reply
+    const rl = await checkDbRateLimit(`partner:messages:${partner.id}`, 40, 10 * 60)
+    if (!rl.allowed) return reply.code(429).send({ error: 'You have sent many messages. Please try again in a few minutes.' })
+    const { message } = z.object({ message: z.string().trim().min(1, 'Write your message').max(4000) }).parse(req.body ?? {})
+    const { messageId } = receiveEnquiry({
+      key: `partner:${partner.id}`, source: 'partner_message', subject: String(partner.company_name || ''), name: partner.contact_name || partner.company_name,
+      phone: partner.phone, email: partner.email, partnerId: Number(partner.id), message,
+    })
+    return reply.code(201).send({ ok: true, id: messageId })
+  })
+
   app.get('/api/v1/partner-portal/payouts', async (req, reply) => {
     const partner = activePartner(req, reply)
     if (!partner || !requireFeature(partner, reply, 'payouts')) return reply
@@ -386,6 +418,26 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
     const tutorials = String((req.query as Record<string, unknown>)?.kind || '') === 'tutorials'
     if (!requireFeature(partner, reply, tutorials ? 'tutorials' : 'documents')) return reply
     return reply.code(200).send({ ok: true, ...listPartnerResources(partner, tutorials ? 'Tutorials' : 'Documents centre') })
+  })
+
+  /** Cards and posts with the partner's name. The words in the address are only for this one picture. */
+  app.get('/api/v1/partner-portal/designs', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
+    return reply.code(200).send({ ok: true, designs: partnerDesigns() })
+  })
+  app.get('/api/v1/partner-portal/designs/:design', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
+    const pub = sanitizePartnerPublic(partner) as Record<string, any>
+    const name = String(pub.contactName || pub.companyName || 'Partner')
+    return sendPartnerDesign(req, reply, {
+      name,
+      company: pub.companyName && pub.companyName !== name ? String(pub.companyName) : '',
+      phone: String(pub.phone || ''),
+      email: String(pub.email || ''),
+      link: portalContext(partner).clientLink ?? undefined,
+    })
   })
 
   app.get('/api/v1/partner-portal/refer-earn', async (req, reply) => {

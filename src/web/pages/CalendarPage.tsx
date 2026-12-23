@@ -31,7 +31,7 @@ export function CalendarPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Dates"
+        eyebrow="Company Operations"
         title="Calendar"
         subtitle="Your tasks and case dates. Owners and staff with compliance access also see licence, wages, tax and reporting dates."
       />

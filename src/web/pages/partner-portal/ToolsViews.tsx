@@ -3,16 +3,8 @@ import { BadgeCheck, ExternalLink, FileText, Gift, Mail, MessageCircle, Phone, P
 import { PARTNER_FEATURES } from '../../../shared/partner-features';
 import { BW_COMPANY_EMAIL } from '../../../shared/corporate-footer';
 import type { PartnerReferEarn, PartnerResource, PartnerSession, PartnerUpdate } from './types';
+import { PageHeader } from '../../ui/kit';
 import { aed, Card, CopyField, describeTerms, EmptyNote, LoadState, PP, shortDate, usePortalData } from './ui';
-
-function PageHead({ title, note }: { title: string; note: string }) {
-  return (
-    <div>
-      <h1 className="text-[26px] font-semibold tracking-tight" style={{ color: PP.ink }}>{title}</h1>
-      <p className="mt-1 text-[14px]" style={{ color: PP.muted }}>{note}</p>
-    </div>
-  );
-}
 
 function safeHref(url: string | null | undefined): string | undefined {
   if (!url) return undefined;
@@ -23,7 +15,7 @@ export function UpdatesView() {
   const { data, error, loading, reload } = usePortalData<{ updates: PartnerUpdate[] }>('/api/v1/partner-portal/updates');
   return (
     <div className="space-y-6">
-      <PageHead title="Bank updates" note="Rate changes, policy news and bank offers, posted by the Betterway team." />
+      <PageHeader eyebrow="My work" title="Bank updates" subtitle="Rate changes, policy news and bank offers, posted by the Betterway team." />
       <LoadState loading={loading && !data} error={error} onRetry={reload} />
       {data && !data.updates.length && <EmptyNote title="No updates yet">New bank and rate news will appear here.</EmptyNote>}
       <div className="space-y-3">
@@ -60,9 +52,9 @@ export function ResourcesView({ kind }: { kind: 'documents' | 'tutorials' }) {
   for (const r of data?.resources ?? []) groups.set(r.category, [...(groups.get(r.category) ?? []), r]);
   return (
     <div className="space-y-6">
-      <PageHead
-        title={tutorials ? 'Tutorials' : 'Documents centre'}
-        note={tutorials ? 'Short guides on referring clients and using this portal.' : 'Client checklists, your agreement and marketing material.'}
+      <PageHeader
+        title={tutorials ? 'How-to videos' : 'Documents'}
+        subtitle={tutorials ? 'Short guides on referring clients and using this portal.' : 'Client checklists, your agreement and marketing material.'}
       />
       <LoadState loading={loading && !data} error={error} onRetry={reload} />
       {data && !data.resources.length && <EmptyNote title="Nothing here yet">The Betterway team will add {tutorials ? 'tutorials' : 'documents'} soon.</EmptyNote>}
@@ -76,7 +68,7 @@ export function ResourcesView({ kind }: { kind: 'documents' | 'tutorials' }) {
                 href={safeHref(r.url)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex gap-3 rounded-2xl border bg-white p-4 transition-colors hover:border-[#D7B158]"
+                className="group flex gap-3 rounded-2xl border bg-white p-4 transition-colors hover:border-[#0E6954]"
                 style={{ borderColor: PP.line }}
               >
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: PP.goldTint, color: PP.goldText }}>
@@ -102,13 +94,13 @@ export function ReferEarnView() {
     `https://wa.me/?text=${encodeURIComponent(`I work with Betterway Mortgages and think you would too. Apply to their partner programme here: ${link}`)}`;
   return (
     <div className="space-y-6">
-      <PageHead title="Refer and earn" note="Invite agents and affiliates you trust to partner with Betterway." />
+      <PageHeader eyebrow="My money" title="Invite a partner" subtitle="Invite agents and affiliates you trust to partner with Betterway." />
       <LoadState loading={loading && !data} error={error} onRetry={reload} />
       {data && (
         <>
-          <div className="overflow-hidden rounded-2xl" style={{ background: PP.navy }}>
+          <div className="bwos-card-navy">
             <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:p-8">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ background: PP.navyRaised, color: PP.gold }}>
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={{ background: 'rgba(255,255,255,0.08)', color: PP.gold }}>
                 <Gift className="h-6 w-6" />
               </span>
               <div className="flex-1">
@@ -171,7 +163,7 @@ export function MyPlanView({ session }: { session: PartnerSession }) {
   const t = session.terms;
   return (
     <div className="space-y-6">
-      <PageHead title="My plan" note="Your payout terms and what your portal includes." />
+      <PageHeader eyebrow="My money" title="My plan" subtitle="Your payout terms and what your portal includes." />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title={session.plan?.name ?? 'Standard partner terms'} subtitle={session.plan?.description || undefined} className="lg:col-span-2">
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">

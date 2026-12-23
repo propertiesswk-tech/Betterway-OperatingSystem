@@ -51,7 +51,7 @@ export function sizeLabel(bytes: number): string {
  * Only this server's file routes may be opened with the session. A path from a link or a notification that is
  * anything else (another host, another route) is refused, so the session token never leaves for the wrong place.
  */
-const FILE_PATH = /^\/api\/v1\/(files\/\d+|case-logins\/[A-Za-z0-9_-]+\/documents\/[A-Za-z0-9_-]+\/file)$/;
+const FILE_PATH = /^\/api\/v1\/(files\/\d+|case-logins\/[A-Za-z0-9_-]+\/documents\/[A-Za-z0-9_-]+\/file|expenses\/(company|staff)\/\d+\/receipt)$/;
 export const isRecordFilePath = (url: string) => FILE_PATH.test(url);
 function fileUrl(url: string): string {
   if (!isRecordFilePath(url)) throw new Error('This file link is not valid.');

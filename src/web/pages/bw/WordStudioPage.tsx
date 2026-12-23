@@ -55,8 +55,8 @@ interface WordDocRecord {
   updated_at?: string;
 }
 
-const DEFAULT_HTML = `<h2>Credit Committee Underwriting Justification</h2>
-<p>Dear Mortgage Underwriting Desk,</p>
+const DEFAULT_HTML = `<h2>Reasons for approval</h2>
+<p>Dear Mortgage Credit Team,</p>
 <p>Please find below the verified borrower profile, CBUAE 50% DBR compliance summary, and liquidity mitigants prepared by <strong>Betterway Mortgage Broker L.L.C</strong>.</p>
 <ul>
   <li>Verified UAE Salary &amp; Credit Bureau (AECB) clearance attached.</li>
@@ -200,7 +200,7 @@ export function WordStudioPage() {
           rtl,
           include_letterhead: true,
         });
-        toast.success('Draft updated in Word Studio');
+        toast.success('Draft updated in Write a Letter');
       } else {
         const res = await apiPost<{ document?: { id?: number } }>('/api/utilities/word', {
           title: title.trim() || 'Untitled Document',
@@ -209,7 +209,7 @@ export function WordStudioPage() {
           include_letterhead: true,
         });
         if (res?.document?.id) setSelectedId(res.document.id);
-        toast.success('Draft saved to Word Studio');
+        toast.success('Draft saved to Write a Letter');
       }
       try {
         localStorage.setItem('bwos_word_studio_last_draft', JSON.stringify({ title, refCode, content, rtl }));
@@ -285,9 +285,9 @@ export function WordStudioPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Editorial & Bank Letters"
-        title="Betterway Word Studio"
-        subtitle="Rich corporate document editor with 40 mortgage templates, .docx import (Mammoth), permanent BW-REF badge insertion & A4 PDF / Word export."
+        eyebrow="Tools"
+        title="Write a Letter"
+        subtitle="Write a letter or memo, open a Word file, add the case number, and save it as PDF or Word."
         actions={
           <div className="flex flex-wrap gap-2">
             <input
@@ -310,7 +310,7 @@ export function WordStudioPage() {
               Export Word (.doc)
             </ActionButton>
             <ActionButton variant="gold" size="sm" icon={<Printer className="w-3.5 h-3.5" />} onClick={openPrintPreview}>
-              A4 PDF Studio
+              Print or save as PDF
             </ActionButton>
           </div>
         }
@@ -398,14 +398,14 @@ export function WordStudioPage() {
                   onClick={insertPermanentRefBadge}
                   className="px-2.5 py-1 rounded-lg bg-[#070E1A] text-[#D7B158] font-mono text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <ShieldCheck className="w-3 h-3" /> + [BW-REF]
+                  <ShieldCheck className="w-3 h-3" /> Add case number
                 </button>
                 <button
                   type="button"
                   onClick={insertCorporateSignatureBlock}
                   className="px-2.5 py-1 rounded-lg bg-[#0E6954]/12 text-[#0E6954] font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <PenTool className="w-3 h-3" /> + Signature Block
+                  <PenTool className="w-3 h-3" /> Add signature lines
                 </button>
               </div>
 

@@ -595,7 +595,7 @@ async function dispatchToProvider(params: {
     } else if (provider === 'perplexity') {
       url = 'https://api.perplexity.ai/chat/completions'
     } else {
-      if (!params.baseUrl) return { ok: false, error: 'Custom Omni-Route Base URL is not configured' }
+      if (!params.baseUrl) return { ok: false, error: 'The address of your own AI service is not set' }
       url = resolveCustomOmniEndpoint(params.baseUrl)
     }
 
@@ -805,7 +805,7 @@ export async function testAiProviderConnection(params: {
       provider: params.provider,
       model,
       latencyMs: 0,
-      error: 'Custom Omni-Route Base URL is required (HTTPS).',
+      error: 'Add the address of your own AI service. It must start with https.',
     }
   }
 

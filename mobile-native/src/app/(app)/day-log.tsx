@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
+import { ManyLines } from '@/components/many-lines';
+import { QuickCount } from '@/components/quick-count';
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, IconBubble, Row, SectionHeader, Skeleton, success, Txt, warn } from '@/components/ui';
 import { WorkItemForm } from '@/components/work-item-form';
 import { api } from '@/lib/api';
@@ -119,7 +121,7 @@ export default function DailyWorkScreen() {
       {d?.team && d.staff.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
           {d.staff.map((s) => (
-            <Chip key={s.id} label={s.id === String(user?.id) ? 'Me' : s.name.split(' ')[0]} selected={d.user.id === s.id} onPress={() => setWho(s.id)} />
+            <Chip key={s.id} label={s.id === String(user?.id) ? 'Me' : s.name} selected={d.user.id === s.id} onPress={() => setWho(s.id)} />
           ))}
         </ScrollView>
       ) : null}
@@ -156,7 +158,7 @@ export default function DailyWorkScreen() {
               ))}
             </Row>
             <Txt variant="caption" tone="faint" style={{ marginTop: space.md }}>
-              Also recorded in the system: {d.counts.enquiries} enquir{d.counts.enquiries === 1 ? 'y' : 'ies'} filed · {d.counts.caseLogins} case login
+              Also recorded in the system: {d.counts.enquiries} new lead{d.counts.enquiries === 1 ? '' : 's'} · {d.counts.caseLogins} mortgage case
               {d.counts.caseLogins === 1 ? '' : 's'} opened · {d.counts.tasksDone} task{d.counts.tasksDone === 1 ? '' : 's'} completed
             </Txt>
           </Card>
@@ -191,7 +193,7 @@ export default function DailyWorkScreen() {
                   ) : null}
                   {d.canLog && p.state === 'due' ? (
                     <Row style={{ marginTop: 4 }}>
-                      <Button small kind="secondary" icon="check" title="Log as done" onPress={() => logFromPlan(p)} />
+                      <Button small kind="secondary" icon="check" title="Record as done" onPress={() => logFromPlan(p)} />
                     </Row>
                   ) : null}
                 </View>
@@ -211,12 +213,14 @@ export default function DailyWorkScreen() {
 
           {d.canLog ? (
             <>
-              <SectionHeader title="Log work done" />
+              <QuickCount entries={d.entries} onSaved={day.reload} />
+              <ManyLines target="work" onSaved={day.reload} />
+              <SectionHeader title="Record work done" />
               {planItem ? (
                 <Card>
                   <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
                     <Txt variant="caption" style={{ flex: 1 }}>
-                      Logging your planned item: {itemLine(planItem)}
+                      Recording your planned item: {itemLine(planItem)}
                     </Txt>
                     <Pressable hitSlop={10} onPress={() => setPlanItem(null)} accessibilityLabel="Stop linking to the plan item">
                       <Icon name="close" size={14} color={t.textMuted} />
@@ -240,14 +244,14 @@ export default function DailyWorkScreen() {
 
           <SectionHeader title="Work done, by section" />
           {byKind.length === 0 ? (
-            <EmptyState icon="tasks" title="Nothing logged" body={d.canLog ? 'Add your first entry above.' : 'No work was logged on this day.'} />
+            <EmptyState icon="tasks" title="Nothing recorded" body={d.canLog ? 'Add your first entry above.' : 'No work was recorded on this day.'} />
           ) : (
             byKind.map((g) => (
               <View key={g.k} style={{ gap: space.sm }}>
                 <Row style={{ gap: space.sm }}>
                   <IconBubble name={WORK_KIND_META[g.k].icon} color={t.primary} size={28} />
                   <Txt variant="bodyStrong">
-                    {WORK_KIND_META[g.k].label} · {g.items.length}
+                    {WORK_KIND_META[g.k].label} · {d.counts.byKind[g.k] ?? g.items.length}
                   </Txt>
                 </Row>
                 <Card padded={false}>
@@ -255,7 +259,7 @@ export default function DailyWorkScreen() {
                     <View key={e.id} style={{ padding: space.md, gap: 3, borderTopWidth: i ? 1 : 0, borderColor: t.border }}>
                       <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
                         <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={2}>
-                          {itemLine(e)}
+                          {e.source === 'count' ? `${e.qty} counted` : itemLine(e)}
                         </Txt>
                         <Txt variant="caption" tone="faint">
                           {d.date === today ? timeAgo(e.createdAt) : clockDubai(e.createdAt)}

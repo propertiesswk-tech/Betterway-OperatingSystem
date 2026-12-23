@@ -4,7 +4,7 @@ import { BwLogo } from '../BwBrand';
 import { BW_COMPANY_NAME } from '@shared/corporate-footer';
 import { DIFC_EASE } from './CorporatePrimitives21';
 
-export function BrandSplashScreen({ message = 'Loading Sovereign Mortgage Workspace…' }: { message?: string }) {
+export function BrandSplashScreen({ message = 'Opening Betterway OS…' }: { message?: string }) {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bwos-bg,#F1EFE9)] text-[var(--bwos-ink,#070E1A)] p-6">
       <motion.div

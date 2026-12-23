@@ -393,7 +393,7 @@ export async function buildMasterBackupWorkbook(
 
   // Sheet 09
   const ws09 = wb.addWorksheet('09_Manager_Cheques_Ledger')
-  hdr(ws09, ['Source', 'Cheque / Ref #', 'Bank', 'Payee', 'Amount AED', 'Status', 'Date'], 'Manager Cheques Ledger')
+  hdr(ws09, ['Source', 'Cheque / Ref #', 'Bank', 'Payee', 'Amount AED', 'Status', 'Date'], 'Manager’s Cheques Ledger')
   for (const c of cheques) {
     addSafeRow(ws09, ['Closing Ledger', c.cheque_no || c.id, c.bank_name || '', c.payee_name || c.purpose || '', Number(c.amount_aed || 0), c.status || '', c.cheque_date || ''])
   }

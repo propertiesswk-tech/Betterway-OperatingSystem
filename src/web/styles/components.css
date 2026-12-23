@@ -578,6 +578,10 @@
     border: 1px solid var(--line);
     box-shadow: var(--surface-raised);
   }
+  @media (max-width: 640px) {
+    /* On a phone the buttons go under the title instead of squeezing it. */
+    .bwos-module-head > :first-child { flex-basis: 100% !important; }
+  }
   .page-header h1,
   .bwos-module-title,
   .web-title {
@@ -1640,15 +1644,3 @@ html[data-ambient-motion='0'] .bwos-logo-ambient {
 .bwos-float-orb-1 { animation: bwosFloatOrb1 26s ease-in-out infinite; }
 .bwos-float-orb-2 { animation: bwosFloatOrb2 30s ease-in-out infinite; }
 .bwos-float-orb-3 { animation: bwosFloatOrb3 28s ease-in-out infinite; }
-
-
-/* ------------------------------------------------------------------ Visual Guide (components/GuideOverlay.tsx) */
-.bwos-guide-chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; border: 1px solid rgba(94,158,210,.55); background: var(--cb-pill-soft, rgba(94,158,210,.10)); color: inherit; }
-.bwos-guide-chip:hover { border-color: #0e6954; background: rgba(20,66,114,.10); }
-.bwos-guide-chip.is-on { background: #070e1a; color: #ecd9a2; border-color: #d7b158; }
-.bwos-guide-q { background: #d7b158; color: #070e1a; border: 1px solid rgba(6,20,40,.35); box-shadow: 0 4px 10px -4px rgba(6,20,40,.45); }
-.bwos-guide-q:hover { background: #070e1a; color: #ecd9a2; }
-.bwos-guide-q.is-open { background: #070e1a; color: #ecd9a2; border: 2px solid #d7b158; transform: scale(1.1); }
-[data-guide-hover] { outline: 2px dashed #d7b158 !important; outline-offset: 3px; }
-[data-guide-spotlight] { outline: 3px solid #d7b158 !important; outline-offset: 4px; box-shadow: 0 0 0 9999px rgba(6,20,40,.18) !important; transition: box-shadow .3s; }
-@media (prefers-reduced-motion: reduce) { [data-guide-spotlight] { transition: none; } }

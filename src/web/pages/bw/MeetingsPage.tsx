@@ -215,8 +215,8 @@ export function MeetingsPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Meetings"
-        title="Team meetings"
+        eyebrow="Company Operations"
+        title="Team Meetings"
         subtitle="Open a video room with colleagues, or plan a meeting with a Zoom, Teams or Google Meet link."
         actions={
           <CorporateActionButton
@@ -232,10 +232,10 @@ export function MeetingsPage() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile label="Live Rooms Now" value={liveCount} hint="Open right now" tone="emerald" />
-        <MetricTile label="Scheduled Reviews" value={scheduledCount} hint="Upcoming team briefings" tone="navy" />
+        <MetricTile label="Open rooms" value={liveCount} hint="Open right now" tone="emerald" />
+        <MetricTile label="Planned meetings" value={scheduledCount} hint="Upcoming team briefings" tone="navy" />
         <MetricTile label="BW-REF Linked" value={linkedCount} hint="Linked to a case" tone="gold" />
-        <MetricTile label="Total Room History" value={meetings.length} hint="All meetings you can see" tone="default" />
+        <MetricTile label="All meetings" value={meetings.length} hint="All meetings you can see" tone="default" />
       </div>
 
       <AnimatedTabRail
@@ -273,7 +273,7 @@ export function MeetingsPage() {
                     </Link>
                   )}
                   <StatusPill
-                    label={activeRoom?.status === 'live' ? 'LIVE ROOM' : activeRoom?.status?.toUpperCase() || 'STANDBY'}
+                    label={activeRoom?.status === 'live' ? 'LIVE ROOM' : activeRoom?.status?.toUpperCase() || 'Not started'}
                     tone={activeRoom?.status === 'live' ? 'ongoing' : 'gold'}
                   />
                 </div>
@@ -376,7 +376,7 @@ export function MeetingsPage() {
                           onClick={() => updateRoomStatus(activeRoom, 'ended')}
                           className="h-9 px-3.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <PhoneOff className="w-3.5 h-3.5" /> End Room
+                          <PhoneOff className="w-3.5 h-3.5" /> End for everyone
                         </button>
                       )}
                     </>

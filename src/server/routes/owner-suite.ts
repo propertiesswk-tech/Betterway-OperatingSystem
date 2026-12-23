@@ -313,7 +313,7 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
   })
 
   app.get('/api/owner-suite/summary', async req => {
-    if (!isOwnerBwUser(req.user)) throw forbidden('Owner Suite is restricted to Betterway Co-Owners')
+    if (!isOwnerBwUser(req.user)) throw forbidden('Company Overview is restricted to Betterway Co-Owners')
     const today = todayStr()
     const cases = q.val<number>(`SELECT COUNT(*) FROM mortgage_cases WHERE deleted_at IS NULL`) ?? 0
     const logins = q.val<number>(`SELECT COUNT(*) FROM case_logins WHERE deleted_at IS NULL`) ?? 0

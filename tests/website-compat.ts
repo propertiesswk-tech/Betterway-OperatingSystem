@@ -843,7 +843,7 @@ try {
       assert.equal(noorAuth.json().terms.payoutDays, 14)
       assert.equal(noorAuth.json().features.clients, true)
       assert.equal(noorAuth.json().features.lender_names, false)
-      assert.match(String(noorAuth.json().clientLink), new RegExp(`/apply\\?ref=${noorCode}$`))
+      assert.match(String(noorAuth.json().clientLink), new RegExp(`^https://hub\\.betterwaymortgages\\.ae/\\?for=client&do=apply&ref=${noorCode}$`))
       const noor = `bw_partner_session=${parseSetCookies(noorAuth).bw_partner_session}`
       const portal = (url: string, method: 'GET' | 'POST' = 'GET', body?: unknown) =>
         app.inject({
@@ -1162,7 +1162,7 @@ try {
     }
 
     // -----------------------------------------------------------------------
-    // 9. Case Logins Parity, Isolation, Staff Download & Bank Mail Webhook
+    // 9. Mortgage Applications Parity, Isolation, Staff Download & Bank Mail Webhook
     // -----------------------------------------------------------------------
     {
       const clRes = await app.inject({
@@ -1247,7 +1247,7 @@ try {
     }
 
     // -----------------------------------------------------------------------
-    // 10. Mortgage Desk & Advisor Desk
+    // 10. Eligibility, Bank Offers & Advisor Desk
     // -----------------------------------------------------------------------
     {
       const eligRes = await app.inject({

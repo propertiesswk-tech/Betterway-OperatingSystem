@@ -137,13 +137,13 @@ export function FieldDutyPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Field visits" title="Field Duty & GPS Site Visits" subtitle="Check in at Dubai banks, valuation inspections & DLD trustee offices." />
+      <PageHeader eyebrow="HR & Team" title="Bank & Client Visits" subtitle="Check in with your location when you visit a bank, a property valuation or a trustee office." />
       <SectionCard title="Start Field Check-In">
         <form onSubmit={startVisit} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <input required value={assignedLocation} onChange={(e) => setAssignedLocation(e.target.value)} placeholder="Location" className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
           <input required value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Meeting Purpose" className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
           <ActionButton type="submit" variant="primary" icon={<Navigation className="w-3.5 h-3.5" />}>
-            Check In with GPS
+            Check in here
           </ActionButton>
         </form>
       </SectionCard>
@@ -168,10 +168,10 @@ export function FieldDutyPage() {
                   {!isCompleted && Boolean(s.id) && (
                     <>
                       <ActionButton variant="secondary" size="sm" onClick={() => pingSession(String(s.id))}>
-                        Ping GPS
+                        Send my location
                       </ActionButton>
                       <ActionButton variant="secondary" size="sm" icon={<CheckCircle2 className="w-3 h-3" />} onClick={() => completeSession(String(s.id))}>
-                        Complete
+                        Finish visit
                       </ActionButton>
                       <ActionButton variant="danger" size="sm" icon={<AlertTriangle className="w-3 h-3" />} onClick={() => triggerSos(String(s.id))}>
                         SOS

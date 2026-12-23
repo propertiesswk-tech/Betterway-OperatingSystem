@@ -127,7 +127,7 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
     return { ok: true, backup: meta, counts: res.counts }
   })
 
-  // Word Studio (personal / team rich-text documents)
+  // Write a Letter (personal / team rich-text documents)
   app.get('/api/utilities/word', async req => {
     const docs = q.all(
       `SELECT id, title, html_content, rtl, include_letterhead, updated_at, created_at FROM word_documents WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 100`,

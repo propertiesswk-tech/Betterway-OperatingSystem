@@ -1020,7 +1020,7 @@ export function NewCaseLoginForm({
             {checklist.length} documents · {1 + namedCo.length} applicant{namedCo.length ? 's' : ''} · stage 04 Collect papers
           </span>
           <CorporateActionButton type="submit" variant="primary" size="sm" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
-            {missing.length ? `Create Case Login (${missing.length} required left)` : 'Create Case Login'}
+            {missing.length ? `Create Mortgage Application (${missing.length} required left)` : 'Create Mortgage Application'}
           </CorporateActionButton>
         </div>
       </div>

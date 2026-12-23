@@ -13,7 +13,7 @@ export type VaultMaskingPolicy =
   | 'Owner & Admin Only'
   | 'Owner Only (Forensic Dossier)'
   | 'Public Catalog (All Staff)'
-  | 'Actor-Scoped (Case Login Policy)'
+  | 'Actor-Scoped (Mortgage Application Policy)'
   | 'HR / Owner / Admin Only';
 
 export interface MasterWorkbookSheetSpec {
@@ -120,7 +120,7 @@ export const MASTER_WORKBOOK_17_SHEETS: readonly MasterWorkbookSheetSpec[] = [
     index: 9,
     code: '09',
     sheetName: '09_Manager_Cheques_Ledger',
-    title: 'Manager Cheques Ledger',
+    title: 'Manager’s Cheques Ledger',
     countKey: 'Manager_Cheques',
     purpose: 'Bank-issued and buyer-issued Manager’s Cheques prepared for DLD Trustee transfer appointments.',
     columns: ['Source', 'Cheque / Ref #', 'Bank', 'Payee', 'Amount AED', 'Status', 'Date'],
@@ -146,7 +146,7 @@ export const MASTER_WORKBOOK_17_SHEETS: readonly MasterWorkbookSheetSpec[] = [
     countKey: 'Daily_Tasks',
     purpose: 'Daily staff action items, follow-up deadlines, priorities, and completion status.',
     columns: ['Task ID', 'Title', 'Priority', 'Status', 'Due Date'],
-    vaultMaskingPolicy: 'Actor-Scoped (Case Login Policy)',
+    vaultMaskingPolicy: 'Actor-Scoped (Mortgage Application Policy)',
     roleScope: 'Owners/Admin see all tasks; staff see assigned or created tasks',
   },
   {
@@ -199,9 +199,9 @@ export const MASTER_WORKBOOK_17_SHEETS: readonly MasterWorkbookSheetSpec[] = [
     sheetName: '16_Case_Desk_Logins',
     title: 'Case Desk Logins',
     countKey: 'Case_Desk_Logins',
-    purpose: 'Permanent BW-REF Case Login records with client portal activation state and 12-stage progression.',
+    purpose: 'Permanent BW-REF Mortgage Application records with client portal activation state and 12-stage progression.',
     columns: ['Ref ID', 'Created By', 'Channel', 'Pipeline Stage', 'Main Applicant', 'Portal Activated', 'Created Date'],
-    vaultMaskingPolicy: 'Actor-Scoped (Case Login Policy)',
+    vaultMaskingPolicy: 'Actor-Scoped (Mortgage Application Policy)',
     roleScope: 'Each person sees only the cases their role allows',
   },
   {

@@ -1,6 +1,6 @@
 /**
- * Betterway Mortgage Broker L.L.C — Complete Corporate & Mortgage Document Studio Library (40 Templates).
- * Covers every mortgage lifecycle stage (1. Leads -> 2. Enquiry -> 3. Client Case Login -> AIP -> Valuation -> FOL -> NOC -> DLD Closing),
+ * Betterway Mortgage Broker L.L.C — Complete Corporate & Mortgage Letters & Templates Library (40 Templates).
+ * Covers every mortgage lifecycle stage (1. Leads -> 2. Enquiry -> 3. Client Mortgage Application -> AIP -> Valuation -> FOL -> NOC -> DLD Closing),
  * Company Operations, Bank DSA Agreements & VAT Invoices, Dubai/MOHRE HR Operations, and UAE CBUAE/AML/PDPL Compliance.
  *
  * Uses [Field_Name] placeholders compatible with extractTemplatePlaceholders() & fillTemplateText().
@@ -65,7 +65,7 @@ export const DOCUMENT_STUDIO_CATEGORIES: Array<{
   desc: string;
 }> = [
   { id: 'lead_enquiry', num: '01', label: 'Lead & Enquiry Stage', desc: 'Mandates, 3-bank proposals, fee sheets & checklists' },
-  { id: 'case_login', num: '02', label: 'Case Login & Bank Submission', desc: 'KYC forms, portal credentials, AECB consent & credit notes' },
+  { id: 'case_login', num: '02', label: 'Application & Bank Submission', desc: 'KYC forms, portal credentials, AECB consent & credit notes' },
   { id: 'aip_valuation_fol', num: '03', label: 'Pre-Approval, Valuation & FOL', desc: 'AIP briefs, valuation access, FOL review, Takaful & buyouts' },
   { id: 'noc_trustee_closing', num: '04', label: 'Developer NOC & DLD Closing', desc: 'e-NOC cover letters, manager cheques, POA & handover pack' },
   { id: 'company_ops_dsa', num: '05', label: 'Company Ops, DSA & Finance', desc: 'Referral agreements, VAT invoices, NDAs, memos & resolutions' },
@@ -77,9 +77,9 @@ const KYC_WRAPPED: DocumentStudioTemplate[] = BUILTIN_KYC_TEMPLATES.map((t) => (
   id: t.id,
   code: t.code,
   title: t.title,
-  category: 'Case Login & Bank Submission',
+  category: 'Application & Bank Submission',
   categoryId: 'case_login',
-  stageTag: 'Stage 02 · Case Login',
+  stageTag: 'Stage 02 · Mortgage Application',
   audience: 'Client',
   status: 'Active',
   body_template: t.body_template,
@@ -291,10 +291,10 @@ Assigned Coordinator: [Coordinator_Name] · Betterway Mortgage Broker L.L.C`,
   {
     id: 'ds-06-case-login-portal',
     code: 'BW-LGN-PORTAL',
-    title: 'Official Case Login Confirmation & Client Portal Access Letter',
-    category: 'Case Login & Bank Submission',
+    title: 'Official Mortgage Application Confirmation & Client Portal Access Letter',
+    category: 'Application & Bank Submission',
     categoryId: 'case_login',
-    stageTag: 'Stage 02 · Case Login',
+    stageTag: 'Stage 02 · Mortgage Application',
     audience: 'Client',
     status: 'Active',
     body_template: `DATE: [Login_Date]
@@ -302,7 +302,7 @@ OFFICIAL CASE REFERENCE ID: [Case_Ref_ID]
 
 DEAR [Applicant_Full_Name] & [Co_Borrower_Full_Name],
 
-Welcome to Betterway Mortgage Broker L.L.C! Your official mortgage Case Login has been created in Betterway OS, and your dedicated Advisor and Coordinator have commenced your bank application file.
+Welcome to Betterway Mortgage Broker L.L.C! Your official Mortgage Application has been created in Betterway OS, and your dedicated Advisor and Coordinator have commenced your bank application file.
 
 1. PRIVATE CLIENT APPLICATION PORTAL CREDENTIALS
 To track your live 12-stage bank milestones and securely upload documents for both Main Applicant and Co-Borrower, please activate your isolated Client Portal:
@@ -329,9 +329,9 @@ Betterway Mortgage Broker L.L.C — Dubai`,
     id: 'ds-09-aecb-consent',
     code: 'BW-LGN-AECB',
     title: 'Main Applicant & Co-Borrower AECB Credit Bureau & Bank Submission Consent',
-    category: 'Case Login & Bank Submission',
+    category: 'Application & Bank Submission',
     categoryId: 'case_login',
-    stageTag: 'Stage 02 · Case Login',
+    stageTag: 'Stage 02 · Mortgage Application',
     audience: 'Bank',
     status: 'Active',
     body_template: `DATE: [Consent_Date]
@@ -361,9 +361,9 @@ Signature: _____________________________   Date: [Consent_Date]`,
     id: 'ds-10-credit-cover',
     code: 'BW-LGN-CREDIT-NOTE',
     title: 'Executive Credit Summary & Bank Submission Cover Note',
-    category: 'Case Login & Bank Submission',
+    category: 'Application & Bank Submission',
     categoryId: 'case_login',
-    stageTag: 'Stage 02 · Case Login',
+    stageTag: 'Stage 02 · Mortgage Application',
     audience: 'Bank',
     status: 'Active',
     body_template: `DATE: [Submission_Date]
@@ -405,9 +405,9 @@ Betterway Mortgage Broker L.L.C`,
     id: 'ds-11-salary-cert-req',
     code: 'BW-LTR-02',
     title: 'Employer Salary Certificate Request Letter (UAE Bank Standard)',
-    category: 'Case Login & Bank Submission',
+    category: 'Application & Bank Submission',
     categoryId: 'case_login',
-    stageTag: 'Stage 02 · Case Login',
+    stageTag: 'Stage 02 · Mortgage Application',
     audience: 'Client',
     status: 'Active',
     body_template: `DATE: [Request_Date]
@@ -441,9 +441,9 @@ Coordinated by Betterway Mortgage Broker L.L.C`,
     id: 'ds-12-source-of-funds',
     code: 'BW-LGN-SOF',
     title: 'Source of Down Payment / Wealth Declaration & Family Gift Letter',
-    category: 'Case Login & Bank Submission',
+    category: 'Application & Bank Submission',
     categoryId: 'case_login',
-    stageTag: 'Stage 02 · Case Login',
+    stageTag: 'Stage 02 · Mortgage Application',
     audience: 'Bank',
     status: 'Active',
     body_template: `DATE: [Declaration_Date]
@@ -470,9 +470,9 @@ Donor Signature (if gift): __________________   Date: [Declaration_Date]`,
     id: 'ds-13-liability-undertaking',
     code: 'BW-LGN-CC-REDUCE',
     title: 'Credit Card Limit Reduction / Liability Closure Undertaking Letter',
-    category: 'Case Login & Bank Submission',
+    category: 'Application & Bank Submission',
     categoryId: 'case_login',
-    stageTag: 'Stage 02 · Case Login',
+    stageTag: 'Stage 02 · Mortgage Application',
     audience: 'Bank',
     status: 'Active',
     body_template: `DATE: [Undertaking_Date]
@@ -500,9 +500,9 @@ Signature: ________________________`,
     id: 'ds-14-rate-exception',
     code: 'BW-LTR-01',
     title: 'Bank Credit Pricing Exception & Processing Fee Waiver Request',
-    category: 'Case Login & Bank Submission',
+    category: 'Application & Bank Submission',
     categoryId: 'case_login',
-    stageTag: 'Stage 02 · Case Login',
+    stageTag: 'Stage 02 · Mortgage Application',
     audience: 'Bank',
     status: 'Active',
     body_template: `DATE: [Request_Date]
@@ -747,7 +747,7 @@ On behalf of the Buyer ([Applicant_Full_Name]) and Seller ([Seller_Full_Name]), 
 - Unit / Villa Number: [Unit_No]
 - Title Deed / Oqood No: [Title_Deed_No]
 - Financing Bank: [Bank_Name] (Final Offer Letter Issued)
-- Target DLD Transfer Date: [Target_Transfer_Date]
+- Target Property Transfer (DLD) Date: [Target_Transfer_Date]
 
 Attached are copies of the signed MOU / Form F, Buyer & Seller Passports/EIDs, Title Deed, Bank Final Offer Letter, and Service Charge clearance confirmation.
 
@@ -762,7 +762,7 @@ Best regards,
     title: 'Manager’s Cheque Schedule & DLD Trustee Transfer Instruction Sheet',
     category: 'Developer NOC & DLD Closing',
     categoryId: 'noc_trustee_closing',
-    stageTag: 'Stage 07 · DLD Transfer',
+    stageTag: 'Stage 07 · Property Transfer (DLD)',
     audience: 'Client',
     status: 'Active',
     body_template: `DATE: [Transfer_Date]
@@ -796,7 +796,7 @@ Betterway Mortgage Broker L.L.C`,
     title: 'Power of Attorney (POA) Verification & Closing Readiness Memo',
     category: 'Developer NOC & DLD Closing',
     categoryId: 'noc_trustee_closing',
-    stageTag: 'Stage 07 · DLD Transfer',
+    stageTag: 'Stage 07 · Property Transfer (DLD)',
     audience: 'Client',
     status: 'Active',
     body_template: `DATE: [Memo_Date]

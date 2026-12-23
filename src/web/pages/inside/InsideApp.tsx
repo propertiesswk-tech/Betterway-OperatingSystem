@@ -755,7 +755,7 @@ export function InsideApp() {
             icon={<FolderLock className="w-4 h-4" />}
           />
           <StatTile
-            label="My Active Cases / Logins"
+            label="My Open cases and bank submissions"
             value={`${summary?.myCases ?? 0} / ${summary?.myLogins ?? 0}`}
             hint={bootstrap?.eibor?.threeMonth ? `3M EIBOR ${bootstrap.eibor.threeMonth}%` : 'Cases / bank logins'}
             tone="navy"
@@ -792,7 +792,7 @@ export function InsideApp() {
                     type="text"
                     value={dialName}
                     onChange={(e) => setDialName(e.target.value)}
-                    placeholder="Borrower Name or Vault Ref"
+                    placeholder="Client name or number"
                     className="w-full h-9 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-slate-300"
                   />
                   <div className="flex gap-1.5">
@@ -890,12 +890,12 @@ export function InsideApp() {
 
             <div className="lg:col-span-2">
               <SectionCard
-                title={`CRM Privacy Vault Queue (${vaultLeads.length})`}
+                title={`Private clients (${vaultLeads.length})`}
                 subtitle="Contact details stay hidden. Each time a number is opened, it is recorded."
                 actions={<ShieldCheck className="w-4 h-4 text-[#0E6954]" />}
               >
                 {vaultLeads.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-500">No Vault leads currently queued.</div>
+                  <div className="py-8 text-center text-xs text-slate-500">No private clients waiting.</div>
                 ) : (
                   <div className="space-y-2.5 text-xs text-[#070E1A]">
                     {vaultLeads.map((lead) => (

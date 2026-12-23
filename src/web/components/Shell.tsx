@@ -6,7 +6,6 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Clock,
-  HelpCircle,
   Languages,
   LogOut,
   Menu,
@@ -30,7 +29,7 @@ import { LiveNotifications } from './LiveNotifications';
 import { useLiveReload } from '../lib/live';
 import { CommandPalette } from './CommandPalette';
 import { CustomiseUiDrawer } from './CustomiseUiDrawer';
-import { GuideOverlay } from './GuideOverlay';
+import { GuideButton, GuidePanel } from './GuidePanel';
 import { MobileTabBar } from './MobileTabBar';
 import { NoticePanel } from './NoticePanel';
 import { ActionButton, CorporateFooterBar } from '../ui/kit';
@@ -39,7 +38,6 @@ import { useUiCustomization } from '../lib/uiCustomization';
 import { useUiCustomiser } from '../context/UiCustomiserContext';
 import { useT } from '../lib/i18n';
 import { fmtDubaiClock } from '../lib/format';
-import { openGuideOverlay } from '../lib/guide';
 import { prefetchRoute } from '../lib/prefetch';
 import { NAV_LAYOUT_EVENT } from '../lib/navLayout';
 import {
@@ -85,7 +83,7 @@ function writeStoredFolders(next: FolderOpenMap): void {
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { user, isOwner, logout, bwRole, sessionError, refreshMeta, rbacPermissions, openEntities } = useMeta();
+  const { user, isOwner, logout, bwRole, sessionError, refreshMeta, rbacPermissions, openEntities, entities } = useMeta();
   const { prefs, toggleTheme, updatePrefs, setDrawerOpen } = useUiCustomization();
   const {
     canEdit: canEditUi,
@@ -360,7 +358,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                                       ? 'bg-white/20 text-[#ECD9A2]'
                                       : 'bg-[#0E6954]/10 text-[#0E6954] dark:bg-[#D7B158]/15 dark:text-[#D7B158]'
                                   }`}
-                                  title={`Pipeline step ${item.step}`}
+                                  title={`Step ${item.step} of a mortgage case`}
                                 >
                                   {item.step}
                                 </span>
@@ -438,7 +436,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             onClick={() => setCommandOpen(true)}
             className="inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] hover:bg-[var(--bwos-border,rgba(7,14,26,0.08))] border border-[var(--bwos-border,rgba(7,14,26,0.1))] text-xs cursor-pointer"
             title="Jump Search (Ctrl+K)"
-            aria-label="Search Workspace"
+            aria-label="Search"
           >
             <Search className="w-3.5 h-3.5 text-[#0E6954] dark:text-[#D7B158]" />
             <span className="hidden lg:inline text-[var(--bwos-muted,#5E6B7B)]">Search</span>
@@ -508,15 +506,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {prefs.theme === 'dark' ? <Sun className="w-4 h-4 text-[#D7B158]" /> : <Moon className="w-4 h-4" />}
           </button>
 
-          <button
-            type="button"
-            onClick={openGuideOverlay}
-            className="hidden md:inline-flex p-2 rounded-xl hover:bg-[var(--bwos-surface-2,#EAE6DC)] cursor-pointer"
-            title="Desk Guide"
-            aria-label="Open Guide"
-          >
-            <HelpCircle className="w-4 h-4" />
-          </button>
+          <GuideButton />
 
           {canEditUi && (
             <button
@@ -528,11 +518,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   ? 'bg-[#070E1A] text-[#D7B158] border-[#D7B158]'
                   : 'bg-[var(--bwos-surface-2,#F6F4EF)] hover:bg-[var(--bwos-border,rgba(7,14,26,0.08))] border-[var(--bwos-border,rgba(7,14,26,0.12))] text-[var(--bwos-ink,#070E1A)]'
               }`}
-              title="Toggle Live Inline Edit UI Mode"
-              aria-label="Toggle Edit UI Mode"
+              title="Toggle Live Inline Edit layout Mode"
+              aria-label="Edit the layout"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#0E6954] dark:text-[#D7B158]" />
-              <span className="hidden xl:inline">{uiEditMode ? 'Editing UI' : 'Edit UI'}</span>
+              <span className="hidden xl:inline">{uiEditMode ? 'Editing layout' : 'Edit layout'}</span>
             </button>
           )}
 
@@ -564,7 +554,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--bwos-surface-2,#F6F4EF)]"
                 >
                   <User className="w-3.5 h-3.5" />
-                  Profile, 2FA & Sessions
+                  My profile & password
                 </Link>
                 {canCustomise && (
                   <button
@@ -576,7 +566,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     className="w-full text-left flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer"
                   >
                     <Palette className="w-3.5 h-3.5" />
-                    Customise Theme & RTL
+                    Colours & language
                   </button>
                 )}
                 <button
@@ -610,7 +600,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   type="search"
                   value={sidebarFilter}
                   onChange={(e) => setSidebarFilter(e.target.value)}
-                  placeholder="Filter folders & desks…"
+                  placeholder="Find a page…"
                   aria-label="Filter sidebar folders"
                   className="w-full h-8 pl-8 pr-2.5 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-ink,#070E1A)] focus:outline-none focus:border-[#0E6954]"
                 />
@@ -705,7 +695,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   }}
                   className="flex-1 py-1.5 px-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] text-xs font-semibold"
                 >
-                  {canCustomise ? 'Theme / UI' : prefs.theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                  {canCustomise ? 'Colours' : prefs.theme === 'dark' ? 'Light mode' : 'Dark mode'}
                 </button>
               </div>
 
@@ -715,7 +705,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   type="search"
                   value={sidebarFilter}
                   onChange={(e) => setSidebarFilter(e.target.value)}
-                  placeholder="Filter folders & desks…"
+                  placeholder="Find a page…"
                   className="w-full h-8 pl-8 pr-2.5 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]"
                 />
               </div>
@@ -761,7 +751,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <MobileTabBar onOpenMenu={() => setMobileMenuOpen(true)} />
       <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
       <CustomiseUiDrawer />
-      <GuideOverlay />
+      <GuidePanel fieldsOf={pathname.startsWith('/e/') ? entities[pathname.split('/')[2]]?.fields : undefined} />
     </div>
   );
 }

@@ -65,8 +65,8 @@ export function CommissionsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Brokerage Payouts" title="Bank Commissions & Advisor Splits" subtitle="Bank fee receivables, real-estate partner payouts & advisor share schedules." />
-      <SectionCard title="Commission Split Preview">
+      <PageHeader eyebrow="Leads & Cases" title="Commissions" subtitle="What the banks owe us, what partners receive and what each advisor earns." />
+      <SectionCard title="Commission calculator">
         <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs items-end">
           <div>
             <label className="block font-semibold mb-1">Disbursed Loan (AED)</label>

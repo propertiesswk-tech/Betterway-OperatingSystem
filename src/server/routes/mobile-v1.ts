@@ -1019,7 +1019,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
       now,
     )
 
-    // Keep linked Case Logins & Partner Referrals synchronized with canonical stage
+    // Keep linked Mortgage Applications & Partner Referrals synchronized with canonical stage
     const refCode = String(existing.permanent_ref || existing.case_no || '').trim().toUpperCase()
     if (refCode) {
       try {
@@ -1928,7 +1928,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     return { ok: true, leads }
   })
 
-  // Word Studio & Global Search (/api/v1/utilities/*)
+  // Write a Letter & Global Search (/api/v1/utilities/*)
   app.get('/api/v1/utilities/word-studio', async req => {
     need(req, 'documents', 'view')
     const docs = q

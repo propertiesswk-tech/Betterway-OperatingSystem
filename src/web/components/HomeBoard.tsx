@@ -279,8 +279,8 @@ export function HomeBoard() {
     <div className="space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <SectionCard
-          title="My Desk Follow-Ups & Due-Task Alarm"
-          subtitle="Live mortgage callbacks, filterable work queues & 2-tone WebAudio alert"
+          title="My follow-ups and reminders"
+          subtitle="Your open tasks, with a sound when one is due"
           actions={
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -290,7 +290,7 @@ export function HomeBoard() {
                   setAlarmEnabled(next);
                   if (next) {
                     playTwoToneChime();
-                    toast.success('WebAudio 2-tone due-task alarm enabled');
+                    toast.success('The alarm is on. You will hear it when a task is due.');
                   }
                 }}
                 className={`h-7 px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
@@ -420,7 +420,7 @@ export function HomeBoard() {
           )}
         </SectionCard>
 
-        <SectionCard title="Color-Coded Sovereign Sticky Notes" subtitle="Pin quick borrower rate notes, DLD dates & executive reminders">
+        <SectionCard title="Sticky Notes" subtitle="Short notes for yourself: a rate, a date, something to remember">
           <div className="flex flex-wrap items-center gap-2 mb-2.5">
             {(Object.keys(NOTE_PALETTE) as NoteColor[]).map((col) => (
               <button
@@ -442,7 +442,7 @@ export function HomeBoard() {
               type="text"
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
-              placeholder="Pin quick borrower rate note or DLD date…"
+              placeholder="Write a short note…"
               className="flex-1 h-9 px-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]"
             />
             <ActionButton type="submit" variant="secondary" size="sm" icon={<StickyNote className="w-3.5 h-3.5" />}>
@@ -451,7 +451,7 @@ export function HomeBoard() {
           </form>
 
           {notes.length === 0 ? (
-            <EmptyState icon={<StickyNote className="w-4 h-4" />} title="No pinned sticky notes" />
+            <EmptyState icon={<StickyNote className="w-4 h-4" />} title="No notes yet" />
           ) : (
             <ul className="space-y-2 max-h-60 overflow-y-auto">
               {notes.slice(0, 10).map((n) => {

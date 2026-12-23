@@ -2,7 +2,8 @@ import React from 'react';
 import { ArrowRight, Banknote, CircleDollarSign, Hourglass, Landmark, Sparkles, Trophy } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { InsightPeriod, PartnerInsights, PartnerSession, PortalView } from './types';
-import { aed, Card, CopyField, EmptyNote, GoldButton, LoadState, PayoutPill, PP, SectionTitle, StageTracker, StatTile, shortDate, usePortalData } from './ui';
+import { PageHeader } from '../../ui/kit';
+import { aed, Card, CopyField, EmptyNote, MainButton, LoadState, PayoutPill, PP, SectionTitle, StageTracker, StatTile, shortDate, usePortalData } from './ui';
 
 const PERIODS: Array<{ id: InsightPeriod; label: string; note: string }> = [
   { id: 'ytd', label: 'Year to date', note: 'All figures are year to date.' },
@@ -56,14 +57,12 @@ export function DashboardView({
   const periodNote = PERIODS.find(p => p.id === period)?.note;
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[26px] font-semibold tracking-tight" style={{ color: PP.ink }}>
-            {greeting()}, {firstName}
-          </h1>
-          <p className="mt-1 text-[14px]" style={{ color: PP.muted }}>{periodNote}</p>
-        </div>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Betterway Hub"
+        title={`${greeting()}, ${firstName}`}
+        subtitle={periodNote}
+        actions={
         <div className="inline-flex rounded-xl border bg-white p-1" style={{ borderColor: PP.line }} role="radiogroup" aria-label="Period">
           {PERIODS.map(p => (
             <button
@@ -73,13 +72,14 @@ export function DashboardView({
               aria-checked={period === p.id}
               onClick={() => onPeriod(p.id)}
               className="rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors"
-              style={period === p.id ? { background: PP.navy, color: '#fff' } : { color: PP.body }}
+              style={period === p.id ? { background: PP.good, color: '#fff' } : { color: PP.body }}
             >
               {p.label}
             </button>
           ))}
         </div>
-      </div>
+        }
+      />
 
       <LoadState loading={loading && !data} error={error} onRetry={reload} />
 
@@ -90,7 +90,7 @@ export function DashboardView({
           )}
 
           <section className="space-y-4">
-            <SectionTitle title="Revenue" />
+            <SectionTitle title="Your money" />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <StatTile label="Paid to you" value={aed(data.revenue.paidAed)} icon={<Banknote className="h-4 w-4" />} accent hint="Payouts completed in this period" />
               <StatTile label="Being processed" value={aed(data.revenue.processingAed)} icon={<Hourglass className="h-4 w-4" />} hint="Approved and on the way" />
@@ -104,13 +104,13 @@ export function DashboardView({
                     : 'From disbursed loans not yet paid'
                 }
               />
-              <StatTile label="Loan volume (GMV)" value={aed(data.revenue.gmvAed, { compact: true })} icon={<Landmark className="h-4 w-4" />} hint={`${data.keyMetrics.disbursedCases} disbursed loan${data.keyMetrics.disbursedCases === 1 ? '' : 's'}`} />
+              <StatTile label="Loans paid out" value={aed(data.revenue.gmvAed, { compact: true })} icon={<Landmark className="h-4 w-4" />} hint={`${data.keyMetrics.disbursedCases} disbursed loan${data.keyMetrics.disbursedCases === 1 ? '' : 's'}`} />
             </div>
 
             {data.tier && <TierCard tier={data.tier} />}
 
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-              <Card title="Case distribution" subtitle={`${data.distribution.total} client${data.distribution.total === 1 ? '' : 's'} in this period`} className="xl:col-span-3">
+              <Card title="Your clients by step" subtitle={`${data.distribution.total} client${data.distribution.total === 1 ? '' : 's'} in this period`} className="xl:col-span-3">
                 <Distribution data={data} />
               </Card>
               {data.byBank ? (
@@ -126,7 +126,7 @@ export function DashboardView({
           </section>
 
           <section className="space-y-4">
-            <SectionTitle title="Conversion" />
+            <SectionTitle title="How many become loans" />
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
               <Card title="Referred and disbursed by month" className="xl:col-span-3">
                 <MonthlyBars months={data.months} />
@@ -190,7 +190,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 function FirstSteps({ session, onRefer }: { session: PartnerSession; onRefer: () => void }) {
   return (
-    <div className="overflow-hidden rounded-2xl" style={{ background: PP.navy }}>
+    <div className="bwos-card-navy">
       <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[1.4fr_1fr]">
         <div>
           <p className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-[0.12em]" style={{ color: PP.gold }}>
@@ -202,13 +202,13 @@ function FirstSteps({ session, onRefer }: { session: PartnerSession; onRefer: ()
             <li>2. A Betterway adviser calls them and handles the bank work.</li>
             <li>3. Follow every step here and get paid when the loan is disbursed.</li>
           </ol>
-          <GoldButton onClick={onRefer} className="mt-5">Refer a client</GoldButton>
+          <MainButton onClick={onRefer} className="mt-5">Refer a client</MainButton>
         </div>
         {session.clientLink && (
-          <div className="rounded-xl p-4" style={{ background: PP.navyRaised, border: `1px solid ${PP.navyLine}` }}>
+          <div className="rounded-xl p-4" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }}>
             <p className="text-[13px] font-medium text-white">Or share your personal link</p>
             <p className="mb-3 mt-1 text-[12.5px]" style={{ color: '#C2CCD9' }}>Clients who apply through it are linked to you automatically.</p>
-            <div className="[&_input]:bg-white [&_p]:text-[#C2CCD9]">
+            <div className="[&_p]:!text-[#C2CCD9]">
               <CopyField label="Your client link" value={session.clientLink} />
             </div>
           </div>

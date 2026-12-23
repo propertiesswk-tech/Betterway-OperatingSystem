@@ -634,9 +634,9 @@ export function assertCaseLoginAccess(
     | undefined,
   actor: SessionUser | BwAccessUser | null | undefined,
 ): void {
-  if (!row) throw notFound('Case Login not found')
+  if (!row) throw notFound('Mortgage Application not found')
   if (!canAccessCaseLoginRow(row, actor)) {
-    throw forbidden('CASE_LOGIN_ISOLATED: Only the Case Login creator, Team Manager desk, Operations desk, or Co-Owners may access this file')
+    throw forbidden('CASE_LOGIN_ISOLATED: Only the Mortgage Application creator, Team Manager desk, Operations desk, or Co-Owners may access this file')
   }
 }
 
@@ -1830,7 +1830,7 @@ export function requestDeleteOrExecute(
         bin_request_id: binRec.id,
         approval_id: Number(approval.id),
         recycle_request: binRec,
-        message: 'Placed in Pending Delete Bin. Requires 2-of-2 Co-Owner approval.',
+        message: 'Sent to Delete Requests. Both Owners must agree before it is deleted for good.',
       }
     })
   }

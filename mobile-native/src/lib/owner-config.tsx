@@ -115,7 +115,7 @@ export function OwnerConfigProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [status, refreshConfig]);
 
-  // A desk hidden or shown under Customise UI changes the tabs at once.
+  // A desk hidden or shown under Change the Layout changes the tabs at once.
   useEffect(
     () =>
       onLive((e) => {

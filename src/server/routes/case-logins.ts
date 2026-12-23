@@ -311,7 +311,7 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
   app.get('/api/v1/case-logins/:id', async req => {
     const actor = req.user!
     const row = getCaseLoginByIdOrRef((req.params as any).id)
-    if (!row) throw notFound('Case Login not found')
+    if (!row) throw notFound('Mortgage Application not found')
     assertCaseLoginAccess(row, actor)
     const { docs, notes } = loadCaseLoginChildren(row.id)
     return {
@@ -323,7 +323,7 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
   app.patch('/api/v1/case-logins/:id', async req => {
     const actor = req.user!
     const row = getCaseLoginByIdOrRef((req.params as any).id)
-    if (!row) throw notFound('Case Login not found')
+    if (!row) throw notFound('Mortgage Application not found')
     assertCaseLoginAccess(row, actor)
 
     const parsed = patchCaseLoginSchema.parse(req.body ?? {})
@@ -345,7 +345,7 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
     const actor = req.user!
     if (actor.party_id) throw forbidden('Staff access required')
     const row = getCaseLoginByIdOrRef((req.params as any).id)
-    if (!row) throw notFound('Case Login not found')
+    if (!row) throw notFound('Mortgage Application not found')
     assertCaseLoginAccess(row, actor)
 
     let docId = ''
@@ -448,7 +448,7 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
     const actor = req.user!
     if (actor.party_id) throw forbidden('Staff access required')
     const row = getCaseLoginByIdOrRef((req.params as any).id)
-    if (!row) throw notFound('Case Login not found')
+    if (!row) throw notFound('Mortgage Application not found')
     assertCaseLoginAccess(row, actor)
 
     const b = (req.body ?? {}) as {
@@ -550,7 +550,7 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
   app.get('/api/v1/case-logins/:id/documents/:docId/file', async (req, reply) => {
     const actor = req.user!
     const row = getCaseLoginByIdOrRef((req.params as any).id)
-    if (!row) throw notFound('Case Login not found')
+    if (!row) throw notFound('Mortgage Application not found')
     assertCaseLoginAccess(row, actor)
 
     const rawDocId = String((req.params as any).docId ?? '').trim()

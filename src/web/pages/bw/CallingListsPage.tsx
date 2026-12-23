@@ -101,7 +101,7 @@ function AllLists({ onOpen }: { onOpen: (id: number) => void }) {
 
   return (
     <div className="space-y-5" data-testid="calling-lists-page">
-      <PageHeader eyebrow="Lead calling" title="Calling Lists" subtitle="Upload a file of numbers, assign them to the people who will call, and see what was reported on each number." />
+      <PageHeader eyebrow="Leads & Cases" title="Bulk Sheets" subtitle="Upload a file of numbers, assign them to the people who will call, and see what was reported on each number." />
       <SectionCard title="Upload a list" subtitle="Excel or CSV with any number of rows and columns. The phone and name columns are found for you; every other column stays with its number.">
         <div
           onDragOver={(e) => {
@@ -342,7 +342,7 @@ function OneList({ id, onBack }: { id: number; onBack: () => void }) {
   return (
     <div className="space-y-5" data-testid="calling-list">
       <PageHeader
-        eyebrow="Calling Lists"
+        eyebrow="Bulk Sheets"
         title={list.name}
         subtitle={`${list.fileName} (${sizeLabel(list.size)}), uploaded by ${list.createdByName}, ${fmtDateTime(list.createdAt)}`}
         actions={

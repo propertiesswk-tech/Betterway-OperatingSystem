@@ -1,6 +1,6 @@
 # Launching Betterway OS on Google Play (`com.betterwaymortgages.os`)
 
-Betterway OS Mobile (v4.11.1, Android `versionCode 64`, `minSdkVersion 26`, `targetSdkVersion 36`, URI scheme `betterwayos://`) connects exclusively to `https://os.betterwaymortgages.ae` (`app.json` → `extra.apiBaseUrl` and `src/lib/server-trust.ts`). No other host is compiled in, and the sign-in screen exposes no server switcher.
+Betterway OS Mobile (v4.12.0, Android `versionCode 65`, `minSdkVersion 26`, `targetSdkVersion 36`, URI scheme `betterwayos://`) connects exclusively to `https://os.betterwaymortgages.ae` (`app.json` → `extra.apiBaseUrl` and `src/lib/server-trust.ts`). No other host is compiled in, and the sign-in screen exposes no server switcher.
 
 Team chat, client WhatsApp messages, and voice and video calling live in the standalone **Betterway Inside** Android app; Betterway OS links directly to it from Home and Utilities.
 

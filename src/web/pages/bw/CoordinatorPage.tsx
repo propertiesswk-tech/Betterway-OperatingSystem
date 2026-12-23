@@ -49,6 +49,7 @@ import { NewCaseLoginForm, type CreatedCaseLogin, type LeadForCase } from '../..
 import { RecordFiles } from '../../components/RecordFiles';
 import { CaseFacts } from '../../components/mortgage/CaseFacts';
 import { PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../../ui/kit';
+import { roleWord } from '../../../shared/status-words';
 import { isLiveReload, useLiveReload } from '../../lib/live';
 
 export interface CaseLoginDoc {
@@ -88,6 +89,13 @@ export interface BankLoginEntry {
 }
 
 /** Canonical bank statuses (same list the server uses). */
+const SCOPE_WORDS: Record<string, string> = {
+  OWNER_ALL_COMPANY: 'All cases of the company',
+  OPERATIONS_TEAM_DESK: 'All cases of the company',
+  TEAM_MANAGER_DESK: 'Cases of your team',
+  CREATOR_ONLY: 'Your own cases',
+};
+
 const BANK_STATUS_OPTIONS = [
   'Prepared',
   'Emailed to Bank',
@@ -204,22 +212,22 @@ function computeNextStepGuidance(c: CaseLoginItem): { tone: 'emerald' | 'gold' |
   if (!c.coordinatorUserId) {
     return {
       tone: 'red',
-      title: 'Assign a Coordinator',
-      detail: 'No coordinator owns this case yet. Assign one in Overview so review, bank submissions and follow-up are tracked.',
+      title: 'Choose who handles this case',
+      detail: 'Nobody handles this case yet. Choose a person under Overview.',
     };
   }
   if (pendingRevertReqs.length > 0) {
     return {
       tone: 'red',
-      title: `Action Required: Bank Revert Requested ${pendingRevertReqs.length} Document(s)`,
-      detail: `Upload & reply on Bank Mail thread for: ${pendingRevertReqs.map((r) => r.docName).slice(0, 3).join(', ')}.`,
+      title: `The bank asks for ${pendingRevertReqs.length} more paper${pendingRevertReqs.length === 1 ? '' : 's'}`,
+      detail: `Upload them and answer the bank’s e-mail: ${pendingRevertReqs.map((r) => r.docName).slice(0, 3).join(', ')}.`,
     };
   }
   const receivedNotSent = (c.bankAdditionalDocRequests || []).filter((r) => r.status === 'RECEIVED');
   if (receivedNotSent.length > 0) {
     return {
       tone: 'gold',
-      title: `Send ${receivedNotSent.length} Received Document(s) to the Bank`,
+      title: `Send ${receivedNotSent.length} received paper${receivedNotSent.length === 1 ? '' : 's'} to the bank`,
       detail: receivedNotSent
         .slice(0, 3)
         .map((r) => `${r.bankName}: ${r.docName}`)
@@ -229,29 +237,29 @@ function computeNextStepGuidance(c: CaseLoginItem): { tone: 'emerald' | 'gold' |
   if (rejected.length > 0) {
     return {
       tone: 'red',
-      title: `Resolve ${rejected.length} Rejected Vault Document(s)`,
-      detail: `Client needs fresh copies for: ${rejected.map((r) => r.name).slice(0, 2).join(', ')}. Send WhatsApp Portal Invite.`,
+      title: `Get ${rejected.length} paper${rejected.length === 1 ? '' : 's'} again`,
+      detail: `Ask the client for a new copy of: ${rejected.map((r) => r.name).slice(0, 2).join(', ')}.`,
     };
   }
   if (mandatoryPending.length > 0) {
     return {
       tone: 'gold',
-      title: `Collect & Verify ${mandatoryPending.length} Remaining Mandatory Paper(s)`,
-      detail: `Next missing: ${mandatoryPending.slice(0, 2).map((d) => d.name).join(' · ')}. Share Client Portal (${c.refId}) for direct upload.`,
+      title: `${mandatoryPending.length} required paper${mandatoryPending.length === 1 ? '' : 's'} still missing`,
+      detail: `Next: ${mandatoryPending.slice(0, 2).map((d) => d.name).join(' · ')}. Send the client the portal link, so they upload the papers themselves.`,
     };
   }
   if (bankLogins.length === 0) {
     return {
       tone: 'gold',
-      title: 'Vault Ready — Submit to Partner Bank Portal',
-      detail: `All mandatory documents verified. Log bank application in Tab 3 and send stamped [${c.refId}] email in Tab 4.`,
+      title: 'Papers ready: send to the bank',
+      detail: `All required papers are checked. Add the bank in tab 3 and send the e-mail in tab 4 (${c.refId}).`,
     };
   }
   const stg = PIPELINE_STAGES.find((s) => s.code === c.pipelineStage);
   return {
     tone: 'emerald',
-    title: `On Track · Stage ${stg?.shortLabel || c.pipelineStage}`,
-    detail: stg?.requiredEvidence || 'Monitor bank underwriting SLA and prepare FOL / Valuation follow-up.',
+    title: `On track · step ${stg?.shortLabel || c.pipelineStage}`,
+    detail: stg?.requiredEvidence || 'Follow up with the bank.',
   };
 }
 
@@ -288,7 +296,7 @@ export function CoordinatorPage() {
   const [outToEmail, setOutToEmail] = useState('');
   const [outSubject, setOutSubject] = useState('New UAE Mortgage Application Submission');
   const [outBody, setOutBody] = useState(
-    'Dear Mortgage Desk,\n\nPlease find attached the complete CBUAE underwriting pack and corporate information sheet for pre-approval review.\n\nRegards,\nBetterway Mortgage Broker L.L.C',
+    'Dear Mortgage Team,\n\nPlease find attached the complete CBUAE underwriting pack and corporate information sheet for pre-approval review.\n\nRegards,\nBetterway Mortgage Broker L.L.C',
   );
   const [inBank, setInBank] = useState('Emirates NBD');
   const [inFromEmail, setInFromEmail] = useState('');
@@ -370,8 +378,8 @@ export function CoordinatorPage() {
     if (res.caseLogin?.id) setActiveCaseId(String(res.caseLogin.id));
     setRefLead(null);
     setNewCaseOpen(false);
-    setCreatedNotice(`Created ${res.caseLogin?.refId || 'Case Login'}${res.tempPassword ? ` · Client Portal Temp Password: ${res.tempPassword}` : ''}`);
-    toast.success(`Case Login ${res.caseLogin?.refId || ''} registered`);
+    setCreatedNotice(`Created ${res.caseLogin?.refId || 'Mortgage Application'}${res.tempPassword ? ` · Client Portal Temp Password: ${res.tempPassword}` : ''}`);
+    toast.success(`Mortgage Application ${res.caseLogin?.refId || ''} registered`);
     if (res.leadUpdated?.fields.length) {
       toast.success(
         `Enquiry ${res.leadUpdated.ref || `#${res.leadUpdated.id}`} now has the case details (${res.leadUpdated.fields.length} field${res.leadUpdated.fields.length === 1 ? '' : 's'} updated).`,
@@ -532,12 +540,12 @@ export function CoordinatorPage() {
       clientName: c.mainApplicant?.fullName,
       advisorName: c.createdByName || user?.name || 'Betterway Operations',
       advisorEmail: user?.email || 'info@betterwaymortgages.ae',
-      executiveSummary: `Official Case Login Information Sheet (${c.refId}) prepared under CBUAE & PDPL guidelines. Property in ${c.propertyDetails?.community || 'Dubai'} valued at ${fmtMoney(c.propertyDetails?.propertyValueAed || 0)} with requested facility ${fmtMoney(c.propertyDetails?.requestedLoanAed || 0)}.`,
+      executiveSummary: `Official Mortgage Application Information Sheet (${c.refId}) prepared under CBUAE & PDPL guidelines. Property in ${c.propertyDetails?.community || 'Dubai'} valued at ${fmtMoney(c.propertyDetails?.propertyValueAed || 0)} with requested facility ${fmtMoney(c.propertyDetails?.requestedLoanAed || 0)}.`,
       metrics: [
         { label: 'Property Value', value: fmtMoney(c.propertyDetails?.propertyValueAed || 0), hint: c.propertyDetails?.emirate || 'Dubai' },
         { label: 'Requested Loan', value: fmtMoney(c.propertyDetails?.requestedLoanAed || 0), hint: `LTV ${c.propertyDetails?.ltvPct ?? 80}%` },
-        { label: 'Pipeline Stage', value: c.pipelineStage.replace(/^\d+_/, ''), hint: `${(c.bankLogins || []).length} bank(s)` },
-        { label: 'Document Vault', value: `${verified}/${docs.length}`, hint: 'Verified papers' },
+        { label: 'Case step', value: c.pipelineStage.replace(/^\d+_/, ''), hint: `${(c.bankLogins || []).length} bank(s)` },
+        { label: 'Documents', value: `${verified}/${docs.length}`, hint: 'Verified papers' },
       ],
       sections: [
         {
@@ -626,10 +634,10 @@ export function CoordinatorPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Coordinator Operations Desk"
-        title="Case Logins & 5-Tab Bank Portal Coordinator"
-        subtitle="Permanent BW-REF case logins, smart next-step guidance, 18-doc vault, multi-bank tracker, stamped bank mail & Client Portal invites."
-        badge={<StatusBadge status="ACTIVE" label={`Scope: ${String(scope).toUpperCase()}`} />}
+        eyebrow="Leads & Cases"
+        title="Mortgage Applications"
+        subtitle="Each case from the first papers to the bank’s approval: documents, banks, e-mails and the client portal."
+        badge={<StatusBadge status="ACTIVE" label={SCOPE_WORDS[scope] ?? 'Cases'} />}
         actions={
           <CorporateActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh
@@ -638,10 +646,10 @@ export function CoordinatorPage() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile label="Active Case Logins" value={rows.length} hint={`Scope: ${String(scope)}`} tone="navy" />
-        <MetricTile label="Docs Verified" value={verifiedDocsTotal} hint="Across active cases" tone="emerald" />
-        <MetricTile label="Bank Revert Alerts" value={pendingRevertsTotal} hint="Pending additional docs" tone={pendingRevertsTotal > 0 ? 'red' : 'default'} />
-        <MetricTile label="Active Ref Selected" value={activeCase?.refId || '—'} hint={activeCase?.mainApplicant?.fullName || 'Select a case'} tone="gold" />
+        <MetricTile label="Active Mortgage Applications" value={rows.length} hint={SCOPE_WORDS[scope] ?? ''} tone="navy" />
+        <MetricTile label="Papers checked" value={verifiedDocsTotal} hint="Across active cases" tone="emerald" />
+        <MetricTile label="Questions from the bank" value={pendingRevertsTotal} hint="More papers needed" tone={pendingRevertsTotal > 0 ? 'red' : 'default'} />
+        <MetricTile label="Case on the screen" value={activeCase?.refId || '—'} hint={activeCase?.mainApplicant?.fullName || 'Select a case'} tone="gold" />
       </div>
 
       {createdNotice && (
@@ -656,7 +664,7 @@ export function CoordinatorPage() {
       {/* New case, step by step as in the phone app (keeps the enquiry's permanent BW-REF) */}
       <SectionCard
         testId="new-case-login"
-        title="Open New Case Login"
+        title="Open a new case"
         subtitle="Step by step: client details, source, employment and income, liabilities, property, co-applicants, then the documents the case will ask for."
         actions={
           <CorporateActionButton
@@ -695,7 +703,7 @@ export function CoordinatorPage() {
           {loading ? (
             <SkeletonRows rows={5} />
           ) : rows.length === 0 ? (
-            <div className="p-6 text-center text-xs opacity-70">No case logins yet. Create one above.</div>
+            <div className="p-6 text-center text-xs opacity-70">No applications yet. Create one above.</div>
           ) : (
             <div className="space-y-2 max-h-[42rem] overflow-y-auto pr-1 text-xs">
               {rows.map((r) => {
@@ -738,7 +746,7 @@ export function CoordinatorPage() {
         {/* Right 5-Tab Case Drawer */}
         <div className="lg:col-span-8 space-y-4">
           {!activeCase ? (
-            <SectionCard title="Select a Case Login">
+            <SectionCard title="Select a Mortgage Application">
               <div className="p-8 text-center text-xs opacity-70">Choose any active case on the left to inspect its 5-tab Coordinator Drawer.</div>
             </SectionCard>
           ) : (
@@ -757,7 +765,7 @@ export function CoordinatorPage() {
                 <select
                   value={activeCase.pipelineStage}
                   onChange={(e) => advanceStage(activeCase, e.target.value)}
-                  aria-label="Update Pipeline Stage"
+                  aria-label="Change the case step"
                   className="h-8 px-2.5 rounded-lg text-xs font-semibold border bg-[var(--bwos-surface-2,#F6F4EF)]"
                 >
                   {PIPELINE_STAGES.map((st) => (
@@ -798,10 +806,10 @@ export function CoordinatorPage() {
                   value={drawerTab}
                   onChange={setDrawerTab}
                   tabs={[
-                    { id: 'overview', label: '1. Overview & Info Sheet' },
-                    { id: 'vault', label: '2. Document Vault', count: activeDocs.length },
-                    { id: 'banks', label: '3. Multi-Bank Tracker', count: (activeCase.bankLogins || []).length },
-                    { id: 'mail', label: '4. Bank Mail & Reverts', count: (activeCase.bankMailThread || []).length },
+                    { id: 'overview', label: '1. Overview' },
+                    { id: 'vault', label: '2. Documents', count: activeDocs.length },
+                    { id: 'banks', label: '3. Banks', count: (activeCase.bankLogins || []).length },
+                    { id: 'mail', label: '4. Bank e-mails', count: (activeCase.bankMailThread || []).length },
                     { id: 'portal', label: '5. Client Portal & WA' },
                   ]}
                 />
@@ -831,7 +839,7 @@ export function CoordinatorPage() {
                             <option value="">— Unassigned —</option>
                             {teamMembers.map((m) => (
                               <option key={m.id} value={m.id}>
-                                {m.name}{m.role ? ` (${m.role})` : ''}
+                                {m.name}{m.role ? ` (${roleWord(m.role)})` : ''}
                               </option>
                             ))}
                           </select>
@@ -846,7 +854,7 @@ export function CoordinatorPage() {
                       icon={<FileText className="w-3.5 h-3.5" />}
                       onClick={() => openCorporateInfoSheet(activeCase)}
                     >
-                      Printable Corporate Info Sheet
+                      Print the case sheet
                     </CorporateActionButton>
                   </div>
                   {/* Everything the case was opened with, step by step as on the form and the phone app. */}
@@ -869,7 +877,7 @@ export function CoordinatorPage() {
                   </div>
                   {(activeCase.stageHistory || []).length > 0 && (
                     <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1.5">
-                      <div className="font-bold text-[10.5px] uppercase text-[#516075]">Audit Stage History</div>
+                      <div className="font-bold text-[10.5px] uppercase text-[var(--bwos-muted,#516075)]">Steps so far</div>
                       {(activeCase.stageHistory || []).slice(-5).map((sh, i) => (
                         <div key={i} className="flex flex-wrap justify-between gap-2 text-[11px] border-b border-black/5 pb-1 last:border-0">
                           <span><strong>{sh.stage}</strong> — {sh.note || 'Updated'} ({sh.updatedBy})</span>
@@ -1168,10 +1176,10 @@ export function CoordinatorPage() {
                       <textarea rows={3} value={inBody} onChange={(e) => setInBody(e.target.value)} placeholder="Paste the bank's email text" className="w-full p-2 rounded-lg bg-white border" />
                       <div className="flex flex-wrap gap-2">
                         <CorporateActionButton variant="secondary" size="sm" loading={busy} onClick={() => analyzeInboundBankRevert(false)}>
-                          Analyze Only
+                          Read only
                         </CorporateActionButton>
                         <CorporateActionButton variant="gold" size="sm" loading={busy} onClick={() => analyzeInboundBankRevert(true)}>
-                          Analyze & Log to Case
+                          Read and save to the case
                         </CorporateActionButton>
                       </div>
                       {lastRevertAnalysis && (

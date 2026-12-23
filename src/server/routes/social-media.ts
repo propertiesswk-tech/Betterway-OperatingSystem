@@ -193,7 +193,7 @@ function resolveAllowedMediaType(origName: string, rawMime: string): { ext: stri
 export const socialMediaRoutes: FastifyPluginAsync = async app => {
   app.get('/api/v1/social-media/overview', async req => {
     const user = req.user!
-    if (user.party_id) throw forbidden('Social Media Hub is restricted to Betterway staff')
+    if (user.party_id) throw forbidden('Social Media is restricted to Betterway staff')
     const manager = canManageSocial(user)
 
     const campaignRows = q.all<Record<string, any>>(
@@ -479,7 +479,7 @@ export const socialMediaRoutes: FastifyPluginAsync = async app => {
 
   app.post('/api/v1/social-media/campaigns/:id/mark-posted', async req => {
     const user = req.user!
-    if (user.party_id) throw forbidden('Social Media Hub is restricted to Betterway staff')
+    if (user.party_id) throw forbidden('Social Media is restricted to Betterway staff')
 
     const campaignId = Number((req.params as { id?: string }).id)
     if (!Number.isInteger(campaignId) || campaignId <= 0) throw bad('Invalid campaign id')
@@ -565,7 +565,7 @@ export const socialMediaRoutes: FastifyPluginAsync = async app => {
 
   app.post('/api/v1/social-media/submissions', async (req, reply) => {
     const user = req.user!
-    if (user.party_id) throw forbidden('Social Media Hub is restricted to Betterway staff')
+    if (user.party_id) throw forbidden('Social Media is restricted to Betterway staff')
 
     const b = body<{
       title?: string
@@ -738,7 +738,7 @@ export const socialMediaRoutes: FastifyPluginAsync = async app => {
     { bodyLimit: 72 * 1024 * 1024 },
     async (req, reply) => {
       const user = req.user!
-      if (user.party_id) throw forbidden('Social Media Hub is restricted to Betterway staff')
+      if (user.party_id) throw forbidden('Social Media is restricted to Betterway staff')
 
       let buf: Buffer | null = null
       let origName = 'social-asset'

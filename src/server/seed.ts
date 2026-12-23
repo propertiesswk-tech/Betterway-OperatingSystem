@@ -458,7 +458,7 @@ function seedPartnerPlans(): void {
  * mortgage-native UAE IFRS chart of accounts, charge codes, corporate bank ledger),
  * all 7 roles + 9 Betterway staff accounts/employees/vCards, all 24 UAE partner banks,
  * 12-bank proposal rate matrix products, all 60 UAE freehold communities, and all 40
- * Document Studio templates, plus the starting partner plans. Zero mock mortgage cases or
+ * Letters & Templates, plus the starting partner plans. Zero mock mortgage cases or
  * leads are ever created.
  */
 export async function seedReference(): Promise<void> {
@@ -642,7 +642,7 @@ export async function seedReference(): Promise<void> {
       })
     }
 
-    // 40 Official Betterway Document Studio Templates
+    // 40 Official Betterway Letters & Templates
     const allowedCats = new Set(STUDIO_CATEGORIES)
     for (const tpl of DOCUMENT_STUDIO_TEMPLATES) {
       ensureByKey('doc_templates', 'code', tpl.code, {

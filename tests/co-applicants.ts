@@ -1,4 +1,4 @@
-// Co-applicants on a new Case Login: any number up to the limit, each asked for the same documents as the
+// Co-applicants on a new Mortgage Application: any number up to the limit, each asked for the same documents as the
 // main applicant, property documents once, shown to staff, the client portal, the deals board and the studio.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -103,7 +103,7 @@ try {
     assert.equal(application.coApplicants.length, 3)
     assert.ok(application.documents.some((d: any) => d.owner === 'co_borrower_3'))
 
-    // ---- 4. Document Studio autofill names every co-applicant ----
+    // ---- 4. Letters & Templates autofill names every co-applicant ----
     const sources = await call('GET', '/api/studio/autofill-sources', undefined, officeAdmin)
     assert.equal(sources.status, 200, sources.body)
     const src = sources.json.caseLogins.find((c: any) => c.id === Number(cl.id))

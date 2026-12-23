@@ -47,7 +47,7 @@ export interface StaffAccountRow {
 }
 
 const ROLE_LABELS: Record<BwRole, string> = {
-  OWNER: 'Co-Owner (Supreme)',
+  OWNER: 'Co-Owner',
   OFFICE_ADMIN: 'Office Administrator',
   TEAM_MANAGER: 'Sales Team Manager',
   OPERATIONS_MANAGER: 'Operations Manager',
@@ -478,7 +478,7 @@ export function OwnerStaffManager({
                   >
                     {BW_ALL_ROLES.map((r) => (
                       <option key={r} value={r}>
-                        {r} — {ROLE_LABELS[r]}
+                        {ROLE_LABELS[r]}
                       </option>
                     ))}
                   </select>
@@ -487,13 +487,13 @@ export function OwnerStaffManager({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="font-semibold">Corporate Email *</label>
+                  <label className="font-semibold">Company e-mail *</label>
                   <button
                     type="button"
                     onClick={() => setAddEmail((prev) => applyDomainSuffix(prev || addName.toLowerCase().replace(/[^a-z0-9]+/g, '.'), domain))}
                     className="text-[10.5px] font-bold text-[#0E6954] hover:underline cursor-pointer"
                   >
-                    Auto-append @{domain}
+                    Use @{domain}
                   </button>
                 </div>
                 <div className="relative">
@@ -611,7 +611,7 @@ export function OwnerStaffManager({
                   >
                     {BW_ALL_ROLES.map((r) => (
                       <option key={r} value={r}>
-                        {r} — {ROLE_LABELS[r]}
+                        {ROLE_LABELS[r]}
                       </option>
                     ))}
                   </select>
@@ -620,7 +620,7 @@ export function OwnerStaffManager({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="font-semibold">Corporate Email *</label>
+                  <label className="font-semibold">Company e-mail *</label>
                   <button
                     type="button"
                     onClick={() => setEditEmail((prev) => applyDomainSuffix(prev, domain))}
@@ -735,7 +735,7 @@ export function OwnerStaffManager({
                   Cancel
                 </ActionButton>
                 <ActionButton type="submit" variant="gold" size="sm" loading={savingPw} icon={<KeyRound className="w-3.5 h-3.5" />}>
-                  Update Password &amp; Revoke Sessions
+                  Change password &amp; sign out everywhere
                 </ActionButton>
               </div>
             </form>

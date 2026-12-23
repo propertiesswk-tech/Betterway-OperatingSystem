@@ -135,7 +135,7 @@ export function OwnerHome() {
                 </ActionButton>
                 <Link to="/owner-suite">
                   <ActionButton variant="gold" size="sm" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-                    Owner Suite
+                    Company Overview
                   </ActionButton>
                 </Link>
                 <Link to="/home">
@@ -178,7 +178,7 @@ export function OwnerHome() {
                     />
                   )}
                 </EditableUiBlock>
-                <EditableUiBlock id="owner-kpi-logins" defaultTitle="Active Case Logins" defaultSubtitle="With 24 UAE lenders">
+                <EditableUiBlock id="owner-kpi-logins" defaultTitle="Active Mortgage Applications" defaultSubtitle="With 24 UAE lenders">
                   {({ title: t, subtitle: s }) => (
                     <StatTile
                       label={t}
@@ -190,7 +190,7 @@ export function OwnerHome() {
                     />
                   )}
                 </EditableUiBlock>
-                <EditableUiBlock id="owner-kpi-disbursed" defaultTitle="Disbursed Volume" defaultSubtitle="Closed mortgage volume">
+                <EditableUiBlock id="owner-kpi-disbursed" defaultTitle="Loans paid out" defaultSubtitle="Total of closed cases">
                   {({ title: t, subtitle: s }) => (
                     <StatTile
                       label={t}
@@ -202,7 +202,7 @@ export function OwnerHome() {
                     />
                   )}
                 </EditableUiBlock>
-                <EditableUiBlock id="owner-kpi-collected" defaultTitle="Collected Month" defaultSubtitle="Bank brokerage fees">
+                <EditableUiBlock id="owner-kpi-collected" defaultTitle="Received this month" defaultSubtitle="Commission from the banks">
                   {({ title: t, subtitle: s }) => (
                     <StatTile
                       label={t}
@@ -235,8 +235,8 @@ export function OwnerHome() {
       {/* Decisions Section */}
       <EditableUiBlock
         id="owner-decisions-section"
-        defaultTitle="Decisions Requiring Co-Owner Sign-Off"
-        defaultSubtitle="Seals, Recycle Bin restores, Master Log overrides, Withdrawals & Privacy Fast-Track"
+        defaultTitle="Decisions that need both Owners"
+        defaultSubtitle="Company seals, deleted records, changes to records, withdrawals and private clients"
       >
         {({ title, subtitle }) => (
           <SectionCard
@@ -245,7 +245,7 @@ export function OwnerHome() {
             actions={
               <Link to="/decisions">
                 <ActionButton variant="secondary" size="sm">
-                  Full Queue ({data?.pendingDecisions ?? decisions.length}) →
+                  All decisions ({data?.pendingDecisions ?? decisions.length}) →
                 </ActionButton>
               </Link>
             }
@@ -291,11 +291,11 @@ export function OwnerHome() {
             ) : (
               <div className="text-xs text-[var(--bwos-muted,#516075)] flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  {today?.staffTotal ?? 9} corporate seats configured on <span className="font-mono font-semibold">@betterwaymortgages.ae</span>.
+                  {today?.staffTotal ?? 9} staff accounts on <span className="font-mono font-semibold">@betterwaymortgages.ae</span>.
                   Click <strong>Manage Accounts &amp; Passwords</strong> to edit names, emails, roles, or passwords.
                 </span>
                 <Link to="/admin/users" className="text-[#0E6954] font-semibold hover:underline">
-                  Full Users Console →
+                  All staff accounts →
                 </Link>
               </div>
             )}

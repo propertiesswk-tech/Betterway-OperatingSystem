@@ -83,10 +83,10 @@ export function FilePreviewGate({
             icon={hideInternalNotes ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
             onClick={() => setHideInternalNotes((v) => !v)}
           >
-            {hideInternalNotes ? 'Show Internal Clauses' : 'Hide Internal Clauses'}
+            {hideInternalNotes ? 'Show internal notes' : 'Hide internal notes'}
           </ActionButton>
           <ActionButton variant="secondary" size="sm" icon={<Printer className="w-4 h-4" />} onClick={() => window.print()}>
-            Browser Print
+            Print
           </ActionButton>
           {onDownloadDocx && (
             <ActionButton
@@ -96,7 +96,7 @@ export function FilePreviewGate({
               icon={<FileDown className="w-4 h-4" />}
               onClick={onDownloadDocx}
             >
-              Export DOCX
+              Download Word
             </ActionButton>
           )}
           {onDownloadPdf && (

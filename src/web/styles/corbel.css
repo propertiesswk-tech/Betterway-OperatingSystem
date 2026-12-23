@@ -163,8 +163,31 @@ html[data-theme='dark']:not([data-ui-customized='1']) .bwos-main :is(.bg-\[\#fdf
   background-color: rgba(220, 38, 38, 0.16);
   border-color: rgba(248, 113, 113, 0.5);
 }
-html[data-theme='dark']:not([data-ui-customized='1']) .bwos-main :is(.text-\[\#070E1A\], .text-\[\#121212\], .text-\[\#0a0b0e\], .text-slate-900, .text-slate-800, .text-gray-900, .text-gray-800, .text-ink):not([data-keep-white], .print-sheet *, [data-print-root] *, .studio-paper *, .cb *, [data-keep-white] *) {
+html[data-theme='dark']:not([data-ui-customized='1']) .bwos-main :is(.text-\[\#070E1A\], .text-\[\#121212\], .text-\[\#0a0b0e\], .text-slate-900, .text-slate-800, .text-gray-900, .text-gray-800, .text-ink):not(.bg-\[\#D7B158\], [data-keep-white], .print-sheet *, [data-print-root] *, .studio-paper *, .cb *, [data-keep-white] *) {
   color: var(--ink);
+}
+/* Light tint tiles become dark tints, and the words on them become light. */
+html[data-theme='dark'] .bwos-main :is(.bg-\[\#EDF7F4\], .bg-\[\#edf7f4\], .bg-\[\#E7F3EF\]):not([class*='dark:bg-'], [data-keep-white], .print-sheet *, [data-print-root] *, .studio-paper *, .cb *, [data-keep-white] *) {
+  background-color: rgba(23, 147, 115, 0.16);
+}
+html[data-theme='dark'] .bwos-main :is(.bg-\[\#FAF5E8\], .bg-\[\#faf5e8\], .bg-\[\#FBF5E6\], .bg-\[\#FEF9C3\]):not([class*='dark:bg-'], [data-keep-white], .print-sheet *, [data-print-root] *, .studio-paper *, .cb *, [data-keep-white] *) {
+  background-color: rgba(215, 177, 88, 0.14);
+}
+html[data-theme='dark'] .bwos-main :is(.bg-\[\#FDF1EE\]):not([class*='dark:bg-'], [data-keep-white], .print-sheet *, [data-print-root] *, .studio-paper *, .cb *, [data-keep-white] *) {
+  background-color: rgba(220, 38, 38, 0.16);
+}
+html[data-theme='dark'] .bwos-main :is(.text-\[\#0A4A3E\], .text-\[\#0a4a3e\]):not([class*='dark:text-'], [data-keep-white], .print-sheet *, [data-print-root] *, .studio-paper *, .cb *, [data-keep-white] *) {
+  color: #5fd3ab;
+}
+html[data-theme='dark'] .bwos-main :is(.text-\[\#8A6518\], .text-\[\#8A6B1F\], .text-\[\#8F6B17\], .text-\[\#8A6A1F\], .text-\[\#755913\], .text-\[\#5B4D2A\], .text-\[\#7A5B11\], .text-\[\#7A5A12\], .text-\[\#713F12\], .text-\[\#8a6518\]):not([class*='dark:text-'], [data-keep-white], .print-sheet *, [data-print-root] *, .studio-paper *, .cb *, [data-keep-white] *) {
+  color: #e3c57c;
+}
+html[data-theme='dark'] .bwos-main :is(.border-\[\#E6D6AA\], .border-\[\#C5E4DA\]):not(.print-sheet *, [data-print-root] *, .studio-paper *, .cb *, [data-keep-white] *) {
+  border-color: var(--line);
+}
+/* Emerald words are too dark on navy; a page that names its own dark colour keeps it. */
+html[data-theme='dark'] .bwos-main .text-\[\#0E6954\]:not([class*='dark:text-'], .bg-white, .bg-\[\#D7B158\], [data-keep-white], .print-sheet *, [data-print-root] *, .studio-paper *, .cb *, [data-keep-white] *) {
+  color: #5fd3ab;
 }
 html[data-theme='dark']:not([data-ui-customized='1']) .bwos-main :is(.text-\[\#5b676e\], .text-\[\#4a4a4a\], .text-\[\#475569\], .text-slate-700, .text-slate-600, .text-slate-500, .text-gray-600):not([data-keep-white], .print-sheet *, [data-print-root] *, .studio-paper *, .cb *, [data-keep-white] *) {
   color: var(--muted);

@@ -290,7 +290,7 @@ try {
     const opsNotes = notesFor(opsId)
     assert.ok(opsNotes.some(n => n.title.includes(cl.refId) && n.link === `/coordinator?ref=${encodeURIComponent(cl.refId)}`), 'Coordinator notified with a working link')
     assert.ok(notesFor(tmId).some(n => n.title.includes(cl.refId)), 'Team manager notified')
-    assert.ok(!notesFor(advisorId).some(n => n.title.includes('New Case Login')), 'The advisor who logged it is not notified of their own action')
+    assert.ok(!notesFor(advisorId).some(n => n.title.includes('New Mortgage Application')), 'The advisor who logged it is not notified of their own action')
 
     // Coordinator emails Emirates NBD; the reply comes from "ENBD" — same bank record.
     const out = await app.inject({

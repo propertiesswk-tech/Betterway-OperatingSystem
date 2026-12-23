@@ -56,6 +56,13 @@ export type DeskRow = Record<string, unknown> & { id: number | string; _title?: 
 const NATIVE: Record<string, Href> = {
   '/home': '/',
   '/dashboard': '/',
+  '/owner': '/',
+  '/my-work': '/tasks',
+  '/daily-work': '/day-log',
+  '/my-expenses': '/expenses',
+  '/enquiries': '/enquiries',
+  '/team-leads': '/team-leads',
+  '/attendance-sheet': '/attendance-sheet',
   '/advisor-desk': '/advisor-desk',
   '/my-team': '/my-team',
   '/pipeline': '/pipeline',

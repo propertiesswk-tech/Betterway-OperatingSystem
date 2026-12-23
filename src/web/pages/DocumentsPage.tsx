@@ -100,9 +100,9 @@ export function DocumentsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Files"
-        title="All Files"
-        subtitle="Every file you can open: library uploads and the files added to enquiries, deals, tasks and case files."
+        eyebrow="Tools"
+        title="All Files & E-Signatures"
+        subtitle="Every file you may open, and the documents sent for signature."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -110,7 +110,7 @@ export function DocumentsPage() {
               className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#070E1A] text-[#D7B158] border border-[#D7B158]/40 text-xs font-semibold"
             >
               <FolderLock className="w-4 h-4" />
-              Company &amp; Staff Vault →
+              Company &amp; Staff Documents →
             </Link>
             <select
               value={category}
@@ -147,7 +147,7 @@ export function DocumentsPage() {
         }
       />
 
-      <SectionCard title={`Stored Files (${docs.length})`} subtitle="Any size. Files for a case go on the case itself (Case Logins → Document Vault).">
+      <SectionCard title={`Stored Files (${docs.length})`} subtitle="Any size. Files for a case go on the case itself (Mortgage Applications → Documents).">
         <div className="space-y-2 text-xs" data-testid="documents-library">
           {docs.length === 0 ? (
             <div className="py-8 text-center text-[var(--bwos-muted,#5E6B7B)]">No files yet.</div>

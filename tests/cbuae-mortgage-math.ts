@@ -483,7 +483,7 @@ function collectFiles(relDir: string): string[] {
   assert.equal(PIPELINE_STAGES[0].code, '01_ENQUIRY')
   assert.equal(PIPELINE_STAGES[11].code, '12_CLIENT_CARE')
   assert.equal(BUILTIN_KYC_TEMPLATES.length, 2, 'Must contain 2 built-in KYC templates')
-  assert.equal(DOCUMENT_STUDIO_TEMPLATES.length, 40, 'Must contain 40 total Document Studio + KYC templates')
+  assert.equal(DOCUMENT_STUDIO_TEMPLATES.length, 40, 'Must contain 40 total Letters & Templates + KYC templates')
   assert.equal(DEMO_MORTGAGE_SCENARIOS.length, 16, 'Must contain exactly 16 niche demo scenarios')
   assert.ok(EXCEL_SPECS.length >= 1, 'EXCEL_SPECS must be populated')
 

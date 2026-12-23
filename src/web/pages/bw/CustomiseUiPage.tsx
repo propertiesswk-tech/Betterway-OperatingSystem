@@ -66,16 +66,16 @@ const FORM_SCOPES: ReadonlyArray<{
 }> = [
   {
     scope: 'mortgage-desk-profile',
-    title: 'Mortgage Desk — Borrower & Property Profile',
+    title: 'Eligibility & Bank Offers — Client and property',
     description: 'Controls fields displayed across Eligibility, 2–3 Bank Proposal & Credit Desk.',
     builtIns: [
       { key: 'clientName', label: 'Client Full Name' },
       { key: 'residency', label: 'Residency Status' },
-      { key: 'loanProfile', label: 'Employment & Bank Profile' },
+      { key: 'loanProfile', label: 'Job and bank' },
       { key: 'propertyType', label: 'Property Type' },
       { key: 'propertyValue', label: 'Property Value (AED)' },
       { key: 'monthlyIncome', label: 'Monthly Income (AED)' },
-      { key: 'existingEmis', label: 'Existing Monthly EMIs (AED)' },
+      { key: 'existingEmis', label: 'Loan payments per month (AED)' },
       { key: 'creditCardLimits', label: 'Total Credit Card Limits (AED)' },
     ],
   },
@@ -102,7 +102,7 @@ const FORM_SCOPES: ReadonlyArray<{
       { key: 'property_value_aed', label: 'Property Value (AED)' },
       { key: 'loan_amount_aed', label: 'Loan Amount (AED)' },
       { key: 'tenure_years', label: 'Tenure (Years)' },
-      { key: 'notes', label: 'Underwriting Notes' },
+      { key: 'notes', label: 'Notes for the bank' },
     ],
   },
 ];
@@ -235,7 +235,7 @@ export function CustomiseUiPage() {
       sections: [
         {
           id: 'sample-matrix',
-          title: 'Executive 3-Bank Side-by-Side Comparison Matrix',
+          title: 'Comparison of 3 banks side by side',
           type: 'table',
           headers: ['Parameter', 'Emirates NBD', 'Dubai Islamic Bank', 'Abu Dhabi Islamic Bank'],
           rows: [
@@ -252,9 +252,9 @@ export function CustomiseUiPage() {
   return (
     <div className="space-y-5" data-testid="customise-ui-page">
       <PageHeader
-        eyebrow="Sovereign Workspace Customisation Studio"
-        title="Customise UI, Sidebar, Forms, Columns & PDFs"
-        subtitle="Full per-element Edit / Hide / Unhide control across Betterway OS navigation, KPIs, forms, tables, and A4 PDF letterheads."
+        eyebrow="Settings"
+        title="Change the Layout"
+        subtitle="Rename, hide or show menu items, cards, form fields, table columns and the printed letterhead."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canEdit && (
@@ -264,7 +264,7 @@ export function CustomiseUiPage() {
                 icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
                 onClick={() => setEditMode(!editMode)}
               >
-                {editMode ? 'Edit UI Mode: ON' : 'Live Edit UI Mode'}
+                {editMode ? 'Editing: on' : 'Edit on the page'}
               </ActionButton>
             )}
             <ActionButton
@@ -273,7 +273,7 @@ export function CustomiseUiPage() {
               icon={<Palette className="w-3.5 h-3.5" />}
               onClick={() => setDrawerOpen(true)}
             >
-              Quick Drawer
+              Quick settings
             </ActionButton>
             {canEdit && (
               <ActionButton
@@ -283,7 +283,7 @@ export function CustomiseUiPage() {
                 icon={<Save className="w-3.5 h-3.5" />}
                 onClick={() => void saveToServer()}
               >
-                {dirty ? 'Save Workspace' : 'Saved'}
+                {dirty ? 'Save for everyone' : 'Saved'}
               </ActionButton>
             )}
             <ActionButton
@@ -305,7 +305,7 @@ export function CustomiseUiPage() {
       <div className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))] text-xs font-bold">
         {(
           [
-            { id: 'theme', label: 'Theme & Widgets', icon: Palette },
+            { id: 'theme', label: 'Colours & cards', icon: Palette },
             { id: 'sidebar', label: 'Sidebar & Menu', icon: FolderOpen },
             { id: 'forms', label: 'Forms & Fields', icon: Settings2 },
             { id: 'blocks', label: 'Sections & Columns', icon: Columns },
@@ -348,7 +348,7 @@ export function CustomiseUiPage() {
                   }`}
                 >
                   <Sun className="w-5 h-5 text-[#D7B158] mb-2" />
-                  Alabaster Light (#F1EFE9)
+                  Light
                 </button>
                 <button
                   type="button"
@@ -360,7 +360,7 @@ export function CustomiseUiPage() {
                   }`}
                 >
                   <Moon className="w-5 h-5 text-[#D7B158] mb-2" />
-                  Midnight Navy Dark (#070E1A)
+                  Dark
                 </button>
               </div>
             </SectionCard>
@@ -392,7 +392,7 @@ export function CustomiseUiPage() {
                   </button>
                 </div>
                 <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer">
-                  <span>Show Live CBUAE EIBOR Ticker Strip</span>
+                  <span>Show today’s EIBOR line</span>
                   <input
                     type="checkbox"
                     checked={config.showEiborTicker}
@@ -414,8 +414,8 @@ export function CustomiseUiPage() {
           </div>
 
           <SectionCard
-            title="Page Sections, Welcome Banner & KPI Cards (Edit / Hide / Unhide)"
-            subtitle="Rename headings or hide/unhide individual KPI cards and dashboard widgets across Home, Owner Home & Dashboard."
+            title="Sections, welcome banner and number cards"
+            subtitle="Rename, hide or show the cards on Home, Owner Home and Dashboard."
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {GLOBAL_WIDGET_BLOCKS.map((blk) => {
@@ -548,7 +548,7 @@ export function CustomiseUiPage() {
       {tab === 'forms' && (
         <SectionCard
           title="Form Field Visibility, Label Renaming & Custom Fields"
-          subtitle="Configure which built-in fields appear, rename field labels, and add custom fields across Mortgage Desk & CRM forms."
+          subtitle="Configure which built-in fields appear, rename field labels, and add custom fields across Eligibility, Bank Offers & CRM forms."
         >
           <div className="space-y-3 text-xs">
             {FORM_SCOPES.map((fs) => (
@@ -600,8 +600,8 @@ export function CustomiseUiPage() {
           </SectionCard>
 
           <SectionCard
-            title="Custom Workspace Section Blocks (Owner Home & Mortgage Desk)"
-            subtitle="Build persistent notes, checklists, KPI strips, and editable data tables shown on Owner Home and Mortgage Desk."
+            title="Custom Workspace Section Blocks (Owner Home & Eligibility & Bank Offers)"
+            subtitle="Add your own notes, check lists, number cards and tables. They show on Owner Home and on Eligibility & Bank Offers."
           >
             <div className="space-y-6">
               <div>
@@ -612,7 +612,7 @@ export function CustomiseUiPage() {
               </div>
               <div className="pt-4 border-t border-[var(--bwos-border,rgba(7,14,26,0.1))]">
                 <div className="text-xs font-bold uppercase tracking-wider text-[#0E6954] mb-2">
-                  Mortgage Desk Custom Blocks
+                  Eligibility & Bank Offers Custom Blocks
                 </div>
                 <CustomSectionBlocks scope="mortgage-desk" allowAllStaff />
               </div>
@@ -634,7 +634,7 @@ export function CustomiseUiPage() {
                 icon={<Layers className="w-3.5 h-3.5" />}
                 onClick={openSamplePdfPreview}
               >
-                Open Live Test Preview
+                See a test page
               </ActionButton>
               <ActionButton
                 variant="primary"
@@ -643,7 +643,7 @@ export function CustomiseUiPage() {
                 icon={<Save className="w-3.5 h-3.5" />}
                 onClick={() => void savePdfDefaults()}
               >
-                Save PDF Defaults
+                Save letterhead settings
               </ActionButton>
             </div>
           }

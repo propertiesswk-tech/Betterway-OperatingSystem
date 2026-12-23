@@ -1,4 +1,4 @@
-import type { FastifyPluginAsync } from 'fastify'
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { q } from '../db'
 import { verifyPassword } from '../auth'
@@ -12,6 +12,7 @@ import {
   clearClientPortalCookie,
   clearDbLockout,
   getClientPortalSession,
+  isHubApplyOrigin,
   MAX_CLIENT_PORTAL_FILE_BYTES,
   resolveIntakeClientIp,
   safeFileName,
@@ -25,6 +26,7 @@ import {
   loadCaseLoginChildren,
   sanitizeCaseLoginForClient,
 } from '../domain/case-logins'
+import { receiveOnlineApplication, receiveWebsiteLead } from '../domain/online-intake'
 import { extractProxyClientIp } from '../app'
 
 const portalAuthSchema = z.object({
@@ -35,6 +37,15 @@ const portalAuthSchema = z.object({
 const portalNoteSchema = z.object({
   message: z.string().trim().min(1).max(2000),
   refId: z.string().trim().optional(),
+})
+
+const askSchema = z.object({
+  name: z.string().trim().min(2, 'Write your name').max(120),
+  phone: z.string().trim().min(7, 'Write a mobile number with the country code').max(40),
+  email: z.string().trim().email('Write a valid e-mail').max(160).optional().or(z.literal('')),
+  topic: z.string().trim().max(160).optional(),
+  message: z.string().trim().min(2, 'Write your question').max(3000),
+  eventId: z.string().trim().max(80).optional(),
 })
 
 export const clientPortalRoutes: FastifyPluginAsync = async app => {
@@ -113,6 +124,51 @@ export const clientPortalRoutes: FastifyPluginAsync = async app => {
       authenticated: true,
       application: sanitizeCaseLoginForClient(updated, docs, notes),
     })
+  })
+
+  /** Forms on hub.betterwaymortgages.ae itself: the browser origin is checked, and a hidden field catches robots. */
+  async function hubFormAllowed(req: FastifyRequest, reply: FastifyReply, name: string, limit: number): Promise<string | null> {
+    if (!isHubApplyOrigin(String(req.headers.origin ?? ''))) {
+      await reply.code(403).send({ error: 'Please use the form on hub.betterwaymortgages.ae.' })
+      return null
+    }
+    const ip = resolveIntakeClientIp(req, extractProxyClientIp)
+    const rl = await checkDbRateLimit(`portal:${name}:${ip}`, limit, 15 * 60)
+    if (!rl.allowed) {
+      reply.header('Retry-After', String(Math.max(1, Math.ceil((Date.parse(rl.resetAt) - Date.now()) / 1000))))
+      await reply.code(429).send({ error: 'This was sent several times from your connection. Please try again in 15 minutes, or call us.' })
+      return null
+    }
+    return ip
+  }
+  const isRobot = (body: unknown) => Boolean(String((body as Record<string, unknown> | null)?.website ?? '').trim())
+
+  // A client applies for a mortgage in the Hub and is signed in to their portal straight away.
+  app.post('/api/v1/portal/apply', async (req, reply) => {
+    const ip = await hubFormAllowed(req, reply, 'apply', 5)
+    if (!ip) return reply
+    if (isRobot(req.body)) return reply.code(201).send({ ok: true })
+    const { created } = receiveOnlineApplication({ sourcePage: 'Betterway Hub', ...(req.body as object) }, { clientIp: ip, consentedAt: nowIso(), channel: 'Betterway Hub Application' })
+    attachClientPortalCookie(req, reply, signClientPortalToken({ caseLoginId: created.row.id, refId: created.row.ref_id }))
+    return reply.code(201).send({
+      ok: true,
+      authenticated: true,
+      refId: created.row.ref_id,
+      application: sanitizeCaseLoginForClient(created.row, created.docs, created.notes),
+    })
+  })
+
+  // A question typed in the Hub by someone who has not applied yet.
+  app.post('/api/v1/portal/ask', async (req, reply) => {
+    const ip = await hubFormAllowed(req, reply, 'ask', 10)
+    if (!ip) return reply
+    if (isRobot(req.body)) return reply.code(201).send({ ok: true })
+    const b = askSchema.parse(req.body ?? {})
+    const res = receiveWebsiteLead(
+      { name: b.name, phone: b.phone, email: b.email, message: b.message, topic: b.topic, source: 'Betterway Hub', sourcePage: 'Betterway Hub', eventId: b.eventId },
+      { payload: JSON.stringify(b), source: 'hub_form' },
+    )
+    return reply.code(201).send({ ok: true, referenceCode: res.referenceCode })
   })
 
   app.get('/api/v1/portal/me', async (req, reply) => {

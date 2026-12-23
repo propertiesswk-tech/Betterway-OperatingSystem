@@ -92,6 +92,8 @@ jobs:
           npx tsx tests/uploads-and-statement-files.ts
           npx tsx tests/calling-lists.ts
           npx tsx tests/co-applicants.ts
+          npx tsx tests/team-activity-and-enquiries.ts
+          npx tsx tests/brand-kit.ts
       - name: Verify production server boot & /api/health against PostgreSQL 16
         env:
           NODE_ENV: production

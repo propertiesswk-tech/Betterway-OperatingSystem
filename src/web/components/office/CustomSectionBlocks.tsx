@@ -39,7 +39,7 @@ function createStarterBlock(kind: CustomSectionBlockItem['kind'], title?: string
       title: title || 'Key Reference Summary',
       items: [
         { label: 'Desk Lead', value: 'Betterway Advisory' },
-        { label: 'SLA Target', value: '24 Hours' },
+        { label: 'Target time', value: '24 Hours' },
       ],
     };
   }
@@ -63,14 +63,14 @@ function createStarterBlock(kind: CustomSectionBlockItem['kind'], title?: string
       items: [
         { label: 'Monthly Target', value: 'AED 45M' },
         { label: 'Priority Files', value: '14' },
-        { label: 'Turnaround SLA', value: '48 hrs' },
+        { label: 'Days needed', value: '48 hrs' },
       ],
     };
   }
   return {
     id,
     kind: 'note',
-    title: title || 'Custom Executive Note',
+    title: title || 'Custom Note',
     body: 'Click to edit permanent desk instructions, bank contact numbers, or compliance reminders.',
   };
 }
@@ -157,10 +157,10 @@ export function CustomSectionBlocks({
               onChange={(e) => setNewKind(e.target.value as CustomSectionBlockItem['kind'])}
               className="h-8 px-2 rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
             >
-              <option value="note">Executive Note</option>
+              <option value="note">Note</option>
               <option value="checklist">Checklist / SOP</option>
               <option value="kv">Key-Value Summary</option>
-              <option value="kpi">KPI Metric Strip</option>
+              <option value="kpi">Number cards</option>
               <option value="table">Editable Data Table</option>
             </select>
             <button
@@ -391,7 +391,7 @@ export function CustomSectionBlocks({
                     }
                     className="text-[11px] font-bold text-[#0E6954] inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <Plus className="w-3 h-3" /> Add KPI Card
+                    <Plus className="w-3 h-3" /> Add a number card
                   </button>
                 )}
               </div>

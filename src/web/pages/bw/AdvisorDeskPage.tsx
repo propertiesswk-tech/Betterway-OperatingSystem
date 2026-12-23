@@ -80,9 +80,9 @@ export function AdvisorDeskPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Origination Activity"
+        eyebrow="My Day"
         title="Advisor Desk"
-        subtitle="Daily borrower calls, case logins, valuations, NOC checkpoints & follow-up log."
+        subtitle="Your calls, follow-ups and cases for today."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh
@@ -91,13 +91,13 @@ export function AdvisorDeskPage() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatTile label="Today's Desk Entries" value={todayStats.counts?.total ?? 0} tone="emerald" icon={<Headset className="w-4 h-4" />} />
+        <StatTile label="Today’s entries" value={todayStats.counts?.total ?? 0} tone="emerald" icon={<Headset className="w-4 h-4" />} />
         <StatTile label="Contacts & Calls" value={todayStats.counts?.contact ?? 0} tone="navy" icon={<PhoneCall className="w-4 h-4" />} />
-        <StatTile label="Cases & Bank Logins" value={(todayStats.counts?.case ?? 0) + (todayStats.counts?.bank_login ?? 0)} tone="amber" />
-        <StatTile label="Today Loan Volume" value={fmtMoney(todayStats.totalLoanVolumeAed ?? 0)} tone="gold" />
+        <StatTile label="Cases & bank submissions" value={(todayStats.counts?.case ?? 0) + (todayStats.counts?.bank_login ?? 0)} tone="amber" />
+        <StatTile label="Loan amount today" value={fmtMoney(todayStats.totalLoanVolumeAed ?? 0)} tone="gold" />
       </div>
 
-      <SectionCard title="Log New Advisor Desk Entry">
+      <SectionCard title="Add an entry">
         <form onSubmit={logTouch} className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
           <select
             value={kind}
@@ -114,26 +114,26 @@ export function AdvisorDeskPage() {
             required
             value={contactName}
             onChange={(e) => setContactName(e.target.value)}
-            placeholder="Borrower Full Name"
+            placeholder="Client full name"
             className="sm:col-span-3 h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Summary Title (optional)"
+            placeholder="Short title (optional)"
             className="sm:col-span-2 h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
           <input
             type="number"
             value={loanAed}
             onChange={(e) => setLoanAed(e.target.value)}
-            placeholder="Est. Loan AED"
+            placeholder="Loan amount (AED)"
             className="sm:col-span-2 h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
           <input
             value={context}
             onChange={(e) => setContext(e.target.value)}
-            placeholder="Discussion notes & next step…"
+            placeholder="What was said and the next step…"
             className="sm:col-span-2 h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
           <div className="sm:col-span-1">
@@ -144,9 +144,9 @@ export function AdvisorDeskPage() {
         </form>
       </SectionCard>
 
-      <SectionCard title={`Recent Desk Entries (${entries.length})`}>
+      <SectionCard title={`Latest entries (${entries.length})`}>
         {entries.length === 0 ? (
-          <EmptyState title="No advisor desk entries yet" description="Log your first client touchpoint above." />
+          <EmptyState title="Nothing added yet" description="Add your first call or meeting above." />
         ) : (
           <div className="space-y-2 text-xs">
             {entries.map((entry, idx) => (

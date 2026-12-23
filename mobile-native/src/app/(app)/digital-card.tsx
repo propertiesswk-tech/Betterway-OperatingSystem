@@ -1,214 +1,211 @@
-import * as Clipboard from 'expo-clipboard';
-import QRCode from 'qrcode';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { setStringAsync, StringFormat } from 'expo-clipboard';
+import { Image } from 'expo-image';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Share, useWindowDimensions, View } from 'react-native';
 
-import { Button, Row, success, Txt } from '@/components/ui';
-import { useAuth } from '@/lib/auth';
-import { COMPANY, getActiveApiBaseUrl } from '@/lib/config';
+import { Choice, Page, useJob } from '@/components/page';
+import { Button, Card, EmptyState, Field, Row, SectionHeader, Segmented, success, Txt } from '@/components/ui';
+import { api, getAuthToken, nativeClientHeaders } from '@/lib/api';
+import { getActiveApiBaseUrl } from '@/lib/config';
+import { downloadAndShare } from '@/lib/files';
 import { radius, space, useTheme } from '@/lib/theme';
+import { useApi } from '@/lib/use-api';
 
-export default function DigitalCardScreen() {
+type Person = { slug: string; name: string; title: string; phone: string; email: string; staffNo: string; link: string; mine: boolean };
+type Design = { id: string; name: string; use: string; w: number; h: number; group: 'card' | 'profile' | 'post'; print: boolean; headline: string | null; subline: string | null };
+type Kit = { mine: string | null; people: Person[]; designs: Design[] };
+type Look = 'light' | 'dark';
+type Words = { headline: string; subline: string };
+
+const GROUPS = [
+  { value: 'card', label: 'Cards' },
+  { value: 'post', label: 'Posts' },
+  { value: 'profile', label: 'Banners' },
+] as const;
+
+/** Business cards, badge, banners and posts of every member of staff: drawn by the server, so the OS and the app show the same. */
+export default function BusinessCards() {
   const t = useTheme();
-  const { user } = useAuth();
-  const [copied, setCopied] = useState(false);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const kit = useApi<Kit>('/brand-kit', { areas: ['digital_cards', 'users'] });
+  const [slug, setSlug] = useState('');
+  const [others, setOthers] = useState(false);
+  const [find, setFind] = useState('');
+  const [look, setLook] = useState<Look>('light');
+  const [group, setGroup] = useState<Design['group']>('card');
+  const [copied, setCopied] = useState('');
+  const [busy, run] = useJob();
+  const d = kit.data;
+  const person = d?.people.find((p) => p.slug === (slug || d.mine)) ?? d?.people[0];
+  const wanted = find.trim().toLowerCase();
 
-  const slug = (user?.name || 'betterway')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  const cardUrl = `${getActiveApiBaseUrl()}/card/${encodeURIComponent(slug)}`;
-
-  const qrMatrix = useMemo(() => {
-    try {
-      const qr = QRCode.create(cardUrl, { errorCorrectionLevel: 'M' });
-      return { size: qr.modules.size, data: qr.modules.data };
-    } catch {
-      return null;
-    }
-  }, [cardUrl]);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    };
-  }, []);
-
-  const qrBox = 176;
-  const qrCell = qrMatrix ? qrBox / qrMatrix.size : 0;
-
-  const onShare = async () => {
-    await Share.share({
-      title: `${user?.name ?? 'Betterway Mortgages'} — Digital Card`,
-      message: `${user?.name ?? 'Betterway Advisor'} · ${user?.designation ?? 'Betterway Mortgages Dubai'}\n${cardUrl}`,
-      url: cardUrl,
-    }).catch(() => {});
-  };
-
-  const onCopy = async () => {
-    await Clipboard.setStringAsync(cardUrl);
+  const copy = async (what: string, text: string) => {
+    await setStringAsync(text);
     success();
-    setCopied(true);
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+    setCopied(what);
+    setTimeout(() => setCopied(''), 2000);
   };
+  const copySignature = () =>
+    run(async () => {
+      const r = await api<{ html: string }>(`/brand-kit/${encodeURIComponent(person?.slug ?? '')}/signature`);
+      await setStringAsync(r.html, { inputFormat: StringFormat.HTML });
+      setCopied('signature');
+      setTimeout(() => setCopied(''), 2000);
+    }, 'Not copied');
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }}>
-      {/* Quiet-Luxury Matte Obsidian Physical Card Preview */}
-      <View style={styles.luxuryCard}>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
-          <View style={{ flex: 1, minWidth: 160 }}>
-            <Text style={styles.wordmark}>BETTERWAY</Text>
-            <Text style={styles.subWordmark}>MORTGAGE BROKER L.L.C · DUBAI</Text>
-          </View>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>NFC · DIGITAL</Text>
-          </View>
-        </Row>
-
-        <View style={styles.goldRule} />
-
-        <View style={{ gap: 4 }}>
-          <Text style={styles.name}>{user?.name || 'Betterway Advisor'}</Text>
-          <Text style={styles.role}>{(user?.designation || 'Mortgage Advisory').toUpperCase()}</Text>
-        </View>
-
-        <View style={styles.qrFrame}>
-          {qrMatrix ? (
-            <View style={{ width: qrBox, height: qrBox }} accessibilityLabel={`QR code for ${cardUrl}`}>
-              {Array.from({ length: qrMatrix.size }, (_, y) => (
-                <View key={y} style={{ flexDirection: 'row' }}>
-                  {Array.from({ length: qrMatrix.size }, (_, x) => (
-                    <View
-                      key={x}
-                      style={{
-                        width: qrCell,
-                        height: qrCell,
-                        backgroundColor: qrMatrix.data[y * qrMatrix.size + x] ? '#101216' : '#F7F5F0',
-                      }}
-                    />
-                  ))}
-                </View>
-              ))}
-            </View>
-          ) : (
-            <Txt variant="caption" style={{ color: '#101216' }}>
-              QR unavailable
+    <Page title="Cards and pictures" subtitle="Your business card, badge, banners and posts, ready to send. A new phone number or job title shows at once." feed={kit}>
+      {d && !person ? <EmptyState icon="card" title="No card yet" body="HR or the office admin switches your card on." /> : null}
+      {d && person ? (
+        <>
+          <Card style={{ gap: 4 }}>
+            <Txt variant="h2">{person.name}</Txt>
+            <Txt tone="muted">{person.title}</Txt>
+            <Txt variant="caption" tone="muted" selectable>
+              {[person.phone, person.email].filter(Boolean).join(' · ')}
             </Txt>
-          )}
-        </View>
+            <Row style={{ flexWrap: 'wrap', gap: space.sm, marginTop: space.md }}>
+              <Button small title="Send my card" icon="send" loading={busy} onPress={() => void run(() => downloadAndShare(`/brand-kit/${encodeURIComponent(person.slug)}/share.png?look=${look}`, `${person.name}.png`, 'image/png'), 'Not sent')} />
+              <Button small title="Send the link" icon="globe" kind="secondary" onPress={() => void Share.share({ message: `${person.name}, ${person.title}\n${person.link}` }).catch(() => {})} />
+              <Button small title={copied === 'link' ? 'Copied' : 'Copy the link'} icon="copy" kind="secondary" onPress={() => void copy('link', person.link)} />
+            </Row>
+          </Card>
+          {d.people.length > 1 ? (
+            <Button small title={others ? 'Hide colleagues' : 'Show a colleague’s card'} icon="team" kind="ghost" onPress={() => setOthers((x) => !x)} style={{ alignSelf: 'flex-start' }} />
+          ) : null}
+          {others ? (
+            <View style={{ gap: space.md }}>
+              <Field label="Find a name" value={find} onChangeText={setFind} autoCorrect={false} />
+              <Choice
+                options={d.people.filter((p) => `${p.name} ${p.title}`.toLowerCase().includes(wanted)).map((p) => ({ value: p.slug, label: p.mine ? `${p.name} (me)` : p.name }))}
+                value={person.slug}
+                onChange={(v) => {
+                  setSlug(v);
+                  setOthers(false);
+                }}
+              />
+            </View>
+          ) : null}
 
-        <View style={styles.footer}>
-          <Text style={styles.contactLine}>{user?.phone || COMPANY.phone}</Text>
-          <Text style={styles.contactMuted} numberOfLines={2}>
-            {user?.email || COMPANY.email}
-          </Text>
-          <Text style={styles.licenceLine}>
-            {COMPANY.licence} · Office 603, Umm Hurair 2, Dubai
-          </Text>
-        </View>
-      </View>
+          <Segmented value={look} onChange={setLook} options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+          <Choice options={GROUPS.map((g) => ({ ...g, count: d.designs.filter((x) => x.group === g.value).length }))} value={group} onChange={setGroup} />
+          {d.designs
+            .filter((x) => x.group === group)
+            .map((x) => (
+              <DesignCard key={`${person.slug}-${x.id}`} d={x} person={person} look={look} />
+            ))}
 
-      <View style={{ gap: space.sm }}>
-        <Button title="Share Digital Card Link" icon="send" kind="primary" onPress={() => void onShare()} />
-        <Button
-          title={copied ? 'Card URL Copied ✓' : 'Copy NFC Card URL'}
-          icon="globe"
-          kind="secondary"
-          onPress={() => void onCopy()}
-        />
-      </View>
-
-      <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
-        Clients can scan this QR or tap your Matte Obsidian NFC card to save your contact directly to iPhone or Android Contacts.
-      </Txt>
-    </ScrollView>
+          <SectionHeader title="Everything else" />
+          <Button title={copied === 'signature' ? 'Copied. Paste it in your e-mail settings' : 'Copy the e-mail signature'} icon="mail" kind="secondary" onPress={() => void copySignature()} />
+          <Button
+            title="All designs in one file (ZIP)"
+            icon="download"
+            kind="secondary"
+            loading={busy}
+            onPress={() => void run(() => downloadAndShare(`/brand-kit/${encodeURIComponent(person.slug)}/all.zip`, `Betterway ${person.name}.zip`, 'application/zip'), 'Could not make the file')}
+          />
+          <Txt variant="caption" tone="faint" style={{ color: t.textFaint }}>
+            Scanning the code on a card opens your page, where a client saves your number with one tap.
+          </Txt>
+        </>
+      ) : null}
+    </Page>
   );
 }
 
-const styles = StyleSheet.create({
-  luxuryCard: {
-    backgroundColor: '#101216',
-    borderRadius: 24,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(199,169,107,0.34)',
-    gap: 18,
-  },
-  wordmark: {
-    color: '#F5F3EE',
-    fontSize: 16,
-    letterSpacing: 5,
-    fontWeight: '400',
-  },
-  subWordmark: {
-    color: '#C7A96B',
-    fontSize: 9.5,
-    letterSpacing: 3,
-    fontWeight: '600',
-    marginTop: 3,
-  },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(199,169,107,0.4)',
-  },
-  badgeText: {
-    color: '#C7A96B',
-    fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-  },
-  goldRule: {
-    width: 56,
-    height: 2,
-    backgroundColor: '#C7A96B',
-  },
-  name: {
-    color: '#F5F3EE',
-    fontSize: 24,
-    fontWeight: '600',
-    letterSpacing: -0.3,
-  },
-  role: {
-    color: '#C7A96B',
-    fontSize: 11,
-    letterSpacing: 2,
-    fontWeight: '600',
-  },
-  qrFrame: {
-    alignSelf: 'center',
-    backgroundColor: '#F7F5F0',
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(199,169,107,0.45)',
-  },
-  footer: {
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
-    paddingTop: 14,
-    gap: 3,
-  },
-  contactLine: {
-    color: '#F5F3EE',
-    fontSize: 13.5,
-    fontWeight: '600',
-  },
-  contactMuted: {
-    color: '#9CA3AF',
-    fontSize: 12.5,
-  },
-  licenceLine: {
-    color: '#C7A96B',
-    fontSize: 10.5,
-    marginTop: 4,
-    letterSpacing: 0.6,
-  },
-});
+function DesignCard({ d, person, look }: { d: Design; person: Person; look: Look }) {
+  const own = { headline: d.headline ?? '', subline: d.subline ?? '' };
+  const [words, setWords] = useState<Words | null>(null);
+  const [draft, setDraft] = useState<Words | null>(null);
+  const [busy, run] = useJob();
+  const query = (extra: Record<string, string> = {}) =>
+    Object.entries({ look, ...(words ? { headline: words.headline, subline: words.subline } : {}), ...extra })
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+  const base = `/brand-kit/${encodeURIComponent(person.slug)}`;
+  // Part of the address, so a new phone number shows at once instead of the picture kept on the phone.
+  const version = `${person.name}|${person.title}|${person.phone}|${person.email}`;
+  const print = d.id === 'card-front' || d.id === 'card-back' ? 'card' : d.id;
+  const file = `${person.name} ${d.name}`;
+  return (
+    <Card style={{ gap: space.md }}>
+      <View>
+        <Txt variant="bodyStrong">{d.name}</Txt>
+        <Txt variant="caption" tone="muted">
+          {d.use}
+        </Txt>
+      </View>
+      <Picture path={`${base}/${d.id}.png?${query({ small: '1', v: version })}`} w={d.w} h={d.h} label={`${d.name} of ${person.name}`} />
+      {draft ? (
+        <View style={{ gap: space.md }}>
+          <Field label="Big line" value={draft.headline} maxLength={90} onChangeText={(v) => setDraft({ ...draft, headline: v })} />
+          <Field label="Small line" value={draft.subline} maxLength={180} multiline onChangeText={(v) => setDraft({ ...draft, subline: v })} />
+          <Row>
+            <Button small title="Original words" kind="secondary" onPress={() => { setWords(null); setDraft(null); }} style={{ flex: 1 }} />
+            <Button small title="Show it" onPress={() => { setWords(draft); setDraft(null); }} style={{ flex: 1 }} />
+          </Row>
+        </View>
+      ) : (
+        <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+          <Button small title="Send or save" icon="send" loading={busy} onPress={() => void run(() => downloadAndShare(`${base}/${d.id}.png?${query()}`, `${file}.png`, 'image/png'), 'Not sent')} />
+          {d.print ? <Button small title="PDF for printing" icon="doc" kind="secondary" loading={busy} onPress={() => void run(() => downloadAndShare(`${base}/print/${print}.pdf?${query()}`, `${file}.pdf`, 'application/pdf'), 'Not sent')} /> : null}
+          {d.headline !== null ? <Button small title="Change the words" icon="note" kind="ghost" onPress={() => setDraft(words ?? own)} /> : null}
+        </Row>
+      )}
+    </Card>
+  );
+}
+
+const authHeaders = (): Record<string, string> => {
+  const token = getAuthToken();
+  return { ...nativeClientHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+};
+
+/** A picture from our own server, loaded with the session, in its own proportions. */
+function Picture({ path, w, h, label }: { path: string; w: number; h: number; label: string }) {
+  const t = useTheme();
+  const { height } = useWindowDimensions();
+  const uri = `${getActiveApiBaseUrl()}/api/v1${path}`;
+  const [state, setState] = useState<{ uri: string; web?: string; done?: boolean; failed?: boolean }>({ uri });
+  const now = state.uri === uri ? state : { uri };
+  // A browser cannot send the session with a picture, so the web build fetches it first.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    let href = '';
+    let gone = false;
+    fetch(uri, { headers: authHeaders() })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => {
+        href = URL.createObjectURL(b);
+        if (gone) URL.revokeObjectURL(href);
+        else setState({ uri, web: href });
+      })
+      .catch(() => !gone && setState({ uri, failed: true }));
+    return () => {
+      gone = true;
+      if (href) URL.revokeObjectURL(href);
+    };
+  }, [uri]);
+  const source = Platform.OS === 'web' ? (now.web ? { uri: now.web } : null) : { uri, headers: authHeaders() };
+  return (
+    <View style={{ width: '100%', maxHeight: height * 0.62, aspectRatio: w / h, alignSelf: 'center', borderRadius: radius.sm, overflow: 'hidden', borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+      {source && !now.failed ? (
+        <Image
+          source={source}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          contentFit="contain"
+          transition={120}
+          accessibilityLabel={label}
+          onLoad={() => setState((s) => ({ ...(s.uri === uri ? s : { uri }), done: true }))}
+          onError={() => setState({ uri, failed: true })}
+        />
+      ) : null}
+      {now.failed ? (
+        <Txt variant="caption" tone="muted">
+          This picture could not be loaded. Pull down to try again.
+        </Txt>
+      ) : !now.done ? (
+        <ActivityIndicator color={t.brand} />
+      ) : null}
+    </View>
+  );
+}

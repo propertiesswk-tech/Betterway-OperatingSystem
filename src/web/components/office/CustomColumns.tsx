@@ -165,7 +165,7 @@ export function CustomColumnsManager({
                 <input
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
-                  placeholder="New column name (e.g. RM Contact, Pre-Approval SLA)…"
+                  placeholder="New column name, for example Bank contact…"
                   className="flex-1 h-8 px-2.5 rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
                 <select

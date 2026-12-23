@@ -76,7 +76,12 @@ import { officeRecordRoutes } from './routes/office-records'
 import { staffDayRoutes } from './routes/staff-day'
 import { registerLiveDataPings } from './lib/live-data'
 import { coldCallingRoutes } from './routes/cold-calling'
+import { attendanceSheetRoutes } from './routes/attendance-sheet'
 import { callingListRoutes } from './routes/calling-lists'
+import { brandKitRoutes } from './routes/brand-kit'
+import { enquiryDeskRoutes } from './routes/enquiry-desk'
+import { staffMoneyRoutes } from './routes/staff-money'
+import { teamDeskRoutes } from './routes/team-desk'
 import { permanentRefRoutes } from './routes/permanent-ref'
 import { meetingsRoutes } from './routes/meetings'
 import { googleWorkspaceRoutes } from './routes/google-workspace'
@@ -262,6 +267,7 @@ const TEMP_PASSWORD_PATHS = new Set([
 
 const PUBLIC_PREFIX_PATHS = [
   '/api/v1/intake/',
+  '/api/v1/live-chat/',
   '/api/v1/public/',
   '/api/public/',
   '/api/v1/portal/',
@@ -769,6 +775,11 @@ export async function buildApp(
   await app.register(staffDayRoutes)
   await app.register(coldCallingRoutes)
   await app.register(callingListRoutes)
+  await app.register(enquiryDeskRoutes)
+  await app.register(brandKitRoutes)
+  await app.register(teamDeskRoutes)
+  await app.register(staffMoneyRoutes)
+  await app.register(attendanceSheetRoutes)
   await app.register(permanentRefRoutes)
   await app.register(meetingsRoutes)
   await app.register(googleWorkspaceRoutes)
@@ -800,6 +811,10 @@ export async function buildApp(
       prefix: '/',
       wildcard: false,
       index: false,
+      // The logo in an e-mail signature is loaded by the reader's web mail, so other sites may show our brand pictures.
+      setHeaders: (res, file) => {
+        if (file.startsWith(path.join(staticRoot, 'brand') + path.sep)) res.header('Cross-Origin-Resource-Policy', 'cross-origin')
+      },
     })
 
     const sendInsideHtml = (reply: FastifyReply) => {

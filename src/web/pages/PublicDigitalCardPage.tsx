@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Download, Globe, Mail, MapPin, PhoneCall } from 'lucide-react';
+import { Download, Globe, Mail, MapPin, MessageCircle, PhoneCall } from 'lucide-react';
 import { BwLogo } from '../components/BwBrand';
 import { StaffPhoto } from '../components/ui/staff-photo';
 import { apiGet } from '../lib/api';
 import { BW_COMPANY_ADDRESS, BW_COMPANY_EMAIL, BW_COMPANY_NAME, BW_COMPANY_PHONE, BW_COMPANY_PRIMARY_WEBSITE } from '@shared/corporate-footer';
-import { ActionButton, CorporateFooterBar } from '../ui/kit';
+import { phoneText } from '@shared/phone';
+import { CorporateFooterBar } from '../ui/kit';
 
 interface PublicCard {
   name: string;
@@ -32,54 +33,47 @@ export function PublicDigitalCardPage() {
   const phone = card?.phone || BW_COMPANY_PHONE;
   const email = card?.email || BW_COMPANY_EMAIL;
 
+  const digits = phone.replace(/\D/g, '');
+  const row = 'flex min-h-12 items-center gap-3 border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] py-3 text-sm last:border-b-0';
+  const icon = 'h-4 w-4 shrink-0 text-[#0E6954]';
+
   return (
-    <div className="min-h-screen bg-[var(--bwos-bg,#F1EFE9)] text-[var(--bwos-ink,#070E1A)] p-4 sm:p-8 flex flex-col items-center justify-center">
-      <div className="w-full max-w-md rounded-3xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))] overflow-hidden shadow-xl">
-        <div className="bg-[#070E1A] text-white p-6 text-center space-y-3">
-          <div className="flex justify-center">
-            <BwLogo variant="nav" style={{ height: 24 }} tone="dark" />
-          </div>
-          {card && (
-            <div className="flex justify-center pt-2">
-              <StaffPhoto name={card.name} photo={card.photo || undefined} size={84} />
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F1EFE9] p-4 text-[#070E1A] sm:p-8">
+      <main className="w-full max-w-md overflow-hidden rounded-2xl border border-[rgba(7,14,26,0.1)] bg-white shadow-xl">
+        <div className="bg-[#070E1A] px-7 py-8">
+          <BwLogo tone="dark" style={{ height: 40 }} />
+        </div>
+        <div className="p-7">
+          <div className="flex items-start gap-4">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-2xl font-bold leading-tight">{card ? card.name : missing ? BW_COMPANY_NAME : ' '}</h1>
+              <p className="mt-1 text-sm font-semibold text-[#0E6954]">{card ? card.title : missing ? 'This card is no longer active. You can reach the office here.' : ' '}</p>
             </div>
-          )}
-          <div>
-            <h1 className="text-xl font-bold">{card ? card.name : missing ? BW_COMPANY_NAME : 'Loading…'}</h1>
-            <p className="text-xs text-[#D7B158] font-semibold mt-0.5">
-              {card ? card.title : missing ? 'This business card is no longer active. You can reach the office here.' : ' '}
-            </p>
+            {card?.photo && <StaffPhoto name={card.name} photo={card.photo} size={72} />}
           </div>
-        </div>
 
-        <div className="p-6 space-y-3 text-xs">
-          <a href={`tel:${phone.replace(/[^+\d]/g, '')}`} className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] hover:border-[#0E6954] border border-transparent">
-            <PhoneCall className="w-4 h-4 text-[#0E6954]" />
-            <span className="font-semibold">{phone}</span>
-          </a>
-          <a href={`mailto:${email}`} className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-            <Mail className="w-4 h-4 text-[#0E6954]" />
-            <span>{email}</span>
-          </a>
-          <div className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-            <MapPin className="w-4 h-4 text-[#0E6954] shrink-0" />
-            <span>{BW_COMPANY_ADDRESS}</span>
-          </div>
-          <a href={`https://${BW_COMPANY_PRIMARY_WEBSITE}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-            <Globe className="w-4 h-4 text-[#0E6954]" />
-            <span>{BW_COMPANY_PRIMARY_WEBSITE}</span>
-          </a>
-
-          {card && (
-            <a href={`/api/v1/public/vcard/${encodeURIComponent(slug)}`} download className="block">
-              <ActionButton variant="primary" size="lg" className="w-full mt-2" icon={<Download className="w-4 h-4" />}>
-                Save contact
-              </ActionButton>
+          <div className="mt-6 grid grid-cols-2 gap-2.5">
+            {card && (
+              <a href={`/api/v1/public/vcard/${encodeURIComponent(slug)}`} download className="col-span-2 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#0E6954] text-sm font-semibold text-white hover:bg-[#0b5645]">
+                <Download className="h-4 w-4" /> Save contact
+              </a>
+            )}
+            <a href={`tel:+${digits}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[rgba(7,14,26,0.16)] text-sm font-semibold hover:bg-[#F6F4EF]">
+              <PhoneCall className={icon} /> Call
             </a>
-          )}
-        </div>
-      </div>
+            <a href={`https://wa.me/${digits}`} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[rgba(7,14,26,0.16)] text-sm font-semibold hover:bg-[#F6F4EF]">
+              <MessageCircle className={icon} /> WhatsApp
+            </a>
+          </div>
 
+          <div className="mt-5">
+            <p className={row}><PhoneCall className={icon} /> {phoneText(phone)}</p>
+            <a href={`mailto:${email}`} className={`${row} break-all hover:text-[#0E6954]`}><Mail className={icon} /> {email}</a>
+            <a href={`https://${BW_COMPANY_PRIMARY_WEBSITE}`} target="_blank" rel="noreferrer" className={`${row} hover:text-[#0E6954]`}><Globe className={icon} /> {BW_COMPANY_PRIMARY_WEBSITE}</a>
+            <p className={row}><MapPin className={icon} /> {BW_COMPANY_ADDRESS}</p>
+          </div>
+        </div>
+      </main>
       <div className="w-full max-w-md">
         <CorporateFooterBar compact />
       </div>

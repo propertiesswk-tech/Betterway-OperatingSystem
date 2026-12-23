@@ -3,7 +3,7 @@ import { CheckCircle2, X } from 'lucide-react';
 import { apiPost } from '../../lib/api';
 import { extractErrorMessage } from '../../lib/http-messages';
 import type { PartnerSession } from './types';
-import { Field, GhostButton, GoldButton, inputClass, PP } from './ui';
+import { Field, QuietButton, MainButton, inputClass, PP } from './ui';
 
 export function ReferClientDialog({
   session,
@@ -96,8 +96,8 @@ export function ReferClientDialog({
             Reference <span className="font-mono font-semibold" style={{ color: PP.ink }}>{done}</span>. It is time-stamped to you and now shows under Clients.
           </p>
           <div className="mt-6 flex justify-center gap-2">
-            <GhostButton onClick={reset}>Refer another</GhostButton>
-            <GoldButton onClick={() => ref.current?.close()}>Done</GoldButton>
+            <QuietButton onClick={reset}>Refer another</QuietButton>
+            <MainButton onClick={() => ref.current?.close()}>Done</MainButton>
           </div>
         </div>
       ) : (
@@ -133,8 +133,8 @@ export function ReferClientDialog({
           )}
           {err && <p className="text-[13px]" role="alert" style={{ color: '#8A2A17' }}>{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
-            <GhostButton onClick={() => ref.current?.close()}>Cancel</GhostButton>
-            <GoldButton type="submit" disabled={busy || !consent}>{busy ? 'Sending…' : 'Send referral'}</GoldButton>
+            <QuietButton onClick={() => ref.current?.close()}>Cancel</QuietButton>
+            <MainButton type="submit" disabled={busy || !consent}>{busy ? 'Sending…' : 'Send referral'}</MainButton>
           </div>
         </form>
       )}

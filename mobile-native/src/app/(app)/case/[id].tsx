@@ -180,7 +180,7 @@ export default function CaseDetail() {
 
                 {/* Expandable Client & Property Dossier */}
                 <View style={styles.dossierBox}>
-                  <Txt variant="bodyStrong">Case Dossier</Txt>
+                  <Txt variant="bodyStrong">Case details</Txt>
                   <Txt variant="caption" tone="muted" style={{ marginTop: 4 }}>
                     {humanize(c.residency_status)} borrower applying for {c.mortgage_type} financing in {locationLabel}.
                   </Txt>
@@ -345,7 +345,7 @@ export default function CaseDetail() {
 
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
         <SirenActionCapsule
-          label={next ? `Move to ${next.label}` : 'Change Pipeline Stage'}
+          label={next ? `Move to ${next.label}` : 'Change the step'}
           icon="arrow"
           onPress={() => router.push({ pathname: '/advance', params: { id: c.id } })}
         />

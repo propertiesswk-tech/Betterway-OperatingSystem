@@ -218,7 +218,7 @@ export default function NewChat() {
             <TextInput
               value={extCompany}
               onChangeText={setExtCompany}
-              placeholder="e.g. Emirates NBD Mortgage Desk / Marina Realty"
+              placeholder="e.g. Emirates NBD Eligibility & Bank Offers / Marina Realty"
               placeholderTextColor="#94A3B8"
               style={styles.input}
             />

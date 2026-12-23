@@ -312,7 +312,7 @@ export const mortgageDeskRoutes: FastifyPluginAsync = async app => {
           mortgage_case_id: parsed.mortgageCaseId ?? null,
           lead_id: parsed.leadId ?? null,
           party_id: parsed.partyId ?? null,
-          client_name: parsed.clientName || 'Mortgage Desk Client',
+          client_name: parsed.clientName || 'Client',
           advisor_id: req.user!.id,
           property_value_aed: parsed.propertyValueAed,
           loan_amount_aed: primaryLoan,

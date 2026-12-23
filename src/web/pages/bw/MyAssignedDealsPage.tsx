@@ -24,7 +24,7 @@ export function MyAssignedDealsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Advisor Portfolio" title="My Assigned Deals" subtitle={`Active borrower files managed by ${user?.name || 'your desk'}.`} />
+      <PageHeader eyebrow="My Day" title="My Cases" subtitle={`Active borrower files managed by ${user?.name || 'your desk'}.`} />
       <SectionCard title={`My Portfolio (${deals.length})`} actions={<Briefcase className="w-4 h-4 text-[#0E6954]" />}>
         <div className="space-y-2 text-xs">
           {deals.map((d, i) => (

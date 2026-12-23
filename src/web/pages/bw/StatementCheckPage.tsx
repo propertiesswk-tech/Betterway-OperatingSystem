@@ -8,7 +8,7 @@ import { useToast } from '../../lib/toast';
 import { ActionButton, EmptyState, PageHeader, SectionCard, SkeletonRows } from '../../ui/kit';
 import { StatementCtoPanel } from '../../components/mortgage/StatementCtoPanel';
 
-// CTO Statement Check: every case with the result of its bank statements against the case's requirements
+// Bank Statement Check: every case with the result of its bank statements against the case's requirements
 // (salary, months covered, debts, DBR, returned cheques, cash turnover and the down payment), and the CTO window.
 // Open a case here with ?case=<id>.
 
@@ -142,8 +142,8 @@ export function StatementCheckPage() {
   return (
     <div className="space-y-5" data-testid="statement-check-page">
       <PageHeader
-        eyebrow="Step 04 · Collect Papers"
-        title="CTO Statement Check"
+        eyebrow="Leads & Cases"
+        title="Bank Statement Check"
         subtitle="Add the client's bank statements to a case and see whether they meet its requirements: salary each month and its amount, employer, months covered, existing debts, DBR, returned cheques, cash turnover and the down payment."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => void load()} loading={loading}>
@@ -193,7 +193,7 @@ export function StatementCheckPage() {
           <EmptyState
             icon={<FileSearch className="w-6 h-6" />}
             title={cases.length ? 'No cases in this view' : 'No cases yet'}
-            description={cases.length ? 'Try another filter or search.' : 'Cases appear here once they are on the Deals Board.'}
+            description={cases.length ? 'Try another filter or search.' : 'Cases appear here once they are on the All Mortgage Cases.'}
           />
         ) : (
           <div className="overflow-x-auto">
@@ -204,7 +204,7 @@ export function StatementCheckPage() {
                   <th className="px-3 py-2.5 font-semibold">Stage</th>
                   <th className="px-3 py-2.5 font-semibold text-right">Loan</th>
                   <th className="px-3 py-2.5 font-semibold text-right">Statements</th>
-                  <th className="px-3 py-2.5 font-semibold text-right">CTO / month</th>
+                  <th className="px-3 py-2.5 font-semibold text-right">Received / month</th>
                   <th className="px-3 py-2.5 font-semibold text-right">Avg balance</th>
                   <th className="px-3 py-2.5 font-semibold">Requirements</th>
                   <th className="px-4 py-2.5" />
@@ -239,7 +239,7 @@ export function StatementCheckPage() {
                       </td>
                       <td className="px-4 py-2.5 text-right">
                         <ActionButton size="sm" variant={r === 'none' ? 'primary' : 'secondary'} onClick={() => openCase(c.id)}>
-                          {r === 'none' ? 'Add statements' : 'Open CTO'}
+                          {r === 'none' ? 'Add statements' : 'Open the statements'}
                         </ActionButton>
                       </td>
                     </tr>

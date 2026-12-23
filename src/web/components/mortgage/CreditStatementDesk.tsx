@@ -207,7 +207,7 @@ export function CreditStatementDesk({
   function openCombinedAuditStudio() {
     const ref = permanentRef || `BW-REF-${new Date().getFullYear()}-CREDIT`;
     onOpenStudio({
-      title: `Credit & Bank Statement Underwriting Audit — ${clientName}`,
+      title: `Credit & Bank Statement Check: ${clientName}`,
       docCategory: 'CREDIT & STATEMENT ANALYSIS DESK',
       referenceCode: ref,
       clientName,
@@ -242,7 +242,7 @@ export function CreditStatementDesk({
         },
         {
           id: 'cto-summary',
-          title: '6-Month Credit Turnover (CTO) Statement Analysis',
+          title: 'Money received in the last 6 months',
           type: 'table',
           headers: ['Month', 'Monthly Credits (AED)', 'Bounced Cheques', 'Outlier Flag'],
           rows: parsedCtoRows.map((r) => [
@@ -262,7 +262,7 @@ export function CreditStatementDesk({
             { label: '31-Day Daily Closing Average', value: fmtMoney(avgBalStats.dailyAvg) },
             { label: '31-Day Lowest Closing Dip', value: fmtMoney(avgBalStats.dailyMin) },
             { label: 'Liquidity Coverage Ratio (vs Est. EMI)', value: `${avgBalStats.liquidityMonths} months` },
-            { label: 'CTO Assessed Monthly Income', value: `${fmtMoney(ctoStats.assessedMonthlyIncome)}/mo (${ctoMarginPct}% margin × ${ctoSharePct}% share)` },
+            { label: 'Monthly income from the statements', value: `${fmtMoney(ctoStats.assessedMonthlyIncome)}/mo (${ctoMarginPct}% margin × ${ctoSharePct}% share)` },
           ],
         },
         {
@@ -299,7 +299,7 @@ export function CreditStatementDesk({
           tabs={[
             { id: 'liabilities', label: 'Liabilities & Card Reducer', count: cards.length + loans.length },
             { id: 'kyc', label: 'KYC & Analyst Checklist', count: kycDoneCount + analystDoneCount },
-            { id: 'cto', label: '6-Month CTO Parser', count: parsedCtoRows.length },
+            { id: 'cto', label: 'Read 6 months of statements', count: parsedCtoRows.length },
             { id: 'avgbal', label: '12M Avg & 31-Day Balance', count: dailySeries.length },
           ]}
         />
@@ -310,7 +310,7 @@ export function CreditStatementDesk({
           onClick={openCombinedAuditStudio}
           data-testid="open-credit-audit-studio"
         >
-          Combined Credit Audit Report
+          Full credit report
         </CorporateActionButton>
       </div>
 
@@ -329,7 +329,7 @@ export function CreditStatementDesk({
           tone="gold"
         />
         <MetricTile
-          label="CTO Eligible Avg / Mo"
+          label="Average counted per month"
           value={fmtMoney(ctoStats.adjustedAvg)}
           hint={`Assessed income: ${fmtMoney(ctoStats.assessedMonthlyIncome)}/mo`}
           tone="navy"
@@ -501,10 +501,10 @@ export function CreditStatementDesk({
               ))}
             </div>
 
-            {/* Live DBR Visual Impact Bar */}
+            {/* LiveR Visual Impact Bar */}
             <div className="pt-2 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] space-y-2">
               <div className="flex justify-between text-[11px] font-semibold">
-                <span>Live DBR Impact (Income: {fmtMoney(monthlyIncomeAed)}/mo)</span>
+                <span>LiveR Impact (Income: {fmtMoney(monthlyIncomeAed)}/mo)</span>
                 <span className="font-mono">
                   {currentDbrPct}% → <strong className="text-[#0E6954]">{newDbrPct}%</strong> (50% Cap)
                 </span>
@@ -597,7 +597,7 @@ export function CreditStatementDesk({
       {subTab === 'cto' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
           <div className="lg:col-span-5 rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface,#FFFFFF)] p-4 space-y-3">
-            <h3 className="font-bold text-sm">6-Month Bank Credit Turnover (CTO) Paste Parser</h3>
+            <h3 className="font-bold text-sm">Paste 6 months of statement lines</h3>
             <p className="text-[11px] opacity-75">
               Paste raw monthly credit totals from e-Statements (one month per line, e.g. <code>Sep 2026 | 428,900 | bounces: 0</code>). Outliers (&gt;40% spike/drop) &amp; bounced cheques are flagged automatically.
             </p>
@@ -648,7 +648,7 @@ export function CreditStatementDesk({
                     <th className="py-1.5 px-2">Month</th>
                     <th className="py-1.5 px-2">Credits (AED)</th>
                     <th className="py-1.5 px-2">Bounces</th>
-                    <th className="py-1.5 px-2">Underwriting Flag</th>
+                    <th className="py-1.5 px-2">Point to check</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">

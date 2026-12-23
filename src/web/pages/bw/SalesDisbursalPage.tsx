@@ -20,15 +20,15 @@ type ClosingTabKey =
   | 'withdrawals';
 
 const CLOSING_TABS: Array<{ id: ClosingTabKey; label: string; entity: string; titleField: string; amountField?: string; dateField?: string }> = [
-  { id: 'mandates', label: 'Mandate & KFS', entity: 'client_mandates', titleField: 'mandate_no', amountField: 'requested_loan_aed', dateField: 'mandate_date' },
+  { id: 'mandates', label: 'Client Agreement & KFS', entity: 'client_mandates', titleField: 'mandate_no', amountField: 'requested_loan_aed', dateField: 'mandate_date' },
   { id: 'consultations', label: 'Bank Consultations', entity: 'bank_consultations', titleField: 'consultation_no', dateField: 'scheduled_at' },
   { id: 'preapprovals', label: 'Pre-Approval Offers', entity: 'bank_submissions', titleField: 'submission_no', amountField: 'loan_amount_aed', dateField: 'aip_expiry_date' },
   { id: 'form_f', label: 'Form F', entity: 'contracts', titleField: 'contract_no', amountField: 'property_price_aed', dateField: 'signed_date' },
   { id: 'nocs', label: 'Developer NOC', entity: 'developer_nocs', titleField: 'noc_no', amountField: 'soa_balance_aed', dateField: 'issued_date' },
-  { id: 'dld', label: 'DLD Mortgage Reg', entity: 'dld_mortgage_filings', titleField: 'filing_no', amountField: 'fee_amount', dateField: 'due_date' },
-  { id: 'fols', label: 'FOLs', entity: 'fol_records', titleField: 'fol_no', amountField: 'approved_loan_aed', dateField: 'expiry_date' },
-  { id: 'ratereset', label: 'Rate-Reset Watch', entity: 'rate_reset_schedules', titleField: 'schedule_no', amountField: 'loan_amount_aed', dateField: 'fixed_end_date' },
-  { id: 'cheques', label: 'Manager Cheques', entity: 'manager_cheques', titleField: 'cheque_no', amountField: 'amount_aed', dateField: 'trustee_date' },
+  { id: 'dld', label: 'Property Transfer', entity: 'dld_mortgage_filings', titleField: 'filing_no', amountField: 'fee_amount', dateField: 'due_date' },
+  { id: 'fols', label: 'Final Offers', entity: 'fol_records', titleField: 'fol_no', amountField: 'approved_loan_aed', dateField: 'expiry_date' },
+  { id: 'ratereset', label: 'Fixed Rate Ending', entity: 'rate_reset_schedules', titleField: 'schedule_no', amountField: 'loan_amount_aed', dateField: 'fixed_end_date' },
+  { id: 'cheques', label: 'Manager’s Cheques', entity: 'manager_cheques', titleField: 'cheque_no', amountField: 'amount_aed', dateField: 'trustee_date' },
   { id: 'withdrawals', label: 'Withdrawals', entity: 'deal_withdrawals', titleField: 'withdrawal_no', amountField: 'refundable_amount_to_client' },
 ];
 
@@ -71,9 +71,9 @@ export function SalesDisbursalPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Closing & Disbursal Desk"
-        title="Sales, Closing & Disbursal Workbench"
-        subtitle="End-to-end UAE mortgage execution across Mandates, Consultations, AIPs, Form F, Developer e-NOC, DLD Mortgage Reg, FOLs, Cheques & Rate-Reset Watch."
+        eyebrow="Leads & Cases"
+        title="Approval to Payout"
+        subtitle="Everything between the bank’s approval and the loan being paid: agreement, Form F, developer NOC, valuation, final offer, cheques and transfer."
         actions={
           <div className="flex items-center gap-2">
             <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={loadTab}>
@@ -90,7 +90,7 @@ export function SalesDisbursalPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatTile label="Disbursed & Care Cases" value={disbursed.length} tone="emerald" icon={<Landmark className="w-4 h-4" />} />
-        <StatTile label="Disbursed Volume" value={fmtCompactMoney(totalVol)} tone="gold" icon={<TrendingUp className="w-4 h-4" />} />
+        <StatTile label="Loans paid out" value={fmtCompactMoney(totalVol)} tone="gold" icon={<TrendingUp className="w-4 h-4" />} />
         <StatTile label="Est. Bank DSA (0.85%)" value={fmtCompactMoney(totalVol * 0.0085)} tone="navy" />
       </div>
 

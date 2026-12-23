@@ -12,7 +12,7 @@
   - **80% Calm Editorial Surfaces:** Warm Alabaster Paper (`#F1EFE9`), Pure White (`#FFFFFF`), and 1px hairlines (`#DEDAD0`).
   - **15% Midnight Banking Navy Authority:** Deep Midnight Navy (`#070E1A`) and Elevated Card Navy (`#0C1524`).
   - **5% Sovereign Gold & Emerald:** Champagne Gold (`#D7B158`) and WCAG-AA Sovereign Emerald (`#0E6954` / `#179373`).
-- **Typography:** `IBM Plex Sans` for text and `Switzer` for headings, with tabular numerals (`tabular-nums`) for all AED amounts, EMIs, LTVs, and DBRs; `IBM Plex Sans Arabic` for RTL Arabic; `IBM Plex Mono` for Case Login reference IDs, EIBOR rates, and IBANs.
+- **Typography:** `IBM Plex Sans` for text and `Switzer` for headings, with tabular numerals (`tabular-nums`) for all AED amounts, EMIs, LTVs, and DBRs; `IBM Plex Sans Arabic` for RTL Arabic; `IBM Plex Mono` for Mortgage Application reference IDs, EIBOR rates, and IBANs.
 - **Official Corporate Credentials:**
   - Legal Name: `Betterway Mortgage Broker L.L.C` (Trading as `Betterway Mortgages`)
   - Dubai DET Licence: `1193921` (`DUL CC5804`) — Activity: `Mortgage Broker`
@@ -27,7 +27,7 @@
 
 1. **Leads:** Prospects captured from any acquisition channel (Website, Property Finder, Bayut, WhatsApp, Referral, Partner Agency, Walk-in, Phone Call).
 2. **Enquiry:** Qualified borrower entering CBUAE eligibility modeling, DBR stress testing, CTO/audited profit underwriting, and 3-bank product comparison.
-3. **Client (Case Login):** Committed borrower advancing to bank submission with an official Case Login Reference ID (`BW-LGN-YYYY-XXXXXX`), 12-stage application pipeline (`01` Enquiry → `12` Client Care), Main Applicant + optional Co-Borrower KYC & mirrored document checklist, and isolated Client Portal.
+3. **Client (Mortgage Application):** Committed borrower advancing to bank submission with an official Mortgage Application Reference ID (`BW-LGN-YYYY-XXXXXX`), 12-stage application pipeline (`01` Enquiry → `12` Client Care), Main Applicant + optional Co-Borrower KYC & mirrored document checklist, and isolated Client Portal.
 
 ---
 
@@ -56,7 +56,7 @@
 
 ## 4. Access Isolation & Governance Locks
 
-- **Case Login Creator Isolation:** Each Case Login created by an Advisor is open only to its creator, its assigned coordinator and the leadership / Co-Owner roles; website online applications assign cleanly to the advisory desk (`TEAM_MANAGER`).
+- **Mortgage Application Creator Isolation:** Each Mortgage Application created by an Advisor is open only to its creator, its assigned coordinator and the leadership / Co-Owner roles; website online applications assign cleanly to the advisory desk (`TEAM_MANAGER`).
 - **Co-Owner Equality & Dual Quorum:** Both Co-Owner (`OWNER`) accounts have equal executive visibility, isolated `private_to_owner_id` Privacy Fast Track lanes, and mandatory **2-of-2 Co-Owner approval** before permanent Delete Bin purges or commission/partner payouts release.
 - **Single-Application Client Portal (`/portal`):** Cryptographically isolated to the client's own `caseLoginId` and `refId`, protected by scrypt credentials and DB-backed lockouts.
 - **Partner Portal (`/partner-portal`, `hub.betterwaymortgages.ae`):** Approved partners see only the client's first name, pipeline stage, loan amount and payout status. The lender's name appears only when an Owner or partner admin switches it on for that partner.

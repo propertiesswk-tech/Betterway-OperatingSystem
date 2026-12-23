@@ -243,7 +243,7 @@ export function InvoiceDesignerPage() {
         notes: footerNote,
       });
       if (res?.invoice?.invoice_no) setInvoiceNo(res.invoice.invoice_no);
-      toast.success('Bilingual invoice saved to Invoices Ledger');
+      toast.success('Invoice saved');
       loadAll();
     } catch (err) {
       toast.error(err);
@@ -319,19 +319,19 @@ export function InvoiceDesignerPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="FTA Bilingual Tax Invoicing (فاتورة ضريبية)"
-        title="Bilingual Tax Invoice Studio"
-        subtitle="Generate UAE FTA 5% VAT Tax Invoices, Proforma Invoices, Bank Commission Claims & Credit Notes with automatic AED words & permanent BW-REF."
+        eyebrow="Accounts & Compliance"
+        title="Invoice Design"
+        subtitle="Make a tax invoice, proforma, commission claim or credit note in English and Arabic, with 5% VAT."
         actions={
           <div className="flex flex-wrap gap-2">
             <ActionButton variant="secondary" size="sm" icon={<Settings2 className="w-3.5 h-3.5" />} onClick={() => setShowConfig((v) => !v)}>
-              TRN &amp; IBAN Settings
+              Tax number &amp; bank account
             </ActionButton>
             <ActionButton variant="primary" size="sm" loading={busy} icon={<Save className="w-3.5 h-3.5" />} onClick={saveToLedger}>
-              Save to Invoices Ledger
+              Save invoice
             </ActionButton>
             <ActionButton variant="gold" size="sm" icon={<Eye className="w-3.5 h-3.5" />} onClick={() => setStudioOpen(true)}>
-              A4 PDF / Word / PNG Studio
+              Print, PDF or Word
             </ActionButton>
           </div>
         }
@@ -363,7 +363,7 @@ export function InvoiceDesignerPage() {
             </div>
             <div className="flex items-end">
               <ActionButton type="submit" variant="primary" size="sm" icon={<Save className="w-3.5 h-3.5" />}>
-                Save TRN &amp; IBAN
+                Save tax number &amp; account
               </ActionButton>
             </div>
           </form>
@@ -437,7 +437,7 @@ export function InvoiceDesignerPage() {
                 <input value={billToCompany} onChange={(e) => setBillToCompany(e.target.value)} className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
               </div>
               <div>
-                <label className="block font-semibold mb-1">Recipient Contact / Desk</label>
+                <label className="block font-semibold mb-1">Contact person</label>
                 <input value={billToContact} onChange={(e) => setBillToContact(e.target.value)} className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
               </div>
               <div>
@@ -542,8 +542,8 @@ export function InvoiceDesignerPage() {
 
         {/* Right: Live Bilingual Invoice Preview & Saved Ledger */}
         <div className="lg:col-span-5 space-y-4">
-          <SectionCard title="Live Bilingual FTA Tax Invoice Preview">
-            <div className="p-5 rounded-xl bg-white text-[#070E1A] border border-slate-200 space-y-3 text-xs">
+          <SectionCard title="Tax invoice preview (English and Arabic)">
+            <div data-keep-white className="p-5 rounded-xl bg-white text-[#070E1A] border border-slate-200 space-y-3 text-xs">
               <div className="flex items-start justify-between gap-2 pb-3 border-b-2 border-[#D7B158]">
                 <div>
                   <div className="text-sm font-extrabold">{BW_COMPANY_NAME}</div>
@@ -597,11 +597,11 @@ export function InvoiceDesignerPage() {
             </div>
           </SectionCard>
 
-          <SectionCard title={`Saved Invoices Ledger (${savedInvoices.length})`}>
+          <SectionCard title={`Saved invoices (${savedInvoices.length})`}>
             <div className="space-y-2 text-xs max-h-64 overflow-y-auto">
               {savedInvoices.length === 0 && (
                 <div className="text-[var(--bwos-muted,#516075)] text-center py-4">
-                  No saved invoices yet. Click “Save to Invoices Ledger” above.
+                  No saved invoices yet. Click “Save invoice” above.
                 </div>
               )}
               {savedInvoices.map((inv) => (

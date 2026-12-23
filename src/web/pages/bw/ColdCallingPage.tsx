@@ -93,7 +93,7 @@ const STATUS_OPTIONS: Array<{ value: ColdCallStatus; label: string }> = [
   { value: 'interested', label: 'Interested' },
   { value: 'not_interested', label: 'Not Interested' },
   { value: 'dnc', label: 'DNC / Do Not Call' },
-  { value: 'converted', label: 'Converted (BW-REF)' },
+  { value: 'converted', label: 'Became leads' },
 ];
 
 const STATUS_LABELS: Record<ColdCallStatus, string> = Object.fromEntries(
@@ -425,8 +425,8 @@ export function ColdCallingPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Outbound Refinance & Acquisition Desk"
-        title={viewMode === 'followups' ? 'Cold Calling · Follow-Ups Queue' : 'Cold Calling Dialing Sheet'}
+        eyebrow="New clients and refinance calls"
+        title={viewMode === 'followups' ? 'Cold Calling · Follow-ups' : 'Cold Calling Call sheet'}
         subtitle="Your call list for today: call or message, note the result, plan callbacks and turn a contact into a lead."
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -436,7 +436,7 @@ export function ColdCallingPage() {
               icon={<Upload className="w-3.5 h-3.5" />}
               onClick={() => setBulkOpen(true)}
             >
-              Bulk Paste / CSV Import
+              Add many numbers
             </CorporateActionButton>
             <CorporateActionButton
               variant="secondary"
@@ -453,7 +453,7 @@ export function ColdCallingPage() {
       {/* Sovereign KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <SpotlightSurface className="rounded-[18px]">
-          <MetricTile label="Total Dial List" value={summary.total} hint={`${summary.newCount} untouched · ${listNames.length} batches`} tone="navy" />
+          <MetricTile label="Numbers to call" value={summary.total} hint={`${summary.newCount} untouched · ${listNames.length} batches`} tone="navy" />
         </SpotlightSurface>
         <SpotlightSurface className="rounded-[18px]">
           <MetricTile
@@ -466,15 +466,15 @@ export function ColdCallingPage() {
                 )}
               </span>
             }
-            hint="Immediate red-alert follow-up"
+            hint="Call these first"
             tone="red"
           />
         </SpotlightSurface>
         <SpotlightSurface className="rounded-[18px]">
-          <MetricTile label="Today Follow-Ups" value={summary.todayFollowUps} hint={`${summary.followUpTotal} total scheduled`} tone="gold" />
+          <MetricTile label="Follow-ups today" value={summary.todayFollowUps} hint={`${summary.followUpTotal} total scheduled`} tone="gold" />
         </SpotlightSurface>
         <SpotlightSurface className="rounded-[18px]">
-          <MetricTile label="Converted to BW-REF" value={summary.converted} hint={`${summary.interested} warm interested`} tone="emerald" />
+          <MetricTile label="Became leads" value={summary.converted} hint={`${summary.interested} warm interested`} tone="emerald" />
         </SpotlightSurface>
       </div>
 
@@ -485,10 +485,10 @@ export function ColdCallingPage() {
           value={viewMode}
           onChange={handleModeSwitch}
           tabs={[
-            { id: 'all', label: 'Dialing Sheet', count: summary.total },
-            { id: 'followups', label: 'Follow-Ups Queue', count: summary.followUpTotal },
-            { id: 'overdue', label: 'Overdue Alerts', count: summary.overdueCallbacks },
-            { id: 'converted', label: 'Converted (BW-REF)', count: summary.converted },
+            { id: 'all', label: 'Call sheet', count: summary.total },
+            { id: 'followups', label: 'Follow-ups', count: summary.followUpTotal },
+            { id: 'overdue', label: 'Late', count: summary.overdueCallbacks },
+            { id: 'converted', label: 'Became leads', count: summary.converted },
           ]}
         />
 
@@ -565,7 +565,7 @@ export function ColdCallingPage() {
               </span>
             </div>
             <div className="text-xs text-slate-300">
-              Carry this exact permanent reference seamlessly into CRM, 3-Bank Proposal & Case Login:
+              Carry this exact permanent reference seamlessly into CRM, 3-Bank Proposal & Mortgage Application:
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -581,7 +581,7 @@ export function ColdCallingPage() {
             </Link>
             <Link to={`/coordinator?ref=${encodeURIComponent(convertedBanner.permanentRef)}`}>
               <CorporateActionButton variant="primary" size="sm" icon={<ClipboardCheck className="w-3.5 h-3.5" />}>
-                Case Login Workbench
+                Mortgage Applications
               </CorporateActionButton>
             </Link>
             <button
@@ -597,7 +597,7 @@ export function ColdCallingPage() {
       )}
 
       {/* Quick-Add Inline Bar */}
-      <SectionCard title="Quick-Add Outbound Prospect" subtitle="Single number entry with automatic UAE phone formatting & duplicate guard">
+      <SectionCard title="Add one number" subtitle="A number we already have is not added twice">
         <form onSubmit={handleQuickAdd} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 text-xs">
           <input
             required
@@ -607,7 +607,7 @@ export function ColdCallingPage() {
             className={`${inputCls} font-mono`}
           />
           <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Prospect Name" className={inputCls} />
-          <input value={newCompany} onChange={(e) => setNewCompany(e.target.value)} placeholder="Company / Employer" className={inputCls} />
+          <input value={newCompany} onChange={(e) => setNewCompany(e.target.value)} placeholder="Company or employer" className={inputCls} />
           <input
             type="number"
             value={newSalary}
@@ -616,7 +616,7 @@ export function ColdCallingPage() {
             className={`${inputCls} font-mono`}
           />
           <input value={newInterest} onChange={(e) => setNewInterest(e.target.value)} placeholder="Property / Community" className={inputCls} />
-          <input value={newRemarks} onChange={(e) => setNewRemarks(e.target.value)} placeholder="Particular remarks…" className={inputCls} />
+          <input value={newRemarks} onChange={(e) => setNewRemarks(e.target.value)} placeholder="Remarks…" className={inputCls} />
           <CorporateActionButton type="submit" variant="primary" size="md" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
             Add Prospect
           </CorporateActionButton>
@@ -634,7 +634,7 @@ export function ColdCallingPage() {
                 ? `Overdue Callbacks (${total.toLocaleString('en-US')})`
                 : viewMode === 'converted'
                   ? `Converted Leads (${total.toLocaleString('en-US')})`
-                  : `Outbound Dialing Sheet (${total.toLocaleString('en-US')})`}
+                  : `Call sheet (${total.toLocaleString('en-US')})`}
           </span>
         }
         subtitle="Edit particular remarks inline (auto-saves on Enter or blur). Red rows = overdue callback; Amber = scheduled follow-up; Emerald = converted BW-REF."
@@ -644,8 +644,8 @@ export function ColdCallingPage() {
           <div className="p-8 text-center text-xs opacity-70">Loading cold calling desk…</div>
         ) : rows.length === 0 ? (
           <div className="p-10 text-center space-y-2 text-xs">
-            <div className="font-bold text-sm">No prospects in this view yet</div>
-            <p className="opacity-70">Use Quick-Add above or click Bulk Paste / CSV Import to load a calling batch.</p>
+            <div className="font-bold text-sm">No numbers here yet</div>
+            <p className="opacity-70">Add one number above, or press Add many numbers.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -693,7 +693,7 @@ export function ColdCallingPage() {
                               to={`/coordinator?ref=${encodeURIComponent(row.permanent_ref)}`}
                               className="text-[10px] font-bold underline text-[#0E6954] dark:text-[#8ADBC4]"
                             >
-                              Case Login
+                              Mortgage Application
                             </Link>
                           </div>
                         )}
@@ -809,7 +809,7 @@ export function ColdCallingPage() {
                               icon={<UserPlus className="w-3 h-3" />}
                               onClick={() => void handleConvertToLead(row)}
                             >
-                              Convert to Lead
+                              Make it a lead
                             </CorporateActionButton>
                           )}
                           <button
@@ -857,13 +857,13 @@ export function ColdCallingPage() {
         />
       )}
 
-      {/* Bulk Paste / CSV Import Modal */}
+      {/* Add many numbers Modal */}
       {bulkOpen && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
           <div className="w-full max-w-xl rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.16))] shadow-2xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-extrabold">Bulk Paste / CSV Import</h3>
+                <h3 className="text-base font-extrabold">Add many numbers</h3>
                 <p className="text-xs opacity-75">
                   Paste one prospect per line (<code>phone, name, salary, remarks</code>) or upload a CSV file. Duplicates are auto-skipped.
                 </p>

@@ -34,9 +34,9 @@ export function ReportsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Executive Reporting"
-        title="MIS Reports & Regulatory Exports"
-        subtitle="Download live Excel workbooks, FTA VAT-201 summaries & case login audit tables."
+        eyebrow="Company Operations"
+        title="Reports"
+        subtitle="Download reports in Excel: cases, commissions, VAT and staff."
         actions={hasPerm(['tools.master_backup_export', 'mortgage.proposal_generate']) && (
           <ActionButton
             variant="primary"
@@ -44,19 +44,19 @@ export function ReportsPage() {
             icon={<Download className="w-3.5 h-3.5" />}
             onClick={() => downloadAuthFile('/api/utilities/master-backup-excel', 'Betterway-MIS-Report.xlsx')}
           >
-            Download Master MIS Excel
+            Download the full Excel report
           </ActionButton>
         )}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <StatTile label="Active Pipeline Volume" value={fmtCompactMoney(totalPipelineVolume)} tone="emerald" icon={<BarChart3 className="w-4 h-4" />} />
-        <StatTile label="Disbursed Loan Volume" value={fmtCompactMoney(disbursedVolume)} tone="gold" />
-        <StatTile label="Active Cases / Logins" value={`${dash?.totalCases ?? 0} / ${dash?.activeCaseLogins ?? 0}`} tone="navy" />
-        {seesFinance && <StatTile label="Collected Revenue" value={fmtCompactMoney(fin?.cashflow?.collectedAed ?? fin?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" />}
+        <StatTile label="Value of open cases" value={fmtCompactMoney(totalPipelineVolume)} tone="emerald" icon={<BarChart3 className="w-4 h-4" />} />
+        <StatTile label="Loans paid out" value={fmtCompactMoney(disbursedVolume)} tone="gold" />
+        <StatTile label="Open cases and bank submissions" value={`${dash?.totalCases ?? 0} / ${dash?.activeCaseLogins ?? 0}`} tone="navy" />
+        {seesFinance && <StatTile label="Money received" value={fmtCompactMoney(fin?.cashflow?.collectedAed ?? fin?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" />}
       </div>
 
-      <SectionCard title="One-Click CSV Exports">
+      <SectionCard title="Excel files">
         <div className="flex flex-wrap gap-2">
           {['mortgage_cases', 'leads', 'bank_submissions', 'agent_commissions', 'invoices', 'payments'].filter((entity) => entities[entity]?.rights?.export).map((entity) => (
             <ActionButton

@@ -373,9 +373,9 @@ export function DocumentToolsPage() {
       setOcrText(res.data.text || '');
       setOcrProgress(100);
       setOcrStatus('OCR Extraction Complete');
-      toast.success('Document OCR text extracted');
+      toast.success('Text read from the picture');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'OCR scanning failed');
+      toast.error(err instanceof Error ? err.message : 'The text could not be read');
       setOcrStatus('OCR error');
     } finally {
       setBusy(false);
@@ -389,15 +389,15 @@ export function DocumentToolsPage() {
     { id: 'split', label: 'Split / Extract', icon: <Scissors className="w-3.5 h-3.5" /> },
     { id: 'watermark', label: 'Watermark PDF', icon: <Stamp className="w-3.5 h-3.5" /> },
     { id: 'img2pdf', label: 'Images to A4 PDF', icon: <ImageIcon className="w-3.5 h-3.5" /> },
-    { id: 'ocr', label: 'Document OCR Scanner', icon: <ScanText className="w-3.5 h-3.5" /> },
+    { id: 'ocr', label: 'Read text from a picture', icon: <ScanText className="w-3.5 h-3.5" /> },
     { id: 'dld', label: 'DLD & Closing Costs', icon: <Calculator className="w-3.5 h-3.5" /> },
   ];
 
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Documents"
-        title="PDF, image and closing-cost tools"
+        eyebrow="Tools"
+        title="PDF & Scan Tools"
         subtitle="Merge, split and stamp PDFs, turn photos into a PDF, read text from a picture, and estimate closing costs. Your files stay on this device."
       />
 
@@ -495,7 +495,7 @@ export function DocumentToolsPage() {
                 />
               </div>
               <ActionButton variant="primary" loading={busy} disabled={!splitFile} icon={<Scissors className="w-4 h-4" />} onClick={runSplitPdf}>
-                Extract & Download PDF
+                Save the chosen pages
               </ActionButton>
             </div>
           </div>
@@ -668,7 +668,7 @@ export function DocumentToolsPage() {
                 </div>
               )}
               <ActionButton variant="primary" loading={busy} disabled={!ocrFile} icon={<ScanText className="w-4 h-4" />} onClick={runOcrScan}>
-                Run Local OCR Scan
+                Read the text
               </ActionButton>
             </div>
 

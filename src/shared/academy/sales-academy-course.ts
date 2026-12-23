@@ -402,7 +402,7 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
     number: '04',
     slug: 'lesson-04-objection-mastery-closing',
     title: 'Mastering Objections & Consultative Closing (The A.C.E. System)',
-    subtitle: 'How to handle Dubai’s 12 toughest rate, EIBOR, cash-buyer, and competitor objections calmly and close official Case Logins.',
+    subtitle: 'How to handle Dubai’s 12 toughest rate, EIBOR, cash-buyer, and competitor objections calmly and close official Mortgage Applications.',
     level: 'Intermediate',
     durationMin: 25,
     videoDurationLabel: 'HD Video · Part 1–2',
@@ -413,7 +413,7 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
       'Apply the 3-step A.C.E. Framework (Acknowledge → Clarify with Math → Educate & Close) to any buyer or agent pushback.',
       'Defeat the "My own bank is 0.1% lower" objection using 5-year total cost, revert margin, and external life-cover assignment math.',
       'Reframe "I will wait for EIBOR rates to drop" by comparing 6 months of non-recoverable Dubai rent against the AED 10k buyout cap.',
-      'Close smoothly into an official Case Login (BW-LGN-YYYY-XXXX) with clear next-step expectations and zero awkward pressure.',
+      'Close smoothly into an official Mortgage Application (BW-LGN-YYYY-XXXX) with clear next-step expectations and zero awkward pressure.',
     ],
     sections: [
       {
@@ -424,7 +424,7 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
         bullets: [
           'A — Acknowledge (De-escalate): Never interrupt or say "Actually, you’re wrong." Always validate first: "That is a completely fair point — in fact, I always encourage buyers to verify their own bank."',
           'C — Clarify with Math (Expose Hidden Variables): Ask one diagnostic question that surfaces the unseen cost (revert EIBOR margin, mandatory bank life cover %, floor rate, 6 months of rent burn, or valuation risk).',
-          'E — Educate & Close (Micro-Commitment): Show the exact 3-line AED comparison in writing and propose a zero-cost, concrete next action: opening their Case Login so written bank offers can be compared objectively.',
+          'E — Educate & Close (Micro-Commitment): Show the exact 3-line AED comparison in writing and propose a zero-cost, concrete next action: opening their Mortgage Application so written bank offers can be compared objectively.',
         ],
       },
       {
@@ -433,9 +433,9 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
           'Strong closers never beg for business — they protect the client’s timeline and negotiation power with sellers:',
         ],
         bullets: [
-          'The Seller-Leverage Close: "Having a written bank pre-approval in hand lets you negotiate AED 50,000–100,000 sharper on price because sellers treat pre-approved buyers almost like cash buyers. Shall we open your Case Login today?"',
+          'The Seller-Leverage Close: "Having a written bank pre-approval in hand lets you negotiate AED 50,000–100,000 sharper on price because sellers treat pre-approved buyers almost like cash buyers. Shall we open your Mortgage Application today?"',
           'The Form F Safety Close: "Before you sign Form F or hand over a 10% cheque, let’s lock your pre-approval and generate your valuation protection clause so your deposit stays 100% protected."',
-          'The Buyout Inertia Close: "Every month on a 6.5% revert rate costs you AED 2,800 extra. Opening the buyout Case Login takes 10 minutes today and puts AED 33,000+ back in your pocket next year."',
+          'The Buyout Inertia Close: "Every month on a 6.5% revert rate costs you AED 2,800 extra. Opening the buyout Mortgage Application takes 10 minutes today and puts AED 33,000+ back in your pocket next year."',
         ],
       },
     ],
@@ -446,18 +446,18 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
       profile: 'Expat family renting a Dubai Hills villa at AED 195,000/year considering an AED 3.4M purchase.',
       challenge: 'Buyer wanted to "wait 9–12 months until EIBOR drops by 0.5%."',
       betterwaySolution: 'Advisor ran a 1-page math check: waiting 12 months burns AED 195,000 in dead rent + risks 5%–8% property appreciation (~AED 170k–270k), whereas buying today and refinancing later costs at most AED 10,500 early settlement cap + ~AED 12k closing fees.',
-      financialOutcome: 'Client realized waiting could cost AED 350,000+ to save AED 11,000/year in interest; opened Case Login BW-LGN that afternoon.',
+      financialOutcome: 'Client realized waiting could cost AED 350,000+ to save AED 11,000/year in interest; opened Mortgage Application BW-LGN that afternoon.',
     },
     redFlags: [
       'Arguing defensively when a client mentions another broker or their salary bank.',
       'Discounting your professionalism by promising verbal exceptions you cannot verify with bank credit.',
-      'Failing to ask directly for the Case Login commitment after delivering a great written proposal.',
+      'Failing to ask directly for the Mortgage Application commitment after delivering a great written proposal.',
     ],
     worksheetTitle: 'Lesson 04 Action Cheat Sheet — A.C.E. Objection Mastery',
     worksheetItems: [
       'Complete all 12 interactive scenarios inside Tab 02 (Objection & Deal Labs) with a score ≥ 90%.',
       'Save your top 5 WhatsApp rebuttal voice-note frameworks in your phone notes for fast, calm recall.',
-      'Always transition from written bank comparison → direct Case Login close within 24 hours.',
+      'Always transition from written bank comparison → direct Mortgage Application close within 24 hours.',
     ],
     quiz: [
       {
@@ -597,7 +597,7 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
     id: 'sales-06',
     number: '06',
     slug: 'lesson-06-case-login-to-commission',
-    title: 'Zero-Leakage Case Login (BW-LGN), Reviews & Shared Commission Wealth',
+    title: 'Zero-Leakage Mortgage Application (BW-LGN), Reviews & Shared Commission Wealth',
     subtitle: 'Executing spotless Betterway OS handoffs, attaching /services, harvesting 5-star reviews in ≤2 hours, and maximizing your monthly commission earnings.',
     level: 'Mastery',
     durationMin: 20,
@@ -606,22 +606,22 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
     posterUrl: '/academy/posters/lesson-06-case-login-to-commission.jpg',
     targetPositions: ['Mortgage Advisors', 'Team Manager', 'Operations Manager', 'IT & Marketing Lead', 'HR Manager'],
     learningObjectives: [
-      'Pass the mandatory Case Login Compliance Gate (BW-LGN-YYYY-XXXX, Co-Borrower 1:1 Parity, Official Work Emails, private Client Portal vault).',
+      'Pass the mandatory Mortgage Application Compliance Gate (BW-LGN-YYYY-XXXX, Co-Borrower 1:1 Parity, Official Work Emails, private Client Portal vault).',
       'Increase revenue per disbursed file by 15%–25% by attaching /services (Valuation, Conveyancing, External Life Cover Assignment Audit).',
       'Execute the ≤2-hour post-DLD 5-Star Google Review & Agent Next-Deal Loop plus Homeowner Radar fixed-rate expiry tracking.',
       'Calculate and plan your exact monthly and annual extra AED earnings under Betterway’s All-Staff Shared Commission Charter.',
     ],
     sections: [
       {
-        heading: '1. The Zero-Leakage Case Login & Closing Checklist',
+        heading: '1. The Zero-Leakage Mortgage Application & Closing Checklist',
         body: [
-          'A sloppy Case Login stalls in bank underwriting for 2 weeks, frustrates the RERA agent, and risks deal collapse. Every Case Login inside Betterway OS must clear four hard gates before Operations handoff:',
+          'A sloppy Mortgage Application stalls in bank underwriting for 2 weeks, frustrates the RERA agent, and risks deal collapse. Every Mortgage Application inside Betterway OS must clear four hard gates before Operations handoff:',
         ],
         bullets: [
           'Mandatory Co-Borrower 1:1 Parity: Every joint application requires identical personal details AND the full matching document checklist for BOTH Main Applicant and Co-Borrower.',
           'Mandatory Official Work Email: Both Main Applicant and Co-Borrower must provide valid corporate/official work emails (required for UAE bank employer verification).',
-          'Private Client Portal Vault (/portal): Never collect sensitive Emirates IDs or bank statements over insecure public forms — auto-provision the Client Portal upon Case Login so files arrive safely in the Client Vault.',
-          'Creator-Only Isolation & Integrity: Staff only view/edit their own created Clients/Case Logins; Ownership maintains global visibility on /os/executive. Commission vests strictly on verified compliant files.',
+          'Private Client Portal Vault (/portal): Never collect sensitive Emirates IDs or bank statements over insecure public forms — auto-provision the Client Portal upon Mortgage Application so files arrive safely in the Client Vault.',
+          'Creator-Only Isolation & Integrity: Staff only view/edit their own created Clients/Mortgage Applications; Ownership maintains global visibility on /os/executive. Commission vests strictly on verified compliant files.',
         ],
       },
       {
@@ -637,7 +637,7 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
         ],
       },
     ],
-    callDialogueTitle: 'Post-Closing 5-Star Review & Referral Message (Within 2 Hours of DLD Transfer)',
+    callDialogueTitle: 'Post-Closing 5-Star Review & Referral Message (Within 2 Hours of Property Transfer (DLD))',
     callDialogue:
       '“Congratulations again on receiving your Dubai Title Deed today! It was a genuine pleasure guiding your financing from Day 1 through DLD Trustee transfer with zero surprises. We have also logged your fixed-rate end date inside your Betterway Homeowner Radar so we can alert you 6 months early if a better rate becomes available. If you have 30 seconds, sharing a quick Google Review mentioning ‘mortgage broker Dubai’ helps other UAE families find transparent advice: [Google Review Link]. And anytime a friend or colleague is renewing their lease or buying, we’ll look after them with the same zero-fee care!”',
     dubaiCaseStudy: {
@@ -647,20 +647,20 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
       financialOutcome: 'Advisor earns ~AED 18,000–21,000+/month EXTRA above base salary (AED 216k–250k+/year extra!) while Operations, IT/Marketing, and HR simultaneously earn shared closing, digital, and corporate pools.',
     },
     redFlags: [
-      'Opening a Case Login missing Co-Borrower documents or Official Work Email (blocks bank verification and commission vesting).',
+      'Opening a Mortgage Application missing Co-Borrower documents or Official Work Email (blocks bank verification and commission vesting).',
       'Forgetting to send the Google Review link within 2 hours while client excitement is at 100%.',
       'Failing to log fixed-rate expiry in Homeowner Radar (giving away a guaranteed future buyout deal!).',
     ],
     worksheetTitle: 'Lesson 06 Action Cheat Sheet — Closing & Commission Mastery',
     worksheetItems: [
       'Open Tab 03 (Shared Commission Lab) and model your personal Month-3 and Month-6 monthly/annual AED target.',
-      'Bookmark the Case Login Gate: BW-LGN ID + Co-Borrower 1:1 Parity + Official Work Emails + Client Portal Vault + CBUAE Consents.',
+      'Bookmark the Mortgage Application Gate: BW-LGN ID + Co-Borrower 1:1 Parity + Official Work Emails + Client Portal Vault + CBUAE Consents.',
       'Complete the 12-Question Sales Mastery Capstone Exam below to generate your official Betterway Certification.',
     ],
     quiz: [
       {
         id: 's06-q1',
-        question: 'Which two compliance items are mandatory on EVERY joint Case Login (BW-LGN-YYYY-XXXX) inside Betterway OS?',
+        question: 'Which two compliance items are mandatory on EVERY joint Mortgage Application (BW-LGN-YYYY-XXXX) inside Betterway OS?',
         options: [
           'Only Main Applicant passport copy',
           'Full Co-Borrower 1:1 Document Parity AND Official Work Email for both Main Applicant and Co-Borrower',
@@ -774,9 +774,9 @@ export const OBJECTION_SIMULATOR_SCENARIOS: readonly ObjectionScenario[] = [
   {
     id: 'obj-06',
     category: 'Compliance & Process',
-    persona: 'Joint Buyers (Husband & Wife) Opening Case Login',
+    persona: 'Joint Buyers (Husband & Wife) Opening Mortgage Application',
     objection: '“Why do you need my spouse’s official work email and full 6-month bank statements if my salary covers most of the loan?”',
-    context: 'Client wants to shortcut Co-Borrower documentation at Case Login stage.',
+    context: 'Client wants to shortcut Co-Borrower documentation at Mortgage Application stage.',
     choices: [
       { label: '“Okay, send just your documents for now and we’ll figure out your spouse later.”', quality: 'weak', feedback: 'Breaches Betterway OS mandatory Co-Borrower 1:1 Parity rule and guarantees a bank credit revert!' },
       { label: '“It’s just company policy, sorry.”', quality: 'average', feedback: 'Blaming "policy" sounds bureaucratic instead of protecting the client.' },
@@ -1005,7 +1005,7 @@ export const INTERACTIVE_DEAL_LABS: readonly DealStructuringLab[] = [
     question: 'How do you structure this handover so the client pays AED 0 extra cash at completion and avoids developer late penalties?',
     options: [
       'Apply 10 days before handover using a bank that takes 3 weeks for valuation',
-      'Open Case Login immediately (80 days out): 40% final balance (AED 880k) is just 40% of original price — easily covered under standard 80% LTV with zero extra cash! Also brief client on banks allowing post-handover equity release on the AED 550k uplift if they want liquidity for furnishing/investing',
+      'Open Mortgage Application immediately (80 days out): 40% final balance (AED 880k) is just 40% of original price — easily covered under standard 80% LTV with zero extra cash! Also brief client on banks allowing post-handover equity release on the AED 550k uplift if they want liquidity for furnishing/investing',
       'Tell the client off-plan handovers require 50% cash at completion',
     ],
     correctIndex: 1,
@@ -1283,9 +1283,9 @@ export const CAPSTONE_EXAM_QUESTIONS: readonly SalesLessonQuiz[] = [
   {
     id: 'cap-01',
     question: 'What is Betterway’s locked 3-stage borrower lifecycle terminology inside Betterway OS?',
-    options: ['Contact → Quote → Signed', 'Leads → Enquiry → Client (Case Login BW-LGN-YYYY-XXXX)', 'Cold → Warm → Closed'],
+    options: ['Contact → Quote → Signed', 'Leads → Enquiry → Client (Mortgage Application BW-LGN-YYYY-XXXX)', 'Cold → Warm → Closed'],
     correctIndex: 1,
-    explanation: 'All staff must strictly use Leads → Enquiry → Client (Case Login BW-LGN-YYYY-XXXX) across Betterway OS.',
+    explanation: 'All staff must strictly use Leads → Enquiry → Client (Mortgage Application BW-LGN-YYYY-XXXX) across Betterway OS.',
   },
   {
     id: 'cap-02',
@@ -1331,7 +1331,7 @@ export const CAPSTONE_EXAM_QUESTIONS: readonly SalesLessonQuiz[] = [
   },
   {
     id: 'cap-08',
-    question: 'Which two items are strictly mandatory on every joint Case Login (BW-LGN) before Operations handoff?',
+    question: 'Which two items are strictly mandatory on every joint Mortgage Application (BW-LGN) before Operations handoff?',
     options: ['Only Main Applicant salary slip', 'Co-Borrower 1:1 Document Parity + Official Work Email for BOTH applicants', 'Only a signed Form F'],
     correctIndex: 1,
     explanation: 'Mandatory Co-Borrower 1:1 Parity and Official Work Emails eliminate bank reverts and protect commission vesting.',

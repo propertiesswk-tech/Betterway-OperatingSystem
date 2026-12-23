@@ -154,8 +154,8 @@ export default function InsideLatestAppsScreen() {
           'Betterway OS',
           'Mortgage calculators, cases, tasks, check-in and approvals',
           osRel,
-          '4.11.1',
-          64,
+          '4.12.0',
+          65,
           '/api/public/app/apk',
           false,
         )}

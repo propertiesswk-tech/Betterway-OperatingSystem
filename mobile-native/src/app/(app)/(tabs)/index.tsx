@@ -105,6 +105,20 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
   const chat = useApi<{ channels: Record<string, ChannelSummary>; totalUnread?: number }>(canInside ? '/chat?summary=1' : null, {
     pollMs: live ? 120_000 : 60_000,
   });
+  const answers = owner || hasPerm('crm.enquiries_desk');
+  const desk = useApi<{ counts: { waiting: number } }>(answers ? '/enquiry-desk?show=waiting' : null, { pollMs: 60_000, areas: ['enquiries'] });
+  const enquiries: Shortcut = {
+    key: 'enquiries',
+    icon: 'inbox',
+    label: 'Enquiries',
+    badge: desk.data?.counts.waiting ?? 0,
+    onPress: () => router.push('/enquiries'),
+    allowed: answers,
+  };
+  const cards: Shortcut = { key: 'cards', icon: 'card', label: 'My card', onPress: () => router.push('/digital-card') };
+  const expenses: Shortcut = { key: 'expenses', icon: 'money', label: 'Expenses', onPress: () => router.push('/expenses') };
+  const guide: Shortcut = { key: 'guide', icon: 'book', label: 'Button guide', onPress: () => router.push('/guide') };
+  const month: Shortcut = { key: 'month', icon: 'calendar', label: 'Attendance', onPress: () => router.push('/attendance-sheet') };
   const a = day.data?.attendance.today;
   const attendance: Shortcut = !a?.checkIn
     ? { key: 'att', icon: 'qr', label: 'Check in', dot: !!day.data?.working, onPress: () => router.push('/check-in') }
@@ -123,20 +137,32 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
     ? [
         { key: 'approvals', icon: 'approvals', label: 'Approvals', badge: pendingApprovals, onPress: () => router.navigate('/approvals') },
         inside,
-        { key: 'team', icon: 'team', label: 'Team', onPress: () => router.navigate('/team') },
+        enquiries,
+        { key: 'my-team', icon: 'team', label: 'My team', onPress: () => router.push('/my-team') },
+        { key: 'report', icon: 'trend', label: 'Staff report', onPress: () => router.push('/staff-report') },
+        { key: 'reports', icon: 'flag', label: 'Reports', onPress: () => router.push('/staff-reports') },
+        expenses,
+        month,
+        cards,
         { key: 'desk', icon: 'pipeline', label: 'Advisor desk', onPress: () => router.push('/advisor-desk') },
         { key: 'elig', icon: 'approvals', label: 'Eligibility', onPress: () => router.push('/calculator') },
         { key: 'proposal', icon: 'doc', label: 'Proposal', onPress: () => router.push({ pathname: '/calculator', params: { tab: 'proposal' } }) },
         { key: 'calc', icon: 'calculator', label: 'Calculator', onPress: () => router.push('/mortgage-calculator') },
         { key: 'academy', icon: 'book', label: 'Academy', onPress: () => router.push('/academy') },
         { key: 'leave', icon: 'clock', label: 'Leave', onPress: () => router.push('/hr/leave') },
-        { key: 'hrdocs', icon: 'money', label: 'HR papers', onPress: () => router.push('/hr/documents') },
-        { key: 'utilities', icon: 'bolt', label: 'Utilities', onPress: () => router.push('/utilities') },
+        { key: 'hrdocs', icon: 'doc', label: 'HR papers', onPress: () => router.push('/hr/documents') },
+        guide,
+        { key: 'utilities', icon: 'bolt', label: 'Tools', onPress: () => router.push('/utilities') },
         { key: 'search', icon: 'search', label: 'Search', onPress: () => router.push('/search') },
       ]
     : [
         attendance,
         inside,
+        enquiries,
+        { key: 'my-team', icon: 'team', label: 'My team', onPress: () => router.push('/my-team') },
+        expenses,
+        month,
+        cards,
         {
           key: 'desk',
           icon: 'pipeline',
@@ -162,18 +188,19 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
         },
         { key: 'academy', icon: 'book', label: 'Academy', onPress: () => router.push('/academy'), allowed: hasPerm('tools.academy_access') },
         { key: 'leave', icon: 'clock', label: 'Leave', onPress: () => router.push('/hr/leave') },
-        { key: 'hrdocs', icon: 'money', label: 'HR papers', onPress: () => router.push('/hr/documents') },
+        { key: 'hrdocs', icon: 'doc', label: 'HR papers', onPress: () => router.push('/hr/documents') },
+        guide,
         {
           key: 'field',
           icon: 'pin',
-          label: 'Field duty',
+          label: 'Visits',
           onPress: () => router.push('/field-duty'),
           allowed: hasPerm(['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk']),
         },
         {
           key: 'utilities',
           icon: 'bolt',
-          label: 'Utilities',
+          label: 'Tools',
           onPress: () => router.push('/utilities'),
           allowed: hasPerm(['tools.document_word_pdf_studio', 'mortgage.calculators_access']),
         },
@@ -182,7 +209,7 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
   const items = all.filter((s) => s.allowed !== false);
 
   return (
-    <Section title="Desk shortcuts">
+    <Section title="Shortcuts">
       <Card style={{ paddingHorizontal: space.sm, paddingVertical: space.md }}>
         <View style={styles.tiles}>
           {items.map((it) => (
@@ -275,7 +302,7 @@ function OwnerSections({ data }: { data: DashboardOverview }) {
         <View style={styles.grid}>
           <KpiTile
             icon="bolt"
-            label="Enquiries today"
+            label="New leads today"
             value={String(k.todayEnquiriesCount)}
             onPress={() => router.navigate({ pathname: '/pipeline', params: { view: 'leads' } })}
           />
@@ -390,11 +417,11 @@ function OfficeDesk() {
     .filter(Boolean)
     .join(' · ');
   return (
-    <Section title="Office desk">
+    <Section title="Office">
       <Card padded={false}>
         <ListRow
-          title="All desks"
-          subtitle="Every OS desk for your department"
+          title="All pages"
+          subtitle="Everything you can open in the OS"
           left={<IconBubble name="desk" color={t.primary} />}
           onPress={() => router.push('/desks')}
         />
@@ -424,7 +451,7 @@ function OfficeDesk() {
             <Divider inset={64} />
             <ListRow
               title="Invoices"
-              subtitle="VAT invoices, shared as PDF"
+              subtitle="Tax invoices, shared as PDF"
               left={<IconBubble name="doc" color={t.info} />}
               onPress={() => router.push('/office/invoices')}
             />
@@ -443,8 +470,8 @@ function OfficeDesk() {
         ) : null}
         <Divider inset={64} />
         <ListRow
-          title={register ? 'Warning register' : 'My warnings'}
-          subtitle={register ? 'Issue warnings and track replies' : 'Read and acknowledge'}
+          title={register ? 'Warnings & notices' : 'My warnings'}
+          subtitle={register ? 'Issue warnings and track replies' : 'Read and accept'}
           left={<IconBubble name="flag" color={t.danger} />}
           onPress={() => router.push('/office/warnings')}
         />

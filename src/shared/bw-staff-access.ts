@@ -447,7 +447,7 @@ export function canAccessMasterLog(user: BwAccessUser | null | undefined): boole
   return role === 'OWNER' || role === 'OFFICE_ADMIN'
 }
 
-/** Document Studio templates & corporate letterhead documents. */
+/** Letters, Templates & corporate letterhead documents. */
 export function canAccessDocumentTemplates(user: BwAccessUser | null | undefined): boolean {
   return DOCUMENT_TEMPLATE_ROLES.has(resolveBwRole(user) ?? '')
 }
@@ -473,7 +473,7 @@ export function canOpenEmployeeRecords(user: BwAccessUser | null | undefined): b
   return role === 'OWNER' || role === 'OFFICE_ADMIN'
 }
 
-/** Locked non-overridable row visibility scope for Case Logins. */
+/** Locked non-overridable row visibility scope for Mortgage Applications. */
 export function getCaseLoginScope(user: BwAccessUser | null | undefined): CaseLoginScope {
   const role = resolveBwRole(user)
   if (role === 'OWNER') return 'OWNER_ALL_COMPANY'
@@ -483,20 +483,9 @@ export function getCaseLoginScope(user: BwAccessUser | null | undefined): CaseLo
   return 'CREATOR_ONLY'
 }
 
-/** Dynamic Executive Suite title derived from the live Owner display name. */
+/** Name of the Owners' page. Empty for everyone else, who cannot open it. */
 export function getOwnerSuiteTitle(user: BwAccessUser | null | undefined): string {
-  if (!isOwnerBwUser(user)) return ''
-  const rawName = String(user?.name || '').trim()
-  if (rawName) {
-    if (/^co-owner\s*[—-]/i.test(rawName)) {
-      const label = rawName.replace(/^co-owner\s*[—-]\s*/i, '').trim()
-      return label ? `Executive Suite — ${label}` : 'Co-Owner Executive Suite'
-    }
-    return `${rawName} — Executive Suite`
-  }
-  const fixed = hardcodedBwAccountFor(user?.email)
-  if (fixed?.executiveTitle) return fixed.executiveTitle
-  return 'Co-Owner Executive Suite'
+  return isOwnerBwUser(user) ? 'Company Overview' : ''
 }
 
 /**

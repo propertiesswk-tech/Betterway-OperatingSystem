@@ -37,6 +37,7 @@ import {
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { DocumentPreviewStudio, type StudioDocumentPayload } from '../../components/studio/DocumentPreviewStudio';
 import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { roleWord } from '../../../shared/status-words';
 import { useLiveReload } from '../../lib/live';
 
 interface StaffCaseSummary {
@@ -260,8 +261,8 @@ export function TeamPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Human resources"
-        title="Team and staff files"
+        eyebrow="HR & Team"
+        title="Staff & Salaries"
         subtitle="Documents, pay, work, attendance and checks for each person, the monthly salary file and end-of-service pay."
         actions={
           <div className="flex flex-wrap gap-2">
@@ -300,7 +301,7 @@ export function TeamPage() {
                 size="sm"
                 icon={<FolderLock className="w-3.5 h-3.5" />}
               >
-                Open Staff Document Vault →
+                Open staff documents →
               </CorporateActionButton>
             </Link>
             <CorporateActionButton
@@ -316,10 +317,10 @@ export function TeamPage() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile label="Active Betterway Staff" value={dossiers.length} hint="Active accounts" tone="navy" />
+        <MetricTile label="Staff" value={dossiers.length} hint="Active accounts" tone="navy" />
         <MetricTile label="On payroll" value={wpsEmployees.length} hint="Active employees" tone="emerald" />
         <MetricTile label="Open cases" value={totalActiveCases} hint="Across active advisors" tone="gold" />
-        <MetricTile label="Disbursed Loan Volume" value={fmtMoney(totalDisbursed)} hint="Paid out by the banks" tone="default" />
+        <MetricTile label="Loans paid out" value={fmtMoney(totalDisbursed)} hint="Paid out by the banks" tone="default" />
       </div>
 
       {isOwner && showAccountsManager && <OwnerStaffManager onChanged={loadDossiers} />}
@@ -328,7 +329,7 @@ export function TeamPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-4 space-y-3">
           <SectionCard
-            title={`Staff Roster (${filtered.length})`}
+            title={`Staff list (${filtered.length})`}
             actions={<Users className="w-4 h-4 text-[#0E6954]" />}
           >
             <div className="relative mb-3">
@@ -363,7 +364,7 @@ export function TeamPage() {
                       </div>
                       <div className="text-[11px] opacity-75 truncate">{m.designation}</div>
                       <div className="mt-1 flex items-center gap-1.5">
-                        <StatusPill label={m.role} tone={m.role === 'OWNER' ? 'gold' : 'emerald'} />
+                        <StatusPill label={roleWord(m.role)} tone={m.role === 'OWNER' ? 'gold' : 'emerald'} />
                         <span className="text-[10px] font-mono opacity-70">{m.activeCasesCount} cases</span>
                       </div>
                     </div>
@@ -420,7 +421,7 @@ export function TeamPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
                     <div className="text-[10.5px] opacity-65">Role</div>
-                    <div className="font-bold mt-0.5 break-words">{`${active.role} · ${active.tier}`}</div>
+                    <div className="font-bold mt-0.5 break-words">{roleWord(active.role)}</div>
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
                     <div className="text-[10.5px] opacity-65">Department</div>
@@ -529,7 +530,7 @@ export function TeamPage() {
                       <div className="font-mono font-bold text-lg">{fmtMoney(active.totalPipelineAed)}</div>
                     </div>
                     <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                      <div className="text-[10.5px] opacity-65">Disbursed Volume</div>
+                      <div className="text-[10.5px] opacity-65">Loans paid out</div>
                       <div className="font-mono font-bold text-lg text-[#8F6B17] dark:text-[#D7B158]">{fmtMoney(active.disbursedVolumeAed)}</div>
                     </div>
                   </div>
@@ -667,7 +668,7 @@ export function TeamPage() {
                   <th className="py-2 pr-3">Emp No</th>
                   <th className="py-2 pr-3">Name</th>
                   <th className="py-2 pr-3">Designation</th>
-                  <th className="py-2 pr-3">MOL ID</th>
+                  <th className="py-2 pr-3">Labour card no.</th>
                   <th className="py-2 pr-3">Basic (AED)</th>
                   <th className="py-2">Status</th>
                 </tr>

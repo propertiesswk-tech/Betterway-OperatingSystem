@@ -52,7 +52,7 @@ export function CompliancePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Compliance" title="Client checks and reports" subtitle="Client identity checks, suspicious activity reports, VAT and e-invoicing. Never tell a client that a report was made or considered." />
+      <PageHeader eyebrow="Accounts & Compliance" title="Client Checks (KYC / AML)" subtitle="Client identity checks, suspicious activity reports, VAT and e-invoicing. Never tell a client that a report was made or considered." />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile label="Client checks (waiting)" value={`${kycRows.length} (${metrics.kycPending ?? 0})`} tone="emerald" icon={<ShieldCheck className="w-4 h-4" />} />
@@ -61,7 +61,7 @@ export function CompliancePage() {
         <StatTile label="Checks failed" value={metrics.kycFlagged ?? 0} tone="crimson" />
       </div>
 
-      <SectionCard title="Record a client check">
+      <SectionCard title="Check a client">
         <form onSubmit={submitKyc} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
           <RefSelect entity="parties" value={partyId} onChange={setPartyId} placeholder="Client" />
           <select aria-label="Check" value={checkType} onChange={(e) => setCheckType(e.target.value)} className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]">

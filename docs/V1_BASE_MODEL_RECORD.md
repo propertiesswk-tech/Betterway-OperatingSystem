@@ -25,7 +25,7 @@
 3. **Permanent Reference Numbering:** Immutable `BW-REF` prefix convention across borrower ledgers, mortgage cases, and audit logs.
 4. **Canonical Collapsible Sidebar Folder Order** (defined once in `src/shared/sidebar-catalog.ts`; replaced the v1 six-folder order in December 2026, see `HISTORY.md`):
    1. `my_day` — My Day
-   2. `pipeline` — Mortgage Pipeline (desks in 12-stage order, 01 Enquiry to 12 Client Care)
+   2. `pipeline` — Leads & Cases (desks in 12-stage order, 01 Enquiry to 12 Client Care)
    3. `operations` — Company Operations
    4. `hr` — HR & Team
    5. `accounts` — Accounts & Compliance

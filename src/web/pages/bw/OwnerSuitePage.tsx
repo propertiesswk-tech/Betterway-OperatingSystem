@@ -109,7 +109,7 @@ const FIVE_TRACKS = [
   { id: 'pre_approval', label: '1. Active Pre-Approval', stages: ['01_ENQUIRY', '02_QUALIFIED', '03_PROPOSAL', '04_DOCS', '05_SUBMIT', '06_PRE_APPROVAL'] },
   { id: 'valuation', label: '2. Property Valuation', stages: ['07_VALUATION'] },
   { id: 'fol', label: '3. Final Offer Letter (FOL)', stages: ['08_FOL'] },
-  { id: 'dld_transfer', label: '4. DLD Transfer & NOC', stages: ['09_NOC_DLD'] },
+  { id: 'dld_transfer', label: '4. Property Transfer (DLD) & NOC', stages: ['09_NOC_DLD'] },
   { id: 'bank_payout', label: '5. Bank Payout & DSA', stages: ['10_DISBURSAL', '11_COMMISSION', '12_CLIENT_CARE'] },
 ] as const;
 
@@ -262,7 +262,7 @@ export function OwnerSuitePage() {
 
   function openDailyReportStudio() {
     setStudioDoc({
-      title: `${getOwnerSuiteTitle(user)} — Daily Executive Ops Report`,
+      title: `${getOwnerSuiteTitle(user)}: daily report`,
       docCategory: 'Executive Briefing',
       referenceCode: `BW-EXEC-${plan.date.replace(/-/g, '')}`,
       issueDate: plan.date,
@@ -274,16 +274,16 @@ export function OwnerSuitePage() {
         'Daily sovereign operational pulse across outbound cold calling, permanent BW-REF lead minting, bank logins, FOLs, and 5% VAT DSA invoicing.',
       metrics: [
         { label: '7-Day Cold Calls', value: String(totals7d.coldCalls) },
-        { label: '7-Day New BW-REF Leads', value: String(totals7d.newLeads) },
-        { label: '7-Day Case Logins', value: String(totals7d.caseLogins) },
-        { label: '7-Day Billed Revenue', value: fmtMoney(totals7d.revenueAed) },
+        { label: '7-Day New leads Leads', value: String(totals7d.newLeads) },
+        { label: '7-Day Mortgage Applications', value: String(totals7d.caseLogins) },
+        { label: '7-Day Invoiced', value: fmtMoney(totals7d.revenueAed) },
       ],
       sections: [
         {
           id: 'daily_matrix',
-          title: 'Day-by-Day Executive Operations Matrix (Last 7 Days)',
+          title: 'The last 7 days',
           type: 'table',
-          headers: ['Date', 'Cold Calls', 'New Leads', 'Case Logins', 'Pre-Approvals', 'FOLs', 'Disbursals', 'Revenue (AED)'],
+          headers: ['Date', 'Cold Calls', 'New Leads', 'Mortgage Applications', 'Pre-Approvals', 'FOLs', 'Disbursals', 'Revenue (AED)'],
           rows: days.map((d) => [
             d.date,
             String(d.coldCalls),
@@ -297,7 +297,7 @@ export function OwnerSuitePage() {
         },
         {
           id: 'next_priorities',
-          title: 'Next-Day Executive Priorities',
+          title: 'Plan for tomorrow',
           type: 'bullets',
           bullets: plan.priorities.length ? plan.priorities : ['No priorities recorded'],
         },
@@ -338,7 +338,7 @@ export function OwnerSuitePage() {
       }
       setVisitPhotoPreview(null);
       setVisitPhotoName('');
-      toast.success('GPS Forensic Field Visit logged & geo-verified');
+      toast.success('Visit saved with its location');
       loadAll();
     } catch (err) {
       toast.error(err);
@@ -570,24 +570,24 @@ export function OwnerSuitePage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Co-Owner Executive Sovereign Command"
+        eyebrow="Company Operations"
         title={getOwnerSuiteTitle(user)}
-        subtitle="Executive Ops Matrix, Next-Day Report, GPS Forensic Visits, 5-Track Closing Dossiers, Fast-Track 5% VAT Invoicing, Bulk WhatsApp/CSV AI Parser & FTA VAT 201."
+        subtitle="The last seven days, tomorrow’s plan, visits, closing files, invoices for the banks and the VAT of the month."
         badge={<Crown className="w-5 h-5 text-[#D7B158]" />}
         actions={
           <div className="flex flex-wrap gap-2">
             <CorporateActionButton variant="gold" size="sm" icon={<Printer className="w-3.5 h-3.5" />} onClick={openDailyReportStudio}>
-              Daily Executive Report
+              Daily report
             </CorporateActionButton>
           </div>
         }
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile label="7D Cold Calls" value={totals7d.coldCalls} hint="Outbound desk activity" tone="navy" />
-        <MetricTile label="7D New BW-REF Leads" value={totals7d.newLeads} hint={`${totals7d.caseLogins} Case Logins`} tone="emerald" />
+        <MetricTile label="7D Cold Calls" value={totals7d.coldCalls} hint="Calls to new clients" tone="navy" />
+        <MetricTile label="7D New leads Leads" value={totals7d.newLeads} hint={`${totals7d.caseLogins} Mortgage Applications`} tone="emerald" />
         <MetricTile label="7D Disbursals & FOLs" value={`${totals7d.disbursals} / ${totals7d.fols}`} hint={`${totals7d.preApprovals} Pre-Approvals`} tone="gold" />
-        <MetricTile label="7D Billed Revenue" value={fmtMoney(totals7d.revenueAed)} hint={`${decisions.length} waiting`} tone="default" />
+        <MetricTile label="7D Invoiced" value={fmtMoney(totals7d.revenueAed)} hint={`${decisions.length} waiting`} tone="default" />
       </div>
 
       <AnimatedTabRail
@@ -595,13 +595,13 @@ export function OwnerSuitePage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'day_matrix', label: '1. Day-by-Day Matrix', icon: <CalendarDays className="w-3.5 h-3.5" /> },
-          { id: 'next_day', label: '2. Next-Day Plan', icon: <ClipboardList className="w-3.5 h-3.5" /> },
-          { id: 'field_gps', label: '3. GPS Forensic Visits', icon: <MapPin className="w-3.5 h-3.5" />, count: fieldSessions.length },
-          { id: 'closing_5track', label: '4. 5-Track Dossiers', icon: <Briefcase className="w-3.5 h-3.5" />, count: trackCases.length },
-          { id: 'fast_vat_invoice', label: '5. Fast-Track 5% VAT', icon: <Receipt className="w-3.5 h-3.5" /> },
-          { id: 'bulk_parser', label: '6. Bulk WA/CSV Parser', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
-          { id: 'vat_201', label: '7. FTA VAT 201', icon: <FileSpreadsheet className="w-3.5 h-3.5" /> },
+          { id: 'day_matrix', label: '1. Last 7 days', icon: <CalendarDays className="w-3.5 h-3.5" /> },
+          { id: 'next_day', label: '2. Plan for tomorrow', icon: <ClipboardList className="w-3.5 h-3.5" /> },
+          { id: 'field_gps', label: '3. Visits', icon: <MapPin className="w-3.5 h-3.5" />, count: fieldSessions.length },
+          { id: 'closing_5track', label: '4. Closing files', icon: <Briefcase className="w-3.5 h-3.5" />, count: trackCases.length },
+          { id: 'fast_vat_invoice', label: '5. Invoices to banks', icon: <Receipt className="w-3.5 h-3.5" /> },
+          { id: 'bulk_parser', label: '6. Import leads', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
+          { id: 'vat_201', label: '7. VAT return', icon: <FileSpreadsheet className="w-3.5 h-3.5" /> },
           { id: 'private_vault', label: 'Private clients and approvals', icon: <Lock className="w-3.5 h-3.5" />, count: decisions.length },
           { id: 'staff_accounts', label: 'Staff & Passwords', icon: <Users className="w-3.5 h-3.5" /> },
         ]}
@@ -612,13 +612,13 @@ export function OwnerSuitePage() {
         <SpotlightSurface className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface,#FFFFFF)] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-              <h2 className="text-sm font-bold">Day-by-Day Executive Operations Matrix</h2>
+              <h2 className="text-sm font-bold">The last 7 days</h2>
               <p className="text-xs text-[var(--bwos-muted,#516075)]">
                 The last 7 days across the company.
               </p>
             </div>
             <CorporateActionButton variant="secondary" size="sm" icon={<Printer className="w-3.5 h-3.5" />} onClick={openDailyReportStudio}>
-              Print Matrix
+              Print
             </CorporateActionButton>
           </div>
           <div className="overflow-x-auto">
@@ -627,12 +627,12 @@ export function OwnerSuitePage() {
                 <tr className="border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-muted,#516075)]">
                   <th className="py-2 pr-3">Date (Dubai)</th>
                   <th className="py-2 pr-3 text-right">Cold Calls</th>
-                  <th className="py-2 pr-3 text-right">New BW-REF</th>
-                  <th className="py-2 pr-3 text-right">Case Logins</th>
+                  <th className="py-2 pr-3 text-right">New leads</th>
+                  <th className="py-2 pr-3 text-right">Mortgage Applications</th>
                   <th className="py-2 pr-3 text-right">Pre-Approvals</th>
                   <th className="py-2 pr-3 text-right">FOLs</th>
                   <th className="py-2 pr-3 text-right">Disbursals</th>
-                  <th className="py-2 text-right">Billed Revenue</th>
+                  <th className="py-2 text-right">Invoiced</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
@@ -654,11 +654,11 @@ export function OwnerSuitePage() {
         </SpotlightSurface>
       )}
 
-      {/* 2. Next-Day Plan & Daily Executive Report */}
+      {/* 2. Plan for tomorrow & Daily report */}
       {tab === 'next_day' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <SectionCard
-            title="Next-Day Executive Priorities"
+            title="Plan for tomorrow"
             subtitle="Structured Managing Partner action list persisted across Co-Owner desks"
             actions={<StatusPill label={plan.date} tone="emerald" />}
           >
@@ -703,7 +703,7 @@ export function OwnerSuitePage() {
           </SectionCard>
 
           <SectionCard
-            title="Escalations, Blockers & Executive Briefing Note"
+            title="Problems and notes"
             actions={
               <div className="flex gap-2">
                 <CorporateActionButton variant="primary" size="sm" loading={savingPlan} onClick={saveNextDayPlan}>
@@ -732,7 +732,7 @@ export function OwnerSuitePage() {
                     setNewBlocker('');
                   }}
                 >
-                  Log Blocker
+                  Add a problem
                 </CorporateActionButton>
               </div>
               {plan.blockers.length > 0 && (
@@ -752,12 +752,12 @@ export function OwnerSuitePage() {
                 </ul>
               )}
               <div>
-                <label className="block font-semibold mb-1">Daily Executive Summary Note</label>
+                <label className="block font-semibold mb-1">Summary of the day</label>
                 <textarea
                   rows={4}
                   value={plan.executiveNote}
                   onChange={(e) => setPlan((p) => ({ ...p, executiveNote: e.target.value }))}
-                  placeholder="Board commentary for printable Daily Executive Report…"
+                  placeholder="Board commentary for printable Daily report…"
                   className="w-full p-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
               </div>
@@ -769,7 +769,7 @@ export function OwnerSuitePage() {
       {/* 3. GPS Forensic Field Visits */}
       {tab === 'field_gps' && (
         <div className="space-y-4">
-          <SectionCard title="Log GPS-Verified Forensic Field Visit" subtitle="Capture advisor property / bank branch attendance with GPS lat/lng coordinates & photo proof">
+          <SectionCard title="Add a visit with its location" subtitle="Capture advisor property / bank branch attendance with GPS lat/lng coordinates & photo proof">
             <form onSubmit={logGpsFieldVisit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
               <input
                 required
@@ -875,7 +875,7 @@ export function OwnerSuitePage() {
                             <div className="text-[10.5px] opacity-75 truncate">{c.bank_name || 'UAE Panel Bank'}</div>
                             <div className="text-[10.5px] font-mono font-semibold mt-0.5">{fmtMoney(c.loanAmountAed || 0)}</div>
                             <Link to={`/coordinator?ref=${encodeURIComponent(ref)}`} className="text-[10px] font-bold text-[#0E6954] hover:underline mt-1 inline-block">
-                              Open Dossier →
+                              Open file →
                             </Link>
                           </div>
                         );
@@ -888,24 +888,24 @@ export function OwnerSuitePage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <SectionCard title="Open Forensic Closing Dossier">
+            <SectionCard title="Open a closing file">
               <form onSubmit={createDossier} className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-3">
                 <input
                   required
                   value={dossierTitle}
                   onChange={(e) => setDossierTitle(e.target.value)}
-                  placeholder="Dossier Title (e.g. Palm Villa DLD Transfer)"
+                  placeholder="Name, for example Palm villa transfer"
                   className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
                 <input
                   required
                   value={dossierClient}
                   onChange={(e) => setDossierClient(e.target.value)}
-                  placeholder="Borrower Full Name"
+                  placeholder="Client full name"
                   className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
                 <CorporateActionButton type="submit" variant="primary" size="sm" icon={<Plus className="w-3.5 h-3.5" />}>
-                  Open Dossier
+                  Open file
                 </CorporateActionButton>
               </form>
               <div className="space-y-2 text-xs">
@@ -928,7 +928,7 @@ export function OwnerSuitePage() {
                   onChange={(e) => setChequeDossierId(e.target.value)}
                   className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 >
-                  <option value="">Select Closing Dossier…</option>
+                  <option value="">Choose a closing file…</option>
                   {dossiers.map((d) => (
                     <option key={String(d.id)} value={String(d.id)}>
                       {String(d.dossier_no || d.id)} — {String(d.title || 'Dossier')}
@@ -957,7 +957,7 @@ export function OwnerSuitePage() {
                 />
                 <div className="sm:col-span-2">
                   <CorporateActionButton type="submit" variant="gold" size="sm" className="w-full">
-                    Log Manager's Cheque to Dossier
+                    Add a manager’s cheque
                   </CorporateActionButton>
                 </div>
               </form>
@@ -970,8 +970,8 @@ export function OwnerSuitePage() {
       {tab === 'fast_vat_invoice' && (
         <div className="space-y-4">
           <SectionCard
-            title="1-Click Fast-Track 5% UAE VAT Bank DSA Tax Invoice"
-            subtitle="Instantly generate a TRN-compliant 5% VAT invoice directly into the corporate ledger and preview in Document Studio"
+            title="Quick invoice to a bank, with 5% VAT"
+            subtitle="Instantly generate a TRN-compliant 5% VAT invoice directly into the corporate ledger and preview in Letters & Templates"
           >
             <form onSubmit={(e) => issueFastTrackVatInvoice(e)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
               <input
@@ -1010,7 +1010,7 @@ export function OwnerSuitePage() {
                 className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <CorporateActionButton type="submit" variant="primary" loading={issuingInv} icon={<Receipt className="w-3.5 h-3.5" />}>
-                Generate 5% VAT Invoice
+                Make the VAT invoice
               </CorporateActionButton>
             </form>
 
@@ -1025,13 +1025,13 @@ export function OwnerSuitePage() {
                   </div>
                 </div>
                 <CorporateActionButton variant="gold" size="sm" icon={<FileText className="w-3.5 h-3.5" />} onClick={() => openInvoicePreview(lastIssuedInv)}>
-                  Open in Document Studio
+                  Open in Letters & Templates
                 </CorporateActionButton>
               </div>
             )}
           </SectionCard>
 
-          <SectionCard title="1-Click Invoicing Queue (Disbursed & Active Mortgage Cases)">
+          <SectionCard title="Cases ready to invoice">
             <div className="space-y-2 text-xs">
               {invoiceableCases.length === 0 ? (
                 <div className="text-[var(--bwos-muted,#516075)] py-3">No active mortgage cases available yet. Use the direct generator above.</div>
@@ -1056,7 +1056,7 @@ export function OwnerSuitePage() {
                         icon={<Receipt className="w-3.5 h-3.5" />}
                         onClick={(e) => issueFastTrackVatInvoice(e as unknown as React.FormEvent, c)}
                       >
-                        1-Click 5% VAT Invoice
+                        Make invoice
                       </CorporateActionButton>
                     </div>
                   );
@@ -1082,7 +1082,7 @@ export function OwnerSuitePage() {
                 icon={<Sparkles className="w-3.5 h-3.5" />}
                 onClick={importParsedBulkLeads}
               >
-                Import {parsedBulk.items.length} Lead(s) & Mint BW-REF
+                Import {parsedBulk.items.length} lead(s)
               </CorporateActionButton>
             }
           >
@@ -1143,7 +1143,7 @@ export function OwnerSuitePage() {
           subtitle="Federal Tax Authority Form VAT 201 working paper across Standard-Rated 5% Output Supplies, Zero-Rated & Recoverable Input VAT"
           actions={
             <CorporateActionButton variant="gold" size="sm" icon={<Printer className="w-3.5 h-3.5" />} onClick={openVat201WorkingPaper}>
-              Print FTA 201 Working Paper
+              Print the VAT figures
             </CorporateActionButton>
           }
         >
@@ -1307,7 +1307,7 @@ export function OwnerSuitePage() {
                   className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
                 <CorporateActionButton type="submit" variant="gold" size="sm" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-                  Request Seal
+                  Ask for the seal
                 </CorporateActionButton>
               </form>
               <div className="space-y-2 text-xs">

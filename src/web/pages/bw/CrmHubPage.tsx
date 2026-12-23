@@ -35,6 +35,7 @@ import {
 } from '../../components/motion/CorporatePrimitives21';
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { statusWord } from '../../../shared/status-words';
 import { useLiveReload } from '../../lib/live';
 
 interface LeadRow {
@@ -120,7 +121,7 @@ const BROADCAST_TEMPLATES = [
   },
   {
     id: 'tpl-docs',
-    title: 'Client Document Vault Portal Reminder',
+    title: 'Reminder to upload documents',
     channel: 'WhatsApp',
     body: 'Hi {{Name}}, your secure Betterway Client Vault ({{BW-REF}}) is live for your Emirates ID, passport, 6-month bank statements & salary certificate. Once uploaded, our coordinator logs your bank application within 24 hours.',
   },
@@ -345,7 +346,7 @@ export function CrmHubPage() {
     );
   }, [leads, searchQ]);
 
-  // Tab 7: Duplicate & Hygiene Audit
+  // Tab 7: Duplicate & Missing details
   const hygieneAudit = useMemo(() => {
     const phoneMap = new Map<string, LeadRow[]>();
     let missingPhone = 0;
@@ -390,27 +391,27 @@ export function CrmHubPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Multi-Channel Intake · 9-Tab Sovereign CRM Hub"
-        title="CRM Hub & Permanent BW-REF Ledger"
-        subtitle="All leads with their BW-REF numbers, the stage board, private clients, message templates and import."
+        eyebrow="Leads & Cases"
+        title="Leads"
+        subtitle="Every lead with its BW-REF number, the stage board, private clients and message templates."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link to="/cold-calling">
-              <ActionButton variant="secondary" size="sm">Cold Calling Desk</ActionButton>
+              <ActionButton variant="secondary" size="sm">Cold Calling</ActionButton>
             </Link>
             <Link to="/e/leads">
-              <ActionButton variant="secondary" size="sm">Full Lead Ledger →</ActionButton>
+              <ActionButton variant="secondary" size="sm">All leads →</ActionButton>
             </Link>
           </div>
         }
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile label="Active CRM Leads" value={leads.length} hint="Permanent BW-REF tracked" tone="navy" />
-        <MetricTile label="Qualified / Proposal" value={qualifiedCount} hint={`${loggedInCount} Case Logged In`} tone="gold" />
+        <MetricTile label="Open leads" value={leads.length} hint="Each with its BW-REF number" tone="navy" />
+        <MetricTile label="Qualified or offer sent" value={qualifiedCount} hint={`${loggedInCount} with a case opened`} tone="gold" />
         <MetricTile label="Protected clients" value={vaultLeads.length} hint="Names and numbers hidden" tone="emerald" />
         <MetricTile
-          label="Data Hygiene Score"
+          label="Complete details"
           value={`${hygieneAudit.completeScore}%`}
           hint={`${hygieneAudit.duplicates.length} duplicate phone group(s)`}
           tone="default"
@@ -422,15 +423,15 @@ export function CrmHubPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'ledger', label: 'BW-REF Ledger', icon: <Inbox className="w-3.5 h-3.5" />, count: leads.length },
-          { id: 'contacts', label: 'Masked Contacts', icon: <Eye className="w-3.5 h-3.5" /> },
-          { id: 'vault_assign', label: 'Vault Assignment', icon: <FolderLock className="w-3.5 h-3.5" />, count: vaultLeads.length },
+          { id: 'ledger', label: 'All leads', icon: <Inbox className="w-3.5 h-3.5" />, count: leads.length },
+          { id: 'contacts', label: 'Phone numbers', icon: <Eye className="w-3.5 h-3.5" /> },
+          { id: 'vault_assign', label: 'Private clients', icon: <FolderLock className="w-3.5 h-3.5" />, count: vaultLeads.length },
           { id: 'stages', label: 'Opportunities', icon: <Kanban className="w-3.5 h-3.5" /> },
-          ...(setsRouting ? [{ id: 'routing', label: 'Routing Rules', icon: <GitBranch className="w-3.5 h-3.5" />, count: routingRules.length } as const] : []),
-          { id: 'templates', label: 'WA & Email Templates', icon: <MessageCircle className="w-3.5 h-3.5" /> },
-          { id: 'hygiene', label: 'Hygiene Audit', icon: <AlertTriangle className="w-3.5 h-3.5" />, count: hygieneAudit.duplicates.length },
-          { id: 'attribution', label: 'Source KPIs', icon: <BarChart3 className="w-3.5 h-3.5" /> },
-          { id: 'bulk_import', label: 'Bulk WA/CSV Import', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
+          ...(setsRouting ? [{ id: 'routing', label: 'Who gets new leads', icon: <GitBranch className="w-3.5 h-3.5" />, count: routingRules.length } as const] : []),
+          { id: 'templates', label: 'Ready messages', icon: <MessageCircle className="w-3.5 h-3.5" /> },
+          { id: 'hygiene', label: 'Missing details', icon: <AlertTriangle className="w-3.5 h-3.5" />, count: hygieneAudit.duplicates.length },
+          { id: 'attribution', label: 'Where leads come from', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+          { id: 'bulk_import', label: 'Import leads', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
         ]}
       />
 
@@ -457,20 +458,20 @@ export function CrmHubPage() {
                 </Link>
                 <Link to={`/coordinator?ref=${encodeURIComponent(lastCreatedRef)}`}>
                   <ActionButton variant="gold" size="sm" icon={<ClipboardCheck className="w-3.5 h-3.5" />}>
-                    Open Case Login
+                    Open Mortgage Application
                   </ActionButton>
                 </Link>
               </div>
             </div>
           )}
 
-          <SectionCard title="Capture Inbound Mortgage Lead (Auto-Mints Permanent BW-REF-YYYY-XXXXXX)">
+          <SectionCard title="Add a new lead (it gets its BW-REF number on its own)">
             <form onSubmit={addLead} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
               <input
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Borrower Full Name *"
+                placeholder="Client full name *"
                 className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <input
@@ -484,7 +485,7 @@ export function CrmHubPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Borrower Email (optional)"
+                placeholder="Client e-mail (optional)"
                 className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <select
@@ -503,7 +504,7 @@ export function CrmHubPage() {
               <input
                 value={community}
                 onChange={(e) => setCommunity(e.target.value)}
-                placeholder="Target Community (e.g. Dubai Hills)"
+                placeholder="Area (for example Dubai Hills)"
                 className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <input
@@ -517,17 +518,17 @@ export function CrmHubPage() {
                 type="number"
                 value={loan}
                 onChange={(e) => setLoan(e.target.value)}
-                placeholder="Target Loan AED"
+                placeholder="Loan wanted (AED)"
                 className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <CorporateActionButton type="submit" variant="primary" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
-                Mint BW-REF & Add Lead
+                Add lead
               </CorporateActionButton>
             </form>
           </SectionCard>
 
           <SectionCard
-            title={`Active Mortgage Leads (${filteredLeads.length})`}
+            title={`Open leads (${filteredLeads.length})`}
             actions={
               <div className="relative">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 opacity-50" />
@@ -584,7 +585,7 @@ export function CrmHubPage() {
                         to={`/coordinator?ref=${encodeURIComponent(refCode)}`}
                         className="px-2.5 py-1 rounded-lg bg-[#D7B158]/25 text-[#6D5211] dark:text-[#ECD9A2] font-bold text-[11px]"
                       >
-                        Case Login
+                        Mortgage Application
                       </Link>
                     </div>
                   </div>
@@ -595,9 +596,9 @@ export function CrmHubPage() {
         </div>
       )}
 
-      {/* Tab 2: Masked Contacts Directory (PDPL PII-Aware) */}
+      {/* Tab 2: Phone numbers Directory (PDPL PII-Aware) */}
       {tab === 'contacts' && (
-        <SectionCard title="PDPL Masked Contacts Directory" subtitle="UAE Personal Data Protection Law (PDPL) masked view with audited reveal & copy">
+        <SectionCard title="PDPL Phone numbers Directory" subtitle="UAE Personal Data Protection Law (PDPL) masked view with audited reveal & copy">
           <div className="space-y-2 text-xs">
             {leads.slice(0, 40).map((l) => {
               const revealed = Boolean(revealedIds[l.id]);
@@ -616,7 +617,7 @@ export function CrmHubPage() {
                       className="h-8 px-2.5 rounded-lg bg-white dark:bg-white/10 border border-[var(--bwos-border,rgba(7,14,26,0.14))] inline-flex items-center gap-1 font-semibold cursor-pointer"
                     >
                       {revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      {revealed ? 'Mask' : 'Reveal PII'}
+                      {revealed ? 'Hide number' : 'Show number'}
                     </button>
                     <button
                       type="button"
@@ -701,12 +702,12 @@ export function CrmHubPage() {
                 className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface,#FFFFFF)] p-4"
               >
                 <div className="flex items-center justify-between mb-3">
-                  <span className="font-bold text-xs text-[#0E6954]">{stage}</span>
+                  <span className="font-bold text-xs text-[#0E6954]">{statusWord(stage)}</span>
                   <StatusPill label={String(bucket.length)} tone="gold" />
                 </div>
                 <div className="space-y-2 text-xs max-h-72 overflow-y-auto">
                   {bucket.length === 0 ? (
-                    <div className="text-[11px] opacity-60 py-2">No leads in {stage}</div>
+                    <div className="text-[11px] opacity-60 py-2">No leads in {statusWord(stage)}</div>
                   ) : (
                     bucket.map((l) => (
                       <div key={l.id} className="p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
@@ -723,7 +724,7 @@ export function CrmHubPage() {
         </div>
       )}
 
-      {/* Tab 5: Lead Routing Rules CRUD */}
+      {/* Tab 5: Lead Who gets new leads CRUD */}
       {tab === 'routing' && (
         <div className="space-y-4">
           <SectionCard title="Create Lead Auto-Assignment Routing Rule">
@@ -774,7 +775,7 @@ export function CrmHubPage() {
             </form>
           </SectionCard>
 
-          <SectionCard title={`Active Routing Rules (${routingRules.length})`}>
+          <SectionCard title={`Active Who gets new leads (${routingRules.length})`}>
             <div className="space-y-2 text-xs">
               {routingRules.length === 0 ? (
                 <div className="py-4 text-[var(--bwos-muted,#516075)]">No routing rules configured yet.</div>
@@ -869,9 +870,9 @@ export function CrmHubPage() {
         </div>
       )}
 
-      {/* Tab 7: Duplicate & Data Hygiene Audit */}
+      {/* Tab 7: Duplicate & Data Missing details */}
       {tab === 'hygiene' && (
-        <SectionCard title="Duplicate Phone & Data Hygiene Audit">
+        <SectionCard title="Duplicate Phone & Data Missing details">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
             <MetricTile label="Completeness Score" value={`${hygieneAudit.completeScore}%`} tone="emerald" />
             <MetricTile label="Duplicate Phone Groups" value={hygieneAudit.duplicates.length} tone={hygieneAudit.duplicates.length ? 'red' : 'default'} />
@@ -905,7 +906,7 @@ export function CrmHubPage() {
 
       {/* Tab 8: Lead Source Attribution KPIs */}
       {tab === 'attribution' && (
-        <SectionCard title="Lead Source Attribution & Conversion KPIs">
+        <SectionCard title="Where leads come from, and how many become cases">
           <div className="overflow-x-auto text-xs">
             <table className="w-full text-left">
               <thead>
@@ -947,7 +948,7 @@ export function CrmHubPage() {
               icon={<Sparkles className="w-3.5 h-3.5" />}
               onClick={importBulkLeads}
             >
-              Import {parsedBulk.items.length} Unique Lead(s)
+              Import {parsedBulk.items.length} new lead(s)
             </CorporateActionButton>
           }
         >

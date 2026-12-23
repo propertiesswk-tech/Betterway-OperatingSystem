@@ -4,7 +4,8 @@ import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Badge, Card, Chip, EmptyState, ErrorBanner, KpiTile, Row, Skeleton, Txt } from '@/components/ui';
+import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, KpiTile, Row, Skeleton, Txt } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
 import { clockDubai, dayLabel, shiftDate, todayDubai } from '@/lib/format';
 import { itemLine, kindCount, kindMeta, PLAN_STATE_META, WORK_KINDS, type Attendance, type PlanItem, type WorkEntry } from '@/lib/staff-day';
 import { space, useTheme } from '@/lib/theme';
@@ -29,11 +30,13 @@ type Position = {
   planItems: PlanItem[];
 };
 type TeamUpdate = { at: string; userId: string; name: string; positionTitle: string; type: string; kind: string | null; text: string; detail: string };
-type TeamSummary = { id: string; name: string; viewerLeads: boolean; leaderTitle: string; leaderName: string; size: number };
+type TeamSummary = { id: string; name: string; viewerLeads: boolean; viewerOversees?: boolean; leaderTitle: string; leaderName: string; size: number };
 type MyTeam = {
   today: string;
   date: string;
   working: boolean;
+  /** Sees every colleague's day by role. */
+  everyone?: boolean;
   teams: TeamSummary[];
   team: {
     id: string;
@@ -61,7 +64,7 @@ type MyTeam = {
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * The team built from positions (Positions & Teams in the web OS): the leader sees each position's day in full;
+ * The team built from positions (Positions in the web OS): the leader sees each position's day in full;
  * members see the same team without teammates' client phone numbers or private notes.
  */
 export default function MyTeamScreen() {
@@ -92,6 +95,8 @@ export default function MyTeamScreen() {
         </Txt>
       </View>
 
+      {d ? <TeamPages leads={!!d.everyone || d.teams.some((x) => x.viewerLeads || x.viewerOversees)} everyone={!!d.everyone} /> : null}
+
       {d && d.teams.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
           {d.teams.map((x) => (
@@ -118,18 +123,18 @@ export default function MyTeamScreen() {
         <EmptyState
           icon="team"
           title="You are not in a team yet"
-          body="Teams follow positions. Office Admin or HR sets who reports to whom in Positions & Teams in the web OS; your team shows here once your position is placed under a team leader."
+          body="An Owner, HR or the office admin puts you in a team. It then shows here on its own."
         />
       ) : (
         <>
-          <Row style={{ flexWrap: 'wrap', gap: space.md }}>
+          <Row style={{ flexWrap: 'wrap', gap: space.md, alignItems: 'stretch' }}>
             <KpiTile
               icon="clock"
               label="Checked in"
               value={`${team.totals.checkedIn}/${team.totals.people}`}
               hint={!d.working ? 'Day off' : team.totals.late ? `${team.totals.late} late` : undefined}
             />
-            <KpiTile icon="tasks" label="Work logged" value={String(team.totals.workLogged)} hint={`${count(team.totals.enquiries, 'enquiry', 'enquiries')} · ${count(team.totals.caseLogins, 'case login', 'case logins')}`} />
+            <KpiTile icon="tasks" label="Work recorded" value={String(team.totals.workLogged)} hint={`${count(team.totals.enquiries, 'new lead', 'new leads')} · ${count(team.totals.caseLogins, 'case', 'cases')}`} />
             <KpiTile icon="checkCircle" label="Plan done" value={`${team.totals.planDone}/${team.totals.planned}`} tone={t.success} />
             <KpiTile
               icon="warning"
@@ -140,7 +145,7 @@ export default function MyTeamScreen() {
           </Row>
 
           {team.positions.map((p) => (
-            <PositionCard key={p.positionId} p={p} date={d.date} working={d.working} past={past} />
+            <PositionCard key={p.positionId} p={p} working={d.working} past={past} />
           ))}
           {!team.viewerLeads ? (
             <Txt variant="caption" tone="faint">
@@ -154,7 +159,7 @@ export default function MyTeamScreen() {
           {team.updates.length === 0 ? (
             <Card>
               <Txt variant="caption" tone="faint">
-                Nothing logged by the team for this day yet.
+                Nothing recorded by the team for this day yet.
               </Txt>
             </Card>
           ) : (
@@ -191,7 +196,23 @@ export default function MyTeamScreen() {
   );
 }
 
-function PositionCard({ p, date, working, past }: { p: Position; date: string; working: boolean; past: boolean }) {
+/** The other pages about the team: who sees which one follows the same rule as in the OS. */
+function TeamPages({ leads, everyone }: { leads: boolean; everyone: boolean }) {
+  const { user } = useAuth();
+  const owner = !!user?.isOwner;
+  const makesTeams = owner || user?.role === 'OFFICE_ADMIN' || user?.role === 'HR_MANAGER';
+  return (
+    <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+      {everyone ? <Button small kind="secondary" icon="team" title="Everyone today" onPress={() => router.push('/team-day')} /> : null}
+      <Button small kind="secondary" icon="trend" title={leads ? 'Staff report' : 'My report'} onPress={() => router.push('/staff-report')} />
+      {leads ? <Button small kind="secondary" icon="folder" title="Team leads" onPress={() => router.push('/team-leads')} /> : null}
+      {leads || owner ? <Button small kind="secondary" icon="flag" title="Reports to the Owners" onPress={() => router.push('/staff-reports')} /> : null}
+      {makesTeams ? <Button small kind="secondary" icon="personAdd" title="Make and change teams" onPress={() => router.push('/team-builder')} /> : null}
+    </Row>
+  );
+}
+
+function PositionCard({ p, working, past }: { p: Position; working: boolean; past: boolean }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
   const indent = Math.min(Math.max(p.depth - 1, 0), 3) * space.lg;
@@ -223,8 +244,8 @@ function PositionCard({ p, date, working, past }: { p: Position; date: string; w
   const a = p.attendance;
   const w = p.work;
   const plan = p.plan;
-  // The leader (and the person themself) can open the full day; teammates see the summary here only.
-  const openDay = p.canOpenDay ? () => router.push({ pathname: '/day-log', params: p.self ? { date } : { userId: String(p.userId), date } }) : undefined;
+  // The leader (and the person themself) can open everything recorded; teammates see the summary here only.
+  const openDay = p.canOpenDay ? () => router.push({ pathname: '/person/[id]', params: { id: String(p.userId) } }) : undefined;
   return (
     <Card style={{ marginLeft: indent, borderLeftWidth: p.isLeader ? 3 : 1, borderLeftColor: p.isLeader ? t.accent : t.border }}>
       <Pressable onPress={openDay} disabled={!openDay} accessibilityRole={openDay ? 'button' : undefined}>
@@ -249,8 +270,8 @@ function PositionCard({ p, date, working, past }: { p: Position; date: string; w
           ? WORK_KINDS.filter((k) => w.byKind[k])
               .map((k) => kindCount(k, w.byKind[k]))
               .join(' · ')
-          : 'No work logged'}
-        {w && (w.enquiries || w.caseLogins || w.tasksDone) ? ` — ${count(w.enquiries, 'enquiry', 'enquiries')} filed, ${count(w.caseLogins, 'case login', 'case logins')}, ${count(w.tasksDone, 'task', 'tasks')} done` : ''}
+          : 'No work recorded'}
+        {w && (w.enquiries || w.caseLogins || w.tasksDone) ? ` · ${count(w.enquiries, 'new lead', 'new leads')}, ${count(w.caseLogins, 'case opened', 'cases opened')}, ${count(w.tasksDone, 'task', 'tasks')} done` : ''}
       </Txt>
       <Txt variant="caption" tone={plan?.notDone ? (past ? 'danger' : 'warning') : plan?.total ? 'success' : 'faint'} style={{ marginTop: 4 }}>
         {plan?.total ? `Plan: ${plan.done} of ${plan.total} done${plan.notDone ? ` · ${plan.notDone} ${past ? 'not done' : 'open'}` : ''}` : 'No plan made for this day'}
@@ -269,7 +290,7 @@ function PositionCard({ p, date, working, past }: { p: Position; date: string; w
           {p.entries.length ? (
             <View style={{ gap: 6 }}>
               <Txt variant="caption" tone="faint" style={{ fontWeight: '700' }}>
-                WORK LOGGED
+                WORK RECORDED
               </Txt>
               {p.entries.map((e) => (
                 <View key={e.id} style={{ paddingLeft: space.sm, borderLeftWidth: 2, borderColor: t.border }}>

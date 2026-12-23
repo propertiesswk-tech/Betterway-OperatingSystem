@@ -37,7 +37,7 @@ export function UnifiedSearchPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Cross-Ledger Lookup" title="Unified Betterway Search" subtitle="Search accessible mortgage desks, borrower cases & leads in one query." />
+      <PageHeader eyebrow="Tools" title="Search Everything" subtitle="Find a client, lead, case or page with one search." />
       <SectionCard>
         <form onSubmit={runSearch} className="flex gap-2 mb-4">
           <div className="relative flex-1">
@@ -86,7 +86,7 @@ export function UnifiedSearchPage() {
                         className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between items-center hover:border-[#0E6954] border border-transparent"
                       >
                         <div>
-                          <div className="font-bold">{c.client_name || c.case_no || `Case #${c.id}`}</div>
+                          <div className="font-bold">{c.client_name || c.case_no || `Case ${c.id}`}</div>
                           <div className="text-[11px] font-mono opacity-75">{c.case_no}</div>
                         </div>
                         <StatusBadge status={c.stage || '01_ENQUIRY'} />
@@ -104,7 +104,7 @@ export function UnifiedSearchPage() {
                         className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between items-center hover:border-[#0E6954] border border-transparent"
                       >
                         <div>
-                          <div className="font-bold">{l.company || l.lead_no || `Lead #${l.id}`}</div>
+                          <div className="font-bold">{l.company || l.lead_no || `Lead ${l.id}`}</div>
                           <div className="text-[11px] font-mono opacity-75">{l.lead_no}</div>
                         </div>
                         <StatusBadge status={l.status || 'New'} />

@@ -86,7 +86,7 @@ export function HomeTeamCard() {
         {first ? (
           <div className="grid grid-cols-3 gap-2 text-center">
             <Count label="Checked in" value={`${first.totals.checkedIn}/${first.totals.people}`} hint={first.totals.late ? `${first.totals.late} late` : undefined} />
-            <Count label="Work logged" value={String(first.totals.workLogged)} />
+            <Count label="Work recorded" value={String(first.totals.workLogged)} />
             <Count label="Plan done" value={`${first.totals.planDone}/${first.totals.planned}`} />
           </div>
         ) : null}

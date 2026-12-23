@@ -191,7 +191,7 @@
 
 ---
 
-## Task 5: Complete Fastify Backend Suite, Document Studio Chromium PDFs, 17-Sheet Backup & Legacy Migration Script
+## Task 5: Complete Fastify Backend Suite, Letters & Templates Chromium PDFs, 17-Sheet Backup & Legacy Migration Script
 
 **Files:**
 - Create/Adapt from `SWKOS/src/server/routes/` (rebranded 100% for Dubai mortgages, zero real-estate routes):
@@ -221,7 +221,7 @@
 **Files:**
 - Create/Adapt from `SWKOS/src/web/`:
   - Core shell & styling: `App.tsx`, `components/Shell.tsx`, `components/HomeBoard.tsx`, `components/HomeExpenseSheet.tsx`, `components/NoticePanel.tsx`, `components/CustomiseUiDrawer.tsx`, `components/PageSectionEditor.tsx`, `components/MobileTabBar.tsx`, `components/ui/CorporatePrimitives21.tsx`, `bw/nav.ts` (6 Mortgage Launcher Categories)
-  - Flagship pages: `pages/Login.tsx` (DIFC Betterway branding + QR login), `pages/Launcher.tsx`, `pages/OwnerHome.tsx` (Dual Owners + UAE E-Invoicing countdown), `pages/DecisionsPage.tsx` (with 2-of-2 Co-Owner badge), `pages/bw/OwnerSuitePage.tsx` (*Warda's Place* / *Shabib's Corner*), `pages/bw/AdvisorDeskPage.tsx`, `pages/bw/MortgageDeskPage.tsx` (3-Bank Proposals PDF/Excel, CBUAE Eligibility, DBR/Statements, Live EIBOR, Valuations), `pages/bw/CoordinatorPage.tsx` (Case Logins + Co-Borrower Parity), `pages/bw/PipelinePage.tsx` (12-Step Mortgage Board + Day Log), `pages/bw/SalesDisbursalPage.tsx`, `pages/bw/CalculatorsPage.tsx` (12 Calculators), `pages/bw/AcademyPage.tsx` (Courses, Quizzes, 6 HD Videos, 12 Objection Sims, 5 Deal Labs, Decks), `pages/bw/PartnerAgentsPage.tsx`, `pages/bw/ClientPortalPage.tsx` (`/portal`), `pages/bw/DigitalCardsPage.tsx` + `/card/:slug`, `pages/bw/ReceptionQrPage.tsx` + `/kiosk`, `pages/bw/FieldLiveMapPage.tsx` (Leadership Leaflet Live Map), `pages/bw/DemoScenariosPage.tsx` (16 Niche Scenarios), `pages/inside/InsideApp.tsx` (Zadarma v9 + LiveKit + WhatsApp + Masked Vault), `pages/PublicAppDownloadPage.tsx` (`/get-app`), `pages/PublicInsideDownloadPage.tsx` (`/get-inside`), plus adapted ERP/CRM/HR/Work/Studio/Admin/CustomList pages.
+  - Flagship pages: `pages/Login.tsx` (DIFC Betterway branding + QR login), `pages/Launcher.tsx`, `pages/OwnerHome.tsx` (Dual Owners + UAE E-Invoicing countdown), `pages/DecisionsPage.tsx` (with 2-of-2 Co-Owner badge), `pages/bw/OwnerSuitePage.tsx` (*Warda's Place* / *Shabib's Corner*), `pages/bw/AdvisorDeskPage.tsx`, `pages/bw/MortgageDeskPage.tsx` (3-Bank Proposals PDF/Excel, CBUAE Eligibility, DBR/Statements, Live EIBOR, Valuations), `pages/bw/CoordinatorPage.tsx` (Mortgage Applications + Co-Borrower Parity), `pages/bw/PipelinePage.tsx` (12-Step Mortgage Board + Day Log), `pages/bw/SalesDisbursalPage.tsx`, `pages/bw/CalculatorsPage.tsx` (12 Calculators), `pages/bw/AcademyPage.tsx` (Courses, Quizzes, 6 HD Videos, 12 Objection Sims, 5 Deal Labs, Decks), `pages/bw/PartnerAgentsPage.tsx`, `pages/bw/ClientPortalPage.tsx` (`/portal`), `pages/bw/DigitalCardsPage.tsx` + `/card/:slug`, `pages/bw/ReceptionQrPage.tsx` + `/kiosk`, `pages/bw/FieldLiveMapPage.tsx` (Leadership Leaflet Live Map), `pages/bw/DemoScenariosPage.tsx` (16 Niche Scenarios), `pages/inside/InsideApp.tsx` (Zadarma v9 + LiveKit + WhatsApp + Masked Vault), `pages/PublicAppDownloadPage.tsx` (`/get-app`), `pages/PublicInsideDownloadPage.tsx` (`/get-inside`), plus adapted ERP/CRM/HR/Work/Studio/Admin/CustomList pages.
 - Test: `tests/web-ui-playwright.mjs`
 
 **Interfaces:**
@@ -247,7 +247,7 @@
   - `mobile-native/package.json`, `app.json` (`com.betterwaymortgages.os`, scheme `betterwayos`, `version: 4.2.0`, `versionCode: 50`, `minSdkVersion: 26`, `targetSdkVersion: 36`)
   - `mobile-native/src/lib/shared/` (byte-locked sync of `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, `workflow.ts`)
   - `mobile-native/src/theme/` (Locked Sovereign DIFC light palette `#F1EFE9` / `#070E1A` / `#0E6954` / `#D7B158`)
-  - `mobile-native/src/app/**` (Advisor Desk, Mortgage Academy, Case Login, Lead, 12-Step Pipeline, 12 Calculators, Approvals with biometric gate, Reception QR Check-in, Field Duty GPS + SOS, Office Board/Expenses/Commissions/Warnings, Digital Card, Update Banner)
+  - `mobile-native/src/app/**` (Advisor Desk, Mortgage Academy, Mortgage Application, Lead, 12-Step Pipeline, 12 Calculators, Approvals with biometric gate, Reception QR Check-in, Field Duty GPS + SOS, Office Board/Expenses/Commissions/Warnings, Digital Card, Update Banner)
   - `mobile-native/store/` (Play Store 512px icon, 1024×500 feature graphic, `LAUNCH.md` linking `https://os.betterwaymortgages.ae/privacy`)
 - Test: `tests/mobile-native-parity.ts`
 

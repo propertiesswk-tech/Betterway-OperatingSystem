@@ -501,3 +501,10 @@ export function extractRawBody(req: FastifyRequest): string {
 export function nowTimestampIso(): string {
   return nowIso()
 }
+
+/** Browser origins allowed to send the Hub's own forms (partner request, mortgage application, question) without the website signature. */
+export function isHubApplyOrigin(origin: string, prod = isProdEnv()): boolean {
+  const o = origin.trim().replace(/\/+$/, '').toLowerCase()
+  if (/^https:\/\/(hub|os)\.betterwaymortgages\.(ae|com)$/.test(o)) return true
+  return !prod && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)
+}

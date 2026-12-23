@@ -41,26 +41,26 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   {
     id: 'welcome-kpi-cases',
     defaultTitle: 'Active Mortgage Cases',
-    defaultSubtitle: '12-stage live book',
-    area: 'Welcome KPI Strip',
+    defaultSubtitle: 'In all 12 steps',
+    area: 'Numbers at the top',
   },
   {
     id: 'welcome-kpi-logins',
-    defaultTitle: 'Bank Case Logins',
-    defaultSubtitle: 'Coordinator tracker',
-    area: 'Welcome KPI Strip',
+    defaultTitle: 'Bank Applications',
+    defaultSubtitle: 'At the banks now',
+    area: 'Numbers at the top',
   },
   {
     id: 'welcome-kpi-lenders',
-    defaultTitle: 'UAE Panel Lenders',
+    defaultTitle: 'Banks we work with',
     defaultSubtitle: 'Conventional & Islamic',
-    area: 'Welcome KPI Strip',
+    area: 'Numbers at the top',
   },
   {
     id: 'welcome-kpi-studio',
-    defaultTitle: 'Document Studio',
-    defaultSubtitle: 'Sovereign PDF/DOCX',
-    area: 'Welcome KPI Strip',
+    defaultTitle: 'Letters & Templates',
+    defaultSubtitle: 'PDF and Word',
+    area: 'Numbers at the top',
   },
   {
     id: 'welcome-eibor-marquee',
@@ -77,12 +77,12 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   {
     id: 'owner-today-strip',
     defaultTitle: 'Today at Betterway Mortgages',
-    defaultSubtitle: 'Executive operational pulse',
+    defaultSubtitle: 'The day at a glance',
     area: 'Owner Home',
   },
   {
     id: 'owner-decisions-section',
-    defaultTitle: 'Decisions Requiring Co-Owner Sign-Off',
+    defaultTitle: 'Decisions that need both Owners',
     defaultSubtitle: '2-of-2 quorum governance queue',
     area: 'Owner Home',
   },
@@ -95,7 +95,7 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   {
     id: 'dashboard-kpis',
     defaultTitle: 'Executive Dashboard KPI Strip',
-    defaultSubtitle: 'Pipeline value and progress',
+    defaultSubtitle: 'Value and progress of cases',
     area: 'Executive Dashboard',
   },
 ];
@@ -155,13 +155,13 @@ export function CustomiseUiDrawer() {
             <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#D7B158]">
               Workspace UI Customiser
             </div>
-            <h2 className="text-base font-bold">Customise Sovereign UI</h2>
+            <h2 className="text-base font-bold">Change the Layout</h2>
           </div>
           <button
             type="button"
             onClick={() => setDrawerOpen(false)}
             className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 cursor-pointer"
-            aria-label="Close Customise Drawer"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
@@ -176,7 +176,7 @@ export function CustomiseUiDrawer() {
               tab === 'theme' ? 'bg-[#070E1A] text-[#D7B158]' : 'text-[var(--bwos-muted,#5E6B7B)]'
             }`}
           >
-            <Palette className="w-3.5 h-3.5" /> Theme & Mode
+            <Palette className="w-3.5 h-3.5" /> Colours
           </button>
           <button
             type="button"
@@ -205,10 +205,10 @@ export function CustomiseUiDrawer() {
               <div>
                 <div className="font-bold text-[#070E1A] dark:text-[#ECD9A2] flex items-center gap-1.5">
                   <SlidersHorizontal className="w-3.5 h-3.5 text-[#0E6954] dark:text-[#D7B158]" />
-                  Live Inline &ldquo;Edit UI&rdquo; Mode
+                  Edit on the page
                 </div>
                 <div className="text-[10.5px] text-[#5B4D2A] dark:text-slate-300 mt-0.5">
-                  Frames editable cards & sections with instant Rename &amp; Hide overlays.
+                  Shows a frame around each card and section, so you can rename or hide it.
                 </div>
               </div>
               <button
@@ -247,8 +247,8 @@ export function CustomiseUiDrawer() {
                   >
                     <Sun className="w-4 h-4 text-[#D7B158]" />
                     <div>
-                      <div>Alabaster Light</div>
-                      <div className="text-[10px] opacity-70">#F1EFE9 + Emerald</div>
+                      <div>Light</div>
+                      <div className="text-[10px] opacity-70">White and green</div>
                     </div>
                   </button>
                   <button
@@ -262,8 +262,8 @@ export function CustomiseUiDrawer() {
                   >
                     <Moon className="w-4 h-4 text-[#D7B158]" />
                     <div>
-                      <div>Midnight Navy</div>
-                      <div className="text-[10px] opacity-70">#070E1A + Gold</div>
+                      <div>Dark</div>
+                      <div className="text-[10px] opacity-70">Dark blue and gold</div>
                     </div>
                   </button>
                 </div>
@@ -343,7 +343,7 @@ export function CustomiseUiDrawer() {
                     [
                       { id: 'sovereign-difc', label: 'Gold' },
                       { id: 'emerald-clean', label: 'Emerald' },
-                      { id: 'midnight-executive', label: 'Midnight' },
+                      { id: 'midnight-executive', label: 'Dark blue' },
                     ] as const
                   ).map((preset) => (
                     <button
@@ -507,7 +507,7 @@ export function CustomiseUiDrawer() {
           {tab === 'widgets' && (
             <div className="space-y-2.5">
               <p className="text-[11px] text-[var(--bwos-muted,#5E6B7B)]">
-                Toggle visibility or rename headings of Welcome Banner, KPI cards, and executive dashboard sections across the workspace.
+                Show, hide or rename the welcome banner, the number cards and the sections of the home pages.
               </p>
               {GLOBAL_WIDGET_BLOCKS.map((blk) => {
                 const hidden = isBlockHidden(blk.id);
@@ -576,7 +576,7 @@ export function CustomiseUiDrawer() {
                 icon={<Save className="w-3.5 h-3.5" />}
                 onClick={() => void saveToServer()}
               >
-                {dirty ? 'Save Workspace' : 'Saved'}
+                {dirty ? 'Save for everyone' : 'Saved'}
               </ActionButton>
             )}
             <ActionButton variant="primary" size="sm" onClick={() => setDrawerOpen(false)}>

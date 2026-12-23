@@ -119,7 +119,7 @@ export default function InsideSocialMediaScreen() {
       setData(res);
       setError(null);
     } catch (err) {
-      setError((err as Error).message || 'Unable to load Social Media Hub');
+      setError((err as Error).message || 'Unable to load Social Media');
     } finally {
       setRefreshing(false);
     }
@@ -135,7 +135,7 @@ export default function InsideSocialMediaScreen() {
         }
       })
       .catch((err) => {
-        if (active) setError((err as Error).message || 'Unable to load Social Media Hub');
+        if (active) setError((err as Error).message || 'Unable to load Social Media');
       });
     return () => {
       active = false;
@@ -256,7 +256,7 @@ export default function InsideSocialMediaScreen() {
 
   return (
     <Screen>
-      <Header title="Social Media Hub" subtitle="Multi-platform posts & video desk" onBack={() => router.back()} />
+      <Header title="Social Media" subtitle="Multi-platform posts & video desk" onBack={() => router.back()} />
       <ScrollView
         contentContainerStyle={{ padding: space.lg, paddingBottom: 64, gap: space.lg }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.brand} />}

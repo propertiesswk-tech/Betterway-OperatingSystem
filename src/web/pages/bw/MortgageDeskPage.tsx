@@ -75,11 +75,11 @@ import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 const PROFILE_BUILTIN_FIELDS = [
   { key: 'clientName', label: 'Client Full Name' },
   { key: 'residency', label: 'Residency Status' },
-  { key: 'loanProfile', label: 'Employment & Bank Profile' },
+  { key: 'loanProfile', label: 'Job and bank' },
   { key: 'propertyType', label: 'Property Type' },
   { key: 'propertyValue', label: 'Property Value (AED)' },
   { key: 'monthlyIncome', label: 'Monthly Income (AED)' },
-  { key: 'existingEmis', label: 'Existing Monthly EMIs (AED)' },
+  { key: 'existingEmis', label: 'Loan payments per month (AED)' },
   { key: 'creditCardLimits', label: 'Total Credit Card Limits (AED)' },
 ];
 
@@ -223,7 +223,7 @@ export function MortgageDeskPage() {
   >([]);
 
 
-  // Collapsible Custom Policy Overrides Panel (Desk 1)
+  // Collapsible Custom Change the rules Panel (Desk 1)
   const [showOverrides, setShowOverrides] = useState(false);
 
   const [expandedSlotIdx, setExpandedSlotIdx] = useState<number | null>(null);
@@ -260,7 +260,7 @@ export function MortgageDeskPage() {
   const [busy, setBusy] = useState(false);
   const [studioDoc, setStudioDoc] = useState<StudioDocumentPayload | null>(null);
 
-  const displayClient = clientName.trim() || 'Mortgage Desk Client';
+  const displayClient = clientName.trim() || 'Client';
   const advisorName = user?.name || 'Betterway Advisory Desk';
   const advisorEmail = user?.email || 'info@betterwaymortgages.ae';
 
@@ -468,9 +468,9 @@ export function MortgageDeskPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Mortgage desk"
-        title="UAE Mortgage Desk"
-        subtitle="Full 24-Bank CBUAE Eligibility with Policy Overrides, 3-Bank Proposal Studio, Credit & CTO Statement Desk, and 4-Tab Live Rates Admin."
+        eyebrow="Leads & Cases"
+        title="Eligibility & Bank Offers"
+        subtitle="How much the client can borrow, which banks accept, a written comparison of 2 or 3 banks, and today’s rates."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <CorporateActionButton
@@ -479,12 +479,12 @@ export function MortgageDeskPage() {
               icon={blindMode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               onClick={() => setBlindMode((v) => !v)}
             >
-              {blindMode ? 'Blind-Bank ON' : 'Named Banks'}
+              {blindMode ? 'Bank names hidden' : 'Bank names shown'}
             </CorporateActionButton>
             {permanentRef && (
               <Link to={`/coordinator?ref=${encodeURIComponent(permanentRef)}`}>
                 <CorporateActionButton variant="obsidian" size="sm" icon={<ArrowUpRight className="w-3.5 h-3.5" />}>
-                  Open Case Login ({permanentRef})
+                  Open Mortgage Application ({permanentRef})
                 </CorporateActionButton>
               </Link>
             )}
@@ -524,7 +524,7 @@ export function MortgageDeskPage() {
             }
           }}
         >
-          Sync Live CBUAE Rates
+          Get the latest rates
         </CorporateActionButton>
       </div>
 
@@ -533,10 +533,10 @@ export function MortgageDeskPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'eligibility', label: '1. CBUAE Eligibility', count: all24EligRows.length, testId: 'tab-eligibility' },
+          { id: 'eligibility', label: '1. Eligibility', count: all24EligRows.length, testId: 'tab-eligibility' },
           { id: 'proposal', label: '2. 2–3 Bank Proposal Studio', count: activeProposalSlots.length, testId: 'tab-proposal' },
-          { id: 'dbr', label: '3. Credit & Statement Desk', testId: 'tab-dbr' },
-          { id: 'rates', label: '4. Live Rates Admin', count: UAE_BANKS.length, testId: 'tab-rates' },
+          { id: 'dbr', label: '3. Credit and statements', testId: 'tab-dbr' },
+          { id: 'rates', label: '4. Bank rates', count: UAE_BANKS.length, testId: 'tab-rates' },
           { id: 'valuations', label: '5. Valuations', count: valuations.length, testId: 'tab-valuations' },
         ]}
       />
@@ -544,13 +544,13 @@ export function MortgageDeskPage() {
       {/* Shared Synchronized Borrower & Property Bar across Desks 1-3 */}
       {(tab === 'eligibility' || tab === 'proposal' || tab === 'dbr') && (
         <SectionCard
-          title="Borrower & Property Profile"
-          subtitle="Permanent BW-REF synchronized across Eligibility, 3-Bank Proposal & Credit Statement Desks"
+          title="Client and property"
+          subtitle="The same BW-REF number is used in eligibility, the bank comparison and the statement check"
           actions={
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <FormCustomiser
                 form="mortgage-desk-profile"
-                title="Borrower & Property Profile Fields"
+                title="Client and property Fields"
                 builtIns={PROFILE_BUILTIN_FIELDS}
                 allowAllStaff
                 buttonLabel="Customise Fields"
@@ -620,7 +620,7 @@ export function MortgageDeskPage() {
             )}
             {profileFormCustom.isFieldVisible('loanProfile') && (
               <div>
-                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('loanProfile', 'Employment & Bank Profile')}</label>
+                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('loanProfile', 'Job and bank')}</label>
                 <select
                   value={loanProfile}
                   onChange={(e) => patchDesk(applyLoanProfile(desk, e.target.value as LoanProfile))}
@@ -673,7 +673,7 @@ export function MortgageDeskPage() {
             )}
             {profileFormCustom.isFieldVisible('existingEmis') && (
               <div>
-                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('existingEmis', 'Existing Monthly EMIs (AED)')}</label>
+                <label className="block font-semibold mb-1">{profileFormCustom.fieldLabel('existingEmis', 'Loan payments per month (AED)')}</label>
                 <input
                   type="number"
                   value={existingEmis}
@@ -776,7 +776,7 @@ export function MortgageDeskPage() {
                   className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#D7B158]/50 bg-[#FAF5E8] text-[#8A6518] font-bold cursor-pointer"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
-                  Policy Overrides {activeSummary.appliedRules.hasCustomOverrides ? '(Active)' : ''}
+                  Change the rules {activeSummary.appliedRules.hasCustomOverrides ? '(Active)' : ''}
                   {showOverrides ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </button>
               )}
@@ -799,7 +799,7 @@ export function MortgageDeskPage() {
                     icon={<ArrowRight className="w-3.5 h-3.5" />}
                     onClick={pushTopBanksToProposal}
                   >
-                    Push to 3-Bank Proposal
+                    Use in the bank comparison
                   </CorporateActionButton>
                   <CorporateActionButton
                     data-testid="run-eligibility-btn"
@@ -809,7 +809,7 @@ export function MortgageDeskPage() {
                     icon={<Calculator className="w-3.5 h-3.5" />}
                     onClick={runEligibility}
                   >
-                    Run CBUAE Eligibility
+                    Check eligibility
                   </CorporateActionButton>
                 </>
               )}
@@ -836,17 +836,17 @@ export function MortgageDeskPage() {
             </div>
           </div>
 
-          {/* Collapsible Custom Policy Overrides Panel */}
+          {/* Collapsible Custom Change the rules Panel */}
           {tab === 'eligibility' && showOverrides && (
             <div className="mt-4 pt-4 border-t border-[#D7B158]/40 bg-[#FAF9F4] -mx-4 px-4 pb-3 space-y-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-[#070E1A]">CBUAE & Bank Policy Overrides (Live Recalculation)</span>
+                <span className="font-bold text-[#070E1A]">Rules used for this calculation</span>
                 <button
                   type="button"
                   onClick={() => patchDesk(STANDARD_POLICY)}
                   className="text-[11px] font-semibold text-[#0E6954] underline cursor-pointer"
                 >
-                  Reset to CBUAE Standard
+                  Back to the Central Bank rules
                 </button>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
@@ -908,13 +908,13 @@ export function MortgageDeskPage() {
                         onChange={(e) => patchDesk(applySeMethod(desk, e.target.value as DeskState['seMethod']))}
                         className="w-full h-8 px-2 rounded-lg border bg-white"
                       >
-                        <option value="turnover_12m">CTO Turnover %</option>
+                        <option value="turnover_12m">Turnover counted %</option>
                         <option value="audited_net_profit">2Y Audited Profit</option>
                         <option value="bank_credits_low_doc">6M Low-Doc Credits</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block font-semibold mb-1">SE CTO Margin %</label>
+                      <label className="block font-semibold mb-1">Business margin %</label>
                       <input type="number" value={seCtoCreditPct} onChange={(e) => setSeCtoCreditPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
                     </div>
                     <div>
@@ -961,7 +961,7 @@ export function MortgageDeskPage() {
               return (
                 <>
                   <MetricTile
-                    label="Recommended Max Loan"
+                    label="Highest loan"
                     value={<AnimatedNumber value={activeSummary.recommendedLoanAed} prefix="AED " />}
                     hint={`${activeSummary.eligibleCount} core full-LTV lenders`}
                     status={eligible ? 'ok' : 'fail'}
@@ -976,14 +976,14 @@ export function MortgageDeskPage() {
                   <MetricTile
                     label="Existing DBR"
                     value={fmtPct(activeSummary.existingDbrPct)}
-                    hint={`Debt Room: ${fmtMoney(activeSummary.emiRoomAed)}/mo (Cap ${activeSummary.appliedRules.dbrCapPct}%)`}
+                    hint={`Room for payments: ${fmtMoney(activeSummary.emiRoomAed)}/mo (Cap ${activeSummary.appliedRules.dbrCapPct}%)`}
                     status={dbrSt === 'fail' ? 'fail' : 'ok'}
                     statusText={dbrSt === 'fail' ? 'Over cap' : `Within ${activeSummary.appliedRules.dbrCapPct}%`}
                   />
                   <MetricTile
-                    label="Est. Monthly EMI"
+                    label="Monthly payment (EMI)"
                     value={<AnimatedNumber value={activeSummary.recommendedEmiAed} prefix="AED " />}
-                    hint={`Handover Cash: ${fmtMoney(activeSummary.handover.totalCashAtHandoverAed)} · Stress DBR ${stressCheck?.value ?? '—'}`}
+                    hint={`Cash needed: ${fmtMoney(activeSummary.handover.totalCashAtHandoverAed)} · Stress DBR ${stressCheck?.value ?? '—'}`}
                     status={stressSt === 'pass' ? 'ok' : 'fail'}
                     statusText={stressSt === 'pass' ? 'Stress pass' : 'Stress fail'}
                   />
@@ -1010,7 +1010,7 @@ export function MortgageDeskPage() {
                 )}
                 <div className="min-w-0">
                   <div className="text-[10.5px] font-bold uppercase tracking-wider opacity-80">
-                    Underwriting Verdict · {eligAssessment.status === 'not_eligible' ? 'Not eligible' : 'Eligible'}
+                    Result · {eligAssessment.status === 'not_eligible' ? 'Not eligible' : 'Eligible'}
                   </div>
                   <div className="text-base font-extrabold leading-snug">{eligAssessment.headline}</div>
                 </div>
@@ -1018,7 +1018,7 @@ export function MortgageDeskPage() {
               <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
                 <span className="rounded-full bg-emerald-600 px-2.5 py-1 text-white">{eligAssessment.passCount} passed</span>
                 {eligAssessment.warnCount > 0 && (
-                  <span className="rounded-full bg-amber-500 px-2.5 py-1 text-white">{eligAssessment.warnCount} to watch</span>
+                  <span className="rounded-full bg-[#8A6518] px-2.5 py-1 text-white">{eligAssessment.warnCount} to watch</span>
                 )}
                 {eligAssessment.failCount > 0 && (
                   <span className="rounded-full bg-red-600 px-2.5 py-1 text-white">{eligAssessment.failCount} failed</span>
@@ -1096,8 +1096,8 @@ export function MortgageDeskPage() {
           </div>
 
           <SectionCard
-            title={`UAE Bank Qualification Grid (${all24EligRows.length} banks evaluated)`}
-            subtitle={blindMode ? 'Blind-Bank mode active — lender names masked' : 'Live CBUAE LTV, DBR & +Stress sizing across all UAE partner lenders'}
+            title={`Bank by bank (${all24EligRows.length} banks evaluated)`}
+            subtitle={blindMode ? 'Blind-Bank mode active — lender names masked' : 'What each bank can lend this client today'}
             actions={
               <div className="flex flex-wrap items-center gap-2">
                 <CustomColumnsManager
@@ -1111,7 +1111,7 @@ export function MortgageDeskPage() {
                   icon={<FileText className="w-3.5 h-3.5" />}
                   onClick={openEligibilityStudio}
                 >
-                  Edit / Hide / Export PDF
+                  Edit, print or PDF
                 </CorporateActionButton>
               </div>
             }
@@ -1215,7 +1215,7 @@ export function MortgageDeskPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <FormCustomiser
                   form="mortgage-desk-profile"
-                  title="Customise Mortgage Desk Fields"
+                  title="Customise Eligibility & Bank Offers Fields"
                   builtIns={PROFILE_BUILTIN_FIELDS}
                   allowAllStaff
                   buttonLabel="Customise Fields"
@@ -1234,8 +1234,8 @@ export function MortgageDeskPage() {
 
           {/* Bank Slot Pickers & Per-Bank Overrides */}
           <SectionCard
-            title={`${activeProposalSlots.length}-Bank Configuration & Per-Bank Editable Overrides`}
-            subtitle="Select from all 24 UAE banks or Custom Bank slot; hide or show any bank slot cleanly, or click Customize Terms to edit rates, margins, insurance, cashback or blind alias."
+            title={`${activeProposalSlots.length} banks in this comparison`}
+            subtitle="Choose the banks, hide one, or press Change terms to edit its rate, insurance or cashback."
             actions={
               <select
                 value={txType}
@@ -1334,7 +1334,7 @@ export function MortgageDeskPage() {
                             onClick={() => setExpandedSlotIdx(openEdit ? null : idx)}
                             className="text-[11px] font-semibold text-[#070E1A] dark:text-[#ECD9A2] underline cursor-pointer"
                           >
-                            {openEdit ? 'Hide Overrides' : 'Customize Terms'}
+                            {openEdit ? 'Close terms' : 'Change terms'}
                           </button>
                         )}
                       </div>
@@ -1551,7 +1551,7 @@ export function MortgageDeskPage() {
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
                 <div>
-                  <label className="block text-[10.5px] opacity-75">DLD Transfer %</label>
+                  <label className="block text-[10.5px] opacity-75">Property Transfer (DLD) %</label>
                   <input type="number" step="0.1" value={dldPct} onChange={(e) => setDldPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]" />
                 </div>
                 <div>
@@ -1648,7 +1648,7 @@ export function MortgageDeskPage() {
           {/* Executive Side-by-Side Comparison Matrix */}
           <div data-testid="proposal-results" className="space-y-4">
             <SectionCard
-              title={`Executive ${activeProposalSlots.length}-Bank Comparison Matrix ${
+              title={`Executive ${activeProposalSlots.length}-Bank Comparison ${
                 proposalRes?.proposalNo
                   ? savedProposalIsCurrent
                     ? `(${proposalRes.proposalNo})`
@@ -1728,7 +1728,7 @@ export function MortgageDeskPage() {
                           <strong className="font-mono text-[#070E1A]">{fmtMoney(tco5y)}</strong>
                         </div>
                         <div className="flex justify-between">
-                          <span className="opacity-75">Total Lifetime Interest</span>
+                          <span className="opacity-75">Total Total interest</span>
                           <strong className="font-mono">{fmtMoney(r.totals.interest)}</strong>
                         </div>
                       </div>

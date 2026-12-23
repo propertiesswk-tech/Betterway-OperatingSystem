@@ -336,7 +336,7 @@ export const companyVaultRoutes: FastifyPluginAsync = async app => {
     const user = req.user!
     if (user.party_id) throw forbidden('Company & Staff Document Vault is restricted to Betterway staff')
     if (!canManageCompanyVault(user)) {
-      throw forbidden('Only Owner, Office Admin, HR Manager, or Operations Manager can manage Company & Staff Vault records')
+      throw forbidden('Only Owner, Office Admin, HR Manager, or Operations Manager can manage Company & Staff Documents records')
     }
 
     const b = body<Record<string, unknown>>(req)
@@ -489,7 +489,7 @@ export const companyVaultRoutes: FastifyPluginAsync = async app => {
     const user = req.user!
     if (user.party_id) throw forbidden('Company & Staff Document Vault is restricted to Betterway staff')
     if (!canManageCompanyVault(user)) {
-      throw forbidden('Only Owner, Office Admin, HR Manager, or Operations Manager can update Company & Staff Vault records')
+      throw forbidden('Only Owner, Office Admin, HR Manager, or Operations Manager can update Company & Staff Documents records')
     }
 
     const id = Number((req.params as { id?: string }).id)
@@ -642,7 +642,7 @@ export const companyVaultRoutes: FastifyPluginAsync = async app => {
       const user = req.user!
       if (user.party_id) throw forbidden('Company & Staff Document Vault is restricted to Betterway staff')
       if (!canManageCompanyVault(user)) {
-        throw forbidden('Only Owner, Office Admin, HR Manager, or Operations Manager can upload to the Company & Staff Vault')
+        throw forbidden('Only Owner, Office Admin, HR Manager, or Operations Manager can upload to the Company & Staff Documents')
       }
 
       let buf: Buffer | null = null
@@ -679,7 +679,7 @@ export const companyVaultRoutes: FastifyPluginAsync = async app => {
 
       if (!buf || buf.byteLength === 0) throw bad('Uploaded file is empty')
       if (buf.byteLength > MAX_VAULT_UPLOAD_BYTES) {
-        throw bad('File exceeds the 25 MB Company & Staff Vault upload limit')
+        throw bad('File exceeds the 25 MB Company & Staff Documents upload limit')
       }
 
       const { ext, mime } = resolveVaultFileType(origName, rawMime, buf)
@@ -714,7 +714,7 @@ export const companyVaultRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/v1/company-vault/media/:file', async (req, reply) => {
     const user = req.user!
-    if (user.party_id) throw forbidden('Company & Staff Vault files are restricted to Betterway staff')
+    if (user.party_id) throw forbidden('Company & Staff Documents files are restricted to Betterway staff')
 
     const rawFile = String((req.params as { file?: string }).file ?? '')
     const base = path.basename(rawFile)

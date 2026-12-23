@@ -3,8 +3,9 @@ import { ChevronDown, Download, MessageSquareText, Search, Send } from 'lucide-r
 import QRCode from 'qrcode';
 import { apiPost } from '../../lib/api';
 import { extractErrorMessage } from '../../lib/http-messages';
+import { PageHeader } from '../../ui/kit';
 import type { PartnerClient, PartnerSession } from './types';
-import { aed, Card, CopyField, EmptyNote, GhostButton, GoldButton, inputClass, LoadState, PayoutPill, PP, StageTracker, shortDate, usePortalData } from './ui';
+import { aed, Card, CopyField, EmptyNote, QuietButton, MainButton, inputClass, LoadState, PayoutPill, PP, StageTracker, shortDate, usePortalData } from './ui';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -13,15 +14,12 @@ const FILTERS = [
   { id: 'closed', label: 'Closed' },
 ] as const;
 
-export function ClientsView({ session, onRefer, refreshKey }: { session: PartnerSession; onRefer: () => void; refreshKey: number }) {
+export function ClientsView({ session, onRefer }: { session: PartnerSession; onRefer: () => void }) {
   const { data, error, loading, reload } = usePortalData<{ clients: PartnerClient[] }>('/api/v1/partner-portal/clients');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
   const [open, setOpen] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (refreshKey) reload();
-  }, [refreshKey, reload]);
 
   const clients = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -45,17 +43,12 @@ export function ClientsView({ session, onRefer, refreshKey }: { session: Partner
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[26px] font-semibold tracking-tight" style={{ color: PP.ink }}>Clients</h1>
-          <p className="mt-1 text-[14px]" style={{ color: PP.muted }}>
-            Every client you introduced, where their mortgage is and what you will earn.
-          </p>
-        </div>
-        <GoldButton onClick={onRefer}>
-          <Send className="h-4 w-4" /> Refer a client
-        </GoldButton>
-      </div>
+      <PageHeader
+        eyebrow="My work"
+        title="Clients"
+        subtitle="Every client you introduced, where their mortgage is and what you will earn."
+        actions={<MainButton onClick={onRefer}><Send className="h-4 w-4" /> Refer a client</MainButton>}
+      />
 
       {session.clientLink && <ClientLinkCard link={session.clientLink} code={session.partner.partnerCode} />}
 
@@ -69,7 +62,7 @@ export function ClientsView({ session, onRefer, refreshKey }: { session: Partner
               aria-selected={filter === f.id}
               onClick={() => setFilter(f.id)}
               className="rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors"
-              style={filter === f.id ? { background: PP.navy, borderColor: PP.navy, color: '#fff' } : { borderColor: PP.line, color: PP.body, background: '#fff' }}
+              style={filter === f.id ? { background: PP.good, borderColor: PP.good, color: '#fff' } : { borderColor: PP.line, color: PP.body, background: '#fff' }}
             >
               {f.label} <span className="tabular-nums opacity-70">{counts[f.id]}</span>
             </button>
@@ -84,7 +77,7 @@ export function ClientsView({ session, onRefer, refreshKey }: { session: Partner
       <LoadState loading={loading && !data} error={error} onRetry={reload} />
 
       {data && !data.clients.length && (
-        <EmptyNote title="No clients yet" action={<GoldButton onClick={onRefer}>Refer your first client</GoldButton>}>
+        <EmptyNote title="No clients yet" action={<MainButton onClick={onRefer}>Refer your first client</MainButton>}>
           Refer a client, or share your personal link. Each client appears here with a live tracker.
         </EmptyNote>
       )}
@@ -129,7 +122,7 @@ function ClientRow({
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className="grid w-full grid-cols-1 gap-3 px-5 py-4 text-left transition-colors hover:bg-[#FBFAF7] lg:grid-cols-[1.3fr_2fr_1fr_1fr_auto] lg:items-center lg:gap-4"
+        className="grid w-full grid-cols-1 gap-3 px-5 py-4 text-left transition-colors hover:bg-[#0E6954]/[0.04] lg:grid-cols-[1.3fr_2fr_1fr_1fr_auto] lg:items-center lg:gap-4"
       >
         <span className="min-w-0">
           <span className="block truncate text-[14.5px] font-semibold" style={{ color: PP.ink }}>{c.clientFirstName}</span>
@@ -200,9 +193,9 @@ function ClientDetail({ client: c, canAsk, showBank }: { client: PartnerClient; 
             <>
               <textarea value={message} onChange={e => setMessage(e.target.value)} maxLength={500} rows={2} placeholder="Optional note for the team" className={`${inputClass} mt-2 resize-none`} aria-label="Note for the Betterway team" />
               {err && <p className="mt-1 text-[12.5px]" style={{ color: '#8A2A17' }}>{err}</p>}
-              <GhostButton onClick={ask} disabled={state === 'sending'} className="mt-2 w-full">
+              <QuietButton onClick={ask} disabled={state === 'sending'} className="mt-2 w-full">
                 {state === 'sending' ? 'Sending…' : 'Send request'}
-              </GhostButton>
+              </QuietButton>
             </>
           )}
         </div>

@@ -73,7 +73,7 @@ export function MyWorkPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Your day" title="My work and handovers" subtitle="Your open tasks, and notes for the colleague who takes over from you." />
+      <PageHeader eyebrow="My Day" title="My Work" subtitle="Your open tasks, and notes for the colleague who takes over from you." />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <SectionCard title={`Open tasks (${tasks.length})`}>
           <div className="space-y-2 text-xs">

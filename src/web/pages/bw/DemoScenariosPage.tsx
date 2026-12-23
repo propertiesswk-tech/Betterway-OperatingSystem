@@ -83,13 +83,13 @@ export function DemoScenariosPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Advisor Simulation Pack · 16 Dubai Mortgage Blueprints"
-        title="16 UAE Mortgage Demo Scenarios"
-        subtitle="Real Dubai & Abu Dhabi underwriting scenarios across salaried, SME, non-resident, buyout rescues & cancellation lessons — launch any scenario directly into the Live Mortgage Desk."
+        eyebrow="HR & Team"
+        title="16 Practice Cases"
+        subtitle="Example clients from Dubai and Abu Dhabi: salaried, business owners, non-residents and bank moves. Open one to practise with it."
         actions={
           <Link to={buildMortgageDeskLaunchUrl(active)}>
             <ActionButton variant="primary" size="sm" icon={<ArrowRight className="w-3.5 h-3.5" />}>
-              Launch Selected in Mortgage Desk
+              Open the chosen one in Eligibility & Bank Offers
             </ActionButton>
           </Link>
         }
@@ -98,7 +98,7 @@ export function DemoScenariosPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricTile label="Catalog Scenarios" value={stats.totalScenarios} hint={`${stats.winsCount} Wins · ${stats.rescuesCount} Rescues · ${stats.lossesCount} Losses`} tone="navy" />
         <MetricTile label="Won Disbursal Volume" value={fmtCompactMoney(stats.totalWonVolumeAed)} hint="Verified closed volume" tone="emerald" />
-        <MetricTile label="Active Rescue Pipeline" value={fmtCompactMoney(stats.activePipelineVolumeAed)} hint="Bank revert remediation" tone="gold" />
+        <MetricTile label="Cases that were saved" value={fmtCompactMoney(stats.activePipelineVolumeAed)} hint="Bank revert remediation" tone="gold" />
         <MetricTile label="Bank Commission Realized" value={fmtCompactMoney(stats.totalCommissionAed)} hint="50/50 Advisor Split eligible" tone="default" />
       </div>
 
@@ -187,13 +187,13 @@ export function DemoScenariosPage() {
                     }}
                     className="text-[11px] font-bold text-[#0E6954] inline-flex items-center gap-1 hover:underline cursor-pointer"
                   >
-                    <Eye className="w-3.5 h-3.5" /> Deep-Dive Modal
+                    <Eye className="w-3.5 h-3.5" /> See details
                   </button>
                   <Link
                     to={buildMortgageDeskLaunchUrl(s)}
                     className="px-2.5 py-1 rounded-lg bg-[#0E6954] text-white text-[11px] font-bold inline-flex items-center gap-1"
                   >
-                    <Play className="w-3 h-3" /> Launch Desk
+                    <Play className="w-3 h-3" /> Practise this case
                   </Link>
                 </div>
               </SpotlightSurface>
@@ -260,11 +260,11 @@ export function DemoScenariosPage() {
             </div>
             <div className="flex gap-2 pt-2">
               <CorporateActionButton variant="secondary" size="sm" className="flex-1" icon={<Eye className="w-3.5 h-3.5" />} onClick={() => setModalScenario(active)}>
-                Deep Dive
+                See details
               </CorporateActionButton>
               <Link to={buildMortgageDeskLaunchUrl(active)} className="flex-1">
                 <CorporateActionButton variant="primary" size="sm" className="w-full" icon={<Play className="w-3.5 h-3.5" />}>
-                  Launch in Mortgage Desk
+                  Practise this case
                 </CorporateActionButton>
               </Link>
             </div>
@@ -292,7 +292,7 @@ export function DemoScenariosPage() {
                 type="button"
                 onClick={() => setModalScenario(null)}
                 className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer"
-                aria-label="Close modal"
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -333,7 +333,7 @@ export function DemoScenariosPage() {
 
             <div className="space-y-3 text-xs">
               <div className="p-3.5 rounded-2xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                <div className="font-bold text-[#0E6954] mb-1">Underwriting Challenge</div>
+                <div className="font-bold text-[#0E6954] mb-1">What makes it difficult</div>
                 <p className="leading-relaxed opacity-85">{modalScenario.whatHappened}</p>
               </div>
               <div className="p-3.5 rounded-2xl bg-[var(--bwos-surface-2,#F6F4EF)]">
@@ -359,7 +359,7 @@ export function DemoScenariosPage() {
               </CorporateActionButton>
               <Link to={buildMortgageDeskLaunchUrl(modalScenario)}>
                 <CorporateActionButton variant="primary" size="sm" icon={<Play className="w-3.5 h-3.5" />}>
-                  Launch & Prefill in Mortgage Desk
+                  Practise this case
                 </CorporateActionButton>
               </Link>
             </div>

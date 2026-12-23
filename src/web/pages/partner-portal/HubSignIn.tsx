@@ -7,9 +7,13 @@ import {
   Building2,
   CheckCircle2,
   ExternalLink,
+  FileText,
+  Handshake,
+  Home,
   KeyRound,
   Lock,
   Mail,
+  MessageSquareText,
   Newspaper,
   Phone,
   Radio,
@@ -36,6 +40,9 @@ import {
   BW_DET_LICENCE,
   BW_DUL_NUMBER,
 } from '../../../shared/corporate-footer';
+import { useLightPage } from '../../components/portal/live';
+import { AskForm, ClientSignIn, MortgageApplyForm } from '../hub/ClientForms';
+import type { ClientApplication } from '../hub/types';
 import type { PartnerSession } from './types';
 
 interface NewsItem {
@@ -74,7 +81,7 @@ const ESSENTIALS: NewsItem[] = [
 ];
 
 const fieldClass =
-  'w-full h-10 pl-9 pr-3 rounded-xl text-sm bg-[#F6F4EF] border border-[rgba(7,14,26,0.14)] focus:outline-none focus:border-[#0E6954] transition-colors';
+  'w-full h-10 pl-9 pr-3 rounded-xl text-sm bg-[#F6F4EF] border border-[rgba(7,14,26,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6954]/35 focus:border-[#0E6954] transition-colors';
 
 function timeAgo(iso: string | null): string {
   if (!iso) return '';
@@ -244,7 +251,7 @@ function SignInForm({ onSignedIn }: { onSignedIn: (s: PartnerSession) => void })
         </p>
       )}
       <CorporateActionButton type="submit" variant="primary" size="lg" loading={busy} className="w-full" icon={<ArrowRight className="h-4 w-4" />}>
-        Sign in to Betterway Hub
+        Sign in
       </CorporateActionButton>
       <p className="text-[11.5px] text-[#5E6B7B]">Forgot your password? Your Betterway contact can reset it, or call {BW_COMPANY_PHONE}.</p>
     </form>
@@ -347,42 +354,82 @@ function ApplyForm({ onDone }: { onDone: (email: string) => void }) {
         </p>
       )}
       <CorporateActionButton type="submit" variant="primary" size="lg" loading={busy} className="w-full" icon={<UserPlus className="h-4 w-4" />}>
-        Apply to become a partner
+        Send my request
       </CorporateActionButton>
     </form>
   );
 }
 
-export function HubSignIn({ notice, onSignedIn }: { notice: string | null; onSignedIn: (s: PartnerSession) => void }) {
-  const initialTab = /\/(register|apply)\b/.test(window.location.pathname) || /invite=|ref=/.test(window.location.search) ? 'apply' : 'signin';
-  const [tab, setTab] = useState<'signin' | 'apply'>(initialTab);
+type Door = 'client-apply' | 'client-signin' | 'client-ask' | 'partner-signin' | 'partner-apply';
+
+/** Which form opens first. Links from the website say it: ?for=client&do=apply, ?for=client&do=signin, ?for=partner&do=signin … */
+function firstDoor(fallback: 'client' | 'partner'): Door {
+  const q = new URLSearchParams(window.location.search);
+  const who = q.get('for');
+  const what = q.get('do') || '';
+  if (who === 'client') return what === 'apply' ? 'client-apply' : what === 'ask' ? 'client-ask' : 'client-signin';
+  if (who === 'partner') return what === 'apply' ? 'partner-apply' : 'partner-signin';
+  // Older links: /register, ?invite=CODE and ?ref=CODE are partner invitations.
+  if (/\/(register|apply)\b/.test(window.location.pathname) || q.has('invite') || q.has('ref')) return 'partner-apply';
+  return fallback === 'client' ? 'client-signin' : 'partner-signin';
+}
+
+const DOORS: Record<Door, { title: string; note: string }> = {
+  'client-apply': { title: 'Apply for a mortgage', note: 'About 5 minutes. No fee. You get your own page to follow every step.' },
+  'client-signin': { title: 'My mortgage', note: 'See where your application is, upload documents and write to your adviser.' },
+  'client-ask': { title: 'Ask a mortgage adviser', note: 'Not ready to apply? Ask first. It costs nothing.' },
+  'partner-signin': { title: 'Partner sign in', note: 'For approved agents, agencies and affiliates.' },
+  'partner-apply': { title: 'Become a Betterway partner', note: 'One form for RERA agents and introducers. We answer within one working day.' },
+};
+
+export function HubSignIn({
+  notice,
+  start = 'partner',
+  onSignedIn,
+  onClient,
+}: {
+  notice: string | null;
+  /** Who usually opens this page: the Hub starts with partners, the client portal with clients. */
+  start?: 'client' | 'partner';
+  onSignedIn: (s: PartnerSession) => void;
+  onClient: (a: ClientApplication, justApplied: boolean) => void;
+}) {
+  const [door, setDoor] = useState<Door>(() => firstDoor(start));
   const [appliedAs, setAppliedAs] = useState<string | null>(null);
+  const client = door.startsWith('client');
+  useLightPage();
 
   useEffect(() => {
-    document.title = 'Betterway Hub · Partner sign in';
-  }, []);
+    document.title = `${DOORS[door].title} · Betterway Hub`;
+  }, [door]);
 
   return (
     <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#F1EFE9] text-[#070E1A] lg:h-screen lg:flex-row">
       <LogoAmbientBackground variant="login" />
 
+      <div className="relative z-10 flex items-center justify-between gap-2 bg-[#070E1A] px-5 py-4 lg:hidden">
+        <BwLogo variant="master" style={{ height: 28 }} tone="dark" />
+        <span className="text-[11px] font-semibold text-[#D7B158]">Betterway Hub</span>
+      </div>
+
       {/* Left: brand + live bulletin */}
-      <div className="relative z-10 flex flex-col overflow-hidden border-b border-[#D7B158]/25 bg-[#070E1A] p-6 text-white sm:p-10 lg:w-[49%] lg:border-b-0 lg:border-r lg:p-12">
+      <div className="relative z-10 flex flex-col overflow-hidden order-2 border-t border-[#D7B158]/25 bg-[#070E1A] p-6 text-white sm:p-10 lg:order-1 lg:w-[49%] lg:border-t-0 lg:border-r lg:p-12">
         <img src="/images/hero-dubai-residence.webp" alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#070E1A]/95 via-[#071A24]/90 to-[#0E6954]/65" />
 
-        <div className="relative z-10 flex items-center justify-between gap-2">
+        <div className="relative z-10 hidden items-center justify-between gap-2 lg:flex">
           <BwLogo variant="master" style={{ height: 34 }} tone="dark" />
           <span className="rounded-full border border-[#D7B158]/40 bg-[#D7B158]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#D7B158]">
-            Partner Hub
+            Betterway Hub
           </span>
         </div>
 
-        <div className="relative z-10 mt-6 space-y-2">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#D7B158]">Betterway Hub · Agents & affiliates</div>
-          <h1 className="text-2xl font-bold leading-[1.14] tracking-tight sm:text-3xl">Refer with confidence. Track every case. Get paid on time.</h1>
+        <div className="relative z-10 space-y-2 lg:mt-6">
+          <h1 className="text-2xl font-bold leading-[1.14] tracking-tight sm:text-3xl">
+            {client ? 'Your mortgage, from the first question to the keys.' : 'Send us your client. Follow the case. Get paid on time.'}
+          </h1>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[12px] text-slate-300">
-            {['Live case tracker', 'Payout clock', 'Branded marketing assets', 'Mortgage tools'].map(t => (
+            {(client ? ['One application, many banks', 'Every step on your screen', 'No fee to apply'] : ['Follow every client live', 'See when you are paid', 'Cards and posts with your name', 'Mortgage calculators']).map(t => (
               <li key={t} className="flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#D7B158]" /> {t}
               </li>
@@ -404,27 +451,54 @@ export function HubSignIn({ notice, onSignedIn }: { notice: string | null; onSig
       </div>
 
       {/* Right: sign in / apply */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center overflow-y-auto p-6 sm:p-10">
-        <div className="w-full max-w-md space-y-5">
+      <div className="relative z-10 order-1 flex flex-1 flex-col items-center overflow-y-auto p-5 sm:p-10 lg:order-2 lg:justify-center">
+        <div className="w-full max-w-lg space-y-5">
+          <div role="radiogroup" aria-label="Who are you?" className="grid grid-cols-2 gap-2">
+            {([
+              ['client', 'I want a mortgage', Home],
+              ['partner', 'I am an agent or partner', Handshake],
+            ] as const).map(([id, label, Icon]) => {
+              const on = client === (id === 'client');
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setDoor(id === 'client' ? 'client-apply' : 'partner-signin')}
+                  className={`flex min-h-12 items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-[13px] font-semibold transition-colors cursor-pointer ${on ? 'border-[#0E6954] bg-[#0E6954] text-white' : 'border-[rgba(7,14,26,0.14)] bg-white hover:border-[#0E6954]'}`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /> {label}
+                </button>
+              );
+            })}
+          </div>
+
           <div>
-            <h2 className="text-2xl font-bold tracking-tight">{tab === 'signin' ? 'Sign in to Betterway Hub' : 'Become a Betterway partner'}</h2>
-            <p className="mt-1 text-xs text-[#5E6B7B]">
-              {tab === 'signin' ? 'For approved agents, agencies and affiliates.' : 'One application for RERA agents and introducers. We approve it within one working day.'}
-            </p>
+            <h2 className="text-2xl font-bold tracking-tight">{DOORS[door].title}</h2>
+            <p className="mt-1 text-xs text-[#5E6B7B]">{DOORS[door].note}</p>
           </div>
 
           <AnimatedTabRail
-            layoutIdPrefix="bw-hub-auth-tab"
-            className="grid w-full grid-cols-2"
-            value={tab}
-            onChange={next => setTab(next)}
-            tabs={[
-              { id: 'signin', label: 'Sign in', icon: <Lock className="h-3.5 w-3.5" /> },
-              { id: 'apply', label: 'Register', icon: <UserPlus className="h-3.5 w-3.5" /> },
-            ]}
+            layoutIdPrefix={client ? 'bw-hub-client-tab' : 'bw-hub-auth-tab'}
+            className={`grid w-full ${client ? 'grid-cols-3' : 'grid-cols-2'}`}
+            value={door}
+            onChange={next => setDoor(next)}
+            tabs={
+              client
+                ? [
+                    { id: 'client-apply', label: 'Apply', icon: <FileText className="h-3.5 w-3.5" /> },
+                    { id: 'client-signin', label: 'Sign in', icon: <Lock className="h-3.5 w-3.5" /> },
+                    { id: 'client-ask', label: 'Ask us', icon: <MessageSquareText className="h-3.5 w-3.5" /> },
+                  ]
+                : [
+                    { id: 'partner-signin', label: 'Sign in', icon: <Lock className="h-3.5 w-3.5" /> },
+                    { id: 'partner-apply', label: 'Register', icon: <UserPlus className="h-3.5 w-3.5" /> },
+                  ]
+            }
           />
 
-          {notice && tab === 'signin' && (
+          {notice && door.endsWith('signin') && (
             <p role="status" className="rounded-xl border border-[#D7B158]/40 bg-[#FBF5E6] px-3 py-2 text-[12.5px] text-[#273449]">
               {notice}
             </p>
@@ -434,13 +508,13 @@ export function HubSignIn({ notice, onSignedIn }: { notice: string | null; onSig
             <SpotlightSurface lift={false} className="rounded-3xl border border-[rgba(7,14,26,0.1)] bg-white p-6 shadow-md">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
-                  key={appliedAs ? 'done' : tab}
+                  key={appliedAs ? 'done' : door}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.2, ease: DIFC_EASE }}
                 >
-                  {appliedAs ? (
+                  {appliedAs && !client ? (
                     <div className="space-y-3 py-2 text-center">
                       <CheckCircle2 className="mx-auto h-10 w-10 text-[#0E6954]" />
                       <h3 className="text-lg font-semibold">Application received</h3>
@@ -451,14 +525,20 @@ export function HubSignIn({ notice, onSignedIn }: { notice: string | null; onSig
                         type="button"
                         onClick={() => {
                           setAppliedAs(null);
-                          setTab('signin');
+                          setDoor('partner-signin');
                         }}
                         className="text-[13px] font-semibold text-[#0E6954] hover:underline"
                       >
                         Back to sign in
                       </button>
                     </div>
-                  ) : tab === 'signin' ? (
+                  ) : door === 'client-apply' ? (
+                    <MortgageApplyForm onOpen={onClient} />
+                  ) : door === 'client-signin' ? (
+                    <ClientSignIn onOpen={onClient} />
+                  ) : door === 'client-ask' ? (
+                    <AskForm />
+                  ) : door === 'partner-signin' ? (
                     <SignInForm onSignedIn={onSignedIn} />
                   ) : (
                     <ApplyForm onDone={setAppliedAs} />
@@ -469,8 +549,8 @@ export function HubSignIn({ notice, onSignedIn }: { notice: string | null; onSig
           </BorderBeam>
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[rgba(7,14,26,0.1)] bg-white px-4 py-3 text-[11px] text-[#5E6B7B]">
-            <a href="https://betterwaymortgages.ae/hub" className="inline-flex items-center gap-1 hover:text-[#0E6954]">
-              <Radio className="h-3.5 w-3.5" /> About the partner programme
+            <a href="https://betterwaymortgages.ae" className="inline-flex items-center gap-1 hover:text-[#0E6954]">
+              <Radio className="h-3.5 w-3.5" /> betterwaymortgages.ae
             </a>
             <span className="inline-flex flex-wrap items-center gap-3">
               <a href="/privacy" className="inline-flex items-center gap-1 hover:text-[#0E6954]">

@@ -1,46 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
-import DOMPurify from 'dompurify';
 import {
-  Award,
-  BadgeCheck,
   BookOpen,
-  Briefcase,
-  Building2,
-  Calculator,
   CalendarClock,
   Check,
   CheckCircle2,
-  ClipboardCheck,
   Copy,
   Crown,
   Download,
   ExternalLink,
-  FileArchive,
-  FileText,
   FolderLock,
-  GraduationCap,
   IdCard,
-  Image as ImageIcon,
-  KeyRound,
-  Landmark,
-  Layers,
-  Linkedin,
   Lock,
-  Mail,
-  MapPin,
   PhoneCall,
   Printer,
   QrCode,
   RefreshCw,
   Search,
-  Share2,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   UserCheck,
-  Users,
   Video,
 } from 'lucide-react';
 import type { BwRole } from '@shared/bw-staff-access';
@@ -50,28 +30,13 @@ import {
   BW_COMPANY_PRIMARY_WEBSITE,
   BW_DET_LICENCE,
   BW_DUL_NUMBER,
-  BW_FEE_POLICY,
 } from '@shared/corporate-footer';
 import { canAccessRoutePath, type PermittedFolderSummary } from '@shared/rbac-matrix';
 import type { VaultChecklistSlot } from '@shared/uae-company-standards';
-import {
-  buildZipArchiveBlob,
-  fetchImageAsDataUrl,
-  formatUaePhone,
-  generateBusinessCardBackSvg,
-  generateBusinessCardFrontSvg,
-  generateCorporateEmailSignatureHtml,
-  generateLinkedInBannerSvg,
-  generateOfficeIdBadgeSvg,
-  generateSquareAvatarSvg,
-  generateStaffVCard,
-  generateVideoBackdropSvg,
-  getStaffVcardApiUrl,
-  rasterizeSvgToPngBlob,
-  type DigitalCardStaffProfile,
-} from '@shared/assets/staff-digital-assets';
+import { BrandKit, KitProblem, useBrandKit } from '../../components/BrandKit';
 import { apiGet } from '../../lib/api';
 import { useMeta } from '../../lib/meta';
+import { phoneText } from '@shared/phone';
 import { useToast } from '../../lib/toast';
 import {
   registerAvailableStaffPortraitSlugs,
@@ -88,7 +53,7 @@ import {
   DocumentPreviewStudio,
   type StudioDocumentPayload,
 } from '../../components/studio/DocumentPreviewStudio';
-import { PageHeader, SectionCard } from '../../ui/kit';
+import { EmptyState, PageHeader, SectionCard } from '../../ui/kit';
 
 interface OnboardingStaffProfile {
   id: number;
@@ -183,14 +148,14 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     primaryKpi: 'Brokerage Disbursal Volume, Net Commission Margin, Zero Regulatory / PDPL Breach',
     day1: [
       'Sign in with your company email, turn on two-step sign-in, and set up both phone apps.',
-      'Look through Owner Home, Decisions and the Owner Suite.',
+      'Look through Owner Home, Decisions and Company Overview.',
       'Check the staff accounts and what each role may open.',
       'Check that company email sign-in and the AI helper are connected.',
     ],
     week1: [
-      'Review all 12 Corporate Licences (DET 1193921, DUL CC5804, FTA VAT TRN, MOHRE, GDRFA) in Company & Staff Vault Expiry Radar.',
-      'Verify live CBUAE EIBOR rate sync & 24-bank spread matrix in Mortgage Desk and Website Studio.',
-      'Try one approval that needs both Owners: a seal request, a partner payout or a Master Log change.',
+      'Review all 12 Corporate Licences (DET 1193921, DUL CC5804, FTA VAT TRN, MOHRE, GDRFA) in Company & Staff Documents Expiry Radar.',
+      'Verify live CBUAE EIBOR rate sync & 24-bank spread matrix in Eligibility & Bank Offers and Website.',
+      'Try one approval that needs both Owners: a seal request, a partner payout or a Changes to records change.',
       'Download the Excel backup and open it once.',
     ],
     days306090: [
@@ -201,18 +166,18 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
   },
   OFFICE_ADMIN: {
     reportingTo: 'Co-Owners / Managing Partners',
-    slaTarget: 'Reception & Master Log Triage < 2 hrs · Daily Cashbook & Voucher Entry Same-Day',
-    primaryKpi: '100% Reception Attendance Accuracy, Clean Tax Invoice / Expense Ledgers & Timely Master Log Proposals',
+    slaTarget: 'Reception & Changes to records Triage < 2 hrs · Daily Cashbook & Voucher Entry Same-Day',
+    primaryKpi: '100% Reception Attendance Accuracy, Clean Tax Invoice / Expense Ledgers & Timely Changes to records Proposals',
     day1: [
-      'Activate @betterwaymortgages.ae login, turn on two-step sign-in in your profile, and upload mandatory HR documents in Company & Staff Vault.',
+      'Activate @betterwaymortgages.ae login, turn on two-step sign-in in your profile, and upload mandatory HR documents in Company & Staff Documents.',
       'Check the reception poster and the reception check-in screen.',
       'Review UAE Office Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST · Sun Off) in Company Settings.',
       'Download personal NFC Metal card, Office ID Lanyard Badge, and paste Google Workspace HTML Email Signature.',
     ],
     week1: [
       'Practice logging VAT-recoverable office expenses & supplier tax receipts in Expenses.',
-      'Prepare a practice tax invoice in English and Arabic in the Invoice Studio.',
-      'Submit a Master Log change proposal for both Co-Owners to check.',
+      'Prepare a practice tax invoice in English and Arabic in the Invoice Design.',
+      'Submit a Changes to records change proposal for both Co-Owners to check.',
       'Issue & verify staff Digital Business Cards and 40 corporate letter templates.',
     ],
     days306090: [
@@ -227,12 +192,12 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     primaryKpi: 'Team Pre-Approval-to-FOL Conversion %, Disbursal Target Achievement & Partner Broker Growth',
     day1: [
       'Sign in to Betterway OS Web, install the Betterway OS and Betterway Inside mobile apps, and turn on two-step sign-in.',
-      'Upload mandatory UAE HR & DET/brokerage credentials in Company & Staff Vault.',
-      'Review CRM Permanent BW-REF Ledger, lead routing rules, and Pipeline 12-Step Deals Board.',
+      'Upload mandatory UAE HR & DET/brokerage credentials in Company & Staff Documents.',
+      'Review CRM Permanent BW-REF Ledger, lead routing rules, and Pipeline All Mortgage Cases (12 steps).',
       'Install personal Google Workspace HTML Email Signature, LinkedIn Banner, and NFC Metal Digital Card.',
     ],
     week1: [
-      'Run stressed CBUAE 50% DBR & LTV structuring with custom underwriting overrides in Mortgage Desk.',
+      'Run stressed CBUAE 50% DBR & LTV structuring with custom underwriting overrides in Eligibility & Bank Offers.',
       'Coach advisors on Cold Calling conversion into permanent BW-REF borrower files.',
       'Audit 18-Document CBUAE Client Vault are complete, and check who private clients are assigned to.',
       'Onboard & review active real estate referral partners in Partner Agents.',
@@ -245,12 +210,12 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
   },
   OPERATIONS_MANAGER: {
     reportingTo: 'Co-Owners / Managing Partners',
-    slaTarget: 'Bank Case Login < 4 hrs of Complete Vault · Valuation / FOL / DLD Milestone Updates Same-Day',
+    slaTarget: 'Bank application < 4 hrs of Complete Vault · Valuation / FOL / DLD Milestone Updates Same-Day',
     primaryKpi: 'Bank Turnaround Days (Login -> Pre-Approval -> FOL -> Disbursal) & Zero Document Rejection Rework',
     day1: [
       'Activate @betterwaymortgages.ae workspace, turn on two-step sign-in, and sign in to Betterway Inside for team calls.',
-      'Upload mandatory HR documents to Company & Staff Vault and download Office ID Badge & Google Workspace signature.',
-      'Inspect Case Logins 5-Tab Case Login Workbench, Client Vault 18-Doc CBUAE checklist, and Pipeline.',
+      'Upload mandatory HR documents to Company & Staff Documents and download Office ID Badge & Google Workspace signature.',
+      'Inspect the five tabs of Mortgage Applications, Client Vault 18-Doc CBUAE checklist, and Pipeline.',
       'Review live 24-bank EIBOR rate matrices and bank submission templates.',
     ],
     week1: [
@@ -271,15 +236,15 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     primaryKpi: '100% MOHRE / GDRFA / DHA Compliance, Staff Vault Completion % & Academy Certification Rate',
     day1: [
       'Sign in via @betterwaymortgages.ae, turn on two-step sign-in, and review the staff files in Team.',
-      'Inspect Company & Staff Vault Staff HR Document Vault (11 statutory UAE slots per employee) & Unified Expiry Radar.',
+      'Inspect Company & Staff Documents Staff HR Document Vault (11 statutory UAE slots per employee) & Unified Expiry Radar.',
       'Check the reception check-in screen & UAE Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST).',
-      'Export your personal Digital Asset Suite from Tab 5 and configure Gmail signature.',
+      'Save your card and pictures from step 5 and put the signature in Gmail.',
     ],
     week1: [
       'Verify Emirates ID, UAE Residence Visa, Passport, MOHRE Contract, Medical Card & WPS IBAN letters for every seat.',
       'Prepare the monthly salary file (WPS) and run UAE Art. 51 EOSB calculations in Team.',
       'Issue personalized Onboarding Kits & Printable Office ID Lanyard Badges from Onboarding kits for all active staff.',
-      'Generate official HR employment certificates & NOC letters using the 40-template Document Studio.',
+      'Generate official HR employment certificates & NOC letters using the 40-template Letters & Templates.',
     ],
     days306090: [
       'Day 30: Achieve 100% verified green status across all 11 mandatory HR document slots per employee.',
@@ -289,17 +254,17 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
   },
   IT_MARKETING: {
     reportingTo: 'Co-Owners / Managing Partners',
-    slaTarget: 'Website Rate & Campaign Publishing < 1 hr · Website enquiries and Social Media Hub checked daily',
+    slaTarget: 'Website Rate & Campaign Publishing < 1 hr · Website enquiries and Social Media checked daily',
     primaryKpi: 'Inbound Verified Borrower Leads, 7-Platform Team Social Compliance & Zero Brand Governance Drift',
     day1: [
-      'Activate @betterwaymortgages.ae account, turn on two-step sign-in, and upload HR onboarding documents in Company & Staff Vault.',
+      'Activate @betterwaymortgages.ae account, turn on two-step sign-in, and upload HR onboarding documents in Company & Staff Documents.',
       'Inspect 6-Tab Website CMS Studio managing betterwaymortgages.ae banners, rates, SEO & team directory.',
       'Review Integrations (Google Workspace, AI helper, WhatsApp and website enquiries).',
-      'Download personal Digital Asset Suite (NFC Card, LinkedIn Banner, Video Backdrop & Gmail HTML Signature).',
+      'Save your business card, LinkedIn banner, video call background and e-mail signature.',
     ],
     week1: [
       'Sync live CBUAE EIBOR & 24-bank featured mortgage products to betterwaymortgages.ae.',
-      'Publish a team post pack in Social Media Hub and review advisor video/reel submissions.',
+      'Publish a team post pack in Social Media and review advisor video/reel submissions.',
       'Test smart bulk CSV / WhatsApp lead imports into CRM (each new lead gets its BW-REF number).',
       'Check that the apps install from Mobile Apps, the Betterway OS page and the Betterway Inside page.',
     ],
@@ -316,35 +281,32 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     day1: [
       'Sign in with @betterwaymortgages.ae on Web, the Betterway OS app and the Betterway Inside app.',
       'Turn off battery saving for Betterway Inside, so team calls and lead alerts ring when the phone is locked.',
-      'Upload your 11 UAE HR documents in Company & Staff Vault (Passport, Visa, Emirates ID, MOHRE Contract, Signed NDA, WPS IBAN).',
+      'Upload your 11 UAE HR documents in Company & Staff Documents (Passport, Visa, Emirates ID, MOHRE Contract, Signed NDA, WPS IBAN).',
       'Download your NFC Metal Card, LinkedIn Cover, Video Backdrop, Office ID Badge & paste your Gmail HTML Signature.',
     ],
     week1: [
       'Work assigned outbound queues in Cold Calling and convert qualified prospects into permanent BW-REF leads.',
-      'Run CBUAE 50% DBR & LTV stress checks and export 3-Bank Branded Proposals (with Blind Mode) in Mortgage Desk.',
+      'Run CBUAE 50% DBR & LTV stress checks and export 3-Bank Branded Proposals (with Blind Mode) in Eligibility & Bank Offers.',
       'Send clients their secure upload link to collect the 18-Document CBUAE borrower pack.',
       'Practice all 12 UAE Mortgage Calculators and walk through 16 Demo Scenarios.',
     ],
     days306090: [
-      'Day 30: Log 100% of daily borrower touches in Advisor Desk, GPS field meetings in Field Visits, and 7-app posts in Social Media Hub.',
+      'Day 30: Log 100% of daily borrower touches in Advisor Desk, GPS field meetings in Field Visits, and 7-app posts in Social Media.',
       'Day 60: Advance active BW-REF files cleanly from Pre-Approval through Valuation, FOL, NOC, and DLD Trustee Transfer.',
       'Day 90: Pass all Betterway Mortgage Academy modules, earn your Capstone Certificate, and hit monthly AED disbursal targets.',
     ],
   },
 };
 
-function triggerBlobDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
-
 const svgToDataUri = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+/** The cards and pictures of the chosen person: the same as on the page Digital Business Cards. */
+function OnboardingBrandKit({ slug, email }: { slug: string; email: string }) {
+  const { data, error, reload } = useBrandKit();
+  if (!data) return <KitProblem error={error} retry={reload} />;
+  const person = data.people.find((p) => p.slug === slug || p.email.toLowerCase() === email.toLowerCase());
+  return person ? <BrandKit key={person.slug} person={person} designs={data.designs} /> : <EmptyState title="No card yet" description="This person’s card is switched off." />;
+}
 
 export function OnboardingKitsPage() {
   const { rbacPermissions, isOwner, openEntities } = useMeta();
@@ -369,12 +331,8 @@ export function OnboardingKitsPage() {
   const [webGuideQuery, setWebGuideQuery] = useState('');
 
   // Digital assets & QR state
-  const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
-  const [vcardQrUrl, setVcardQrUrl] = useState('');
   const [osAppQrUrl, setOsAppQrUrl] = useState('');
   const [insideAppQrUrl, setInsideAppQrUrl] = useState('');
-  const [busyAssetKey, setBusyAssetKey] = useState<string | null>(null);
-  const [copiedSig, setCopiedSig] = useState(false);
 
   // DocumentPreviewStudio modal
   const [studioDoc, setStudioDoc] = useState<StudioDocumentPayload | null>(null);
@@ -464,44 +422,6 @@ export function OnboardingKitsPage() {
     });
   };
 
-  // Load inline base64 portrait for zero-taint SVG/PNG assets whenever selectedMember changes
-  useEffect(() => {
-    let cancelled = false;
-    const url = selectedMember?.avatarUrl || null;
-    if (!url) {
-      setPhotoDataUrl(null);
-      return;
-    }
-    fetchImageAsDataUrl(url).then((dataUri) => {
-      if (!cancelled) setPhotoDataUrl(dataUri);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedMember?.avatarUrl, selectedMember?.id]);
-
-  // Generate scannable QR codes for vCard, Betterway OS APK, and Betterway Inside APK
-  useEffect(() => {
-    if (!selectedMember) return;
-    let cancelled = false;
-    const vcardUrl = getStaffVcardApiUrl(selectedMember.slug);
-    QRCode.toDataURL(vcardUrl, {
-      width: 260,
-      margin: 1,
-      color: { dark: '#070E1A', light: '#FFFFFF' },
-      errorCorrectionLevel: 'M',
-    })
-      .then((u) => {
-        if (!cancelled) setVcardQrUrl(u);
-      })
-      .catch(() => {
-        if (!cancelled) setVcardQrUrl('');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedMember]);
-
   useEffect(() => {
     if (!data) return;
     let cancelled = false;
@@ -533,63 +453,6 @@ export function OnboardingKitsPage() {
       cancelled = true;
     };
   }, [data]);
-
-  const assetProfile = useMemo<DigitalCardStaffProfile | null>(() => {
-    if (!selectedMember) return null;
-    return {
-      slug: selectedMember.slug,
-      name: selectedMember.name,
-      nameAr: selectedMember.nameAr || undefined,
-      designation: selectedMember.designation,
-      department: selectedMember.department,
-      empCode: selectedMember.empCode,
-      role: selectedMember.role,
-      tier: selectedMember.tier,
-      email: selectedMember.email,
-      phone: selectedMember.phone,
-      linkedin: selectedMember.linkedin || undefined,
-      bio: selectedMember.bio || undefined,
-      avatarUrl: selectedMember.avatarUrl,
-      photoDataUrl,
-    };
-  }, [selectedMember, photoDataUrl]);
-
-  const squareAvatarSvg = useMemo(
-    () => (assetProfile ? generateSquareAvatarSvg(assetProfile, 'nfc-metal') : ''),
-    [assetProfile],
-  );
-  const metalFrontSvg = useMemo(
-    () => (assetProfile ? generateBusinessCardFrontSvg(assetProfile, 'nfc-metal') : ''),
-    [assetProfile],
-  );
-  const metalBackSvg = useMemo(
-    () => (assetProfile ? generateBusinessCardBackSvg(assetProfile, vcardQrUrl, 'nfc-metal') : ''),
-    [assetProfile, vcardQrUrl],
-  );
-  const cottonFrontSvg = useMemo(
-    () => (assetProfile ? generateBusinessCardFrontSvg(assetProfile, 'executive-cotton') : ''),
-    [assetProfile],
-  );
-  const cottonBackSvg = useMemo(
-    () => (assetProfile ? generateBusinessCardBackSvg(assetProfile, vcardQrUrl, 'executive-cotton') : ''),
-    [assetProfile, vcardQrUrl],
-  );
-  const linkedInSvg = useMemo(
-    () => (assetProfile ? generateLinkedInBannerSvg(assetProfile, 'nfc-metal') : ''),
-    [assetProfile],
-  );
-  const videoBackdropSvg = useMemo(
-    () => (assetProfile ? generateVideoBackdropSvg(assetProfile, 'nfc-metal') : ''),
-    [assetProfile],
-  );
-  const officeBadgeSvg = useMemo(
-    () => (assetProfile ? generateOfficeIdBadgeSvg(assetProfile, vcardQrUrl, 'nfc-metal') : ''),
-    [assetProfile, vcardQrUrl],
-  );
-  const emailSigHtml = useMemo(
-    () => (assetProfile ? generateCorporateEmailSignatureHtml(assetProfile) : ''),
-    [assetProfile],
-  );
 
   const effectiveRoleForTrack: BwRole = useMemo(() => {
     if (trackMode === 'owners-playbook' && data?.canViewOwnerPlaybook) return 'OWNER';
@@ -638,9 +501,9 @@ export function OnboardingKitsPage() {
           { label: 'Employee Code & Role Tier', value: `${selectedMember.empCode} · ${selectedMember.roleLabel} (${selectedMember.tier})` },
           { label: 'Designation & Department', value: `${selectedMember.designation} · ${selectedMember.department}` },
           { label: 'Corporate Workspace Email', value: selectedMember.email },
-          { label: 'Direct UAE Mobile', value: formatUaePhone(selectedMember.phone) },
+          { label: 'Direct UAE Mobile', value: phoneText(selectedMember.phone) },
           { label: 'Direct Reporting Line', value: blueprint.reportingTo },
-          { label: 'Operational SLA Standard', value: blueprint.slaTarget },
+          { label: 'Time limits', value: blueprint.slaTarget },
           { label: 'UAE Duty Timings (GST)', value: `${std.dutySchedule.summary} (${std.dutySchedule.graceMinutes}m Grace Window)` },
           { label: 'Corporate Regulatory Lock', value: `${std.companyName} · DET Licence ${std.detLicence} · DUL ${std.dulNumber}` },
         ],
@@ -657,7 +520,7 @@ export function OnboardingKitsPage() {
       },
       {
         id: 'onb_hr_vault',
-        title: '3. Required UAE Staff HR Vault Uploads',
+        title: '3. Your papers to upload',
         type: 'table',
         headers: ['Document Title', 'Category', 'Issuing Authority', 'Requirement', 'Expiry Tracked'],
         rows: std.hrVaultChecklist.map((slot) => [
@@ -704,7 +567,7 @@ export function OnboardingKitsPage() {
         title: 'For the Co-Owners only',
         type: 'bullets',
         bullets: [
-          'Approvals by both Owners: deleting records, partner payouts, company seals, Master Log changes and withdrawals.',
+          'Approvals by both Owners: deleting records, partner payouts, company seals, Changes to records changes and withdrawals.',
           'Private clients: a separate list that only the Owners can open.',
           'Staff accounts: change names, emails, titles, roles and passwords; the person is signed out at once.',
           'Roles and access: set what each role may open, and allow or block a single person.',
@@ -723,7 +586,7 @@ export function OnboardingKitsPage() {
       issueDate: new Date().toISOString().slice(0, 10),
       clientName: isHandbook ? 'Betterway Corporate Team' : `${selectedMember.name} (${selectedMember.designation})`,
       clientEmail: selectedMember.email,
-      clientPhone: formatUaePhone(selectedMember.phone),
+      clientPhone: phoneText(selectedMember.phone),
       advisorName: std.companyName,
       advisorTitle: `DET Licence ${std.detLicence} · DUL ${std.dulNumber} · ${std.domain}`,
       executiveSummary: `Onboarding pack for ${selectedMember.name} (${selectedMember.empCode} · ${selectedMember.roleLabel}). Governs UAE statutory duty schedule (${std.dutySchedule.summary}), mandatory HR Vault uploads, the desks this person may open, and how we use the web and phone apps.`,
@@ -736,128 +599,6 @@ export function OnboardingKitsPage() {
       sections,
       showSignatureBlock: true,
     });
-  }
-
-  // -------------------------------------------------------------------------
-  // Digital Asset Download Actions
-  // -------------------------------------------------------------------------
-  function downloadSvg(svg: string, filename: string) {
-    triggerBlobDownload(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), filename);
-    toast.success(`Downloaded ${filename}`);
-  }
-
-  async function downloadPng(key: string, svg: string, width: number, height: number, filename: string) {
-    setBusyAssetKey(key);
-    try {
-      const blob = await rasterizeSvgToPngBlob(svg, width, height);
-      triggerBlobDownload(blob, filename);
-      toast.success(`Downloaded ${filename}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'PNG export failed');
-    } finally {
-      setBusyAssetKey(null);
-    }
-  }
-
-  function downloadVcf() {
-    if (!assetProfile) return;
-    const vcf = generateStaffVCard(assetProfile);
-    triggerBlobDownload(new Blob([vcf], { type: 'text/vcard;charset=utf-8' }), `${assetProfile.slug}.vcf`);
-    toast.success(`Downloaded ${assetProfile.slug}.vcf`);
-  }
-
-  function downloadSignatureHtml() {
-    if (!assetProfile || !emailSigHtml) return;
-    triggerBlobDownload(
-      new Blob([emailSigHtml], { type: 'text/html;charset=utf-8' }),
-      `${assetProfile.slug}-google-workspace-signature.html`,
-    );
-    toast.success(`Downloaded ${assetProfile.slug}-google-workspace-signature.html`);
-  }
-
-  async function copySignatureHtml() {
-    if (!emailSigHtml) return;
-    try {
-      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-        const htmlBlob = new Blob([emailSigHtml], { type: 'text/html' });
-        const txtBlob = new Blob([emailSigHtml], { type: 'text/plain' });
-        await navigator.clipboard.write([new ClipboardItem({ 'text/html': htmlBlob, 'text/plain': txtBlob })]);
-      } else {
-        await navigator.clipboard.writeText(emailSigHtml);
-      }
-      setCopiedSig(true);
-      toast.success('Rich HTML Email Signature copied — paste directly into Gmail / Google Workspace or Outlook');
-      window.setTimeout(() => setCopiedSig(false), 2400);
-    } catch {
-      toast.error('Clipboard copy unavailable in this browser');
-    }
-  }
-
-  async function downloadAllDigitalAssetsZip() {
-    if (!assetProfile) return;
-    setBusyAssetKey('all-zip');
-    try {
-      const slug = assetProfile.slug;
-      const toUint8 = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
-
-      const [
-        avatarPng,
-        metalFrontPng,
-        metalBackPng,
-        cottonFrontPng,
-        cottonBackPng,
-        linkedInPng,
-        backdropPng,
-        badgePng,
-      ] = await Promise.all([
-        rasterizeSvgToPngBlob(squareAvatarSvg, 1080, 1080).then(toUint8),
-        rasterizeSvgToPngBlob(metalFrontSvg, 1050, 662).then(toUint8),
-        rasterizeSvgToPngBlob(metalBackSvg, 1050, 662).then(toUint8),
-        rasterizeSvgToPngBlob(cottonFrontSvg, 1050, 662).then(toUint8),
-        rasterizeSvgToPngBlob(cottonBackSvg, 1050, 662).then(toUint8),
-        rasterizeSvgToPngBlob(linkedInSvg, 1584, 396).then(toUint8),
-        rasterizeSvgToPngBlob(videoBackdropSvg, 1920, 1080).then(toUint8),
-        rasterizeSvgToPngBlob(officeBadgeSvg, 662, 1050).then(toUint8),
-      ]);
-
-      const entries = [
-        { name: `${slug}/01-${slug}-square-avatar-1080x1080.png`, data: avatarPng },
-        { name: `${slug}/02-${slug}-nfc-metal-card-front.png`, data: metalFrontPng },
-        { name: `${slug}/02-${slug}-nfc-metal-card-front.svg`, data: metalFrontSvg },
-        { name: `${slug}/03-${slug}-nfc-metal-card-back-qr.png`, data: metalBackPng },
-        { name: `${slug}/03-${slug}-nfc-metal-card-back-qr.svg`, data: metalBackSvg },
-        { name: `${slug}/04-${slug}-executive-cotton-card-front.png`, data: cottonFrontPng },
-        { name: `${slug}/04-${slug}-executive-cotton-card-back-qr.png`, data: cottonBackPng },
-        { name: `${slug}/05-${slug}-linkedin-cover-1584x396.png`, data: linkedInPng },
-        { name: `${slug}/06-${slug}-video-backdrop-1920x1080.png`, data: backdropPng },
-        { name: `${slug}/07-${slug}-office-id-lanyard-badge.png`, data: badgePng },
-        { name: `${slug}/07-${slug}-office-id-lanyard-badge.svg`, data: officeBadgeSvg },
-        { name: `${slug}/08-${slug}-google-workspace-signature.html`, data: emailSigHtml },
-        { name: `${slug}/09-${slug}.vcf`, data: generateStaffVCard(assetProfile) },
-      ];
-
-      // Include original studio DIFC portrait file when present
-      if (selectedMember?.avatarUrl) {
-        try {
-          const pRes = await fetch(selectedMember.avatarUrl, { credentials: 'same-origin' });
-          if (pRes.ok) {
-            const pBytes = new Uint8Array(await pRes.arrayBuffer());
-            const ext = selectedMember.avatarUrl.toLowerCase().endsWith('.webp') ? 'webp' : 'jpg';
-            entries.unshift({ name: `${slug}/00-${slug}-studio-difc-portrait.${ext}`, data: pBytes });
-          }
-        } catch {
-          /* ignore optional raw portrait fetch */
-        }
-      }
-
-      const zipBlob = buildZipArchiveBlob(entries);
-      triggerBlobDownload(zipBlob, `${slug}-betterway-digital-asset-kit.zip`);
-      toast.success(`Downloaded complete ${slug}-betterway-digital-asset-kit.zip (${entries.length} files)`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Digital asset bundle export failed');
-    } finally {
-      setBusyAssetKey(null);
-    }
   }
 
   // -------------------------------------------------------------------------
@@ -880,17 +621,17 @@ export function OnboardingKitsPage() {
       },
       {
         id: 'six-sidebar-folders',
-        title: '2. The Sidebar: Your Day, the Pipeline Step by Step, Then the Company',
-        badge: 'Pipeline Order',
+        title: '2. The menu: your day, the case step by step, then the company',
+        badge: 'Order of the steps',
         link: '/home',
         linkLabel: 'Open All Apps Launcher →',
         steps: [
           'My Day: Home (or Owner Home), Advisor Desk and My Team.',
-          'Mortgage Pipeline, in working order with each 12-stage number shown: Deals Board, 01 Cold Calling, 01 Leads & Enquiries, 02 Consultations, 02–03 Mortgage Desk, 03 Mandate & KFS, 04 Client Documents, 04 Bank Forms, 05–06 Case Logins, 07 Valuations, 08 Final Offer (FOL), 09 Developer NOC, 10 Manager Cheques, 10 DLD Transfer, 11 Commissions, 12 Rate-Reset Watch, then Withdrawals & Refunds.',
-          'Company Operations: Decisions, Owner Suite, Dashboard, Reports & MIS, Calendar, Betterway Inside, Team Meetings, Automations, Partner Agents, Website Studio, Social Media Hub, Agreements, Company Records & Delete Requests.',
-          'HR & Team: Team & HR 360°, Positions & Teams, Attendance QR, Field Visits GPS, Warnings & Notices, Company & Staff Vault, Onboarding & Brand Kits, Digital Business Cards & Mortgage Academy.',
-          'Accounts & Compliance: Tax Invoices, Invoice Studio, Receipts, Payments, Bills, Expenses & Petty Cash, Bank Matching, P&L & VAT 201, Owner Withdrawals & KYC / AML Compliance.',
-          'Tools: Document Studio, Word Studio, PDF & OCR Tools, All Files & E-Signatures, Mortgage Calculators, In-House AI, Custom Lists & Mobile Apps. Settings: Company Settings, Staff Accounts, Roles & Access, Integrations, Customise UI, Backups & Change History.',
+          'Leads & Cases, in working order with each 12-stage number shown: All Mortgage Cases, 01 Cold Calling, 01 Leads, 02 Consultations, 02–03 Eligibility & Bank Offers, 03 Client Agreement & KFS, 04 Client Documents, 04 Bank Forms, 05–06 Mortgage Applications, 07 Valuations, 08 Final Offer (FOL), 09 Developer NOC, 10 Manager’s Cheques, 10 Property Transfer (DLD), 11 Commissions, 12 Fixed Rate Ending, then Cancelled Cases & Refunds.',
+          'Company Operations: Decisions, Company Overview, Dashboard, Reports, Calendar, Betterway Inside, Team Meetings, Automations, Partner Agents, Website, Social Media, Agreements, Company Records & Delete Requests.',
+          'HR & Team: Staff & Salaries, Positions, Attendance QR, Bank & Client Visits, Warnings & Notices, Company & Staff Documents, New Staff Guide & Brand Files, Digital Business Cards & Mortgage Academy.',
+          'Accounts & Compliance: Tax Invoices, Invoice Design, Receipts, Payments, Bills, Expenses & Petty Cash, Bank Statement Matching, Profit & Loss and VAT, Owner Withdrawals & Client Checks (KYC / AML).',
+          'Tools: Letters & Templates, Write a Letter, PDF & Scan Tools, All Files & E-Signatures, Mortgage Calculators, AI Assistant, My Lists & Mobile Apps. Settings: Company Settings, Staff Accounts, Roles & Access, Integrations, Change the Layout, Backups & Change History.',
           'Every desk appears once. You only see the desks your role can open.',
         ],
       },
@@ -903,8 +644,8 @@ export function OnboardingKitsPage() {
         steps: [
           'Stage 1 — Cold Calling & Intake: Every qualified prospect gets one BW-REF number that stays with the client until the end.',
           'Stage 2 — CBUAE Eligibility & 2–3 Bank Proposal: Stress-test 50% DBR & LTV across 24 UAE banks and export a branded 2–3 bank comparison (with optional Blind Bank Mode).',
-          'Stage 3 — Case Login & 18-Doc Client Vault: Send clients their secure upload link, verify KYC/Salary/AECB/Property files, and dispatch bank info sheets.',
-          'Stage 4 — 12-Step Pipeline to DLD Transfer: Advance seamlessly through Pre-Approval, Panel Valuation, Final Offer Letter (FOL), Developer NOC, Manager Cheques & DLD Trustee Transfer.',
+          'Stage 3 — Mortgage Application & 18-Doc Client Vault: Send clients their secure upload link, verify KYC/Salary/AECB/Property files, and dispatch bank info sheets.',
+          'Stage 4 — 12-Step Pipeline to Property Transfer (DLD): Advance seamlessly through Pre-Approval, Panel Valuation, Final Offer Letter (FOL), Developer NOC, Manager’s Cheques & DLD Trustee Transfer.',
           'Stage 5 — Commission, Bilingual VAT Invoice & Client Care: Settle 50/50 advisor commission splits, issue 5% UAE VAT TRN tax invoices to the bank DSA, and transition the borrower to rate-reset Client Care.',
         ],
       },
@@ -913,12 +654,12 @@ export function OnboardingKitsPage() {
         title: '4. Editing documents and the look of your screen',
         badge: 'Documents',
         link: '/customise-ui',
-        linkLabel: 'Open Customise UI →',
+        linkLabel: 'Open Change the Layout →',
         steps: [
           'Every proposal, calculator sheet and letter opens in a preview. Click any text to edit it, and hide or show logos, headers, notes and signatures.',
           'Blind Proposal Mode: Mask bank names as "Tier-1 UAE Bank A / B / C" when presenting initial rate structures before mandate sign-off.',
           'Save it as PDF or Word, print it, or copy a short summary for WhatsApp.',
-          'Customise UI: Switch between light and dark, toggle English LTR / Arabic RTL, and pin favorite desks.',
+          'Change the Layout: Switch between light and dark, toggle English LTR / Arabic RTL, and pin favorite desks.',
         ],
       },
       {
@@ -930,15 +671,15 @@ export function OnboardingKitsPage() {
         steps: [
           'EIBOR rates are updated every working day.',
           '12 Specialized Calculators: Standard EMI, CBUAE Max Loan by 50% DBR, Upfront DLD & Trustee Closing Costs, Buyout / Refinance Break-Even, Early Settlement Cap, Islamic Murabaha/Ijara, Equity Release, Overpayment, Offset, Rent-vs-Buy, Commercial & Multi-Currency FX.',
-          '16 Niche Demo Scenarios: Pre-built resident, non-resident, self-employed, golden-visa, and rescue case studies that launch directly into Mortgage Desk.',
+          '16 Niche Demo Scenarios: Pre-built resident, non-resident, self-employed, golden-visa, and rescue case studies that launch directly into Eligibility & Bank Offers.',
         ],
       },
       {
         id: 'client-and-company-vaults',
-        title: '6. 18-Doc CBUAE Client Vault vs Company & Staff Document Vault',
+        title: '6. Client documents, and company and staff documents',
         badge: 'Documents',
         link: '/company-vault',
-        linkLabel: 'Open Company & Staff Vault →',
+        linkLabel: 'Open Company & Staff Documents →',
         steps: [
           '18-Doc CBUAE Client Vault: Manages borrower Passport, Visa, Emirates ID, Salary Certificate, 6-Month Bank Statements, Pay Slips, AECB Credit Report, Liability Letters, Title Deed & MOU.',
           'Company & Staff Document Vault: Houses the 12 statutory UAE corporate licences (DET 1193921, DUL CC5804, MOA, FTA VAT TRN, MOHRE, GDRFA, Commercial Lease, CBUAE/DSA, Chamber, Bank Mandate, Insurance, Stamp Pack) plus 11 HR files per employee.',
@@ -958,12 +699,12 @@ export function OnboardingKitsPage() {
       },
       {
         id: 'social-and-academy',
-        title: '8. Social Media Hub (7 Platforms) & Betterway Mortgage Academy Certification',
+        title: '8. Social Media (7 Platforms) & Betterway Mortgage Academy Certification',
         badge: 'Growth & Cert',
         link: '/social-media',
-        linkLabel: 'Open Social Media Hub →',
+        linkLabel: 'Open Social Media →',
         steps: [
-          'Social Media Hub: Copy approved campaign captions, publish across LinkedIn, Instagram, TikTok, YouTube, Facebook, X & Snapchat, mark each platform posted, and submit advisor video reels for compliance approval.',
+          'Social Media: Copy approved campaign captions, publish across LinkedIn, Instagram, TikTok, YouTube, Facebook, X & Snapchat, mark each platform posted, and submit advisor video reels for compliance approval.',
           'Betterway Mortgage Academy: Complete CBUAE regulatory video masterclasses, download presentation decks, pass the short tests, and earn your certificate.',
         ],
       },
@@ -987,8 +728,8 @@ export function OnboardingKitsPage() {
     <CorporatePageTransition className="space-y-5 min-w-0">
       <div data-testid="onboarding-kits-page" className="space-y-5 min-w-0">
         <PageHeader
-          eyebrow="Welcome to Betterway"
-          title="Onboarding and brand kits"
+          eyebrow="HR & Team"
+          title="New Staff Guide & Brand Files"
           subtitle={`A welcome guide for each role, how to use the web and phone apps, and your personal card, badge and signature · DET ${BW_DET_LICENCE} · DUL ${BW_DUL_NUMBER}.`}
           badge={<StatusPill label="Always up to date" tone="emerald" />}
           actions={
@@ -1009,7 +750,7 @@ export function OnboardingKitsPage() {
                 icon={<RefreshCw className="w-3.5 h-3.5" />}
                 onClick={() => void loadKits()}
               >
-                Refresh Live Roster
+                Refresh
               </CorporateActionButton>
             </div>
           }
@@ -1101,7 +842,7 @@ export function OnboardingKitsPage() {
                     }`}
                   >
                     <Crown className="w-3.5 h-3.5" />
-                    Owners Sovereign Playbook
+                    Owners guide
                   </button>
                 )}
               </div>
@@ -1167,7 +908,7 @@ export function OnboardingKitsPage() {
             },
             {
               id: 'mobile-os',
-              label: `3. Betterway OS App (v${osApp?.version || '4.11.1'})`,
+              label: `3. Betterway OS App (v${osApp?.version || '4.12.0'})`,
               icon: <Smartphone className="w-3.5 h-3.5" />,
             },
             {
@@ -1177,7 +918,7 @@ export function OnboardingKitsPage() {
             },
             {
               id: 'assets',
-              label: '5. Digital Asset Suite (7)',
+              label: '5. Cards and pictures',
               icon: <IdCard className="w-3.5 h-3.5" />,
               count: 7,
             },
@@ -1218,7 +959,7 @@ export function OnboardingKitsPage() {
                       <span>•</span>
                       <span className="font-mono text-[#ECD9A2] break-all">{selectedMember.email}</span>
                       <span>•</span>
-                      <span className="font-mono">{formatUaePhone(selectedMember.phone)}</span>
+                      <span className="font-mono">{phoneText(selectedMember.phone)}</span>
                     </div>
                   </div>
                 </div>
@@ -1238,7 +979,7 @@ export function OnboardingKitsPage() {
                     icon={<IdCard className="w-3.5 h-3.5" />}
                     onClick={() => handleTabChange('assets')}
                   >
-                    Open My 7 Digital Assets →
+                    Open my cards and pictures
                   </CorporateActionButton>
                 </div>
               </div>
@@ -1253,7 +994,7 @@ export function OnboardingKitsPage() {
                 </div>
                 <div className="rounded-xl bg-white/5 border border-white/10 p-3">
                   <div className="text-[10.5px] uppercase tracking-wider text-[#ECD9A2] font-bold">
-                    Role SLA Commitments
+                    Time limits for this role
                   </div>
                   <div className="font-semibold mt-1">{blueprint.slaTarget}</div>
                 </div>
@@ -1285,7 +1026,7 @@ export function OnboardingKitsPage() {
                   {[
                     {
                       title: '1. Approvals by both Owners',
-                      desc: 'Dual Co-Owner sign-off required for permanent deletions, partner agency payouts, corporate seal attachment, Master Log changes & withdrawals.',
+                      desc: 'Dual Co-Owner sign-off required for permanent deletions, partner agency payouts, corporate seal attachment, Changes to records changes & withdrawals.',
                       to: '/decisions',
                       cta: 'Open →',
                     },
@@ -1314,7 +1055,7 @@ export function OnboardingKitsPage() {
                       cta: 'Open →',
                     },
                     {
-                      title: '6. Company & Staff Vault Expiry Radar',
+                      title: '6. Company and staff documents that expire soon',
                       desc: '12 statutory UAE corporate licences (DET 1193921, DUL CC5804, VAT, MOHRE) + 11 staff HR files tracked at 30/60/90 days.',
                       to: '/company-vault',
                       cta: 'Open →',
@@ -1357,7 +1098,7 @@ export function OnboardingKitsPage() {
             >
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
                 {[
-                  { id: 'd1', title: 'Day 1 — Identity, Apps & Vault', badge: 'Day 1', items: blueprint.day1 },
+                  { id: 'd1', title: 'Day 1: account, apps and papers', badge: 'Day 1', items: blueprint.day1 },
                   { id: 'w1', title: 'Week 1 — Core Desk Execution', badge: 'Week 1', items: blueprint.week1 },
                   { id: 'd90', title: 'Day 30-60-90 — Mastery & Cert', badge: '30-60-90', items: blueprint.days306090 },
                 ].map((col) => (
@@ -1404,8 +1145,8 @@ export function OnboardingKitsPage() {
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
               <div className="xl:col-span-6 min-w-0">
                 <SectionCard
-                  title={`Required UAE HR Vault Uploads (${std?.hrVaultChecklist.length || 11} Slots)`}
-                  subtitle="Upload clear PDF/JPG scans in Company & Staff Vault for MOHRE, GDRFA, DHA & CBUAE compliance"
+                  title={`Papers to upload (${std?.hrVaultChecklist.length || 11} Slots)`}
+                  subtitle="Upload clear PDF/JPG scans in Company & Staff Documents for MOHRE, GDRFA, DHA & CBUAE compliance"
                   actions={
                     <Link to={`/company-vault?tab=staff&staffId=${selectedMember.id}`}>
                       <CorporateActionButton variant="primary" size="sm" icon={<FolderLock className="w-3.5 h-3.5" />}>
@@ -1431,7 +1172,7 @@ export function OnboardingKitsPage() {
                             label={slot.mandatory ? 'Mandatory' : 'Role-Based'}
                             tone={slot.mandatory ? 'emerald' : 'navy'}
                           />
-                          {slot.hasExpiry && <StatusPill label="Expiry Radar" tone="gold" />}
+                          {slot.hasExpiry && <StatusPill label="Expiring soon" tone="gold" />}
                         </div>
                       </div>
                     ))}
@@ -1485,7 +1226,7 @@ export function OnboardingKitsPage() {
           <div data-testid="onboarding-panel-web" className="space-y-5 min-w-0">
             <SectionCard
               title="Betterway OS (Web) — Complete Step-by-Step Operating Manual"
-              subtitle="End-to-end guide from @betterwaymortgages.ae Sign-In & Permanent BW-REF creation through DLD Transfer, Bilingual 5% VAT Invoicing, PDPL AI & Academy Certification"
+              subtitle="End-to-end guide from @betterwaymortgages.ae Sign-In & Permanent BW-REF creation through Property Transfer (DLD), Bilingual 5% VAT Invoicing, PDPL AI & Academy Certification"
               actions={
                 <div className="relative w-full sm:w-64">
                   <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
@@ -1510,11 +1251,11 @@ export function OnboardingKitsPage() {
                     '2. Lead (BW-REF)',
                     '3. CBUAE Eligibility',
                     '4. 2–3 Bank Proposal',
-                    '5. Case Login & 18-Doc Vault',
+                    '5. Mortgage Application & 18-Doc Vault',
                     '6. 12-Step Pipeline',
                     '7. Valuation',
                     '8. Final Offer Letter (FOL)',
-                    '9. Developer NOC & DLD Transfer',
+                    '9. Developer NOC & Property Transfer (DLD)',
                     '10. 50/50 Commission',
                     '11. Bilingual 5% VAT Tax Invoice',
                     '12. Client Portal & Rate-Reset Care',
@@ -1564,7 +1305,7 @@ export function OnboardingKitsPage() {
         )}
 
         {/* ================================================================= */}
-        {/* TAB 3: MOBILE APP 1 GUIDE — BETTERWAY OS (v4.11.1)                 */}
+        {/* TAB 3: MOBILE APP 1 GUIDE — BETTERWAY OS (v4.12.0)                 */}
         {/* ================================================================= */}
         {activeTab === 'mobile-os' && (
           <div data-testid="onboarding-panel-mobile-os" className="space-y-5 min-w-0">
@@ -1578,7 +1319,7 @@ export function OnboardingKitsPage() {
                   />
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusPill label={`Version ${osApp?.version || '4.11.1'}`} tone="gold" />
+                      <StatusPill label={`Version ${osApp?.version || '4.12.0'}`} tone="gold" />
                       <StatusPill label="Android and iPhone" tone="emerald" />
                     </div>
                     <h2 className="text-xl font-bold">
@@ -1661,7 +1402,7 @@ export function OnboardingKitsPage() {
                   body: 'Log geo-verified developer briefings, bank branch signings, and DLD Trustee escorts with live GPS timestamps — plus a 1-tap SOS alert to leadership if assistance is required.',
                 },
                 {
-                  title: '9. Social Media Hub and updates',
+                  title: '9. Social Media and updates',
                   body: 'Copy approved 7-platform post packs, send in your videos for review, and update the app when it tells you a new version is ready.',
                 },
               ].map((card) => (
@@ -1780,7 +1521,7 @@ export function OnboardingKitsPage() {
                 },
                 {
                   title: '6. Quick replies, social media and Academy',
-                  body: 'Reply to internal team @mentions directly from the notification shade, mark daily 7-platform Social Media Hub campaigns posted, and stream Betterway Mortgage Academy lessons on the move.',
+                  body: 'Reply to internal team @mentions directly from the notification shade, mark daily 7-platform Social Media campaigns posted, and stream Betterway Mortgage Academy lessons on the move.',
                 },
               ].map((card) => (
                 <div
@@ -1807,430 +1548,9 @@ export function OnboardingKitsPage() {
         {/* ================================================================= */}
         {/* TAB 5: COMPLETE PERSONAL DIGITAL ASSET SUITE (1-CLICK DOWNLOAD)   */}
         {/* ================================================================= */}
-        {activeTab === 'assets' && selectedMember && assetProfile && (
+        {activeTab === 'assets' && selectedMember && (
           <div data-testid="onboarding-panel-assets" className="space-y-5 min-w-0">
-            <SpotlightSurface className="rounded-2xl border border-[#D7B158]/40 bg-[linear-gradient(135deg,#070E1A,#0D2336)] text-white p-5 shadow-md">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <StaffPhoto
-                    name={selectedMember.name}
-                    email={selectedMember.email}
-                    photo={selectedMember.avatarUrl}
-                    size={60}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#D7B158]">
-                      Complete 7-Piece Personal Digital Asset Suite
-                    </div>
-                    <h2 className="text-lg sm:text-xl font-bold truncate">
-                      {selectedMember.name} — {selectedMember.designation}
-                    </h2>
-                    <div className="text-xs text-[#B5C2D3] truncate">
-                      {selectedMember.email} · {formatUaePhone(selectedMember.phone)} · /card/{selectedMember.slug}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <CorporateActionButton
-                    variant="gold"
-                    size="md"
-                    loading={busyAssetKey === 'all-zip'}
-                    icon={<FileArchive className="w-4 h-4" />}
-                    onClick={() => void downloadAllDigitalAssetsZip()}
-                    data-testid="download-all-digital-assets-btn"
-                  >
-                    1-Click Download All Assets (.ZIP)
-                  </CorporateActionButton>
-                  <CorporateActionButton
-                    variant="secondary"
-                    size="md"
-                    icon={<Download className="w-3.5 h-3.5" />}
-                    onClick={downloadVcf}
-                  >
-                    Download .vcf vCard
-                  </CorporateActionButton>
-                </div>
-              </div>
-            </SpotlightSurface>
-
-            {/* Asset 1 & Asset 6: Studio DIFC Portrait / Square Avatar + Vertical CR80 Office ID Lanyard Badge */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div className="lg:col-span-6 min-w-0">
-                <SectionCard
-                  title="1. Portrait and square avatar"
-                  subtitle={
-                    selectedMember.avatarUrl
-                      ? 'Studio portrait and framed 1080×1080 avatar'
-                      : 'Initials avatar, replaced when a portrait is added'
-                  }
-                  actions={<ImageIcon className="w-4 h-4 text-[#0E6954]" />}
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                    <div className="max-w-[240px] mx-auto w-full">
-                      <img
-                        src={svgToDataUri(squareAvatarSvg)}
-                        alt={`${selectedMember.name} Square Avatar`}
-                        className="w-full aspect-square rounded-2xl shadow-md border border-black/10 object-cover"
-                      />
-                    </div>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="font-bold">Ready for Google Workspace, Slack, WhatsApp Business &amp; LinkedIn</div>
-                      <p className="text-[11px] text-[var(--bwos-muted,#516075)] leading-relaxed">
-                        A square picture (1080 × 1080) made from {selectedMember.name}&apos;s profile.
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <CorporateActionButton
-                          variant="primary"
-                          size="sm"
-                          loading={busyAssetKey === 'sq-avatar'}
-                          icon={<Download className="w-3.5 h-3.5" />}
-                          onClick={() =>
-                            void downloadPng(
-                              'sq-avatar',
-                              squareAvatarSvg,
-                              1080,
-                              1080,
-                              `${selectedMember.slug}-square-avatar-1080.png`,
-                            )
-                          }
-                        >
-                          Download Square Avatar PNG
-                        </CorporateActionButton>
-                        {selectedMember.portraitUrl && (
-                          <a href={selectedMember.portraitUrl} download={`${selectedMember.slug}-portrait-1080.webp`}>
-                            <CorporateActionButton variant="secondary" size="sm" icon={<Download className="w-3.5 h-3.5" />}>
-                              Studio 1080p Portrait
-                            </CorporateActionButton>
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </SectionCard>
-              </div>
-
-              <div className="lg:col-span-6 min-w-0">
-                <SectionCard
-                  title="6. Printable CR80 Vertical Office ID Lanyard Badge"
-                  subtitle="662×1050 high-DPI badge with lanyard punch slot, portrait & verification QR"
-                  actions={<IdCard className="w-4 h-4 text-[#D7B158]" />}
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                    <div className="max-w-[190px] mx-auto w-full">
-                      <img
-                        src={svgToDataUri(officeBadgeSvg)}
-                        alt={`${selectedMember.name} Office ID Badge`}
-                        className="w-full rounded-2xl shadow-md border border-black/10"
-                      />
-                    </div>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="font-bold">CR80 PVC Card &amp; Lanyard Print Specification</div>
-                      <p className="text-[11px] text-[var(--bwos-muted,#516075)] leading-relaxed">
-                        Displays Employee Code ({selectedMember.empCode}), DET {BW_DET_LICENCE}, DUL {BW_DUL_NUMBER}, and instant vCard verification QR.
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <CorporateActionButton
-                          variant="primary"
-                          size="sm"
-                          loading={busyAssetKey === 'id-badge'}
-                          icon={<Download className="w-3.5 h-3.5" />}
-                          onClick={() =>
-                            void downloadPng(
-                              'id-badge',
-                              officeBadgeSvg,
-                              662,
-                              1050,
-                              `${selectedMember.slug}-office-id-badge.png`,
-                            )
-                          }
-                        >
-                          Download Badge PNG
-                        </CorporateActionButton>
-                        <CorporateActionButton
-                          variant="secondary"
-                          size="sm"
-                          icon={<Download className="w-3.5 h-3.5" />}
-                          onClick={() => downloadSvg(officeBadgeSvg, `${selectedMember.slug}-office-id-badge.svg`)}
-                        >
-                          Badge SVG
-                        </CorporateActionButton>
-                      </div>
-                    </div>
-                  </div>
-                </SectionCard>
-              </div>
-            </div>
-
-            {/* Asset 2: NFC Metal Business Card (Midnight Navy & Champagne Gold — Front & Back) */}
-            <SectionCard
-              title="2. NFC Metal Business Card — Midnight Navy & Champagne Gold (Front & Back)"
-              subtitle="CR80 1050×662 print-ready front & scannable vCard QR back"
-              actions={<BadgeCheck className="w-4 h-4 text-[#D7B158]" />}
-            >
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div className="space-y-2.5">
-                  <img
-                    src={svgToDataUri(metalFrontSvg)}
-                    alt={`${selectedMember.name} NFC Metal Front`}
-                    className="w-full rounded-2xl shadow-md border border-black/10"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <CorporateActionButton
-                      variant="primary"
-                      size="sm"
-                      loading={busyAssetKey === 'metal-front'}
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() =>
-                        void downloadPng(
-                          'metal-front',
-                          metalFrontSvg,
-                          1050,
-                          662,
-                          `${selectedMember.slug}-nfc-metal-front.png`,
-                        )
-                      }
-                    >
-                      Download Front PNG
-                    </CorporateActionButton>
-                    <CorporateActionButton
-                      variant="secondary"
-                      size="sm"
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() => downloadSvg(metalFrontSvg, `${selectedMember.slug}-nfc-metal-front.svg`)}
-                    >
-                      Front SVG
-                    </CorporateActionButton>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <img
-                    src={svgToDataUri(metalBackSvg)}
-                    alt={`${selectedMember.name} NFC Metal Back`}
-                    className="w-full rounded-2xl shadow-md border border-black/10"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <CorporateActionButton
-                      variant="primary"
-                      size="sm"
-                      loading={busyAssetKey === 'metal-back'}
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() =>
-                        void downloadPng(
-                          'metal-back',
-                          metalBackSvg,
-                          1050,
-                          662,
-                          `${selectedMember.slug}-nfc-metal-back-qr.png`,
-                        )
-                      }
-                    >
-                      Download Back PNG
-                    </CorporateActionButton>
-                    <CorporateActionButton
-                      variant="secondary"
-                      size="sm"
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() => downloadSvg(metalBackSvg, `${selectedMember.slug}-nfc-metal-back-qr.svg`)}
-                    >
-                      Back SVG
-                    </CorporateActionButton>
-                  </div>
-                </div>
-              </div>
-            </SectionCard>
-
-            {/* Asset 3: Executive Alabaster Cotton Business Card */}
-            <SectionCard
-              title="3. Executive Alabaster Cotton Business Card — 600gsm cotton stock"
-              subtitle="CR80 1050×662 Alabaster & Sovereign Emerald front and QR back"
-              actions={<Award className="w-4 h-4 text-[#0E6954]" />}
-            >
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div className="space-y-2.5">
-                  <img
-                    src={svgToDataUri(cottonFrontSvg)}
-                    alt={`${selectedMember.name} Executive Cotton Front`}
-                    className="w-full rounded-2xl shadow-md border border-black/10"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <CorporateActionButton
-                      variant="primary"
-                      size="sm"
-                      loading={busyAssetKey === 'cotton-front'}
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() =>
-                        void downloadPng(
-                          'cotton-front',
-                          cottonFrontSvg,
-                          1050,
-                          662,
-                          `${selectedMember.slug}-executive-cotton-front.png`,
-                        )
-                      }
-                    >
-                      Download Cotton Front PNG
-                    </CorporateActionButton>
-                    <CorporateActionButton
-                      variant="secondary"
-                      size="sm"
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() => downloadSvg(cottonFrontSvg, `${selectedMember.slug}-executive-cotton-front.svg`)}
-                    >
-                      Cotton Front SVG
-                    </CorporateActionButton>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <img
-                    src={svgToDataUri(cottonBackSvg)}
-                    alt={`${selectedMember.name} Executive Cotton Back`}
-                    className="w-full rounded-2xl shadow-md border border-black/10"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <CorporateActionButton
-                      variant="primary"
-                      size="sm"
-                      loading={busyAssetKey === 'cotton-back'}
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() =>
-                        void downloadPng(
-                          'cotton-back',
-                          cottonBackSvg,
-                          1050,
-                          662,
-                          `${selectedMember.slug}-executive-cotton-back-qr.png`,
-                        )
-                      }
-                    >
-                      Download Cotton Back PNG
-                    </CorporateActionButton>
-                    <CorporateActionButton
-                      variant="secondary"
-                      size="sm"
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() => downloadSvg(cottonBackSvg, `${selectedMember.slug}-executive-cotton-back-qr.svg`)}
-                    >
-                      Cotton Back SVG
-                    </CorporateActionButton>
-                  </div>
-                </div>
-              </div>
-            </SectionCard>
-
-            {/* Asset 4 & Asset 5: LinkedIn Cover (1584x396) + Zoom/Teams/Meet Backdrop (1920x1080) */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <SectionCard
-                title="4. LinkedIn Cover Banner (1584×396 PNG)"
-                subtitle="Right-aligned layout clears LinkedIn circular profile overlay"
-                actions={
-                  <CorporateActionButton
-                    variant="gold"
-                    size="sm"
-                    loading={busyAssetKey === 'linkedin'}
-                    icon={<Linkedin className="w-3.5 h-3.5" />}
-                    onClick={() =>
-                      void downloadPng(
-                        'linkedin',
-                        linkedInSvg,
-                        1584,
-                        396,
-                        `${selectedMember.slug}-linkedin-cover-1584x396.png`,
-                      )
-                    }
-                  >
-                    Download 1584×396 PNG
-                  </CorporateActionButton>
-                }
-              >
-                <img
-                  src={svgToDataUri(linkedInSvg)}
-                  alt={`${selectedMember.name} LinkedIn Banner`}
-                  className="w-full rounded-xl border border-black/10"
-                />
-              </SectionCard>
-
-              <SectionCard
-                title="5. Zoom / Teams / Google Meet HD Backdrop (1920×1080)"
-                subtitle="Framed clear of speaker head & shoulders for executive client video calls"
-                actions={
-                  <CorporateActionButton
-                    variant="gold"
-                    size="sm"
-                    loading={busyAssetKey === 'backdrop'}
-                    icon={<Video className="w-3.5 h-3.5" />}
-                    onClick={() =>
-                      void downloadPng(
-                        'backdrop',
-                        videoBackdropSvg,
-                        1920,
-                        1080,
-                        `${selectedMember.slug}-video-backdrop-1920x1080.png`,
-                      )
-                    }
-                  >
-                    Download 1920×1080 PNG
-                  </CorporateActionButton>
-                }
-              >
-                <img
-                  src={svgToDataUri(videoBackdropSvg)}
-                  alt={`${selectedMember.name} Video Backdrop`}
-                  className="w-full rounded-xl border border-black/10"
-                />
-              </SectionCard>
-            </div>
-
-            {/* Asset 7: Google Workspace HTML Email Signature + .vcf vCard */}
-            <SectionCard
-              title="7. Ready-to-Paste Google Workspace HTML Email Signature + .vcf vCard"
-              subtitle="Paste directly into Gmail Settings → Signature or Outlook, and share your public vCard"
-              actions={
-                <div className="flex flex-wrap gap-2">
-                  <CorporateActionButton
-                    variant="primary"
-                    size="sm"
-                    icon={copiedSig ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    onClick={() => void copySignatureHtml()}
-                  >
-                    {copiedSig ? 'Copied Rich HTML!' : 'Copy Rich HTML Signature'}
-                  </CorporateActionButton>
-                  <CorporateActionButton
-                    variant="secondary"
-                    size="sm"
-                    icon={<FileText className="w-3.5 h-3.5" />}
-                    onClick={downloadSignatureHtml}
-                  >
-                    Download .html
-                  </CorporateActionButton>
-                  <CorporateActionButton
-                    variant="gold"
-                    size="sm"
-                    icon={<Download className="w-3.5 h-3.5" />}
-                    onClick={downloadVcf}
-                  >
-                    Download .vcf
-                  </CorporateActionButton>
-                  <Link to={`/card/${encodeURIComponent(selectedMember.slug)}`}>
-                    <CorporateActionButton variant="ghost" size="sm" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                      /card/{selectedMember.slug}
-                    </CorporateActionButton>
-                  </Link>
-                </div>
-              }
-            >
-              <div className="p-4 rounded-xl bg-white border border-slate-200 overflow-x-auto">
-                <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(emailSigHtml) }} />
-              </div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--bwos-muted,#516075)]">
-                <Mail className="w-3.5 h-3.5 text-[#0E6954] shrink-0" />
-                <span>
-                  Gmail Setup: Click <strong>Copy Rich HTML Signature</strong> → open Gmail Settings → See all settings → Signature → Paste &amp; Save Changes.
-                </span>
-              </div>
-            </SectionCard>
+            <OnboardingBrandKit slug={selectedMember.slug} email={selectedMember.email} />
           </div>
         )}
       </div>

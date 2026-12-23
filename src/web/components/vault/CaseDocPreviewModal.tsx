@@ -20,7 +20,7 @@ function previewPath(target: PreviewDocTarget): string {
   );
 }
 
-/** Authenticated inline PDF / Image preview modal for Case Login Vault files. */
+/** Authenticated inline PDF / Image preview modal for Mortgage Application Vault files. */
 export function CaseDocPreviewModal({
   target,
   onClose,

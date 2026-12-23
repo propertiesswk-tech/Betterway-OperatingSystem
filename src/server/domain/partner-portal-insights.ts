@@ -5,6 +5,7 @@
  * email, income, documents, interest rate or full name. Lender names are returned only when the
  * partner's plan switches the `lender_names` feature on.
  */
+import { CASE_STEPS, caseStepFor } from '../../shared/case-steps'
 import { q } from '../db'
 import { config } from '../config'
 import { audit, getDef, type SessionUser } from '../engine'
@@ -27,6 +28,7 @@ import {
   type PartnerPayoutTerms,
 } from '../../shared/partner-features'
 import { clampString, dubaiDateString } from '../lib/website-security'
+import { receiveEnquiry } from './enquiries'
 
 const STAGE_BY_CODE = new Map(PIPELINE_STAGES.map(s => [s.code, s]))
 const DISBURSED_ORDER = STAGE_ORDER_MAP['10_DISBURSAL' as StageCode] ?? 10
@@ -497,18 +499,9 @@ function payoutStateFor(e: BookEntry, linked: PayoutRow[]): PayoutState {
 
 // ---------------------------------------------------------------- stage buckets for partners
 
-const BUCKETS = [
-  { key: 'new', label: 'New referral', from: 1, to: 2, next: 'A Betterway adviser contacts the client and checks eligibility.' },
-  { key: 'preparing', label: 'Preparing application', from: 3, to: 4, next: 'We are choosing banks and collecting documents.' },
-  { key: 'bank', label: 'With the bank', from: 5, to: 6, next: 'The application is with the bank for approval.' },
-  { key: 'valuation', label: 'Valuation', from: 7, to: 7, next: 'The bank is valuing the property.' },
-  { key: 'offer', label: 'Final offer', from: 8, to: 9, next: 'The final offer is signed; transfer is being arranged.' },
-  { key: 'disbursed', label: 'Disbursed', from: 10, to: 12, next: 'The loan is paid out. Your payout follows.' },
-] as const
-
 function bucketFor(e: BookEntry) {
   if (e.closed) return { key: 'closed', label: 'Closed', next: 'This case did not go ahead.' }
-  return BUCKETS.find(b => e.stageOrder >= b.from && e.stageOrder <= b.to) ?? BUCKETS[0]
+  return caseStepFor(e.stageOrder)
 }
 
 // ---------------------------------------------------------------- dashboard
@@ -558,7 +551,7 @@ export function buildPartnerInsights(partner: Record<string, any>, period: Insig
   const awaiting = book.filter(e => payoutStateFor(e, payoutsFor(e, payouts)) === 'Due')
   const awaitingEstimates = awaiting.map(estimateFor)
 
-  const distribution = [...BUCKETS.map(b => ({ key: b.key, label: b.label })), { key: 'closed', label: 'Closed' }].map(b => {
+  const distribution = [...CASE_STEPS.map(b => ({ key: b.key, label: b.label })), { key: 'closed', label: 'Closed' }].map(b => {
     const count = visible.filter(e => bucketFor(e).key === b.key).length
     return { ...b, count, pct: visible.length ? Math.round((count / visible.length) * 1000) / 10 : 0 }
   })
@@ -724,6 +717,26 @@ export function listPartnerPayouts(partner: Record<string, any>) {
   }
 }
 
+/** What the partner portal compares every few seconds to know that something moved and what to tell the partner. */
+export function partnerPulse(partner: Record<string, any>) {
+  const { features } = resolvePartnerTerms(partner)
+  const thread = q.val<number>(`SELECT id FROM enquiry_threads WHERE thread_key = ?`, `partner:${partner.id}`)
+  const last = thread
+    ? q.get<Record<string, any>>(`SELECT id, author_name, body FROM enquiry_messages WHERE thread_id = ? AND direction = 'out' ORDER BY id DESC LIMIT 1`, thread)
+    : undefined
+  return {
+    message: last ? { id: Number(last.id), author: String(last.author_name || 'Betterway'), body: String(last.body).slice(0, 400) } : null,
+    clients: features.clients
+      ? collectPartnerBook(partner).map(e => {
+          const b = bucketFor(e)
+          return { ref: e.ref, name: e.clientFirstName, step: b.key, label: b.label, next: b.next }
+        })
+      : [],
+    payouts: features.payouts ? loadPayouts(partner.id).map(p => ({ id: p.id, no: p.payoutNo, status: p.status, totalAed: p.totalAed })) : [],
+    updates: features.bank_updates ? listPartnerUpdates(partner).updates.slice(0, 10).map(u => ({ id: u.id, title: u.title })) : [],
+  }
+}
+
 // ---------------------------------------------------------------- tools
 
 export function listPartnerUpdates(partner: Record<string, any>) {
@@ -770,10 +783,6 @@ export function listPartnerResources(partner: Record<string, any>, kind: 'Docume
   }
 }
 
-function websiteBase(): string {
-  return String(config.websiteUrl || 'https://betterwaymortgages.ae').replace(/\/+$/, '')
-}
-
 export function buildReferAndEarn(partner: Record<string, any>) {
   const eff = resolvePartnerTerms(partner)
   const invited = q.all<Record<string, any>>(
@@ -805,7 +814,7 @@ export function buildReferAndEarn(partner: Record<string, any>) {
   const code = encodeURIComponent(String(partner.partner_code))
   return {
     inviteCode: partner.partner_code,
-    inviteLink: `${websiteBase()}/partners/register?invite=${code}`,
+    inviteLink: `${config.hubUrl}/?for=partner&do=apply&invite=${code}`,
     bonusAed: eff.terms.inviteBonusAed,
     invited: list,
     earnedAed: sum(list.filter(i => i.firstCaseDisbursed).map(() => eff.terms.inviteBonusAed)),
@@ -813,7 +822,7 @@ export function buildReferAndEarn(partner: Record<string, any>) {
 }
 
 export function partnerClientLink(partner: Record<string, any>) {
-  return `${websiteBase()}/apply?ref=${encodeURIComponent(String(partner.partner_code))}`
+  return `${config.hubUrl}/?for=client&do=apply&ref=${encodeURIComponent(String(partner.partner_code))}`
 }
 
 export function partnerContact(partner: Record<string, any>) {
@@ -855,6 +864,11 @@ export function requestPartnerCaseUpdate(partner: Record<string, any>, ref: stri
       `partner-update:${partner.id}:${entry.key}:${day}`,
     )
   }
+  receiveEnquiry({
+    key: `partner:${partner.id}`, source: 'partner_message', subject: String(partner.company_name || ''), name: partner.contact_name || partner.company_name,
+    phone: partner.phone, email: partner.email, partnerId: Number(partner.id), alreadyTold: notified,
+    message: `Asked for an update on ${entry.ref} (${entry.clientFirstName}).${note ? ` ${note}` : ''}`,
+  })
   return { ok: true, ref: entry.ref, sentAt: nowIso() }
 }
 

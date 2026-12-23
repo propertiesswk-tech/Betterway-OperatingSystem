@@ -216,9 +216,9 @@ export function PipelinePage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="12-Stage UAE Origination & CBUAE Workflow"
-        title="Mortgage Deal Pipeline"
-        subtitle="Validated CBUAE 12-stage origination board with mandatory exit evidence, 50% DBR gate, milestone timestamps, and permanent BW-REF continuity."
+        eyebrow="Leads & Cases"
+        title="All Mortgage Cases"
+        subtitle="Every case in its step, from the first question to the keys. A case moves on when the papers of that step are there."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ActionButton
@@ -226,14 +226,14 @@ export function PipelinePage() {
               size="sm"
               onClick={() => setView('kanban')}
             >
-              12-Stage Board
+              Board
             </ActionButton>
             <ActionButton
               variant={view === 'daylog' ? 'primary' : 'secondary'}
               size="sm"
               onClick={() => setView('daylog')}
             >
-              Stage Evidence Log
+              Proof of each step
             </ActionButton>
             <ActionButton
               variant="secondary"
@@ -245,7 +245,7 @@ export function PipelinePage() {
             </ActionButton>
             <Link to="/e/mortgage_cases/new">
               <ActionButton variant="gold" size="sm" icon={<Plus className="w-3.5 h-3.5" />}>
-                New Deal
+                New Case
               </ActionButton>
             </Link>
           </div>
@@ -254,30 +254,30 @@ export function PipelinePage() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile
-          label="Active Pipeline Files"
+          label="Open cases"
           value={filteredDeals.length}
-          hint="12-Stage Origination"
+          hint="12 steps"
           tone="emerald"
           icon={<Landmark className="w-4 h-4" />}
         />
         <StatTile
-          label="Facility Volume"
+          label="Loan amount in total"
           value={fmtMoney(totals.totalLoanAed)}
-          hint="Requested AED Loan Book"
+          hint="Asked for in open cases"
           tone="gold"
           icon={<ShieldCheck className="w-4 h-4" />}
         />
         <StatTile
-          label="Pre-Approved & Beyond"
+          label="Pre-approved or further"
           value={totals.preApprovedPlus}
-          hint="Stages 06 – 12"
+          hint="Steps 6 to 12"
           tone="navy"
           icon={<CheckCircle2 className="w-4 h-4" />}
         />
         <StatTile
-          label="Disbursed / Client Care"
+          label="Paid out and client care"
           value={totals.disbursedCount}
-          hint="Stages 10 – 12"
+          hint="Steps 10 to 12"
           tone="emerald"
           icon={<Clock className="w-4 h-4" />}
         />
@@ -291,12 +291,12 @@ export function PipelinePage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search BW-REF, borrower name, community, or mortgage type…"
+            placeholder="Search by BW-REF, client, area or type…"
             className="w-full h-9 pl-9 pr-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]"
           />
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {(['ALL', 'Advisory', 'Operations', 'Mortgage Desk', 'Accounts'] as const).map((desk) => (
+          {(['ALL', 'Advisory', 'Operations', 'Eligibility & Bank Offers', 'Accounts'] as const).map((desk) => (
             <button
               key={desk}
               type="button"
@@ -322,7 +322,7 @@ export function PipelinePage() {
               <SectionCard
                 key={st.code}
                 title={st.shortLabel}
-                subtitle={`${st.ownerDesk}${st.slaHours > 0 ? ` • SLA ${st.slaHours}h` : ''}`}
+                subtitle={`${st.ownerDesk}${st.slaHours > 0 ? ` · within ${st.slaHours} hours` : ''}`}
                 actions={
                   <span className="px-2 py-0.5 rounded-full bg-[#0E6954]/12 text-[#0E6954] text-[11px] font-bold">
                     {list.length}
@@ -391,7 +391,7 @@ export function PipelinePage() {
                                 ? `CTO ${fmtMoney(cto[d.id]!.avgMonthlyCreditsAed)}/mo · Avg bal ${fmtMoney(cto[d.id]!.avgBalanceAed)}${
                                     cto[d.id]!.requirementsFailed ? ` · ${cto[d.id]!.requirementsFailed} not met` : ''
                                   }${cto[d.id]!.requirementsToCheck ? ` · ${cto[d.id]!.requirementsToCheck} to check` : ''}`
-                                : 'CTO: add bank statements'}
+                                : 'Add bank statements'}
                             </button>
                           )}
                           <div className="flex items-center gap-1.5 pt-1">
@@ -432,7 +432,7 @@ export function PipelinePage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <SectionCard
             title="Verified Stage Transition Audit Trail"
-            subtitle="Immutable exit evidence logged by Advisory, Operations & Finance desks"
+            subtitle="The proof saved at each step. It cannot be changed later."
           >
             {allStageLogs.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-500">
@@ -521,9 +521,9 @@ export function PipelinePage() {
 
             <div className="p-3 rounded-xl bg-[#0E6954]/8 border border-[#0E6954]/20 text-xs space-y-1">
               <div className="font-bold text-[#0E6954]">
-                Required Exit Evidence ({findPipelineStageDef(moveModal.targetStage).ownerDesk}
+                What this step needs ({findPipelineStageDef(moveModal.targetStage).ownerDesk}
                 {findPipelineStageDef(moveModal.targetStage).slaHours > 0
-                  ? ` · SLA ${findPipelineStageDef(moveModal.targetStage).slaHours}h`
+                  ? ` · within ${findPipelineStageDef(moveModal.targetStage).slaHours} hours`
                   : ''}
                 )
               </div>
@@ -561,9 +561,9 @@ export function PipelinePage() {
               (STAGE_ORDER_MAP[moveModal.targetStage] ?? 1) >= 5 &&
               !cto[moveModal.deal.id] && (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
-                  <span>No bank statements analysed yet: CTO and average balance are not checked.</span>
+                  <span>No bank statements checked yet.</span>
                   <ActionButton type="button" size="sm" variant="secondary" onClick={() => setCtoCase(moveModal.deal)}>
-                    Open CTO
+                    Check statements
                   </ActionButton>
                 </div>
               )}
@@ -577,7 +577,7 @@ export function PipelinePage() {
                     {(cto[moveModal.deal.id]!.requirementsFailedLabels ?? []).join(', ')}.
                   </span>
                   <ActionButton type="button" size="sm" variant="secondary" onClick={() => setCtoCase(moveModal.deal)}>
-                    Open CTO
+                    Check statements
                   </ActionButton>
                 </div>
               )}
@@ -614,8 +614,8 @@ export function PipelinePage() {
                   disabled={submittingMove}
                 >
                   {submittingMove
-                    ? 'Updating Stage…'
-                    : `Confirm Move to ${findPipelineStageDef(moveModal.targetStage).shortLabel}`}
+                    ? 'Moving…'
+                    : `Move to ${findPipelineStageDef(moveModal.targetStage).shortLabel}`}
                 </ActionButton>
               </div>
             </form>

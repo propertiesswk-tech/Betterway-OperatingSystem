@@ -1576,6 +1576,112 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
     CREATE INDEX IF NOT EXISTS ix_call_reports_list ON cold_call_reports(list_id, user_id);
     `,
   },
+  {
+    // One inbox for everyone who writes to us from outside, activity reports to the Owners, and claims between staff.
+    id: '030_enquiry_inbox_activity_reports_staff_claims',
+    sql: `
+    CREATE TABLE IF NOT EXISTS enquiry_threads (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      thread_key TEXT NOT NULL,
+      source TEXT NOT NULL,
+      subject TEXT NOT NULL DEFAULT '',
+      contact_name TEXT NOT NULL DEFAULT '',
+      contact_phone TEXT NOT NULL DEFAULT '',
+      contact_email TEXT NOT NULL DEFAULT '',
+      page TEXT NOT NULL DEFAULT '',
+      locale TEXT NOT NULL DEFAULT '',
+      lead_id INTEGER,
+      case_login_id INTEGER,
+      partner_id INTEGER,
+      status TEXT NOT NULL DEFAULT 'New',
+      assigned_to INTEGER,
+      assigned_name TEXT NOT NULL DEFAULT '',
+      last_message TEXT NOT NULL DEFAULT '',
+      last_message_at TEXT NOT NULL,
+      last_from TEXT NOT NULL DEFAULT 'in',
+      waiting_since TEXT,
+      reminders INTEGER NOT NULL DEFAULT 0,
+      first_reply_at TEXT,
+      first_reply_by TEXT NOT NULL DEFAULT '',
+      closed_at TEXT,
+      closed_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_enquiry_threads_key ON enquiry_threads(thread_key);
+    CREATE INDEX IF NOT EXISTS ix_enquiry_threads_last ON enquiry_threads(last_message_at);
+    CREATE INDEX IF NOT EXISTS ix_enquiry_threads_waiting ON enquiry_threads(waiting_since);
+    CREATE INDEX IF NOT EXISTS ix_enquiry_threads_lead ON enquiry_threads(lead_id);
+
+    CREATE TABLE IF NOT EXISTS enquiry_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      thread_id INTEGER NOT NULL,
+      direction TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT '',
+      author_id INTEGER,
+      author_name TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_enquiry_messages_thread ON enquiry_messages(thread_id, id);
+
+    CREATE TABLE IF NOT EXISTS staff_activity_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL DEFAULT '',
+      reported_by INTEGER NOT NULL,
+      reported_by_name TEXT NOT NULL DEFAULT '',
+      from_date TEXT NOT NULL,
+      to_date TEXT NOT NULL,
+      concern TEXT NOT NULL,
+      details TEXT NOT NULL,
+      snapshot_json TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'Sent to Owners',
+      decision TEXT NOT NULL DEFAULT '',
+      decision_note TEXT NOT NULL DEFAULT '',
+      decided_by INTEGER,
+      decided_by_name TEXT NOT NULL DEFAULT '',
+      decided_at TEXT,
+      warning_id INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_staff_activity_reports_user ON staff_activity_reports(user_id);
+    CREATE INDEX IF NOT EXISTS ix_staff_activity_reports_by ON staff_activity_reports(reported_by);
+
+    CREATE TABLE IF NOT EXISTS staff_activity_report_notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      report_id INTEGER NOT NULL,
+      author_id INTEGER NOT NULL,
+      author_name TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_staff_activity_report_notes ON staff_activity_report_notes(report_id, id);
+
+    CREATE TABLE IF NOT EXISTS staff_claims (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      from_user_id INTEGER NOT NULL,
+      to_user_id INTEGER NOT NULL,
+      claim_date TEXT NOT NULL,
+      category TEXT NOT NULL,
+      description TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Waiting',
+      reply TEXT NOT NULL DEFAULT '',
+      decided_at TEXT,
+      settled_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_staff_claims_from ON staff_claims(from_user_id);
+    CREATE INDEX IF NOT EXISTS ix_staff_claims_to ON staff_claims(to_user_id);
+    ALTER TABLE daily_work_entries ADD COLUMN qty INTEGER NOT NULL DEFAULT 1;
+    CREATE INDEX IF NOT EXISTS ix_login_events_user_at ON login_events(user_id, at);
+    CREATE INDEX IF NOT EXISTS ix_audit_user_at ON audit_log(user_id, at);
+  `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */

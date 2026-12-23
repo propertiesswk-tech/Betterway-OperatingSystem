@@ -6,8 +6,8 @@ export function ChatPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Messages"
-        title="Betterway Messenger"
+        eyebrow="Company Operations"
+        title="Team Chat"
         subtitle="Chat with colleagues, partners and bank contacts, and share files."
       />
       <WhatsAppWebMessenger />

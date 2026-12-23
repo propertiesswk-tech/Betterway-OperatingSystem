@@ -87,8 +87,8 @@ try {
       }
     }
 
-    // ---- who may: Owner, office admin, HR and team manager; not advisers or IT.
-    for (const [who, ok] of [['owner', true], ['admin', true], ['hr', true], ['manager', true], ['adv1', false], ['it', false]] as const) {
+    // ---- who may: Owner, office admin and HR; not managers (they see their team's numbers under Team Leads), advisers or IT.
+    for (const [who, ok] of [['owner', true], ['admin', true], ['hr', true], ['manager', false], ['adv1', false], ['it', false]] as const) {
       assert.equal((await call(as[who], 'GET', '/api/v1/calling-lists')).status, ok ? 200 : 403, who)
       assert.equal((await upload(as[who], `${who}.csv`, Buffer.from(`Name,Phone\nP ${who},05012340${Object.keys(as).indexOf(who)}1\n`))).status, ok ? 201 : 403, `${who} upload`)
     }
@@ -174,8 +174,8 @@ try {
     assert.deepEqual([mine.total, mine.rows[0].id], [50, someId], 'the file\'s own order')
     assert.equal((await sheet(as.adv2, `listId=${list.id}`)).total, 51)
     assert.ok(q.get(`SELECT id FROM notifications WHERE user_id = ? AND title LIKE '50 numbers%'`, adv1.id), 'the caller is told')
-    const ticked = (await call(as.manager, 'GET', `/api/v1/calling-lists/${list.id}/rows?assigned=none`)).body.rows.slice(0, 3).map((r: any) => r.id)
-    assert.equal((await assign(as.manager, { userIds: [adv1.id], ids: ticked })).body.changed, 3)
+    const ticked = (await call(as.hr, 'GET', `/api/v1/calling-lists/${list.id}/rows?assigned=none`)).body.rows.slice(0, 3).map((r: any) => r.id)
+    assert.equal((await assign(as.hr, { userIds: [adv1.id], ids: ticked })).body.changed, 3)
     assert.equal((await assign(as.owner, { userIds: [adv2.id], from: adv1.id, count: 10 })).body.changed, 10)
     assert.equal((await assign(as.owner, { userIds: [], from: adv2.id, count: 5 })).body.list.assigned, 99)
 

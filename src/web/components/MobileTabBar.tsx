@@ -26,7 +26,7 @@ export function MobileTabBar({ onOpenMenu }: { onOpenMenu: () => void }) {
       allowed: hasPerm(['cases.login_create', 'cases.login_view_all']),
     },
     {
-      label: 'Pipeline',
+      label: 'Cases',
       to: '/pipeline',
       icon: Workflow,
       match: (p: string) => p.startsWith('/pipeline'),

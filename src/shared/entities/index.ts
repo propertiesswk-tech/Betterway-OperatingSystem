@@ -98,7 +98,7 @@ export const NAV: NavGroup[] = [
       { label: 'Developer Mortgage e-NOCs', to: '/e/developer_nocs', icon: 'FileCheck2', module: 'disbursal' },
       { label: 'DLD Mortgage Filings', to: '/e/dld_mortgage_filings', icon: 'ShieldCheck', module: 'disbursal' },
       { label: "Manager's Cheques", to: '/e/manager_cheques', icon: 'Banknote', module: 'disbursal' },
-      { label: 'Rate-Reset Watch', to: '/e/rate_reset_schedules', icon: 'TrendingUp', module: 'mortgage' },
+      { label: 'Fixed Rate Ending', to: '/e/rate_reset_schedules', icon: 'TrendingUp', module: 'mortgage' },
       { label: 'Case Withdrawals', to: '/e/deal_withdrawals', icon: 'RotateCcw', module: 'disbursal' },
     ],
   },

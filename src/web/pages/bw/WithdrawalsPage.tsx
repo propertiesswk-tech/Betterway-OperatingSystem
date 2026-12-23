@@ -41,11 +41,11 @@ export function WithdrawalsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Co-Owner Treasury" title="Capital & Partner Withdrawals" subtitle="Every withdrawal needs the approval of both Co-Owners, given under Decisions." />
+      <PageHeader eyebrow="Accounts & Compliance" title="Owner Withdrawals" subtitle="Every withdrawal needs the approval of both Co-Owners, given under Decisions." />
       <SectionCard title="Request Withdrawal">
         <form onSubmit={requestWithdrawal} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <input required type="number" min="1" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount (AED)" className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
-          <input required value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Distribution / Purpose" className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
+          <input required value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="What it is for" className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
           <ActionButton type="submit" variant="primary" icon={<Plus className="w-3.5 h-3.5" />}>Send request</ActionButton>
         </form>
       </SectionCard>

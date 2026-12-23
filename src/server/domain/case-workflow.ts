@@ -1,5 +1,5 @@
 /**
- * Case Login workflow helpers shared by the coordinator desk, the client portal and the bank mail webhook:
+ * Mortgage Application workflow helpers shared by the coordinator desk, the client portal and the bank mail webhook:
  *  - who works a case (advisor who logged it, coordinator, team manager) and how they are notified
  *  - one tracked record per bank applied to, with a status that only moves forward on its own
  *    and a timeline of every event for that bank

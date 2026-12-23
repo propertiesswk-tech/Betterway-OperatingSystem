@@ -72,14 +72,14 @@ export default function Pipeline() {
       <ScreenHeader
         subtitle={
           view === 'cases'
-            ? `${cases.data?.cases.length ?? '–'} live mortgage cases`
-            : `${leads.data?.todayCount ?? 0} new enquiries today`
+            ? `${cases.data?.cases.length ?? '–'} open mortgage cases`
+            : `${leads.data?.todayCount ?? 0} new leads today`
         }
-        title="Pipeline"
+        title="Mortgage cases"
         right={
           <Row style={{ gap: space.sm }}>
             <Button small title="My day" kind="secondary" onPress={() => router.push('/day-log')} />
-            <Button small title="Enquiry" icon="plus" onPress={() => router.push('/new-lead')} />
+            <Button small title="Lead" icon="plus" onPress={() => router.push('/new-lead')} />
           </Row>
         }
       />
@@ -177,7 +177,7 @@ export default function Pipeline() {
             <SirenActivityCard
               icon="personAdd"
               accentColor={/won|converted/i.test(l.status) ? '#0E6954' : /lost|junk/i.test(l.status) ? '#B91C1C' : '#0E6954'}
-              eyebrow={`${l.reference_code} · Client Enquiry`}
+              eyebrow={`${l.reference_code} · Lead`}
               rightLabel={timeAgo(l.created_at)}
               headline={l.contact_name}
               subtitle={`${l.contact_phone_masked}${l.property_price_aed ? ` · Property ${aed(l.property_price_aed)}` : ''}`}

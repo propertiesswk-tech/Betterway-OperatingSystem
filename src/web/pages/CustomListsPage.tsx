@@ -135,9 +135,9 @@ export function CustomListsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Workspace Ledgers"
-        title="Custom Brokerage Lists"
-        subtitle="Create structured trackers for bank RM contacts, trustee centres & developer schedules."
+        eyebrow="Tools"
+        title="My Lists"
+        subtitle="Your own trackers: bank contacts, trustee offices, developer dates or anything else."
         actions={
           selectedKey && (
             <ActionButton

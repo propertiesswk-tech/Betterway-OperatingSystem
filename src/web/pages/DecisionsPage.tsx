@@ -39,12 +39,12 @@ export function DecisionsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Both Co-Owners"
-        title="Sovereign Decisions Queue"
+        eyebrow="Company Operations"
+        title="Decisions"
         subtitle="Requests that need the approval of both Co-Owners."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
-            Refresh Queue
+            Refresh
           </ActionButton>
         }
       />
@@ -57,7 +57,7 @@ export function DecisionsPage() {
           { id: 'owner_approval', label: 'Approvals', count: decisions.filter((d) => d.kind === 'owner_approval').length },
           { id: 'seal', label: 'Company Seals', count: decisions.filter((d) => d.kind === 'seal').length },
           { id: 'delete', label: 'Recycle Bin', count: decisions.filter((d) => d.kind === 'delete').length },
-          { id: 'master_log', label: 'Master Log', count: decisions.filter((d) => d.kind === 'master_log').length },
+          { id: 'master_log', label: 'Changes to records', count: decisions.filter((d) => d.kind === 'master_log').length },
           { id: 'withdrawal', label: 'Withdrawals', count: decisions.filter((d) => d.kind === 'withdrawal').length },
         ]}
       />
@@ -66,7 +66,7 @@ export function DecisionsPage() {
         title={
           <span className="inline-flex items-center gap-2">
             <Scale className="w-4 h-4 text-[#0E6954]" />
-            Pending Governance Items ({filtered.length})
+            Waiting for a decision ({filtered.length})
           </span>
         }
       >

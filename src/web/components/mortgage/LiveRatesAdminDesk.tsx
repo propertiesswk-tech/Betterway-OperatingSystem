@@ -366,7 +366,7 @@ export function LiveRatesAdminDesk({
           icon={<RefreshCw className="w-3.5 h-3.5" />}
           onClick={triggerCbuaeRefresh}
         >
-          Sync Live CBUAE EIBOR
+          Get today’s EIBOR
         </CorporateActionButton>
       </div>
 
@@ -404,7 +404,7 @@ export function LiveRatesAdminDesk({
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D7B158] hover:text-[#ECD9A2] underline underline-offset-2"
         >
-          Official CBUAE EIBOR Source
+          Central Bank EIBOR page
           <ExternalLink className="w-3 h-3" />
         </a>
       </div>
@@ -490,11 +490,11 @@ export function LiveRatesAdminDesk({
           </div>
           <div className="flex flex-wrap justify-end gap-2">
             <CorporateActionButton variant="secondary" size="sm" loading={busy} onClick={() => submitEiborOverride('draft')}>
-              Stage as Pending Draft
+              Save as draft
             </CorporateActionButton>
             {isOwner && (
               <CorporateActionButton variant="primary" size="sm" loading={busy} icon={<Save className="w-3.5 h-3.5" />} onClick={() => submitEiborOverride('publish')}>
-                Publish Live Now
+                Publish now
               </CorporateActionButton>
             )}
           </div>
@@ -595,7 +595,7 @@ export function LiveRatesAdminDesk({
             </div>
 
             <div>
-              <label className="block font-semibold mb-1">Underwriting Conditions & RM Notes</label>
+              <label className="block font-semibold mb-1">Bank conditions and notes</label>
               <textarea
                 rows={3}
                 value={cardNote}
@@ -606,11 +606,11 @@ export function LiveRatesAdminDesk({
 
             <div className="flex flex-wrap justify-end gap-2">
               <CorporateActionButton variant="secondary" size="sm" loading={busy} onClick={() => submitBankCardOverride('draft')}>
-                Stage Draft Override
+                Save as draft
               </CorporateActionButton>
               {isOwner && (
                 <CorporateActionButton variant="primary" size="sm" loading={busy} icon={<Save className="w-3.5 h-3.5" />} onClick={() => submitBankCardOverride('publish')}>
-                  Publish Override Live
+                  Publish now
                 </CorporateActionButton>
               )}
             </div>
@@ -670,7 +670,7 @@ export function LiveRatesAdminDesk({
                   Preview CSV Diff
                 </CorporateActionButton>
                 <CorporateActionButton variant="primary" size="sm" loading={busy} onClick={() => runCsvPaste('draft')}>
-                  Stage CSV Drafts
+                  Save the file as drafts
                 </CorporateActionButton>
               </div>
             </div>
@@ -695,7 +695,7 @@ export function LiveRatesAdminDesk({
                 Preview Sheet
               </CorporateActionButton>
               <CorporateActionButton variant="primary" size="sm" loading={busy} onClick={() => runGoogleSheetSync('draft')}>
-                Sync & Stage Drafts
+                Read and save as drafts
               </CorporateActionButton>
             </div>
 
@@ -739,10 +739,10 @@ export function LiveRatesAdminDesk({
             />
             <div className="flex flex-wrap gap-2">
               <CorporateActionButton variant="secondary" size="sm" loading={busy} onClick={() => parseCircular('preview')}>
-                Parse & Preview
+                Read and preview
               </CorporateActionButton>
               <CorporateActionButton variant="primary" size="sm" loading={busy} onClick={() => parseCircular('draft')}>
-                Submit to Owner Drafts Queue
+                Send to the Owners
               </CorporateActionButton>
             </div>
             {circularPreview && (

@@ -10,7 +10,7 @@ export function SectionsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Your Layout"
+        eyebrow="Settings"
         title="Hidden Cards"
         subtitle="Cards you hid on your pages. Restore one, or show them all."
         actions={

@@ -180,7 +180,7 @@ export function ClientVaultPage() {
   function exportVaultComplianceSheet() {
     if (!activeCase) return;
     setStudioDoc({
-      title: `CBUAE Client Document Vault Audit — ${activeCase.mainApplicant?.fullName || 'Client'}`,
+      title: `Client document check: ${activeCase.mainApplicant?.fullName || 'Client'}`,
       docCategory: 'CLIENT DOCUMENT VAULT COMPLIANCE',
       referenceCode: activeCase.refId,
       clientName: activeCase.mainApplicant?.fullName,
@@ -230,8 +230,8 @@ export function ClientVaultPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="CBUAE Document Compliance Workspace"
-        title="Client Document Vault"
+        eyebrow="Leads & Cases"
+        title="Client Documents"
         subtitle="Client documents in one place: what is missing, what is out of date and what is approved."
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -242,11 +242,11 @@ export function ClientVaultPage() {
                 icon={<FileText className="w-3.5 h-3.5" />}
                 onClick={exportVaultComplianceSheet}
               >
-                Export Compliance Sheet
+                Download the check list
               </CorporateActionButton>
             )}
             <CorporateActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={loadCases}>
-              Refresh Vault
+              Refresh
             </CorporateActionButton>
           </div>
         }
@@ -254,10 +254,10 @@ export function ClientVaultPage() {
 
       {/* Top KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <MetricTile label="Vaulted Cases" value={cases.length} hint="Active BW-REF folders" tone="navy" />
-        <MetricTile label="Mandatory Verified" value={totalMandatoryVerified} hint="Checked papers" tone="emerald" />
-        <MetricTile label="Awaiting Verification" value={totalPendingReview} hint="Uploaded by client/staff" tone="gold" />
-        <MetricTile label="Rejected / Attention" value={totalRejected} hint="Needs fresh upload" tone={totalRejected > 0 ? 'red' : 'default'} />
+        <MetricTile label="Cases with papers" value={cases.length} hint="Open folders" tone="navy" />
+        <MetricTile label="Required papers checked" value={totalMandatoryVerified} hint="Checked papers" tone="emerald" />
+        <MetricTile label="Waiting for a check" value={totalPendingReview} hint="Uploaded, not checked yet" tone="gold" />
+        <MetricTile label="Rejected" value={totalRejected} hint="Needs a new file" tone={totalRejected > 0 ? 'red' : 'default'} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -315,7 +315,7 @@ export function ClientVaultPage() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#D7B158]/20 text-[#D7B158]">
+                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#D7B158]/20 text-[#8A6518] dark:text-[#D7B158]">
                         {c.refId}
                       </span>
                       <span className="font-mono font-bold text-[11px]">{c.completionPct}%</span>
@@ -358,13 +358,13 @@ export function ClientVaultPage() {
           }
         >
           {!activeCase ? (
-            <div className="p-8 text-center text-xs opacity-70">No case login selected. Open a case in Case Logins Coordinator first.</div>
+            <div className="p-8 text-center text-xs opacity-70">No case chosen. Open a case in Mortgage Applications first.</div>
           ) : (
             <div className="space-y-4">
               <FormProgressStrip
                 completed={activeCase.mandatoryVerified}
                 total={Math.max(1, activeCase.mandatoryCount)}
-                label="CBUAE Mandatory Documents Verified"
+                label="Required papers checked"
               />
 
               <AnimatedTabRail
@@ -372,7 +372,7 @@ export function ClientVaultPage() {
                 value={shownOwner}
                 onChange={setOwnerTab}
                 tabs={[
-                  { id: 'all', label: 'All Checklist Docs', count: activeDocs.length },
+                  { id: 'all', label: 'All papers', count: activeDocs.length },
                   ...ownerTabs.map((t) => ({ id: t.owner, label: t.label, count: t.count })),
                 ]}
               />
@@ -400,7 +400,7 @@ export function ClientVaultPage() {
                               ) : (
                                 <StatusPill label="Optional" tone="slate" />
                               )}
-                              <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-white border border-black/10">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]">
                                 <Clock className="w-2.5 h-2.5 text-[#0E6954]" /> {getRecencyLabel(doc.name)}
                               </span>
                             </div>

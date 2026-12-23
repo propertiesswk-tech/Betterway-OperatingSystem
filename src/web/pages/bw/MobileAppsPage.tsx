@@ -38,8 +38,8 @@ export function MobileAppsPage() {
   return (
     <div className="space-y-5 min-w-0">
       <PageHeader
-        eyebrow="Mobile apps"
-        title="Betterway OS and Betterway Inside"
+        eyebrow="Tools"
+        title="Mobile Apps"
         subtitle="Get the Android apps, or add Betterway to the home screen of an iPhone or iPad."
         actions={
           <CorporateActionButton
@@ -60,8 +60,8 @@ export function MobileAppsPage() {
           manifest={mobileRelease}
           subtitle="Calculators, cases, tasks, check-in, field visits and approvals on your phone."
           fallbackIcon="/brand/betterway-os-ios-icon-3d.png"
-          fallbackVersion="4.11.1"
-          fallbackBuild={64}
+          fallbackVersion="4.12.0"
+          fallbackBuild={65}
           fallbackApkPath="/api/public/app/apk"
           secondaryAction={
             <Link to="/get-app">
