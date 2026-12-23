@@ -427,7 +427,7 @@ export function StudioPage() {
         { title: selected.title, content, referenceCode: fields.Case_Ref_ID || selected.code },
         `${selected.code || selected.id}.pdf`,
       );
-      toast.success('Sovereign PDF downloaded');
+      toast.success('PDF downloaded');
     } catch (err) {
       toast.error(err);
     } finally {
@@ -458,9 +458,9 @@ export function StudioPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Sovereign Letters & Templates"
+        eyebrow="Tools"
         title="Letters & Templates"
-        subtitle="40+ official Betterway UAE mortgage templates with dynamic [Field_Name] extraction, 1-click Mortgage Application BW-REF auto-fill & persisted letterhead presets."
+        subtitle="More than 40 company and mortgage letters. Choose a case and the names and amounts are filled in for you."
         badge={
           <span
             data-testid="studio-template-count"
@@ -684,7 +684,7 @@ export function StudioPage() {
                 <div className="p-3 rounded-xl bg-[#0E6954]/8 border border-[#0E6954]/25 space-y-1.5">
                   <label className="flex items-center gap-1.5 font-bold text-[#0E6954]">
                     <UserCheck className="w-3.5 h-3.5" />
-                    1-Click Auto-Fill from Mortgage Application / Lead (BW-REF)
+                    Fill in from a case or lead
                   </label>
                   <select
                     value={selectedSourceKey}

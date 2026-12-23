@@ -229,7 +229,7 @@ function computeNextStepGuidance(c: CaseLoginItem): { tone: 'emerald' | 'gold' |
   if (rejected.length > 0) {
     return {
       tone: 'red',
-      title: `Resolve ${rejected.length} Rejected Vault Document(s)`,
+      title: `Resolve ${rejected.length} rejected document(s)`,
       detail: `Client needs fresh copies for: ${rejected.map((r) => r.name).slice(0, 2).join(', ')}. Send WhatsApp Portal Invite.`,
     };
   }
@@ -243,7 +243,7 @@ function computeNextStepGuidance(c: CaseLoginItem): { tone: 'emerald' | 'gold' |
   if (bankLogins.length === 0) {
     return {
       tone: 'gold',
-      title: 'Vault Ready — Submit to Partner Bank Portal',
+      title: 'Papers ready: send to the bank',
       detail: `All mandatory documents verified. Log bank application in Tab 3 and send stamped [${c.refId}] email in Tab 4.`,
     };
   }
@@ -536,8 +536,8 @@ export function CoordinatorPage() {
       metrics: [
         { label: 'Property Value', value: fmtMoney(c.propertyDetails?.propertyValueAed || 0), hint: c.propertyDetails?.emirate || 'Dubai' },
         { label: 'Requested Loan', value: fmtMoney(c.propertyDetails?.requestedLoanAed || 0), hint: `LTV ${c.propertyDetails?.ltvPct ?? 80}%` },
-        { label: 'Pipeline Stage', value: c.pipelineStage.replace(/^\d+_/, ''), hint: `${(c.bankLogins || []).length} bank(s)` },
-        { label: 'Document Vault', value: `${verified}/${docs.length}`, hint: 'Verified papers' },
+        { label: 'Case step', value: c.pipelineStage.replace(/^\d+_/, ''), hint: `${(c.bankLogins || []).length} bank(s)` },
+        { label: 'Documents', value: `${verified}/${docs.length}`, hint: 'Verified papers' },
       ],
       sections: [
         {
@@ -626,9 +626,9 @@ export function CoordinatorPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Coordinator Operations Desk"
-        title="Mortgage Applications & 5-Tab Bank Portal Coordinator"
-        subtitle="Permanent BW-REF case logins, smart next-step guidance, 18-doc vault, multi-bank tracker, stamped bank mail & Client Portal invites."
+        eyebrow="Leads & Cases"
+        title="Mortgage Applications"
+        subtitle="Each case from the first papers to the bank’s approval: documents, banks, e-mails and the client portal."
         badge={<StatusBadge status="ACTIVE" label={`Scope: ${String(scope).toUpperCase()}`} />}
         actions={
           <CorporateActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
@@ -695,7 +695,7 @@ export function CoordinatorPage() {
           {loading ? (
             <SkeletonRows rows={5} />
           ) : rows.length === 0 ? (
-            <div className="p-6 text-center text-xs opacity-70">No case logins yet. Create one above.</div>
+            <div className="p-6 text-center text-xs opacity-70">No applications yet. Create one above.</div>
           ) : (
             <div className="space-y-2 max-h-[42rem] overflow-y-auto pr-1 text-xs">
               {rows.map((r) => {
@@ -757,7 +757,7 @@ export function CoordinatorPage() {
                 <select
                   value={activeCase.pipelineStage}
                   onChange={(e) => advanceStage(activeCase, e.target.value)}
-                  aria-label="Update Pipeline Stage"
+                  aria-label="Change the case step"
                   className="h-8 px-2.5 rounded-lg text-xs font-semibold border bg-[var(--bwos-surface-2,#F6F4EF)]"
                 >
                   {PIPELINE_STAGES.map((st) => (
@@ -799,7 +799,7 @@ export function CoordinatorPage() {
                   onChange={setDrawerTab}
                   tabs={[
                     { id: 'overview', label: '1. Overview & Info Sheet' },
-                    { id: 'vault', label: '2. Document Vault', count: activeDocs.length },
+                    { id: 'vault', label: '2. Documents', count: activeDocs.length },
                     { id: 'banks', label: '3. Multi-Bank Tracker', count: (activeCase.bankLogins || []).length },
                     { id: 'mail', label: '4. Bank Mail & Reverts', count: (activeCase.bankMailThread || []).length },
                     { id: 'portal', label: '5. Client Portal & WA' },

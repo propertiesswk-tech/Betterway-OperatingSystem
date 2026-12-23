@@ -115,8 +115,8 @@ export function BankFormsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Bank Application Forms"
-        title="Bank Forms & PDF Editor"
+        eyebrow="Leads & Cases"
+        title="Bank Forms"
         subtitle="Forms are downloaded from each bank's website and checked every day; when a bank changes a form the new copy is stored as the next version. Fill any form in the editor with text, photos, signatures and stamps."
         actions={
           <div className="flex flex-wrap gap-2">

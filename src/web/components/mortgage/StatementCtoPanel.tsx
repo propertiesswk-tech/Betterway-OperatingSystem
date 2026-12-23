@@ -596,7 +596,7 @@ export function StatementCtoPanel({
       open
       onClose={onClose}
       maxWidth="max-w-6xl"
-      title={`CTO & Average Balance · ${caseLabel}`}
+      title={`Money received & average balance · ${caseLabel}`}
       subtitle="Every line is read and checked against the bank's printed balance. Correct, add or remove a line, set its type, or correct the statement period: every figure and check updates at once."
       footer={
         <>
@@ -672,7 +672,7 @@ export function StatementCtoPanel({
           <div className="p-3 rounded-xl bg-[#0E6954]/8 border border-[#0E6954]/20 space-y-1" data-testid="cto-combined">
             <div className="font-bold text-[#0E6954]">All accounts combined ({ready.length})</div>
             <div className="text-lg font-mono font-bold">
-              {fmtMoney(combined.cto, 'AED', 2)} <span className="text-[11px] font-sans opacity-70">avg monthly CTO</span>
+              {fmtMoney(combined.cto, 'AED', 2)} <span className="text-[11px] font-sans opacity-70">received per month</span>
             </div>
             <div className="text-lg font-mono font-bold">
               {fmtMoney(combined.bal, 'AED', 2)} <span className="text-[11px] font-sans opacity-70">avg daily balance</span>
@@ -683,7 +683,7 @@ export function StatementCtoPanel({
                   <tr>
                     <th>Account</th>
                     <th>Months used</th>
-                    <th className="text-right">Avg CTO (AED)</th>
+                    <th className="text-right">Received per month (AED)</th>
                     <th className="text-right">Avg balance (AED)</th>
                   </tr>
                 </thead>
@@ -907,7 +907,7 @@ export function StatementCtoPanel({
                     <tr>
                       <th>Month</th>
                       <th>Days</th>
-                      <th className="text-right">CTO (counted)</th>
+                      <th className="text-right">Counted</th>
                       <th className="text-right">All credits</th>
                       <th className="text-right">Debits</th>
                       <th className="text-right">Avg bal</th>
@@ -959,7 +959,7 @@ export function StatementCtoPanel({
                 {used.length > 0 && (
                   <div data-testid="cto-working" className="mt-2 p-2 rounded-lg bg-black/[0.03] font-mono text-[10.5px] leading-relaxed space-y-0.5">
                     <div>
-                      <b>Average CTO</b> = ({used.map((m) => m2(m.credits)).join(' + ')}) ÷ {used.length} = {m2(analysis.averageCredits)} ÷ {used.length} ={' '}
+                      <b>Average per month</b> = ({used.map((m) => m2(m.credits)).join(' + ')}) ÷ {used.length} = {m2(analysis.averageCredits)} ÷ {used.length} ={' '}
                       <b>{m2(analysis.avgMonthlyCredits)}</b> {analysis.currency}
                       {foreign && fx ? ` × ${fx} = AED ${m2(analysis.avgMonthlyCreditsAed)}` : ''}
                     </div>

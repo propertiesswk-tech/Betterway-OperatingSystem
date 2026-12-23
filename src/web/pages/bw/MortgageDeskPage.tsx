@@ -468,9 +468,9 @@ export function MortgageDeskPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Mortgage desk"
+        eyebrow="Leads & Cases"
         title="Eligibility & Bank Offers"
-        subtitle="Full 24-Bank CBUAE Eligibility with Policy Overrides, 3-Bank Proposal Studio, Credit & CTO Statement Desk, and 4-Tab Live Rates Admin."
+        subtitle="How much the client can borrow, which banks accept, a written comparison of 2 or 3 banks, and today’s rates."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <CorporateActionButton
@@ -908,13 +908,13 @@ export function MortgageDeskPage() {
                         onChange={(e) => patchDesk(applySeMethod(desk, e.target.value as DeskState['seMethod']))}
                         className="w-full h-8 px-2 rounded-lg border bg-white"
                       >
-                        <option value="turnover_12m">CTO Turnover %</option>
+                        <option value="turnover_12m">Turnover counted %</option>
                         <option value="audited_net_profit">2Y Audited Profit</option>
                         <option value="bank_credits_low_doc">6M Low-Doc Credits</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block font-semibold mb-1">SE CTO Margin %</label>
+                      <label className="block font-semibold mb-1">Business margin %</label>
                       <input type="number" value={seCtoCreditPct} onChange={(e) => setSeCtoCreditPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-white" />
                     </div>
                     <div>
@@ -1648,7 +1648,7 @@ export function MortgageDeskPage() {
           {/* Executive Side-by-Side Comparison Matrix */}
           <div data-testid="proposal-results" className="space-y-4">
             <SectionCard
-              title={`Executive ${activeProposalSlots.length}-Bank Comparison Matrix ${
+              title={`Executive ${activeProposalSlots.length}-Bank Comparison ${
                 proposalRes?.proposalNo
                   ? savedProposalIsCurrent
                     ? `(${proposalRes.proposalNo})`

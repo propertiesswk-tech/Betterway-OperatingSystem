@@ -61,9 +61,9 @@ export function Dashboard() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Overview"
-        title="Executive Dashboard"
-        subtitle="Real-time Betterway mortgage origination volume, lender mix & UAE EIBOR benchmark curve."
+        eyebrow="Company Operations"
+        title="Dashboard"
+        subtitle="How many cases are open, with which banks, and what they are worth."
         actions={
           <div className="flex items-center gap-2">
             <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
@@ -169,7 +169,7 @@ export function Dashboard() {
                         </div>
                       ))}
                       <Link to="/market" className="block pt-2 text-[#0E6954] dark:text-[#D7B158] font-semibold hover:underline">
-                        View Full 24-Bank Margin Matrix →
+                        See the rates of all 24 banks →
                       </Link>
                     </div>
                   </SectionCard>
@@ -198,7 +198,7 @@ export function Dashboard() {
                   {recentCases.length === 0 && (
                     <div className="md:col-span-3 flex items-center gap-2 text-[var(--bwos-muted,#516075)]">
                       <Activity className="w-4 h-4 text-[#0E6954]" />
-                      <span>Open Pipeline or Coordinator to manage live borrower applications.</span>
+                      <span>Open All Mortgage Cases to work on them.</span>
                     </div>
                   )}
                 </div>

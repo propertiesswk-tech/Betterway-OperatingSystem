@@ -83,9 +83,9 @@ export function DemoScenariosPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Advisor Simulation Pack · 16 Dubai Mortgage Blueprints"
-        title="16 UAE Mortgage Demo Scenarios"
-        subtitle="Real Dubai & Abu Dhabi underwriting scenarios across salaried, SME, non-resident, buyout rescues & cancellation lessons — launch any scenario directly into the Live Eligibility & Bank Offers."
+        eyebrow="HR & Team"
+        title="16 Practice Cases"
+        subtitle="Example clients from Dubai and Abu Dhabi: salaried, business owners, non-residents and bank moves. Open one to practise with it."
         actions={
           <Link to={buildMortgageDeskLaunchUrl(active)}>
             <ActionButton variant="primary" size="sm" icon={<ArrowRight className="w-3.5 h-3.5" />}>
@@ -98,7 +98,7 @@ export function DemoScenariosPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricTile label="Catalog Scenarios" value={stats.totalScenarios} hint={`${stats.winsCount} Wins · ${stats.rescuesCount} Rescues · ${stats.lossesCount} Losses`} tone="navy" />
         <MetricTile label="Won Disbursal Volume" value={fmtCompactMoney(stats.totalWonVolumeAed)} hint="Verified closed volume" tone="emerald" />
-        <MetricTile label="Active Rescue Pipeline" value={fmtCompactMoney(stats.activePipelineVolumeAed)} hint="Bank revert remediation" tone="gold" />
+        <MetricTile label="Cases that were saved" value={fmtCompactMoney(stats.activePipelineVolumeAed)} hint="Bank revert remediation" tone="gold" />
         <MetricTile label="Bank Commission Realized" value={fmtCompactMoney(stats.totalCommissionAed)} hint="50/50 Advisor Split eligible" tone="default" />
       </div>
 
@@ -333,7 +333,7 @@ export function DemoScenariosPage() {
 
             <div className="space-y-3 text-xs">
               <div className="p-3.5 rounded-2xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                <div className="font-bold text-[#0E6954] mb-1">Underwriting Challenge</div>
+                <div className="font-bold text-[#0E6954] mb-1">What makes it difficult</div>
                 <p className="leading-relaxed opacity-85">{modalScenario.whatHappened}</p>
               </div>
               <div className="p-3.5 rounded-2xl bg-[var(--bwos-surface-2,#F6F4EF)]">

@@ -26,8 +26,8 @@ export function WhatsAppPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Omnichannel Comms"
-        title="WhatsApp Desk"
+        eyebrow="Company Operations"
+        title="WhatsApp Messages"
         subtitle="Ready messages for documents, valuations and offer letters. They open in WhatsApp, where you press send."
       />
       <SectionCard title="Compose Borrower WhatsApp Message">

@@ -335,7 +335,7 @@ try {
 
   // 7a-2. Files upload on the web as in the phone app: a checklist document, other case files, the files library, a deal
   const tinyPdf = (name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% Betterway upload check\n') })
-  await page.getByRole('tab', { name: /Document Vault/ }).click()
+  await page.getByRole('tab', { name: /Documents/ }).click()
   const [docUpload] = await Promise.all([
     page.waitForResponse((r) => /\/api\/v1\/case-logins\/[^/]+\/documents$/.test(r.url()) && r.request().method() === 'POST'),
     page.locator('input[aria-label^="Upload Passport Copy"]').first().setInputFiles(tinyPdf('passport.pdf')),
@@ -427,7 +427,7 @@ try {
   // 7b. /client-vault (Standalone 18-Doc CBUAE Client Document Vault)
   await page.goto(`${baseUrl}/client-vault`, { waitUntil: 'networkidle' })
   const vaultText = await page.locator('body').innerText()
-  assert.ok(vaultText.includes('Client Document Vault'), '/client-vault must render standalone Client Document Vault')
+  assert.ok(vaultText.includes('Client Documents'), '/client-vault must render the Client Documents page')
   assertNoForbiddenText(vaultText, '/client-vault')
 
   // 8. /calculators + interactive switching across calculators + Amortization Schedule + Branded Export Studio
@@ -478,24 +478,24 @@ try {
   await page.waitForSelector('[data-testid="ai-omni-studio"]', { timeout: 10000 })
   const intText = await page.locator('body').innerText()
   assert.ok(intText.includes('Google Workspace') && intText.includes('betterwaymortgages.ae'), '/integrations must render Google Workspace studio card')
-  assert.ok(intText.includes('AI Models & Omni-Route Studio') && intText.includes('OpenRouter') && intText.includes('Custom Omni-Route Gateway'), '/integrations must render 7-provider AI Omni-Route Studio')
+  assert.ok(intText.includes('AI services') && intText.includes('OpenRouter') && intText.includes('Custom Omni-Route Gateway'), '/integrations must render 7-provider AI Omni-Route Studio')
   assertNoForbiddenText(intText, '/integrations')
 
   await page.goto(`${baseUrl}/ai`, { waitUntil: 'networkidle' })
   await page.waitForSelector('[data-testid="ai-omni-picker-bar"]', { timeout: 10000 })
   const aiText = await page.locator('body').innerText()
-  assert.ok(aiText.includes('Betterway AI Copilot') && aiText.includes('Personal details hidden'), '/ai must render the assistant and say that personal details are hidden')
+  assert.ok(aiText.includes('AI Assistant') && aiText.includes('Personal details hidden'), '/ai must render the assistant and say that personal details are hidden')
   assertNoForbiddenText(aiText, '/ai')
 
   // 10b. Wave 3 Studios: /word-studio, /document-tools, /utilities, /digital-cards, /invoice-designer, /expenses, /reception-qr/poster
   const wave3Checks = [
-    { path: '/word-studio', expectText: 'Betterway Write a Letter' },
+    { path: '/word-studio', expectText: 'Write a Letter' },
     { path: '/document-tools', expectText: 'Merge PDFs' },
-    { path: '/utilities', expectText: '17-Sheet Master Workbook' },
+    { path: '/utilities', expectText: 'Excel Backup & Brochures' },
     { path: '/utilities?tab=brochure', expectText: '24-Bank APL Catalog' },
     { path: '/digital-cards', expectText: 'Digital Business Cards' },
-    { path: '/invoice-designer', expectText: 'Bilingual Tax Invoice Design' },
-    { path: '/expenses', expectText: 'Expenses & Petty Cash Cashbook' },
+    { path: '/invoice-designer', expectText: 'Invoice Design' },
+    { path: '/expenses', expectText: 'Expenses & Petty Cash' },
     { path: '/reception-qr/poster', expectText: '1193921' },
   ]
   for (const w of wave3Checks) {
@@ -507,18 +507,18 @@ try {
 
   // 10c. Wave 4 Executive, HR, RBAC, Meetings, Partners, Website, 9-Tab CRM & Demo Scenarios
   const wave4Checks = [
-    { path: '/owner-suite', expectText: 'Day-by-Day Executive Operations Matrix' },
-    { path: '/team', expectText: 'Team and staff files' },
-    { path: '/admin/roles', expectText: 'Roles & Access by Department' },
-    { path: '/meetings', expectText: 'Team meetings' },
-    { path: '/partner-agents', expectText: 'Partner Real Estate Agencies' },
+    { path: '/owner-suite', expectText: 'The last 7 days' },
+    { path: '/team', expectText: 'Staff & Salaries' },
+    { path: '/admin/roles', expectText: 'Roles & Access' },
+    { path: '/meetings', expectText: 'Team Meetings' },
+    { path: '/partner-agents', expectText: 'Partner Agents' },
     { path: '/website-studio', expectText: 'Website' },
-    { path: '/crm', expectText: 'CRM Hub & Permanent BW-REF Ledger' },
-    { path: '/demo-scenarios', expectText: '16 UAE Mortgage Demo Scenarios' },
+    { path: '/crm', expectText: 'Every lead with its BW-REF number' },
+    { path: '/demo-scenarios', expectText: '16 Practice Cases' },
     { path: '/social-media', expectText: 'Social Media' },
-    { path: '/mobile-apps', expectText: 'Betterway OS and Betterway Inside' },
-    { path: '/company-vault', expectText: 'Company & Staff Document Vault' },
-    { path: '/admin/settings', expectText: 'Company details and UAE rules' },
+    { path: '/mobile-apps', expectText: 'Mobile Apps' },
+    { path: '/company-vault', expectText: 'Company & Staff Documents' },
+    { path: '/admin/settings', expectText: 'Company Settings' },
   ]
   for (const w4 of wave4Checks) {
     await page.goto(`${baseUrl}${w4.path}`, { waitUntil: 'networkidle' })
@@ -542,7 +542,7 @@ try {
   await page.click('[data-testid="vault-tab-staff"]')
   await page.waitForFunction(() => document.body.innerText.includes('Live Staff Roster'), { timeout: 5000 })
   await page.click('[data-testid="vault-tab-radar"]')
-  await page.waitForFunction(() => document.body.innerText.includes('Unified Expiry Radar'), { timeout: 5000 })
+  await page.waitForFunction(() => document.body.innerText.includes('Expiring soon ('), { timeout: 5000 })
   assertNoForbiddenText(await page.locator('body').innerText(), '/company-vault (tabs)')
 
   // Verify /onboarding-kits 5-Tab Studio, Owner Team Switcher, Co-Owner Governance Track & DocumentPreviewStudio
@@ -724,7 +724,7 @@ try {
     const ownerSuiteBlocked = await advisorPage.locator('body').innerText()
     assert.ok(ownerSuiteBlocked.includes('Access Restricted'), '/owner-suite must render Access Restricted for ADVISOR')
     assert.equal(
-      ownerSuiteBlocked.includes('Day-by-Day Executive Operations Matrix'),
+      ownerSuiteBlocked.includes('The last 7 days'),
       false,
       '/owner-suite must render zero restricted executive data for ADVISOR',
     )

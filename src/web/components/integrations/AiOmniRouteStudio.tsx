@@ -163,7 +163,7 @@ export function AiOmniRouteStudio() {
         taskRouting,
       });
       if (res) hydrate(res);
-      toast.success('AI Omni-Router configuration saved & keys encrypted (AES-256-GCM)');
+      toast.success('AI settings saved. The keys are encrypted.');
     } catch (err) {
       toast.error(err);
     } finally {
@@ -206,10 +206,10 @@ export function AiOmniRouteStudio() {
       title={
         <span className="inline-flex items-center gap-2">
           <Cpu className="w-4 h-4 text-[#0E6954]" />
-          <span>AI Models &amp; Omni-Route Studio (7 Providers)</span>
+          <span>AI services</span>
         </span>
       }
-      subtitle="Configure OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq, Perplexity, or any custom OpenAI-compatible Omni-Route gateway. All keys AES-256-GCM encrypted & protected by mandatory UAE PDPL PII Shield."
+      subtitle="Choose which AI service answers questions, and add its key. Keys are stored encrypted, and personal details are hidden before a question is sent."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge
@@ -232,12 +232,12 @@ export function AiOmniRouteStudio() {
             </span>
           </div>
           <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-full bg-[#0E6954] text-white shrink-0">
-            AES-256-GCM Encrypted Vault
+            Keys are encrypted
           </span>
         </div>
 
         {loading && providers.length === 0 ? (
-          <div className="p-4 text-center opacity-70">Loading AI Omni-Router providers…</div>
+          <div className="p-4 text-center opacity-70">Loading AI services…</div>
         ) : (
           <>
             {/* 7 Provider Cards Grid */}
@@ -275,7 +275,7 @@ export function AiOmniRouteStudio() {
                         {p.requiresBaseUrl && (
                           <div>
                             <label className="block font-semibold text-[11px] mb-1">
-                              HTTPS Omni-Route Base URL (OpenAI-compatible)
+                              Address of your own AI service (https)
                             </label>
                             <input
                               type="url"
@@ -433,7 +433,7 @@ export function AiOmniRouteStudio() {
                   <div>
                     <h3 className="font-bold text-sm flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-[#D7B158]" />
-                      Omni-Route Failover Priority Chain
+                      If one service fails, try the next in this order
                     </h3>
                     <p className="text-[11px] opacity-75">
                       Primary provider runs first; rate-limits or 5xx errors automatically fail over down the chain.
@@ -518,7 +518,7 @@ export function AiOmniRouteStudio() {
                               }
                               className="w-full h-8 px-2 rounded-lg text-[11px] bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]"
                             >
-                              <option value="">Auto Omni-Route Chain</option>
+                              <option value="">Choose automatically</option>
                               {providers.map((p) => (
                                 <option key={p.id} value={p.id}>
                                   {p.label} {p.configured ? '●' : ''}
@@ -559,7 +559,7 @@ export function AiOmniRouteStudio() {
                   onClick={() => void saveConfig()}
                   data-testid="ai-omni-save-btn"
                 >
-                  Save Omni-Route Config
+                  Save AI settings
                 </ActionButton>
               </div>
             )}

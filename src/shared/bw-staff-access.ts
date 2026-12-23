@@ -483,20 +483,9 @@ export function getCaseLoginScope(user: BwAccessUser | null | undefined): CaseLo
   return 'CREATOR_ONLY'
 }
 
-/** Dynamic Executive Suite title derived from the live Owner display name. */
+/** Name of the Owners' page. Empty for everyone else, who cannot open it. */
 export function getOwnerSuiteTitle(user: BwAccessUser | null | undefined): string {
-  if (!isOwnerBwUser(user)) return ''
-  const rawName = String(user?.name || '').trim()
-  if (rawName) {
-    if (/^co-owner\s*[—-]/i.test(rawName)) {
-      const label = rawName.replace(/^co-owner\s*[—-]\s*/i, '').trim()
-      return label ? `Executive Suite — ${label}` : 'Co-Owner Executive Suite'
-    }
-    return `${rawName} — Executive Suite`
-  }
-  const fixed = hardcodedBwAccountFor(user?.email)
-  if (fixed?.executiveTitle) return fixed.executiveTitle
-  return 'Co-Owner Executive Suite'
+  return isOwnerBwUser(user) ? 'Company Overview' : ''
 }
 
 /**

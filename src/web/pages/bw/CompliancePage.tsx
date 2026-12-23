@@ -52,7 +52,7 @@ export function CompliancePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Compliance" title="Client checks and reports" subtitle="Client identity checks, suspicious activity reports, VAT and e-invoicing. Never tell a client that a report was made or considered." />
+      <PageHeader eyebrow="Accounts & Compliance" title="Client Checks (KYC / AML)" subtitle="Client identity checks, suspicious activity reports, VAT and e-invoicing. Never tell a client that a report was made or considered." />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile label="Client checks (waiting)" value={`${kycRows.length} (${metrics.kycPending ?? 0})`} tone="emerald" icon={<ShieldCheck className="w-4 h-4" />} />

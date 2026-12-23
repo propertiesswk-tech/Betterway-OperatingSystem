@@ -317,7 +317,7 @@ export function AcademyPage() {
       /* non-fatal */
     }
     if (passed) {
-      toast.success(`CERTIFIED PASS (${scorePct}%) — Sovereign Certificate ${certId} issued!`);
+      toast.success(`Passed with ${scorePct}%. Certificate ${certId} is ready.`);
     } else {
       toast.warn(`Score ${scorePct}% (${correct}/${total}) — 80% minimum required. Review coaching notes and retry.`);
     }
@@ -401,8 +401,8 @@ export function AcademyPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Certification · Video Masterclasses · Institutional Library"
-        title="Betterway Mortgage Academy"
+        eyebrow="HR & Team"
+        title="Mortgage Academy"
         subtitle="Lessons with tests, client scenarios, call scripts and how-to guides, plus videos, slide decks, certified courses and the final exam."
         badge={<GraduationCap className="w-5 h-5 text-[#0E6954]" />}
         actions={
@@ -603,7 +603,7 @@ export function AcademyPage() {
               </div>
             </SectionCard>
 
-            <SectionCard title="Dubai Deal Case Study">
+            <SectionCard title="Example from Dubai">
               <div className="space-y-2 text-xs">
                 <p><strong>Profile:</strong> {activeLesson.dubaiCaseStudy.profile}</p>
                 <p><strong>Challenge:</strong> {activeLesson.dubaiCaseStudy.challenge}</p>
@@ -715,7 +715,7 @@ export function AcademyPage() {
                 </ul>
               </div>
               <div className="p-4 rounded-2xl bg-[#070E1A] text-white border border-[#D7B158]/40 space-y-2">
-                <StatusPill label="Days 61 – 90 · Sovereign Mastery" tone="navy" />
+                <StatusPill label="Days 61 – 90 · Working alone" tone="navy" />
                 <ul className="space-y-1.5 pt-1">
                   {activeRoadmap.day90.map((item) => (
                     <li key={item} className="flex items-start gap-2">
@@ -817,7 +817,7 @@ export function AcademyPage() {
               </div>
               <div className="space-y-1">
                 <div className="text-xs uppercase tracking-[0.25em] text-[#D7B158] font-bold">
-                  Sovereign Certificate of Completion
+                  Certificate of Completion
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                   Certified UAE Mortgage Advisory Specialist
@@ -856,7 +856,7 @@ export function AcademyPage() {
 
           <SectionCard
             title="12-Question CBUAE & DLD Mortgage Capstone Examination"
-            subtitle="Pass threshold: ≥80% (10/12 correct). Instant grading & Sovereign Certificate issuance."
+            subtitle="Pass mark: 80% (10 of 12). You see the result and the certificate at once."
             actions={
               <div className="flex flex-wrap items-center gap-2 text-xs no-print">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] font-mono">
@@ -950,7 +950,7 @@ export function AcademyPage() {
             <MetricTile label="Monthly Advisor Take-Home" value={fmtAed(commissionCalc.monthlyAdvisor)} hint={`${dealsPerMonth} deals/mo @ ${advisorSplitPct}%`} tone="emerald" />
             <MetricTile label="Quarterly Take-Home" value={fmtAed(commissionCalc.quarterlyAdvisor)} hint="3-month cumulative payout" tone="gold" />
             <MetricTile label="Annual Advisor Earnings" value={fmtAed(commissionCalc.annualAdvisor)} hint={`${fmtAed(commissionCalc.annualVolume, true)} funded volume`} tone="navy" />
-            <MetricTile label="Per-Deal Net Advisor Share" value={fmtAed(commissionCalc.advisorPerDeal)} hint={`Gross DSA: ${fmtAed(commissionCalc.grossPerDeal)}`} tone="default" />
+            <MetricTile label="Your share per case" value={fmtAed(commissionCalc.advisorPerDeal)} hint={`Bank commission: ${fmtAed(commissionCalc.grossPerDeal)}`} tone="default" />
           </div>
 
           <SectionCard
@@ -963,7 +963,7 @@ export function AcademyPage() {
                   [
                     { id: '50/50', label: '50 / 50 Standard Split', pct: 50 },
                     { id: '55/45', label: '55 / 45 Senior Tier', pct: 55 },
-                    { id: '60/40', label: '60 / 40 Sovereign Top Producer', pct: 60 },
+                    { id: '60/40', label: '60 / 40 top advisor', pct: 60 },
                   ] as const
                 ).map((preset) => (
                   <button
@@ -986,7 +986,7 @@ export function AcademyPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 <label className="space-y-1">
-                  <span className="font-semibold block">Monthly Disbursed Deals</span>
+                  <span className="font-semibold block">Loans paid out per month</span>
                   <input
                     type="number"
                     min={1}
@@ -1048,14 +1048,14 @@ export function AcademyPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 rounded-2xl bg-[#070E1A] text-white border border-[#D7B158]/35">
                 <div>
-                  <div className="text-[10.5px] uppercase tracking-wider text-slate-400">Gross Bank DSA / Deal</div>
+                  <div className="text-[10.5px] uppercase tracking-wider text-slate-400">Bank commission per case</div>
                   <div className="text-lg font-mono font-bold text-[#ECD9A2]">{fmtAed(commissionCalc.grossPerDeal)}</div>
                   <div className="text-[11px] text-slate-300">
                     Partner Deduction: {fmtAed(commissionCalc.partnerDeduction)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10.5px] uppercase tracking-wider text-slate-400">Betterway Net Pool / Deal</div>
+                  <div className="text-[10.5px] uppercase tracking-wider text-slate-400">Betterway share per case</div>
                   <div className="text-lg font-mono font-bold text-white">{fmtAed(commissionCalc.houseNetPoolPerDeal)}</div>
                   <div className="text-[11px] text-[#6EE7B7]">
                     Advisor ({advisorSplitPct}%): {fmtAed(commissionCalc.advisorPerDeal)}
@@ -1087,7 +1087,7 @@ export function AcademyPage() {
               { id: 'phrasebook', label: '6-Language Client Phrasebook', icon: <Languages className="w-3.5 h-3.5" />, count: MORTGAGE_ACADEMY_LIBRARY.phrasebook.length + EXTRA_LANGUAGE_SCRIPTS.length },
               { id: 'formulas', label: 'CBUAE Formulas Sandbox', icon: <Calculator className="w-3.5 h-3.5" />, count: MORTGAGE_FORMULAS.length },
               { id: 'encyclopedia', label: 'Encyclopedia & 68 Jargons', icon: <BookOpen className="w-3.5 h-3.5" />, count: JARGONS_DICTIONARY.length },
-              { id: 'labs', label: 'Objection Sims & Deal Labs', icon: <MessageSquareWarning className="w-3.5 h-3.5" />, count: OBJECTION_SIMULATOR_SCENARIOS.length + INTERACTIVE_DEAL_LABS.length },
+              { id: 'labs', label: 'Client objections & practice', icon: <MessageSquareWarning className="w-3.5 h-3.5" />, count: OBJECTION_SIMULATOR_SCENARIOS.length + INTERACTIVE_DEAL_LABS.length },
             ]}
           />
 
@@ -1196,7 +1196,7 @@ export function AcademyPage() {
                     <input type="number" value={sbOtherEmi} onChange={(e) => setSbOtherEmi(Number(e.target.value) || 0)} className="w-full h-9 px-2.5 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-semibold block">12M CTO Credits (SE)</span>
+                    <span className="font-semibold block">Received in 12 months (own business)</span>
                     <input type="number" value={sbCtoCredits} onChange={(e) => setSbCtoCredits(Number(e.target.value) || 0)} className="w-full h-9 px-2.5 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
                   </label>
                   <label className="space-y-1">
@@ -1222,7 +1222,7 @@ export function AcademyPage() {
                   <MetricTile
                     label="Property Transfer (DLD) + Mortgage Reg"
                     value={fmtAed(sandboxCalc.dldTransferFee + sandboxCalc.dldMortgageReg)}
-                    hint={`Exit Cap: ${fmtAed(sandboxCalc.earlyExitCap)} · CTO: ${fmtAed(sandboxCalc.ctoMonthly)}/mo`}
+                    hint={`Exit Cap: ${fmtAed(sandboxCalc.earlyExitCap)} · Received: ${fmtAed(sandboxCalc.ctoMonthly)}/mo`}
                     tone="default"
                   />
                 </div>
@@ -1329,7 +1329,7 @@ export function AcademyPage() {
                 </div>
               </SectionCard>
 
-              <SectionCard title={`Deal Structuring Labs (${INTERACTIVE_DEAL_LABS.length})`}>
+              <SectionCard title={`Practice cases (${INTERACTIVE_DEAL_LABS.length})`}>
                 <div className="space-y-4 text-xs">
                   {INTERACTIVE_DEAL_LABS.map((lab) => {
                     const picked = labChoice[lab.id];

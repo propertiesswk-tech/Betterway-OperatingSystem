@@ -215,8 +215,8 @@ export function MeetingsPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Meetings"
-        title="Team meetings"
+        eyebrow="Company Operations"
+        title="Team Meetings"
         subtitle="Open a video room with colleagues, or plan a meeting with a Zoom, Teams or Google Meet link."
         actions={
           <CorporateActionButton

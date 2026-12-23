@@ -55,8 +55,8 @@ interface WordDocRecord {
   updated_at?: string;
 }
 
-const DEFAULT_HTML = `<h2>Credit Committee Underwriting Justification</h2>
-<p>Dear Mortgage Underwriting Desk,</p>
+const DEFAULT_HTML = `<h2>Reasons for approval</h2>
+<p>Dear Mortgage Credit Team,</p>
 <p>Please find below the verified borrower profile, CBUAE 50% DBR compliance summary, and liquidity mitigants prepared by <strong>Betterway Mortgage Broker L.L.C</strong>.</p>
 <ul>
   <li>Verified UAE Salary &amp; Credit Bureau (AECB) clearance attached.</li>
@@ -285,9 +285,9 @@ export function WordStudioPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Editorial & Bank Letters"
-        title="Betterway Write a Letter"
-        subtitle="Rich corporate document editor with 40 mortgage templates, .docx import (Mammoth), permanent BW-REF badge insertion & A4 PDF / Word export."
+        eyebrow="Tools"
+        title="Write a Letter"
+        subtitle="Write a letter or memo, open a Word file, add the case number, and save it as PDF or Word."
         actions={
           <div className="flex flex-wrap gap-2">
             <input

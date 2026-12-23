@@ -80,9 +80,9 @@ export function AdvisorDeskPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Origination Activity"
+        eyebrow="My Day"
         title="Advisor Desk"
-        subtitle="Daily borrower calls, case logins, valuations, NOC checkpoints & follow-up log."
+        subtitle="Your calls, follow-ups and cases for today."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh

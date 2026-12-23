@@ -102,7 +102,7 @@ const FORM_SCOPES: ReadonlyArray<{
       { key: 'property_value_aed', label: 'Property Value (AED)' },
       { key: 'loan_amount_aed', label: 'Loan Amount (AED)' },
       { key: 'tenure_years', label: 'Tenure (Years)' },
-      { key: 'notes', label: 'Underwriting Notes' },
+      { key: 'notes', label: 'Notes for the bank' },
     ],
   },
 ];
@@ -235,7 +235,7 @@ export function CustomiseUiPage() {
       sections: [
         {
           id: 'sample-matrix',
-          title: 'Executive 3-Bank Side-by-Side Comparison Matrix',
+          title: 'Comparison of 3 banks side by side',
           type: 'table',
           headers: ['Parameter', 'Emirates NBD', 'Dubai Islamic Bank', 'Abu Dhabi Islamic Bank'],
           rows: [
@@ -252,9 +252,9 @@ export function CustomiseUiPage() {
   return (
     <div className="space-y-5" data-testid="customise-ui-page">
       <PageHeader
-        eyebrow="Sovereign Workspace Customisation Studio"
-        title="Change the Layout, Sidebar, Forms, Columns & PDFs"
-        subtitle="Full per-element Edit / Hide / Unhide control across Betterway OS navigation, KPIs, forms, tables, and A4 PDF letterheads."
+        eyebrow="Settings"
+        title="Change the Layout"
+        subtitle="Rename, hide or show menu items, cards, form fields, table columns and the printed letterhead."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canEdit && (
@@ -414,8 +414,8 @@ export function CustomiseUiPage() {
           </div>
 
           <SectionCard
-            title="Page Sections, Welcome Banner & KPI Cards (Edit / Hide / Unhide)"
-            subtitle="Rename headings or hide/unhide individual KPI cards and dashboard widgets across Home, Owner Home & Dashboard."
+            title="Sections, welcome banner and number cards"
+            subtitle="Rename, hide or show the cards on Home, Owner Home and Dashboard."
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {GLOBAL_WIDGET_BLOCKS.map((blk) => {
@@ -601,7 +601,7 @@ export function CustomiseUiPage() {
 
           <SectionCard
             title="Custom Workspace Section Blocks (Owner Home & Eligibility & Bank Offers)"
-            subtitle="Build persistent notes, checklists, KPI strips, and editable data tables shown on Owner Home and Eligibility & Bank Offers."
+            subtitle="Add your own notes, check lists, number cards and tables. They show on Owner Home and on Eligibility & Bank Offers."
           >
             <div className="space-y-6">
               <div>

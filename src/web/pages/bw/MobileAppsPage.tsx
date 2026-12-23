@@ -38,8 +38,8 @@ export function MobileAppsPage() {
   return (
     <div className="space-y-5 min-w-0">
       <PageHeader
-        eyebrow="Mobile apps"
-        title="Betterway OS and Betterway Inside"
+        eyebrow="Tools"
+        title="Mobile Apps"
         subtitle="Get the Android apps, or add Betterway to the home screen of an iPhone or iPad."
         actions={
           <CorporateActionButton

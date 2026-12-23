@@ -479,9 +479,9 @@ export function CalculatorsPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="12 Institutional Dubai Mortgage Calculators"
-        title="Mortgage Calculators Suite"
-        subtitle="EMI & Full Amortization, 10Y Buy vs Rent, Prepayment, Buyout, Equity Release, Non-Resident, DLD Upfront, BTL Yield, EIBOR Shock, Off-Plan, Co-Borrower & CBUAE Stress DBR."
+        eyebrow="Tools"
+        title="Mortgage Calculators"
+        subtitle="Monthly payment, rent or buy, early payment, moving bank, cash from a home, Land Department costs and more."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <CorporateActionButton

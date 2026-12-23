@@ -177,7 +177,7 @@ export const permanentRefRoutes: FastifyPluginAsync = async app => {
       events.push({
         at: String(mortgageCase.created_at || ''),
         module: 'mortgage_cases',
-        title: `12-Step Pipeline Deal (${mortgageCase.case_no})`,
+        title: `Mortgage case (${mortgageCase.case_no})`,
         status: String(mortgageCase.stage || ''),
         detail: `${mortgageCase.client_name || ''} · AED ${Number(mortgageCase.loan_amount_aed || 0).toLocaleString('en-US')}`,
       })

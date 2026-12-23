@@ -112,7 +112,7 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Account Security" title="My Profile, 2FA & Active Devices" />
+      <PageHeader eyebrow="My account" title="My Profile" />
 
       <SectionCard>
         <div className="flex flex-wrap items-center justify-between gap-4">

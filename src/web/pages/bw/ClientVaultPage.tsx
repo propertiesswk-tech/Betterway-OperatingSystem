@@ -180,7 +180,7 @@ export function ClientVaultPage() {
   function exportVaultComplianceSheet() {
     if (!activeCase) return;
     setStudioDoc({
-      title: `CBUAE Client Document Vault Audit — ${activeCase.mainApplicant?.fullName || 'Client'}`,
+      title: `Client document check: ${activeCase.mainApplicant?.fullName || 'Client'}`,
       docCategory: 'CLIENT DOCUMENT VAULT COMPLIANCE',
       referenceCode: activeCase.refId,
       clientName: activeCase.mainApplicant?.fullName,
@@ -230,8 +230,8 @@ export function ClientVaultPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="CBUAE Document Compliance Workspace"
-        title="Client Document Vault"
+        eyebrow="Leads & Cases"
+        title="Client Documents"
         subtitle="Client documents in one place: what is missing, what is out of date and what is approved."
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -246,7 +246,7 @@ export function ClientVaultPage() {
               </CorporateActionButton>
             )}
             <CorporateActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={loadCases}>
-              Refresh Vault
+              Refresh
             </CorporateActionButton>
           </div>
         }
@@ -358,7 +358,7 @@ export function ClientVaultPage() {
           }
         >
           {!activeCase ? (
-            <div className="p-8 text-center text-xs opacity-70">No case login selected. Open a case in Mortgage Applications first.</div>
+            <div className="p-8 text-center text-xs opacity-70">No case chosen. Open a case in Mortgage Applications first.</div>
           ) : (
             <div className="space-y-4">
               <FormProgressStrip

@@ -214,16 +214,16 @@ export function PartnerAgentsPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="B2B Channel Governance"
-        title="Partner Real Estate Agencies & Corporate Payouts"
-        subtitle="Approve, suspend, or reject introducer brokerages, enforce corporate-only UAE IBAN payouts, and monitor referral split agreements."
+        eyebrow="Company Operations"
+        title="Partner Agents"
+        subtitle="Approve or stop a partner, choose what they are paid, and answer their portal. Payouts go to a company bank account only."
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricTile label="Approved Partners" value={counts.approved} hint="Active Portal Enabled" tone="emerald" />
         <MetricTile label="Pending Review" value={counts.pending} hint="Awaiting RERA/ORN check" tone="gold" />
-        <MetricTile label="Suspended / Rejected" value={`${counts.suspended} / ${counts.rejected}`} hint="Governance holds" tone="navy" />
-        <MetricTile label="Partner Payouts Ledger" value={fmtMoney(totalPayoutsAed)} hint={`${counts.payouts} settlement entries`} tone="default" />
+        <MetricTile label="Suspended / Rejected" value={`${counts.suspended} / ${counts.rejected}`} hint="On hold" tone="navy" />
+        <MetricTile label="Partner payouts" value={fmtMoney(totalPayoutsAed)} hint={`${counts.payouts} settlement entries`} tone="default" />
       </div>
 
       <SectionCard title="Onboard Partner Real Estate Brokerage">
@@ -294,7 +294,7 @@ export function PartnerAgentsPage() {
           { id: 'approved', label: 'Approved', count: counts.approved },
           { id: 'suspended', label: 'Suspended', count: counts.suspended },
           { id: 'rejected', label: 'Rejected', count: counts.rejected },
-          { id: 'payouts', label: 'Payouts Ledger', icon: <Banknote className="w-3.5 h-3.5" />, count: counts.payouts },
+          { id: 'payouts', label: 'Payouts', icon: <Banknote className="w-3.5 h-3.5" />, count: counts.payouts },
           { id: 'plans', label: 'Plans & Portal Content', icon: <Award className="w-3.5 h-3.5" /> },
         ]}
       />
@@ -456,7 +456,7 @@ export function PartnerAgentsPage() {
             </form>
           </SectionCard>
 
-          <SectionCard title={`Partner Commission Payouts Ledger (${payouts.length})`} actions={<Award className="w-4 h-4 text-[#D7B158]" />}>
+          <SectionCard title={`Partner payouts (${payouts.length})`} actions={<Award className="w-4 h-4 text-[#D7B158]" />}>
             {payouts.length === 0 ? (
               <div className="py-5 text-xs text-[var(--bwos-muted,#516075)]">No partner payouts recorded yet.</div>
             ) : (

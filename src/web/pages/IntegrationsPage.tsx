@@ -169,7 +169,7 @@ export function IntegrationsPage() {
           title: 'Domain-Wide Delegation Service Account Needed',
           lines: [res.message || 'Upload Service Account JSON to enable Admin SDK Directory sync.', ...(res.guidance || [])],
         });
-        toast.info('Service Account JSON required for Admin SDK Directory Sync');
+        toast.info('Add the Google service account file to sync staff');
       } else {
         setGwsResult({
           tone: 'ok',
@@ -278,8 +278,8 @@ export function IntegrationsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Connectivity"
-        title="Integrations, AI Omni-Route & Google Workspace"
+        eyebrow="Settings"
+        title="Integrations"
         subtitle="Connect the AI helper, Google sign-in and mail, lead sources, e-signature, calendars and bank rate feeds."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
@@ -389,7 +389,7 @@ export function IntegrationsPage() {
               rows={3}
               value={gws.serviceAccountJson}
               onChange={(e) => setGws((p) => ({ ...p, serviceAccountJson: e.target.value }))}
-              placeholder='Paste Google Cloud Service Account JSON ({"type":"service_account","client_email":"...","private_key":"..."})'
+              placeholder='Paste the content of the Google service account file ({"type":"service_account","client_email":"...","private_key":"..."})'
               className="w-full p-2.5 rounded-xl font-mono text-[11px] bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
             />
           </div>

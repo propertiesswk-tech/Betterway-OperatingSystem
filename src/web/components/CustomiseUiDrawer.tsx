@@ -59,7 +59,7 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   {
     id: 'welcome-kpi-studio',
     defaultTitle: 'Letters & Templates',
-    defaultSubtitle: 'Sovereign PDF/DOCX',
+    defaultSubtitle: 'PDF and Word',
     area: 'Welcome KPI Strip',
   },
   {
@@ -77,7 +77,7 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   {
     id: 'owner-today-strip',
     defaultTitle: 'Today at Betterway Mortgages',
-    defaultSubtitle: 'Executive operational pulse',
+    defaultSubtitle: 'The day at a glance',
     area: 'Owner Home',
   },
   {
@@ -95,7 +95,7 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   {
     id: 'dashboard-kpis',
     defaultTitle: 'Executive Dashboard KPI Strip',
-    defaultSubtitle: 'Pipeline value and progress',
+    defaultSubtitle: 'Value and progress of cases',
     area: 'Executive Dashboard',
   },
 ];
@@ -155,7 +155,7 @@ export function CustomiseUiDrawer() {
             <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#D7B158]">
               Workspace UI Customiser
             </div>
-            <h2 className="text-base font-bold">Customise Sovereign UI</h2>
+            <h2 className="text-base font-bold">Change the Layout</h2>
           </div>
           <button
             type="button"
@@ -507,7 +507,7 @@ export function CustomiseUiDrawer() {
           {tab === 'widgets' && (
             <div className="space-y-2.5">
               <p className="text-[11px] text-[var(--bwos-muted,#5E6B7B)]">
-                Toggle visibility or rename headings of Welcome Banner, KPI cards, and executive dashboard sections across the workspace.
+                Show, hide or rename the welcome banner, the number cards and the sections of the home pages.
               </p>
               {GLOBAL_WIDGET_BLOCKS.map((blk) => {
                 const hidden = isBlockHidden(blk.id);

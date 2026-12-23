@@ -640,7 +640,7 @@ export function OnboardingKitsPage() {
           { label: 'Corporate Workspace Email', value: selectedMember.email },
           { label: 'Direct UAE Mobile', value: formatUaePhone(selectedMember.phone) },
           { label: 'Direct Reporting Line', value: blueprint.reportingTo },
-          { label: 'Operational SLA Standard', value: blueprint.slaTarget },
+          { label: 'Time limits', value: blueprint.slaTarget },
           { label: 'UAE Duty Timings (GST)', value: `${std.dutySchedule.summary} (${std.dutySchedule.graceMinutes}m Grace Window)` },
           { label: 'Corporate Regulatory Lock', value: `${std.companyName} · DET Licence ${std.detLicence} · DUL ${std.dulNumber}` },
         ],
@@ -657,7 +657,7 @@ export function OnboardingKitsPage() {
       },
       {
         id: 'onb_hr_vault',
-        title: '3. Required UAE Staff HR Vault Uploads',
+        title: '3. Your papers to upload',
         type: 'table',
         headers: ['Document Title', 'Category', 'Issuing Authority', 'Requirement', 'Expiry Tracked'],
         rows: std.hrVaultChecklist.map((slot) => [
@@ -880,8 +880,8 @@ export function OnboardingKitsPage() {
       },
       {
         id: 'six-sidebar-folders',
-        title: '2. The Sidebar: Your Day, the Pipeline Step by Step, Then the Company',
-        badge: 'Pipeline Order',
+        title: '2. The menu: your day, the case step by step, then the company',
+        badge: 'Order of the steps',
         link: '/home',
         linkLabel: 'Open All Apps Launcher →',
         steps: [
@@ -935,7 +935,7 @@ export function OnboardingKitsPage() {
       },
       {
         id: 'client-and-company-vaults',
-        title: '6. 18-Doc CBUAE Client Vault vs Company & Staff Document Vault',
+        title: '6. Client documents, and company and staff documents',
         badge: 'Documents',
         link: '/company-vault',
         linkLabel: 'Open Company & Staff Documents →',
@@ -987,8 +987,8 @@ export function OnboardingKitsPage() {
     <CorporatePageTransition className="space-y-5 min-w-0">
       <div data-testid="onboarding-kits-page" className="space-y-5 min-w-0">
         <PageHeader
-          eyebrow="Welcome to Betterway"
-          title="Onboarding and brand kits"
+          eyebrow="HR & Team"
+          title="New Staff Guide & Brand Files"
           subtitle={`A welcome guide for each role, how to use the web and phone apps, and your personal card, badge and signature · DET ${BW_DET_LICENCE} · DUL ${BW_DUL_NUMBER}.`}
           badge={<StatusPill label="Always up to date" tone="emerald" />}
           actions={
@@ -1101,7 +1101,7 @@ export function OnboardingKitsPage() {
                     }`}
                   >
                     <Crown className="w-3.5 h-3.5" />
-                    Owners Sovereign Playbook
+                    Owners guide
                   </button>
                 )}
               </div>
@@ -1253,7 +1253,7 @@ export function OnboardingKitsPage() {
                 </div>
                 <div className="rounded-xl bg-white/5 border border-white/10 p-3">
                   <div className="text-[10.5px] uppercase tracking-wider text-[#ECD9A2] font-bold">
-                    Role SLA Commitments
+                    Time limits for this role
                   </div>
                   <div className="font-semibold mt-1">{blueprint.slaTarget}</div>
                 </div>
@@ -1314,7 +1314,7 @@ export function OnboardingKitsPage() {
                       cta: 'Open →',
                     },
                     {
-                      title: '6. Company & Staff Documents Expiry Radar',
+                      title: '6. Company and staff documents that expire soon',
                       desc: '12 statutory UAE corporate licences (DET 1193921, DUL CC5804, VAT, MOHRE) + 11 staff HR files tracked at 30/60/90 days.',
                       to: '/company-vault',
                       cta: 'Open →',
@@ -1357,7 +1357,7 @@ export function OnboardingKitsPage() {
             >
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
                 {[
-                  { id: 'd1', title: 'Day 1 — Identity, Apps & Vault', badge: 'Day 1', items: blueprint.day1 },
+                  { id: 'd1', title: 'Day 1: account, apps and papers', badge: 'Day 1', items: blueprint.day1 },
                   { id: 'w1', title: 'Week 1 — Core Desk Execution', badge: 'Week 1', items: blueprint.week1 },
                   { id: 'd90', title: 'Day 30-60-90 — Mastery & Cert', badge: '30-60-90', items: blueprint.days306090 },
                 ].map((col) => (
@@ -1404,7 +1404,7 @@ export function OnboardingKitsPage() {
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
               <div className="xl:col-span-6 min-w-0">
                 <SectionCard
-                  title={`Required UAE HR Vault Uploads (${std?.hrVaultChecklist.length || 11} Slots)`}
+                  title={`Papers to upload (${std?.hrVaultChecklist.length || 11} Slots)`}
                   subtitle="Upload clear PDF/JPG scans in Company & Staff Documents for MOHRE, GDRFA, DHA & CBUAE compliance"
                   actions={
                     <Link to={`/company-vault?tab=staff&staffId=${selectedMember.id}`}>
@@ -1431,7 +1431,7 @@ export function OnboardingKitsPage() {
                             label={slot.mandatory ? 'Mandatory' : 'Role-Based'}
                             tone={slot.mandatory ? 'emerald' : 'navy'}
                           />
-                          {slot.hasExpiry && <StatusPill label="Expiry Radar" tone="gold" />}
+                          {slot.hasExpiry && <StatusPill label="Expiring soon" tone="gold" />}
                         </div>
                       </div>
                     ))}

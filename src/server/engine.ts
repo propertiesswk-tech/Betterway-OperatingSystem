@@ -1830,7 +1830,7 @@ export function requestDeleteOrExecute(
         bin_request_id: binRec.id,
         approval_id: Number(approval.id),
         recycle_request: binRec,
-        message: 'Placed in Pending Delete Bin. Requires 2-of-2 Co-Owner approval.',
+        message: 'Sent to Delete Requests. Both Owners must agree before it is deleted for good.',
       }
     })
   }

@@ -49,8 +49,8 @@ export function CrmVaultPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Clients"
-        title="Client Vault"
+        eyebrow="Leads & Cases"
+        title="Private Client Details"
         subtitle="Names and numbers are hidden. Opening one needs a reason, and the Owners can see who opened it."
       />
       <SectionCard title={`Protected clients (${leads.length})`} actions={<FolderLock className="w-4 h-4 text-[#0E6954]" />}>

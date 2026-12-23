@@ -595,7 +595,7 @@ export function LiveRatesAdminDesk({
             </div>
 
             <div>
-              <label className="block font-semibold mb-1">Underwriting Conditions & RM Notes</label>
+              <label className="block font-semibold mb-1">Bank conditions and notes</label>
               <textarea
                 rows={3}
                 value={cardNote}

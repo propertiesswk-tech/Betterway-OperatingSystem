@@ -43,9 +43,9 @@ export function AdminUsersPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Administration"
-        title="Staff Accounts, Roles & Password Manager"
-        subtitle="Manage all @betterwaymortgages.ae Owner and Staff seats — edit names, emails, roles, job titles, phone numbers, and passwords with instant session rotation."
+        eyebrow="Settings"
+        title="Staff Accounts"
+        subtitle="Add a person, change a name, e-mail, role or password. A new password signs the person out everywhere."
       />
       <OwnerStaffManager />
     </div>
@@ -85,8 +85,8 @@ export function AdminRolesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Access Control & Governance"
-        title="Roles & Access by Department"
+        eyebrow="Settings"
+        title="Roles & Access"
         subtitle="What each department can open. This is fixed in the system and the same in the OS and the phone app. To change someone's access, change their role in Staff Accounts."
       />
       <RbacMatrixPanel />
@@ -228,8 +228,8 @@ export function AdminSettingsPage() {
   return (
     <div data-testid="uae-company-settings" className="space-y-5">
       <PageHeader
-        eyebrow="Company settings"
-        title="Company details and UAE rules"
+        eyebrow="Settings"
+        title="Company Settings"
         subtitle="Labour law, VAT and e-invoicing, wage payments, Central Bank mortgage rules, data protection and working hours."
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -769,13 +769,13 @@ export function AdminSettingsPage() {
               </SectionCard>
 
               <SectionCard
-                title="CBUAE Underwriting Ceilings, PDPL PII Shield & Co-Owner Governance"
-                subtitle="Institutional mortgage brokerage safeguards enforced natively across Betterway OS."
+                title="Central Bank limits, privacy and Owner approvals"
+                subtitle="Rules the system applies everywhere by itself."
                 actions={<Scale className="w-4 h-4 text-[#0E6954]" />}
               >
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div className="p-4 rounded-2xl bg-[#070E1A] text-white border border-[#D7B158]/40 space-y-1">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#D7B158]">CBUAE Underwriting Rules</div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#D7B158]">Central Bank lending rules</div>
                     <div className="text-lg font-extrabold">50% Max DBR · 5% CC Rule</div>
                     <div className="text-[11px] opacity-80">
                       80%/85% LTV bands (&lt;=AED 5M), 5% credit card limit liability stress &amp; +2% stress test enforced.
@@ -830,8 +830,8 @@ export function AdminAuditPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Security & Governance"
-        title="Immutable Audit Trail"
+        eyebrow="Settings"
+        title="Change History"
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh
@@ -884,7 +884,7 @@ export function AdminBackupPage() {
     try {
       const fname = String(meta?.filename || `Betterway-Snapshot-${new Date().toISOString().slice(0, 10)}.xlsx`);
       await downloadAuthPostFile('/api/admin/backup', {}, fname);
-      toast.success('Sovereign workbook snapshot downloaded');
+      toast.success('Excel backup downloaded');
       load();
     } catch (err) {
       toast.error(err);
@@ -896,8 +896,8 @@ export function AdminBackupPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Disaster Recovery"
-        title="Backup & Sovereign Vault"
+        eyebrow="Settings"
+        title="Backups & Excel Export"
         actions={
           <div className="flex items-center gap-2">
             <ActionButton

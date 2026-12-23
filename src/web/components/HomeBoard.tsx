@@ -420,7 +420,7 @@ export function HomeBoard() {
           )}
         </SectionCard>
 
-        <SectionCard title="Color-Coded Sovereign Sticky Notes" subtitle="Pin quick borrower rate notes, DLD dates & executive reminders">
+        <SectionCard title="Sticky Notes" subtitle="Pin quick borrower rate notes, DLD dates & executive reminders">
           <div className="flex flex-wrap items-center gap-2 mb-2.5">
             {(Object.keys(NOTE_PALETTE) as NoteColor[]).map((col) => (
               <button

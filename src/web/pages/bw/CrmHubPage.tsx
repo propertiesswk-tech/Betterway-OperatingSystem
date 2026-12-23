@@ -120,7 +120,7 @@ const BROADCAST_TEMPLATES = [
   },
   {
     id: 'tpl-docs',
-    title: 'Client Document Vault Portal Reminder',
+    title: 'Reminder to upload documents',
     channel: 'WhatsApp',
     body: 'Hi {{Name}}, your secure Betterway Client Vault ({{BW-REF}}) is live for your Emirates ID, passport, 6-month bank statements & salary certificate. Once uploaded, our coordinator logs your bank application within 24 hours.',
   },
@@ -390,16 +390,16 @@ export function CrmHubPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Multi-Channel Intake · 9-Tab Sovereign CRM Hub"
-        title="CRM Hub & Permanent BW-REF Ledger"
-        subtitle="All leads with their BW-REF numbers, the stage board, private clients, message templates and import."
+        eyebrow="Leads & Cases"
+        title="Leads"
+        subtitle="Every lead with its BW-REF number, the stage board, private clients and message templates."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link to="/cold-calling">
               <ActionButton variant="secondary" size="sm">Cold Calling Desk</ActionButton>
             </Link>
             <Link to="/e/leads">
-              <ActionButton variant="secondary" size="sm">Full Lead Ledger →</ActionButton>
+              <ActionButton variant="secondary" size="sm">All leads →</ActionButton>
             </Link>
           </div>
         }
@@ -422,14 +422,14 @@ export function CrmHubPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'ledger', label: 'BW-REF Ledger', icon: <Inbox className="w-3.5 h-3.5" />, count: leads.length },
+          { id: 'ledger', label: 'All leads', icon: <Inbox className="w-3.5 h-3.5" />, count: leads.length },
           { id: 'contacts', label: 'Masked Contacts', icon: <Eye className="w-3.5 h-3.5" /> },
-          { id: 'vault_assign', label: 'Vault Assignment', icon: <FolderLock className="w-3.5 h-3.5" />, count: vaultLeads.length },
+          { id: 'vault_assign', label: 'Private clients', icon: <FolderLock className="w-3.5 h-3.5" />, count: vaultLeads.length },
           { id: 'stages', label: 'Opportunities', icon: <Kanban className="w-3.5 h-3.5" /> },
           ...(setsRouting ? [{ id: 'routing', label: 'Routing Rules', icon: <GitBranch className="w-3.5 h-3.5" />, count: routingRules.length } as const] : []),
           { id: 'templates', label: 'WA & Email Templates', icon: <MessageCircle className="w-3.5 h-3.5" /> },
           { id: 'hygiene', label: 'Hygiene Audit', icon: <AlertTriangle className="w-3.5 h-3.5" />, count: hygieneAudit.duplicates.length },
-          { id: 'attribution', label: 'Source KPIs', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+          { id: 'attribution', label: 'Where leads come from', icon: <BarChart3 className="w-3.5 h-3.5" /> },
           { id: 'bulk_import', label: 'Bulk WA/CSV Import', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
         ]}
       />
@@ -521,7 +521,7 @@ export function CrmHubPage() {
                 className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <CorporateActionButton type="submit" variant="primary" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
-                Mint BW-REF & Add Lead
+                Add lead
               </CorporateActionButton>
             </form>
           </SectionCard>
@@ -905,7 +905,7 @@ export function CrmHubPage() {
 
       {/* Tab 8: Lead Source Attribution KPIs */}
       {tab === 'attribution' && (
-        <SectionCard title="Lead Source Attribution & Conversion KPIs">
+        <SectionCard title="Where leads come from, and how many become cases">
           <div className="overflow-x-auto text-xs">
             <table className="w-full text-left">
               <thead>

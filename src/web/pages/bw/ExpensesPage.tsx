@@ -217,7 +217,7 @@ export function ExpensesPage() {
         record_id: receiptExpenseId || '0',
         category: 'Expense Receipt',
       });
-      toast.success(`Receipt "${file.name}" stored in Proof Vault`);
+      toast.success(`Receipt "${file.name}" saved with the receipts`);
       loadAll();
     } catch (err) {
       toast.error(err);
@@ -374,9 +374,9 @@ export function ExpensesPage() {
   }, [expenses.length, pettyCashLedger.closingBalance, reportData, user]);
 
   const tabs: Array<{ id: ExpenseTab; label: string; icon: React.ReactNode; badge?: number }> = [
-    { id: 'ledger', label: 'Expense Ledger & Entry', icon: <Wallet className="w-3.5 h-3.5" />, badge: expenses.length },
+    { id: 'ledger', label: 'Expenses', icon: <Wallet className="w-3.5 h-3.5" />, badge: expenses.length },
     { id: 'petty_cash', label: 'Petty Cash Float', icon: <Coins className="w-3.5 h-3.5" /> },
-    { id: 'receipts', label: 'Receipts & Proof Vault', icon: <FolderArchive className="w-3.5 h-3.5" />, badge: receipts.length },
+    { id: 'receipts', label: 'Receipts', icon: <FolderArchive className="w-3.5 h-3.5" />, badge: receipts.length },
     { id: 'approvals', label: 'Approvals Queue', icon: <ShieldCheck className="w-3.5 h-3.5" />, badge: approvalQueue.length },
     { id: 'reports', label: 'All-Time Monthly Reports', icon: <BarChart3 className="w-3.5 h-3.5" /> },
   ];
@@ -384,9 +384,9 @@ export function ExpensesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Finance & Cashbook Administration"
-        title="Expenses & Petty Cash Cashbook"
-        subtitle="5-tab expense ledger, petty cash float cashbook, receipt proof vault, owner/accounts approval queue & FTA recoverable VAT monthly reports."
+        eyebrow="Accounts & Compliance"
+        title="Expenses & Petty Cash"
+        subtitle="Company expenses with their receipts, the petty cash, claims to approve and the VAT we can claim back."
       />
 
       {/* 5-Tab Navigation */}
@@ -467,7 +467,7 @@ export function ExpensesPage() {
               <input
                 value={permanentRef}
                 onChange={(e) => setPermanentRef(e.target.value.toUpperCase())}
-                placeholder="Deal Ref (BW-REF-YYYY-...)"
+                placeholder="Case number (BW-REF-…)"
                 className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <div className="flex items-center justify-between gap-2">
@@ -487,7 +487,7 @@ export function ExpensesPage() {
             </form>
           </SectionCard>
 
-          <SectionCard title={`Expense Ledger (${expenses.length})`} actions={<Wallet className="w-4 h-4 text-[#0E6954]" />}>
+          <SectionCard title={`Expenses (${expenses.length})`} actions={<Wallet className="w-4 h-4 text-[#0E6954]" />}>
             <div className="space-y-2 text-xs">
               {expenses.length === 0 && (
                 <div className="p-6 text-center text-[var(--bwos-muted,#516075)]">No expenses logged yet.</div>
@@ -625,7 +625,7 @@ export function ExpensesPage() {
       {/* TAB 3: RECEIPTS & PROOF VAULT */}
       {tab === 'receipts' && (
         <SectionCard
-          title={`Receipts & Proof Vault (${receipts.length})`}
+          title={`Receipts (${receipts.length})`}
           subtitle="Upload FTA tax receipts, taxi/courier bills & petty cash vouchers (PDF, PNG, JPEG)"
         >
           <div className="space-y-4 text-xs">
@@ -635,7 +635,7 @@ export function ExpensesPage() {
                 onChange={(e) => setReceiptExpenseId(e.target.value)}
                 className="h-9 px-3 rounded-lg bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               >
-                <option value="">Attach to General Expense Vault (or select claim)…</option>
+                <option value="">No claim: keep as a general receipt</option>
                 {expenses.map((ex) => (
                   <option key={ex.id} value={String(ex.id)}>
                     {ex.expense_no || `#${ex.id}`} — {ex.description} ({fmtMoney(ex.total_aed)})
@@ -788,7 +788,7 @@ export function ExpensesPage() {
           >
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
               <div>
-                <div className="font-bold text-[#0E6954] uppercase text-[10.5px] mb-2">Monthly Ledger Totals</div>
+                <div className="font-bold text-[#0E6954] uppercase text-[10.5px] mb-2">Totals of the month</div>
                 <div className="space-y-2">
                   {reportData.months.map((m) => (
                     <div key={m.month} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between">

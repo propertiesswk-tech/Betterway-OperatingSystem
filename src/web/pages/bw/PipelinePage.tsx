@@ -216,9 +216,9 @@ export function PipelinePage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="12-Stage UAE Origination & CBUAE Workflow"
-        title="Mortgage Deal Pipeline"
-        subtitle="Validated CBUAE 12-stage origination board with mandatory exit evidence, 50% DBR gate, milestone timestamps, and permanent BW-REF continuity."
+        eyebrow="Leads & Cases"
+        title="All Mortgage Cases"
+        subtitle="Every case in its step, from the first question to the keys. A case moves on when the papers of that step are there."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ActionButton
@@ -245,7 +245,7 @@ export function PipelinePage() {
             </ActionButton>
             <Link to="/e/mortgage_cases/new">
               <ActionButton variant="gold" size="sm" icon={<Plus className="w-3.5 h-3.5" />}>
-                New Deal
+                New Case
               </ActionButton>
             </Link>
           </div>
@@ -254,9 +254,9 @@ export function PipelinePage() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile
-          label="Active Pipeline Files"
+          label="Open cases"
           value={filteredDeals.length}
-          hint="12-Stage Origination"
+          hint="12 steps"
           tone="emerald"
           icon={<Landmark className="w-4 h-4" />}
         />
@@ -432,7 +432,7 @@ export function PipelinePage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <SectionCard
             title="Verified Stage Transition Audit Trail"
-            subtitle="Immutable exit evidence logged by Advisory, Operations & Finance desks"
+            subtitle="The proof saved at each step. It cannot be changed later."
           >
             {allStageLogs.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-500">
@@ -561,9 +561,9 @@ export function PipelinePage() {
               (STAGE_ORDER_MAP[moveModal.targetStage] ?? 1) >= 5 &&
               !cto[moveModal.deal.id] && (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
-                  <span>No bank statements analysed yet: CTO and average balance are not checked.</span>
+                  <span>No bank statements checked yet.</span>
                   <ActionButton type="button" size="sm" variant="secondary" onClick={() => setCtoCase(moveModal.deal)}>
-                    Open CTO
+                    Check statements
                   </ActionButton>
                 </div>
               )}
@@ -577,7 +577,7 @@ export function PipelinePage() {
                     {(cto[moveModal.deal.id]!.requirementsFailedLabels ?? []).join(', ')}.
                   </span>
                   <ActionButton type="button" size="sm" variant="secondary" onClick={() => setCtoCase(moveModal.deal)}>
-                    Open CTO
+                    Check statements
                   </ActionButton>
                 </div>
               )}

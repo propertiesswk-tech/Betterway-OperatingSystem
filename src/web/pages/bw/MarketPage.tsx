@@ -37,8 +37,8 @@ export function MarketPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="UAE Macro Benchmarks"
-        title="UAE Mortgage Market Pulse"
+        eyebrow="Leads & Cases"
+        title="Bank Rates Today"
         subtitle={`Live CBUAE EIBOR term structure (${effectiveDate || 'Syncing…'}), CBUAE Base ${baseRate != null ? `${baseRate.toFixed(2)}%` : '—'} & 24-bank fixed/revert spreads.`}
         badge={
           <StatusBadge

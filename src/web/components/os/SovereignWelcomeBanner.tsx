@@ -98,7 +98,7 @@ export function SovereignWelcomeBanner({
       id: 'welcome-kpi-studio',
       label: 'Letters & Templates',
       value: pulse.templateCount,
-      hint: 'Sovereign PDF/DOCX',
+      hint: 'PDF and Word',
       to: '/studio',
       icon: FileText,
       accent: 'text-emerald-300',

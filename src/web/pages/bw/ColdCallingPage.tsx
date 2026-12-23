@@ -581,7 +581,7 @@ export function ColdCallingPage() {
             </Link>
             <Link to={`/coordinator?ref=${encodeURIComponent(convertedBanner.permanentRef)}`}>
               <CorporateActionButton variant="primary" size="sm" icon={<ClipboardCheck className="w-3.5 h-3.5" />}>
-                Mortgage Application Workbench
+                Mortgage Applications
               </CorporateActionButton>
             </Link>
             <button

@@ -17,7 +17,7 @@ export function EmailPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Lender Correspondence" title="Email Desk" subtitle="Compose RM escalations, FOL follow-ups & borrower summaries." />
+      <PageHeader eyebrow="Company Operations" title="E-mail" subtitle="Write to a bank or a client and keep the message with the case." />
       <SectionCard title="Draft Corporate Email">
         <form onSubmit={launchMail} className="space-y-3 text-xs">
           <input

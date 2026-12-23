@@ -196,7 +196,7 @@ export function WebsiteStudioPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="betterwaymortgages.ae"
+        eyebrow="Company Operations"
         title="Website"
         subtitle="Banners, featured rates, enquiries, search text and the team page of the company website."
       />

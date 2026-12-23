@@ -105,7 +105,7 @@ export function EntityList({
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow="Betterway Ledger"
+        eyebrow="Records"
         title={titleOverride || def?.plural || entity.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
         subtitle={def?.description || `${total} active record${total === 1 ? '' : 's'}`}
         actions={

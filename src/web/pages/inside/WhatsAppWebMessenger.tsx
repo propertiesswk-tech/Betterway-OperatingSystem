@@ -1271,7 +1271,7 @@ export function WhatsAppWebMessenger({
                         required
                         value={grpTitle}
                         onChange={(e) => setGrpTitle(e.target.value)}
-                        placeholder="Group Subject (e.g. Marina Villa Deal Room) *"
+                        placeholder="Group name, for example Marina villa *"
                         className="h-9 px-3 rounded-xl bg-slate-100 border border-slate-200"
                       />
                       <input

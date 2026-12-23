@@ -142,7 +142,7 @@ export function StatementCheckPage() {
   return (
     <div className="space-y-5" data-testid="statement-check-page">
       <PageHeader
-        eyebrow="Step 04 · Collect Papers"
+        eyebrow="Leads & Cases"
         title="Bank Statement Check"
         subtitle="Add the client's bank statements to a case and see whether they meet its requirements: salary each month and its amount, employer, months covered, existing debts, DBR, returned cheques, cash turnover and the down payment."
         actions={
@@ -204,7 +204,7 @@ export function StatementCheckPage() {
                   <th className="px-3 py-2.5 font-semibold">Stage</th>
                   <th className="px-3 py-2.5 font-semibold text-right">Loan</th>
                   <th className="px-3 py-2.5 font-semibold text-right">Statements</th>
-                  <th className="px-3 py-2.5 font-semibold text-right">CTO / month</th>
+                  <th className="px-3 py-2.5 font-semibold text-right">Received / month</th>
                   <th className="px-3 py-2.5 font-semibold text-right">Avg balance</th>
                   <th className="px-3 py-2.5 font-semibold">Requirements</th>
                   <th className="px-4 py-2.5" />

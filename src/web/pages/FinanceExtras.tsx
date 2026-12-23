@@ -32,8 +32,8 @@ export function FinanceExtras() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Tax"
-        title="VAT return and e-invoicing"
+        eyebrow="Accounts & Compliance"
+        title="VAT Return & E-Invoicing"
         subtitle={vat?.trn ? `Tax Registration Number (TRN): ${vat.trn}` : 'Add the company Tax Registration Number under Invoice Designer.'}
       />
 
@@ -90,7 +90,7 @@ export function BankImportPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Bank Reconciliation" title="UAE Bank Statement CSV Import" subtitle="Import ENBD / ADCB / Mashreq corporate account CSV lines into the reconciliation ledger." />
+      <PageHeader eyebrow="Accounts & Compliance" title="Bank Statement Matching" subtitle="Upload the bank statement file and match each line to a receipt or a payment." />
       <SectionCard title="Upload CSV Transactions" actions={<FileSpreadsheet className="w-4 h-4 text-[#0E6954]" />}>
         <form onSubmit={importCsv} className="space-y-3 text-xs">
           <textarea
@@ -124,7 +124,7 @@ export function YearEndPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Statutory Close" title="UAE Financial Statements & Year-End Close" subtitle="IFRS P&L, operating cashflow & audit-ready brokerage commission schedules." />
+      <PageHeader eyebrow="Accounts & Compliance" title="Profit & Loss and VAT" subtitle="What the company earned and spent, the money that moved, and closing the year." />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatTile label="Revenue (Pre-VAT)" value={fmtMoney(fin?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" icon={<Landmark className="w-4 h-4" />} />
         <StatTile label="Operating Costs" value={fmtMoney(fin?.pnl?.operatingCostsPreVatAed ?? 0)} tone="navy" />

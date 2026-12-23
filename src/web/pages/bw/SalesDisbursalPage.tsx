@@ -71,9 +71,9 @@ export function SalesDisbursalPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Closing & Disbursal Desk"
-        title="Sales, Closing & Disbursal Workbench"
-        subtitle="End-to-end UAE mortgage execution across Mandates, Consultations, AIPs, Form F, Developer e-NOC, DLD Mortgage Reg, FOLs, Cheques & Fixed Rate Ending."
+        eyebrow="Leads & Cases"
+        title="Approval to Payout"
+        subtitle="Everything between the bank’s approval and the loan being paid: agreement, Form F, developer NOC, valuation, final offer, cheques and transfer."
         actions={
           <div className="flex items-center gap-2">
             <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={loadTab}>

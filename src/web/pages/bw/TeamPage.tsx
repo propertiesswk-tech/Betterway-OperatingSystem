@@ -260,8 +260,8 @@ export function TeamPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Human resources"
-        title="Team and staff files"
+        eyebrow="HR & Team"
+        title="Staff & Salaries"
         subtitle="Documents, pay, work, attendance and checks for each person, the monthly salary file and end-of-service pay."
         actions={
           <div className="flex flex-wrap gap-2">
@@ -300,7 +300,7 @@ export function TeamPage() {
                 size="sm"
                 icon={<FolderLock className="w-3.5 h-3.5" />}
               >
-                Open Staff Document Vault →
+                Open staff documents →
               </CorporateActionButton>
             </Link>
             <CorporateActionButton

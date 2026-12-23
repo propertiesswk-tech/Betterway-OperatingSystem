@@ -39,8 +39,8 @@ export function DecisionsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Both Co-Owners"
-        title="Sovereign Decisions Queue"
+        eyebrow="Company Operations"
+        title="Decisions"
         subtitle="Requests that need the approval of both Co-Owners."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>

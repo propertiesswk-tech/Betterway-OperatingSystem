@@ -489,7 +489,7 @@ export function CompanyStaffVaultPage() {
           upsert: !editor.isCustom,
         });
       }
-      toast.success('Vault document saved');
+      toast.success('Document saved');
       setEditor(null);
       await load();
     } catch (err) {
@@ -553,7 +553,7 @@ export function CompanyStaffVaultPage() {
     ]);
 
     setStudioDoc({
-      title: 'UAE Corporate & Staff Document Vault Compliance Audit',
+      title: 'Company and staff documents check',
       subtitle: 'DET, DUL, FTA VAT, MOHRE, GDRFA & Staff HR Renewal Readiness Register',
       docCategory: 'Corporate & HR Governance Audit',
       referenceCode: `BW-VAULT-${overview.todayDubai.replace(/-/g, '')}`,
@@ -562,8 +562,8 @@ export function CompanyStaffVaultPage() {
       advisorTitle: `Betterway Mortgage Broker L.L.C · DET ${BW_DET_LICENCE} · DUL ${BW_DUL_NUMBER}`,
       executiveSummary: `Consolidated UAE compliance snapshot across ${companyChecklist.length} statutory corporate document slots (${overview.summary.companyCompletionPct}% populated), ${overview.staffRoster.length} active staff HR dossiers (${overview.summary.staffCompletionPct}% avg completion), ${overview.summary.expiredCount} expired items, and ${overview.summary.expiring60Count} renewals due within 60 days.`,
       metrics: [
-        { label: 'Company Vault Ready', value: `${overview.summary.companyCompletionPct}%` },
-        { label: 'Staff HR Vault Avg', value: `${overview.summary.staffCompletionPct}%` },
+        { label: 'Company papers ready', value: `${overview.summary.companyCompletionPct}%` },
+        { label: 'Staff papers ready', value: `${overview.summary.staffCompletionPct}%` },
         { label: 'Verified Records', value: String(overview.summary.verifiedCount) },
         { label: 'Expired / <=60d Due', value: `${overview.summary.expiredCount} / ${overview.summary.expiring60Count}` },
       ],
@@ -577,14 +577,14 @@ export function CompanyStaffVaultPage() {
         },
         {
           id: 'vault_staff_summary',
-          title: '2. Staff HR Document Vault Readiness by Employee',
+          title: '2. Staff papers, person by person',
           type: 'table',
           headers: ['Employee', 'Designation', 'Checklist Completion', 'Verified', 'Renewal Alert'],
           rows: staffRows,
         },
         {
           id: 'vault_expiry_radar',
-          title: '3. Unified Expiry Radar & Upcoming Renewals',
+          title: '3. What expires soon',
           type: 'table',
           headers: ['Scope / Holder', 'Document', 'Ref #', 'Expiry Date', 'Countdown', 'Status'],
           rows: radarRows.length > 0 ? radarRows : [['—', 'No expiry dates logged yet', '—', '—', '—', '—']],
@@ -742,9 +742,9 @@ export function CompanyStaffVaultPage() {
     <CorporatePageTransition className="space-y-5">
       <div data-testid="company-staff-vault-page" className="space-y-5">
         <PageHeader
-          eyebrow="Sovereign Corporate & HR Repository"
-          title="Company & Staff Document Vault"
-          subtitle="Unified UAE corporate licence vault (DET 1193921, DUL CC5804, FTA VAT, MOHRE, GDRFA, Lease) & per-employee HR document compliance with live Expiry Radar."
+          eyebrow="HR & Team"
+          title="Company & Staff Documents"
+          subtitle="Company licences and each person’s papers, with a warning before anything expires."
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <CorporateActionButton
@@ -753,7 +753,7 @@ export function CompanyStaffVaultPage() {
                 icon={<Printer className="w-3.5 h-3.5" />}
                 onClick={openComplianceAuditPrint}
               >
-                Vault Compliance Audit
+                Print a check list
               </CorporateActionButton>
               <CorporateActionButton
                 variant="secondary"
@@ -770,13 +770,13 @@ export function CompanyStaffVaultPage() {
         {/* KPI Metric Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <MetricTile
-            label="Company Vault Ready"
+            label="Company papers ready"
             value={`${overview?.summary.companyCompletionPct ?? 0}%`}
             hint={`${companyChecklist.length} UAE corporate slots`}
             tone="navy"
           />
           <MetricTile
-            label="Staff HR Vault Avg"
+            label="Staff papers ready"
             value={`${overview?.summary.staffCompletionPct ?? 0}%`}
             hint={`${overview?.staffRoster.length ?? 0} live staff seats`}
             tone="emerald"
@@ -788,7 +788,7 @@ export function CompanyStaffVaultPage() {
             tone="gold"
           />
           <MetricTile
-            label="Expiry Radar Alerts"
+            label="Expiring soon"
             value={`${overview?.summary.expiredCount ?? 0} / ${overview?.summary.expiring60Count ?? 0}`}
             hint="Expired · Expiring <= 60d"
             tone={(overview?.summary.expiredCount ?? 0) > 0 ? 'red' : 'default'}
@@ -806,7 +806,7 @@ export function CompanyStaffVaultPage() {
                 ? [
                     {
                       id: 'company' as const,
-                      label: 'Company Records Vault',
+                      label: 'Company papers',
                       icon: <Building2 className="w-3.5 h-3.5" />,
                       count: overview?.companyDocs.length ?? 0,
                       testId: 'vault-tab-company',
@@ -815,14 +815,14 @@ export function CompanyStaffVaultPage() {
                 : []),
               {
                 id: 'staff',
-                label: 'Staff HR Document Vault',
+                label: 'Staff papers',
                 icon: <Users className="w-3.5 h-3.5" />,
                 count: overview?.staffRoster.length ?? 0,
                 testId: 'vault-tab-staff',
               },
               {
                 id: 'radar',
-                label: 'Expiry Radar & Renewals',
+                label: 'Expiring soon',
                 icon: <CalendarClock className="w-3.5 h-3.5" />,
                 count: overview?.expiryRadar.length ?? 0,
                 testId: 'vault-tab-radar',
@@ -970,7 +970,7 @@ export function CompanyStaffVaultPage() {
                   {activeStaff ? (
                     <>
                       <SectionCard
-                        title={`${activeStaff.name} — UAE HR Document Vault (${activeStaff.completionPct}%)`}
+                        title={`${activeStaff.name}: documents (${activeStaff.completionPct}%)`}
                         subtitle={`${activeStaff.empCode} · ${activeStaff.designation} · ${activeStaff.email}`}
                         actions={
                           <div className="flex flex-wrap gap-1.5">
@@ -1006,7 +1006,7 @@ export function CompanyStaffVaultPage() {
             {/* TAB 3: EXPIRY RADAR & RENEWALS */}
             {tab === 'radar' && (
               <SectionCard
-                title={`Unified Expiry Radar & Renewals (${filteredRadar.length})`}
+                title={`Expiring soon (${filteredRadar.length})`}
                 subtitle="Live Dubai GST countdown across both Corporate Licences and Staff Immigration / HR records."
                 actions={
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1125,7 +1125,7 @@ export function CompanyStaffVaultPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#0E6954]">
-                    {editor.scope === 'company' ? 'Company Records Vault' : `Staff HR Vault · ${editor.staffName}`}
+                    {editor.scope === 'company' ? 'Company papers' : `Staff HR Vault · ${editor.staffName}`}
                   </div>
                   <h2 className="text-lg font-extrabold">{editor.id ? 'Edit Vault Document' : editor.isCustom ? 'Add Custom Vault Document' : 'Record Checklist Document'}</h2>
                 </div>
@@ -1231,7 +1231,7 @@ export function CompanyStaffVaultPage() {
                     </label>
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block font-semibold mb-1">Governance Notes / Renewal Instructions</label>
+                    <label className="block font-semibold mb-1">Notes, and how to renew</label>
                     <textarea
                       rows={3}
                       value={editor.notes}
@@ -1247,7 +1247,7 @@ export function CompanyStaffVaultPage() {
                     Cancel
                   </CorporateActionButton>
                   <CorporateActionButton type="submit" variant="primary" size="sm" loading={saving}>
-                    Save Vault Document
+                    Save document
                   </CorporateActionButton>
                 </div>
               </form>

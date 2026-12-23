@@ -243,7 +243,7 @@ export function InvoiceDesignerPage() {
         notes: footerNote,
       });
       if (res?.invoice?.invoice_no) setInvoiceNo(res.invoice.invoice_no);
-      toast.success('Bilingual invoice saved to Invoices Ledger');
+      toast.success('Invoice saved');
       loadAll();
     } catch (err) {
       toast.error(err);
@@ -319,16 +319,16 @@ export function InvoiceDesignerPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="FTA Bilingual Tax Invoicing (فاتورة ضريبية)"
-        title="Bilingual Tax Invoice Design"
-        subtitle="Generate UAE FTA 5% VAT Tax Invoices, Proforma Invoices, Bank Commission Claims & Credit Notes with automatic AED words & permanent BW-REF."
+        eyebrow="Accounts & Compliance"
+        title="Invoice Design"
+        subtitle="Make a tax invoice, proforma, commission claim or credit note in English and Arabic, with 5% VAT."
         actions={
           <div className="flex flex-wrap gap-2">
             <ActionButton variant="secondary" size="sm" icon={<Settings2 className="w-3.5 h-3.5" />} onClick={() => setShowConfig((v) => !v)}>
               TRN &amp; IBAN Settings
             </ActionButton>
             <ActionButton variant="primary" size="sm" loading={busy} icon={<Save className="w-3.5 h-3.5" />} onClick={saveToLedger}>
-              Save to Invoices Ledger
+              Save invoice
             </ActionButton>
             <ActionButton variant="gold" size="sm" icon={<Eye className="w-3.5 h-3.5" />} onClick={() => setStudioOpen(true)}>
               A4 PDF / Word / PNG Studio
@@ -597,11 +597,11 @@ export function InvoiceDesignerPage() {
             </div>
           </SectionCard>
 
-          <SectionCard title={`Saved Invoices Ledger (${savedInvoices.length})`}>
+          <SectionCard title={`Saved invoices (${savedInvoices.length})`}>
             <div className="space-y-2 text-xs max-h-64 overflow-y-auto">
               {savedInvoices.length === 0 && (
                 <div className="text-[var(--bwos-muted,#516075)] text-center py-4">
-                  No saved invoices yet. Click “Save to Invoices Ledger” above.
+                  No saved invoices yet. Click “Save invoice” above.
                 </div>
               )}
               {savedInvoices.map((inv) => (

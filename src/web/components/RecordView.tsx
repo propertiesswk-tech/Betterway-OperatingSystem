@@ -153,7 +153,7 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
             {canCto && (
               <Link to={`/statement-check?case=${encodeURIComponent(id)}`}>
                 <ActionButton variant="secondary" size="sm" icon={<FileSearch className="w-3.5 h-3.5" />}>
-                  Bank statements (CTO)
+                  Bank statements
                 </ActionButton>
               </Link>
             )}

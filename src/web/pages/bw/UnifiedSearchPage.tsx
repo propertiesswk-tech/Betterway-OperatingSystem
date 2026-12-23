@@ -37,7 +37,7 @@ export function UnifiedSearchPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Cross-Ledger Lookup" title="Unified Betterway Search" subtitle="Search accessible mortgage desks, borrower cases & leads in one query." />
+      <PageHeader eyebrow="Tools" title="Search Everything" subtitle="Find a client, lead, case or page with one search." />
       <SectionCard>
         <form onSubmit={runSearch} className="flex gap-2 mb-4">
           <div className="relative flex-1">

@@ -487,7 +487,7 @@ export function SocialMediaPage() {
     if (overview?.canManage) {
       base.push({
         id: 'command',
-        label: 'Marketing Command & Matrix',
+        label: 'Posts & who has posted',
         icon: <Megaphone className="w-3.5 h-3.5" />,
         count: overview.summary.pendingSubmissions,
         testId: 'social-tab-command',
@@ -509,9 +509,9 @@ export function SocialMediaPage() {
   return (
     <div className="space-y-5 min-w-0">
       <PageHeader
-        eyebrow="Betterway Brand & Growth Studio"
+        eyebrow="Company Operations"
         title="Social Media"
-        subtitle="Distribute official multi-platform post packs, track per-staff posting compliance across 7 social networks, and review staff videos & reels."
+        subtitle="Ready posts for every network, who has posted, and staff videos to approve."
         badge={<StatusPill label="7 Platforms" tone="gold" />}
         actions={
           <CorporateActionButton
@@ -569,7 +569,7 @@ export function SocialMediaPage() {
                 title="No active social media post packs yet"
                 description={
                   overview?.canManage
-                    ? 'Open Marketing Command & Matrix to create and distribute your first multi-platform post pack.'
+                    ? 'Open Posts & who has posted to create and distribute your first multi-platform post pack.'
                     : 'New official Betterway social campaigns from Marketing will appear here automatically.'
                 }
                 action={
@@ -1124,7 +1124,7 @@ export function SocialMediaPage() {
 
           {/* Live Team x Platform Compliance Matrix */}
           <SectionCard
-            title="Live Team × Platform Compliance Matrix"
+            title="Who has posted, on each network"
             subtitle="Track every active Betterway staff member across required campaign platforms with clickable live post proof links."
             actions={
               activeCampaigns.length > 0 ? (

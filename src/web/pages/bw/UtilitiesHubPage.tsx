@@ -108,8 +108,8 @@ export function UtilitiesHubPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Brokerage Utilities & Print Kits"
-        title="Utilities Hub — 17-Sheet Master Workbook & APL Brochure Kit"
+        eyebrow="Tools"
+        title="Excel Backup & Brochures"
         subtitle="See what the Excel backup contains, make a new backup, or prepare client brochures."
         actions={
           <div className="flex flex-wrap gap-2">

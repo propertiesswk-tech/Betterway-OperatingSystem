@@ -88,7 +88,7 @@ export function CatalogBrochureStudioTab() {
     if (secShow.cbuaeRules) {
       sections.push({
         id: 'cbuae-rules',
-        title: 'CBUAE 2026 Lending Ceilings & Policy Matrix',
+        title: 'Central Bank lending limits 2026',
         type: 'kv',
         kv: [
           { label: 'Debt Burden Ratio (DBR) Cap', value: 'Strictly 50% of verified monthly income (incl. 5% of credit card limits)' },

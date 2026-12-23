@@ -360,7 +360,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                                       ? 'bg-white/20 text-[#ECD9A2]'
                                       : 'bg-[#0E6954]/10 text-[#0E6954] dark:bg-[#D7B158]/15 dark:text-[#D7B158]'
                                   }`}
-                                  title={`Pipeline step ${item.step}`}
+                                  title={`Step ${item.step} of a mortgage case`}
                                 >
                                   {item.step}
                                 </span>
@@ -610,7 +610,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   type="search"
                   value={sidebarFilter}
                   onChange={(e) => setSidebarFilter(e.target.value)}
-                  placeholder="Filter folders & desks…"
+                  placeholder="Find a page…"
                   aria-label="Filter sidebar folders"
                   className="w-full h-8 pl-8 pr-2.5 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-ink,#070E1A)] focus:outline-none focus:border-[#0E6954]"
                 />
@@ -715,7 +715,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   type="search"
                   value={sidebarFilter}
                   onChange={(e) => setSidebarFilter(e.target.value)}
-                  placeholder="Filter folders & desks…"
+                  placeholder="Find a page…"
                   className="w-full h-8 pl-8 pr-2.5 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]"
                 />
               </div>

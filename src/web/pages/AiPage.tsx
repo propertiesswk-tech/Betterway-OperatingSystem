@@ -36,7 +36,7 @@ export function AiPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [tasks, setTasks] = useState<OmniTaskItem[]>([
-    { key: 'underwriting', label: 'Underwriting & Eligibility' },
+    { key: 'underwriting', label: 'Eligibility' },
     { key: 'document_drafting', label: 'Document Drafting' },
     { key: 'translation', label: 'Translation (EN ↔ AR)' },
     { key: 'fast_chat', label: 'Fast Chat' },
@@ -143,8 +143,8 @@ export function AiPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Mortgage assistant"
-        title="Betterway AI Copilot"
+        eyebrow="Tools"
+        title="AI Assistant"
         subtitle="Quick answers on UAE mortgage rules and help with drafting. Personal details are filtered out before a question leaves the company."
         badge={
           <div className="flex flex-wrap items-center gap-2">

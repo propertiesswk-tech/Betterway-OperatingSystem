@@ -40,7 +40,7 @@ export function RecycleBinPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Deleted records" title="Delete requests" subtitle="A record is deleted for good only after both Owners agree." />
+      <PageHeader eyebrow="Company Operations" title="Delete Requests" subtitle="A record is deleted for good only after both Owners agree." />
       <SectionCard title={`Waiting and decided (${items.length})`} actions={<Trash2 className="w-4 h-4 text-rose-600" />}>
         <div className="space-y-2 text-xs">
           {items.length === 0 ? (
