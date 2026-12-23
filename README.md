@@ -12,7 +12,7 @@ This software belongs to the company and is not open source. See [LICENSE](LICEN
 | **Live address** | `https://os.betterwaymortgages.ae`; Partner Hub `https://hub.betterwaymortgages.ae`; public website `https://betterwaymortgages.ae` |
 | **Live hosting** | **Google Cloud Run** behind **Cloudflare**. Every change merged to `main` goes live by itself once the checks pass. See [docs/DEPLOY-CLOUDRUN.md](docs/DEPLOY-CLOUDRUN.md) |
 | **Other hosting (prepared, not in use)** | AWS Lightsail / EC2 with Docker Compose ([docs/DEPLOY-LIGHTSAIL.md](docs/DEPLOY-LIGHTSAIL.md)); AWS ECS Fargate ([docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md)) |
-| **Phone apps** | **Betterway OS** (`mobile-native/`, `com.betterwaymortgages.os`, 4.11.1 build 64) and **Betterway Inside** (`mobile-inside/`, `com.betterwaymortgages.inside`, 1.3.6 build 15) for Android. iPhone and iPad use the web app from Safari. See [docs/MOBILE-APP.md](docs/MOBILE-APP.md) |
+| **Phone apps** | **Betterway OS** (`mobile-native/`, `com.betterwaymortgages.os`, 4.12.0 build 65) and **Betterway Inside** (`mobile-inside/`, `com.betterwaymortgages.inside`, 1.3.6 build 15) for Android. iPhone and iPad use the web app from Safari. See [docs/MOBILE-APP.md](docs/MOBILE-APP.md) |
 
 ---
 

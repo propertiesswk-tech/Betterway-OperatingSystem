@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
+import { ManyLines } from '@/components/many-lines';
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, Row, SectionHeader, Skeleton, success, Txt, warn } from '@/components/ui';
 import { WorkItemForm } from '@/components/work-item-form';
 import { api } from '@/lib/api';
@@ -55,6 +56,23 @@ export default function DayPlanScreen() {
     } catch (err) {
       warn();
       Alert.alert('Could not add to the plan', (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Follow-ups and call-backs due by then, and what is left from today.
+  const fill = async () => {
+    if (!p) return;
+    setBusy(true);
+    try {
+      const r = await api<{ added: number }>('/day-plan/fill', { body: { date: p.date } });
+      success();
+      await plan.reload();
+      if (!r.added) Alert.alert('Nothing to add', 'No follow-up is due by then and today’s plan is done.');
+    } catch (err) {
+      warn();
+      Alert.alert('Could not fill the plan', (err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -169,7 +187,7 @@ export default function DayPlanScreen() {
                   ) : null}
                   <Row style={{ gap: space.sm }}>
                     {p.self && item.state === 'due' ? (
-                      <Button small kind="secondary" icon="check" title="Log as done" onPress={() => router.push('/day-log')} />
+                      <Button small kind="secondary" icon="check" title="Record as done" onPress={() => router.push('/day-log')} />
                     ) : null}
                     {p.canEdit ? (
                       <Pressable hitSlop={10} onPress={() => remove(item)} accessibilityLabel="Remove from plan" style={{ marginLeft: 'auto' }}>
@@ -186,16 +204,21 @@ export default function DayPlanScreen() {
 
           {p.canEdit ? (
             <>
+              <Button title="Fill it for me" icon="bolt" kind="gold" loading={busy} onPress={() => void fill()} />
+              <Txt variant="caption" tone="faint">
+                Adds the follow-ups and call-backs due by then, and what is left from today. Then add the rest.
+              </Txt>
+              <ManyLines target="plan" date={p.date} onSaved={plan.reload} />
               <SectionHeader title={`Add to ${dayLabel(p.date)}`} />
               <WorkItemForm kind={kind} onKind={setKind} values={values} onChange={setValues} notesLabel="Notes" />
               <Button title="Add to plan" icon="plus" loading={busy} onPress={add} />
               <Txt variant="caption" tone="faint">
-                The plan can change until the day starts. On the day, log the work under Daily work; matching items are marked done.
+                The plan can change until the day starts. On the day, record the work under Daily work; matching items are marked done.
               </Txt>
             </>
           ) : isFuture ? null : p.self ? (
             <Txt variant="caption" tone="faint">
-              This day has started, so its plan is fixed. Log the work done under Daily work.
+              This day has started, so its plan is fixed. Record the work done under Daily work.
             </Txt>
           ) : null}
         </>

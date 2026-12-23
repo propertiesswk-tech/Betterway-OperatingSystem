@@ -18,31 +18,32 @@ export default function Utilities() {
   const desk = useApi<{ ok?: boolean }>(canAdvisorDesk ? '/api/advisor-desk/meta' : null);
 
   const advisory: Item[] = [
-    { icon: 'desk', title: 'All desks', subtitle: 'Every OS desk for your department', href: '/desks' },
-    ...(canAdvisorDesk && desk.data ? [{ icon: 'pipeline' as IconName, title: 'Advisor Desk', subtitle: 'Cases, bank logins, valuations, NOCs & contacts', href: '/advisor-desk' as Href, color: t.success }] : []),
-    ...(hasPerm('tools.academy_access') ? [{ icon: 'doc' as IconName, title: 'Betterway Mortgage Academy', subtitle: 'CBUAE courses, formulas, jargon & encyclopedia', href: '/academy' as Href, color: Brand.gold }] : []),
-    ...(hasPerm(['crm.leads_create_edit', 'crm.leads_view_all', 'cases.crm_vault_assign']) ? [{ icon: 'team' as IconName, title: 'My leads', subtitle: 'Leads assigned to you in the Lead Vault', href: '/leads' as Href, color: t.info }] : []),
+    { icon: 'desk', title: 'All pages', subtitle: 'Everything you can open in the OS', href: '/desks' },
+    ...(canAdvisorDesk && desk.data ? [{ icon: 'pipeline' as IconName, title: 'Advisor Desk', subtitle: 'Cases, bank submissions, valuations, NOCs and contacts', href: '/advisor-desk' as Href, color: t.success }] : []),
+    ...(hasPerm('tools.academy_access') ? [{ icon: 'doc' as IconName, title: 'Mortgage Academy', subtitle: 'Courses, formulas and words explained', href: '/academy' as Href, color: Brand.gold }] : []),
+    ...(hasPerm(['crm.leads_create_edit', 'crm.leads_view_all', 'cases.crm_vault_assign']) ? [{ icon: 'team' as IconName, title: 'My leads', subtitle: 'Leads your manager gave you', href: '/leads' as Href, color: t.info }] : []),
   ];
   const field: Item[] = [
-    { icon: 'qr', title: 'Office check-in', subtitle: 'Geofenced reception QR & office Wi-Fi', href: '/check-in' },
+    { icon: 'qr', title: 'Office check-in', subtitle: 'Scan the QR at reception', href: '/check-in' },
     ...(hasPerm(['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'])
       ? [
-          { icon: 'pin' as IconName, title: 'Field duty & SOS', subtitle: 'GPS bank, valuation & trustee visits', href: '/field-duty' as Href, color: t.info },
-          { icon: 'doc' as IconName, title: 'Field meeting report', subtitle: 'GPS-pinned report with photos', href: '/field-report' as Href, color: t.accent },
+          { icon: 'pin' as IconName, title: 'Bank & client visits, SOS', subtitle: 'Visits to a bank, valuation or trustee office', href: '/field-duty' as Href, color: t.info },
+          { icon: 'doc' as IconName, title: 'Visit report', subtitle: 'What was said, with photos and place', href: '/field-report' as Href, color: t.accent },
         ]
       : []),
-    { icon: 'note', title: 'Daily close', subtitle: 'End-of-day report & check-out', href: '/day-close', color: t.warning },
+    { icon: 'calendar', title: 'Attendance sheet', subtitle: 'Your month, day by day', href: '/attendance-sheet' },
+    { icon: 'note', title: 'Close the day', subtitle: 'Daily report and check-out', href: '/day-close', color: t.warning },
   ];
   const docs: Item[] = [
     ...(hasPerm('tools.document_word_pdf_studio')
       ? [
-          { icon: 'doc' as IconName, title: 'Letter studio', subtitle: 'Quotes & letters → branded PDF', href: '/letters' as Href },
-          { icon: 'qr' as IconName, title: 'Scan to PDF & OCR', subtitle: 'Camera multi-page scan, ID/salary extraction', href: '/scan' as Href, color: t.info },
+          { icon: 'doc' as IconName, title: 'Write a letter', subtitle: 'Quotes and letters on our letterhead', href: '/letters' as Href },
+          { icon: 'qr' as IconName, title: 'Scan a document', subtitle: 'Photos to one PDF, or read an Emirates ID or salary letter', href: '/scan' as Href, color: t.info },
           { icon: 'globe' as IconName, title: 'Mortgage glossary', subtitle: 'Approved terms in 8 languages', href: '/translator' as Href, color: t.accent },
-          { icon: 'qr' as IconName, title: 'QR generator', subtitle: 'Branded QR for links, WhatsApp, portals', href: '/qr' as Href, color: Brand.gold },
+          { icon: 'qr' as IconName, title: 'Make a QR code', subtitle: 'For a link or a WhatsApp chat', href: '/qr' as Href, color: Brand.gold },
         ]
       : []),
-    { icon: 'pipeline', title: 'Unified search', subtitle: 'Cases, enquiries, banks, communities', href: '/search', color: t.success },
+    { icon: 'pipeline', title: 'Search', subtitle: 'Cases, leads, banks, communities', href: '/search', color: t.success },
   ];
 
   const canCalc = hasPerm('mortgage.calculators_access');

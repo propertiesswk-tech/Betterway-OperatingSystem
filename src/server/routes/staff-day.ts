@@ -710,14 +710,14 @@ function teamUpdates(
       end,
     )
     for (const l of leads) {
-      out.push({ ...base, at: l.created_at, type: 'enquiry', kind: 'ENQUIRY', text: 'Filed a new enquiry', detail: [l.lead_no, p.full ? l.company : ''].filter(Boolean).join(' · ') })
+      out.push({ ...base, at: l.created_at, type: 'enquiry', kind: 'ENQUIRY', text: 'Added a new lead', detail: [l.lead_no, p.full ? l.company : ''].filter(Boolean).join(' · ') })
     }
     const cases = q.all<{ ref_id: string; created_at: string }>(
       `SELECT ref_id, created_at FROM case_logins WHERE deleted_at IS NULL AND created_by_user_id = ? AND created_date_dubai = ? ORDER BY id DESC LIMIT 50`,
       p.userId,
       date,
     )
-    for (const c of cases) out.push({ ...base, at: c.created_at, type: 'case_login', kind: 'LOGIN', text: 'Opened a case login', detail: c.ref_id })
+    for (const c of cases) out.push({ ...base, at: c.created_at, type: 'case_login', kind: 'LOGIN', text: 'Opened a mortgage case', detail: c.ref_id })
     const tasks = q.all<{ title: string | null; updated_at: string }>(
       `SELECT title, updated_at FROM tasks WHERE deleted_at IS NULL AND assignee_id = ? AND status = 'Done' AND updated_at >= ? AND updated_at <= ? ORDER BY id DESC LIMIT 50`,
       p.userId,

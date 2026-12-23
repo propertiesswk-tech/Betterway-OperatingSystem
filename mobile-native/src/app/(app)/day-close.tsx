@@ -59,11 +59,11 @@ export default function DayClose() {
       keyboardShouldPersistTaps="handled">
       <View>
         <Txt variant="title">Daily close</Txt>
-        <Txt tone="muted">Owners see this on their Command screen.</Txt>
+        <Txt tone="muted">The Owners see this on their Home screen.</Txt>
       </View>
       <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
         {n(calls, setCalls, 'Calls')}
-        {n(enquiries, setEnquiries, 'Enquiries')}
+        {n(enquiries, setEnquiries, 'New leads')}
         {n(progressed, setProgressed, 'Cases moved')}
       </Row>
       <Field label="What moved today" value={summary} onChangeText={setSummary} multiline maxLength={2000} />

@@ -70,7 +70,7 @@ export function assertRbacPermission(
   permKey: RbacPermRequirement,
 ): void {
   if (!userHasRbacPermission(user, permKey)) {
-    throw forbidden("This desk is not part of your department's access")
+    throw forbidden('Your role does not include this page. Ask an Owner or the office admin if you need it')
   }
 }
 

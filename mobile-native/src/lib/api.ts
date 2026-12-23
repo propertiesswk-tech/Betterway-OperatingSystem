@@ -12,7 +12,7 @@ import { secure } from './secure';
 
 const K_API_BASE_URL = 'bw.apiBaseUrl';
 const DEFAULT_APP_BUILD = 63;
-const DEFAULT_APP_VERSION = '4.11.1';
+const DEFAULT_APP_VERSION = '4.12.0';
 
 /** The build this install runs (Android versionCode). The server compares it with the latest release. */
 export function getAppBuildNumber(): number {
@@ -346,4 +346,11 @@ export async function uploadCaseFileDocument(caseFileId: string, docId: string, 
   form.append('docId', docId);
   appendPickedFile(form, file);
   await postMultipart(`/api/v1/case-logins/${encodeURIComponent(caseFileId)}/documents`, form);
+}
+
+/** Add the photo or PDF of a receipt to an expense. */
+export async function uploadReceipt(kind: 'company' | 'staff', id: number, file: PickedMobileFile): Promise<void> {
+  const form = new FormData();
+  appendPickedFile(form, file);
+  await postMultipart(`/api/v1/expenses/${kind}/${id}/receipt`, form);
 }

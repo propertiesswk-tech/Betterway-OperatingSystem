@@ -40,8 +40,8 @@ export default function Desks() {
       contentContainerStyle={{ padding: space.xl, paddingBottom: 80, gap: space.sm }}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.primary} />}>
-      {data?.department ? <Txt tone="muted">Desks for {data.department.name}</Txt> : null}
-      <Field label="Find a desk" value={query} onChangeText={setQuery} placeholder="Receipts, valuations, meetings…" autoCorrect={false} returnKeyType="search" />
+      {data?.department ? <Txt tone="muted">Pages for {data.department.name}</Txt> : null}
+      <Field label="Find a page" value={query} onChangeText={setQuery} placeholder="Receipts, valuations, meetings…" autoCorrect={false} returnKeyType="search" />
       {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
       {loading && !data ? [0, 1, 2].map((i) => <Skeleton key={i} height={140} />) : null}
       {folders.map((f) => (
@@ -70,7 +70,7 @@ export default function Desks() {
           </Card>
         </View>
       ) : null}
-      {q && data && !folders.length && !more.length ? <EmptyState icon="search" title="No desk with that name" body="It may not be part of your department's access." /> : null}
+      {q && data && !folders.length && !more.length ? <EmptyState icon="search" title="No page with that name" body="Your role may not include it." /> : null}
     </KeyboardScroll>
   );
 }

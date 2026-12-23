@@ -193,7 +193,7 @@ function LogForm({ item, lists, onSaved }: { item: FollowUp; lists: FollowUpList
         ))}
       </Row>
       {next ? <Field label="Next follow-up purpose" value={nextNote} onChangeText={setNextNote} maxLength={200} /> : null}
-      <Txt variant="field">Update enquiry status (optional · now {item.status})</Txt>
+      <Txt variant="field">Change the lead’s status (optional · now {item.status})</Txt>
       {chips(lists.statuses, status, setStatus, true)}
       <Button title="Save follow-up" icon="check" loading={busy} onPress={save} />
       <Row style={{ gap: 6 }}>

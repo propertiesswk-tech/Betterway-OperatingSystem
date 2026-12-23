@@ -31,6 +31,18 @@ export default function AppLayout() {
       <Stack.Screen name="day-plan" options={{ title: '' }} />
       <Stack.Screen name="team-day" options={{ title: '' }} />
       <Stack.Screen name="my-team" options={{ title: '' }} />
+      <Stack.Screen name="person/[id]" options={{ title: '' }} />
+      <Stack.Screen name="staff-report" options={{ title: '' }} />
+      <Stack.Screen name="staff-reports/index" options={{ title: '' }} />
+      <Stack.Screen name="staff-reports/[id]" options={{ title: '' }} />
+      <Stack.Screen name="team-builder" options={{ title: '' }} />
+      <Stack.Screen name="team-leads" options={{ title: '' }} />
+      <Stack.Screen name="attendance-sheet" options={{ title: '' }} />
+      <Stack.Screen name="expenses" options={{ title: '' }} />
+      <Stack.Screen name="new-expense" options={sheet} />
+      <Stack.Screen name="enquiries/index" options={{ title: '' }} />
+      <Stack.Screen name="enquiries/[id]" options={{ title: '' }} />
+      <Stack.Screen name="guide" options={{ title: '' }} />
       <Stack.Screen name="follow-ups" options={{ title: '' }} />
       <Stack.Screen name="call-sheet/index" options={{ title: '' }} />
       <Stack.Screen name="call-sheet/[id]" options={{ title: '' }} />
@@ -46,18 +58,18 @@ export default function AppLayout() {
       <Stack.Screen name="call/[id]" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false, animation: 'fade' }} />
       <Stack.Screen name="call-people" options={{ presentation: 'modal', title: 'New call' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
-      <Stack.Screen name="digital-card" options={{ title: 'Digital NFC Card' }} />
-      <Stack.Screen name="calculator" options={{ title: 'Mortgage desk' }} />
+      <Stack.Screen name="digital-card" options={{ title: '' }} />
+      <Stack.Screen name="calculator" options={{ title: 'Eligibility & bank offers' }} />
       <Stack.Screen name="mortgage-calculator" options={{ title: 'Mortgage calculator' }} />
       <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       <Stack.Screen name="all-tasks" options={{ title: 'Team tasks' }} />
-      <Stack.Screen name="utilities" options={{ title: 'Utilities' }} />
+      <Stack.Screen name="utilities" options={{ title: 'Tools' }} />
       <Stack.Screen name="social-media" options={{ title: 'Social Media' }} />
-      <Stack.Screen name="desks" options={{ title: 'All desks' }} />
+      <Stack.Screen name="desks" options={{ title: 'All pages' }} />
       <Stack.Screen name="records/[entity]/index" options={{ title: '' }} />
       <Stack.Screen name="records/[entity]/[id]" options={{ title: '' }} />
       <Stack.Screen name="records/[entity]/edit" options={{ title: '' }} />
-      <Stack.Screen name="apps" options={{ title: 'Latest App Downloads' }} />
+      <Stack.Screen name="apps" options={{ title: 'Mobile apps' }} />
       <Stack.Screen name="advisor-desk" options={{ title: 'Advisor Desk' }} />
       <Stack.Screen name="desk/[id]" options={{ title: '' }} />
       <Stack.Screen name="academy/index" options={{ title: 'Mortgage Academy' }} />
@@ -69,13 +81,13 @@ export default function AppLayout() {
       <Stack.Screen name="leads" options={{ title: 'My leads' }} />
       <Stack.Screen name="lead/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="tool/[id]" options={{ title: '' }} />
-      <Stack.Screen name="qr" options={{ title: 'QR generator' }} />
+      <Stack.Screen name="qr" options={{ title: 'Make a QR code' }} />
       <Stack.Screen name="search" options={{ title: 'Search' }} />
       <Stack.Screen name="translator" options={{ title: 'Mortgage glossary' }} />
-      <Stack.Screen name="letters" options={{ title: 'Letter studio' }} />
-      <Stack.Screen name="scan" options={{ title: 'Scan & extract' }} />
-      <Stack.Screen name="field-duty" options={{ title: 'Field duty' }} />
-      <Stack.Screen name="field-report" options={{ title: 'Field report' }} />
+      <Stack.Screen name="letters" options={{ title: 'Write a letter' }} />
+      <Stack.Screen name="scan" options={{ title: 'Scan a document' }} />
+      <Stack.Screen name="field-duty" options={{ title: 'Bank & client visits' }} />
+      <Stack.Screen name="field-report" options={{ title: 'Visit report' }} />
       <Stack.Screen name="reports" options={{ title: 'Excel reports' }} />
       <Stack.Screen name="hr/leave" options={{ title: 'Leave' }} />
       <Stack.Screen name="hr/new-leave" options={sheet} />

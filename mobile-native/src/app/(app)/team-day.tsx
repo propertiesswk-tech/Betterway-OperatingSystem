@@ -65,9 +65,9 @@ export default function TeamDayScreen() {
         </View>
       ) : (
         <>
-          <Row style={{ flexWrap: 'wrap', gap: space.md }}>
+          <Row style={{ flexWrap: 'wrap', gap: space.md, alignItems: 'stretch' }}>
             <KpiTile icon="clock" label="Checked in" value={`${d.totals.checkedIn}/${d.totals.staff}`} hint={!d.working ? 'Day off' : d.totals.late ? `${d.totals.late} late` : undefined} />
-            <KpiTile icon="tasks" label="Work logged" value={String(d.totals.workLogged)} />
+            <KpiTile icon="tasks" label="Work recorded" value={String(d.totals.workLogged)} />
             <KpiTile icon="checkCircle" label="Plan done" value={`${d.totals.planDone}/${d.totals.planned}`} tone={t.success} />
             <KpiTile
               icon="warning"
@@ -82,10 +82,10 @@ export default function TeamDayScreen() {
           </Row>
 
           {staff.length === 0 ? (
-            <EmptyState icon="team" title={onlyGaps ? 'No gaps' : 'No staff'} body={onlyGaps ? 'Everyone checked in, logged work and finished their plan.' : undefined} />
+            <EmptyState icon="team" title={onlyGaps ? 'No gaps' : 'No staff'} body={onlyGaps ? 'Everyone checked in, recorded work and finished their plan.' : undefined} />
           ) : (
             staff.map((s) => (
-              <Card key={s.userId} onPress={() => router.push({ pathname: '/day-log', params: { userId: s.userId, date: d.date } })}>
+              <Card key={s.userId} onPress={() => router.push({ pathname: '/person/[id]', params: { id: s.userId } })}>
                 <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
                   <View style={{ flex: 1 }}>
                     <Txt variant="bodyStrong">{s.name}</Txt>
@@ -106,7 +106,7 @@ export default function TeamDayScreen() {
                   )}
                   {s.attendance.lateMinutes > 0 ? <Badge label={`Late ${s.attendance.lateMinutes} min`} tone="warning" /> : null}
                   {working || s.attendance.checkIn ? (
-                    <Badge label={s.attendance.dailyClose ? 'Day closed' : 'No daily close'} tone={s.attendance.dailyClose ? 'info' : 'neutral'} />
+                    <Badge label={s.attendance.dailyClose ? 'Daily report sent' : 'No daily report'} tone={s.attendance.dailyClose ? 'info' : 'neutral'} />
                   ) : null}
                 </Row>
 
@@ -115,9 +115,9 @@ export default function TeamDayScreen() {
                     ? WORK_KINDS.filter((k) => s.work.byKind[k])
                         .map((k) => kindCount(k, s.work.byKind[k]))
                         .join(' · ')
-                    : 'No work logged'}
+                    : 'No work recorded'}
                   {s.work.enquiries || s.work.caseLogins || s.work.tasksDone
-                    ? ` — ${s.work.enquiries} enquiries filed, ${s.work.caseLogins} case logins, ${s.work.tasksDone} tasks done`
+                    ? ` · ${s.work.enquiries} new leads, ${s.work.caseLogins} cases opened, ${s.work.tasksDone} tasks done`
                     : ''}
                 </Txt>
 

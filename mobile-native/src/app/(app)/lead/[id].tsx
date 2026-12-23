@@ -33,7 +33,7 @@ export default function LeadDetail() {
   if (!lead) {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg }}>
-        <SirenDetailHeader title="Client Vault" verified={false} />
+        <SirenDetailHeader title="Client" verified={false} />
         <EmptyState icon="team" title="Lead not found" body="It may have been reassigned to someone else." />
       </View>
     );
@@ -82,9 +82,9 @@ export default function LeadDetail() {
             iconColor="#0E6954"
             title={lead.displayName}
             subtitle={`${lead.revealed ? lead.revealedPhone : lead.phoneDisplay} · ${lead.loanRangeLabel}`}
-            tags={[lead.stage, lead.propertyType, lead.revealed ? 'Unmasked' : 'Masked Vault']}
+            tags={[lead.stage, lead.propertyType, lead.revealed ? 'Number visible' : 'Number hidden']}
             tabs={[
-              { key: 'profile', label: 'Vault Profile', icon: 'shield' },
+              { key: 'profile', label: 'Client details', icon: 'shield' },
               { key: 'activity', label: 'Remarks & Log', icon: 'note' },
             ]}
             activeTab={tab}
@@ -191,7 +191,7 @@ export default function LeadDetail() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
-        <SirenActionCapsule label="Call Vault Client" icon="call" onPress={() => void call()} />
+        <SirenActionCapsule label="Call the client" icon="call" onPress={() => void call()} />
       </View>
     </KeyboardAvoidingView>
   );

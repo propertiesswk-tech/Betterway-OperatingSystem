@@ -34,6 +34,13 @@ const aed = (n: number) => `AED ${n.toLocaleString('en-US')}`
 const receiptOf = (entity: string, id: number) =>
   q.get<Row>(`SELECT id, file_name, mime, stored_name FROM attachments WHERE link_entity = ? AND link_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`, entity, id)
 
+/** The receipt's name and type let the phone app open it in the right viewer. */
+const canAddReceipt = (fromId: number, status: string, u: SessionUser) => fromId === Number(u.id) && ['Waiting', 'Rejected', 'Declined', 'Draft'].includes(status)
+function receiptInfo(entity: string, id: number) {
+  const f = receiptOf(entity, id)
+  return { receipt: !!f, receiptFile: f ? { name: String(f.file_name || 'Receipt'), mime: String(f.mime || '') } : null }
+}
+
 /** People who approve expenses see everyone's; a team leader sees their team's; everyone sees their own. */
 function companyRows(u: SessionUser): Row[] {
   const rows = q.all<Row>(`SELECT * FROM expenses WHERE deleted_at IS NULL AND COALESCE(notes,'') NOT LIKE '[Petty Cash]%' ORDER BY expense_date DESC, id DESC LIMIT 500`)
@@ -50,11 +57,12 @@ function companyDto(u: SessionUser, e: Row) {
   const who = claimant(e)
   const mine = who === Number(u.id)
   const approver = isApprover(u) && (!mine || isOwner(u))
+  const status = e.status === 'Submitted' ? 'Waiting' : e.status === 'Approved' && e.claimed_on ? 'Payment asked' : String(e.status || 'Draft')
   return {
     kind: 'company' as const, id: Number(e.id), no: String(e.expense_no ?? ''), date: String(e.expense_date ?? '').slice(0, 10), from: nameOf(who), fromId: who, to: 'Company',
     category: String(e.category ?? ''), description: String(e.description ?? ''), amount: fromCents(e.amount),
-    status: e.status === 'Submitted' ? 'Waiting' : e.status === 'Approved' && e.claimed_on ? 'Payment asked' : String(e.status || 'Draft'),
-    reply: String(e.notes ?? '').split('__BW_META__')[0]!.trim(), receipt: !!receiptOf('expenses', Number(e.id)), paidOn: e.paid_on ?? null, mine,
+    status, canAddReceipt: canAddReceipt(who, status, u),
+    reply: String(e.notes ?? '').split('__BW_META__')[0]!.trim(), ...receiptInfo('expenses', Number(e.id)), paidOn: e.paid_on ?? null, mine,
     actions: [
       ...(['Submitted', 'Draft'].includes(e.status) && approver ? ['approve', 'reject'] : []),
       ...(e.status === 'Approved' && mine && !e.claimed_on ? ['claim'] : []),
@@ -68,7 +76,7 @@ function claimDto(u: SessionUser, c: Row) {
   const to = Number(c.to_user_id) === Number(u.id)
   return {
     kind: 'staff' as const, id: Number(c.id), no: `SC-${c.id}`, date: String(c.claim_date), from: nameOf(c.from_user_id), fromId: Number(c.from_user_id), to: nameOf(c.to_user_id),
-    category: String(c.category), description: String(c.description), amount: fromCents(c.amount), status: String(c.status), reply: String(c.reply ?? ''), receipt: !!receiptOf('staff_claims', Number(c.id)), paidOn: c.settled_at ?? null, mine: from || to,
+    category: String(c.category), description: String(c.description), amount: fromCents(c.amount), status: String(c.status), canAddReceipt: canAddReceipt(Number(c.from_user_id), String(c.status), u), reply: String(c.reply ?? ''), ...receiptInfo('staff_claims', Number(c.id)), paidOn: c.settled_at ?? null, mine: from || to,
     actions: [...(to && c.status === 'Waiting' ? ['accept', 'decline'] : []), ...(from && c.status === 'Accepted' ? ['received'] : []), ...(from && ['Waiting', 'Declined'].includes(c.status) ? ['cancel'] : [])],
   }
 }
@@ -131,7 +139,7 @@ export const staffMoneyRoutes: FastifyPluginAsync = async app => {
 
   app.post('/api/v1/expenses/:kind/:id/receipt', { config: { rateLimit: { max: 40, timeWindow: '1 minute' } } }, async req => {
     const { u, id, view, entity } = load(req)
-    if (view.fromId !== Number(u.id) || !['Waiting', 'Rejected', 'Declined', 'Draft'].includes(view.status)) throw forbidden('A receipt is added by the person who asked, while it is still waiting')
+    if (!view.canAddReceipt) throw forbidden('A receipt is added by the person who asked, while it is still waiting')
     if (!req.isMultipart()) throw bad('Choose a photo or PDF of the receipt')
     for await (const part of req.parts()) {
       if (part.type !== 'file') continue

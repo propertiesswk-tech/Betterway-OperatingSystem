@@ -47,7 +47,7 @@ const hoursOf = (a: Row | undefined, cin: string, cout: string): number => {
   return r2(Math.max(0, min(cout) - min(cin)) / 60)
 }
 
-export function attendanceMonth(period: string, opts: { today?: string; employeeIds?: Set<number> } = {}): MonthRow[] {
+export function attendanceMonth(period: string, opts: { today?: string; employeeIds?: Set<number>; userIds?: Set<number> } = {}): MonthRow[] {
   const today = opts.today ?? todayStr()
   const dates = monthDates(period)
   const first = dates[0]!
@@ -60,7 +60,7 @@ export function attendanceMonth(period: string, opts: { today?: string; employee
   const started = q.val<string>(`SELECT MIN(att_date) FROM attendance WHERE deleted_at IS NULL AND check_in IS NOT NULL`) ?? '9999-12-31'
   const staff = q
     .all<Row>(`SELECT * FROM employees WHERE deleted_at IS NULL AND COALESCE(status,'Active') IN ('Active','On leave','Probation') ORDER BY name`)
-    .filter(e => !opts.employeeIds || opts.employeeIds.has(Number(e.id)))
+    .filter(e => (!opts.employeeIds || opts.employeeIds.has(Number(e.id))) && (!opts.userIds || opts.userIds.has(Number(e.user_id))))
   const att = new Map(q.all<Row>(`SELECT * FROM attendance WHERE deleted_at IS NULL AND att_date >= ? AND att_date <= ? ORDER BY id`, first, last).map(a => [`${a.employee_id}|${a.att_date}`, a]))
   const lates = new Map(
     q.all<Row>(`SELECT employee_id, work_date, MAX(COALESCE(late_minutes,0)) AS late FROM attendance_events WHERE deleted_at IS NULL AND work_date >= ? AND work_date <= ? GROUP BY employee_id, work_date`, first, last)

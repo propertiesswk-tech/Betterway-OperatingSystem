@@ -908,7 +908,7 @@ export function OnboardingKitsPage() {
             },
             {
               id: 'mobile-os',
-              label: `3. Betterway OS App (v${osApp?.version || '4.11.1'})`,
+              label: `3. Betterway OS App (v${osApp?.version || '4.12.0'})`,
               icon: <Smartphone className="w-3.5 h-3.5" />,
             },
             {
@@ -1305,7 +1305,7 @@ export function OnboardingKitsPage() {
         )}
 
         {/* ================================================================= */}
-        {/* TAB 3: MOBILE APP 1 GUIDE — BETTERWAY OS (v4.11.1)                 */}
+        {/* TAB 3: MOBILE APP 1 GUIDE — BETTERWAY OS (v4.12.0)                 */}
         {/* ================================================================= */}
         {activeTab === 'mobile-os' && (
           <div data-testid="onboarding-panel-mobile-os" className="space-y-5 min-w-0">
@@ -1319,7 +1319,7 @@ export function OnboardingKitsPage() {
                   />
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusPill label={`Version ${osApp?.version || '4.11.1'}`} tone="gold" />
+                      <StatusPill label={`Version ${osApp?.version || '4.12.0'}`} tone="gold" />
                       <StatusPill label="Android and iPhone" tone="emerald" />
                     </div>
                     <h2 className="text-xl font-bold">

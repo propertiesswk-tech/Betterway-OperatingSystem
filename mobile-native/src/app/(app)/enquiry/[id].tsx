@@ -43,7 +43,7 @@ export default function EnquiryScreen() {
       contentContainerStyle={{ padding: space.xl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xxl, gap: space.lg }}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={res.refreshing} onRefresh={res.refresh} tintColor={t.primary} />}>
-      <Stack.Screen options={{ title: d?.enquiry.ref ?? 'Enquiry' }} />
+      <Stack.Screen options={{ title: d?.enquiry.ref ?? 'Lead' }} />
       {res.error ? <ErrorBanner message={res.error.message} onRetry={res.reload} /> : null}
       {!d ? (
         <View style={{ gap: space.md }}>

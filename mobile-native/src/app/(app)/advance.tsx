@@ -29,7 +29,7 @@ export default function Advance() {
   if (!c) {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg }}>
-        <SirenDetailHeader title="Move Pipeline Stage" verified={false} />
+        <SirenDetailHeader title="Move the case" verified={false} />
         <View style={{ flex: 1, padding: space.xl, justifyContent: 'center' }}>
           {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
           <EmptyState icon="pipeline" title={data ? 'Case not found' : 'Loading case…'} />
@@ -118,7 +118,7 @@ export default function Advance() {
               <Txt variant="label" tone="faint">
                 {isForward ? 'REQUIRED STAGE EXIT EVIDENCE' : 'STAGE RETURN REASON'}
               </Txt>
-              {target.slaHours > 0 ? <Badge label={`SLA ${target.slaHours}h · ${target.ownerDesk}`} tone="info" /> : null}
+              {target.slaHours > 0 ? <Badge label={`Within ${target.slaHours} h · ${target.ownerDesk}`} tone="info" /> : null}
             </Row>
             <Txt variant="bodyStrong">{target.requiredEvidence}</Txt>
           </Card>

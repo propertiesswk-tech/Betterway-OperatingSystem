@@ -208,6 +208,23 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null, current
   }
   // Lists are uploaded and assigned on a large screen; the app's desk list opens it in the browser.
   if (clean.startsWith('/calling-lists')) return '/desks';
+  const conversation = /^\/enquiries\?(?:.*&)?open=(\d+)/.exec(clean)?.[1];
+  if (clean.startsWith('/enquiries')) return conversation ? `/enquiries/${conversation}` : '/enquiries';
+  if (clean.startsWith('/my-team')) {
+    const id = (name: string) => new RegExp(`[?&]${name}=(\\d+)`).exec(clean)?.[1];
+    const report = id('report');
+    const person = id('person');
+    if (report) return `/staff-reports/${report}`;
+    if (person) return `/person/${person}`;
+    if (clean.includes('tab=reports')) return '/staff-reports';
+    if (clean.includes('tab=report')) return '/staff-report';
+    if (clean.includes('tab=teams')) return '/team-builder';
+    return '/my-team';
+  }
+  if (clean.startsWith('/team-leads')) return '/team-leads';
+  if (clean.startsWith('/my-expenses')) return '/expenses';
+  if (clean.startsWith('/attendance-sheet')) return '/attendance-sheet';
+  if (clean.startsWith('/daily-work')) return clean.includes('tab=plan') ? '/day-plan' : '/day-log';
   if (clean.startsWith('/check-in') || clean.startsWith('/os/qr-scanner')) return '/check-in';
   if (clean.startsWith('/day-close') || clean.startsWith('/os/attendance')) return '/day-close';
   if (

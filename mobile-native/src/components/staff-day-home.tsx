@@ -49,7 +49,7 @@ export function StaffDayHome({ dashboard, onTask }: { dashboard?: DashboardOverv
           <CasesCard d={d} />
         </Section>
       ) : null}
-      <Section title="Daily work" action="Log work" onAction={() => router.push('/day-log')}>
+      <Section title="Daily work" action="Record work" onAction={() => router.push('/day-log')}>
         <WorkCard d={d} />
       </Section>
       <Section title="Next-day plan" action="Plan" onAction={() => router.push('/day-plan')}>
@@ -187,9 +187,9 @@ function EnquiryCard({ d }: { d: MyDay }) {
           <Icon name="plus" size={20} color={t.primaryText} />
         </View>
         <View style={{ flex: 1 }}>
-          <Txt variant="bodyStrong">File an enquiry</Txt>
+          <Txt variant="bodyStrong">Add a lead</Txt>
           <Txt variant="caption" tone="muted">
-            {e.open} open · {e.filedToday} filed today
+            {e.open} open · {e.filedToday} added today
           </Txt>
         </View>
         <Icon name="chevron" size={14} color={t.textFaint} />
@@ -209,7 +209,7 @@ function CasesCard({ d }: { d: MyDay }) {
       <Metrics
         items={[
           { value: c.visible, label: 'Cases' },
-          { value: d.enquiries?.open ?? 0, label: 'Enquiries' },
+          { value: d.enquiries?.open ?? 0, label: 'Leads' },
           { value: notAtBank, label: 'Not at bank', tone: 'warning' },
         ]}
       />
@@ -261,7 +261,7 @@ function WorkCard({ d }: { d: MyDay }) {
         </View>
       ) : (
         <Txt variant="caption" tone="faint" style={{ marginTop: space.md }}>
-          {d.work.total ? `${d.work.total} logged today` : 'Nothing logged yet today'}
+          {d.work.total ? `${d.work.total} pieces of work today` : 'Nothing recorded yet today'}
         </Txt>
       )}
     </Card>

@@ -4,7 +4,9 @@
 import { q } from '../db'
 import { ENTITIES } from '../../shared/entities'
 import { addDays, fromCents, safeJson, todayStr } from '../util'
+import { DAY_CODES, type MonthDay } from '../../shared/attendance-month'
 import { attendanceFor, countByKind, dubaiDayRange, dubaiInstant, listDailyWork, listPlan, nextWorkDate, workingDay, workTotal } from '../routes/staff-day'
+import { attendanceMonth } from './attendance-month'
 import { dubaiDateString } from '../lib/website-security'
 import { OUTCOME_LABEL } from '../../shared/calling-lists'
 
@@ -153,7 +155,7 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
     // Counted or typed by the person; those reported on a lead are in the list already.
     const typed = countByKind(work.filter(w => w.source !== 'follow-up'))
     days.push({
-      date, working, attendance,
+      date, working, attendance, missed: working && date < today && !attendance.checkIn,
       signIns: byDate('sign_in', date), calls: byDate('call', date) + (typed.CALL ?? 0), followUps: byDate('follow_up', date) + (typed.FOLLOW_UP ?? 0), enquiries: byDate('enquiry', date), cases: byDate('case', date), tasksDone: byDate('task', date),
       work: workTotal(work), workByKind: countByKind(work), planTotal: plan.length, planDone: plan.filter(p => p.state === 'done').length, planItems: plan,
     })
@@ -173,11 +175,22 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
 
   const connected = reports.filter(r => !['no_answer', 'new'].includes(String(r.outcome))).length + lineCalls.filter(c => c.answered_at).length
   const past = days.filter(d => d.date < today)
+  // Missed and late days are the ones of the attendance sheet: not before the person joined, not on a public holiday or leave.
+  const sheet = new Map<string, MonthDay>()
+  for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = addDays(`${m}-28`, 7).slice(0, 7))
+    for (const d of attendanceMonth(m, { today, userIds: new Set([userId]) })[0]?.days ?? []) if (d.date >= from && d.date <= to) sheet.set(d.date, d)
+  const late = [...sheet.values()].filter(d => d.code === 'L')
+  if (sheet.size)
+    for (const d of days) {
+      const code = sheet.get(d.date)?.code ?? ''
+      d.missed = code === 'A'
+      if (d.date < today && d.working && !d.attendance.checkIn && !d.missed) d.attendance.status = code ? DAY_CODES[code].label : 'Not kept on this day'
+    }
   const totals = {
-    workingDays: days.filter(d => d.working).length,
+    workingDays: days.filter(d => (sheet.size && d.date < today ? !['', 'O', 'PH', 'V', 'U'].includes(sheet.get(d.date)?.code ?? '') : d.working)).length,
     daysIn: days.filter(d => d.attendance.checkIn).length,
-    daysLate: days.filter(d => d.attendance.lateMinutes > 0).length,
-    lateMinutes: days.reduce((n, d) => n + d.attendance.lateMinutes, 0),
+    daysLate: late.length,
+    lateMinutes: late.reduce((n, d) => n + d.lateMinutes, 0),
     signIns: logins.filter(l => Number(l.success)).length,
     signInsFailed: logins.filter(l => !Number(l.success)).length,
     calls: days.reduce((n, d) => n + d.calls, 0),
@@ -198,7 +211,7 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
   // Plain facts worth a look; what they mean is for the manager to judge.
   const s = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
   const quiet = past.filter(d => d.working && d.attendance.checkIn && !d.work && !d.calls && !d.followUps && !d.enquiries && !d.cases && !d.tasksDone)
-  const away = past.filter(d => d.working && !d.attendance.checkIn && !/leave|holiday/i.test(d.attendance.status))
+  const away = [...sheet.values()].filter(d => d.code === 'A')
   const noReason = past.flatMap(d => d.planItems).filter(p => p.state === 'missed' && !p.missReason).length
   const points: string[] = []
   if (away.length) points.push(`No check-in on ${s(away.length, 'working day')}`)

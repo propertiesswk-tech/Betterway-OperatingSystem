@@ -186,7 +186,7 @@ function PositionCard({ row, past, working, onOpenPerson }: { row: PositionRow; 
           <p className="mt-2 text-xs text-[var(--bwos-muted,#516075)]">
             {workSummary(row.work.byKind)}
             {row.work.enquiries || row.work.caseLogins || row.work.tasksDone
-              ? ` — ${count(row.work.enquiries, 'enquiry', 'enquiries')} filed, ${count(row.work.caseLogins, 'bank submission', 'bank submissions')}, ${count(row.work.tasksDone, 'task', 'tasks')} done`
+              ? ` · ${count(row.work.enquiries, 'new lead', 'new leads')}, ${count(row.work.caseLogins, 'case opened', 'cases opened')}, ${count(row.work.tasksDone, 'task', 'tasks')} done`
               : ''}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
@@ -333,7 +333,7 @@ function EveryoneToday({ day, past, onOpenPerson }: { day: TeamDayResponse; past
                   <td className="py-2 pr-3 text-[var(--bwos-muted,#516075)]">
                     {workSummary(s.work.byKind)}
                     {s.work.enquiries || s.work.caseLogins || s.work.tasksDone
-                      ? ` — ${count(s.work.enquiries, 'enquiry', 'enquiries')} filed, ${count(s.work.caseLogins, 'bank submission', 'bank submissions')}, ${count(s.work.tasksDone, 'task', 'tasks')} done`
+                      ? ` · ${count(s.work.enquiries, 'new lead', 'new leads')}, ${count(s.work.caseLogins, 'case opened', 'cases opened')}, ${count(s.work.tasksDone, 'task', 'tasks')} done`
                       : ''}
                   </td>
                   <td className="py-2">
@@ -553,7 +553,7 @@ function TeamBoardToday({ bar, openPerson, onLeads }: { bar: React.ReactNode; op
             <StatTile
               label="Work done"
               value={team.totals.workLogged}
-              hint={`${count(team.totals.enquiries, 'enquiry', 'enquiries')} · ${count(team.totals.caseLogins, 'bank submission', 'bank submissions')}`}
+              hint={`${count(team.totals.enquiries, 'new lead', 'new leads')} · ${count(team.totals.caseLogins, 'case opened', 'cases opened')}`}
               tone="navy"
             />
             <StatTile label="Plan done" value={`${team.totals.planDone}/${team.totals.planned}`} tone="emerald" />

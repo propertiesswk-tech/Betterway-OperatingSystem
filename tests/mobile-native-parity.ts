@@ -89,7 +89,7 @@ const appJsonPath = path.join(MOBILE_DIR, 'app.json')
 assert.ok(fs.existsSync(appJsonPath), 'mobile-native/app.json must exist')
 const appJson = JSON.parse(readText(appJsonPath))
 assert.equal(appJson.expo.android.package, 'com.betterwaymortgages.os')
-assert.equal(appJson.expo.version, '4.11.1')
+assert.equal(appJson.expo.version, '4.12.0')
 assert.ok(appJson.expo.android.versionCode >= 53, `Expected versionCode >= 53, got ${appJson.expo.android.versionCode}`)
 assert.equal(appJson.expo.scheme, 'betterwayos')
 assert.equal(appJson.expo.userInterfaceStyle, 'light')
@@ -112,7 +112,7 @@ assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'patches/expo-callkit-telecom+1.0.
 // 3. package.json identity & Expo 58 dependencies
 const pkgJson = JSON.parse(readText(path.join(MOBILE_DIR, 'package.json')))
 assert.equal(pkgJson.name, 'betterway-mortgages-mobile')
-assert.equal(pkgJson.version, '4.11.1')
+assert.equal(pkgJson.version, '4.12.0')
 assert.doesNotMatch(
   fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/config.ts'), 'utf8'),
   /@betterwaymortgages\.com/,
@@ -188,6 +188,13 @@ assert.ok(
   'mobile-native/src/lib/shared/studio-recalc.ts must match src/shared/studio-recalc.ts, so previews recompute totals the same way',
 )
 
+for (const file of ['staff-reports.ts', 'attendance-month.ts', 'enquiries.ts', 'expenses.ts']) {
+  assert.ok(
+    fs.readFileSync(path.join(ROOT, 'src/shared', file)).equals(fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/shared', file))),
+    `mobile-native/src/lib/shared/${file} must match src/shared/${file}, so the app and the OS use the same words and rules`,
+  )
+}
+
 // 7. LAUNCH.md privacy link & role-only governance
 const launchMdPath = path.join(MOBILE_DIR, 'LAUNCH.md')
 assert.ok(fs.existsSync(launchMdPath), 'mobile-native/LAUNCH.md must exist')
@@ -201,9 +208,9 @@ assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'README.md')), 'mobile-native/READ
 // 8. Tabs layout hides Inbox (moved to standalone Betterway Inside app) & keeps role-adaptive tabs
 const tabsLayout = readText(path.join(MOBILE_DIR, 'src/app/(app)/(tabs)/_layout.tsx'))
 assert.match(tabsLayout, /showInbox\s*=\s*false/, 'Inbox tab must remain hidden in mobile-native because Betterway Inside is standalone')
-assert.match(tabsLayout, /Command/)
+assert.match(tabsLayout, /Home/)
 assert.match(tabsLayout, /Approvals/)
-assert.match(tabsLayout, /Pipeline/)
+assert.match(tabsLayout, /Cases/)
 assert.match(tabsLayout, /Team/)
 assert.match(tabsLayout, /Tasks/)
 assert.match(tabsLayout, /Me/)
@@ -410,5 +417,5 @@ assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'src/app/(app)/social-media.tsx'))
 assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'src/app/(app)/apps.tsx')), 'mobile-native apps.tsx must exist')
 
 console.log(
-  `PASS: mobile-native-parity verified (${mobileTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, ${SHARED_FILES.length} shared math modules byte-identical, com.betterwaymortgages.os v4.11.1 build 64, zero SWK/vercel leakage).`,
+  `PASS: mobile-native-parity verified (${mobileTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, ${SHARED_FILES.length} shared math modules byte-identical, com.betterwaymortgages.os v4.12.0 build 65, zero SWK/vercel leakage).`,
 )

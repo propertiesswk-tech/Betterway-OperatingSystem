@@ -23,6 +23,7 @@ interface Plan {
 interface Day {
   date: string;
   working: boolean;
+  missed: boolean;
   attendance: { checkIn: string | null; checkOut: string | null; status: string; lateMinutes: number; dailyClose: boolean };
   signIns: number;
   calls: number;
@@ -188,7 +189,7 @@ export function PersonActivity({ userId, onBack, onReported }: { userId: string;
                         <td className="py-2 pr-3 font-semibold whitespace-nowrap">{dayLabel(d.date)}</td>
                         <td className="py-2 pr-3">
                           <div className="flex flex-wrap gap-1">
-                            {d.attendance.checkIn ? <Pill tone="emerald">{`In ${d.attendance.checkIn}${d.attendance.checkOut ? ` · Out ${d.attendance.checkOut}` : ''}`}</Pill> : d.working ? <Pill tone={d.date === data.today ? 'amber' : 'crimson'}>{d.attendance.status || 'Not checked in'}</Pill> : <Pill tone="slate">Day off</Pill>}
+                            {d.attendance.checkIn ? <Pill tone="emerald">{`In ${d.attendance.checkIn}${d.attendance.checkOut ? ` · Out ${d.attendance.checkOut}` : ''}`}</Pill> : d.working ? <Pill tone={d.missed ? 'crimson' : d.date === data.today ? 'amber' : 'slate'}>{d.attendance.status || 'Not checked in'}</Pill> : <Pill tone="slate">Day off</Pill>}
                             {d.attendance.lateMinutes ? <Pill tone="amber">{`Late ${d.attendance.lateMinutes} min`}</Pill> : null}
                           </div>
                         </td>

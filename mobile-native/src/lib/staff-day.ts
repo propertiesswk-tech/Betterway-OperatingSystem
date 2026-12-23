@@ -9,12 +9,12 @@ export const WORK_KIND_META: Record<WorkKind, { label: string; one: string; icon
   CALL: { label: 'Calls', one: 'Call', icon: 'call', hint: 'Client, bank or developer calls' },
   VISIT: { label: 'Visits', one: 'Visit', icon: 'pin', hint: 'Site, client or office visits' },
   MEETING: { label: 'Meetings', one: 'Meeting', icon: 'team', hint: 'Meetings and presentations' },
-  BANK: { label: 'Bank work', one: 'Bank work', icon: 'bank', hint: 'Bank submissions, valuations, RM follow-up' },
+  BANK: { label: 'Bank work', one: 'Bank work', icon: 'bank', hint: 'Valuations, offer letters, calls with the bank’s RM' },
   DOCS: { label: 'Documents', one: 'Documents', icon: 'doc', hint: 'Documents collected or sent' },
-  LOGIN: { label: 'Case logins', one: 'Case login', icon: 'desk', hint: 'Case files opened or logged in' },
+  LOGIN: { label: 'Bank submissions', one: 'Bank submission', icon: 'desk', hint: 'Applications sent to a bank' },
   FOLLOW_UP: { label: 'Follow-ups', one: 'Follow-up', icon: 'clock', hint: 'Follow-ups on enquiries' },
   ENQUIRY: { label: 'Enquiries', one: 'Enquiry', icon: 'personAdd', hint: 'New contacts and enquiries' },
-  B2B: { label: 'Partners', one: 'Partner work', icon: 'building', hint: 'Agencies, developers and tie-ups' },
+  B2B: { label: 'Partner work', one: 'Partner work', icon: 'building', hint: 'Agencies, developers and tie-ups' },
   OTHER: { label: 'Other work', one: 'Other', icon: 'note', hint: 'Anything else done today' },
 };
 
@@ -36,6 +36,8 @@ export type WorkEntry = {
   notes: string;
   planItemId: string | null;
   source: string;
+  /** More than one when the work was only counted. */
+  qty: number;
   createdAt: string;
 };
 

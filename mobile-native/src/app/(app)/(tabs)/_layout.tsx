@@ -34,24 +34,24 @@ const ORB_ACTIONS: readonly OrbQuickAction[] = [
   },
   {
     key: 'scan',
-    title: 'Scan Document / Emirates ID to PDF',
-    subtitle: 'Capture Emirates ID, passport or salary certificate to clean PDF',
+    title: 'Scan a document',
+    subtitle: 'Emirates ID, passport or salary letter to a clean PDF',
     icon: 'doc',
     accent: '#179373',
     href: '/scan',
   },
   {
     key: 'calculator',
-    title: 'Quick CBUAE Mortgage Quote',
-    subtitle: 'Live 3M EIBOR, LTV caps, 50% DBR stress test & cash-to-close',
+    title: 'Eligibility and quote',
+    subtitle: 'How much a client can borrow, monthly payment and cash needed',
     icon: 'calculator',
     accent: '#D7B158',
     href: '/calculator',
   },
   {
     key: 'new-lead',
-    title: 'New Borrower Enquiry',
-    subtitle: 'Register a fresh UAE mortgage client enquiry into the pipeline',
+    title: 'Add a lead',
+    subtitle: 'A new client who may want a mortgage',
     icon: 'personAdd',
     accent: '#0E6954',
     href: '/new-lead',
@@ -60,9 +60,9 @@ const ORB_ACTIONS: readonly OrbQuickAction[] = [
 
 /**
  * Role-adaptive + Owner-governed 5-slot floating dock with raised center Scanner & Tools Orb:
- * - Owner: Command · Pipeline · [ Scanner Orb ] · Approvals · Team
- * - Management (Team / Ops / Office Admin): Today · Pipeline · [ Scanner Orb ] · Tasks · Team
- * - Advisor / Staff: Today · Pipeline · [ Scanner Orb ] · Tasks · Me
+ * - Owner: Home · Cases · [ Scanner Orb ] · Approvals · Team
+ * - Management (Team / Ops / Office Admin): Today · Cases · [ Scanner Orb ] · Tasks · Team
+ * - Advisor / Staff: Today · Cases · [ Scanner Orb ] · Tasks · Me
  * Inbox is intentionally hidden because messaging & calling live in standalone Betterway Inside.
  */
 export default function TabsLayout() {
@@ -96,12 +96,12 @@ export default function TabsLayout() {
 
   const homeItem: SirenDockItem = {
     key: 'index',
-    label: owner ? 'Command' : 'Today',
+    label: owner ? 'Home' : 'Today',
     icon: 'home',
   };
   const pipelineItem: SirenDockItem = {
     key: 'pipeline',
-    label: 'Pipeline',
+    label: 'Cases',
     icon: 'pipeline',
   };
   const workItem: SirenDockItem = owner
@@ -169,8 +169,8 @@ export default function TabsLayout() {
             />
           );
         }}>
-        <Tabs.Screen name="index" options={{ title: owner ? 'Command' : 'Today' }} />
-        <Tabs.Screen name="pipeline" options={{ title: 'Pipeline' }} />
+        <Tabs.Screen name="index" options={{ title: owner ? 'Home' : 'Today' }} />
+        <Tabs.Screen name="pipeline" options={{ title: 'Cases' }} />
         <Tabs.Screen name="approvals" options={{ title: 'Approvals' }} />
         <Tabs.Screen name="tasks" options={{ title: 'Tasks' }} />
         <Tabs.Screen name="team" options={{ title: 'Team' }} />

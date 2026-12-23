@@ -63,7 +63,7 @@ export const desksRoutes: FastifyPluginAsync = async (app) => {
     if (user.party_id) throw forbidden('Staff only')
     const def = ENTITIES[(req.params as { entity: string }).entity]
     if (!def) throw notFound('Unknown desk')
-    if (!canOpen(user, def)) throw forbidden("This desk is not part of your department's access")
+    if (!canOpen(user, def)) throw forbidden('Your role does not include this page. Ask an Owner or the office admin if you need it')
     return {
       ok: true,
       desk: {
