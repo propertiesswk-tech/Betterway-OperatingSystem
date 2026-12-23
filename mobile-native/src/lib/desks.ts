@@ -61,6 +61,7 @@ const NATIVE: Record<string, Href> = {
   '/daily-work': '/day-log',
   '/my-expenses': '/expenses',
   '/enquiries': '/enquiries',
+  '/assign-work': '/assign-work',
   '/team-leads': '/team-leads',
   '/attendance-sheet': '/attendance-sheet',
   '/pay-salaries': '/pay-salaries',

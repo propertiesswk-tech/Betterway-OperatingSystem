@@ -6,7 +6,7 @@ import { can, filterCaseLoginsForActor, MASK } from '../engine'
 import { hmacWithAppSecret } from '../settings'
 import { forbidden, fromCents, safeJson } from '../util'
 import { BW_COMPANY_ADDRESS } from '../../shared/corporate-footer'
-import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import { isOwnerBwUser, ownCasesOnly, ownLeadsOnly, resolveBwRole } from '../../shared/bw-staff-access'
 import { EIBOR_SNAPSHOT } from '../../shared/mortgage/banks'
 import { monthlySalaryAed } from '../../shared/hr-desk'
 import { salaryParts } from './attendance-month'
@@ -91,7 +91,7 @@ export async function buildMasterBackupWorkbook(
   const isOwner = isSystemCron || Boolean(viewer && isOwnerBwUser(viewer))
   const isLeadership = isOwner || role === 'OFFICE_ADMIN' || role === 'OPERATIONS_MANAGER' || role === 'TEAM_MANAGER'
   const isOwnerOrAdmin = isOwner || role === 'OFFICE_ADMIN' || role === 'OPERATIONS_MANAGER'
-  const isAdvisorOnly = !isLeadership && role === 'ADVISOR'
+  const isAdvisorOnly = !isLeadership && ownCasesOnly(viewer)
 
   const effectiveActor: SessionUser = viewer ?? {
     id: 1,
@@ -126,13 +126,13 @@ export async function buildMasterBackupWorkbook(
 
   const leads = !canViewCrm
     ? []
-    : isAdvisorOnly
+    : ownLeadsOnly(viewer)
       ? safeSelectAll(
           `SELECT * FROM leads WHERE deleted_at IS NULL AND (owner_id = ? OR created_by = ?) ORDER BY id ASC LIMIT 10000`,
           effectiveActor.id,
           effectiveActor.id,
         )
-      : isLeadership
+      : isLeadership || role === 'HR_MANAGER'
         ? safeSelectAll(`SELECT * FROM leads WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 10000`)
         : []
 

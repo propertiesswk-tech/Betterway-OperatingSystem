@@ -1,19 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { GiveTo } from '@/components/give-to';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
 import { Button, Card, Chip, ErrorBanner, Field, Row, SectionHeader, Skeleton, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
-import { waDigits } from '@/lib/contact';
+import { startContact } from '@/lib/contact';
 import { dayLabel, eventTime, shiftDate, todayDubai } from '@/lib/format';
 import { CALL_OUTCOMES, OUTCOME_LABEL } from '@/lib/shared/calling-lists';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
 interface Detail {
-  row: { id: number; full_name: string; phone: string; list_name: string; status: string; attempt_count: number };
+  row: { id: number; full_name: string; phone: string; list_name: string; status: string; attempt_count: number; assigned_to: number | null; assigned_to_name: string | null; converted_lead_id: number | null };
   details: { label: string; value: string }[];
   reports: { id: number; by: string; outcome: string; remarks: string; callbackAt: string | null; at: string }[];
 }
@@ -47,14 +48,17 @@ function CallReport({ id }: { id: string }) {
   const dayOk = /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day));
   const timeOk = /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
 
-  // The server checks the UAE marketing rules (hours, do not call, call limits) before the phone or WhatsApp opens.
-  const start = async (channel: 'call' | 'message') => {
+  /** The person said yes: their number becomes a lead, and the lead opens to take it forward. */
+  const makeLead = async () => {
+    setBusy(true);
     try {
-      const { dial } = await api<{ dial: string }>(`/cold-calling/${encodeURIComponent(id)}/start`, { body: { channel } });
-      await Linking.openURL(channel === 'call' ? `tel:${dial.replace(/[^\d+*#]/g, '')}` : `https://wa.me/${waDigits(dial)}`);
+      const r = await api<{ leadId: number }>(`/cold-calling/${encodeURIComponent(id)}/convert`, { body: remarks.trim() ? { particular_remarks: remarks.trim() } : {} });
+      success();
+      router.replace({ pathname: '/enquiry/[id]', params: { id: String(r.leadId) } });
     } catch (err) {
       warn();
-      Alert.alert(channel === 'call' ? 'Do not call now' : 'Do not message now', (err as Error).message);
+      Alert.alert('Not made a lead', (err as Error).message);
+      setBusy(false);
     }
   };
 
@@ -102,8 +106,8 @@ function CallReport({ id }: { id: string }) {
             </Txt>
           </View>
           <Row style={{ gap: space.sm }}>
-            <Button icon="call" title="Call" onPress={() => void start('call')} />
-            <Button kind="secondary" icon="chat" title="WhatsApp" onPress={() => void start('message')} />
+            <Button icon="call" title="Call" onPress={() => void startContact(d.row.id, 'call')} />
+            <Button kind="secondary" icon="chat" title="WhatsApp" onPress={() => void startContact(d.row.id, 'message')} />
           </Row>
           <Txt variant="caption" tone="faint">
             Use the company line for marketing calls, say your name and Betterway Mortgages first, and stop if the person says no. Calls are allowed from 9 am to 6 pm.
@@ -138,6 +142,20 @@ function CallReport({ id }: { id: string }) {
             <Button title="Save and next number" icon="check" loading={busy} disabled={!outcome} onPress={() => void save(true)} />
             <Button title="Save report" kind="secondary" disabled={!outcome || busy} onPress={() => void save(false)} />
           </View>
+
+          <Card style={{ gap: space.md }}>
+            {d.row.converted_lead_id ? (
+              <Button title="Open the lead" icon="personAdd" kind="gold" onPress={() => router.push({ pathname: '/enquiry/[id]', params: { id: String(d.row.converted_lead_id) } })} />
+            ) : (
+              <>
+                <Button title="Make it a lead" icon="personAdd" kind="gold" loading={busy} onPress={() => void makeLead()} />
+                <Txt variant="caption" tone="faint">
+                  For someone who wants a mortgage. They get a BW-REF number, and the lead goes to the person who has this number.
+                </Txt>
+                <GiveTo kind="numbers" id={d.row.id} client={d.row.full_name} holder={d.row.assigned_to} holderName={d.row.assigned_to_name ?? ''} onGiven={() => void one.reload()} />
+              </>
+            )}
+          </Card>
 
           <View style={{ gap: space.sm }}>
             <SectionHeader title={`Reports (${d.reports.length})`} />

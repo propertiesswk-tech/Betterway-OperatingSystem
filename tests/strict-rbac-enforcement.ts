@@ -67,7 +67,11 @@ try {
   assert.equal(canAccessRoutePath('/owner-suite', advisor, false).allowed, false)
   assert.equal(canAccessRoutePath('/expenses', advisor, false).allowed, false)
   assert.equal(canAccessRoutePath('/cold-calling', advisor, false).allowed, true)
-  assert.equal(canAccessRoutePath('/cold-calling/followups', resolveEffectiveRbac('HR_MANAGER'), false).allowed, false)
+  for (const role of BW_ALL_ROLES) {
+    for (const page of ['/cold-calling/followups', '/crm', '/enquiries']) assert.equal(canAccessRoutePath(page, resolveEffectiveRbac(role), false).allowed, true, `${role} opens ${page}`)
+  }
+  assert.equal(canAccessRoutePath('/assign-work', resolveEffectiveRbac('HR_MANAGER'), false).allowed, true)
+  assert.equal(canAccessRoutePath('/assign-work', advisor, false).allowed, false)
   assert.equal(canAccessRoutePath('/onboarding-kits', advisor, false).allowed, true, 'everyone may open /onboarding-kits')
 
   // -------------------------------------------------------------------------

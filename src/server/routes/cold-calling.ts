@@ -12,6 +12,7 @@ import { marketingBlock } from '../../shared/calling-rules'
 import { logOutboundCall } from './pbx'
 import { fillPhoneKeys } from './calling-lists'
 import { idOf } from './helpers'
+import { assertMayGive, leadGiven } from '../domain/give-out'
 
 export const COLD_CALL_STATUS_VALUES = [
   'new',
@@ -69,17 +70,16 @@ function canSeeAllColdCalls(user: any): boolean {
   if (!user) return false
   if (isOwnerBwUser(user)) return true
   const role = resolveBwRole(user)
-  return role === 'OFFICE_ADMIN' || role === 'TEAM_MANAGER' || role === 'OPERATIONS_MANAGER'
+  return role === 'OFFICE_ADMIN' || role === 'HR_MANAGER' || role === 'TEAM_MANAGER' || role === 'OPERATIONS_MANAGER'
 }
 
-/** Rows an adviser works: their own, the ones they added, and the shared sheet's unclaimed rows. Numbers of a bulk list show only once assigned. */
-const MINE = `(c.assigned_to = ? OR c.owner_id = ? OR c.created_by = ? OR (c.assigned_to IS NULL AND c.owner_id IS NULL AND c.list_id IS NULL))`
+/** Rows a staff member works: the ones given to them and the ones they added. Numbers nobody has are given out under Assign Work. */
+const MINE = `(c.assigned_to = ? OR c.owner_id = ? OR c.created_by = ?)`
 
 function mayWork(actor: any, r: Record<string, any>): boolean {
   if (canSeeAllColdCalls(actor)) return true
   const me = Number(actor.id)
-  if (Number(r.assigned_to) === me || Number(r.owner_id) === me || Number(r.created_by) === me) return true
-  return r.assigned_to == null && r.owner_id == null && r.list_id == null
+  return Number(r.assigned_to) === me || Number(r.owner_id) === me || Number(r.created_by) === me
 }
 
 /** What was reported on a number, kept call by call. */
@@ -430,7 +430,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
   app.get('/api/v1/cold-calling/:id/reports', async req => {
     const actor = req.user!
     if (actor.party_id) throw forbidden('Staff access required')
-    const row = q.get<Record<string, any>>(`SELECT * FROM cold_calls WHERE id = ? AND deleted_at IS NULL`, idOf((req.params as { id: string }).id))
+    const row = q.get<Record<string, any>>(`SELECT c.*, u.name AS assigned_to_name FROM cold_calls c LEFT JOIN users u ON u.id = c.assigned_to WHERE c.id = ? AND c.deleted_at IS NULL`, idOf((req.params as { id: string }).id))
     if (!row || !mayWork(actor, row)) throw notFound('Cold call record not found')
     return { ok: true, ...callHistory(row) }
   })
@@ -471,6 +471,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     const loan = parsed.loan_amount_aed ?? parsed.loanAmountAed ?? 0
     const propInterest = clampString(parsed.property_interest || parsed.propertyInterest || '', 160)
     const assignedTo = parsed.assigned_to ?? actor.id
+    assertMayGive(actor, assignedTo)
 
     const id = q.insert(
       `INSERT INTO cold_calls(
@@ -678,6 +679,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     }
     if (parsed.assigned_to !== undefined) {
       if (existing.list_id != null && !canSeeAllColdCalls(actor)) throw forbidden('Numbers of a calling list are assigned by a manager')
+      if ((parsed.assigned_to ?? null) !== (existing.assigned_to == null ? null : Number(existing.assigned_to))) assertMayGive(actor, parsed.assigned_to ?? null)
       push('assigned_to', parsed.assigned_to ?? null)
       push('owner_id', parsed.assigned_to ?? null)
     }
@@ -853,7 +855,8 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
           remarks,
           notes: `Converted from Cold Calling batch "${existing.list_name || 'Outbound'}" (#${existing.id})`,
         },
-        { user: actor },
+        // The lead goes to whoever has the number, also when somebody else saves it.
+        { user: actor, system: true },
       )
 
       q.run(
@@ -904,6 +907,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
       }
     })
 
+    if (outcome.lead && Number(outcome.lead.owner_id) !== Number(actor.id)) leadGiven(outcome.lead, null, actor)
     return reply.code(outcome.alreadyConverted ? 200 : 201).send({
       ok: true,
       ...outcome,
@@ -923,7 +927,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
       Number(existing.created_by) === Number(actor.id) ||
       Number(existing.assigned_to) === Number(actor.id)
     if (!canDelete) {
-      throw forbidden('Only the record owner, Team Manager, Operations Manager, Office Admin, or Co-Owner can delete this entry')
+      throw forbidden('Only the person who has this number, a manager, HR, the office admin or an Owner can delete it')
     }
 
     const now = nowIso()

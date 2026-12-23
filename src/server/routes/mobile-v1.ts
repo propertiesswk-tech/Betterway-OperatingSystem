@@ -1138,17 +1138,9 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
     need(req, 'crm', 'view')
-    const role = resolveBwRole(user)
-    const isLeadership =
-      isOwnerBwUser(user) ||
-      role === 'OFFICE_ADMIN' ||
-      role === 'TEAM_MANAGER' ||
-      role === 'OPERATIONS_MANAGER'
-    const res = listRecords(getDef('leads'), { pageSize: 150 }, reqCtx(req))
-    const rawLeads = isLeadership
-      ? res.rows
-      : res.rows.filter(l => Number(l.owner_id) === Number(user.id) || Number(l.created_by) === Number(user.id))
-    const leads = rawLeads.map(normalizeLeadDto)
+    // Only their own and the ones given to them, unless the person sees every lead (ownRowsClause).
+    const names = loadUserNameMap()
+    const leads = listRecords(getDef('leads'), { pageSize: 150 }, reqCtx(req)).rows.map((r): Record<string, any> => ({ ...normalizeLeadDto(r), assigned_to_name: names.get(Number(r.owner_id)) ?? null }))
     const today = todayStr()
     const todayCount = leads.filter(l => String(l.received_date_dubai) === today).length
     return { ok: true, leads, todayCount }
@@ -2051,7 +2043,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
       })
     }
 
-    const leadRows = isLead
+    const leadRows = isLead || role === 'HR_MANAGER'
       ? q.all<any>(
           `SELECT id, lead_no, company, status, target_community FROM leads WHERE deleted_at IS NULL AND (lower(COALESCE(lead_no,'')) LIKE ? OR lower(COALESCE(company,'')) LIKE ? OR lower(COALESCE(target_community,'')) LIKE ?) LIMIT 15`,
           like,

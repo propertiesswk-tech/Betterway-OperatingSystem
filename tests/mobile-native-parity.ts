@@ -89,7 +89,7 @@ const appJsonPath = path.join(MOBILE_DIR, 'app.json')
 assert.ok(fs.existsSync(appJsonPath), 'mobile-native/app.json must exist')
 const appJson = JSON.parse(readText(appJsonPath))
 assert.equal(appJson.expo.android.package, 'com.betterwaymortgages.os')
-assert.equal(appJson.expo.version, '4.13.0')
+assert.equal(appJson.expo.version, '4.14.0')
 assert.ok(appJson.expo.android.versionCode >= 53, `Expected versionCode >= 53, got ${appJson.expo.android.versionCode}`)
 assert.equal(appJson.expo.scheme, 'betterwayos')
 assert.equal(appJson.expo.userInterfaceStyle, 'light')
@@ -112,7 +112,7 @@ assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'patches/expo-callkit-telecom+1.0.
 // 3. package.json identity & Expo 58 dependencies
 const pkgJson = JSON.parse(readText(path.join(MOBILE_DIR, 'package.json')))
 assert.equal(pkgJson.name, 'betterway-mortgages-mobile')
-assert.equal(pkgJson.version, '4.13.0')
+assert.equal(pkgJson.version, '4.14.0')
 assert.doesNotMatch(
   fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/config.ts'), 'utf8'),
   /@betterwaymortgages\.com/,
@@ -188,7 +188,7 @@ assert.ok(
   'mobile-native/src/lib/shared/studio-recalc.ts must match src/shared/studio-recalc.ts, so previews recompute totals the same way',
 )
 
-for (const file of ['staff-reports.ts', 'attendance-month.ts', 'salary.ts', 'staff-follow-up.ts', 'case-groups.ts', 'enquiries.ts', 'expenses.ts', 'status-words.ts']) {
+for (const file of ['give-out.ts', 'staff-reports.ts', 'attendance-month.ts', 'salary.ts', 'staff-follow-up.ts', 'case-groups.ts', 'enquiries.ts', 'expenses.ts', 'status-words.ts']) {
   assert.ok(
     fs.readFileSync(path.join(ROOT, 'src/shared', file)).equals(fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/shared', file))),
     `mobile-native/src/lib/shared/${file} must match src/shared/${file}, so the app and the OS use the same words and rules`,
@@ -417,5 +417,5 @@ assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'src/app/(app)/social-media.tsx'))
 assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'src/app/(app)/apps.tsx')), 'mobile-native apps.tsx must exist')
 
 console.log(
-  `PASS: mobile-native-parity verified (${mobileTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, ${SHARED_FILES.length} shared math modules byte-identical, com.betterwaymortgages.os v4.13.0 build 66, zero SWK/vercel leakage).`,
+  `PASS: mobile-native-parity verified (${mobileTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, ${SHARED_FILES.length} shared math modules byte-identical, com.betterwaymortgages.os v4.14.0 build 67, zero SWK/vercel leakage).`,
 )

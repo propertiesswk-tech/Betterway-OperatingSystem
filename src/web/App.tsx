@@ -84,6 +84,7 @@ const MyAssignedDealsPage = lazy(() => import('./pages/bw/MyAssignedDealsPage').
 const CommandCenterPage = lazy(() => import('./pages/bw/CommandCenterPage').then((m) => ({ default: m.CommandCenterPage })));
 const MyTeamPage = lazy(() => import('./pages/bw/MyTeamPage').then((m) => ({ default: m.MyTeamPage })));
 const EnquiriesPage = lazy(() => import('./pages/bw/EnquiriesPage').then((m) => ({ default: m.EnquiriesPage })));
+const AssignWorkPage = lazy(() => import('./pages/bw/AssignWorkPage').then((m) => ({ default: m.AssignWorkPage })));
 const TeamLeadsPage = lazy(() => import('./pages/bw/TeamLeadsPage').then((m) => ({ default: m.TeamLeadsPage })));
 const MyExpensesPage = lazy(() => import('./pages/bw/MyExpensesPage').then((m) => ({ default: m.MyExpensesPage })));
 const CaseGroupsPage = lazy(() => import('./pages/bw/CaseGroupsPage').then((m) => ({ default: m.CaseGroupsPage })));
@@ -371,6 +372,7 @@ export function App() {
           <Route path="/onboarding-kits" element={<WrappedShellRoute><OnboardingKitsPage /></WrappedShellRoute>} />
           <Route path="/hr/wps" element={<WrappedShellRoute><TeamPage /></WrappedShellRoute>} />
           <Route path="/enquiries" element={<WrappedShellRoute><EnquiriesPage /></WrappedShellRoute>} />
+          <Route path="/assign-work" element={<WrappedShellRoute><AssignWorkPage /></WrappedShellRoute>} />
           <Route path="/team-leads" element={<WrappedShellRoute><TeamLeadsPage /></WrappedShellRoute>} />
           <Route path="/my-expenses" element={<WrappedShellRoute><MyExpensesPage /></WrappedShellRoute>} />
           <Route path="/case-groups" element={<WrappedShellRoute><CaseGroupsPage /></WrappedShellRoute>} />

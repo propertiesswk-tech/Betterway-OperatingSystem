@@ -20,7 +20,7 @@ export const ENQUIRY_DESK = 'crm.enquiries_desk'
 type Row = Record<string, any>
 const cut = (v: unknown, max: number) => String(v ?? '').replace(/\0/g, '').trim().slice(0, max)
 
-/** Everyone who answers enquiries: the marketing and IT team, the managers, the office admin and the Owners. */
+/** Everyone who answers enquiries: the marketing and IT team, HR, the managers, the office admin and the Owners. */
 export function enquiryHandlers(): SessionUser[] {
   return q
     .all<{ id: number }>(`SELECT id FROM users WHERE deleted_at IS NULL AND active = 1 AND party_id IS NULL ORDER BY id`)

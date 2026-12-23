@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
 
+import { PeopleList } from '@/components/give-to';
 import { Choice, Page, useJob } from '@/components/page';
 import { Badge, Button, Card, Field, Row, SectionHeader, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -38,6 +39,7 @@ function Conversation({ d, reload }: { d: EnquiryConversation; reload: () => Pro
   const [text, setText] = useState('');
   const [giving, setGiving] = useState(false);
   const [lead, setLead] = useState<{ name: string; phone: string; email: string } | null>(null);
+  const people = desk?.people ?? [];
   const base = `/enquiry-desk/${t.id}`;
   const post = (path: string, body: unknown) =>
     run(async () => {
@@ -120,8 +122,8 @@ function Conversation({ d, reload }: { d: EnquiryConversation; reload: () => Pro
       </Card>
 
       <SectionHeader title="This enquiry" />
-      {d.lead ? <Button title={`Lead ${d.lead.ref} · ${statusWord(d.lead.status)}`} icon="team" kind="secondary" onPress={() => router.push({ pathname: '/enquiry/[id]', params: { id: String(d.lead?.id) } })} /> : null}
-      {d.case ? <Button title={`Case ${d.case.ref}`} icon="folder" kind="secondary" onPress={() => router.push({ pathname: '/case-file/[id]', params: { id: String(d.case?.id) } })} /> : null}
+      {d.lead ? <Button title={`Lead ${d.lead.ref} · ${statusWord(d.lead.status)}`} icon="team" kind="secondary" disabled={!d.lead.open} onPress={() => router.push({ pathname: '/enquiry/[id]', params: { id: String(d.lead?.id) } })} /> : null}
+      {d.case ? <Button title={`Case ${d.case.ref}`} icon="folder" kind="secondary" disabled={!d.case.open} onPress={() => router.push({ pathname: '/case-file/[id]', params: { id: String(d.case?.id) } })} /> : null}
       {d.partner ? <Txt variant="caption" tone="muted">{`Partner ${d.partner.name} · ${d.partner.code} · ${d.partner.status}`}</Txt> : null}
       {!d.lead && !d.case && !d.partner && !lead ? <Button title="Add to leads" icon="personAdd" kind="gold" onPress={() => setLead({ name: /visitor/i.test(t.name) ? '' : t.name, phone: t.phone, email: t.email })} /> : null}
       {lead ? (
@@ -130,7 +132,7 @@ function Conversation({ d, reload }: { d: EnquiryConversation; reload: () => Pro
           <Field label="Phone" value={lead.phone} onChangeText={(v) => setLead({ ...lead, phone: v })} keyboardType="phone-pad" />
           <Field label="E-mail (optional)" value={lead.email} onChangeText={(v) => setLead({ ...lead, email: v })} keyboardType="email-address" autoCapitalize="none" />
           <Txt variant="caption" tone="faint">
-            A phone number we already have opens the lead we know. It is not added twice.
+            {`The lead goes to ${t.assignedName || 'you'}. A phone number we already have opens the lead we know. It is not added twice.`}
           </Txt>
           <Row>
             <Button title="Cancel" kind="secondary" onPress={() => setLead(null)} style={{ flex: 1 }} />
@@ -139,15 +141,10 @@ function Conversation({ d, reload }: { d: EnquiryConversation; reload: () => Pro
         </Card>
       ) : null}
       {giving ? (
-        <Choice
-          label="Who takes it?"
-          options={(desk?.people ?? []).map((p) => ({ value: String(p.id), label: p.id === desk?.me ? `${p.name} (me)` : p.name }))}
-          value={String(t.assignedTo ?? '')}
-          onChange={(v) => void post('assign', { userId: Number(v) }).then(() => setGiving(false))}
-        />
+        <PeopleList people={people} me={desk?.me ?? 0} chosen={t.assignedTo ? [t.assignedTo] : []} onTap={(p) => void post('assign', { userId: p.id }).then(() => setGiving(false))} />
       ) : null}
       <Row>
-        <Button title={t.assignedTo ? 'Give to someone else' : 'Choose who takes it'} kind="secondary" onPress={() => setGiving((x) => !x)} style={{ flex: 1 }} />
+        {people.length > 1 ? <Button title={t.assignedTo ? 'Give to someone else' : 'Choose who takes it'} kind="secondary" onPress={() => setGiving((x) => !x)} style={{ flex: 1 }} /> : null}
         {t.status === 'Closed' ? (
           <Button title="Open again" kind="secondary" loading={busy} onPress={() => void post('close', { reopen: true })} style={{ flex: 1 }} />
         ) : (

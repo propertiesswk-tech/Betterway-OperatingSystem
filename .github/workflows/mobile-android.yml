@@ -28,9 +28,9 @@ permissions:
   contents: read
 
 env:
-  APP_VERSION: '4.13.0'
+  APP_VERSION: '4.14.0'
   # Android versionCode matching mobile-native/app.json
-  APP_BUILD: '66'
+  APP_BUILD: '67'
 
 jobs:
   verify:

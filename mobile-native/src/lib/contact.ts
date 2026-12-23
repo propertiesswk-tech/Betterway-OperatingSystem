@@ -1,4 +1,4 @@
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 
 import { api } from './api';
 
@@ -22,4 +22,14 @@ export async function callClient(target: { to?: string; vaultId?: string | numbe
 
 export async function openWhatsApp(phone: string, text: string): Promise<void> {
   await Linking.openURL(`https://wa.me/${waDigits(phone)}?text=${encodeURIComponent(text)}`);
+}
+
+/** Calls or messages a number of the call sheet. The server checks the UAE marketing rules (hours, do not call, call limits) first. */
+export async function startContact(id: number, channel: 'call' | 'message'): Promise<void> {
+  try {
+    const { dial } = await api<{ dial: string }>(`/cold-calling/${id}/start`, { body: { channel } });
+    await Linking.openURL(channel === 'call' ? `tel:${dial.replace(/[^\d+*#]/g, '')}` : `https://wa.me/${waDigits(dial)}`);
+  } catch (err) {
+    Alert.alert(channel === 'call' ? 'Do not call now' : 'Do not message now', (err as Error).message);
+  }
 }

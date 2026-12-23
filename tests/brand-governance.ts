@@ -168,7 +168,7 @@ assert.equal(canAccessAdminLogic(advisor1), false)
 assert.equal(canUseAdvisorDesk(advisor1), true)
 assert.equal(canUseAdvisorDesk(teamMgr), true)
 assert.equal(canUseAdvisorDesk(opsMgr), true)
-assert.equal(canUseAdvisorDesk(hrMgr), false)
+assert.equal(canUseAdvisorDesk(hrMgr), true, 'every department calls and takes leads forward')
 
 assert.equal(canAccessClientVault(owner1), true)
 assert.equal(canAccessClientVault(admin), true)

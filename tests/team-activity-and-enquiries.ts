@@ -219,7 +219,7 @@ try {
     assert.equal(alerts(owner.id, 'New website enquiry'), 1)
     assert.equal(alerts(a1.id, 'New website enquiry'), 0)
     assert.equal(alerts(it.id, 'New website enquiry'), 1, 'the IT and marketing team is told too')
-    assert.equal((await call(a1, 'GET', '/api/v1/enquiry-desk')).status, 403)
+    assert.equal((await call(a1, 'GET', '/api/v1/enquiry-desk')).json.threads.length, 0, 'an advisor sees only the enquiries given to them')
     const inbox = await call(manager, 'GET', '/api/v1/enquiry-desk?show=waiting')
     assert.equal(inbox.status, 200, inbox.body)
     assert.equal(inbox.json.threads.length, 1)

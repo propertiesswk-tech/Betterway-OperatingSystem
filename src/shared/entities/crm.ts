@@ -191,7 +191,7 @@ export const crm: EntityDef[] = [
       S('source', 'Source', LEAD_SOURCES, { list: true }),
       S('marketing_consent', 'Agrees to receive marketing (PDPL)', ['Unknown', 'Opted in', 'Opted out'], { default: 'Unknown' }),
       R('campaign_id', 'Campaign', 'campaigns'),
-      R('owner_id', 'Assigned Advisor', 'users', { list: true }),
+      R('owner_id', 'Assigned to', 'users', { list: true }),
       S('interest', 'Mortgage Purpose', MORTGAGE_MODES, { list: true }),
       S('residency', 'Residency', ['expat_resident', 'uae_national', 'non_resident'], { default: 'expat_resident', list: true }),
       S('employment_type', 'Employment Profile', ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident_salaried', 'non_resident_self_employed'], {

@@ -33,7 +33,7 @@ export default function EnquiriesScreen() {
   const res = useApi<EnquiryDesk>(`/enquiry-desk?show=${show}&source=${source}&q=${encodeURIComponent(q)}`, { pollMs: 60_000, areas: ['enquiries'] });
   const d = res.data;
   return (
-    <Page title="Enquiries" subtitle="From the website, live chat, the Partner Hub and the client portal. Whoever waits an hour without an answer is brought up again." feed={res}>
+    <Page title="Enquiries" subtitle={d && !d.all ? 'The enquiries given to you. Answer them, call the client and take them forward.' : 'From the website, live chat, the Partner Hub and the client portal. Whoever waits an hour without an answer is brought up again.'} feed={res}>
       <Choice<Show>
         scroll
         value={show}
@@ -41,7 +41,7 @@ export default function EnquiriesScreen() {
         options={[
           { value: 'waiting', label: 'Waiting for an answer', count: d?.counts.waiting },
           { value: 'open', label: 'All open', count: d?.counts.open },
-          { value: 'mine', label: 'Mine', count: d?.counts.mine },
+          ...(d?.all ? [{ value: 'mine' as const, label: 'Mine', count: d.counts.mine }] : []),
           { value: 'closed', label: 'Closed', count: d?.counts.closed },
         ]}
       />

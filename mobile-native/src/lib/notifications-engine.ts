@@ -224,6 +224,7 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null, current
     if (clean.includes('tab=teams')) return '/team-builder';
     return '/my-team';
   }
+  if (clean.startsWith('/assign-work')) return '/assign-work';
   if (clean.startsWith('/team-leads')) return '/team-leads';
   if (clean.startsWith('/case-groups')) {
     const group = /[?&]group=(\d+)/.exec(clean);

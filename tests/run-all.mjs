@@ -34,6 +34,7 @@ const SUITES = auditOnly
       'tests/salaries.ts',
       'tests/staff-follow-up.ts',
       'tests/case-groups.ts',
+      'tests/assign-work.ts',
       'tests/app-os-sync.ts',
       'tests/academy-content.ts',
       'tests/record-files.ts',

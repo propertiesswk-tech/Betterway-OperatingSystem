@@ -11,7 +11,7 @@ import { callAiOmniRouter } from '../integrations/ai-omni-router'
 import { maskPiiForLlm } from '../lib/pii-shield'
 import { renderHtmlPdf } from '../lib/pdf-chromium'
 import { can } from '../engine'
-import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import { isOwnerBwUser, ownCasesOnly, ownLeadsOnly, resolveBwRole } from '../../shared/bw-staff-access'
 import { cleanDocumentHtml } from './studio'
 import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
 import { body, idOf } from './helpers'
@@ -220,14 +220,12 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
   app.post('/api/utilities/search', async req => {
     const user = req.user!
     if (user.party_id) throw forbidden('Global internal search is for Betterway staff only')
-    const role = resolveBwRole(user)
-    const isAdvisor = !isOwnerBwUser(user) && role === 'ADVISOR'
 
     const b = body<{ q?: string }>(req)
     const term = `%${String(b.q ?? '').trim()}%`
 
     const cases = can(user, 'mortgage', 'view')
-      ? isAdvisor
+      ? ownCasesOnly(user)
         ? q.all(
             `SELECT id, case_no, client_name, stage FROM mortgage_cases
              WHERE deleted_at IS NULL AND (advisor_id = ? OR created_by = ?)
@@ -246,7 +244,7 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
       : []
 
     const leads = can(user, 'crm', 'view')
-      ? isAdvisor
+      ? ownLeadsOnly(user)
         ? q.all(
             `SELECT id, lead_no, company, status FROM leads
              WHERE deleted_at IS NULL AND (owner_id = ? OR created_by = ?)

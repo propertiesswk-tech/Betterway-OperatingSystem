@@ -2,6 +2,7 @@
 // Every path that creates or changes a task (home board, mobile API, generic records) calls these,
 // so the assignee gets a pop-up the moment work is given to them, and the creator when it is done.
 import { q } from '../db'
+import { assertMayGive, leadGiven } from './give-out'
 import { registerEngineCallbacks, registerEntityHooks, type Rec } from '../engine'
 import { notify, notifyLeadership } from '../notify'
 import { bad, forbidden, notFound } from '../util'
@@ -119,6 +120,8 @@ export function registerTaskAlerts(): void {
   registered = true
   registerEngineCallbacks({
     notifyLeadership: (title, body, link, kind) => notifyLeadership(title, body, link, kind),
+    mayGiveLead: assertMayGive,
+    leadGiven,
     caseMoved: (rec, by) => caseGroupEvent([rec.permanent_ref, rec.case_no], `The case is now at: ${findPipelineStageDef(rec.stage).label}`, by),
   })
   registerEntityHooks('tasks', {

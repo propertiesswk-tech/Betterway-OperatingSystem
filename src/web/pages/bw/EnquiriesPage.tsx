@@ -2,26 +2,29 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Inbox, Mail, MessageCircle, Phone, Send } from 'lucide-react';
 import { ENQUIRY_ANSWER_WAYS, type EnquiryMessageDto, type EnquiryThreadDto, waitingLabel } from '@shared/enquiries';
+import type { GivePerson } from '@shared/give-out';
 import { apiGet, apiPost } from '../../lib/api';
 import { fmtDateTime, fmtRelativeTime } from '../../lib/format';
 import { extractErrorMessage } from '../../lib/http-messages';
 import { useLiveReload } from '../../lib/live';
 import { useToast } from '../../lib/toast';
+import { PeopleOptions } from '../../components/staff/give-to';
 import { AREA, Chips, Field, INPUT, MUTED, Pill, type Tone } from '../../components/staff/bits';
 import { ActionButton, EmptyState, ErrorBox, ModalDialog, PageHeader, SkeletonRows } from '../../ui/kit';
 
 interface Desk {
   me: number;
+  all: boolean;
   threads: EnquiryThreadDto[];
   counts: { waiting: number; open: number; mine: number; closed: number };
-  people: Array<{ id: number; name: string }>;
+  people: GivePerson[];
   sources: Array<{ value: string; label: string }>;
 }
 interface Conversation {
   thread: EnquiryThreadDto;
   messages: EnquiryMessageDto[];
-  lead: { id: number; ref: string; status: string; owner: string; next: string | null } | null;
-  case: { id: number; ref: string } | null;
+  lead: { id: number; ref: string; status: string; owner: string; next: string | null; open: boolean } | null;
+  case: { id: number; ref: string; open: boolean } | null;
   partner: { id: number; name: string; code: string; status: string } | null;
 }
 type Show = 'waiting' | 'open' | 'mine' | 'closed';
@@ -69,7 +72,7 @@ export function EnquiriesPage() {
       <PageHeader
         eyebrow="Leads"
         title="Enquiries"
-        subtitle="Everything people send us from the website, live chat, the Partner Hub and the client portal. Whoever waits an hour without an answer is brought up again."
+        subtitle={desk && !desk.all ? 'The enquiries given to you. Answer them, call the client and take them forward.' : 'Everything people send us from the website, live chat, the Partner Hub and the client portal. Whoever waits an hour without an answer is brought up again.'}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Chips<Show>
@@ -79,7 +82,7 @@ export function EnquiriesPage() {
           options={[
             { value: 'waiting', label: 'Waiting for an answer', count: desk?.counts.waiting },
             { value: 'open', label: 'All open', count: desk?.counts.open },
-            { value: 'mine', label: 'Mine', count: desk?.counts.mine },
+            ...(desk?.all ? [{ value: 'mine' as const, label: 'Mine', count: desk.counts.mine }] : []),
             { value: 'closed', label: 'Closed', count: desk?.counts.closed },
           ]}
         />
@@ -198,19 +201,22 @@ function ConversationView({ id, desk, onBack, onChanged }: { id: number; desk: D
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="Who handles it" value={t.assignedTo ?? ''} disabled={busy} onChange={(e) => void run(() => apiPost(`/api/v1/enquiry-desk/${id}/assign`, { userId: Number(e.target.value) }), 'Handed over')} className="h-8 rounded-lg border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-[var(--bwos-surface,#FFFFFF)] px-2 text-xs">
-              <option value="" disabled>Nobody yet</option>
-              {desk.people.map((p) => <option key={p.id} value={p.id}>{p.id === desk.me ? `${p.name} (me)` : p.name}</option>)}
-            </select>
+            {desk.people.length > 1 ? (
+              <select aria-label="Who handles it" value={t.assignedTo ?? ''} disabled={busy} onChange={(e) => void run(() => apiPost(`/api/v1/enquiry-desk/${id}/assign`, { userId: Number(e.target.value) }), 'Handed over')} className="h-8 rounded-lg border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-[var(--bwos-surface,#FFFFFF)] px-2 text-xs">
+                <option value="" disabled>Nobody yet</option>
+                {t.assignedTo && !desk.people.some((p) => p.id === t.assignedTo) ? <option value={t.assignedTo}>{t.assignedName}</option> : null}
+                <PeopleOptions people={desk.people} me={desk.me} />
+              </select>
+            ) : null}
             {t.status === 'Closed'
               ? <ActionButton size="sm" loading={busy} onClick={() => void run(() => apiPost(`/api/v1/enquiry-desk/${id}/close`, { reopen: true }), 'Opened again')}>Open again</ActionButton>
               : <ActionButton size="sm" loading={busy} onClick={() => void run(() => apiPost(`/api/v1/enquiry-desk/${id}/close`, {}), 'Closed')}>Close</ActionButton>}
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          {data.lead ? <Link to={`/e/leads/${data.lead.id}`} className="rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] px-2.5 py-1.5 font-semibold hover:underline">Lead {data.lead.ref} · {data.lead.status}{data.lead.owner ? ` · ${data.lead.owner}` : ''}</Link> : null}
-          {data.case ? <Link to={`/coordinator?case=${data.case.id}`} className="rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] px-2.5 py-1.5 font-semibold hover:underline">Case {data.case.ref}</Link> : null}
-          {data.partner ? <Link to="/partners" className="rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] px-2.5 py-1.5 font-semibold hover:underline">Partner {data.partner.name} · {data.partner.status}</Link> : null}
+          {data.lead ? <Chip to={data.lead.open ? `/e/leads/${data.lead.id}` : ''}>Lead {data.lead.ref} · {data.lead.status}{data.lead.owner ? ` · ${data.lead.owner}` : ''}</Chip> : null}
+          {data.case ? <Chip to={data.case.open ? `/coordinator?case=${data.case.id}` : ''}>Case {data.case.ref}</Chip> : null}
+          {data.partner ? <Chip to={desk.all ? '/partners' : ''}>Partner {data.partner.name} · {data.partner.status}</Chip> : null}
           {!data.lead && !data.case && !data.partner ? <ActionButton size="sm" variant="gold" onClick={() => setMakingLead(true)}>Add to leads</ActionButton> : null}
         </div>
       </header>
@@ -252,20 +258,35 @@ function ConversationView({ id, desk, onBack, onChanged }: { id: number; desk: D
           <ActionButton type="submit" variant="primary" loading={busy} icon={<Send className="w-3.5 h-3.5" />}>{mode === 'reply' ? 'Send reply' : mode === 'outside' ? 'Record answer' : 'Save note'}</ActionButton>
         </div>
       </form>
-      {makingLead ? <LeadDialog t={t} onClose={() => setMakingLead(false)} onSave={async (b) => { if (await run(() => apiPost(`/api/v1/enquiry-desk/${id}/lead`, b), 'Added to leads')) setMakingLead(false); }} busy={busy} /> : null}
+      {makingLead ? <LeadDialog t={t} desk={desk} onClose={() => setMakingLead(false)} onSave={async (b) => { if (await run(() => apiPost(`/api/v1/enquiry-desk/${id}/lead`, b), 'Added to leads')) setMakingLead(false); }} busy={busy} /> : null}
     </div>
   );
 }
 
-function LeadDialog({ t, busy, onClose, onSave }: { t: EnquiryThreadDto; busy: boolean; onClose: () => void; onSave: (b: { name: string; phone: string; email: string }) => void }) {
+/** What the enquiry belongs to; a link when this person may open it. */
+function Chip({ to, children }: { to: string; children: React.ReactNode }) {
+  const look = 'rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] px-2.5 py-1.5 font-semibold';
+  return to ? <Link to={to} className={`${look} hover:underline`}>{children}</Link> : <span className={look}>{children}</span>;
+}
+
+function LeadDialog({ t, desk, busy, onClose, onSave }: { t: EnquiryThreadDto; desk: Desk; busy: boolean; onClose: () => void; onSave: (b: { name: string; phone: string; email: string; userId?: number }) => void }) {
   const [f, setF] = useState({ name: t.name === 'Website visitor' ? '' : t.name, phone: t.phone, email: t.email });
+  const [who, setWho] = useState(String(t.assignedTo ?? desk.me));
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (
     <ModalDialog open onClose={onClose} title="Add to leads" subtitle="A phone number we already have opens the lead we know. It is not added twice." maxWidth="max-w-md">
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSave(f); }}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSave({ ...f, userId: Number(who) || undefined }); }}>
         <Field label="Client’s name"><input required minLength={2} value={f.name} onChange={set('name')} className={INPUT} /></Field>
         <Field label="Phone"><input required type="tel" minLength={7} value={f.phone} onChange={set('phone')} className={INPUT} /></Field>
         <Field label="E-mail (optional)"><input type="email" value={f.email} onChange={set('email')} className={INPUT} /></Field>
+        {desk.people.length > 1 ? (
+          <Field label="Who takes it forward">
+            <select value={who} onChange={(e) => setWho(e.target.value)} className={INPUT}>
+              {t.assignedTo && !desk.people.some((p) => p.id === t.assignedTo) ? <option value={t.assignedTo}>{t.assignedName}</option> : null}
+              <PeopleOptions people={desk.people} me={desk.me} />
+            </select>
+          </Field>
+        ) : null}
         <div className="flex justify-end gap-2"><ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" variant="primary" loading={busy}>Add to leads</ActionButton></div>
       </form>
     </ModalDialog>

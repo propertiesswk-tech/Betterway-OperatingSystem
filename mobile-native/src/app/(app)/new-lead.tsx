@@ -3,12 +3,14 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Alert, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useGivesWork, WhoTakes } from '@/components/give-to';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
 import { Button, Card, Chip, Field, ProgressBar, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { aed, dayLabel, shiftDate, todayDubai } from '@/lib/format';
 import { CARD_LIMIT_FACTOR } from '@/lib/shared/eligibility';
+import type { GivePerson } from '@/lib/shared/give-out';
 import { space, useTheme } from '@/lib/theme';
 
 // Option lists match the leads record in src/shared/entities/crm.ts.
@@ -181,6 +183,8 @@ export default function NewLead() {
   const [f, setF] = useState<Form>(() => ({ ...EMPTY, followUp: shiftDate(todayDubai(), 1) }));
   const [noLiabilities, setNoLiabilities] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [who, setWho] = useState<GivePerson | null>(null);
+  const gives = useGivesWork();
   const set = (k: keyof Form) => (v: string) => setF((p) => ({ ...p, [k]: v }));
   const pick = (k: keyof Form, v: string) => setF((p) => ({ ...p, [k]: p[k] === v ? '' : v }));
 
@@ -254,7 +258,7 @@ export default function NewLead() {
           referrer_phone: text(f.referrerPhone),
           partner_ref: text(f.partnerRef),
           marketing_consent: f.consent,
-          owner_id: user?.id ? Number(user.id) : undefined,
+          owner_id: who?.id ?? (user?.id ? Number(user.id) : undefined),
           employment_type: f.profile,
           employer_name: text(f.employer),
           job_title: text(f.jobTitle),
@@ -338,7 +342,7 @@ export default function NewLead() {
       <View style={{ gap: space.xs }}>
         <Txt variant="title">Add a lead</Txt>
         <Txt variant="caption" tone="muted">
-          Fill in everything the case needs. It is saved to your enquiries and only you and your managers see it.
+          Fill in everything the case needs. Only the person who takes it forward, HR and the managers see it.
         </Txt>
       </View>
       <Card>
@@ -518,6 +522,7 @@ export default function NewLead() {
       </Row>
 
       <Section title="7. Follow-up" />
+      {gives ? <WhoTakes label="Who takes it forward" name={who?.name ?? `${user?.name ?? 'Me'} (me)`} value={who?.id ?? (Number(user?.id) || null)} onChange={setWho} /> : null}
       {group(
         `Next follow-up *${f.followUp ? ` · ${dayLabel(f.followUp)}` : ''}`,
         <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>

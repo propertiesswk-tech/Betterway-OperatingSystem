@@ -39,6 +39,7 @@ export default function AppLayout() {
       <Stack.Screen name="staff-follow-up" options={{ title: '' }} />
       <Stack.Screen name="staff-question/[id]" options={{ title: '' }} />
       <Stack.Screen name="team-leads" options={{ title: '' }} />
+      <Stack.Screen name="assign-work" options={{ title: '' }} />
       <Stack.Screen name="attendance-sheet" options={{ title: '' }} />
       <Stack.Screen name="case-groups" options={{ title: '' }} />
       <Stack.Screen name="case-group/[id]" options={{ title: '' }} />
