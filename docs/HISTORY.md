@@ -6,6 +6,9 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **App downloads over 32 MB, and nothing personal kept in between:**
+  - Google Cloud Run refuses an answer of 32 MB or more that states its size, and both app files are larger. The server now sends large files in pieces (`src/server/app.ts`).
+  - Answers of the system carry `private, no-store`, and the Cloudflare Worker stores only the fixed design files.
 - **Nightly backup and rate update run by themselves; phone apps 4.11.1 (build 64) and 1.3.6 (build 15):**
   - **Nightly backup** (`src/server/domain/daily-backup.ts`): the live server saves the Master Excel workbook in private storage after midnight, tries again every hour if it fails and tells the Owners. *Backups & Excel Export* shows when the last copy was saved.
   - **Bank rates** (`runRatesUpdateIfDue` in `src/server/routes/rates.ts`): the server checks every hour whether a new EIBOR is due. The outside timer had been refused on every run, left out Fridays, and ran before the new rate came out.
