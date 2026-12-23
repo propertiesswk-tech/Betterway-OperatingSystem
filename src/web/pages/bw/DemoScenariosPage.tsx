@@ -187,13 +187,13 @@ export function DemoScenariosPage() {
                     }}
                     className="text-[11px] font-bold text-[#0E6954] inline-flex items-center gap-1 hover:underline cursor-pointer"
                   >
-                    <Eye className="w-3.5 h-3.5" /> Deep-Dive Modal
+                    <Eye className="w-3.5 h-3.5" /> See details
                   </button>
                   <Link
                     to={buildMortgageDeskLaunchUrl(s)}
                     className="px-2.5 py-1 rounded-lg bg-[#0E6954] text-white text-[11px] font-bold inline-flex items-center gap-1"
                   >
-                    <Play className="w-3 h-3" /> Launch Desk
+                    <Play className="w-3 h-3" /> Practise this case
                   </Link>
                 </div>
               </SpotlightSurface>
@@ -260,11 +260,11 @@ export function DemoScenariosPage() {
             </div>
             <div className="flex gap-2 pt-2">
               <CorporateActionButton variant="secondary" size="sm" className="flex-1" icon={<Eye className="w-3.5 h-3.5" />} onClick={() => setModalScenario(active)}>
-                Deep Dive
+                See details
               </CorporateActionButton>
               <Link to={buildMortgageDeskLaunchUrl(active)} className="flex-1">
                 <CorporateActionButton variant="primary" size="sm" className="w-full" icon={<Play className="w-3.5 h-3.5" />}>
-                  Launch in Eligibility & Bank Offers
+                  Practise this case
                 </CorporateActionButton>
               </Link>
             </div>
@@ -292,7 +292,7 @@ export function DemoScenariosPage() {
                 type="button"
                 onClick={() => setModalScenario(null)}
                 className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer"
-                aria-label="Close modal"
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -359,7 +359,7 @@ export function DemoScenariosPage() {
               </CorporateActionButton>
               <Link to={buildMortgageDeskLaunchUrl(modalScenario)}>
                 <CorporateActionButton variant="primary" size="sm" icon={<Play className="w-3.5 h-3.5" />}>
-                  Launch & Prefill in Eligibility & Bank Offers
+                  Practise this case
                 </CorporateActionButton>
               </Link>
             </div>

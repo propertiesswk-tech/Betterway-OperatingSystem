@@ -170,7 +170,7 @@ export function ProfilePage() {
                 className="w-full h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <ActionButton type="submit" variant="danger" size="sm">
-                Disable 2FA
+                Turn off the sign-in code
               </ActionButton>
             </form>
           ) : totpSecret ? (
@@ -198,12 +198,12 @@ export function ProfilePage() {
                 className="w-full h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <ActionButton type="submit" variant="primary" size="sm">
-                Verify & Activate 2FA
+                Turn on
               </ActionButton>
             </form>
           ) : (
             <ActionButton variant="secondary" size="sm" onClick={startTotp}>
-              Configure Authenticator App
+              Set up the sign-in code app
             </ActionButton>
           )}
         </SectionCard>
@@ -242,7 +242,7 @@ export function ProfilePage() {
                   type="button"
                   onClick={() => apiDelete(`/api/auth/sessions/${encodeURIComponent(String(s.id))}`).then(loadSessions)}
                   className="text-rose-600 p-1 cursor-pointer"
-                  aria-label="Revoke session"
+                  aria-label="Sign out this device"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

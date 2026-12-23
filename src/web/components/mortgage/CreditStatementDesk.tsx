@@ -310,7 +310,7 @@ export function CreditStatementDesk({
           onClick={openCombinedAuditStudio}
           data-testid="open-credit-audit-studio"
         >
-          Combined Credit Audit Report
+          Full credit report
         </CorporateActionButton>
       </div>
 

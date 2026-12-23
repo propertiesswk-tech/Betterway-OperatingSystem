@@ -54,7 +54,7 @@ export function MarketPage() {
             icon={<RefreshCw className="w-3.5 h-3.5" />}
             onClick={() => load(true)}
           >
-            Sync Live CBUAE
+            Get the latest rates
           </ActionButton>
         }
       />

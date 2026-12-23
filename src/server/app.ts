@@ -78,6 +78,7 @@ import { registerLiveDataPings } from './lib/live-data'
 import { coldCallingRoutes } from './routes/cold-calling'
 import { attendanceSheetRoutes } from './routes/attendance-sheet'
 import { callingListRoutes } from './routes/calling-lists'
+import { brandKitRoutes } from './routes/brand-kit'
 import { enquiryDeskRoutes } from './routes/enquiry-desk'
 import { staffMoneyRoutes } from './routes/staff-money'
 import { teamDeskRoutes } from './routes/team-desk'
@@ -775,6 +776,7 @@ export async function buildApp(
   await app.register(coldCallingRoutes)
   await app.register(callingListRoutes)
   await app.register(enquiryDeskRoutes)
+  await app.register(brandKitRoutes)
   await app.register(teamDeskRoutes)
   await app.register(staffMoneyRoutes)
   await app.register(attendanceSheetRoutes)

@@ -184,6 +184,8 @@ export function resolveRequiredApiPermission(
     // Everyone reads their own warnings; the handler shows all of them only to HR, Office Admin and Owners.
     (pathOnly === '/api/warnings' && method === 'GET') ||
     (pathOnly === '/api/v1/onboarding-kits' && method === 'GET') ||
+    // Everyone sees and saves the business cards and posts; the handler refuses clients and partners.
+    (matchPrefix(pathOnly, '/api/v1/brand-kit') && method === 'GET') ||
     (pathOnly === '/api/team' && method === 'GET') ||
     (pathOnly === '/api/v1/rates/live' && method === 'GET') ||
     (pathOnly === '/api/integrations/ai-omni' && method === 'GET')

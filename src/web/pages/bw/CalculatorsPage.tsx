@@ -446,7 +446,7 @@ export function CalculatorsPage() {
         },
         {
           id: 'amort-schedule',
-          title: 'Year-by-Year Amortization Schedule',
+          title: 'By year Amortization Schedule',
           type: 'table',
           headers: ['Year', 'Rate %', 'Monthly EMI', 'Principal Paid', 'Interest Paid', 'Closing Balance'],
           rows: amort.yearlySchedule.map((y) => [
@@ -499,7 +499,7 @@ export function CalculatorsPage() {
               icon={<FileText className="w-3.5 h-3.5" />}
               onClick={openBrandedCalcStudio}
             >
-              Branded Export Studio
+              Print, PDF or Word
             </CorporateActionButton>
           </div>
         }
@@ -542,7 +542,7 @@ export function CalculatorsPage() {
             }
           }}
         >
-          Sync Live CBUAE Rates
+          Get the latest rates
         </CorporateActionButton>
       </div>
 
@@ -876,9 +876,9 @@ export function CalculatorsPage() {
         </SectionCard>
       </div>
 
-      {/* Full Year-by-Year AND Month-by-Month Amortization Schedule */}
+      {/* Full By year AND By month Amortization Schedule */}
       <SectionCard
-        title="Complete Amortization Schedule (Year-by-Year & Month-by-Month)"
+        title="Complete Amortization Schedule (By year & By month)"
         subtitle={`Principal ${fmtMoney(amort.loanAed)} (${principalSharePct}%) vs Lifetime Interest ${fmtMoney(amort.totalInterestAed)} (${100 - principalSharePct}%)`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -887,8 +887,8 @@ export function CalculatorsPage() {
               value={schedView}
               onChange={setSchedView}
               tabs={[
-                { id: 'yearly', label: 'Year-by-Year', count: amort.yearlySchedule.length },
-                { id: 'monthly', label: 'Month-by-Month', count: monthlySchedule.length },
+                { id: 'yearly', label: 'By year', count: amort.yearlySchedule.length },
+                { id: 'monthly', label: 'By month', count: monthlySchedule.length },
               ]}
             />
             {schedView === 'monthly' && (

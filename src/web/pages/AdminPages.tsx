@@ -262,19 +262,19 @@ export function AdminSettingsPage() {
         tabs={[
           {
             id: 'identity',
-            label: 'UAE Corporate Identity & Licensing',
+            label: 'Company details',
             icon: <Building2 className="w-3.5 h-3.5" />,
             testId: 'settings-tab-identity',
           },
           {
             id: 'duty',
-            label: 'UAE Duty Timings & Work Week',
+            label: 'Working hours',
             icon: <Clock className="w-3.5 h-3.5" />,
             testId: 'settings-tab-duty',
           },
           {
             id: 'hr',
-            label: 'UAE Labour Law HR & Payroll',
+            label: 'Leave and pay',
             icon: <Users className="w-3.5 h-3.5" />,
             testId: 'settings-tab-hr',
           },
@@ -906,10 +906,10 @@ export function AdminBackupPage() {
               icon={<Download className="w-3.5 h-3.5" />}
               onClick={() => downloadAuthFile('/api/utilities/master-backup-excel', 'Betterway-Master-Backup.xlsx')}
             >
-              Export Master Excel
+              Download everything in Excel
             </ActionButton>
             <ActionButton variant="primary" size="sm" loading={busy} icon={<Database className="w-3.5 h-3.5" />} onClick={triggerBackup}>
-              Generate & Download Snapshot
+              Make a backup and download
             </ActionButton>
           </div>
         }

@@ -574,7 +574,7 @@ export function UiCustomiserProvider({ children }: { children: React.ReactNode }
         >
           <span className="inline-flex items-center gap-1.5 font-bold text-[#D7B158]">
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            Edit UI Mode Active
+            Editing the layout
           </span>
           <span className="hidden sm:inline text-white/75 text-[11px]">
             Click any gold-framed card or section to rename or hide
@@ -587,7 +587,7 @@ export function UiCustomiserProvider({ children }: { children: React.ReactNode }
               className="h-7 px-3 rounded-lg bg-[#0E6954] hover:bg-[#0b5645] text-white font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
             >
               <Save className="w-3.5 h-3.5" />
-              {saving ? 'Saving…' : dirty ? 'Save to Workspace' : 'Saved'}
+              {saving ? 'Saving…' : dirty ? 'Save for everyone' : 'Saved'}
             </button>
             <button
               type="button"

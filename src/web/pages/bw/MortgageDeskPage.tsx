@@ -223,7 +223,7 @@ export function MortgageDeskPage() {
   >([]);
 
 
-  // Collapsible Custom Policy Overrides Panel (Desk 1)
+  // Collapsible Custom Change the rules Panel (Desk 1)
   const [showOverrides, setShowOverrides] = useState(false);
 
   const [expandedSlotIdx, setExpandedSlotIdx] = useState<number | null>(null);
@@ -479,7 +479,7 @@ export function MortgageDeskPage() {
               icon={blindMode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               onClick={() => setBlindMode((v) => !v)}
             >
-              {blindMode ? 'Blind-Bank ON' : 'Named Banks'}
+              {blindMode ? 'Bank names hidden' : 'Bank names shown'}
             </CorporateActionButton>
             {permanentRef && (
               <Link to={`/coordinator?ref=${encodeURIComponent(permanentRef)}`}>
@@ -524,7 +524,7 @@ export function MortgageDeskPage() {
             }
           }}
         >
-          Sync Live CBUAE Rates
+          Get the latest rates
         </CorporateActionButton>
       </div>
 
@@ -533,10 +533,10 @@ export function MortgageDeskPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'eligibility', label: '1. CBUAE Eligibility', count: all24EligRows.length, testId: 'tab-eligibility' },
+          { id: 'eligibility', label: '1. Eligibility', count: all24EligRows.length, testId: 'tab-eligibility' },
           { id: 'proposal', label: '2. 2–3 Bank Proposal Studio', count: activeProposalSlots.length, testId: 'tab-proposal' },
-          { id: 'dbr', label: '3. Credit & Statement Desk', testId: 'tab-dbr' },
-          { id: 'rates', label: '4. Live Rates Admin', count: UAE_BANKS.length, testId: 'tab-rates' },
+          { id: 'dbr', label: '3. Credit and statements', testId: 'tab-dbr' },
+          { id: 'rates', label: '4. Bank rates', count: UAE_BANKS.length, testId: 'tab-rates' },
           { id: 'valuations', label: '5. Valuations', count: valuations.length, testId: 'tab-valuations' },
         ]}
       />
@@ -776,7 +776,7 @@ export function MortgageDeskPage() {
                   className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#D7B158]/50 bg-[#FAF5E8] text-[#8A6518] font-bold cursor-pointer"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
-                  Policy Overrides {activeSummary.appliedRules.hasCustomOverrides ? '(Active)' : ''}
+                  Change the rules {activeSummary.appliedRules.hasCustomOverrides ? '(Active)' : ''}
                   {showOverrides ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </button>
               )}
@@ -799,7 +799,7 @@ export function MortgageDeskPage() {
                     icon={<ArrowRight className="w-3.5 h-3.5" />}
                     onClick={pushTopBanksToProposal}
                   >
-                    Push to 3-Bank Proposal
+                    Use in the bank comparison
                   </CorporateActionButton>
                   <CorporateActionButton
                     data-testid="run-eligibility-btn"
@@ -809,7 +809,7 @@ export function MortgageDeskPage() {
                     icon={<Calculator className="w-3.5 h-3.5" />}
                     onClick={runEligibility}
                   >
-                    Run CBUAE Eligibility
+                    Check eligibility
                   </CorporateActionButton>
                 </>
               )}
@@ -836,17 +836,17 @@ export function MortgageDeskPage() {
             </div>
           </div>
 
-          {/* Collapsible Custom Policy Overrides Panel */}
+          {/* Collapsible Custom Change the rules Panel */}
           {tab === 'eligibility' && showOverrides && (
             <div className="mt-4 pt-4 border-t border-[#D7B158]/40 bg-[#FAF9F4] -mx-4 px-4 pb-3 space-y-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-[#070E1A]">CBUAE & Bank Policy Overrides (Live Recalculation)</span>
+                <span className="font-bold text-[#070E1A]">Rules used for this calculation</span>
                 <button
                   type="button"
                   onClick={() => patchDesk(STANDARD_POLICY)}
                   className="text-[11px] font-semibold text-[#0E6954] underline cursor-pointer"
                 >
-                  Reset to CBUAE Standard
+                  Back to the Central Bank rules
                 </button>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
@@ -1111,7 +1111,7 @@ export function MortgageDeskPage() {
                   icon={<FileText className="w-3.5 h-3.5" />}
                   onClick={openEligibilityStudio}
                 >
-                  Edit / Hide / Export PDF
+                  Edit, print or PDF
                 </CorporateActionButton>
               </div>
             }
@@ -1234,8 +1234,8 @@ export function MortgageDeskPage() {
 
           {/* Bank Slot Pickers & Per-Bank Overrides */}
           <SectionCard
-            title={`${activeProposalSlots.length}-Bank Configuration & Per-Bank Editable Overrides`}
-            subtitle="Select from all 24 UAE banks or Custom Bank slot; hide or show any bank slot cleanly, or click Customize Terms to edit rates, margins, insurance, cashback or blind alias."
+            title={`${activeProposalSlots.length} banks in this comparison`}
+            subtitle="Choose the banks, hide one, or press Change terms to edit its rate, insurance or cashback."
             actions={
               <select
                 value={txType}
@@ -1334,7 +1334,7 @@ export function MortgageDeskPage() {
                             onClick={() => setExpandedSlotIdx(openEdit ? null : idx)}
                             className="text-[11px] font-semibold text-[#070E1A] dark:text-[#ECD9A2] underline cursor-pointer"
                           >
-                            {openEdit ? 'Hide Overrides' : 'Customize Terms'}
+                            {openEdit ? 'Close terms' : 'Change terms'}
                           </button>
                         )}
                       </div>

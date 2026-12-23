@@ -93,7 +93,7 @@ const STATUS_OPTIONS: Array<{ value: ColdCallStatus; label: string }> = [
   { value: 'interested', label: 'Interested' },
   { value: 'not_interested', label: 'Not Interested' },
   { value: 'dnc', label: 'DNC / Do Not Call' },
-  { value: 'converted', label: 'Converted (BW-REF)' },
+  { value: 'converted', label: 'Became leads' },
 ];
 
 const STATUS_LABELS: Record<ColdCallStatus, string> = Object.fromEntries(
@@ -426,7 +426,7 @@ export function ColdCallingPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Outbound Refinance & Acquisition Desk"
-        title={viewMode === 'followups' ? 'Cold Calling · Follow-Ups Queue' : 'Cold Calling Dialing Sheet'}
+        title={viewMode === 'followups' ? 'Cold Calling · Follow-ups' : 'Cold Calling Call sheet'}
         subtitle="Your call list for today: call or message, note the result, plan callbacks and turn a contact into a lead."
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -436,7 +436,7 @@ export function ColdCallingPage() {
               icon={<Upload className="w-3.5 h-3.5" />}
               onClick={() => setBulkOpen(true)}
             >
-              Bulk Paste / CSV Import
+              Add many numbers
             </CorporateActionButton>
             <CorporateActionButton
               variant="secondary"
@@ -485,10 +485,10 @@ export function ColdCallingPage() {
           value={viewMode}
           onChange={handleModeSwitch}
           tabs={[
-            { id: 'all', label: 'Dialing Sheet', count: summary.total },
-            { id: 'followups', label: 'Follow-Ups Queue', count: summary.followUpTotal },
-            { id: 'overdue', label: 'Overdue Alerts', count: summary.overdueCallbacks },
-            { id: 'converted', label: 'Converted (BW-REF)', count: summary.converted },
+            { id: 'all', label: 'Call sheet', count: summary.total },
+            { id: 'followups', label: 'Follow-ups', count: summary.followUpTotal },
+            { id: 'overdue', label: 'Late', count: summary.overdueCallbacks },
+            { id: 'converted', label: 'Became leads', count: summary.converted },
           ]}
         />
 
@@ -634,7 +634,7 @@ export function ColdCallingPage() {
                 ? `Overdue Callbacks (${total.toLocaleString('en-US')})`
                 : viewMode === 'converted'
                   ? `Converted Leads (${total.toLocaleString('en-US')})`
-                  : `Outbound Dialing Sheet (${total.toLocaleString('en-US')})`}
+                  : `Outbound Call sheet (${total.toLocaleString('en-US')})`}
           </span>
         }
         subtitle="Edit particular remarks inline (auto-saves on Enter or blur). Red rows = overdue callback; Amber = scheduled follow-up; Emerald = converted BW-REF."
@@ -645,7 +645,7 @@ export function ColdCallingPage() {
         ) : rows.length === 0 ? (
           <div className="p-10 text-center space-y-2 text-xs">
             <div className="font-bold text-sm">No prospects in this view yet</div>
-            <p className="opacity-70">Use Quick-Add above or click Bulk Paste / CSV Import to load a calling batch.</p>
+            <p className="opacity-70">Use Quick-Add above or click Add many numbers to load a calling batch.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -809,7 +809,7 @@ export function ColdCallingPage() {
                               icon={<UserPlus className="w-3 h-3" />}
                               onClick={() => void handleConvertToLead(row)}
                             >
-                              Convert to Lead
+                              Make it a lead
                             </CorporateActionButton>
                           )}
                           <button
@@ -857,13 +857,13 @@ export function ColdCallingPage() {
         />
       )}
 
-      {/* Bulk Paste / CSV Import Modal */}
+      {/* Add many numbers Modal */}
       {bulkOpen && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
           <div className="w-full max-w-xl rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.16))] shadow-2xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-extrabold">Bulk Paste / CSV Import</h3>
+                <h3 className="text-base font-extrabold">Add many numbers</h3>
                 <p className="text-xs opacity-75">
                   Paste one prospect per line (<code>phone, name, salary, remarks</code>) or upload a CSV file. Duplicates are auto-skipped.
                 </p>

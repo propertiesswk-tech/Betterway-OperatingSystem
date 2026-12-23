@@ -226,14 +226,14 @@ export function PipelinePage() {
               size="sm"
               onClick={() => setView('kanban')}
             >
-              12-Stage Board
+              Board
             </ActionButton>
             <ActionButton
               variant={view === 'daylog' ? 'primary' : 'secondary'}
               size="sm"
               onClick={() => setView('daylog')}
             >
-              Stage Evidence Log
+              Proof of each step
             </ActionButton>
             <ActionButton
               variant="secondary"
@@ -391,7 +391,7 @@ export function PipelinePage() {
                                 ? `CTO ${fmtMoney(cto[d.id]!.avgMonthlyCreditsAed)}/mo · Avg bal ${fmtMoney(cto[d.id]!.avgBalanceAed)}${
                                     cto[d.id]!.requirementsFailed ? ` · ${cto[d.id]!.requirementsFailed} not met` : ''
                                   }${cto[d.id]!.requirementsToCheck ? ` · ${cto[d.id]!.requirementsToCheck} to check` : ''}`
-                                : 'CTO: add bank statements'}
+                                : 'Add bank statements'}
                             </button>
                           )}
                           <div className="flex items-center gap-1.5 pt-1">
@@ -614,8 +614,8 @@ export function PipelinePage() {
                   disabled={submittingMove}
                 >
                   {submittingMove
-                    ? 'Updating Stage…'
-                    : `Confirm Move to ${findPipelineStageDef(moveModal.targetStage).shortLabel}`}
+                    ? 'Moving…'
+                    : `Move to ${findPipelineStageDef(moveModal.targetStage).shortLabel}`}
                 </ActionButton>
               </div>
             </form>

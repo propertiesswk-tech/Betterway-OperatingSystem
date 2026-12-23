@@ -28,6 +28,8 @@ const SUITES = auditOnly
       'tests/staff-day-desk.ts',
       'tests/team-positions.ts',
       'tests/team-activity-and-enquiries.ts',
+      'tests/brand-kit.ts',
+      'tests/button-guide.ts',
       'tests/hr-desk.ts',
       'tests/app-os-sync.ts',
       'tests/academy-content.ts',

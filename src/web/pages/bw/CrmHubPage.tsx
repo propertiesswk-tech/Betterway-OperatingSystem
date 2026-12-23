@@ -345,7 +345,7 @@ export function CrmHubPage() {
     );
   }, [leads, searchQ]);
 
-  // Tab 7: Duplicate & Hygiene Audit
+  // Tab 7: Duplicate & Missing details
   const hygieneAudit = useMemo(() => {
     const phoneMap = new Map<string, LeadRow[]>();
     let missingPhone = 0;
@@ -423,14 +423,14 @@ export function CrmHubPage() {
         onChange={setTab}
         tabs={[
           { id: 'ledger', label: 'All leads', icon: <Inbox className="w-3.5 h-3.5" />, count: leads.length },
-          { id: 'contacts', label: 'Masked Contacts', icon: <Eye className="w-3.5 h-3.5" /> },
+          { id: 'contacts', label: 'Phone numbers', icon: <Eye className="w-3.5 h-3.5" /> },
           { id: 'vault_assign', label: 'Private clients', icon: <FolderLock className="w-3.5 h-3.5" />, count: vaultLeads.length },
           { id: 'stages', label: 'Opportunities', icon: <Kanban className="w-3.5 h-3.5" /> },
-          ...(setsRouting ? [{ id: 'routing', label: 'Routing Rules', icon: <GitBranch className="w-3.5 h-3.5" />, count: routingRules.length } as const] : []),
-          { id: 'templates', label: 'WA & Email Templates', icon: <MessageCircle className="w-3.5 h-3.5" /> },
-          { id: 'hygiene', label: 'Hygiene Audit', icon: <AlertTriangle className="w-3.5 h-3.5" />, count: hygieneAudit.duplicates.length },
+          ...(setsRouting ? [{ id: 'routing', label: 'Who gets new leads', icon: <GitBranch className="w-3.5 h-3.5" />, count: routingRules.length } as const] : []),
+          { id: 'templates', label: 'Ready messages', icon: <MessageCircle className="w-3.5 h-3.5" /> },
+          { id: 'hygiene', label: 'Missing details', icon: <AlertTriangle className="w-3.5 h-3.5" />, count: hygieneAudit.duplicates.length },
           { id: 'attribution', label: 'Where leads come from', icon: <BarChart3 className="w-3.5 h-3.5" /> },
-          { id: 'bulk_import', label: 'Bulk WA/CSV Import', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
+          { id: 'bulk_import', label: 'Import leads', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
         ]}
       />
 
@@ -595,9 +595,9 @@ export function CrmHubPage() {
         </div>
       )}
 
-      {/* Tab 2: Masked Contacts Directory (PDPL PII-Aware) */}
+      {/* Tab 2: Phone numbers Directory (PDPL PII-Aware) */}
       {tab === 'contacts' && (
-        <SectionCard title="PDPL Masked Contacts Directory" subtitle="UAE Personal Data Protection Law (PDPL) masked view with audited reveal & copy">
+        <SectionCard title="PDPL Phone numbers Directory" subtitle="UAE Personal Data Protection Law (PDPL) masked view with audited reveal & copy">
           <div className="space-y-2 text-xs">
             {leads.slice(0, 40).map((l) => {
               const revealed = Boolean(revealedIds[l.id]);
@@ -616,7 +616,7 @@ export function CrmHubPage() {
                       className="h-8 px-2.5 rounded-lg bg-white dark:bg-white/10 border border-[var(--bwos-border,rgba(7,14,26,0.14))] inline-flex items-center gap-1 font-semibold cursor-pointer"
                     >
                       {revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      {revealed ? 'Mask' : 'Reveal PII'}
+                      {revealed ? 'Hide number' : 'Show number'}
                     </button>
                     <button
                       type="button"
@@ -723,7 +723,7 @@ export function CrmHubPage() {
         </div>
       )}
 
-      {/* Tab 5: Lead Routing Rules CRUD */}
+      {/* Tab 5: Lead Who gets new leads CRUD */}
       {tab === 'routing' && (
         <div className="space-y-4">
           <SectionCard title="Create Lead Auto-Assignment Routing Rule">
@@ -774,7 +774,7 @@ export function CrmHubPage() {
             </form>
           </SectionCard>
 
-          <SectionCard title={`Active Routing Rules (${routingRules.length})`}>
+          <SectionCard title={`Active Who gets new leads (${routingRules.length})`}>
             <div className="space-y-2 text-xs">
               {routingRules.length === 0 ? (
                 <div className="py-4 text-[var(--bwos-muted,#516075)]">No routing rules configured yet.</div>
@@ -869,9 +869,9 @@ export function CrmHubPage() {
         </div>
       )}
 
-      {/* Tab 7: Duplicate & Data Hygiene Audit */}
+      {/* Tab 7: Duplicate & Data Missing details */}
       {tab === 'hygiene' && (
-        <SectionCard title="Duplicate Phone & Data Hygiene Audit">
+        <SectionCard title="Duplicate Phone & Data Missing details">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
             <MetricTile label="Completeness Score" value={`${hygieneAudit.completeScore}%`} tone="emerald" />
             <MetricTile label="Duplicate Phone Groups" value={hygieneAudit.duplicates.length} tone={hygieneAudit.duplicates.length ? 'red' : 'default'} />
@@ -947,7 +947,7 @@ export function CrmHubPage() {
               icon={<Sparkles className="w-3.5 h-3.5" />}
               onClick={importBulkLeads}
             >
-              Import {parsedBulk.items.length} Unique Lead(s)
+              Import {parsedBulk.items.length} new lead(s)
             </CorporateActionButton>
           }
         >

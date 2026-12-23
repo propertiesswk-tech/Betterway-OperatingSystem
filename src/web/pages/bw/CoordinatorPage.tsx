@@ -798,10 +798,10 @@ export function CoordinatorPage() {
                   value={drawerTab}
                   onChange={setDrawerTab}
                   tabs={[
-                    { id: 'overview', label: '1. Overview & Info Sheet' },
+                    { id: 'overview', label: '1. Overview' },
                     { id: 'vault', label: '2. Documents', count: activeDocs.length },
-                    { id: 'banks', label: '3. Multi-Bank Tracker', count: (activeCase.bankLogins || []).length },
-                    { id: 'mail', label: '4. Bank Mail & Reverts', count: (activeCase.bankMailThread || []).length },
+                    { id: 'banks', label: '3. Banks', count: (activeCase.bankLogins || []).length },
+                    { id: 'mail', label: '4. Bank e-mails', count: (activeCase.bankMailThread || []).length },
                     { id: 'portal', label: '5. Client Portal & WA' },
                   ]}
                 />
@@ -846,7 +846,7 @@ export function CoordinatorPage() {
                       icon={<FileText className="w-3.5 h-3.5" />}
                       onClick={() => openCorporateInfoSheet(activeCase)}
                     >
-                      Printable Corporate Info Sheet
+                      Print the case sheet
                     </CorporateActionButton>
                   </div>
                   {/* Everything the case was opened with, step by step as on the form and the phone app. */}
@@ -1168,10 +1168,10 @@ export function CoordinatorPage() {
                       <textarea rows={3} value={inBody} onChange={(e) => setInBody(e.target.value)} placeholder="Paste the bank's email text" className="w-full p-2 rounded-lg bg-white border" />
                       <div className="flex flex-wrap gap-2">
                         <CorporateActionButton variant="secondary" size="sm" loading={busy} onClick={() => analyzeInboundBankRevert(false)}>
-                          Analyze Only
+                          Read only
                         </CorporateActionButton>
                         <CorporateActionButton variant="gold" size="sm" loading={busy} onClick={() => analyzeInboundBankRevert(true)}>
-                          Analyze & Log to Case
+                          Read and save to the case
                         </CorporateActionButton>
                       </div>
                       {lastRevertAnalysis && (

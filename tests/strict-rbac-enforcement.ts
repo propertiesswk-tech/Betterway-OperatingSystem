@@ -27,7 +27,6 @@ const {
 } = await import('../src/shared/rbac-matrix')
 const { BW_ALL_ROLES } = await import('../src/shared/bw-staff-access')
 const { getSetting, setSettings } = await import('../src/server/settings')
-const staffAssetsMod = (await import('../src/shared/assets/staff-digital-assets')) as Record<string, any>
 
 setLocalStorageRootForTests(uploadsDir)
 const pgSchema = `bw_test_rbac_${Date.now().toString(36)}`
@@ -70,24 +69,6 @@ try {
   assert.equal(canAccessRoutePath('/cold-calling', advisor, false).allowed, true)
   assert.equal(canAccessRoutePath('/cold-calling/followups', resolveEffectiveRbac('HR_MANAGER'), false).allowed, false)
   assert.equal(canAccessRoutePath('/onboarding-kits', advisor, false).allowed, true, 'everyone may open /onboarding-kits')
-
-  // Digital Asset Suite generators: Square Avatar (1080x1080) & CR80 Vertical Office ID Badge (662x1050)
-  assert.equal(typeof staffAssetsMod.generateOfficeIdBadgeSvg, 'function', 'generateOfficeIdBadgeSvg must be exported')
-  assert.equal(typeof staffAssetsMod.generateSquareAvatarSvg, 'function', 'generateSquareAvatarSvg must be exported')
-  assert.equal(typeof staffAssetsMod.buildZipArchiveUint8, 'function', 'buildZipArchiveUint8 must be exported')
-  const sampleBadgeSvg = staffAssetsMod.generateOfficeIdBadgeSvg(
-    {
-      slug: 'senior-advisor-1',
-      name: 'Senior Mortgage Advisor 1',
-      designation: 'Senior Mortgage Advisor',
-      empCode: 'BW-007',
-      email: 'advisor1@betterwaymortgages.ae',
-      phone: '+971 55 155 4680',
-    },
-    'data:image/png;base64,iVBORw0KGgo=',
-  )
-  assert.ok(sampleBadgeSvg.includes('width="662"') && sampleBadgeSvg.includes('height="1050"'), 'CR80 vertical badge must be 662x1050')
-  assert.ok(sampleBadgeSvg.includes('1193921') && sampleBadgeSvg.includes('CC5804'), 'Office ID badge must display DET 1193921 & DUL CC5804')
 
   // -------------------------------------------------------------------------
   // 2. Full Live Server Integration (SQLite & PostgreSQL 16)

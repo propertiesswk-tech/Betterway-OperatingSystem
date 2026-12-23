@@ -3,6 +3,7 @@ import { LogOut, Menu, X, type LucideIcon } from 'lucide-react';
 import { BwLogo } from '../BwBrand';
 import { LogoAmbientBackground } from '../motion/LogoAmbientBackground';
 import { CorporateFooterBar } from '../../ui/kit';
+import { GuideButton, GuidePanel } from '../GuidePanel';
 import { useLightPage } from './live';
 
 export interface PortalNavItem {
@@ -27,6 +28,7 @@ export function PortalFrame({
   onSignOut,
   menuTop,
   topAction,
+  guide,
   children,
 }: {
   badge: string;
@@ -38,6 +40,8 @@ export function PortalFrame({
   onSignOut: () => void;
   menuTop?: React.ReactNode;
   topAction?: React.ReactNode;
+  /** Where the words of the guide are: /hub/partner or /hub/client. */
+  guide: string;
   children: React.ReactNode;
 }) {
   useLightPage();
@@ -97,6 +101,7 @@ export function PortalFrame({
           <span className="hidden items-center gap-1.5 text-[11px] font-semibold text-[#0E6954] sm:inline-flex" title="This page updates by itself">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Live
           </span>
+          <GuideButton />
           {topAction}
         </div>
       </header>
@@ -122,6 +127,7 @@ export function PortalFrame({
           </main>
         </div>
       </div>
+      <GuidePanel path={`${guide}/${current}`} />
     </div>
   );
 }

@@ -1020,7 +1020,7 @@ export function DocumentPreviewStudio({
               title="Click any part of the page to change it"
             >
               <Edit3 className="w-3.5 h-3.5" />
-              {inlineEditMode ? 'Inline Edit ON' : 'Clean Preview'}
+              {inlineEditMode ? 'Editing on' : 'Preview only'}
             </button>
             <CorporateActionButton
               variant="gold"
@@ -1081,7 +1081,8 @@ export function DocumentPreviewStudio({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Studio"
+              aria-label="Close"
+              data-testid="studio-close"
               className="ml-1 p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -1136,7 +1137,7 @@ export function DocumentPreviewStudio({
                 <div className="rounded-xl border border-[#D7B158]/50 bg-[#FAF5E8] p-2.5 flex items-center justify-between gap-2">
                   <div>
                     <div className="font-bold text-[#070E1A] text-[11.5px]">Hide Bank Names (Blind Proposal)</div>
-                    <div className="text-[10px] text-[#5B4D2A]">Masks lender names across PDF, Word, PNG, CSV & WhatsApp</div>
+                    <div className="text-[10px] text-[#5B4D2A]">Writes Bank A, Bank B, Bank C in place of the names</div>
                   </div>
                   <button
                     type="button"
@@ -1145,7 +1146,7 @@ export function DocumentPreviewStudio({
                       blindMode ? 'bg-[#070E1A] text-[#D7B158] border-[#D7B158]' : 'bg-white text-slate-700 border-slate-300'
                     }`}
                   >
-                    {blindMode ? 'BLIND ON' : 'NAMED'}
+                    {blindMode ? 'Hidden' : 'Shown'}
                   </button>
                 </div>
               )}

@@ -290,7 +290,7 @@ export function HomeBoard() {
                   setAlarmEnabled(next);
                   if (next) {
                     playTwoToneChime();
-                    toast.success('WebAudio 2-tone due-task alarm enabled');
+                    toast.success('The alarm is on. You will hear it when a task is due.');
                   }
                 }}
                 className={`h-7 px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${

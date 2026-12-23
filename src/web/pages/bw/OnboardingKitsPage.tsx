@@ -1,46 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
-import DOMPurify from 'dompurify';
 import {
-  Award,
-  BadgeCheck,
   BookOpen,
-  Briefcase,
-  Building2,
-  Calculator,
   CalendarClock,
   Check,
   CheckCircle2,
-  ClipboardCheck,
   Copy,
   Crown,
   Download,
   ExternalLink,
-  FileArchive,
-  FileText,
   FolderLock,
-  GraduationCap,
   IdCard,
-  Image as ImageIcon,
-  KeyRound,
-  Landmark,
-  Layers,
-  Linkedin,
   Lock,
-  Mail,
-  MapPin,
   PhoneCall,
   Printer,
   QrCode,
   RefreshCw,
   Search,
-  Share2,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   UserCheck,
-  Users,
   Video,
 } from 'lucide-react';
 import type { BwRole } from '@shared/bw-staff-access';
@@ -50,28 +30,13 @@ import {
   BW_COMPANY_PRIMARY_WEBSITE,
   BW_DET_LICENCE,
   BW_DUL_NUMBER,
-  BW_FEE_POLICY,
 } from '@shared/corporate-footer';
 import { canAccessRoutePath, type PermittedFolderSummary } from '@shared/rbac-matrix';
 import type { VaultChecklistSlot } from '@shared/uae-company-standards';
-import {
-  buildZipArchiveBlob,
-  fetchImageAsDataUrl,
-  formatUaePhone,
-  generateBusinessCardBackSvg,
-  generateBusinessCardFrontSvg,
-  generateCorporateEmailSignatureHtml,
-  generateLinkedInBannerSvg,
-  generateOfficeIdBadgeSvg,
-  generateSquareAvatarSvg,
-  generateStaffVCard,
-  generateVideoBackdropSvg,
-  getStaffVcardApiUrl,
-  rasterizeSvgToPngBlob,
-  type DigitalCardStaffProfile,
-} from '@shared/assets/staff-digital-assets';
+import { BrandKit, KitProblem, useBrandKit } from '../../components/BrandKit';
 import { apiGet } from '../../lib/api';
 import { useMeta } from '../../lib/meta';
+import { phoneText } from '@shared/phone';
 import { useToast } from '../../lib/toast';
 import {
   registerAvailableStaffPortraitSlugs,
@@ -88,7 +53,7 @@ import {
   DocumentPreviewStudio,
   type StudioDocumentPayload,
 } from '../../components/studio/DocumentPreviewStudio';
-import { PageHeader, SectionCard } from '../../ui/kit';
+import { EmptyState, PageHeader, SectionCard } from '../../ui/kit';
 
 interface OnboardingStaffProfile {
   id: number;
@@ -273,7 +238,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
       'Sign in via @betterwaymortgages.ae, turn on two-step sign-in, and review the staff files in Team.',
       'Inspect Company & Staff Documents Staff HR Document Vault (11 statutory UAE slots per employee) & Unified Expiry Radar.',
       'Check the reception check-in screen & UAE Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST).',
-      'Export your personal Digital Asset Suite from Tab 5 and configure Gmail signature.',
+      'Save your card and pictures from step 5 and put the signature in Gmail.',
     ],
     week1: [
       'Verify Emirates ID, UAE Residence Visa, Passport, MOHRE Contract, Medical Card & WPS IBAN letters for every seat.',
@@ -295,7 +260,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
       'Activate @betterwaymortgages.ae account, turn on two-step sign-in, and upload HR onboarding documents in Company & Staff Documents.',
       'Inspect 6-Tab Website CMS Studio managing betterwaymortgages.ae banners, rates, SEO & team directory.',
       'Review Integrations (Google Workspace, AI helper, WhatsApp and website enquiries).',
-      'Download personal Digital Asset Suite (NFC Card, LinkedIn Banner, Video Backdrop & Gmail HTML Signature).',
+      'Save your business card, LinkedIn banner, video call background and e-mail signature.',
     ],
     week1: [
       'Sync live CBUAE EIBOR & 24-bank featured mortgage products to betterwaymortgages.ae.',
@@ -333,18 +298,15 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
   },
 };
 
-function triggerBlobDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
-
 const svgToDataUri = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+/** The cards and pictures of the chosen person: the same as on the page Digital Business Cards. */
+function OnboardingBrandKit({ slug, email }: { slug: string; email: string }) {
+  const { data, error, reload } = useBrandKit();
+  if (!data) return <KitProblem error={error} retry={reload} />;
+  const person = data.people.find((p) => p.slug === slug || p.email.toLowerCase() === email.toLowerCase());
+  return person ? <BrandKit key={person.slug} person={person} designs={data.designs} /> : <EmptyState title="No card yet" description="This person’s card is switched off." />;
+}
 
 export function OnboardingKitsPage() {
   const { rbacPermissions, isOwner, openEntities } = useMeta();
@@ -369,12 +331,8 @@ export function OnboardingKitsPage() {
   const [webGuideQuery, setWebGuideQuery] = useState('');
 
   // Digital assets & QR state
-  const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
-  const [vcardQrUrl, setVcardQrUrl] = useState('');
   const [osAppQrUrl, setOsAppQrUrl] = useState('');
   const [insideAppQrUrl, setInsideAppQrUrl] = useState('');
-  const [busyAssetKey, setBusyAssetKey] = useState<string | null>(null);
-  const [copiedSig, setCopiedSig] = useState(false);
 
   // DocumentPreviewStudio modal
   const [studioDoc, setStudioDoc] = useState<StudioDocumentPayload | null>(null);
@@ -464,44 +422,6 @@ export function OnboardingKitsPage() {
     });
   };
 
-  // Load inline base64 portrait for zero-taint SVG/PNG assets whenever selectedMember changes
-  useEffect(() => {
-    let cancelled = false;
-    const url = selectedMember?.avatarUrl || null;
-    if (!url) {
-      setPhotoDataUrl(null);
-      return;
-    }
-    fetchImageAsDataUrl(url).then((dataUri) => {
-      if (!cancelled) setPhotoDataUrl(dataUri);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedMember?.avatarUrl, selectedMember?.id]);
-
-  // Generate scannable QR codes for vCard, Betterway OS APK, and Betterway Inside APK
-  useEffect(() => {
-    if (!selectedMember) return;
-    let cancelled = false;
-    const vcardUrl = getStaffVcardApiUrl(selectedMember.slug);
-    QRCode.toDataURL(vcardUrl, {
-      width: 260,
-      margin: 1,
-      color: { dark: '#070E1A', light: '#FFFFFF' },
-      errorCorrectionLevel: 'M',
-    })
-      .then((u) => {
-        if (!cancelled) setVcardQrUrl(u);
-      })
-      .catch(() => {
-        if (!cancelled) setVcardQrUrl('');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedMember]);
-
   useEffect(() => {
     if (!data) return;
     let cancelled = false;
@@ -533,63 +453,6 @@ export function OnboardingKitsPage() {
       cancelled = true;
     };
   }, [data]);
-
-  const assetProfile = useMemo<DigitalCardStaffProfile | null>(() => {
-    if (!selectedMember) return null;
-    return {
-      slug: selectedMember.slug,
-      name: selectedMember.name,
-      nameAr: selectedMember.nameAr || undefined,
-      designation: selectedMember.designation,
-      department: selectedMember.department,
-      empCode: selectedMember.empCode,
-      role: selectedMember.role,
-      tier: selectedMember.tier,
-      email: selectedMember.email,
-      phone: selectedMember.phone,
-      linkedin: selectedMember.linkedin || undefined,
-      bio: selectedMember.bio || undefined,
-      avatarUrl: selectedMember.avatarUrl,
-      photoDataUrl,
-    };
-  }, [selectedMember, photoDataUrl]);
-
-  const squareAvatarSvg = useMemo(
-    () => (assetProfile ? generateSquareAvatarSvg(assetProfile, 'nfc-metal') : ''),
-    [assetProfile],
-  );
-  const metalFrontSvg = useMemo(
-    () => (assetProfile ? generateBusinessCardFrontSvg(assetProfile, 'nfc-metal') : ''),
-    [assetProfile],
-  );
-  const metalBackSvg = useMemo(
-    () => (assetProfile ? generateBusinessCardBackSvg(assetProfile, vcardQrUrl, 'nfc-metal') : ''),
-    [assetProfile, vcardQrUrl],
-  );
-  const cottonFrontSvg = useMemo(
-    () => (assetProfile ? generateBusinessCardFrontSvg(assetProfile, 'executive-cotton') : ''),
-    [assetProfile],
-  );
-  const cottonBackSvg = useMemo(
-    () => (assetProfile ? generateBusinessCardBackSvg(assetProfile, vcardQrUrl, 'executive-cotton') : ''),
-    [assetProfile, vcardQrUrl],
-  );
-  const linkedInSvg = useMemo(
-    () => (assetProfile ? generateLinkedInBannerSvg(assetProfile, 'nfc-metal') : ''),
-    [assetProfile],
-  );
-  const videoBackdropSvg = useMemo(
-    () => (assetProfile ? generateVideoBackdropSvg(assetProfile, 'nfc-metal') : ''),
-    [assetProfile],
-  );
-  const officeBadgeSvg = useMemo(
-    () => (assetProfile ? generateOfficeIdBadgeSvg(assetProfile, vcardQrUrl, 'nfc-metal') : ''),
-    [assetProfile, vcardQrUrl],
-  );
-  const emailSigHtml = useMemo(
-    () => (assetProfile ? generateCorporateEmailSignatureHtml(assetProfile) : ''),
-    [assetProfile],
-  );
 
   const effectiveRoleForTrack: BwRole = useMemo(() => {
     if (trackMode === 'owners-playbook' && data?.canViewOwnerPlaybook) return 'OWNER';
@@ -638,7 +501,7 @@ export function OnboardingKitsPage() {
           { label: 'Employee Code & Role Tier', value: `${selectedMember.empCode} · ${selectedMember.roleLabel} (${selectedMember.tier})` },
           { label: 'Designation & Department', value: `${selectedMember.designation} · ${selectedMember.department}` },
           { label: 'Corporate Workspace Email', value: selectedMember.email },
-          { label: 'Direct UAE Mobile', value: formatUaePhone(selectedMember.phone) },
+          { label: 'Direct UAE Mobile', value: phoneText(selectedMember.phone) },
           { label: 'Direct Reporting Line', value: blueprint.reportingTo },
           { label: 'Time limits', value: blueprint.slaTarget },
           { label: 'UAE Duty Timings (GST)', value: `${std.dutySchedule.summary} (${std.dutySchedule.graceMinutes}m Grace Window)` },
@@ -723,7 +586,7 @@ export function OnboardingKitsPage() {
       issueDate: new Date().toISOString().slice(0, 10),
       clientName: isHandbook ? 'Betterway Corporate Team' : `${selectedMember.name} (${selectedMember.designation})`,
       clientEmail: selectedMember.email,
-      clientPhone: formatUaePhone(selectedMember.phone),
+      clientPhone: phoneText(selectedMember.phone),
       advisorName: std.companyName,
       advisorTitle: `DET Licence ${std.detLicence} · DUL ${std.dulNumber} · ${std.domain}`,
       executiveSummary: `Onboarding pack for ${selectedMember.name} (${selectedMember.empCode} · ${selectedMember.roleLabel}). Governs UAE statutory duty schedule (${std.dutySchedule.summary}), mandatory HR Vault uploads, the desks this person may open, and how we use the web and phone apps.`,
@@ -736,128 +599,6 @@ export function OnboardingKitsPage() {
       sections,
       showSignatureBlock: true,
     });
-  }
-
-  // -------------------------------------------------------------------------
-  // Digital Asset Download Actions
-  // -------------------------------------------------------------------------
-  function downloadSvg(svg: string, filename: string) {
-    triggerBlobDownload(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), filename);
-    toast.success(`Downloaded ${filename}`);
-  }
-
-  async function downloadPng(key: string, svg: string, width: number, height: number, filename: string) {
-    setBusyAssetKey(key);
-    try {
-      const blob = await rasterizeSvgToPngBlob(svg, width, height);
-      triggerBlobDownload(blob, filename);
-      toast.success(`Downloaded ${filename}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'PNG export failed');
-    } finally {
-      setBusyAssetKey(null);
-    }
-  }
-
-  function downloadVcf() {
-    if (!assetProfile) return;
-    const vcf = generateStaffVCard(assetProfile);
-    triggerBlobDownload(new Blob([vcf], { type: 'text/vcard;charset=utf-8' }), `${assetProfile.slug}.vcf`);
-    toast.success(`Downloaded ${assetProfile.slug}.vcf`);
-  }
-
-  function downloadSignatureHtml() {
-    if (!assetProfile || !emailSigHtml) return;
-    triggerBlobDownload(
-      new Blob([emailSigHtml], { type: 'text/html;charset=utf-8' }),
-      `${assetProfile.slug}-google-workspace-signature.html`,
-    );
-    toast.success(`Downloaded ${assetProfile.slug}-google-workspace-signature.html`);
-  }
-
-  async function copySignatureHtml() {
-    if (!emailSigHtml) return;
-    try {
-      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-        const htmlBlob = new Blob([emailSigHtml], { type: 'text/html' });
-        const txtBlob = new Blob([emailSigHtml], { type: 'text/plain' });
-        await navigator.clipboard.write([new ClipboardItem({ 'text/html': htmlBlob, 'text/plain': txtBlob })]);
-      } else {
-        await navigator.clipboard.writeText(emailSigHtml);
-      }
-      setCopiedSig(true);
-      toast.success('Rich HTML Email Signature copied — paste directly into Gmail / Google Workspace or Outlook');
-      window.setTimeout(() => setCopiedSig(false), 2400);
-    } catch {
-      toast.error('Clipboard copy unavailable in this browser');
-    }
-  }
-
-  async function downloadAllDigitalAssetsZip() {
-    if (!assetProfile) return;
-    setBusyAssetKey('all-zip');
-    try {
-      const slug = assetProfile.slug;
-      const toUint8 = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
-
-      const [
-        avatarPng,
-        metalFrontPng,
-        metalBackPng,
-        cottonFrontPng,
-        cottonBackPng,
-        linkedInPng,
-        backdropPng,
-        badgePng,
-      ] = await Promise.all([
-        rasterizeSvgToPngBlob(squareAvatarSvg, 1080, 1080).then(toUint8),
-        rasterizeSvgToPngBlob(metalFrontSvg, 1050, 662).then(toUint8),
-        rasterizeSvgToPngBlob(metalBackSvg, 1050, 662).then(toUint8),
-        rasterizeSvgToPngBlob(cottonFrontSvg, 1050, 662).then(toUint8),
-        rasterizeSvgToPngBlob(cottonBackSvg, 1050, 662).then(toUint8),
-        rasterizeSvgToPngBlob(linkedInSvg, 1584, 396).then(toUint8),
-        rasterizeSvgToPngBlob(videoBackdropSvg, 1920, 1080).then(toUint8),
-        rasterizeSvgToPngBlob(officeBadgeSvg, 662, 1050).then(toUint8),
-      ]);
-
-      const entries = [
-        { name: `${slug}/01-${slug}-square-avatar-1080x1080.png`, data: avatarPng },
-        { name: `${slug}/02-${slug}-nfc-metal-card-front.png`, data: metalFrontPng },
-        { name: `${slug}/02-${slug}-nfc-metal-card-front.svg`, data: metalFrontSvg },
-        { name: `${slug}/03-${slug}-nfc-metal-card-back-qr.png`, data: metalBackPng },
-        { name: `${slug}/03-${slug}-nfc-metal-card-back-qr.svg`, data: metalBackSvg },
-        { name: `${slug}/04-${slug}-executive-cotton-card-front.png`, data: cottonFrontPng },
-        { name: `${slug}/04-${slug}-executive-cotton-card-back-qr.png`, data: cottonBackPng },
-        { name: `${slug}/05-${slug}-linkedin-cover-1584x396.png`, data: linkedInPng },
-        { name: `${slug}/06-${slug}-video-backdrop-1920x1080.png`, data: backdropPng },
-        { name: `${slug}/07-${slug}-office-id-lanyard-badge.png`, data: badgePng },
-        { name: `${slug}/07-${slug}-office-id-lanyard-badge.svg`, data: officeBadgeSvg },
-        { name: `${slug}/08-${slug}-google-workspace-signature.html`, data: emailSigHtml },
-        { name: `${slug}/09-${slug}.vcf`, data: generateStaffVCard(assetProfile) },
-      ];
-
-      // Include original studio DIFC portrait file when present
-      if (selectedMember?.avatarUrl) {
-        try {
-          const pRes = await fetch(selectedMember.avatarUrl, { credentials: 'same-origin' });
-          if (pRes.ok) {
-            const pBytes = new Uint8Array(await pRes.arrayBuffer());
-            const ext = selectedMember.avatarUrl.toLowerCase().endsWith('.webp') ? 'webp' : 'jpg';
-            entries.unshift({ name: `${slug}/00-${slug}-studio-difc-portrait.${ext}`, data: pBytes });
-          }
-        } catch {
-          /* ignore optional raw portrait fetch */
-        }
-      }
-
-      const zipBlob = buildZipArchiveBlob(entries);
-      triggerBlobDownload(zipBlob, `${slug}-betterway-digital-asset-kit.zip`);
-      toast.success(`Downloaded complete ${slug}-betterway-digital-asset-kit.zip (${entries.length} files)`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Digital asset bundle export failed');
-    } finally {
-      setBusyAssetKey(null);
-    }
   }
 
   // -------------------------------------------------------------------------
@@ -1009,7 +750,7 @@ export function OnboardingKitsPage() {
                 icon={<RefreshCw className="w-3.5 h-3.5" />}
                 onClick={() => void loadKits()}
               >
-                Refresh Live Roster
+                Refresh
               </CorporateActionButton>
             </div>
           }
@@ -1177,7 +918,7 @@ export function OnboardingKitsPage() {
             },
             {
               id: 'assets',
-              label: '5. Digital Asset Suite (7)',
+              label: '5. Cards and pictures',
               icon: <IdCard className="w-3.5 h-3.5" />,
               count: 7,
             },
@@ -1218,7 +959,7 @@ export function OnboardingKitsPage() {
                       <span>•</span>
                       <span className="font-mono text-[#ECD9A2] break-all">{selectedMember.email}</span>
                       <span>•</span>
-                      <span className="font-mono">{formatUaePhone(selectedMember.phone)}</span>
+                      <span className="font-mono">{phoneText(selectedMember.phone)}</span>
                     </div>
                   </div>
                 </div>
@@ -1238,7 +979,7 @@ export function OnboardingKitsPage() {
                     icon={<IdCard className="w-3.5 h-3.5" />}
                     onClick={() => handleTabChange('assets')}
                   >
-                    Open My 7 Digital Assets →
+                    Open my cards and pictures
                   </CorporateActionButton>
                 </div>
               </div>
@@ -1807,430 +1548,9 @@ export function OnboardingKitsPage() {
         {/* ================================================================= */}
         {/* TAB 5: COMPLETE PERSONAL DIGITAL ASSET SUITE (1-CLICK DOWNLOAD)   */}
         {/* ================================================================= */}
-        {activeTab === 'assets' && selectedMember && assetProfile && (
+        {activeTab === 'assets' && selectedMember && (
           <div data-testid="onboarding-panel-assets" className="space-y-5 min-w-0">
-            <SpotlightSurface className="rounded-2xl border border-[#D7B158]/40 bg-[linear-gradient(135deg,#070E1A,#0D2336)] text-white p-5 shadow-md">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <StaffPhoto
-                    name={selectedMember.name}
-                    email={selectedMember.email}
-                    photo={selectedMember.avatarUrl}
-                    size={60}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#D7B158]">
-                      Complete 7-Piece Personal Digital Asset Suite
-                    </div>
-                    <h2 className="text-lg sm:text-xl font-bold truncate">
-                      {selectedMember.name} — {selectedMember.designation}
-                    </h2>
-                    <div className="text-xs text-[#B5C2D3] truncate">
-                      {selectedMember.email} · {formatUaePhone(selectedMember.phone)} · /card/{selectedMember.slug}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <CorporateActionButton
-                    variant="gold"
-                    size="md"
-                    loading={busyAssetKey === 'all-zip'}
-                    icon={<FileArchive className="w-4 h-4" />}
-                    onClick={() => void downloadAllDigitalAssetsZip()}
-                    data-testid="download-all-digital-assets-btn"
-                  >
-                    1-Click Download All Assets (.ZIP)
-                  </CorporateActionButton>
-                  <CorporateActionButton
-                    variant="secondary"
-                    size="md"
-                    icon={<Download className="w-3.5 h-3.5" />}
-                    onClick={downloadVcf}
-                  >
-                    Download .vcf vCard
-                  </CorporateActionButton>
-                </div>
-              </div>
-            </SpotlightSurface>
-
-            {/* Asset 1 & Asset 6: Studio DIFC Portrait / Square Avatar + Vertical CR80 Office ID Lanyard Badge */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div className="lg:col-span-6 min-w-0">
-                <SectionCard
-                  title="1. Portrait and square avatar"
-                  subtitle={
-                    selectedMember.avatarUrl
-                      ? 'Studio portrait and framed 1080×1080 avatar'
-                      : 'Initials avatar, replaced when a portrait is added'
-                  }
-                  actions={<ImageIcon className="w-4 h-4 text-[#0E6954]" />}
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                    <div className="max-w-[240px] mx-auto w-full">
-                      <img
-                        src={svgToDataUri(squareAvatarSvg)}
-                        alt={`${selectedMember.name} Square Avatar`}
-                        className="w-full aspect-square rounded-2xl shadow-md border border-black/10 object-cover"
-                      />
-                    </div>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="font-bold">Ready for Google Workspace, Slack, WhatsApp Business &amp; LinkedIn</div>
-                      <p className="text-[11px] text-[var(--bwos-muted,#516075)] leading-relaxed">
-                        A square picture (1080 × 1080) made from {selectedMember.name}&apos;s profile.
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <CorporateActionButton
-                          variant="primary"
-                          size="sm"
-                          loading={busyAssetKey === 'sq-avatar'}
-                          icon={<Download className="w-3.5 h-3.5" />}
-                          onClick={() =>
-                            void downloadPng(
-                              'sq-avatar',
-                              squareAvatarSvg,
-                              1080,
-                              1080,
-                              `${selectedMember.slug}-square-avatar-1080.png`,
-                            )
-                          }
-                        >
-                          Download Square Avatar PNG
-                        </CorporateActionButton>
-                        {selectedMember.portraitUrl && (
-                          <a href={selectedMember.portraitUrl} download={`${selectedMember.slug}-portrait-1080.webp`}>
-                            <CorporateActionButton variant="secondary" size="sm" icon={<Download className="w-3.5 h-3.5" />}>
-                              Studio 1080p Portrait
-                            </CorporateActionButton>
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </SectionCard>
-              </div>
-
-              <div className="lg:col-span-6 min-w-0">
-                <SectionCard
-                  title="6. Printable CR80 Vertical Office ID Lanyard Badge"
-                  subtitle="662×1050 high-DPI badge with lanyard punch slot, portrait & verification QR"
-                  actions={<IdCard className="w-4 h-4 text-[#D7B158]" />}
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                    <div className="max-w-[190px] mx-auto w-full">
-                      <img
-                        src={svgToDataUri(officeBadgeSvg)}
-                        alt={`${selectedMember.name} Office ID Badge`}
-                        className="w-full rounded-2xl shadow-md border border-black/10"
-                      />
-                    </div>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="font-bold">CR80 PVC Card &amp; Lanyard Print Specification</div>
-                      <p className="text-[11px] text-[var(--bwos-muted,#516075)] leading-relaxed">
-                        Displays Employee Code ({selectedMember.empCode}), DET {BW_DET_LICENCE}, DUL {BW_DUL_NUMBER}, and instant vCard verification QR.
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <CorporateActionButton
-                          variant="primary"
-                          size="sm"
-                          loading={busyAssetKey === 'id-badge'}
-                          icon={<Download className="w-3.5 h-3.5" />}
-                          onClick={() =>
-                            void downloadPng(
-                              'id-badge',
-                              officeBadgeSvg,
-                              662,
-                              1050,
-                              `${selectedMember.slug}-office-id-badge.png`,
-                            )
-                          }
-                        >
-                          Download Badge PNG
-                        </CorporateActionButton>
-                        <CorporateActionButton
-                          variant="secondary"
-                          size="sm"
-                          icon={<Download className="w-3.5 h-3.5" />}
-                          onClick={() => downloadSvg(officeBadgeSvg, `${selectedMember.slug}-office-id-badge.svg`)}
-                        >
-                          Badge SVG
-                        </CorporateActionButton>
-                      </div>
-                    </div>
-                  </div>
-                </SectionCard>
-              </div>
-            </div>
-
-            {/* Asset 2: NFC Metal Business Card (Midnight Navy & Champagne Gold — Front & Back) */}
-            <SectionCard
-              title="2. NFC Metal Business Card — Midnight Navy & Champagne Gold (Front & Back)"
-              subtitle="CR80 1050×662 print-ready front & scannable vCard QR back"
-              actions={<BadgeCheck className="w-4 h-4 text-[#D7B158]" />}
-            >
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div className="space-y-2.5">
-                  <img
-                    src={svgToDataUri(metalFrontSvg)}
-                    alt={`${selectedMember.name} NFC Metal Front`}
-                    className="w-full rounded-2xl shadow-md border border-black/10"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <CorporateActionButton
-                      variant="primary"
-                      size="sm"
-                      loading={busyAssetKey === 'metal-front'}
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() =>
-                        void downloadPng(
-                          'metal-front',
-                          metalFrontSvg,
-                          1050,
-                          662,
-                          `${selectedMember.slug}-nfc-metal-front.png`,
-                        )
-                      }
-                    >
-                      Download Front PNG
-                    </CorporateActionButton>
-                    <CorporateActionButton
-                      variant="secondary"
-                      size="sm"
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() => downloadSvg(metalFrontSvg, `${selectedMember.slug}-nfc-metal-front.svg`)}
-                    >
-                      Front SVG
-                    </CorporateActionButton>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <img
-                    src={svgToDataUri(metalBackSvg)}
-                    alt={`${selectedMember.name} NFC Metal Back`}
-                    className="w-full rounded-2xl shadow-md border border-black/10"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <CorporateActionButton
-                      variant="primary"
-                      size="sm"
-                      loading={busyAssetKey === 'metal-back'}
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() =>
-                        void downloadPng(
-                          'metal-back',
-                          metalBackSvg,
-                          1050,
-                          662,
-                          `${selectedMember.slug}-nfc-metal-back-qr.png`,
-                        )
-                      }
-                    >
-                      Download Back PNG
-                    </CorporateActionButton>
-                    <CorporateActionButton
-                      variant="secondary"
-                      size="sm"
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() => downloadSvg(metalBackSvg, `${selectedMember.slug}-nfc-metal-back-qr.svg`)}
-                    >
-                      Back SVG
-                    </CorporateActionButton>
-                  </div>
-                </div>
-              </div>
-            </SectionCard>
-
-            {/* Asset 3: Executive Alabaster Cotton Business Card */}
-            <SectionCard
-              title="3. Executive Alabaster Cotton Business Card — 600gsm cotton stock"
-              subtitle="CR80 1050×662 Alabaster & Sovereign Emerald front and QR back"
-              actions={<Award className="w-4 h-4 text-[#0E6954]" />}
-            >
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div className="space-y-2.5">
-                  <img
-                    src={svgToDataUri(cottonFrontSvg)}
-                    alt={`${selectedMember.name} Executive Cotton Front`}
-                    className="w-full rounded-2xl shadow-md border border-black/10"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <CorporateActionButton
-                      variant="primary"
-                      size="sm"
-                      loading={busyAssetKey === 'cotton-front'}
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() =>
-                        void downloadPng(
-                          'cotton-front',
-                          cottonFrontSvg,
-                          1050,
-                          662,
-                          `${selectedMember.slug}-executive-cotton-front.png`,
-                        )
-                      }
-                    >
-                      Download Cotton Front PNG
-                    </CorporateActionButton>
-                    <CorporateActionButton
-                      variant="secondary"
-                      size="sm"
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() => downloadSvg(cottonFrontSvg, `${selectedMember.slug}-executive-cotton-front.svg`)}
-                    >
-                      Cotton Front SVG
-                    </CorporateActionButton>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <img
-                    src={svgToDataUri(cottonBackSvg)}
-                    alt={`${selectedMember.name} Executive Cotton Back`}
-                    className="w-full rounded-2xl shadow-md border border-black/10"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <CorporateActionButton
-                      variant="primary"
-                      size="sm"
-                      loading={busyAssetKey === 'cotton-back'}
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() =>
-                        void downloadPng(
-                          'cotton-back',
-                          cottonBackSvg,
-                          1050,
-                          662,
-                          `${selectedMember.slug}-executive-cotton-back-qr.png`,
-                        )
-                      }
-                    >
-                      Download Cotton Back PNG
-                    </CorporateActionButton>
-                    <CorporateActionButton
-                      variant="secondary"
-                      size="sm"
-                      icon={<Download className="w-3.5 h-3.5" />}
-                      onClick={() => downloadSvg(cottonBackSvg, `${selectedMember.slug}-executive-cotton-back-qr.svg`)}
-                    >
-                      Cotton Back SVG
-                    </CorporateActionButton>
-                  </div>
-                </div>
-              </div>
-            </SectionCard>
-
-            {/* Asset 4 & Asset 5: LinkedIn Cover (1584x396) + Zoom/Teams/Meet Backdrop (1920x1080) */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <SectionCard
-                title="4. LinkedIn Cover Banner (1584×396 PNG)"
-                subtitle="Right-aligned layout clears LinkedIn circular profile overlay"
-                actions={
-                  <CorporateActionButton
-                    variant="gold"
-                    size="sm"
-                    loading={busyAssetKey === 'linkedin'}
-                    icon={<Linkedin className="w-3.5 h-3.5" />}
-                    onClick={() =>
-                      void downloadPng(
-                        'linkedin',
-                        linkedInSvg,
-                        1584,
-                        396,
-                        `${selectedMember.slug}-linkedin-cover-1584x396.png`,
-                      )
-                    }
-                  >
-                    Download 1584×396 PNG
-                  </CorporateActionButton>
-                }
-              >
-                <img
-                  src={svgToDataUri(linkedInSvg)}
-                  alt={`${selectedMember.name} LinkedIn Banner`}
-                  className="w-full rounded-xl border border-black/10"
-                />
-              </SectionCard>
-
-              <SectionCard
-                title="5. Zoom / Teams / Google Meet HD Backdrop (1920×1080)"
-                subtitle="Framed clear of speaker head & shoulders for executive client video calls"
-                actions={
-                  <CorporateActionButton
-                    variant="gold"
-                    size="sm"
-                    loading={busyAssetKey === 'backdrop'}
-                    icon={<Video className="w-3.5 h-3.5" />}
-                    onClick={() =>
-                      void downloadPng(
-                        'backdrop',
-                        videoBackdropSvg,
-                        1920,
-                        1080,
-                        `${selectedMember.slug}-video-backdrop-1920x1080.png`,
-                      )
-                    }
-                  >
-                    Download 1920×1080 PNG
-                  </CorporateActionButton>
-                }
-              >
-                <img
-                  src={svgToDataUri(videoBackdropSvg)}
-                  alt={`${selectedMember.name} Video Backdrop`}
-                  className="w-full rounded-xl border border-black/10"
-                />
-              </SectionCard>
-            </div>
-
-            {/* Asset 7: Google Workspace HTML Email Signature + .vcf vCard */}
-            <SectionCard
-              title="7. Ready-to-Paste Google Workspace HTML Email Signature + .vcf vCard"
-              subtitle="Paste directly into Gmail Settings → Signature or Outlook, and share your public vCard"
-              actions={
-                <div className="flex flex-wrap gap-2">
-                  <CorporateActionButton
-                    variant="primary"
-                    size="sm"
-                    icon={copiedSig ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    onClick={() => void copySignatureHtml()}
-                  >
-                    {copiedSig ? 'Copied Rich HTML!' : 'Copy Rich HTML Signature'}
-                  </CorporateActionButton>
-                  <CorporateActionButton
-                    variant="secondary"
-                    size="sm"
-                    icon={<FileText className="w-3.5 h-3.5" />}
-                    onClick={downloadSignatureHtml}
-                  >
-                    Download .html
-                  </CorporateActionButton>
-                  <CorporateActionButton
-                    variant="gold"
-                    size="sm"
-                    icon={<Download className="w-3.5 h-3.5" />}
-                    onClick={downloadVcf}
-                  >
-                    Download .vcf
-                  </CorporateActionButton>
-                  <Link to={`/card/${encodeURIComponent(selectedMember.slug)}`}>
-                    <CorporateActionButton variant="ghost" size="sm" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                      /card/{selectedMember.slug}
-                    </CorporateActionButton>
-                  </Link>
-                </div>
-              }
-            >
-              <div className="p-4 rounded-xl bg-white border border-slate-200 overflow-x-auto">
-                <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(emailSigHtml) }} />
-              </div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--bwos-muted,#516075)]">
-                <Mail className="w-3.5 h-3.5 text-[#0E6954] shrink-0" />
-                <span>
-                  Gmail Setup: Click <strong>Copy Rich HTML Signature</strong> → open Gmail Settings → See all settings → Signature → Paste &amp; Save Changes.
-                </span>
-              </div>
-            </SectionCard>
+            <OnboardingBrandKit slug={selectedMember.slug} email={selectedMember.email} />
           </div>
         )}
       </div>

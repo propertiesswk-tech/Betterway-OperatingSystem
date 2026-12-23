@@ -161,7 +161,7 @@ export function CustomiseUiDrawer() {
             type="button"
             onClick={() => setDrawerOpen(false)}
             className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 cursor-pointer"
-            aria-label="Close Customise Drawer"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
@@ -176,7 +176,7 @@ export function CustomiseUiDrawer() {
               tab === 'theme' ? 'bg-[#070E1A] text-[#D7B158]' : 'text-[var(--bwos-muted,#5E6B7B)]'
             }`}
           >
-            <Palette className="w-3.5 h-3.5" /> Theme & Mode
+            <Palette className="w-3.5 h-3.5" /> Colours
           </button>
           <button
             type="button"
@@ -205,10 +205,10 @@ export function CustomiseUiDrawer() {
               <div>
                 <div className="font-bold text-[#070E1A] dark:text-[#ECD9A2] flex items-center gap-1.5">
                   <SlidersHorizontal className="w-3.5 h-3.5 text-[#0E6954] dark:text-[#D7B158]" />
-                  Live Inline &ldquo;Edit UI&rdquo; Mode
+                  Edit on the page
                 </div>
                 <div className="text-[10.5px] text-[#5B4D2A] dark:text-slate-300 mt-0.5">
-                  Frames editable cards & sections with instant Rename &amp; Hide overlays.
+                  Shows a frame around each card and section, so you can rename or hide it.
                 </div>
               </div>
               <button
@@ -247,8 +247,8 @@ export function CustomiseUiDrawer() {
                   >
                     <Sun className="w-4 h-4 text-[#D7B158]" />
                     <div>
-                      <div>Alabaster Light</div>
-                      <div className="text-[10px] opacity-70">#F1EFE9 + Emerald</div>
+                      <div>Light</div>
+                      <div className="text-[10px] opacity-70">White and green</div>
                     </div>
                   </button>
                   <button
@@ -262,8 +262,8 @@ export function CustomiseUiDrawer() {
                   >
                     <Moon className="w-4 h-4 text-[#D7B158]" />
                     <div>
-                      <div>Midnight Navy</div>
-                      <div className="text-[10px] opacity-70">#070E1A + Gold</div>
+                      <div>Dark</div>
+                      <div className="text-[10px] opacity-70">Dark blue and gold</div>
                     </div>
                   </button>
                 </div>
@@ -343,7 +343,7 @@ export function CustomiseUiDrawer() {
                     [
                       { id: 'sovereign-difc', label: 'Gold' },
                       { id: 'emerald-clean', label: 'Emerald' },
-                      { id: 'midnight-executive', label: 'Midnight' },
+                      { id: 'midnight-executive', label: 'Dark blue' },
                     ] as const
                   ).map((preset) => (
                     <button
@@ -576,7 +576,7 @@ export function CustomiseUiDrawer() {
                 icon={<Save className="w-3.5 h-3.5" />}
                 onClick={() => void saveToServer()}
               >
-                {dirty ? 'Save Workspace' : 'Saved'}
+                {dirty ? 'Save for everyone' : 'Saved'}
               </ActionButton>
             )}
             <ActionButton variant="primary" size="sm" onClick={() => setDrawerOpen(false)}>

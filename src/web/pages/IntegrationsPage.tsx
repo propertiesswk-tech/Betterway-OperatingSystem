@@ -322,7 +322,7 @@ export function IntegrationsPage() {
               icon={copiedUri ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               onClick={copyRedirectUri}
             >
-              {copiedUri ? 'Copied URI' : 'Copy Redirect URI'}
+              {copiedUri ? 'Copied' : 'Copy the return address'}
             </ActionButton>
           </div>
 
@@ -462,7 +462,7 @@ export function IntegrationsPage() {
                 onClick={syncWorkspaceDirectory}
                 data-testid="gws-sync-dir-btn"
               >
-                Sync Workspace Directory
+                Bring staff from Google
               </ActionButton>
               {gws.gmailEnabled && (
                 <ActionButton variant="secondary" size="sm" icon={<Mail className="w-3.5 h-3.5" />} onClick={triggerGmailTest}>

@@ -119,7 +119,7 @@ export function UtilitiesHubPage() {
               icon={<Download className="w-3.5 h-3.5" />}
               onClick={() => downloadAuthFile('/api/utilities/master-backup-excel', status?.filename || 'Betterway-Master-Backup.xlsx')}
             >
-              Download Live 17-Sheet Excel
+              Download the Excel file
             </ActionButton>
             <ActionButton
               variant="secondary"
@@ -128,7 +128,7 @@ export function UtilitiesHubPage() {
               icon={<HardDriveDownload className="w-3.5 h-3.5" />}
               onClick={triggerDailyBackup}
             >
-              Trigger Daily Backup
+              Make a backup now
             </ActionButton>
           </div>
         }
@@ -179,10 +179,10 @@ export function UtilitiesHubPage() {
             <div className="p-4 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]">
               <div className="text-[10.5px] font-bold uppercase text-[var(--bwos-muted,#516075)]">Last Daily Backup</div>
               <div className="text-sm font-extrabold mt-1 truncate">
-                {status?.lastBackup?.generatedAtDubai || 'Ready to Trigger'}
+                {status?.lastBackup?.generatedAtDubai || 'None yet'}
               </div>
               <div className="text-[11px] opacity-75 truncate">
-                {status?.lastBackup?.triggeredBy ? `By ${status.lastBackup.triggeredBy}` : 'Click Trigger Daily Backup'}
+                {status?.lastBackup?.triggeredBy ? `By ${status.lastBackup.triggeredBy}` : 'Click Make a backup now'}
               </div>
             </div>
             <div className="p-4 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]">

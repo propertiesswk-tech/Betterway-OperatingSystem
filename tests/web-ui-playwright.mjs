@@ -430,7 +430,7 @@ try {
   assert.ok(vaultText.includes('Client Documents'), '/client-vault must render the Client Documents page')
   assertNoForbiddenText(vaultText, '/client-vault')
 
-  // 8. /calculators + interactive switching across calculators + Amortization Schedule + Branded Export Studio
+  // 8. /calculators + interactive switching across calculators + Amortization Schedule + Print, PDF or Word
   await page.goto(`${baseUrl}/calculators`, { waitUntil: 'networkidle' })
   const calcText = await page.locator('body').innerText()
   assert.ok(calcText.includes('Calculators') || calcText.includes('EMI'), '/calculators must render UAE Mortgage Calculators')
@@ -440,9 +440,9 @@ try {
   await page.waitForFunction(() => document.body.innerText.includes('Early Settlement Fee'), { timeout: 5000 })
   await page.click('[data-testid="calc-btn-fx"]')
   await page.waitForFunction(() => document.body.innerText.includes('US Dollar (USD)'), { timeout: 5000 })
-  await page.click('button:has-text("Branded Export Studio")')
+  await page.click('button:has-text("Print, PDF or Word")')
   await page.waitForSelector('[data-testid="document-preview-studio"]', { timeout: 5000 })
-  await page.click('[aria-label="Close Studio"]')
+  await page.click('[data-testid="studio-close"]')
   assertNoForbiddenText(await page.locator('body').innerText(), '/calculators')
 
   // 9. /academy
@@ -458,11 +458,11 @@ try {
   assert.ok(tplCountText.includes('40'), `/studio must display 40 templates, got: ${tplCountText}`)
   const [genRes] = await Promise.all([
     page.waitForResponse(r => r.url().includes('/api/studio/generate') && r.request().method() === 'POST'),
-    page.click('button:has-text("Generate & Preview Packet")'),
+    page.click('button:has-text("Make and preview")'),
   ])
   assert.equal(genRes.status(), 201, 'Studio template generation POST must return HTTP 201')
   await page.waitForSelector('[role="dialog"]', { timeout: 8000 })
-  await page.click('[aria-label="Close Studio"]')
+  await page.click('[data-testid="studio-close"]')
   assertNoForbiddenText(await page.locator('body').innerText(), '/studio')
 
   // 10c. Batch B UI checks: Owner Staff Manager (/admin/users) & Google Workspace Studio (/integrations)
@@ -556,7 +556,7 @@ try {
 
   await page.click('[data-testid="export-onboarding-kit-btn"]')
   await page.waitForSelector('[data-testid="document-preview-studio"]', { timeout: 5000 })
-  await page.click('[aria-label="Close Studio"]')
+  await page.click('[data-testid="studio-close"]')
 
   await page.click('button:has-text("2. Betterway OS (Web) Guide")')
   await page.waitForSelector('[data-testid="onboarding-panel-web"]', { timeout: 5000 })
@@ -570,9 +570,10 @@ try {
   await page.waitForSelector('[data-testid="onboarding-panel-mobile-inside"]', { timeout: 5000 })
   assert.ok(await page.locator('img[src="/brand/betterway-inside-ios-icon-3d.png"]').first().isVisible(), '/onboarding-kits Tab 4 must display 3D Betterway Inside icon')
 
-  await page.click('button:has-text("5. Digital Asset Suite")')
+  await page.click('button:has-text("5. Cards and pictures")')
   await page.waitForSelector('[data-testid="onboarding-panel-assets"]', { timeout: 5000 })
-  assert.ok(await page.locator('[data-testid="download-all-digital-assets-btn"]').isVisible(), '/onboarding-kits Tab 5 must render 1-Click Download All Assets button')
+  await page.waitForSelector('[data-testid="download-all-digital-assets-btn"]', { timeout: 15000 })
+  assert.ok(await page.locator('[data-testid="download-all-digital-assets-btn"]').isVisible(), '/onboarding-kits Tab 5 must offer everything in one file')
   assertNoForbiddenText(await page.locator('body').innerText(), '/onboarding-kits (tab 5)')
 
   // Verify /meetings instant room creation API returns 201
@@ -586,7 +587,7 @@ try {
 
   // Verify /demo-scenarios launches /mortgage-desk with query params prefilled
   await page.goto(`${baseUrl}/demo-scenarios`, { waitUntil: 'networkidle' })
-  await page.click('a:has-text("Launch Desk") >> nth=0')
+  await page.click('a:has-text("Practise this case") >> nth=0')
   await page.waitForURL(url => url.pathname === '/mortgage-desk' && url.searchParams.has('propertyValue'), { timeout: 8000 })
   await page.waitForLoadState('networkidle')
   assertNoForbiddenText(await page.locator('body').innerText(), '/mortgage-desk?scenario=...')

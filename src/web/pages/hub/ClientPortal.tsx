@@ -109,6 +109,7 @@ export function ClientPortal({ first, justApplied, onSignOut }: { first: ClientA
   return (
     <>
       <PortalFrame
+        guide="/hub/client"
         badge="Client portal"
         who={app.mainApplicant?.fullName || 'My mortgage'}
         note={app.permanentRef}

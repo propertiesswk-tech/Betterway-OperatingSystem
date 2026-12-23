@@ -212,6 +212,7 @@ function PortalShell({ session, onSignOut }: { session: PartnerSession; onSignOu
   return (
     <PortalRefreshContext.Provider value={refresh}>
       <PortalFrame
+        guide="/hub/partner"
         badge="Partner Hub"
         who={session.partner.companyName}
         note={`${affiliate ? 'Affiliate' : 'RERA agent'} · ${session.partner.partnerCode}`}

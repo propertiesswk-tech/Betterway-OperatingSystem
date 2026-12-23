@@ -159,7 +159,7 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
             )}
             <Link to={`/print/${encodeURIComponent(entity)}/${encodeURIComponent(id)}`}>
               <ActionButton variant="secondary" size="sm" icon={<Printer className="w-3.5 h-3.5" />}>
-                Print Packet
+                Print
               </ActionButton>
             </Link>
             {def?.rights?.edit && (
@@ -185,7 +185,7 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
         <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]">
           <RecordPhoneHero phone={phoneVal} name={titleVal} leadId={entity === 'leads' ? id : undefined} caseId={id} />
           <ActionButton variant="ghost" size="sm" icon={<Heart className="w-3.5 h-3.5" />} onClick={toggleLike}>
-            Priority Star ({panel.likes || 0})
+            Star ({panel.likes || 0})
           </ActionButton>
         </div>
       )}
@@ -256,7 +256,7 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
                 className="w-full p-2.5 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]"
               />
               <ActionButton type="submit" variant="primary" size="sm" icon={<MessageSquarePlus className="w-3.5 h-3.5" />}>
-                Post Note
+                Add note
               </ActionButton>
             </form>
             <div className="space-y-2 max-h-64 overflow-y-auto">

@@ -6,6 +6,7 @@ import { BW_STAFF_ACCOUNTS, isOwnerBwUser, resolveBwRole } from '../../shared/bw
 import { calculateUaeEosbGratuity, generateMohreWpsSif, isValidUaeIban } from '../../shared/mortgage/statutory'
 import { evaluateDubaiArrival, getDutyScheduleForDate, isWithinDubaiDutyHours } from '../../shared/uae-company-standards'
 import { pgPubSub } from '../lib/pg-pubsub'
+import { notifyLeadership } from '../notify'
 import { hmacWithAppSecret, loadSettings } from '../settings'
 import { bad, forbidden, fromCents, notFound, nowIso, todayStr } from '../util'
 import { extractProxyClientIp } from '../app'
@@ -93,6 +94,8 @@ export function endFieldVisit(user: VisitUser, id: number, outcome?: string): vo
 export function sosFieldVisit(user: VisitUser, id: number, reason?: string): void {
   changeVisit(user, id, `status = 'SOS Emergency Active', sos_triggered = 1, sos_reason = ?`, String(reason || 'Emergency SOS activated'))
   void pgPubSub.publish(fieldScope(), { type: 'sos', sessionId: id, userId: user.id, userName: user.name, at: nowIso() })
+  // The Owners and managers are alerted on their screens and phones, whether or not they have the map open.
+  notifyLeadership(`SOS: ${user.name} needs help`, String(reason || 'Call them now, then open the map to see where they are.'), '/field-live-map', 'sos', `sos:${id}`)
 }
 
 export const fieldGpsRoutes: FastifyPluginAsync = async app => {

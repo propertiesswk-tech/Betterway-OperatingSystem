@@ -495,7 +495,7 @@ export function DocumentToolsPage() {
                 />
               </div>
               <ActionButton variant="primary" loading={busy} disabled={!splitFile} icon={<Scissors className="w-4 h-4" />} onClick={runSplitPdf}>
-                Extract & Download PDF
+                Save the chosen pages
               </ActionButton>
             </div>
           </div>
@@ -668,7 +668,7 @@ export function DocumentToolsPage() {
                 </div>
               )}
               <ActionButton variant="primary" loading={busy} disabled={!ocrFile} icon={<ScanText className="w-4 h-4" />} onClick={runOcrScan}>
-                Run Local OCR Scan
+                Read the text
               </ActionButton>
             </div>
 

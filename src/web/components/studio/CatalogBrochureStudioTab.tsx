@@ -252,7 +252,7 @@ export function CatalogBrochureStudioTab() {
 
               <div className="pt-2 flex flex-wrap gap-2">
                 <ActionButton variant="primary" icon={<Printer className="w-4 h-4" />} onClick={() => setStudioOpen(true)}>
-                  Open Brochure in A4 Print / PDF Studio
+                  Print or save as PDF
                 </ActionButton>
               </div>
             </div>

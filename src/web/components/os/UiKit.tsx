@@ -395,8 +395,8 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
             type="button"
             onClick={() => void refresh(true)}
             disabled={syncing}
-            title="Sync Live CBUAE EIBOR Rates"
-            aria-label="Sync Live CBUAE EIBOR Rates"
+            title="Get the latest EIBOR rates"
+            aria-label="Get the latest EIBOR rates"
             className="ml-0.5 p-1 rounded-md hover:bg-white/10 text-[#ECD9A2] transition-colors cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3 h-3 ${syncing ? 'animate-spin' : ''}`} />
@@ -422,7 +422,7 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
           to="/mortgage-desk"
           className="hidden md:inline-flex shrink-0 px-3 py-1.5 text-[10.5px] font-bold text-[#ECD9A2] hover:text-white border-l border-white/12 transition-colors"
         >
-          Live Desk →
+          Open →
         </Link>
       </div>
     </section>

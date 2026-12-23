@@ -310,7 +310,7 @@ export function WordStudioPage() {
               Export Word (.doc)
             </ActionButton>
             <ActionButton variant="gold" size="sm" icon={<Printer className="w-3.5 h-3.5" />} onClick={openPrintPreview}>
-              A4 PDF Studio
+              Print or save as PDF
             </ActionButton>
           </div>
         }
@@ -398,14 +398,14 @@ export function WordStudioPage() {
                   onClick={insertPermanentRefBadge}
                   className="px-2.5 py-1 rounded-lg bg-[#070E1A] text-[#D7B158] font-mono text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <ShieldCheck className="w-3 h-3" /> + [BW-REF]
+                  <ShieldCheck className="w-3 h-3" /> Add case number
                 </button>
                 <button
                   type="button"
                   onClick={insertCorporateSignatureBlock}
                   className="px-2.5 py-1 rounded-lg bg-[#0E6954]/12 text-[#0E6954] font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <PenTool className="w-3 h-3" /> + Signature Block
+                  <PenTool className="w-3 h-3" /> Add signature lines
                 </button>
               </div>
 

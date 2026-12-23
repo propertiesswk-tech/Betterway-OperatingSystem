@@ -218,10 +218,10 @@ export function WebsiteStudioPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'banners', label: '1. Hero Banners', icon: <ImageIcon className="w-3.5 h-3.5" />, count: banners.length },
-          { id: 'rates', label: '2. Live Rates Showcase', icon: <Percent className="w-3.5 h-3.5" />, count: offers.length },
+          { id: 'banners', label: '1. Banners', icon: <ImageIcon className="w-3.5 h-3.5" />, count: banners.length },
+          { id: 'rates', label: '2. Rates on the website', icon: <Percent className="w-3.5 h-3.5" />, count: offers.length },
           { id: 'enquiries', label: '3. Enquiries', icon: <Inbox className="w-3.5 h-3.5" />, count: intakeLeads.length },
-          { id: 'social_seo', label: '4. Social, WA & SEO', icon: <Megaphone className="w-3.5 h-3.5" /> },
+          { id: 'social_seo', label: '4. Social media & Google', icon: <Megaphone className="w-3.5 h-3.5" /> },
           { id: 'team_sync', label: '5. Team page', icon: <Users className="w-3.5 h-3.5" />, count: teamRoster.length },
           { id: 'integration', label: '6. Preview', icon: <Activity className="w-3.5 h-3.5" /> },
         ]}
@@ -358,7 +358,7 @@ export function WebsiteStudioPage() {
                 />
               </div>
               <CorporateActionButton type="submit" variant="primary" icon={<Plus className="w-3.5 h-3.5" />}>
-                Publish Rate
+                Publish this rate
               </CorporateActionButton>
             </form>
           </SectionCard>
@@ -379,7 +379,7 @@ export function WebsiteStudioPage() {
                     <StatusBadge status={o.status || 'Published'} />
                     {o.status !== 'Published' && (
                       <CorporateActionButton variant="gold" size="sm" onClick={() => publishOffer(Number(o.id))}>
-                        Publish Live
+                        Publish now
                       </CorporateActionButton>
                     )}
                   </div>

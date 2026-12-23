@@ -153,7 +153,7 @@ export function BankFormsPage() {
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Form name (optional)" className={`${inputCls} w-48`} />
           <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://bank.ae/…/mortgage-application.pdf" className={`${inputCls} flex-1 min-w-[260px]`} />
           <ActionButton size="sm" variant="primary" icon={<Globe className="w-3.5 h-3.5" />} disabled={busy || !url.trim()} onClick={() => void run(async () => { await apiPost('/api/bank-forms/track', { bankCode, bankName: bankName(bankCode), url, title }); setUrl(''); setTitle(''); }, 'Form downloaded and tracked daily')}>
-            Track from website
+            Follow this form
           </ActionButton>
           <ActionButton size="sm" variant="secondary" icon={<Upload className="w-3.5 h-3.5" />} disabled={busy} onClick={() => { newCopyFor.current = null; uploadRef.current?.click(); }}>
             Upload form
@@ -190,7 +190,7 @@ export function BankFormsPage() {
                   {f.sourceUrl && (
                     <ActionButton size="sm" variant="secondary" icon={<RefreshCw className="w-3.5 h-3.5" />} disabled={busy} onClick={() => void run(() => apiPost(`/api/bank-forms/${f.id}/check`), 'Checked')}>Check</ActionButton>
                   )}
-                  <ActionButton size="sm" variant="secondary" icon={<FilePlus2 className="w-3.5 h-3.5" />} disabled={busy} onClick={() => { newCopyFor.current = f; uploadRef.current?.click(); }}>New copy</ActionButton>
+                  <ActionButton size="sm" variant="secondary" icon={<FilePlus2 className="w-3.5 h-3.5" />} disabled={busy} onClick={() => { newCopyFor.current = f; uploadRef.current?.click(); }}>Upload a newer copy</ActionButton>
                   {f.version > 1 && (
                     <ActionButton
                       size="sm"

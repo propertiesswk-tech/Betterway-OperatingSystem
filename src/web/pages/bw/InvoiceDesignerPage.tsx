@@ -325,13 +325,13 @@ export function InvoiceDesignerPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <ActionButton variant="secondary" size="sm" icon={<Settings2 className="w-3.5 h-3.5" />} onClick={() => setShowConfig((v) => !v)}>
-              TRN &amp; IBAN Settings
+              Tax number &amp; bank account
             </ActionButton>
             <ActionButton variant="primary" size="sm" loading={busy} icon={<Save className="w-3.5 h-3.5" />} onClick={saveToLedger}>
               Save invoice
             </ActionButton>
             <ActionButton variant="gold" size="sm" icon={<Eye className="w-3.5 h-3.5" />} onClick={() => setStudioOpen(true)}>
-              A4 PDF / Word / PNG Studio
+              Print, PDF or Word
             </ActionButton>
           </div>
         }
@@ -363,7 +363,7 @@ export function InvoiceDesignerPage() {
             </div>
             <div className="flex items-end">
               <ActionButton type="submit" variant="primary" size="sm" icon={<Save className="w-3.5 h-3.5" />}>
-                Save TRN &amp; IBAN
+                Save tax number &amp; account
               </ActionButton>
             </div>
           </form>

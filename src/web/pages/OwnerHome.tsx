@@ -245,7 +245,7 @@ export function OwnerHome() {
             actions={
               <Link to="/decisions">
                 <ActionButton variant="secondary" size="sm">
-                  Full Queue ({data?.pendingDecisions ?? decisions.length}) →
+                  All decisions ({data?.pendingDecisions ?? decisions.length}) →
                 </ActionButton>
               </Link>
             }
@@ -295,7 +295,7 @@ export function OwnerHome() {
                   Click <strong>Manage Accounts &amp; Passwords</strong> to edit names, emails, roles, or passwords.
                 </span>
                 <Link to="/admin/users" className="text-[#0E6954] font-semibold hover:underline">
-                  Full Users Console →
+                  All staff accounts →
                 </Link>
               </div>
             )}

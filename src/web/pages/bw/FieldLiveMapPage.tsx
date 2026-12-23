@@ -97,7 +97,7 @@ export function FieldLiveMapPage() {
         subtitle={`Where the team is during field visits${liveStatus === 'live' ? ' · live' : ''}`}
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
-            Refresh Pins
+            Refresh
           </ActionButton>
         }
       />

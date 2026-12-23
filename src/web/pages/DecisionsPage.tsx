@@ -44,7 +44,7 @@ export function DecisionsPage() {
         subtitle="Requests that need the approval of both Co-Owners."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
-            Refresh Queue
+            Refresh
           </ActionButton>
         }
       />

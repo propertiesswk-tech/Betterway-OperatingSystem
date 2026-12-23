@@ -264,7 +264,7 @@ export function CustomiseUiPage() {
                 icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
                 onClick={() => setEditMode(!editMode)}
               >
-                {editMode ? 'Edit UI Mode: ON' : 'Live Edit UI Mode'}
+                {editMode ? 'Editing: on' : 'Edit on the page'}
               </ActionButton>
             )}
             <ActionButton
@@ -273,7 +273,7 @@ export function CustomiseUiPage() {
               icon={<Palette className="w-3.5 h-3.5" />}
               onClick={() => setDrawerOpen(true)}
             >
-              Quick Drawer
+              Quick settings
             </ActionButton>
             {canEdit && (
               <ActionButton
@@ -283,7 +283,7 @@ export function CustomiseUiPage() {
                 icon={<Save className="w-3.5 h-3.5" />}
                 onClick={() => void saveToServer()}
               >
-                {dirty ? 'Save Workspace' : 'Saved'}
+                {dirty ? 'Save for everyone' : 'Saved'}
               </ActionButton>
             )}
             <ActionButton
@@ -305,7 +305,7 @@ export function CustomiseUiPage() {
       <div className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))] text-xs font-bold">
         {(
           [
-            { id: 'theme', label: 'Theme & Widgets', icon: Palette },
+            { id: 'theme', label: 'Colours & cards', icon: Palette },
             { id: 'sidebar', label: 'Sidebar & Menu', icon: FolderOpen },
             { id: 'forms', label: 'Forms & Fields', icon: Settings2 },
             { id: 'blocks', label: 'Sections & Columns', icon: Columns },
@@ -348,7 +348,7 @@ export function CustomiseUiPage() {
                   }`}
                 >
                   <Sun className="w-5 h-5 text-[#D7B158] mb-2" />
-                  Alabaster Light (#F1EFE9)
+                  Light
                 </button>
                 <button
                   type="button"
@@ -360,7 +360,7 @@ export function CustomiseUiPage() {
                   }`}
                 >
                   <Moon className="w-5 h-5 text-[#D7B158] mb-2" />
-                  Midnight Navy Dark (#070E1A)
+                  Dark
                 </button>
               </div>
             </SectionCard>
@@ -634,7 +634,7 @@ export function CustomiseUiPage() {
                 icon={<Layers className="w-3.5 h-3.5" />}
                 onClick={openSamplePdfPreview}
               >
-                Open Live Test Preview
+                See a test page
               </ActionButton>
               <ActionButton
                 variant="primary"
@@ -643,7 +643,7 @@ export function CustomiseUiPage() {
                 icon={<Save className="w-3.5 h-3.5" />}
                 onClick={() => void savePdfDefaults()}
               >
-                Save PDF Defaults
+                Save letterhead settings
               </ActionButton>
             </div>
           }

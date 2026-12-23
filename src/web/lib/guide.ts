@@ -1,140 +1,65 @@
-export interface GuideStep {
-  title: string;
-  body: string;
-  tip?: string;
+/** Opens and closes the button guide (components/GuidePanel.tsx). The words live in src/shared/guide. */
+import { plainName } from '../../shared/guide';
+
+const listeners = new Set<(open: boolean) => void>();
+
+export const openGuide = (): void => listeners.forEach((fn) => fn(true));
+export const closeGuide = (): void => listeners.forEach((fn) => fn(false));
+export function subscribeGuide(fn: (open: boolean) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
 }
 
-export interface RouteGuide {
-  heading: string;
-  subtitle: string;
-  steps: GuideStep[];
+const PRESSABLE = 'button, a[href], summary, [role="button"], [role="tab"], [role="switch"]';
+
+export const isGuidePart = (el: Element): boolean => el.closest('[data-guide-panel]') !== null;
+
+export const pressableAt = (el: Element | null): HTMLElement | null => {
+  const hit = el?.closest<HTMLElement>(PRESSABLE) ?? null;
+  return hit && !isGuidePart(hit) ? hit : null;
+};
+
+/** The name a person reads on the button. */
+export function buttonName(el: HTMLElement): string {
+  const own = el.getAttribute('data-guide') || el.getAttribute('aria-label') || el.innerText || el.title || '';
+  return own.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 2).join(' ').replace(/\s+/g, ' ').trim();
 }
 
-const GUIDE_KEY = 'bwos_guide_open';
-const guideListeners = new Set<(open: boolean) => void>();
+const visible = (el: HTMLElement): boolean => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 
-export function openGuideOverlay(): void {
-  try {
-    sessionStorage.setItem(GUIDE_KEY, '1');
-  } catch {
-    // ignore
-  }
-  guideListeners.forEach((fn) => fn(true));
-}
-
-export function closeGuideOverlay(): void {
-  try {
-    sessionStorage.removeItem(GUIDE_KEY);
-  } catch {
-    // ignore
-  }
-  guideListeners.forEach((fn) => fn(false));
-}
-
-export function subscribeGuideOverlay(fn: (open: boolean) => void): () => void {
-  guideListeners.add(fn);
-  return () => guideListeners.delete(fn);
-}
-
-const GUIDES: Array<{ match: (path: string) => boolean; guide: RouteGuide }> = [
-  {
-    match: (p) => p === '/owner' || p === '/decisions',
-    guide: {
-      heading: 'Sovereign Owners Desk Guide',
-      subtitle: 'Requests that need both Co-Owners.',
-      steps: [
-        {
-          title: 'Both Owners decide',
-          body: 'Master Log changes, company seals, deleted records, withdrawals and private clients need the approval of both Co-Owners.',
-        },
-        {
-          title: 'Fast Action Queue',
-          body: 'Use Approve or Reject directly from the Decision List with an optional audit note. Partial 1/2 approvals remain visibly tagged until the second Co-Owner signs.',
-        },
-      ],
-    },
-  },
-  {
-    match: (p) => p.startsWith('/mortgage-desk'),
-    guide: {
-      heading: 'Eligibility & Bank Offers Guide',
-      subtitle: 'CBUAE Eligibility, 3-Bank Comparison Proposals & Credit Card DBR Reducer.',
-      steps: [
-        {
-          title: '1. Eligibility check',
-          body: 'Enter monthly salary, rental credit, existing liabilities, resident status, and property value. CBUAE LTV slabs (80% <=5M, 70% >5M first home, 60% second/investment, 50% off-plan & non-resident) and 50% DBR cap are computed deterministically.',
-        },
-        {
-          title: '2. 3-Bank Proposal & Blind Mode',
-          body: 'Generate an Official 3-Bank Comparison Proposal with EIBOR + Bank Margin breakdown. Enable Blind Mode when preparing client-ready previews before formal bank login.',
-        },
-        {
-          title: '3. Credit Card DBR Reducer',
-          body: 'CBUAE counts 5% of total credit card limits as monthly obligations. Model exact card limit reductions to unlock higher borrowing power.',
-        },
-      ],
-    },
-  },
-  {
-    match: (p) => p.startsWith('/coordinator'),
-    guide: {
-      heading: 'Mortgage Applications Guide',
-      subtitle: 'Track live bank portal submissions, Valuation/FOL/DLD dates & SLA timers.',
-      steps: [
-        {
-          title: 'Role-Scoped Visibility',
-          body: 'Advisors see their assigned files, while the Operations Manager and Co-Owners oversee all active bank logins across all 24 UAE lenders.',
-        },
-        {
-          title: 'Bank details and stages',
-          body: 'Keep the bank reference, offer expiry date and bank contact up to date, so that the pipeline and reports are right.',
-        },
-      ],
-    },
-  },
-  {
-    match: (p) => p.startsWith('/advisor-desk'),
-    guide: {
-      heading: 'Advisor Desk Guide',
-      subtitle: 'Log daily borrower touches, follow-ups, call dispositions & live pipeline pushes.',
-      steps: [
-        {
-          title: 'Daily Activity Rhythm',
-          body: 'Record structured client outreach across phone, WhatsApp and meetings. Overdue follow-ups trigger automatic morning reminders.',
-        },
-      ],
-    },
-  },
-  {
-    match: (p) => p.startsWith('/studio'),
-    guide: {
-      heading: 'Letters & Templates Guide',
-      subtitle: '40 letter and form templates, saved as PDF or Word.',
-      steps: [
-        {
-          title: 'View, Hide & Edit',
-          body: 'Show or hide sections and change the text, then save as PDF or Word.',
-        },
-      ],
-    },
-  },
-];
-
-export function getGuideForPath(pathname: string): RouteGuide {
-  const hit = GUIDES.find((g) => g.match(pathname));
-  if (hit) return hit.guide;
-  return {
-    heading: 'Betterway OS Quick Guide',
-    subtitle: 'How Betterway works, step by step.',
-    steps: [
-      {
-        title: 'Quick Navigation (Ctrl+K)',
-        body: 'Press Ctrl+K (or tap Search in the top bar) to jump straight to any Eligibility & Bank Offers tool, borrower file, calculator, or Academy lesson.',
-      },
-      {
-        title: 'Customise Your Workspace',
-        body: 'Use the Palette button in the top bar to switch between Alabaster Light and Midnight Navy Dark mode, toggle Arabic RTL, or pin favourite apps.',
-      },
-    ],
+/** Every different button on the screen now, in reading order: the page first, then the top bar. */
+export function buttonsOnScreen(): { page: string[]; bar: string[] } {
+  const seen = new Set<string>();
+  const read = (root: ParentNode): string[] => {
+    const names: string[] = [];
+    for (const el of root.querySelectorAll<HTMLElement>(PRESSABLE)) {
+      if (isGuidePart(el) || !visible(el)) continue;
+      const name = buttonName(el);
+      const key = plainName(name);
+      // Long names are lines of a list with a client's details, not buttons to explain one by one.
+      if (key.length < 2 || name.length > 48 || seen.has(key)) continue;
+      seen.add(key);
+      names.push(name);
+    }
+    return names;
   };
+  const dialogs = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].filter((d) => !isGuidePart(d));
+  const mains = [...document.querySelectorAll<HTMLElement>('main')];
+  return { page: [...dialogs, ...mains].flatMap(read), bar: [...document.querySelectorAll<HTMLElement>('header.bwos-top')].flatMap(read) };
+}
+
+/** The names of all boxes to fill in on the screen now. */
+export function fieldsOnScreen(): { label: string; type: string; required: boolean }[] {
+  const seen = new Set<string>();
+  const out: { label: string; type: string; required: boolean }[] = [];
+  for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('main input, main select, main textarea, [role="dialog"] input, [role="dialog"] select, [role="dialog"] textarea')) {
+    if (isGuidePart(el) || !visible(el) || el.type === 'hidden') continue;
+    const label = (el.labels?.[0]?.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '').split('\n')[0].replace(/[*:]+\s*$/, '').trim();
+    const key = label.toLowerCase();
+    if (!label || label.length > 60 || seen.has(key)) continue;
+    seen.add(key);
+    const type = el instanceof HTMLSelectElement ? 'select' : el instanceof HTMLTextAreaElement ? 'textarea' : { checkbox: 'bool', radio: 'bool', date: 'date', time: 'time', 'datetime-local': 'datetime', number: 'number', email: 'email', tel: 'phone', url: 'url', file: 'file' }[el.type] || 'text';
+    out.push({ label, type, required: el.required });
+  }
+  return out;
 }

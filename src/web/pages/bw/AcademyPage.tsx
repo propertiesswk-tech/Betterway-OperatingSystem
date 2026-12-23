@@ -157,7 +157,7 @@ export function AcademyPage() {
 
   const [tab, setTab] = useState<AcademyTab>('modules');
 
-  // 1. Video Masterclasses state
+  // 1. Videos state
   const [activeLessonId, setActiveLessonId] = useState(SALES_CLASS_LESSONS[0]!.id);
   const [completedVideos, setCompletedVideos] = useState<string[]>([]);
   const [lessonQuizPicks, setLessonQuizPicks] = useState<Record<string, number>>({});
@@ -180,7 +180,7 @@ export function AcademyPage() {
     String(user?.designation || user?.bw_role || 'Mortgage Advisor — UAE Private Client Desk'),
   );
 
-  // 5. Shared Commission Earnings Lab
+  // 5. Shared What you can earn
   const [splitPreset, setSplitPreset] = useState<'50/50' | '55/45' | '60/40' | 'custom'>('50/50');
   const [advisorSplitPct, setAdvisorSplitPct] = useState(50);
   const [dealsPerMonth, setDealsPerMonth] = useState(3);
@@ -420,16 +420,16 @@ export function AcademyPage() {
           value={tab}
           onChange={setTab}
           tabs={[
-            { id: 'modules', label: 'Course Modules', icon: <BookOpen className="w-3.5 h-3.5" />, count: ACADEMY_MODULES.length },
+            { id: 'modules', label: 'Lessons', icon: <BookOpen className="w-3.5 h-3.5" />, count: ACADEMY_MODULES.length },
             { id: 'scenarios', label: 'Client Scenarios', icon: <Target className="w-3.5 h-3.5" />, count: CLIENT_SCENARIOS.length },
             { id: 'scripts', label: 'Call Scripts', icon: <MessageSquareWarning className="w-3.5 h-3.5" />, count: CALL_SCRIPTS.length },
-            { id: 'howto', label: 'How to Use OS & App', icon: <CheckCircle2 className="w-3.5 h-3.5" />, count: HOW_TO_GUIDES.length },
-            { id: 'videos', label: 'Video Masterclasses', icon: <Video className="w-3.5 h-3.5" />, count: SALES_CLASS_LESSONS.length },
-            { id: 'library', label: 'Slide Decks & Playbooks', icon: <Download className="w-3.5 h-3.5" />, count: LIBRARY_ASSETS.length },
-            { id: 'courses', label: '18 Courses & 30-60-90', icon: <FileBadge2 className="w-3.5 h-3.5" />, count: FREE_CERTIFIED_COURSES.length },
-            { id: 'capstone', label: '12-Q Capstone & Certificate', icon: <Trophy className="w-3.5 h-3.5" />, count: CAPSTONE_EXAM_QUESTIONS.length },
-            { id: 'commission', label: 'Commission Earnings Lab', icon: <HandCoins className="w-3.5 h-3.5" /> },
-            { id: 'phrasebook', label: 'Languages & Formulas', icon: <Languages className="w-3.5 h-3.5" /> },
+            { id: 'howto', label: 'How to use the OS and app', icon: <CheckCircle2 className="w-3.5 h-3.5" />, count: HOW_TO_GUIDES.length },
+            { id: 'videos', label: 'Videos', icon: <Video className="w-3.5 h-3.5" />, count: SALES_CLASS_LESSONS.length },
+            { id: 'library', label: 'Slides', icon: <Download className="w-3.5 h-3.5" />, count: LIBRARY_ASSETS.length },
+            { id: 'courses', label: 'Courses & first 90 days', icon: <FileBadge2 className="w-3.5 h-3.5" />, count: FREE_CERTIFIED_COURSES.length },
+            { id: 'capstone', label: 'Final exam & certificate', icon: <Trophy className="w-3.5 h-3.5" />, count: CAPSTONE_EXAM_QUESTIONS.length },
+            { id: 'commission', label: 'What you can earn', icon: <HandCoins className="w-3.5 h-3.5" /> },
+            { id: 'phrasebook', label: 'Words & formulas', icon: <Languages className="w-3.5 h-3.5" /> },
           ]}
         />
       </div>
@@ -933,7 +933,7 @@ export function AcademyPage() {
                   )}
                 </div>
                 <CorporateActionButton type="submit" variant="obsidian" size="md" icon={<Award className="w-4 h-4" />}>
-                  Grade 12-Question Capstone Exam
+                  Check the final exam
                 </CorporateActionButton>
               </div>
             </form>

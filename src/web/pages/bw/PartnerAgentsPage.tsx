@@ -295,7 +295,7 @@ export function PartnerAgentsPage() {
           { id: 'suspended', label: 'Suspended', count: counts.suspended },
           { id: 'rejected', label: 'Rejected', count: counts.rejected },
           { id: 'payouts', label: 'Payouts', icon: <Banknote className="w-3.5 h-3.5" />, count: counts.payouts },
-          { id: 'plans', label: 'Plans & Portal Content', icon: <Award className="w-3.5 h-3.5" /> },
+          { id: 'plans', label: 'Plans & what partners read', icon: <Award className="w-3.5 h-3.5" /> },
         ]}
       />
 

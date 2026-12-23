@@ -493,7 +493,7 @@ export function OwnerStaffManager({
                     onClick={() => setAddEmail((prev) => applyDomainSuffix(prev || addName.toLowerCase().replace(/[^a-z0-9]+/g, '.'), domain))}
                     className="text-[10.5px] font-bold text-[#0E6954] hover:underline cursor-pointer"
                   >
-                    Auto-append @{domain}
+                    Use @{domain}
                   </button>
                 </div>
                 <div className="relative">
@@ -735,7 +735,7 @@ export function OwnerStaffManager({
                   Cancel
                 </ActionButton>
                 <ActionButton type="submit" variant="gold" size="sm" loading={savingPw} icon={<KeyRound className="w-3.5 h-3.5" />}>
-                  Update Password &amp; Revoke Sessions
+                  Change password &amp; sign out everywhere
                 </ActionButton>
               </div>
             </form>

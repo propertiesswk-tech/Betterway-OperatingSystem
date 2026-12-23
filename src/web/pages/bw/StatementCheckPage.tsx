@@ -239,7 +239,7 @@ export function StatementCheckPage() {
                       </td>
                       <td className="px-4 py-2.5 text-right">
                         <ActionButton size="sm" variant={r === 'none' ? 'primary' : 'secondary'} onClick={() => openCase(c.id)}>
-                          {r === 'none' ? 'Add statements' : 'Open CTO'}
+                          {r === 'none' ? 'Add statements' : 'Open the statements'}
                         </ActionButton>
                       </td>
                     </tr>

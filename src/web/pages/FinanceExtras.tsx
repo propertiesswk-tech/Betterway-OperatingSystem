@@ -106,7 +106,7 @@ export function BankImportPage() {
               {imported !== null ? `Last import added ${imported} transaction(s).` : 'Columns: date,description,amount'}
             </span>
             <ActionButton type="submit" variant="primary" size="sm">
-              Import Statement Rows
+              Upload the statement
             </ActionButton>
           </div>
         </form>

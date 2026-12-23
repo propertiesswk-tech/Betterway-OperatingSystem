@@ -71,7 +71,7 @@ export function HomeExpenseSheet() {
       subtitle="Valuation transport, courier, client hospitality & petty cash — synced live with /expenses"
       actions={
         <Link to="/expenses" className="text-xs font-semibold text-[#0E6954] dark:text-[#D7B158] hover:underline">
-          Open 5-Tab Cashbook →
+          Open Expenses & Petty Cash →
         </Link>
       }
     >
@@ -102,7 +102,7 @@ export function HomeExpenseSheet() {
               className="w-full"
               icon={<Wallet className="w-3.5 h-3.5" />}
             >
-              Log Expense
+              Add expense
             </ActionButton>
           </div>
         </div>

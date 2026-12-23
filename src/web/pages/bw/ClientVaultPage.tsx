@@ -242,7 +242,7 @@ export function ClientVaultPage() {
                 icon={<FileText className="w-3.5 h-3.5" />}
                 onClick={exportVaultComplianceSheet}
               >
-                Export Compliance Sheet
+                Download the check list
               </CorporateActionButton>
             )}
             <CorporateActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={loadCases}>

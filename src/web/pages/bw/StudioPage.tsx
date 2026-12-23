@@ -168,7 +168,7 @@ export function StudioPage() {
   const [busy, setBusy] = useState(false);
   const [copiedPlain, setCopiedPlain] = useState(false);
 
-  // Persisted Letterhead Presets (4) & Visual Styles (3)
+  // Persisted Letterhead settings & Visual Styles (3)
   const [letterheadPreset, setLetterheadPreset] = useState<LetterheadPreset>('executive-difc');
   const [visualStyle, setVisualStyle] = useState<LetterheadVisualStyle>('emerald-gold');
   const [officePresets, setOfficePresets] = useState<LetterheadAddressPreset[]>(DEFAULT_LETTERHEAD_PRESETS);
@@ -477,7 +477,7 @@ export function StudioPage() {
               icon={<Palette className="w-3.5 h-3.5" />}
               onClick={() => setShowLetterheadDrawer((v) => !v)}
             >
-              Letterhead Presets (4)
+              Letterhead settings
             </ActionButton>
             <ActionButton
               variant="primary"
@@ -494,7 +494,7 @@ export function StudioPage() {
       {/* Persisted 4 Letterhead Presets & 3 Visual Styles Panel */}
       {showLetterheadDrawer && (
         <SectionCard
-          title="Corporate Letterhead Presets (4) & Visual Styles (3)"
+          title="Corporate Letterhead settings & Visual Styles (3)"
           subtitle="Used on every document in Letters & Templates and Write a Letter"
           actions={
             <ActionButton
@@ -504,7 +504,7 @@ export function StudioPage() {
               icon={<Save className="w-3.5 h-3.5" />}
               onClick={saveLetterheadConfig}
             >
-              Save Presets
+              Save letterhead settings
             </ActionButton>
           }
         >
@@ -746,7 +746,7 @@ export function StudioPage() {
                     icon={<Sparkles className="w-4 h-4" />}
                     onClick={() => generateAndPreview(selected)}
                   >
-                    Generate & Preview Packet
+                    Make and preview
                   </ActionButton>
                   <div className="grid grid-cols-2 gap-2">
                     <ActionButton
@@ -755,7 +755,7 @@ export function StudioPage() {
                       icon={<Eye className="w-3.5 h-3.5" />}
                       onClick={openInStudioDirect}
                     >
-                      Open in Preview Studio
+                      Preview and edit
                     </ActionButton>
                     <ActionButton
                       variant="secondary"

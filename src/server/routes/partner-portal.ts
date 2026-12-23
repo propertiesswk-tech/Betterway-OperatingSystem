@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify'
+import { partnerDesigns, sendPartnerDesign } from './brand-kit'
 import { z } from 'zod'
 import { q } from '../db'
 import { verifyPassword } from '../auth'
@@ -417,6 +418,26 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
     const tutorials = String((req.query as Record<string, unknown>)?.kind || '') === 'tutorials'
     if (!requireFeature(partner, reply, tutorials ? 'tutorials' : 'documents')) return reply
     return reply.code(200).send({ ok: true, ...listPartnerResources(partner, tutorials ? 'Tutorials' : 'Documents centre') })
+  })
+
+  /** Cards and posts with the partner's name. The words in the address are only for this one picture. */
+  app.get('/api/v1/partner-portal/designs', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
+    return reply.code(200).send({ ok: true, designs: partnerDesigns() })
+  })
+  app.get('/api/v1/partner-portal/designs/:design', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
+    const pub = sanitizePartnerPublic(partner) as Record<string, any>
+    const name = String(pub.contactName || pub.companyName || 'Partner')
+    return sendPartnerDesign(req, reply, {
+      name,
+      company: pub.companyName && pub.companyName !== name ? String(pub.companyName) : '',
+      phone: String(pub.phone || ''),
+      email: String(pub.email || ''),
+      link: portalContext(partner).clientLink ?? undefined,
+    })
   })
 
   app.get('/api/v1/partner-portal/refer-earn', async (req, reply) => {

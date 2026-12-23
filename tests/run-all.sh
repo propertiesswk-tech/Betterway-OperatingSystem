@@ -20,6 +20,9 @@ npx tsx tests/calling-lists.ts
 npx tsx tests/mobile-native-parity.ts
 npx tsx tests/mobile-inside-parity.ts
 npx tsx tests/infra-and-docs-hygiene.ts
+npx tsx tests/team-activity-and-enquiries.ts
+npx tsx tests/brand-kit.ts
+npx tsx tests/button-guide.ts
 npx tsx tests/zero-swk-leak-audit.ts
 
 if [ "${RUN_PLAYWRIGHT:-0}" = "1" ]; then

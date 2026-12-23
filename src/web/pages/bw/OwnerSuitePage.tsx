@@ -596,12 +596,12 @@ export function OwnerSuitePage() {
         onChange={setTab}
         tabs={[
           { id: 'day_matrix', label: '1. Last 7 days', icon: <CalendarDays className="w-3.5 h-3.5" /> },
-          { id: 'next_day', label: '2. Next-Day Plan', icon: <ClipboardList className="w-3.5 h-3.5" /> },
+          { id: 'next_day', label: '2. Plan for tomorrow', icon: <ClipboardList className="w-3.5 h-3.5" /> },
           { id: 'field_gps', label: '3. Visits', icon: <MapPin className="w-3.5 h-3.5" />, count: fieldSessions.length },
           { id: 'closing_5track', label: '4. Closing files', icon: <Briefcase className="w-3.5 h-3.5" />, count: trackCases.length },
-          { id: 'fast_vat_invoice', label: '5. Fast-Track 5% VAT', icon: <Receipt className="w-3.5 h-3.5" /> },
-          { id: 'bulk_parser', label: '6. Bulk WA/CSV Parser', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
-          { id: 'vat_201', label: '7. FTA VAT 201', icon: <FileSpreadsheet className="w-3.5 h-3.5" /> },
+          { id: 'fast_vat_invoice', label: '5. Invoices to banks', icon: <Receipt className="w-3.5 h-3.5" /> },
+          { id: 'bulk_parser', label: '6. Import leads', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
+          { id: 'vat_201', label: '7. VAT return', icon: <FileSpreadsheet className="w-3.5 h-3.5" /> },
           { id: 'private_vault', label: 'Private clients and approvals', icon: <Lock className="w-3.5 h-3.5" />, count: decisions.length },
           { id: 'staff_accounts', label: 'Staff & Passwords', icon: <Users className="w-3.5 h-3.5" /> },
         ]}
@@ -654,7 +654,7 @@ export function OwnerSuitePage() {
         </SpotlightSurface>
       )}
 
-      {/* 2. Next-Day Plan & Daily report */}
+      {/* 2. Plan for tomorrow & Daily report */}
       {tab === 'next_day' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <SectionCard
@@ -732,7 +732,7 @@ export function OwnerSuitePage() {
                     setNewBlocker('');
                   }}
                 >
-                  Log Blocker
+                  Add a problem
                 </CorporateActionButton>
               </div>
               {plan.blockers.length > 0 && (
@@ -1010,7 +1010,7 @@ export function OwnerSuitePage() {
                 className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <CorporateActionButton type="submit" variant="primary" loading={issuingInv} icon={<Receipt className="w-3.5 h-3.5" />}>
-                Generate 5% VAT Invoice
+                Make the VAT invoice
               </CorporateActionButton>
             </form>
 
@@ -1143,7 +1143,7 @@ export function OwnerSuitePage() {
           subtitle="Federal Tax Authority Form VAT 201 working paper across Standard-Rated 5% Output Supplies, Zero-Rated & Recoverable Input VAT"
           actions={
             <CorporateActionButton variant="gold" size="sm" icon={<Printer className="w-3.5 h-3.5" />} onClick={openVat201WorkingPaper}>
-              Print FTA 201 Working Paper
+              Print the VAT figures
             </CorporateActionButton>
           }
         >
@@ -1307,7 +1307,7 @@ export function OwnerSuitePage() {
                   className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
                 <CorporateActionButton type="submit" variant="gold" size="sm" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-                  Request Seal
+                  Ask for the seal
                 </CorporateActionButton>
               </form>
               <div className="space-y-2 text-xs">
