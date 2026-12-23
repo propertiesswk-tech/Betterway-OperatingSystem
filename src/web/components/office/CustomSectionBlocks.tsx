@@ -38,7 +38,7 @@ function createStarterBlock(kind: CustomSectionBlockItem['kind'], title?: string
       kind,
       title: title || 'Key Reference Summary',
       items: [
-        { label: 'Desk Lead', value: 'Betterway DIFC Advisory' },
+        { label: 'Desk Lead', value: 'Betterway Advisory' },
         { label: 'SLA Target', value: '24 Hours' },
       ],
     };
@@ -50,8 +50,8 @@ function createStarterBlock(kind: CustomSectionBlockItem['kind'], title?: string
       title: title || 'Custom Reference Table',
       headers: ['Item', 'Category', 'Amount (AED)', 'Status'],
       rows: [
-        ['Sample Entry 1', 'Reference', '10,000', 'Active'],
-        ['Sample Entry 2', 'Reference', '25,000', 'Pending'],
+        ['First entry', 'Reference', '10,000', 'Active'],
+        ['Second entry', 'Reference', '25,000', 'Pending'],
       ],
     };
   }

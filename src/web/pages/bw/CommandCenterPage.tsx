@@ -45,7 +45,7 @@ export function CommandCenterPage() {
       <PageHeader
         eyebrow="Live Operations"
         title="Command Center"
-        subtitle={`Real-time SLA monitoring, lender bottlenecks & DIFC team pulse${data?.today ? ` • ${data.today}` : ''}.`}
+        subtitle={`What is late, which bank is slow, and what the team is doing${data?.today ? ` • ${data.today}` : ''}.`}
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh
@@ -59,7 +59,7 @@ export function CommandCenterPage() {
         <StatTile label="Pending Owner Queue" value={m.pendingApprovals ?? 0} tone="gold" />
       </div>
 
-      <SectionCard title="Live CBUAE EIBOR Benchmark Telemetry" subtitle={data?.eiborAsOf ? `Fixing Date: ${data.eiborAsOf}` : undefined}>
+      <SectionCard title="EIBOR rates" subtitle={data?.eiborAsOf ? `Fixing Date: ${data.eiborAsOf}` : undefined}>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           {[
             ['1M EIBOR', eibor.oneMonth],

@@ -109,6 +109,7 @@ try {
   const adviserName = adviserRow.name
   await owner.locator('[data-testid="calling-assign"] button[aria-pressed]').filter({ hasText: new RegExp(adviserName) }).first().click()
   await owner.getByLabel('Numbers for each person').fill('25')
+  await owner.locator('[data-testid="calling-dncr"]').check()
   await owner.getByRole('button', { name: 'Assign 25 numbers' }).click()
   await owner.waitForSelector('[data-testid="calling-people"] tbody tr')
   const caller = (await owner.locator('[data-testid="calling-people"] tbody tr td').first().innerText()).trim()

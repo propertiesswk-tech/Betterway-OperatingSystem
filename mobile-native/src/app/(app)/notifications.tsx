@@ -106,8 +106,8 @@ export default function NotificationsScreen() {
     pushGranted === false
       ? 'PUSH PERMISSION REQUIRED · ENABLE IN SETTINGS'
       : pushGranted === true
-        ? 'NATIVE PUSH ENGINE · SOUND & BADGES ACTIVE'
-        : 'NATIVE PUSH ENGINE · CHECKING DEVICE';
+        ? 'ALERTS ARE ON'
+        : 'CHECKING THIS PHONE';
 
   return (
     <FlatList

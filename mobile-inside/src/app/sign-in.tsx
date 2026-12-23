@@ -74,7 +74,7 @@ export default function SignIn() {
             <Pill label="DET 1193921 · Sovereign Workspace" tone={t.brand} />
             <Txt variant="title">Betterway Inside</Txt>
             <Txt style={{ textAlign: 'center', color: t.textMuted }}>
-              Team chat, LiveKit & Cloud PBX calls, Protected Vault, and Advisor Desk — live with Betterway OS.
+              Team chat, calls, protected clients and your desk, together with Betterway OS.
             </Txt>
           </View>
 

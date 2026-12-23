@@ -139,7 +139,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           {remoteHits.length > 0 && (
             <div>
               <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0E6954] dark:text-[#D7B158]">
-                Live Database Matches
+                Records found
               </div>
               {remoteHits.map((hit) => (
                 <button

@@ -4,6 +4,7 @@ import { Alert, FlatList, KeyboardAvoidingView, Platform, View } from 'react-nat
 
 import { Button, Field, Segmented, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
+import { callClient, openNumber, openWhatsApp } from '@/lib/contact';
 import { space, useTheme } from '@/lib/theme';
 import type { ExternalMessage, ExternalThread } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
@@ -14,6 +15,8 @@ export default function WaThread() {
   const t = useTheme();
   const { key, name } = useLocalSearchParams<{ key: string; name?: string }>();
   const { data, reload } = useApi<{ thread: (ExternalThread & { messages: ExternalMessage[] }) | null }>(`/external-lines?phone=${encodeURIComponent(key)}`, { pollMs: 6_000 });
+  // A vault client's number is only here when an Owner shared it with this person.
+  const vault = useApi<{ leads: { id: string; phoneDisplay?: string }[] }>(key.startsWith('vault:') ? '/inside/lead-vault' : null);
   const [text, setText] = useState('');
   const [mode, setMode] = useState<'WHATSAPP' | 'INTERNAL_NOTE'>('WHATSAPP');
   const [busy, setBusy] = useState(false);
@@ -23,22 +26,26 @@ export default function WaThread() {
     if (!body || busy) return;
     setBusy(true);
     try {
-      await api('/external-lines', { body: { mode, phone: key, text: body, allowFallbackLog: true } });
+      await api('/external-lines', { body: { mode, phone: key, text: body } });
       setText('');
+      if (mode === 'WHATSAPP') {
+        const phone = openNumber(key.startsWith('vault:') ? vault.data?.leads?.find((l) => `vault:${l.id}` === key)?.phoneDisplay : key);
+        if (phone) await openWhatsApp(phone, body);
+        else Alert.alert('Saved, not sent', "This client's number is protected, so the message is only saved here. Ask an Owner to share the number or to send it.");
+      }
       reload();
     } catch (e) {
-      Alert.alert('Not sent', e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert('Not saved', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setBusy(false);
     }
   };
   const call = async () => {
     try {
-      const r = await api<{ message?: string }>('/pbx/call', { body: key.startsWith('vault:') ? { vaultId: key } : { to: key, contactName: name } });
-      Alert.alert('Calling', r.message || 'Your phone will ring first, then we connect the client.');
+      await callClient(key.startsWith('vault:') ? { vaultId: key } : { to: key, contactName: name });
       reload();
     } catch (e) {
-      Alert.alert('Call failed', e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert('Could not start the call', e instanceof Error ? e.message : 'Please try again.');
     }
   };
 
@@ -82,7 +89,7 @@ export default function WaThread() {
       <View style={{ padding: space.lg, gap: space.sm }}>
         <Segmented value={mode} onChange={setMode} options={[{ value: 'WHATSAPP', label: 'WhatsApp' }, { value: 'INTERNAL_NOTE', label: 'Team remark' }]} />
         <Field label={mode === 'WHATSAPP' ? 'Message the client' : 'Remark for the team'} value={text} onChangeText={setText} multiline />
-        <Button title="Send" icon="send" loading={busy} disabled={!text.trim()} onPress={send} />
+        <Button title={mode === 'WHATSAPP' ? 'Open in WhatsApp' : 'Save remark'} icon="send" loading={busy} disabled={!text.trim()} onPress={send} />
       </View>
     </KeyboardAvoidingView>
   );

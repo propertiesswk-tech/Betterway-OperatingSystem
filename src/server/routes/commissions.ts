@@ -128,13 +128,14 @@ export const commissionsRoutes: FastifyPluginAsync = async app => {
   app.post('/api/commissions/:id/approve', async req => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may approve advisor DSA commissions')
     const id = idOf((req.params as { id: string }).id)
-    q.run(
-      `UPDATE agent_commissions SET status = 'Approved', approved_by_id = ?, approved_date = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+    const approved = q.run(
+      `UPDATE agent_commissions SET status = 'Approved', approved_by_id = ?, approved_date = ?, updated_at = ? WHERE id = ? AND status NOT IN ('Approved', 'Paid') AND deleted_at IS NULL`,
       req.user!.id,
       todayStr(),
       nowIso(),
       id,
     )
+    if (!approved.changes) throw bad('This commission is already approved or paid')
     logAudit(reqCtx(req), 'agent_commissions', id, 'approve')
     return { ok: true, status: 'Approved' }
   })
@@ -142,12 +143,13 @@ export const commissionsRoutes: FastifyPluginAsync = async app => {
   app.post('/api/commissions/:id/pay', async req => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners may release commission payouts')
     const id = idOf((req.params as { id: string }).id)
-    q.run(
-      `UPDATE agent_commissions SET status = 'Paid', paid_date = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
+    const paid = q.run(
+      `UPDATE agent_commissions SET status = 'Paid', paid_date = ?, updated_at = ? WHERE id = ? AND status = 'Approved' AND deleted_at IS NULL`,
       todayStr(),
       nowIso(),
       id,
     )
+    if (!paid.changes) throw bad('Approve this commission first. Only an approved commission can be marked as paid')
     logAudit(reqCtx(req), 'agent_commissions', id, 'pay')
     return { ok: true, status: 'Paid' }
   })

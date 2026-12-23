@@ -107,7 +107,7 @@ export function SovereignWelcomeBanner({
   ].filter((k) => k.allowed);
 
   const defaultHeading = `${greeting}, ${firstName}`;
-  const defaultSub = `${clock.weekday}, ${clock.date} • Dubai GST ${clock.time} • Betterway Mortgage Broker Est.`;
+  const defaultSub = `${clock.weekday}, ${clock.date} • Dubai GST ${clock.time} • Betterway Mortgage Broker L.L.C`;
 
   return (
     <EditableUiBlock

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarDays, Clock } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { apiGet } from '../lib/api';
 import { fmtDate } from '../lib/format';
 import { PageHeader, SectionCard, StatusBadge } from '../ui/kit';
@@ -10,6 +11,8 @@ interface CalendarEntry {
   authority: string;
   frequency: string;
   nextDate: string;
+  basis?: string;
+  link?: string;
 }
 
 export function CalendarPage() {
@@ -28,15 +31,15 @@ export function CalendarPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Closing & Statutory Timeline"
-        title="Mortgage Milestones & Compliance Calendar"
-        subtitle={`Dubai DET, CBUAE, FIU goAML, FTA VAT-201 & MOHRE statutory deadlines${today ? ` (Today: ${today})` : ''}.`}
+        eyebrow="Dates"
+        title="Calendar"
+        subtitle="Your tasks and case dates. Owners and staff with compliance access also see licence, wages, tax and reporting dates."
       />
 
-      <SectionCard title="Upcoming Dates & Statutory Events">
+      <SectionCard title="Coming up">
         <div className="space-y-2 text-xs">
           {calendar.length === 0 ? (
-            <div className="py-6 text-center text-[var(--bwos-muted,#516075)]">No upcoming events scheduled.</div>
+            <div className="py-6 text-center text-[var(--bwos-muted,#516075)]">No dates yet.</div>
           ) : (
             calendar.map((ev) => (
               <div
@@ -46,10 +49,17 @@ export function CalendarPage() {
                 <div className="flex items-center gap-3">
                   <CalendarDays className="w-4 h-4 text-[#0E6954]" />
                   <div>
-                    <div className="font-bold">{ev.title}</div>
-                    <div className="text-[11px] opacity-75">
-                      {ev.authority} • {ev.frequency}
+                    <div className="font-bold">
+                      {ev.link ? (
+                        <Link to={ev.link} className="hover:underline">
+                          {ev.title}
+                        </Link>
+                      ) : (
+                        ev.title
+                      )}
                     </div>
+                    <div className="text-[11px] opacity-75">{[ev.authority, ev.frequency].filter(Boolean).join(' · ')}</div>
+                    {ev.basis ? <div className="text-[11px] opacity-75">{ev.basis}</div> : null}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -57,7 +67,7 @@ export function CalendarPage() {
                     <Clock className="w-3 h-3" />
                     {fmtDate(ev.nextDate)}
                   </span>
-                  <StatusBadge status="ACTIVE" label={ev.code} />
+                  {today && ev.nextDate < today ? <StatusBadge status="Overdue" label="Overdue" /> : null}
                 </div>
               </div>
             ))

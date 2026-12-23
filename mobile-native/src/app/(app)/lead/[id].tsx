@@ -13,6 +13,7 @@ import {
 } from '@/components/siren-ui';
 import { Button, Card, EmptyState, Field, SectionHeader, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
+import { callClient } from '@/lib/contact';
 import { space, useTheme } from '@/lib/theme';
 import { LEAD_STAGES, type VaultLead } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
@@ -52,10 +53,9 @@ export default function LeadDetail() {
 
   const call = async () => {
     try {
-      const r = await api<{ message?: string }>('/pbx/call', { body: { vaultId: lead.id, caseRef: lead.vaultCode } });
-      Alert.alert('Calling', r.message || 'Your phone will ring first, then we connect the client.');
+      await callClient({ vaultId: lead.id });
     } catch (e) {
-      Alert.alert('Call failed', e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert('Could not start the call', e instanceof Error ? e.message : 'Please try again.');
     }
   };
 

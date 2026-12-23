@@ -4,7 +4,7 @@ import { CheckCircle2, Clock, RefreshCw, ShieldCheck, Smartphone } from 'lucide-
 import { apiGet, apiPost } from '../../lib/api';
 
 export interface QrCodeScanLoginProps {
-  onAuthenticated: (token: string, user?: { role?: string; bw_role?: string; email?: string }) => Promise<void> | void;
+  onAuthenticated: (user?: { role?: string; bw_role?: string; email?: string }) => Promise<void> | void;
 }
 
 type QrStatus = 'loading' | 'pending' | 'approved' | 'expired' | 'error';
@@ -22,7 +22,7 @@ export function QrCodeScanLogin({ onAuthenticated }: QrCodeScanLoginProps) {
     try {
       const res = await apiPost<{ ok?: boolean; code?: string; expiresAt?: string }>('/api/auth/qr-session', {});
       const sessionCode = res?.code || '';
-      if (!sessionCode) throw new Error('Unable to generate QR handshake token.');
+      if (!sessionCode) throw new Error('Could not create a code. Please try again.');
 
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://os.betterwaymortgages.ae';
       const payloadUrl = `${origin}/qr-approve?token=${encodeURIComponent(sessionCode)}`;
@@ -77,7 +77,6 @@ export function QrCodeScanLogin({ onAuthenticated }: QrCodeScanLoginProps) {
         const res = await apiGet<{
           ok?: boolean;
           status?: string;
-          token?: string;
           user?: { role?: string; bw_role?: string; email?: string };
         }>(`/api/auth/qr-session/${encodeURIComponent(code)}`);
         if (cancelled) return;
@@ -85,9 +84,9 @@ export function QrCodeScanLogin({ onAuthenticated }: QrCodeScanLoginProps) {
           setStatus('expired');
           return;
         }
-        if (res?.token) {
+        if (res?.status === 'APPROVED') {
           setStatus('approved');
-          await onAuthenticated(res.token, res.user);
+          await onAuthenticated(res.user);
         }
       } catch {
         // continue polling quietly
@@ -117,7 +116,7 @@ export function QrCodeScanLogin({ onAuthenticated }: QrCodeScanLoginProps) {
         <span aria-hidden="true" className="absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-[#0E6954] rounded-br" />
 
         {status === 'loading' && (
-          <div className="text-xs text-[#516075] font-medium">Generating QR token…</div>
+          <div className="text-xs text-[#516075] font-medium">Preparing the code…</div>
         )}
 
         {status === 'pending' && qrDataUrl && (
@@ -134,14 +133,14 @@ export function QrCodeScanLogin({ onAuthenticated }: QrCodeScanLoginProps) {
         {status === 'approved' && (
           <div className="flex flex-col items-center gap-2 text-[#0E6954]">
             <CheckCircle2 className="w-10 h-10" />
-            <span className="text-xs font-bold">Session Authorized</span>
+            <span className="text-xs font-bold">Approved</span>
           </div>
         )}
 
         {(status === 'expired' || status === 'error') && (
           <div className="flex flex-col items-center gap-2 px-3">
             <span className="text-xs font-semibold text-rose-700">
-              {status === 'expired' ? 'QR token expired' : errorMsg || 'QR unavailable'}
+              {status === 'expired' ? 'This code has expired' : errorMsg || 'QR unavailable'}
             </span>
             <button
               type="button"

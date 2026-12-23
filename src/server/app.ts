@@ -10,10 +10,12 @@ import rateLimit from '@fastify/rate-limit'
 import type Database from 'better-sqlite3'
 import { ZodError } from 'zod'
 import { config } from './config'
+import { getSetting } from './settings'
 import { bindDb, currentDb, enterDb, inDemo, mainDb as globalMainDb } from './db'
 import { consumeStreamTicketWithMeta, isDemoStreamTicket, userFromApiKey, userFromToken, type SessionUser } from './auth'
 import type { Ctx } from './engine'
-import { friendlyValidation } from './lib/friendly-errors'
+import { friendlyValidation, publicErrorText } from './lib/friendly-errors'
+import { seesSystemDetails } from '../shared/bw-staff-access'
 import { isPrivateIp } from './lib/net-guard'
 import { assertRbacPermission, resolveRequiredApiPermission } from './lib/rbac-enforce'
 import {
@@ -247,6 +249,16 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/api/app/download',
 ])
 
+/** What a person signed in with a temporary password may still call. */
+const TEMP_PASSWORD_PATHS = new Set([
+  '/api/auth/me',
+  '/api/v1/auth/me',
+  '/api/auth/change-password',
+  '/api/v1/auth/change-password',
+  '/api/auth/logout',
+  '/api/v1/auth/logout',
+])
+
 const PUBLIC_PREFIX_PATHS = [
   '/api/v1/intake/',
   '/api/v1/public/',
@@ -263,10 +275,25 @@ const SSE_STREAM_PATHS = new Set([
   '/api/notifications/stream',
 ])
 
+let liveKitOrigin = { value: '', until: 0 }
+/** The team-call server's own address, for the browser's list of places a page may talk to. */
+function liveKitHttpOrigin(): string {
+  if (Date.now() < liveKitOrigin.until) return liveKitOrigin.value || "'self'"
+  let value = ''
+  try {
+    const url = new URL(String(getSetting('livekit_url') || process.env.LIVEKIT_URL || '').trim().replace(/^ws/i, 'http'))
+    if (/^https?:$/.test(url.protocol)) value = url.origin
+  } catch {
+    /* not set up */
+  }
+  liveKitOrigin = { value, until: Date.now() + 60_000 }
+  return value || "'self'"
+}
+
 function isPublicApiPath(pathname: string): boolean {
   if (!pathname.startsWith('/api')) return true
   if (PUBLIC_EXACT_PATHS.has(pathname)) return true
-  if (pathname.startsWith('/api/auth/qr-session/') && pathname !== '/api/auth/qr-session/approve') return true
+  if (pathname.startsWith('/api/auth/qr-session/') && !pathname.endsWith('/approve')) return true
   return PUBLIC_PREFIX_PATHS.some(prefix => pathname.startsWith(prefix))
 }
 
@@ -371,12 +398,15 @@ export async function buildApp(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        // 'wasm-unsafe-eval' lets the picture-to-text reader run; it does not allow outside or inline scripts.
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
+        workerSrc: ["'self'", 'blob:'],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        fontSrc: ["'self'", 'data:'],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         mediaSrc: ["'self'", 'blob:', 'https:'],
-        connectSrc: config.isProd ? ["'self'", 'https:', 'wss:'] : ["'self'", 'https:', 'http:', 'wss:', 'ws:'],
+        // The pages talk to this server, to the team-call server and to the phone line, and to nothing else.
+        connectSrc: ["'self'", 'data:', 'blob:', 'wss:', ...(config.isProd ? [] : ['ws:']), () => liveKitHttpOrigin()],
         frameSrc: [
           "'self'",
           'blob:',
@@ -393,7 +423,12 @@ export async function buildApp(
       },
     },
     crossOriginEmbedderPolicy: false,
-    hsts: config.isProd ? { maxAge: 15552000 } : false,
+    hsts: config.isProd ? { maxAge: 31536000, includeSubDomains: true } : false,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+  // Only our own pages may ask for the camera, microphone, location or screen; nothing else is ever used.
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('permissions-policy', 'camera=(self), microphone=(self), geolocation=(self), display-capture=(self), fullscreen=(self "https://www.youtube.com" "https://www.youtube-nocookie.com" "https://player.vimeo.com"), clipboard-write=(self), payment=(), usb=(), serial=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()')
   })
 
   await app.register(multipart, {
@@ -457,9 +492,7 @@ export async function buildApp(
         ).trim()
         if (!providedEdge || !timingSafeStringEqual(providedEdge, edgeSecret)) {
           reply.code(403).send({
-            error: 'ORIGIN_LOCKED',
-            code: 'ORIGIN_LOCKED',
-            message: 'Direct origin access forbidden. Requests must traverse Cloudflare.',
+            error: 'Access denied',
           })
           return
         }
@@ -580,13 +613,13 @@ export async function buildApp(
     if (req.isDemoSession && req._demoDb) {
       if (!inDemo() || currentDb() !== req._demoDb) bindDb(req._demoDb)
       if (!inDemo() || currentDb() !== req._demoDb) {
-        throw new HttpError(500, 'Workspace isolation check failed')
+        throw new HttpError(500, 'Something went wrong. Reload the page and try again.')
       }
     } else if (req._baseDb) {
       if (currentDb() !== req._baseDb) bindDb(req._baseDb)
       const isRunningGlobalMain = req._baseDb === globalMainDb
       if (currentDb() !== req._baseDb || (isRunningGlobalMain && inDemo())) {
-        throw new HttpError(500, 'Workspace isolation check failed')
+        throw new HttpError(500, 'Something went wrong. Reload the page and try again.')
       }
     }
 
@@ -603,8 +636,13 @@ export async function buildApp(
       const hasCookieAuth = Boolean(req.cookies?.[COOKIE])
       const clientHdr = String(req.headers['x-bw-client'] ?? '').trim().toLowerCase()
       if (hasCookieAuth && clientHdr !== 'web' && clientHdr !== 'mobile' && clientHdr !== 'native') {
-        return reply.code(403).send({ error: 'Missing X-BW-Client CSRF header' })
+        return reply.code(403).send({ error: 'This request was not accepted. Reload the page and try again.' })
       }
+    }
+
+    // A temporary password opens nothing but the screen that replaces it.
+    if (req.user.mustChangePassword && !req.isApiKey && !TEMP_PASSWORD_PATHS.has(pathOnly)) {
+      return reply.code(403).send({ error: 'You signed in with a temporary password. Choose a new password to continue.', code: 'MUST_CHANGE_PASSWORD' })
     }
 
     // Strict Owner-Controlled Role & Per-User RBAC Enforcement (fail-closed)
@@ -614,6 +652,16 @@ export async function buildApp(
         assertRbacPermission(req.user, requiredPerm)
       }
     }
+  })
+
+  // Error answers never name settings, services or protocol details, except to an Owner or the IT role, who fix them.
+  app.addHook('preSerialization', async (req, reply, payload: any) => {
+    if (reply.statusCode < 400 || !payload || typeof payload !== 'object' || seesSystemDetails(req.user)) return payload
+    const error = typeof payload.error === 'string' ? publicErrorText(reply.statusCode, payload.error) : payload.error
+    const message = typeof payload.message === 'string' ? publicErrorText(reply.statusCode, payload.message) : payload.message
+    if (error === payload.error && message === payload.message) return payload
+    req.log.warn({ path: req.url.split('?')[0], error: payload.error, message: payload.message }, 'technical error text withheld')
+    return { ...payload, ...(error !== undefined ? { error } : {}), ...(message !== undefined ? { message } : {}) }
   })
 
   app.setErrorHandler((err: any, _req, reply) => {
@@ -720,15 +768,14 @@ export async function buildApp(
   const publicDir = path.resolve(process.cwd(), 'public')
   const staticRoot = fs.existsSync(distWebDir) ? distWebDir : fs.existsSync(publicDir) ? publicDir : null
 
-  app.get('/privacy', async (_req, reply) => {
-    for (const cand of [path.join(distWebDir, 'privacy.html'), path.join(publicDir, 'privacy.html')]) {
-      if (fs.existsSync(cand)) {
-        reply.header('content-type', 'text/html; charset=utf-8')
-        return fs.readFileSync(cand, 'utf8')
-      }
-    }
-    return reply.code(404).send('Privacy policy not found')
-  })
+  // The privacy policy and the terms of use open without the app, so app stores, clients and staff can always read them.
+  for (const [url, file] of [['/privacy', 'privacy.html'], ['/legal', 'legal.html'], ['/terms', 'legal.html']] as const) {
+    app.get(url, async (_req, reply) => {
+      const found = [distWebDir, publicDir].map(dir => path.join(dir, file)).find(f => fs.existsSync(f))
+      if (!found) return reply.code(404).send('Page not found')
+      return reply.header('content-type', 'text/html; charset=utf-8').send(fs.readFileSync(found, 'utf8'))
+    })
+  }
 
   if (staticRoot) {
     await app.register(fastifyStatic, {
@@ -760,7 +807,7 @@ export async function buildApp(
 
     app.setNotFoundHandler(async (req, reply) => {
       if (req.url.startsWith('/api')) {
-        return reply.code(404).send({ error: 'API endpoint not found' })
+        return reply.code(404).send({ error: 'Not found' })
       }
       const indexFile = path.join(staticRoot, 'index.html')
       if (fs.existsSync(indexFile)) {

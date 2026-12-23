@@ -1,5 +1,5 @@
 /**
- * Betterway Mortgages LLC — Complete UAE CBUAE Mortgage Calculators & Advisor Math Engine
+ * Betterway Mortgage Broker L.L.C — Complete UAE CBUAE Mortgage Calculators & Advisor Math Engine
  * 12 Institutional Calculators:
  * 1. Fixed -> Post-Fixed EMI & Amortization + Insurance
  * 2. CBUAE 50% DBR & Maximum Borrowing Power (via cbuae-math.ts)

@@ -107,7 +107,7 @@ export function PortalPage() {
         refId: application?.refId || '',
       });
       if (res?.application) setApplication(res.application);
-      setMsg(`Document "${file.name}" encrypted and attached to your case.`);
+      setMsg(`“${file.name}” was added to your case.`);
     } catch (error) {
       setErr(extractErrorMessage(error, 'Upload failed. Ensure file is PDF/JPG/PNG under 10 MB.'));
     }

@@ -162,17 +162,21 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
                 Print Packet
               </ActionButton>
             </Link>
-            <ActionButton
-              variant="primary"
-              size="sm"
-              icon={<Edit3 className="w-3.5 h-3.5" />}
-              onClick={() => navigate(`/e/${encodeURIComponent(entity)}/${encodeURIComponent(id)}/edit`)}
-            >
-              Edit
-            </ActionButton>
-            <ActionButton variant="danger" size="sm" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={handleDelete}>
-              Delete
-            </ActionButton>
+            {def?.rights?.edit && (
+              <ActionButton
+                variant="primary"
+                size="sm"
+                icon={<Edit3 className="w-3.5 h-3.5" />}
+                onClick={() => navigate(`/e/${encodeURIComponent(entity)}/${encodeURIComponent(id)}/edit`)}
+              >
+                Edit
+              </ActionButton>
+            )}
+            {def?.rights?.delete && (
+              <ActionButton variant="danger" size="sm" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={handleDelete}>
+                Delete
+              </ActionButton>
+            )}
           </>
         }
       />

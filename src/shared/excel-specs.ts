@@ -59,7 +59,7 @@ export const MASTER_WORKBOOK_17_SHEETS: readonly MasterWorkbookSheetSpec[] = [
     purpose: 'Inbound & broker-sourced borrower leads with source channel, community, property value, and qualification status.',
     columns: ['Lead No', 'Client Name', 'Phone', 'Email', 'Source', 'Community', 'Property AED', 'Status'],
     vaultMaskingPolicy: 'Hard Vault-Masked (Non-Owner Redacted)',
-    roleScope: 'Vault leads masked via HMAC hash & last-4 for non-Owners; Advisors scoped to own leads',
+    roleScope: 'Private clients are hidden from non-Owners; advisors see their own leads',
   },
   {
     index: 4,
@@ -202,7 +202,7 @@ export const MASTER_WORKBOOK_17_SHEETS: readonly MasterWorkbookSheetSpec[] = [
     purpose: 'Permanent BW-REF Case Login records with client portal activation state and 12-stage progression.',
     columns: ['Ref ID', 'Created By', 'Channel', 'Pipeline Stage', 'Main Applicant', 'Portal Activated', 'Created Date'],
     vaultMaskingPolicy: 'Actor-Scoped (Case Login Policy)',
-    roleScope: 'Strictly filtered via filterCaseLoginsForActor() by locked RBAC scope',
+    roleScope: 'Each person sees only the cases their role allows',
   },
   {
     index: 17,

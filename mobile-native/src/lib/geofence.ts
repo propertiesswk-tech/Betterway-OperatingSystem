@@ -66,15 +66,15 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(GEOFENCE_TASK)) {
     await Notifications.scheduleNotificationAsync({
       content: entered
         ? {
-            title: 'Arrived at Betterway HQ (Oud Metha)',
-            body: 'Connect to Betterway_Mortgage Wi-Fi and tap to check in instantly.',
+            title: 'You have arrived at the office',
+            body: 'Tap to check in.',
             sound: 'default',
             categoryIdentifier: 'bw_attendance_action',
             data: { url: '/check-in' },
           }
         : {
-            title: 'Leaving Betterway HQ?',
-            body: 'Submit your 60-second Daily Close report before checking out.',
+            title: 'Leaving the office?',
+            body: 'Send your daily close before you check out.',
             sound: 'default',
             data: { url: '/day-close' },
           },
@@ -213,8 +213,8 @@ export function useOfficeDistance() {
 
   const radiusM = branch?.geofence_radius_m ?? branch?.geofenceRadiusM ?? 600;
   const distance = branch && pos ? distanceMeters(pos, branch) : null;
-  const lanVerified = onWifi && isOfficeWifiLanIp(localIp);
-  const wifiVerified = lanVerified || Boolean(data?.onOfficeWifiIp);
+  // The server decides, with the same rule it uses when the check-in is saved.
+  const wifiVerified = onWifi && Boolean(data?.onOfficeWifiIp);
   const checkedInToday =
     Boolean(data?.checkedInToday) || Boolean(data?.events?.some((e) => e.event_kind === 'CHECK_IN'));
   const checkedOutToday =

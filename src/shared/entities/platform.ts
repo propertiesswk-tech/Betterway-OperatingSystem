@@ -171,7 +171,7 @@ export const platform: EntityDef[] = [
       }),
       T('secret', 'Signing secret', {
         writeOnly: true,
-        help: 'Used for the X-Betterway-Signature HMAC-SHA256 header (stored encrypted, never read back)',
+        help: 'Signs each message so that the receiver can check it came from us (stored encrypted, never shown again)',
       }),
       B('active', 'Active', { default: true, list: true }),
       DT('last_delivery_at', 'Last delivery', { readonly: true, list: true }),
@@ -187,7 +187,7 @@ export const platform: EntityDef[] = [
     title: ['name'],
     noDelete: false,
     description:
-      'Keys authenticate external systems against the REST API (Authorization: Bearer <key>). The key is shown once when created.',
+      'A key lets another system read or send data for us. It is shown once, when it is created.',
     fields: [
       T('name', 'Name', { required: true, list: true, section: 'API key' }),
       R('user_id', 'Acts as user', 'users', {

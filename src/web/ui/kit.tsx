@@ -407,6 +407,8 @@ export function CorporateFooterBar({ compact = false }: { compact?: boolean }) {
         <span>{BW_COMPANY_EMAIL}</span>
         <span>{BW_COMPANY_PRIMARY_WEBSITE}</span>
         {!compact && <span className="text-[#0E6954] dark:text-[#D7B158] font-medium">{BW_FEE_POLICY}</span>}
+        <a href="/privacy" className="underline-offset-2 hover:underline">Privacy</a>
+        <a href="/legal" className="underline-offset-2 hover:underline">Terms of use</a>
       </div>
     </footer>
   );

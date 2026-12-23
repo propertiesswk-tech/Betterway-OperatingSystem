@@ -280,12 +280,22 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
       })
     }
 
+    // The same account tried from many addresses is locked too.
+    const accountKey = `partner:lock:${emailNorm}`
+    const accountLock = checkDbLockout(accountKey, 30)
+    if (accountLock.locked) {
+      reply.header('Retry-After', String(accountLock.retryAfterSec))
+      return reply.code(429).send({ error: 'Partner portal locked after repeated failed sign-ins. Please wait and try again.', retryAfterSec: accountLock.retryAfterSec })
+    }
+
     const partner = q.get<Record<string, any>>(
       `SELECT * FROM partner_agencies WHERE lower(email) = ? AND deleted_at IS NULL LIMIT 1`,
       emailNorm,
     )
-    if (!partner || !partner.portal_password_hash || !verifyPassword(parsed.password, String(partner.portal_password_hash))) {
+    // An unknown email takes as long as a wrong password.
+    if (!verifyPassword(parsed.password, partner?.portal_password_hash || null) || !partner) {
       await checkDbRateLimit(lockKey, 5, 15 * 60)
+      await checkDbRateLimit(accountKey, 30, 60 * 60)
       await checkDbRateLimit(ipFailKey, 15, 15 * 60)
       return reply.code(401).send({ error: 'Invalid partner email or password' })
     }
@@ -298,6 +308,7 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
     }
 
     clearDbLockout(lockKey)
+    clearDbLockout(accountKey)
     q.run(`UPDATE partner_agencies SET updated_at = ? WHERE id = ?`, nowIso(), partner.id)
     const fresh = q.get<Record<string, any>>(`SELECT * FROM partner_agencies WHERE id = ?`, partner.id)!
 

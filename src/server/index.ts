@@ -6,6 +6,8 @@ import { buildApp } from './app'
 import { triggerBackgroundCbuaeSync } from './domain/live-rates-db'
 import { registerScheduledJob, startScheduler, stopScheduler } from './scheduler'
 import { runBankFormsCheck } from './routes/bank-forms'
+import { runRatesUpdateIfDue } from './routes/rates'
+import { runNightlyBackupJob } from './domain/daily-backup'
 import { runCaseLoginSlaSweep } from './domain/case-workflow'
 import { purgeAbandonedUploads } from './lib/uploads'
 import { startJobWatch } from './lib/background-jobs'
@@ -34,6 +36,8 @@ async function main() {
     registerScheduledJob('case-login-sla-sweep', () => {
       runCaseLoginSlaSweep()
     })
+    // Hourly: the new EIBOR comes out on weekdays at about 12:15 Dubai; no outside timer or password needed.
+    registerScheduledJob('rates-update', async () => void (await runRatesUpdateIfDue()))
     // Daily: re-download every tracked bank form and keep a new version when the bank changed it.
     registerScheduledJob(
       'bank-forms-check',
@@ -43,6 +47,9 @@ async function main() {
       },
       { daily: true },
     )
+    // Every night after 00:00 Dubai: the Master Excel copy, in private storage. Live server only, so a
+    // test copy of the system can never replace the real file of the day.
+    if (config.isProd) registerScheduledJob('nightly-backup', async () => void (await runNightlyBackupJob()))
     // Uploads that were started and never finished.
     registerScheduledJob('abandoned-uploads', purgeAbandonedUploads)
     startJobWatch()

@@ -465,7 +465,7 @@ export const COMPANY_VAULT_CHECKLIST: readonly VaultChecklistSlot[] = [
     defaultAuthority: 'Betterway Mortgage Broker L.L.C',
     mandatory: true,
     hasExpiry: false,
-    guidance: 'Specimen company stamp register, Sovereign DIFC letterhead masters, and seal custody log.',
+    guidance: 'Specimen company stamp register, letterhead originals, and seal custody log.',
   },
 ] as const;
 

@@ -190,8 +190,32 @@ export interface ClientPortalSession {
   kind: 'CLIENT_PORTAL'
   caseLoginId: string
   refId: string
+  /** Fingerprint of the password in force at sign-in, so a changed password ends every open session. */
+  pv: string
   iat: number
   exp: number
+}
+
+const fingerprint = (...hashes: unknown[]) =>
+  crypto.createHash('sha256').update(hashes.map(h => String(h ?? '')).join('|')).digest('base64url').slice(0, 22)
+
+function clientPasswordVersion(caseLoginId: string): string {
+  const r = q.get<{ a: string | null; b: string | null }>(
+    `SELECT portal_password_hash AS a, portal_temp_password_hash AS b FROM case_logins WHERE id = ? AND deleted_at IS NULL`,
+    Number(caseLoginId),
+  )
+  return r ? fingerprint(r.a, r.b) : ''
+}
+
+function partnerPasswordVersion(partnerId: string): string {
+  const r = q.get<{ a: string | null }>(`SELECT portal_password_hash AS a FROM partner_agencies WHERE id = ? AND deleted_at IS NULL`, Number(partnerId))
+  return r ? fingerprint(r.a) : ''
+}
+
+function missingSessionSecret(): HttpError {
+  // The setting's name goes to the server log only; the visitor sees a plain message.
+  console.error('[config] BW_SESSION_SECRET is not set; portal sign-in is off until it is.')
+  return new HttpError(503, 'Sign-in is not available right now. Please contact Betterway Mortgages.')
 }
 
 function getClientPortalSecret(): string {
@@ -202,7 +226,7 @@ function getClientPortalSecret(): string {
     ''
   ).trim()
   if (s) return `client-portal:${s}`
-  if (isProdEnv()) throw new HttpError(503, 'CRITICAL_CONFIG: BW_SESSION_SECRET must be set in production.')
+  if (isProdEnv()) throw missingSessionSecret()
   return 'client-portal:dev-betterway-session-secret-change-in-prod'
 }
 
@@ -212,6 +236,7 @@ export function signClientPortalToken(input: { caseLoginId: string | number; ref
     kind: 'CLIENT_PORTAL',
     caseLoginId: String(input.caseLoginId),
     refId: input.refId.toUpperCase(),
+    pv: clientPasswordVersion(String(input.caseLoginId)),
     iat: nowSec,
     exp: nowSec + PORTAL_TTL_SECONDS,
   }
@@ -247,8 +272,8 @@ export function verifyClientPortalToken(token: string | null | undefined): Clien
 }
 
 export function getClientPortalSession(req: FastifyRequest): ClientPortalSession | null {
-  const raw = req.cookies?.[CLIENT_PORTAL_COOKIE]
-  return verifyClientPortalToken(raw)
+  const s = verifyClientPortalToken(req.cookies?.[CLIENT_PORTAL_COOKIE])
+  return s && s.pv && s.pv === clientPasswordVersion(s.caseLoginId) ? s : null
 }
 
 export function attachClientPortalCookie(req: FastifyRequest, reply: FastifyReply, token: string): void {
@@ -282,6 +307,8 @@ export interface PartnerSession {
   kind: 'PARTNER'
   partnerId: string
   code: string
+  /** Fingerprint of the password in force at sign-in. */
+  pv: string
   exp: number
 }
 
@@ -293,7 +320,7 @@ function getPartnerPortalSecret(): string {
     ''
   ).trim()
   if (s) return `partner-portal:${s}`
-  if (isProdEnv()) throw new HttpError(503, 'CRITICAL_CONFIG: BW_SESSION_SECRET must be set in production.')
+  if (isProdEnv()) throw missingSessionSecret()
   return 'partner-portal:dev-betterway-session-secret-change-in-prod'
 }
 
@@ -302,6 +329,7 @@ export function signPartnerToken(partnerId: string | number, code: string): stri
     kind: 'PARTNER',
     partnerId: String(partnerId),
     code: code.toUpperCase(),
+    pv: partnerPasswordVersion(String(partnerId)),
     exp: Math.floor(Date.now() / 1000) + PORTAL_TTL_SECONDS,
   }
   const encoded = Buffer.from(JSON.stringify(body), 'utf8').toString('base64url')
@@ -328,7 +356,8 @@ export function verifyPartnerToken(token: string | null | undefined): PartnerSes
 }
 
 export function getPartnerSession(req: FastifyRequest): PartnerSession | null {
-  return verifyPartnerToken(req.cookies?.[PARTNER_PORTAL_COOKIE])
+  const s = verifyPartnerToken(req.cookies?.[PARTNER_PORTAL_COOKIE])
+  return s && s.pv && s.pv === partnerPasswordVersion(s.partnerId) ? s : null
 }
 
 export function attachPartnerCookie(req: FastifyRequest, reply: FastifyReply, token: string): void {

@@ -3,6 +3,7 @@ import { q, tx } from './db'
 import { createRecord, getDef, SYSTEM_CTX } from './engine'
 import { registerStaffRosterSync } from './auth'
 import { nowIso, todayStr } from './util'
+import { STARTING_SALARY_AED } from './staff-pay'
 import { UAE_BANKS } from '../shared/mortgage/banks'
 import { PROPOSAL_BANKS, type LoanProfile } from '../shared/mortgage/proposal-rates'
 import { UAE_COMMUNITIES, type Emirate } from '../shared/mortgage/communities'
@@ -311,7 +312,9 @@ export function syncBwStaffRoster(): void {
     for (const staff of BW_STAFF_ACCOUNTS) {
       const deptId = deptIds[departmentCodeForStaff(staff.department)] ?? deptIds.ADVISORY
       const roleId = roleIds[staff.role]
-      const { password, mustChange, generated } = initialPasswordForStaff(staff.email)
+      const { password, mustChange: temporary, generated } = initialPasswordForStaff(staff.email)
+      // One starting password shared by the whole team is a temporary password too.
+      const mustChange = temporary || (config.isProd && password === process.env.BW_DEFAULT_STAFF_PASSWORD?.trim())
 
       const existingUser = q.get<{ id: number }>(
         `SELECT id FROM users WHERE (lower(email) = ? OR (emp_code IS NOT NULL AND upper(emp_code) = ?)) AND deleted_at IS NULL`,
@@ -340,8 +343,10 @@ export function syncBwStaffRoster(): void {
           },
           SYSTEM_CTX,
         ).id
-        if (config.isProd && generated) {
-          console.log(`[Betterway Seed] One-time initial password for ${staff.email}: ${password}`)
+        // Logs are kept and read by others, so only an Owner's one-time password is shown, once, to open a new system.
+        // Everyone else gets their first password from an Owner in Staff accounts.
+        if (config.isProd && generated && staff.role === 'OWNER') {
+          console.log(`[Setup] One-time password for ${staff.email}, change it at first sign-in: ${password}`)
         }
       }
 
@@ -368,14 +373,14 @@ export function syncBwStaffRoster(): void {
             designation: staff.designation,
             branch_id: branchId,
             status: 'Active',
-            contract_type: 'Unlimited',
+            contract_type: 'Limited',
             phone: staff.phone,
             email: staff.email,
             compensation_model: isMgmt ? 'Salaried Management / Operations' : 'Salaried + Commission',
             company_visa_sponsored: true,
             commission_split_company_pct: staff.role === 'ADVISOR' ? 50 : 100,
             commission_split_advisor_pct: staff.role === 'ADVISOR' ? 50 : 0,
-            basic_salary: staff.basicSalaryAed,
+            basic_salary: STARTING_SALARY_AED[staff.empCode] ?? 0,
             annual_leave_days: 30,
           },
           SYSTEM_CTX,

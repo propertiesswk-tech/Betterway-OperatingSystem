@@ -10,7 +10,7 @@ import {
   testAiProviderConnection,
   type SaveAiOmniInput,
 } from '../integrations/ai-omni-router'
-import { bad, forbidden, nowIso, todayStr } from '../util'
+import { bad, forbidden, notFound, nowIso, todayStr } from '../util'
 import { body, logAudit, reqCtx } from './helpers'
 
 function isAiAdminUser(user: any): boolean {
@@ -20,33 +20,23 @@ function isAiAdminUser(user: any): boolean {
 }
 
 export const omniAiRoutes: FastifyPluginAsync = async app => {
+  // Which AI services are connected is for the administrators only; everyone else sees whether the assistant is on.
+  const viewFor = (user: any) => {
+    const view = getAiOmniConfigView(isAiAdminUser(user))
+    const enabled = view.configuredCount > 0
+    if (isAiAdminUser(user)) return { isAdmin: true, enabled, ...view }
+    return { isAdmin: false, enabled, tasks: view.tasks.map(t => ({ key: t.key, label: t.label })), piiShieldActive: true }
+  }
+
   app.get('/api/ai/status', async req => {
-    if (req.user?.party_id) throw forbidden('Staff only')
-    const view = getAiOmniConfigView(false)
-    return {
-      ok: true,
-      enabled: view.configuredCount > 0,
-      configured: view.configuredCount > 0,
-      configuredCount: view.configuredCount,
-      provider: view.primaryProvider || 'betterway-local-policy',
-      primaryProvider: view.primaryProvider,
-      routeOrder: view.routeOrder,
-      providers: view.providers,
-      tasks: view.tasks,
-      taskRouting: view.taskRouting,
-      piiShieldActive: true,
-    }
+    if (!req.user || req.user.party_id) throw forbidden('Staff only')
+    return { ok: true, ...viewFor(req.user) }
   })
 
   app.get('/api/integrations/ai-omni', async req => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
-    const admin = isAiAdminUser(user)
-    return {
-      ok: true,
-      isAdmin: admin,
-      ...getAiOmniConfigView(admin),
-    }
+    return { ok: true, ...viewFor(user) }
   })
 
   app.put('/api/integrations/ai-omni', async req => {
@@ -112,6 +102,11 @@ export const omniAiRoutes: FastifyPluginAsync = async app => {
     const rawPrompt = String(b.prompt ?? b.message ?? '').trim()
     if (!rawPrompt) throw bad('Prompt text is required')
 
+    let convId = b.conversationId ? Number(b.conversationId) : 0
+    if (convId && !q.get(`SELECT id FROM ai_conversations WHERE id = ? AND user_id = ?`, convId, user.id)) {
+      throw notFound('Conversation not found')
+    }
+
     const result = await callAiOmniRouter({
       prompt: rawPrompt,
       task: b.task || (b.mode === 'translation' ? 'translation' : b.mode === 'drafting' ? 'document_drafting' : 'underwriting'),
@@ -122,7 +117,6 @@ export const omniAiRoutes: FastifyPluginAsync = async app => {
     })
 
     const now = nowIso()
-    let convId = b.conversationId ? Number(b.conversationId) : 0
     if (!convId) {
       convId = q.insert(
         `INSERT INTO ai_conversations(user_id, title, mode, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
@@ -168,13 +162,17 @@ export const omniAiRoutes: FastifyPluginAsync = async app => {
       conversationId: convId,
       sanitizedPrompt: result.sanitizedPrompt,
       piiRedactions: result.piiRedactions,
-      providerUsed: result.provider,
-      modelUsed: result.model,
-      provider: result.provider,
-      model: result.model,
-      latencyMs: result.latencyMs,
-      attemptedProviders: result.attemptedProviders,
-      usedFallback: result.usedFallback,
+      ...(isAiAdminUser(user)
+        ? {
+            providerUsed: result.provider,
+            modelUsed: result.model,
+            provider: result.provider,
+            model: result.model,
+            latencyMs: result.latencyMs,
+            attemptedProviders: result.attemptedProviders,
+            usedFallback: result.usedFallback,
+          }
+        : {}),
       reply: result.reply,
     }
   }

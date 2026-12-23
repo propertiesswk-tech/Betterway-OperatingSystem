@@ -17,6 +17,7 @@ interface CallingList {
   id: number; name: string; notes: string; fileName: string; size: number; status: string; progress: string; error: string;
   columns: string[]; mapping: ListMapping; totalRows: number; imported: number; duplicates: number; invalid: number;
   createdByName: string; createdAt: string; numbers: number; assigned: number; called: number; interested: number; converted: number;
+  dncrCheckedAt: string | null; dncrCheckedBy: string;
 }
 interface Person { id: number; name: string; role: string; waiting: number }
 interface Progress { id: number; name: string; numbers: number; called: number; interested: number; converted: number; callbacks: number; lastAt: string | null }
@@ -241,6 +242,7 @@ function OneList({ id, onBack }: { id: number; onBack: () => void }) {
   const [rows, setRows] = useState<{ rows: Row[]; page: number; pages: number; total: number } | null>(null);
   const [status, setStatus] = useState('all');
   const [assigned, setAssigned] = useState('');
+  const [dncr, setDncr] = useState(false);
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
   const [page, setPage] = useState(1);
@@ -320,7 +322,7 @@ function OneList({ id, onBack }: { id: number; onBack: () => void }) {
   const assign = (userIds: number[]) =>
     act(async () => {
       const each = Number(count);
-      const body = ticked.size ? { userIds, ids: [...ticked] } : { userIds, from, ...(count ? { count: each * Math.max(1, userIds.length) } : {}) };
+      const body = { dncrChecked: dncr, ...(ticked.size ? { userIds, ids: [...ticked] } : { userIds, from, ...(count ? { count: each * Math.max(1, userIds.length) } : {}) }) };
       const res = await apiPost<{ changed: number; given: Array<{ name: string; numbers: number }> }>(`${API}/${id}/assign`, body);
       if (!res.changed) toast.warn('There were no numbers to move. Numbers already reported on stay with the person who called.');
       else toast.success(res.given.length ? res.given.map((g) => `${g.name}: ${n(g.numbers)}`).join('\n') : `${n(res.changed)} numbers taken back`, res.given.length ? 'Assigned' : undefined);
@@ -422,6 +424,14 @@ function OneList({ id, onBack }: { id: number; onBack: () => void }) {
                 ))}
                 {!people.length && <span>No active staff work the Cold Calling desk.</span>}
               </div>
+              {list.dncrCheckedAt ? (
+                <p>Checked against the Do Not Call Registry, confirmed by {list.dncrCheckedBy || 'a manager'} on {fmtDateTime(list.dncrCheckedAt)}.</p>
+              ) : (
+                <label className="flex items-start gap-2 leading-snug">
+                  <input type="checkbox" checked={dncr} onChange={(e) => setDncr(e.target.checked)} className="mt-0.5" data-testid="calling-dncr" />
+                  <span>This list was checked against the UAE Do Not Call Registry (DNCR), and we may contact these people. You confirm this once for each list.</span>
+                </label>
+              )}
               <div className="flex flex-wrap items-end gap-3">
                 {!ticked.size && (
                   <>
@@ -440,7 +450,7 @@ function OneList({ id, onBack }: { id: number; onBack: () => void }) {
                     </label>
                   </>
                 )}
-                <ActionButton variant="primary" icon={<UserPlus className="w-4 h-4" />} loading={busy} disabled={!who.length || !amount} onClick={() => void assign(who)}>
+                <ActionButton variant="primary" icon={<UserPlus className="w-4 h-4" />} loading={busy} disabled={!who.length || !amount || !(list.dncrCheckedAt || dncr)} onClick={() => void assign(who)}>
                   Assign {n(amount)} {amount === 1 ? 'number' : 'numbers'}
                 </ActionButton>
                 {(ticked.size > 0 || from !== 'unassigned') && (

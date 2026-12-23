@@ -1,6 +1,6 @@
 # Multi-stage production container for Betterway OS v5 (Fastify 5 + Vite 7 + React 19).
-# Supports both Stack A (AWS Lightsail / UAE EC2 + Cloudflare Tunnel) and
-# Stack B (AWS ECS Fargate UAE me-central-1 behind Cloudflare Origin Lock).
+# Live: Google Cloud Run behind Cloudflare (docs/DEPLOY-CLOUDRUN.md). The same image also runs on the two prepared AWS
+# setups: Stack A (Lightsail / EC2 + Cloudflare Tunnel) and Stack B (ECS Fargate, me-central-1).
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /app

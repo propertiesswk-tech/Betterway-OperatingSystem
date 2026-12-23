@@ -2,7 +2,7 @@
 
 > **Governance Status:** IMMUTABLE BASELINE ANCHOR  
 > **Code Anchor:** [`src/shared/v1-base-lock.ts`](../src/shared/v1-base-lock.ts)  
-> **Runtime Proof:** Exposed in `GET /api/health` (`v1BaseModel`) and `GET /api/meta` (`v1BaseModel`)
+> **Runtime Proof:** `v1BaseModel` in `GET /api/health`, shown only to the Owners and the IT role when signed in
 
 ---
 
@@ -39,4 +39,4 @@
 
 - `v1.0.0-base-model` (`base/v1-locked` @ `5d99a44`) is permanently frozen and must **never** be rewritten, force-pushed, or deleted.
 - Every Phase 2 and subsequent enhancement builds **incrementally on top of `v1.0.0-base-model`** while preserving all `V1_INVARIANTS`, brand governance locks, CBUAE calculation accuracy, and zero-regression test compliance.
-- Runtime integrity is checked via `assertV1BaseModelIntegrity()` and reported on `/api/health` so deployment probes, monitoring dashboards, and audit trails verify lineage back to `v1.0.0-base-model`.
+- Runtime integrity is checked via `assertV1BaseModelIntegrity()` and reported on `/api/health` to the Owners and the IT role. Everyone else, monitors included, sees only whether the system works.

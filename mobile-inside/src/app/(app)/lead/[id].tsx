@@ -14,6 +14,7 @@ import {
 } from '@/components/siren-ui';
 import { ActionCircle, Button, Card, Chips, Empty, Field, Loading, Sheet, Txt } from '@/components/ui';
 import { apiPost, errorText } from '@/lib/api';
+import { callClient, openNumber, openSms, openWhatsApp } from '@/lib/contact';
 import { useAuth } from '@/lib/auth';
 import { dateTime, dubaiDate, dubaiIso } from '@/lib/format';
 import { Brand, space, useTheme } from '@/lib/theme';
@@ -71,7 +72,7 @@ export default function LeadDetail() {
   if (!lead) {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg }}>
-        <SirenDetailHeader title="Vault Lead" verifiedLabel="FLAG_SECURE" onBack={() => router.back()} />
+        <SirenDetailHeader title="Vault Lead" verifiedLabel="Protected" onBack={() => router.back()} />
         <Empty icon="leads" title="Lead not available" body="It may have been recalled or reassigned." />
       </View>
     );
@@ -83,31 +84,30 @@ export default function LeadDetail() {
   const displayPhone = revealed?.phone || lead.phone;
   const displayEmail = revealed?.email || lead.email;
 
+  /** The number to use, or a clear reason why there is none. */
+  const numberOrExplain = (): string => {
+    const phone = openNumber(displayPhone);
+    if (phone) return phone;
+    if (isOwner) setSheet('reveal');
+    else Alert.alert('This number is protected', 'Ask an Owner to share it with you, or to call the client.');
+    return '';
+  };
+
   const callVaultLead = async () => {
+    const phone = numberOrExplain();
+    if (!phone) return;
     setBusy(true);
     try {
-      await apiPost(`/api/crm-vault/leads/${lead.id}/log`, {
-        channel: 'Call',
-        status: 'Initiated',
-        summary: `Initiated ${isUnmasked ? 'unmasked' : 'masked'} Vault call via Betterway Inside`,
-      });
-      if (revealed?.phone) {
-        await apiPost('/api/pbx/call', {
-          to: revealed.phone,
-          lead_id: lead.id,
-          contact_name: revealed.clientName || lead.vaultRef,
-        });
-      }
+      await callClient({ vaultId: lead.id });
       setLocalHistory((prev) => [
-        { key: `call-${Date.now()}`, at: new Date().toISOString(), head: 'Call · Initiated', text: 'Vault call logged via Betterway Cloud PBX.' },
+        { key: `call-${Date.now()}`, at: new Date().toISOString(), head: 'Call', text: 'Opened in your phone. Add a remark after the call.' },
         ...prev,
       ]);
-      Alert.alert('Vault Call Logged', 'Call initiated and recorded in the Client Privacy Vault. Add a remark after your call.');
       setOutcome('Called');
       setTimeout(() => setSheet('remark'), 500);
       void vault.reload();
     } catch (e) {
-      Alert.alert('Could not initiate call', errorText(e));
+      Alert.alert('Could not start the call', errorText(e));
     } finally {
       setBusy(false);
     }
@@ -116,19 +116,20 @@ export default function LeadDetail() {
   const sendMsg = async () => {
     const clean = msg.trim();
     if (!clean) return;
+    const phone = numberOrExplain();
+    if (!phone) return;
     setBusy(true);
     try {
       const channel = sheet === 'sms' ? 'SMS' : 'WhatsApp';
       await apiPost(`/api/crm-vault/leads/${lead.id}/log`, {
         channel,
-        status: 'Queued',
+        status: 'Opened on phone',
         summary: clean,
       });
-      if (sheet === 'sms' && revealed?.phone) {
-        await apiPost('/api/pbx/sms', { to: revealed.phone, message: clean }).catch(() => {});
-      }
+      if (sheet === 'sms') await openSms(phone, clean);
+      else await openWhatsApp(phone, clean);
       setLocalHistory((prev) => [
-        { key: `msg-${Date.now()}`, at: new Date().toISOString(), head: `${channel} · Queued`, text: clean },
+        { key: `msg-${Date.now()}`, at: new Date().toISOString(), head: channel, text: clean },
         ...prev,
       ]);
       setMsg('');
@@ -210,7 +211,7 @@ export default function LeadDetail() {
       >
         <SirenDetailHeader
           title={lead.vaultRef}
-          verifiedLabel={isUnmasked ? 'Unmasked · FLAG_SECURE' : 'FLAG_SECURE Protected'}
+          verifiedLabel={isUnmasked ? 'Details shared' : 'Protected'}
           onBack={() => router.back()}
           rightIcon="note"
           rightLabel="Add Vault remark"
@@ -223,7 +224,7 @@ export default function LeadDetail() {
           medallionTone={isUnmasked ? '#0E6954' : Brand.midnight}
           title={displayName}
           subtitle={lead.loanBand || lead.mortgagePurpose || 'Protected Vault File'}
-          tags={[lead.status, lead.mortgagePurpose || 'Mortgage', isUnmasked ? 'Unmasked' : 'FLAG_SECURE']}
+          tags={[lead.status, lead.mortgagePurpose || 'Mortgage', isUnmasked ? 'Details shared' : 'Protected']}
           tabs={[
             { value: 'profile', label: 'Vault Profile', icon: 'shield' },
             { value: 'activity', label: 'Activity & Remarks', icon: 'note' },
@@ -253,14 +254,14 @@ export default function LeadDetail() {
                 tone: '#0E6954',
                 label: 'Phone',
                 value: displayPhone || `•••• ${lead.phoneLast4}`,
-                subvalue: isUnmasked ? 'Direct PBX ready' : 'Masked outreach',
+                subvalue: isUnmasked ? 'Ready to call' : 'Only an Owner can open it',
               },
               {
                 icon: isUnmasked ? 'eye' : 'lock',
                 tone: isUnmasked ? '#0E6954' : Brand.midnight,
                 label: 'Share Mode',
                 value: isUnmasked ? 'Revealed' : 'Masked',
-                subvalue: 'FLAG_SECURE active',
+                subvalue: 'Screenshots blocked',
               },
             ]}
           />
@@ -269,7 +270,7 @@ export default function LeadDetail() {
             <View style={{ gap: 14 }}>
               {isOwner && !revealed ? (
                 <Button
-                  label="Audited Co-Owner Reveal"
+                  label="Show contact details"
                   icon="eye"
                   tone="secondary"
                   onPress={() => setSheet('reveal')}
@@ -310,7 +311,7 @@ export default function LeadDetail() {
             <Empty
               icon="note"
               title="Log every client touchpoint"
-              body="After each masked call or message, add a structured remark with outcome and next follow-up date."
+              body="After each call or message, add a structured remark with outcome and next follow-up date."
             />
           ) : (
             <View style={{ gap: 12 }}>
@@ -326,7 +327,7 @@ export default function LeadDetail() {
                   badgeTone="#0E6954"
                   headline={it.head}
                   subtitle={it.text || 'Outreach logged'}
-                  pills={['FLAG_SECURE', lead.status]}
+                  pills={['Protected', lead.status]}
                 />
               ))}
             </View>
@@ -379,10 +380,8 @@ export default function LeadDetail() {
         <Button label="Save remark" icon="check" loading={busy} onPress={() => void saveRemark()} />
       </Sheet>
 
-      <Sheet visible={sheet === 'sms' || sheet === 'whatsapp'} onClose={() => setSheet(null)} title={sheet === 'sms' ? 'Send Masked SMS' : 'Send Masked WhatsApp'}>
-        {!isUnmasked ? (
-          <Txt variant="muted">The client number stays masked. Betterway logs and dispatches your outreach securely.</Txt>
-        ) : null}
+      <Sheet visible={sheet === 'sms' || sheet === 'whatsapp'} onClose={() => setSheet(null)} title={sheet === 'sms' ? 'SMS to client' : 'WhatsApp to client'}>
+        <Txt variant="muted">Your message opens in the app on this phone, where you press send. Betterway keeps a copy on the client file.</Txt>
         <Field
           label="Message"
           value={msg}
@@ -392,7 +391,7 @@ export default function LeadDetail() {
           style={{ minHeight: 120, textAlignVertical: 'top' }}
         />
         <Button
-          label="Send"
+          label={sheet === 'sms' ? 'Open in Messages' : 'Open in WhatsApp'}
           icon="send"
           tone={sheet === 'sms' ? 'primary' : 'whatsapp'}
           loading={busy}
@@ -401,15 +400,15 @@ export default function LeadDetail() {
         />
       </Sheet>
 
-      <Sheet visible={sheet === 'reveal'} onClose={() => setSheet(null)} title="Audited Co-Owner Reveal">
-        <Txt variant="muted">Every unmask is permanently recorded in the Betterway Privacy Vault audit log.</Txt>
+      <Sheet visible={sheet === 'reveal'} onClose={() => setSheet(null)} title="Show contact details">
+        <Txt variant="muted">Each time contact details are opened, your name and the reason are recorded.</Txt>
         <Field
           label="Audit reason"
           value={revealReason}
           onChangeText={setRevealReason}
           placeholder="e.g. Direct bank placement verification call"
         />
-        <Button label="Reveal PII" icon="eye" loading={busy} disabled={revealReason.trim().length < 4} onPress={() => void revealPii()} />
+        <Button label="Show contact details" icon="eye" loading={busy} disabled={revealReason.trim().length < 4} onPress={() => void revealPii()} />
       </Sheet>
     </View>
   );

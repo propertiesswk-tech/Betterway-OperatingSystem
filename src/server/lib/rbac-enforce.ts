@@ -6,6 +6,7 @@ import {
 import {
   canAccessPermission,
   ENTITY_PERMISSIONS,
+  ENTITY_WRITE_PERMISSIONS,
   resolveEffectiveRbac,
   type RbacPermRequirement,
 } from '../../shared/rbac-matrix'
@@ -129,6 +130,8 @@ export function resolveRequiredApiPermission(
     matchPrefix(pathOnly, '/api/v1/notifications') ||
     matchPrefix(pathOnly, '/api/home') ||
     matchPrefix(pathOnly, '/api/work') ||
+    // Own work dates for all staff; the handler adds company deadlines only for compliance access.
+    pathOnly === '/api/compliance/calendar' ||
     matchPrefix(pathOnly, '/api/layout') ||
     // The desk list and each desk's fields check the person's own access.
     matchPrefix(pathOnly, '/api/v1/desks') ||
@@ -448,7 +451,7 @@ export function resolveRequiredApiPermission(
 
   // 20. Automations & Custom Lists
   if (matchPrefix(pathOnly, '/api/automations')) {
-    return ['governance.admin_console', 'crm.routing_rules_manage']
+    return 'governance.admin_console'
   }
   if (matchPrefix(pathOnly, '/api/lists')) {
     return ['crm.leads_create_edit', 'tools.document_word_pdf_studio']
@@ -457,6 +460,7 @@ export function resolveRequiredApiPermission(
   // 21. Generic Entity Ledger CRUD (/api/e/:entity...)
   if (pathOnly.startsWith('/api/e/')) {
     const entityKey = pathOnly.slice('/api/e/'.length).split('/')[0] ?? ''
+    if (method !== 'GET' && ENTITY_WRITE_PERMISSIONS[entityKey]) return ENTITY_WRITE_PERMISSIONS[entityKey]!
     if (entityKey && ENTITY_PERMISSIONS[entityKey]) {
       return ENTITY_PERMISSIONS[entityKey]!
     }

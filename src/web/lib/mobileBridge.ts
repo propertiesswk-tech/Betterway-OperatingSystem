@@ -1,7 +1,4 @@
 export interface NativeBridge {
-  getAuthToken?: () => string | null;
-  setAuthToken?: (token: string) => void;
-  clearAuthToken?: () => void;
   triggerHaptic?: (kind?: 'light' | 'medium' | 'heavy') => void;
   openExternal?: (url: string) => void;
   shareText?: (title: string, text: string, url?: string) => void;
@@ -35,25 +32,6 @@ export function getNativePlatform(): 'android-apk' | 'capacitor' | 'web' {
   if (window.BetterwayNative || window.AndroidBridge) return 'android-apk';
   if (window.Capacitor?.isNativePlatform?.()) return 'capacitor';
   return 'web';
-}
-
-export function readNativeToken(): string | null {
-  try {
-    return getBridge()?.getAuthToken?.() || null;
-  } catch {
-    return null;
-  }
-}
-
-export function syncNativeToken(token: string | null): void {
-  try {
-    const b = getBridge();
-    if (!b) return;
-    if (token) b.setAuthToken?.(token);
-    else b.clearAuthToken?.();
-  } catch {
-    // ignore bridge errors on plain web
-  }
 }
 
 export function nativeHaptic(kind: 'light' | 'medium' | 'heavy' = 'light'): void {

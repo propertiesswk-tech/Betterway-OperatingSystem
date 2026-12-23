@@ -12,11 +12,13 @@
   - **80% Calm Editorial Surfaces:** Warm Alabaster Paper (`#F1EFE9`), Pure White (`#FFFFFF`), and 1px hairlines (`#DEDAD0`).
   - **15% Midnight Banking Navy Authority:** Deep Midnight Navy (`#070E1A`) and Elevated Card Navy (`#0C1524`).
   - **5% Sovereign Gold & Emerald:** Champagne Gold (`#D7B158`) and WCAG-AA Sovereign Emerald (`#0E6954` / `#179373`).
-- **Typography:** `Plus Jakarta Sans` / `Switzer` with tabular numerals (`tabular-nums`) for all AED amounts, EMIs, LTVs, and DBRs; `IBM Plex Sans Arabic` for RTL Arabic; `IBM Plex Mono` for Case Login reference IDs, EIBOR rates, and IBANs.
+- **Typography:** `IBM Plex Sans` for text and `Switzer` for headings, with tabular numerals (`tabular-nums`) for all AED amounts, EMIs, LTVs, and DBRs; `IBM Plex Sans Arabic` for RTL Arabic; `IBM Plex Mono` for Case Login reference IDs, EIBOR rates, and IBANs.
 - **Official Corporate Credentials:**
   - Legal Name: `Betterway Mortgage Broker L.L.C` (Trading as `Betterway Mortgages`)
   - Dubai DET Licence: `1193921` (`DUL CC5804`) — Activity: `Mortgage Broker`
   - Office Address: `Office 603, B1, Abdulla Ali Hamad Saeed Bu Haleeba Building, Umm Hurair 2, Dubai` (as defined in `BW_COMPANY_ADDRESS`)
+  - Phone and email: `+971 55 155 4680` · `info@betterwaymortgages.ae`
+  - Office hours: Mon–Fri 9:30 AM – 6:30 PM, Sat 10:00 AM – 4:00 PM, Sunday closed
   - Fee Policy: `AED 0 Client Broker Fee`
 
 ---
@@ -54,7 +56,7 @@
 
 ## 4. Access Isolation & Governance Locks
 
-- **Case Login Creator Isolation:** Each Case Login created by an Advisor is scoped strictly to its creator and leadership/Co-Owner oversight roles; website online applications assign cleanly to the advisory desk (`TEAM_MANAGER`).
+- **Case Login Creator Isolation:** Each Case Login created by an Advisor is open only to its creator, its assigned coordinator and the leadership / Co-Owner roles; website online applications assign cleanly to the advisory desk (`TEAM_MANAGER`).
 - **Co-Owner Equality & Dual Quorum:** Both Co-Owner (`OWNER`) accounts have equal executive visibility, isolated `private_to_owner_id` Privacy Fast Track lanes, and mandatory **2-of-2 Co-Owner approval** before permanent Delete Bin purges or commission/partner payouts release.
 - **Single-Application Client Portal (`/portal`):** Cryptographically isolated to the client's own `caseLoginId` and `refId`, protected by scrypt credentials and DB-backed lockouts.
-- **Partner Portal (`/partners/*`):** Approved referral agencies see strictly client first name, pipeline stage, and payout status.
+- **Partner Portal (`/partner-portal`, `hub.betterwaymortgages.ae`):** Approved partners see only the client's first name, pipeline stage, loan amount and payout status. The lender's name appears only when an Owner or partner admin switches it on for that partner.

@@ -70,8 +70,8 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   },
   {
     id: 'owner-pint-ae-banner',
-    defaultTitle: 'UAE PINT-AE E-Invoicing Readiness',
-    defaultSubtitle: 'VAT-201 & Peppol XML compliance notice',
+    defaultTitle: 'UAE e-invoicing',
+    defaultSubtitle: 'E-invoicing dates and notice',
     area: 'Owner Home',
   },
   {
@@ -95,7 +95,7 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   {
     id: 'dashboard-kpis',
     defaultTitle: 'Executive Dashboard KPI Strip',
-    defaultSubtitle: 'Portfolio volume & pipeline telemetry',
+    defaultSubtitle: 'Pipeline value and progress',
     area: 'Executive Dashboard',
   },
 ];
@@ -337,11 +337,11 @@ export function CustomiseUiDrawer() {
               </div>
 
               <div>
-                <div className="font-semibold mb-2">DIFC Accent Preset</div>
+                <div className="font-semibold mb-2">Accent colour</div>
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
-                      { id: 'sovereign-difc', label: 'DIFC Gold' },
+                      { id: 'sovereign-difc', label: 'Gold' },
                       { id: 'emerald-clean', label: 'Emerald' },
                       { id: 'midnight-executive', label: 'Midnight' },
                     ] as const
@@ -373,7 +373,7 @@ export function CustomiseUiDrawer() {
                   />
                 </label>
                 <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer">
-                  <span>Show UAE PINT-AE Readiness Banner</span>
+                  <span>Show the UAE e-invoicing notice</span>
                   <input
                     type="checkbox"
                     checked={config.showPintAeBanner}

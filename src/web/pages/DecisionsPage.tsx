@@ -39,9 +39,9 @@ export function DecisionsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="2-of-2 Co-Owner Quorum"
+        eyebrow="Both Co-Owners"
         title="Sovereign Decisions Queue"
-        subtitle="Joint Co-Owner approval ledger (strict 2-of-2 quorum governance)."
+        subtitle="Requests that need the approval of both Co-Owners."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh Queue

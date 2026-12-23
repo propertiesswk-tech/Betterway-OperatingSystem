@@ -17,7 +17,7 @@ const { syncSchema } = await import('../src/server/schema')
 const { seedReference } = await import('../src/server/seed')
 const { setLocalStorageRootForTests } = await import('../src/server/integrations/storage')
 const { buildApp, COOKIE } = await import('../src/server/app')
-const { mortgagePdfLinks, runBankFormsCheck, BANK_FORM_SEED } = await import('../src/server/routes/bank-forms')
+const { mortgagePdfLinks, runBankFormsCheck, setBankFetchForTests, BANK_FORM_SEED } = await import('../src/server/routes/bank-forms')
 
 setLocalStorageRootForTests(uploadsDir)
 const testDb = isPg ? openPg(`bw_test_ctoforms_${Date.now().toString(36)}`) : openDatabase(path.join(tmpDir, 'db.sqlite'))
@@ -25,15 +25,13 @@ const testDb = isPg ? openPg(`bw_test_ctoforms_${Date.now().toString(36)}`) : op
 // Mock bank websites.
 let cbdPdf = Buffer.from('%PDF-1.4 cbd form v1')
 const eiPage = `<a href="/-/media/ei/pdfs/Personal-Banking/hf_ast_form.pdf">HF</a> <a href="/x/card_form.pdf">Card</a> <a href="/x/auto_murabaha_form.pdf">Auto</a>`
-const realFetch = globalThis.fetch
-globalThis.fetch = (async (input: string | URL | Request) => {
-  const url = String(input instanceof Request ? input.url : input)
+setBankFetchForTests(async url => {
   const pdf = (b: Buffer) => new Response(new Uint8Array(b), { status: 200, headers: { 'content-type': 'application/pdf' } })
   if (url.includes('cbd.ae')) return pdf(cbdPdf)
   if (url.endsWith('personal-banking-forms')) return new Response(eiPage, { status: 200, headers: { 'content-type': 'text/html' } })
   if (url.includes('hf_ast_form.pdf')) return pdf(Buffer.from('%PDF-1.4 ei hf form'))
   return new Response('nope', { status: 404 })
-}) as typeof fetch
+})
 
 try {
   assert.deepEqual(mortgagePdfLinks(eiPage, 'https://www.emiratesislamic.ae/en/a'), ['https://www.emiratesislamic.ae/-/media/ei/pdfs/Personal-Banking/hf_ast_form.pdf'])
@@ -205,12 +203,15 @@ try {
     // Track a forms page by hand; refuse internal addresses.
     const bad = await app.inject({ method: 'POST', url: '/api/bank-forms/track', headers, payload: { bankCode: 'x', url: 'http://127.0.0.1/a.pdf' } })
     assert.equal(bad.statusCode, 400)
+    for (const url of ['https://127.0.0.1/a.pdf', 'https://[::1]/a.pdf', 'https://169.254.169.254/latest/meta-data', 'https://2130706433/a.pdf', 'http://www.cbd.ae/a.pdf']) {
+      const r = await app.inject({ method: 'POST', url: '/api/bank-forms/track', headers, payload: { bankCode: 'x', url } })
+      assert.equal(r.statusCode, 400, `${url} must be refused`)
+    }
 
     await app.close()
   })
   console.log('cto-and-bank-forms-api: all checks passed')
 } finally {
-  globalThis.fetch = realFetch
   await pgPubSub.close()
   if (isPg) (testDb as any).dropSchema?.()
   testDb.close()

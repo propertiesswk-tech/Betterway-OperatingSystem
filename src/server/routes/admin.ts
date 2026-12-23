@@ -14,6 +14,7 @@ import {
 } from '../../shared/rbac-matrix'
 import { CONNECTOR_SECTIONS } from '../integrations/connectors'
 import { safeFetch } from '../lib/net-guard'
+import { dailyBackupStorageReady, lastDailyBackupAt } from '../domain/daily-backup'
 import { buildMasterBackupWorkbook } from '../domain/master-workbook'
 import { MASK } from '../engine'
 import { getSetting, loadSettings, publicSettings, SECRET_SETTINGS, SETTING_DEFAULTS, setSettings } from '../settings'
@@ -149,7 +150,14 @@ export const adminRoutes: FastifyPluginAsync = async app => {
   app.get('/api/admin/backup', async req => {
     need(req, 'admin', 'view')
     const res = await buildMasterBackupWorkbook(req.user!)
-    return { ok: true, ...res.snapshotJson, filename: res.filename, downloadUrl: '/api/utilities/master-backup-excel' }
+    return {
+      ok: true,
+      ...res.snapshotJson,
+      filename: res.filename,
+      downloadUrl: '/api/utilities/master-backup-excel',
+      nightlyBackupReady: dailyBackupStorageReady(),
+      lastNightlyBackupAt: lastDailyBackupAt(),
+    }
   })
 
   app.post('/api/admin/backup', async (req, reply) => {
@@ -327,7 +335,7 @@ export const adminRoutes: FastifyPluginAsync = async app => {
     if (!name) throw bad('Staff display name is required')
     if (!email || !EMAIL_RE.test(email)) throw bad('Enter a valid corporate email address')
     if (!VALID_ROLE_SET.has(rawRole)) throw bad(`Invalid role. Allowed roles: ${BW_ALL_ROLES.join(', ')}`)
-    if (password.length < 8 || password.length > 200) throw bad('Password must be between 8 and 200 characters')
+    validatePasswordStrength(password)
 
     const dup = q.get<{ id: number }>(`SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, email)
     if (dup) throw conflict('An account with this email already exists')
@@ -341,7 +349,7 @@ export const adminRoutes: FastifyPluginAsync = async app => {
       `BW-${String((q.val<number>(`SELECT COUNT(*) FROM users`) ?? 0) + 1).padStart(3, '0')}`
     const id = q.insert(
       `INSERT INTO users(emp_code, name, email, role_id, designation, phone, password_hash, active, must_change_password, created_at, updated_at, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?)`,
       empCode,
       name,
       email,
@@ -476,7 +484,7 @@ export const adminRoutes: FastifyPluginAsync = async app => {
     let nextHash: string | null = null
     if (rawPw !== undefined && String(rawPw).length > 0) {
       const pw = String(rawPw)
-      if (pw.length < 8 || pw.length > 200) throw bad('New password must be between 8 and 200 characters')
+      validatePasswordStrength(pw)
       nextHash = hashPassword(pw)
     }
 
@@ -491,7 +499,7 @@ export const adminRoutes: FastifyPluginAsync = async app => {
              phone = ?,
              active = ?,
              password_hash = ?,
-             must_change_password = 0,
+             must_change_password = ?,
              updated_at = ?
          WHERE id = ? AND deleted_at IS NULL`,
         nextName,
@@ -501,6 +509,8 @@ export const adminRoutes: FastifyPluginAsync = async app => {
         nextPhone,
         nextActive ? 1 : 0,
         nextHash,
+        // An Owner setting their own password already knows it; anyone else gets a temporary one.
+        id === req.user!.id ? 0 : 1,
         now,
         id,
       )

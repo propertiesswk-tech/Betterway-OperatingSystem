@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify'
 import QRCode from 'qrcode'
 import { extractProxyClientIp } from '../app'
 import { q } from '../db'
@@ -23,7 +23,7 @@ import { pgPubSub } from '../lib/pg-pubsub'
 import { dubaiDateString, timingSafeStringEqual } from '../lib/website-security'
 import { liveScope } from '../notify'
 import { resolveRecord, taskFileCounts } from './record-files'
-import { hmacWithAppSecret, loadSettings } from '../settings'
+import { decryptSecret, hmacWithAppSecret, loadSettings } from '../settings'
 import { bad, forbidden, fromCents, notFound, nowIso, nowLocal, safeJson, todayStr } from '../util'
 
 function readKvJson<T>(key: string, fallback: T): T {
@@ -58,7 +58,10 @@ import {
   getExternalWhatsAppThreadForUser,
   listExternalWhatsAppThreadsForUser,
 } from './chat'
+import { BW_COMPANY_ADDRESS } from '../../shared/corporate-footer'
+import type { SessionUser } from '../auth'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
+import { logOutboundCall } from './pbx'
 
 const DEFAULT_HQ_LAT = 25.2358
 const DEFAULT_HQ_LNG = 55.3117
@@ -107,9 +110,9 @@ function getHeadOfficeBranchConfig() {
   const lng = Number(row?.gps_lng)
   const rad = Number(row?.geofence_radius_m)
   return {
-    code: String(row?.code || 'HQ-OUDMETHA'),
-    name: String(row?.name || 'Betterway Mortgages HQ · Oud Metha'),
-    address: String(row?.address || 'Office 102, Metha Plaza Building B, Oud Metha, Dubai, UAE'),
+    code: String(row?.code || 'HQ'),
+    name: String(row?.name || 'Betterway Mortgages head office'),
+    address: String(row?.address || BW_COMPANY_ADDRESS),
     wifi_ssid: String(row?.wifi_ssid || 'Betterway_Mortgage'),
     wifi_public_ips: String(row?.wifi_public_ips || ''),
     latitude: Number.isFinite(lat) && lat !== 0 ? lat : DEFAULT_HQ_LAT,
@@ -121,16 +124,14 @@ function getHeadOfficeBranchConfig() {
 }
 
 function isOfficeWifiConnection(req: FastifyRequest, localIpRaw?: unknown, branchPublicIps?: string): boolean {
-  const localIp = String(localIpRaw || '').trim()
-  if (localIp.startsWith(OFFICE_WIFI_SUBNET_PREFIX)) return true
   const clientIp = (extractProxyClientIp(req) || String(req.ip || '')).replace(/^::ffff:/i, '').trim()
-  if (clientIp.startsWith(OFFICE_WIFI_SUBNET_PREFIX)) return true
   const allowedList = String(branchPublicIps || '')
     .split(/[\s,;]+/)
     .map(s => s.trim())
     .filter(Boolean)
-  if (clientIp && allowedList.includes(clientIp)) return true
-  return false
+  // With the office's internet address on file, only that address counts: a phone can claim any Wi-Fi address.
+  if (allowedList.length) return allowedList.includes(clientIp)
+  return clientIp.startsWith(OFFICE_WIFI_SUBNET_PREFIX) || String(localIpRaw || '').trim().startsWith(OFFICE_WIFI_SUBNET_PREFIX)
 }
 
 export function resolveOrEnsureEmployeeForUser(user: {
@@ -507,6 +508,286 @@ function ensureChannelThread(channelKey: string, actorUserId: number): number {
 }
 
 const typingMemory = new Map<string, Map<number, { name: string; expiresAt: number }>>()
+
+const BADGE_SCANNERS = new Set(['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER', 'OPERATIONS_MANAGER'])
+
+/** The person a scanned staff badge belongs to. Badges are signed, valid for one day, and read by reception only. */
+function badgeHolder(scanner: SessionUser, code: string): SessionUser {
+  if (!isOwnerBwUser(scanner) && !BADGE_SCANNERS.has(String(resolveBwRole(scanner)))) {
+    throw forbidden('Show your badge at reception. The Office Admin or HR scans it.')
+  }
+  const [, empCode = '', day = '', sig = ''] = code.split(':')
+  const holder = q.get<SessionUser>(
+    `SELECT u.* FROM users u LEFT JOIN employees e ON e.user_id = u.id AND e.deleted_at IS NULL
+     WHERE u.deleted_at IS NULL AND u.active = 1 AND u.party_id IS NULL AND (upper(e.emp_no) = ? OR upper(u.emp_code) = ?) ORDER BY u.id LIMIT 1`,
+    empCode.toUpperCase(),
+    empCode.toUpperCase(),
+  )
+  if (!holder || day !== dubaiDateString(new Date())) throw bad('This badge has expired. Ask the person to open today’s badge.')
+  const expected = hmacWithAppSecret(`bw_badge:${holder.id}:${empCode}:${day}`).slice(0, 20)
+  if (!timingSafeStringEqual(sig, expected)) throw bad('This badge is not valid. Ask the person to open today’s badge.')
+  return holder
+}
+
+export interface AttendancePunch {
+  action?: 'wifi_checkin' | 'gps_checkin' | 'remote_checkin' | 'checkout' | 'daily_close' | string
+  qrToken?: string
+  localIp?: string
+  latitude?: number
+  longitude?: number
+  lat?: number
+  lng?: number
+  checkin_mode?: string
+  notes?: string
+  callsMade?: number
+  enquiriesLogged?: number
+  casesProgressed?: number
+  summaryToday?: string
+  planTomorrow?: string
+}
+
+/** Records a check-in, a check-out or the daily close. Used by the phone app and by the reception screen. */
+export async function recordAttendance(req: FastifyRequest, reply: FastifyReply, b: AttendancePunch) {
+  const me = req.user!
+  if (me.party_id) throw forbidden('Staff only')
+  if (!b.action && !b.qrToken) throw bad('Choose how you are checking in, or scan the reception code.')
+  // A badge is shown by one person and scanned by reception, so the attendance belongs to the badge, not to the scanner.
+  const badge = /^BW-BADGE:/i.test(String(b.qrToken ?? '').trim()) ? badgeHolder(me, String(b.qrToken).trim()) : null
+  const user = badge ?? me
+  const emp = resolveOrEnsureEmployeeForUser(user)
+  const nowDate = new Date()
+  const now = nowIso()
+  const localStamp = nowLocal(nowDate)
+  const workDate = dubaiDateString(nowDate)
+  const dubaiTimeStr = formatDubaiHHMM(nowDate)
+  const dutySettings = loadSettings()
+  const schedule = getDutyScheduleForDate(nowDate, dutySettings)
+  const arrival = evaluateDubaiArrival(nowDate, dutySettings)
+  const withinHours = isWithinDubaiDutyHours(nowDate, dutySettings)
+  const branch = getHeadOfficeBranchConfig()
+  const clientIp = extractProxyClientIp(req) || String(req.ip || '127.0.0.1')
+
+  // Action A: Daily Close Summary
+  if (b.action === 'daily_close') {
+    const payload = {
+      userId: user.id,
+      userName: user.name,
+      workDate,
+      submittedAt: now,
+      callsMade: Number(b.callsMade || 0),
+      enquiriesLogged: Number(b.enquiriesLogged || 0),
+      casesProgressed: Number(b.casesProgressed || 0),
+      summaryToday: String(b.summaryToday || '').trim().slice(0, 2000),
+      planTomorrow: String(b.planTomorrow || '').trim().slice(0, 2000),
+    }
+    writeKvJson(`daily_close:${workDate}:${user.id}`, payload)
+    q.run(
+      `UPDATE attendance SET daily_report_verified = 1, updated_at = ? WHERE employee_id = ? AND att_date = ? AND deleted_at IS NULL`,
+      now,
+      emp.id,
+      workDate,
+    )
+    return {
+      ok: true,
+      eventKind: 'DAILY_CLOSE',
+      dubaiTimeStr,
+      lateMinutes: 0,
+      schedule,
+    }
+  }
+
+  const attRow = q.get<Record<string, any>>(
+    `SELECT * FROM attendance WHERE employee_id = ? AND att_date = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`,
+    emp.id,
+    workDate,
+  )
+
+  // Action B: Check Out
+  if (b.action === 'checkout') {
+    let attendanceId = attRow?.id as number | undefined
+    if (attRow) {
+      q.run(`UPDATE attendance SET check_out = ?, updated_at = ? WHERE id = ?`, localStamp, now, attRow.id)
+    } else {
+      const created = createRecord(
+        getDef('attendance'),
+        {
+          employee_id: emp.id,
+          att_date: workDate,
+          check_out: localStamp,
+          status: 'Present',
+          checkin_mode: 'Office Reception QR',
+          note: `Mobile check-out · ${schedule.shiftName}`,
+        },
+        { ...reqCtx(req), system: true },
+      )
+      attendanceId = Number(created.id)
+    }
+
+    createRecord(
+      getDef('attendance_events'),
+      {
+        employee_id: emp.id,
+        user_id: user.id,
+        work_date: workDate,
+        shift_name: schedule.shiftName,
+        grace_minutes: schedule.graceMinutes,
+        terminal_type: 'Office Reception QR',
+        qr_token_ref: `CHECK_OUT:${user.id}:${Date.now()}`,
+        check_in_at: attRow?.check_in || null,
+        check_out_at: now,
+        duty_status: 'On Duty',
+        late_minutes: 0,
+        client_ip: clientIp,
+        notes: `Checked out at ${dubaiTimeStr}`,
+      },
+      SYSTEM_CTX,
+    )
+
+    return {
+      ok: true,
+      eventKind: 'CHECK_OUT',
+      dubaiTimeStr,
+      lateMinutes: 0,
+      attendanceId,
+      schedule,
+    }
+  }
+
+  // Action C: Validate QR Token when scanned (Rotating Kiosk QR, Printed Wall Poster URL, or Staff Badge)
+  const lat = b.latitude ?? b.lat
+  const lng = b.longitude ?? b.lng
+  const hasCoords = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))
+  const distMeters = hasCoords
+    ? haversineMeters(Number(lat), Number(lng), branch.latitude, branch.longitude)
+    : null
+  const wifiOk = isOfficeWifiConnection(req, b.localIp, branch.wifi_public_ips)
+
+  const farAway =
+    !wifiOk && distMeters !== null && distMeters > branch.geofenceRadiusM + 200
+      ? `You are about ${distMeters >= 1000 ? `${(distMeters / 1000).toFixed(1)} km` : `${distMeters} m`} from the office. Join the ${branch.wifi_ssid} Wi-Fi, come to reception, or check in for field duty.`
+      : ''
+  let where = ''
+  let checkinMode: 'Office Reception QR' | 'Hikvision Biometric' | 'Field Visit Live GPS' | 'Manager Override' =
+    'Office Reception QR'
+  let terminalType: 'Office Reception QR' | 'Hikvision Biometric' | 'Live GPS Field Check-In' | 'Manager Correction' =
+    'Office Reception QR'
+  let qrRef = `CHECK_IN:${user.id}:${Date.now()}`
+
+  if (b.qrToken) {
+    const rawQr = String(b.qrToken).trim()
+    const dotParts = rawQr.split('.')
+    const isPosterUrl =
+      /\/reception-qr(?:[/?#]|$)/i.test(rawQr) || /^BW-POSTER:/i.test(rawQr)
+    const isBadgeQr = /^BW-BADGE:/i.test(rawQr)
+
+    if (dotParts.length === 3 && /^\d+$/.test(dotParts[0]!)) {
+      const [bucketStr, nonce, sig] = dotParts as [string, string, string]
+      const bucket = Number(bucketStr)
+      const currentBucket = Math.floor(Date.now() / 20_000)
+      if (!Number.isInteger(bucket) || Math.abs(currentBucket - bucket) > 3) {
+        throw bad('This code has expired. Scan the code on the reception screen again.')
+      }
+      const expected = hmacWithAppSecret(`rec_qr:${bucket}:${nonce}`).slice(0, 24)
+      if (!timingSafeStringEqual(sig, expected)) {
+        throw bad('This is not a valid reception code. Scan the reception screen again.')
+      }
+      if (farAway) throw bad(farAway)
+      const nonceHash = crypto.createHash('sha256').update(`${user.id}:${nonce}`).digest('hex')
+      const used = q.get(`SELECT nonce_hash FROM qr_used_nonces WHERE nonce_hash = ?`, nonceHash)
+      if (!used) {
+        q.run(
+          `INSERT INTO qr_used_nonces(nonce_hash, user_id, window_id, used_at, expires_at) VALUES (?, ?, ?, ?, ?)`,
+          nonceHash,
+          user.id,
+          bucket,
+          now,
+          new Date(Date.now() + 180_000).toISOString(),
+        )
+      }
+      qrRef = `CHECK_IN:KIOSK_QR:${bucket}`
+    } else if (isPosterUrl) {
+      // The printed poster never changes, so the phone must also show that it is at the office.
+      if (farAway) throw bad(farAway)
+      if (!wifiOk && distMeters === null) throw bad(`Turn on location, or join the ${branch.wifi_ssid} Wi-Fi, then scan the poster again.`)
+      qrRef = `CHECK_IN:WALL_POSTER:${Date.now()}`
+    } else if (isBadgeQr) {
+      qrRef = `CHECK_IN:STAFF_BADGE:${Date.now()}`
+      where = `Badge scanned at reception by ${me.name}`
+    } else {
+      throw bad('This is not a Betterway reception code. Scan the reception screen or the wall poster.')
+    }
+  } else if (b.action === 'gps_checkin' || b.action === 'remote_checkin') {
+    if (b.action === 'gps_checkin' && distMeters === null) throw bad('Turn on location to check in at the office, or check in for field duty.')
+    if (distMeters === null || distMeters > branch.geofenceRadiusM) {
+      where = distMeters === null ? 'Away from the office, location not shared' : `Away from the office (${distMeters >= 1000 ? `${(distMeters / 1000).toFixed(1)} km` : `${distMeters} m`})`
+    }
+    checkinMode = 'Field Visit Live GPS'
+    terminalType = 'Live GPS Field Check-In'
+    qrRef = `CHECK_IN:GPS:${Date.now()}`
+  } else if (b.action === 'wifi_checkin') {
+    if (!wifiOk) throw bad(`Join the ${branch.wifi_ssid} Wi-Fi to check in this way, or scan the reception code.`)
+    qrRef = `CHECK_IN:WIFI:${b.localIp || clientIp}:${Date.now()}`
+  } else {
+    throw bad('Choose how you are checking in, or scan the reception code.')
+  }
+
+  const lateMinutes = attRow ? Number(attRow.status === 'Late' ? arrival.lateMinutes : 0) : arrival.lateMinutes
+  let rec: Record<string, any>
+  if (attRow) {
+    if (!attRow.check_in) {
+      q.run(`UPDATE attendance SET check_in = ?, updated_at = ? WHERE id = ?`, localStamp, now, attRow.id)
+    }
+    rec = q.get<Record<string, any>>(`SELECT * FROM attendance WHERE id = ?`, attRow.id) ?? attRow
+  } else {
+    rec = createRecord(
+      getDef('attendance'),
+      {
+        employee_id: emp.id,
+        att_date: workDate,
+        check_in: localStamp,
+        checkin_mode: checkinMode,
+        status: arrival.isLate ? 'Late' : 'Present',
+        note: [b.notes || `${schedule.shiftName} (${schedule.display})`, where].filter(Boolean).join(' · ').slice(0, 500),
+      },
+      { ...reqCtx(req), system: true },
+    )
+  }
+
+  createRecord(
+    getDef('attendance_events'),
+    {
+      employee_id: emp.id,
+      user_id: user.id,
+      work_date: workDate,
+      shift_name: schedule.shiftName,
+      grace_minutes: schedule.graceMinutes,
+      terminal_type: terminalType,
+      qr_token_ref: qrRef,
+      check_in_at: now,
+      duty_status: arrival.isLate ? 'Late Arrival' : 'On Duty',
+      late_minutes: arrival.lateMinutes,
+      gps_lat: hasCoords ? String(lat) : undefined,
+      gps_lng: hasCoords ? String(lng) : undefined,
+      client_ip: b.localIp || clientIp,
+      notes: [b.notes || `Checked in at ${dubaiTimeStr} · ${schedule.display}`, where].filter(Boolean).join(' · '),
+    },
+    SYSTEM_CTX,
+  )
+
+  reply.code(attRow ? 200 : 201)
+  return {
+    ok: true,
+    eventKind: 'CHECK_IN',
+    personName: user.name,
+    dubaiTimeStr,
+    lateMinutes,
+    isWithinWorkHours: withinHours,
+    wifiVerified: wifiOk,
+    distanceMeters: distMeters,
+    attendance: rec,
+    schedule,
+  }
+}
 
 export const mobileV1Routes: FastifyPluginAsync = async app => {
   const loadUserNameMap = () => {
@@ -1047,260 +1328,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     }
   })
 
-  app.post('/api/v1/attendance/checkin', async (req, reply) => {
-    const user = req.user!
-    if (user.party_id) throw forbidden('Staff only')
-    const emp = resolveOrEnsureEmployeeForUser(user)
-    const b = body<{
-      action?: 'wifi_checkin' | 'gps_checkin' | 'remote_checkin' | 'checkout' | 'daily_close' | string
-      qrToken?: string
-      localIp?: string
-      latitude?: number
-      longitude?: number
-      lat?: number
-      lng?: number
-      checkin_mode?: string
-      notes?: string
-      callsMade?: number
-      enquiriesLogged?: number
-      casesProgressed?: number
-      summaryToday?: string
-      planTomorrow?: string
-    }>(req)
-
-    const nowDate = new Date()
-    const now = nowIso()
-    const localStamp = nowLocal(nowDate)
-    const workDate = dubaiDateString(nowDate)
-    const dubaiTimeStr = formatDubaiHHMM(nowDate)
-    const dutySettings = loadSettings()
-    const schedule = getDutyScheduleForDate(nowDate, dutySettings)
-    const arrival = evaluateDubaiArrival(nowDate, dutySettings)
-    const withinHours = isWithinDubaiDutyHours(nowDate, dutySettings)
-    const branch = getHeadOfficeBranchConfig()
-    const clientIp = extractProxyClientIp(req) || String(req.ip || '127.0.0.1')
-
-    // Action A: Daily Close Summary
-    if (b.action === 'daily_close') {
-      const payload = {
-        userId: user.id,
-        userName: user.name,
-        workDate,
-        submittedAt: now,
-        callsMade: Number(b.callsMade || 0),
-        enquiriesLogged: Number(b.enquiriesLogged || 0),
-        casesProgressed: Number(b.casesProgressed || 0),
-        summaryToday: String(b.summaryToday || '').trim().slice(0, 2000),
-        planTomorrow: String(b.planTomorrow || '').trim().slice(0, 2000),
-      }
-      writeKvJson(`daily_close:${workDate}:${user.id}`, payload)
-      q.run(
-        `UPDATE attendance SET daily_report_verified = 1, updated_at = ? WHERE employee_id = ? AND att_date = ? AND deleted_at IS NULL`,
-        now,
-        emp.id,
-        workDate,
-      )
-      try {
-        q.insert(
-          `INSERT INTO shift_handovers(shift_date, from_user_id, summary, pending_items, created_at)
-           VALUES (?, ?, ?, ?, ?)`,
-          workDate,
-          user.id,
-          payload.summaryToday || 'Daily close submitted',
-          payload.planTomorrow || '',
-          now,
-        )
-      } catch {
-        /* optional shift_handovers mirror */
-      }
-      return {
-        ok: true,
-        eventKind: 'DAILY_CLOSE',
-        dubaiTimeStr,
-        lateMinutes: 0,
-        schedule,
-      }
-    }
-
-    const attRow = q.get<Record<string, any>>(
-      `SELECT * FROM attendance WHERE employee_id = ? AND att_date = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`,
-      emp.id,
-      workDate,
-    )
-
-    // Action B: Check Out
-    if (b.action === 'checkout') {
-      let attendanceId = attRow?.id as number | undefined
-      if (attRow) {
-        q.run(`UPDATE attendance SET check_out = ?, updated_at = ? WHERE id = ?`, localStamp, now, attRow.id)
-      } else {
-        const created = createRecord(
-          getDef('attendance'),
-          {
-            employee_id: emp.id,
-            att_date: workDate,
-            check_out: localStamp,
-            status: 'Present',
-            checkin_mode: 'Office Reception QR',
-            note: `Mobile check-out · ${schedule.shiftName}`,
-          },
-          { ...reqCtx(req), system: true },
-        )
-        attendanceId = Number(created.id)
-      }
-
-      createRecord(
-        getDef('attendance_events'),
-        {
-          employee_id: emp.id,
-          user_id: user.id,
-          work_date: workDate,
-          shift_name: schedule.shiftName,
-          grace_minutes: schedule.graceMinutes,
-          terminal_type: 'Office Reception QR',
-          qr_token_ref: `CHECK_OUT:${user.id}:${Date.now()}`,
-          check_in_at: attRow?.check_in || null,
-          check_out_at: now,
-          duty_status: 'On Duty',
-          late_minutes: 0,
-          client_ip: clientIp,
-          notes: `Checked out at ${dubaiTimeStr}`,
-        },
-        SYSTEM_CTX,
-      )
-
-      return {
-        ok: true,
-        eventKind: 'CHECK_OUT',
-        dubaiTimeStr,
-        lateMinutes: 0,
-        attendanceId,
-        schedule,
-      }
-    }
-
-    // Action C: Validate QR Token when scanned (Rotating Kiosk QR, Printed Wall Poster URL, or Staff Badge)
-    const lat = b.latitude ?? b.lat
-    const lng = b.longitude ?? b.lng
-    const hasCoords = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))
-    const distMeters = hasCoords
-      ? haversineMeters(Number(lat), Number(lng), branch.latitude, branch.longitude)
-      : null
-    const wifiOk = isOfficeWifiConnection(req, b.localIp, branch.wifi_public_ips)
-
-    let checkinMode: 'Office Reception QR' | 'Hikvision Biometric' | 'Field Visit Live GPS' | 'Manager Override' =
-      'Office Reception QR'
-    let terminalType: 'Office Reception QR' | 'Hikvision Biometric' | 'Live GPS Field Check-In' | 'Manager Correction' =
-      'Office Reception QR'
-    let qrRef = `CHECK_IN:${user.id}:${Date.now()}`
-
-    if (b.qrToken) {
-      const rawQr = String(b.qrToken).trim()
-      const dotParts = rawQr.split('.')
-      const isPosterUrl =
-        /\/reception-qr(?:[/?#]|$)/i.test(rawQr) || /^BW-POSTER:/i.test(rawQr)
-      const isBadgeQr = /^BW-BADGE:/i.test(rawQr)
-
-      if (dotParts.length === 3 && /^\d+$/.test(dotParts[0]!)) {
-        const [bucketStr, nonce, sig] = dotParts as [string, string, string]
-        const bucket = Number(bucketStr)
-        const currentBucket = Math.floor(Date.now() / 20_000)
-        if (!Number.isInteger(bucket) || Math.abs(currentBucket - bucket) > 3) {
-          throw bad('Reception QR code expired — scan the live screen code')
-        }
-        const expected = hmacWithAppSecret(`rec_qr:${bucket}:${nonce}`).slice(0, 24)
-        if (!timingSafeStringEqual(sig, expected)) {
-          throw bad('Invalid reception QR signature')
-        }
-        const nonceHash = crypto.createHash('sha256').update(`${user.id}:${nonce}`).digest('hex')
-        const used = q.get(`SELECT nonce_hash FROM qr_used_nonces WHERE nonce_hash = ?`, nonceHash)
-        if (!used) {
-          q.run(
-            `INSERT INTO qr_used_nonces(nonce_hash, user_id, window_id, used_at, expires_at) VALUES (?, ?, ?, ?, ?)`,
-            nonceHash,
-            user.id,
-            bucket,
-            now,
-            new Date(Date.now() + 180_000).toISOString(),
-          )
-        }
-        qrRef = `CHECK_IN:KIOSK_QR:${bucket}`
-      } else if (isPosterUrl) {
-        if (!wifiOk && distMeters !== null && distMeters > branch.geofenceRadiusM + 200) {
-          throw bad(`Outside HQ geofence (${distMeters}m away). Connect to ${branch.wifi_ssid} Wi-Fi or move closer to reception.`)
-        }
-        qrRef = `CHECK_IN:WALL_POSTER:${Date.now()}`
-      } else if (isBadgeQr) {
-        checkinMode = 'Hikvision Biometric'
-        terminalType = 'Hikvision Biometric'
-        qrRef = `CHECK_IN:STAFF_BADGE:${Date.now()}`
-      } else {
-        throw bad('Unrecognized QR code — scan the Betterway Reception screen or wall poster')
-      }
-    } else if (b.action === 'gps_checkin' || b.action === 'remote_checkin') {
-      checkinMode = 'Field Visit Live GPS'
-      terminalType = 'Live GPS Field Check-In'
-      qrRef = `CHECK_IN:GPS:${Date.now()}`
-    } else if (b.action === 'wifi_checkin') {
-      qrRef = `CHECK_IN:WIFI:${b.localIp || clientIp}:${Date.now()}`
-    }
-
-    const lateMinutes = attRow ? Number(attRow.status === 'Late' ? arrival.lateMinutes : 0) : arrival.lateMinutes
-    let rec: Record<string, any>
-    if (attRow) {
-      if (!attRow.check_in) {
-        q.run(`UPDATE attendance SET check_in = ?, updated_at = ? WHERE id = ?`, localStamp, now, attRow.id)
-      }
-      rec = q.get<Record<string, any>>(`SELECT * FROM attendance WHERE id = ?`, attRow.id) ?? attRow
-    } else {
-      rec = createRecord(
-        getDef('attendance'),
-        {
-          employee_id: emp.id,
-          att_date: workDate,
-          check_in: localStamp,
-          checkin_mode: checkinMode,
-          status: arrival.isLate ? 'Late' : 'Present',
-          note: b.notes || `${schedule.shiftName} (${schedule.display})`,
-        },
-        { ...reqCtx(req), system: true },
-      )
-    }
-
-    createRecord(
-      getDef('attendance_events'),
-      {
-        employee_id: emp.id,
-        user_id: user.id,
-        work_date: workDate,
-        shift_name: schedule.shiftName,
-        grace_minutes: schedule.graceMinutes,
-        terminal_type: terminalType,
-        qr_token_ref: qrRef,
-        check_in_at: now,
-        duty_status: arrival.isLate ? 'Late Arrival' : 'On Duty',
-        late_minutes: arrival.lateMinutes,
-        gps_lat: hasCoords ? String(lat) : undefined,
-        gps_lng: hasCoords ? String(lng) : undefined,
-        client_ip: b.localIp || clientIp,
-        notes: b.notes || `Checked in at ${dubaiTimeStr} · ${schedule.display}`,
-      },
-      SYSTEM_CTX,
-    )
-
-    reply.code(attRow ? 200 : 201)
-    return {
-      ok: true,
-      eventKind: 'CHECK_IN',
-      dubaiTimeStr,
-      lateMinutes,
-      isWithinWorkHours: withinHours,
-      wifiVerified: wifiOk,
-      distanceMeters: distMeters,
-      attendance: rec,
-      schedule,
-    }
-  })
+  app.post('/api/v1/attendance/checkin', async (req, reply) => recordAttendance(req, reply, body<AttendancePunch>(req)))
 
   // ---------------------------------------------------------------------------
   // 5. NOTIFICATIONS, CHAT BRIDGE, OFFICE SUITE, FIELD GPS & UTILITIES (/api/v1/*)
@@ -1881,13 +1909,14 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const rows = isOwnerBwUser(user)
       ? q.all<any>(`SELECT * FROM crm_vault_leads WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 100`)
       : q.all<any>(`SELECT * FROM crm_vault_leads WHERE deleted_at IS NULL AND assigned_user_id = ? ORDER BY id DESC LIMIT 100`, user.id)
+    const shared = (r: any) => r.share_mode === 'unmasked' && Number(r.assigned_user_id) === Number(user.id)
     const leads = rows.map(r => ({
       id: String(r.id),
       vaultCode: r.vault_ref || `BW-V-${r.id}`,
       masked: r.share_mode !== 'unmasked',
       unmasked: r.share_mode === 'unmasked',
-      displayName: r.vault_ref || `Vault Lead #${r.id}`,
-      phoneDisplay: r.phone_last4 ? `••• ${r.phone_last4}` : 'Masked',
+      displayName: (shared(r) && decryptSecret(r.client_name_enc)) || r.vault_ref || `Vault Lead #${r.id}`,
+      phoneDisplay: shared(r) ? decryptSecret(r.phone_enc) : r.phone_last4 ? `••• ${r.phone_last4}` : 'Masked',
       community: r.community_area || 'Dubai',
       propertyType: 'Residential',
       borrowerProfile: r.mortgage_purpose || 'Salaried',
@@ -2061,18 +2090,31 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const user = req.user!
     if (user.party_id) throw forbidden('Staff only')
     const b = body<{ to?: string; vaultId?: string; contactName?: string }>(req)
-    const dest = String(b.to || b.vaultId || '').trim()
-    if (!dest) throw bad('Destination phone or vault reference is required')
-    const id = q.insert(
-      `INSERT INTO pbx_calls(user_id, pbx_call_id, direction, event_state, destination, contact_name, created_at)
-       VALUES (?, ?, 'out', 'initiated', ?, ?, ?)`,
-      user.id,
-      `mob-${Date.now()}`,
-      dest,
-      b.contactName || dest,
-      nowIso(),
-    )
-    return { ok: true, id, message: 'Outbound call logged & queued via Betterway Cloud PBX.' }
+    const vaultId = Number(String(b.vaultId ?? '').replace(/^vault:/i, '')) || 0
+    if (vaultId) {
+      const lead = q.get<{ id: number; vault_ref: string; phone_enc: string | null; assigned_user_id: number | null; share_mode: string }>(
+        `SELECT id, vault_ref, phone_enc, assigned_user_id, share_mode FROM crm_vault_leads WHERE id = ? AND deleted_at IS NULL`,
+        vaultId,
+      )
+      const owner = isOwnerBwUser(user)
+      if (!lead || (!owner && Number(lead.assigned_user_id) !== Number(user.id))) throw notFound('Vault lead not found')
+      if (!owner && lead.share_mode !== 'unmasked') throw forbidden("This client's number is protected. Ask a Co-Owner to place the call or to share the number with you.")
+      const phone = decryptSecret(String(lead.phone_enc || ''))
+      if (!phone) throw bad('No phone number is saved for this client')
+      q.insert(
+        `INSERT INTO crm_vault_logs(vault_lead_id, user_id, user_name, channel, status, summary, created_at)
+         VALUES (?, ?, ?, 'Call', 'Dialled', 'Number opened to call from the phone app', ?)`,
+        lead.id,
+        user.id,
+        user.name,
+        nowIso(),
+      )
+      const logged = logOutboundCall(user, lead.vault_ref, { contactName: lead.vault_ref })
+      return { ok: true, id: logged.id, dial: phone, message: 'Call logged. Opening your phone.' }
+    }
+    const dest = String(b.to || '').trim()
+    const logged = logOutboundCall(user, dest, { contactName: b.contactName || dest })
+    return { ok: true, id: logged.id, dial: dest, message: 'Call logged. Opening your phone.' }
   })
 
   app.get('/api/v1/external-lines', async req => {

@@ -68,8 +68,6 @@ export interface BwStaffAccount {
   readonly initials: string
   readonly bio: string
   readonly specialties: readonly string[]
-  readonly monthlyTargetAed: number
-  readonly basicSalaryAed: number
   readonly executiveTitle: string | null
   readonly privacyLaneTitle: string | null
 }
@@ -95,8 +93,6 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
     initials: 'MP',
     bio: 'Managing Partner at Betterway Mortgage Broker L.L.C in Dubai, championing transparent, CBUAE-aligned borrower disclosures, multi-lender neutrality across 24 UAE banks, and disciplined one-on-one client advocacy.',
     specialties: ['Executive Strategy & Governance', 'CBUAE Compliance & Standards', 'Institutional Bank Partnerships'],
-    monthlyTargetAed: 25_000_000,
-    basicSalaryAed: 0,
     executiveTitle: 'Executive Suite — Managing Partner',
     privacyLaneTitle: 'Managing Partner — Privacy Fast Track',
   },
@@ -120,8 +116,6 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
     initials: 'CF',
     bio: 'Co-Owner & Founder with deep UAE institutional banking and private-client real estate structuring experience across residential, commercial, and portfolio acquisitions.',
     specialties: ['Institutional Banking & Credit', 'HNWI UAE Real Estate Advisory', 'Private Client & Portfolio Structuring'],
-    monthlyTargetAed: 25_000_000,
-    basicSalaryAed: 0,
     executiveTitle: 'Executive Suite — Founder',
     privacyLaneTitle: 'Founder — Privacy Fast Track',
   },
@@ -145,8 +139,6 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
     initials: 'OA',
     bio: 'Manages daily office coordination, reception QR attendance, standard accounting entries, and Master Log proposals subject to Owner approval.',
     specialties: ['Master Log Proposals', 'Office Operations', 'Standard Accounting & Reception'],
-    monthlyTargetAed: 0,
-    basicSalaryAed: 9_000,
     executiveTitle: null,
     privacyLaneTitle: null,
   },
@@ -170,8 +162,6 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
     initials: 'TM',
     bio: 'Leads the Dubai mortgage advisory desk, guiding UAE residents, investors, and business owners through lender policy comparison, stressed DBR planning, and structured pre-approval preparation.',
     specialties: ['Residential & Villa Structuring', 'Multi-Bank Offer Comparison', 'Self-Employed & Non-Resident Cases'],
-    monthlyTargetAed: 18_000_000,
-    basicSalaryAed: 18_000,
     executiveTitle: null,
     privacyLaneTitle: null,
   },
@@ -195,8 +185,6 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
     initials: 'OM',
     bio: 'Oversees end-to-end mortgage operations across bank valuation panels, developer NOC portals, Final Offer Letter verification, and Dubai Land Department Trustee transfer milestones.',
     specialties: ['Operations & SLA Governance', 'Bank Valuation & FOL Coordination', 'DLD Trustee Transfer Execution'],
-    monthlyTargetAed: 0,
-    basicSalaryAed: 14_000,
     executiveTitle: null,
     privacyLaneTitle: null,
   },
@@ -220,8 +208,6 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
     initials: 'HR',
     bio: 'Leads human resources, advisor onboarding, UAE MOHRE compliance, and team excellence standards across Betterway Mortgage Broker L.L.C in Dubai.',
     specialties: ['People Operations & Onboarding', 'UAE MOHRE & WPS Governance', 'Team Standards & Training'],
-    monthlyTargetAed: 0,
-    basicSalaryAed: 12_000,
     executiveTitle: null,
     privacyLaneTitle: null,
   },
@@ -245,8 +231,6 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
     initials: 'IT',
     bio: "Leads Betterway's IT architecture, Betterway OS digital ecosystem, multilingual web growth, and data-driven marketing connecting UAE property buyers to our advisors.",
     specialties: ['IT & Platform Engineering', 'Digital Growth & SEO/AEO', 'Campaign & Portal Architecture'],
-    monthlyTargetAed: 0,
-    basicSalaryAed: 12_000,
     executiveTitle: null,
     privacyLaneTitle: null,
   },
@@ -270,8 +254,6 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
     initials: 'A1',
     bio: 'Advises homebuyers and existing UAE borrowers 1-on-1 on fixed-to-revert rate structures, buyout refinancing break-even analysis, and upfront Dubai Land Department closing budgets.',
     specialties: ['First-Home Resident Mortgages', 'Buyout & Refinance Modelling', 'Islamic & Conventional Comparison'],
-    monthlyTargetAed: 14_000_000,
-    basicSalaryAed: 12_000,
     executiveTitle: null,
     privacyLaneTitle: null,
   },
@@ -295,8 +277,6 @@ export const BW_STAFF_ACCOUNTS: readonly BwStaffAccount[] = [
     initials: 'A2',
     bio: 'Guides prospective buyers 1-on-1 through initial eligibility discovery, CBUAE DBR checks, and tailored lender checklists so every client moves smoothly toward written approval.',
     specialties: ['Initial DBR & LTV Discovery', 'Document Readiness Checklists', '1-on-1 Buyer Education'],
-    monthlyTargetAed: 12_000_000,
-    basicSalaryAed: 10_000,
     executiveTitle: null,
     privacyLaneTitle: null,
   },
@@ -405,6 +385,11 @@ export function resolveBwRole(user: BwAccessUser | null | undefined): BwRole | n
  * True strictly for verified active Co-Owners.
  * Always fails closed when email is empty/missing or user is a client portal account.
  */
+/** Who may read how the system is built and set up: the Owners and the IT role. */
+export function seesSystemDetails(user: BwAccessUser | null | undefined): boolean {
+  return Boolean(user) && !user!.party_id && (isOwnerBwUser(user) || resolveBwRole(user) === 'IT_MARKETING')
+}
+
 export function isOwnerBwUser(user: BwAccessUser | null | undefined): boolean {
   if (!user || user.party_id) return false
   const email = normalizeBwEmail(user.email)
@@ -582,6 +567,7 @@ export const BW_ROLE_PERMISSIONS: Record<BwRole, '*' | Record<string, string[]>>
     dashboard: ['view', 'export'],
     crm: ['view', 'create', 'edit'],
     mortgage: ALL_ACTIONS,
+    proposals: ['view', 'create', 'edit', 'export'],
     cases: ALL_ACTIONS,
     disbursal: ALL_ACTIONS,
     hr: ['view'],

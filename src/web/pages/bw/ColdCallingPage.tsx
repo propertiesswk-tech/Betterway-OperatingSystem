@@ -21,7 +21,6 @@ import {
 } from 'lucide-react';
 import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/api';
 import { fmtMoney } from '../../lib/format';
-import { startOutboundCall } from '../../lib/pbxLive';
 import { useToast } from '../../lib/toast';
 import { PageHeader, SectionCard } from '../../ui/kit';
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
@@ -121,7 +120,7 @@ function rowHighlightClass(row: ColdCallRow): string {
 
 function waTemplateUrl(row: ColdCallRow): string {
   const digits = row.phone.replace(/\D/g, '');
-  const text = `Hello ${row.full_name || 'there'}, this is Betterway Mortgages DIFC. Following up regarding UAE mortgage pre-approval & live 2026 bank rates (0% broker fee). Would you have 3 minutes to review your best 3-bank options?`;
+  const text = `Hello ${row.full_name || 'there'}, this is Betterway Mortgages. Following up regarding UAE mortgage pre-approval & live 2026 bank rates (0% broker fee). Would you have 3 minutes to review your best 3-bank options?`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
@@ -312,6 +311,27 @@ export function ColdCallingPage() {
     }
   }
 
+  /** The server checks the UAE marketing rules (hours, do not call, call limits) before the phone or WhatsApp opens. */
+  async function startContact(row: ColdCallRow, channel: 'call' | 'message') {
+    // A tab opened by the click itself is not blocked by the browser.
+    const tab = channel === 'message' ? window.open('', '_blank') : null;
+    try {
+      const { dial } = await apiPost<{ dial: string }>(`/api/v1/cold-calling/${row.id}/start`, { channel });
+      if (channel === 'message') {
+        if (tab) {
+          tab.opener = null;
+          tab.location.href = waTemplateUrl(row);
+        }
+        return;
+      }
+      window.location.href = `tel:${dial.replace(/[^\d+*#]/g, '')}`;
+      await handleLogCall(row);
+    } catch (err) {
+      tab?.close();
+      toast.error(err);
+    }
+  }
+
   async function handleLogCall(row: ColdCallRow) {
     try {
       await apiPost(`/api/v1/cold-calling/${row.id}/log-call`, {});
@@ -407,7 +427,7 @@ export function ColdCallingPage() {
       <PageHeader
         eyebrow="Outbound Refinance & Acquisition Desk"
         title={viewMode === 'followups' ? 'Cold Calling · Follow-Ups Queue' : 'Cold Calling Dialing Sheet'}
-        subtitle="Bulk paste/CSV import, inline remarks, SIP & WhatsApp quick-dial, scheduled callbacks & 1-click Permanent BW-REF Lead conversion."
+        subtitle="Your call list for today: call or message, note the result, plan callbacks and turn a contact into a lead."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <CorporateActionButton
@@ -684,29 +704,19 @@ export function ColdCallingPage() {
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => {
-                              startOutboundCall({ phone: row.phone, contactName: row.full_name });
-                              void handleLogCall(row);
-                            }}
-                            title="Dial via Betterway SIP PBX and increment call count"
+                            onClick={() => void startContact(row, 'call')}
+                            title="Record the call and open your phone app"
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0E6954] text-white text-[10.5px] font-bold cursor-pointer hover:brightness-110"
                           >
-                            <PhoneOutgoing className="w-3 h-3" /> SIP Dial
+                            <PhoneOutgoing className="w-3 h-3" /> Call
                           </button>
-                          <a
-                            href={`tel:${row.phone.replace(/\s+/g, '')}`}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--bwos-border,rgba(7,14,26,0.16))] text-[10.5px] font-semibold hover:border-[#0E6954]"
+                          <button
+                            type="button"
+                            onClick={() => void startContact(row, 'message')}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600/12 text-emerald-700 dark:text-emerald-300 border border-emerald-600/25 text-[10.5px] font-bold cursor-pointer"
                           >
-                            tel:
-                          </a>
-                          <a
-                            href={waTemplateUrl(row)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600/12 text-emerald-700 dark:text-emerald-300 border border-emerald-600/25 text-[10.5px] font-bold"
-                          >
-                            <MessageCircle className="w-3 h-3" /> WA
-                          </a>
+                            <MessageCircle className="w-3 h-3" /> WhatsApp
+                          </button>
                           <button
                             type="button"
                             onClick={() => void handleLogCall(row)}

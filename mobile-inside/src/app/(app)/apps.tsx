@@ -25,12 +25,12 @@ interface ReleaseManifest {
 }
 
 function formatSize(bytes?: number | null): string {
-  if (!bytes || bytes <= 0) return 'Signed Release APK';
+  if (!bytes || bytes <= 0) return 'About 35 MB';
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function formatDate(iso?: string | null): string {
-  if (!iso) return 'Current Production Build';
+  if (!iso) return 'Current version';
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
@@ -42,7 +42,7 @@ export default function InsideLatestAppsScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const cfg = Constants.expoConfig;
-  const currentVersion = String(cfg?.version ?? '1.3.5');
+  const currentVersion = String(cfg?.version ?? '1.3.6');
   const currentBuild = Number(Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 9) || 9;
 
   const fetchReleases = useCallback(async () => {
@@ -103,14 +103,14 @@ export default function InsideLatestAppsScreen() {
             <Txt variant="small">{subtitle}</Txt>
           </View>
           {isCurrentApp ? (
-            <Pill label={hasUpdate ? 'Update Available' : 'Up to date ✓'} tone={hasUpdate ? Brand.gold : t.success} />
+            <Pill label={hasUpdate ? 'Update available' : 'Up to date'} tone={hasUpdate ? Brand.gold : t.success} />
           ) : (
-            <Pill label="Latest Build" tone={Brand.gold} />
+            <Pill label="Latest version" tone={Brand.gold} />
           )}
         </View>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Pill label={`v${version} · Build ${build}`} tone={t.brand} />
+          <Pill label={`Version ${version}`} tone={t.brand} />
           <Pill label={formatSize(manifest?.apkSizeBytes)} tone={Brand.midnight} />
           <Pill label={formatDate(published)} tone={Brand.midnight} />
         </View>
@@ -118,7 +118,7 @@ export default function InsideLatestAppsScreen() {
         {manifest?.release?.notes ? <Txt variant="small">{manifest.release.notes}</Txt> : null}
 
         <Button
-          label={`Download Latest APK (v${version})`}
+          label={hasUpdate ? `Update to version ${version}` : 'Download for Android'}
           icon="download"
           tone={isCurrentApp ? 'primary' : 'secondary'}
           onPress={() => void Linking.openURL(apkUrl)}
@@ -129,33 +129,33 @@ export default function InsideLatestAppsScreen() {
 
   return (
     <Screen>
-      <Header title="Latest App Downloads" subtitle="Current latest production builds only" onBack={() => router.back()} />
+      <Header title="App downloads" subtitle="Betterway OS and Betterway Inside" onBack={() => router.back()} />
       <ScrollView
         contentContainerStyle={{ padding: space.lg, paddingBottom: 64, gap: space.lg }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.brand} />}
       >
         <Card style={{ gap: 4 }}>
-          <Txt variant="caption" color={t.brand}>Current Latest Deployment Only</Txt>
+          <Txt variant="caption" color={t.brand}>This phone</Txt>
           <Txt variant="label">Installed: Betterway Inside v{currentVersion} (build {currentBuild})</Txt>
-          <Txt variant="small">Only the single current latest signed production APK is published per app.</Txt>
+          <Txt variant="small">The newest version of each app is always offered here.</Txt>
         </Card>
 
         {renderCard(
           'Betterway Inside',
-          'LiveKit HD Calling, Always-On Alerts, Social Media Hub & Client Vault',
+          'Team chat and calls, alerts, social media and the client vault',
           insideRel,
-          '1.3.5',
-          14,
+          '1.3.6',
+          15,
           '/api/public/inside/apk',
           true,
         )}
 
         {renderCard(
           'Betterway OS',
-          'Full UAE Mortgage Advisory, CBUAE Calculators, Social Media Hub & Approvals',
+          'Mortgage calculators, cases, tasks, check-in and approvals',
           osRel,
-          '4.5.0',
-          57,
+          '4.11.1',
+          64,
           '/api/public/app/apk',
           false,
         )}

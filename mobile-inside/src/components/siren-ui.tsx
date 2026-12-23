@@ -1099,7 +1099,7 @@ export function SirenFloatingDock({
 /** 7. Right-mockup frosted emerald-mist detail header with circular Back button, verified pill, and circular action button. */
 export function SirenDetailHeader({
   title,
-  verifiedLabel = 'FLAG_SECURE',
+  verifiedLabel = 'Protected',
   onBack,
   rightIcon = 'note',
   rightLabel = 'Action',

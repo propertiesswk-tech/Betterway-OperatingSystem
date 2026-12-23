@@ -17,9 +17,10 @@ import { BwLive } from '../../../../modules/bw-live';
 import { Icon } from '@/components/icon';
 import { Empty, Header, HeaderButton, Loading, tap } from '@/components/ui';
 import { apiPost, errorText } from '@/lib/api';
+import { callClient, openNumber, openWhatsApp } from '@/lib/contact';
 import { clock } from '@/lib/format';
 import { font, space } from '@/lib/theme';
-import type { ExternalWaMessage, ExternalWaThread } from '@/lib/types';
+import type { ExternalWaMessage, ExternalWaThread, VaultLead } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 
 const QUICK_WA_TEMPLATES = [
@@ -40,6 +41,11 @@ export default function WhatsAppThread() {
     thread: ExternalWaThread;
     messages: ExternalWaMessage[];
   }>(`/api/chat/whatsapp/${encodeURIComponent(targetKey)}`, { pollMs: 8_000 });
+
+  // A vault client's number is only here when an Owner shared it with this person.
+  const vaultRes = useApi<{ leads: VaultLead[] }>(isVault ? '/api/crm-vault/leads' : null);
+  const vaultPhone = vaultRes.data?.leads?.find((l) => Number(l.id) === vaultLeadId)?.phone;
+  const phone = openNumber(isVault ? vaultPhone : threadRes.data?.thread?.phoneE164 || targetKey);
 
   const [mode, setMode] = useState<'WHATSAPP' | 'INTERNAL_NOTE'>('WHATSAPP');
   const [showTemplates, setShowTemplates] = useState(false);
@@ -66,18 +72,15 @@ export default function WhatsAppThread() {
         contactName: name || threadRes.data?.thread?.displayName,
         body: bodyText,
       });
-      if (isVault && vaultLeadId > 0 && mode === 'WHATSAPP') {
-        await apiPost(`/api/crm-vault/leads/${vaultLeadId}/log`, {
-          channel: 'WhatsApp',
-          status: 'Queued',
-          summary: bodyText.slice(0, 240),
-        }).catch(() => {});
+      if (mode === 'WHATSAPP') {
+        if (phone) await openWhatsApp(phone, bodyText);
+        else Alert.alert('Saved, not sent', "This client's number is protected, so the message is only saved here. Ask an Owner to share the number or to send it.");
       }
       if (!overrideText) setText('');
       setShowTemplates(false);
       await threadRes.reload();
     } catch (e) {
-      Alert.alert('Message not sent', errorText(e));
+      Alert.alert('Message not saved', errorText(e));
     } finally {
       setSending(false);
     }
@@ -86,20 +89,9 @@ export default function WhatsAppThread() {
   const dialClient = async () => {
     tap();
     try {
-      if (isVault && vaultLeadId > 0) {
-        const rev = await apiPost<{ phone?: string }>(`/api/crm-vault/leads/${vaultLeadId}/reveal`, {
-          reason: 'Betterway Inside Client WhatsApp Call',
-        });
-        if (rev.phone) {
-          await apiPost('/api/pbx/call', { to: rev.phone, contactName: name || targetKey });
-          Alert.alert('Cloud PBX Calling', 'Audited call initiated via Betterway Cloud PBX.');
-        }
-      } else {
-        await apiPost('/api/pbx/call', { to: targetKey, contactName: name || targetKey });
-        Alert.alert('Cloud PBX Calling', 'Outbound call logged & initiated.');
-      }
+      await callClient(isVault ? { vaultId: vaultLeadId } : { to: targetKey, contactName: name || targetKey });
     } catch (e) {
-      Alert.alert('Could not initiate call', errorText(e));
+      Alert.alert('Could not start the call', errorText(e));
     }
   };
 
@@ -112,11 +104,11 @@ export default function WhatsAppThread() {
         title={displayTitle}
         subtitle={
           isVault
-            ? 'Protected Vault WhatsApp · Persistent History'
-            : `${threadRes.data?.thread?.phoneE164 || targetKey} · WhatsApp Line`
+            ? 'Protected client'
+            : `${threadRes.data?.thread?.phoneE164 || targetKey} · WhatsApp`
         }
         onBack={() => router.back()}
-        right={<HeaderButton icon="call" label="Call client via PBX" onPress={() => void dialClient()} />}
+        right={<HeaderButton icon="call" label="Call client" onPress={() => void dialClient()} />}
       />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -137,15 +129,15 @@ export default function WhatsAppThread() {
             ListFooterComponent={
               <View style={styles.e2eBanner}>
                 <Text style={styles.e2eText}>
-                  🔒 Betterway WhatsApp Business & Team Whisper Ledger · AED 0 Client Broker Fee Policy
+                  Client messages open in WhatsApp on this phone, where you press send. A copy stays here for the team.
                 </Text>
               </View>
             }
             ListEmptyComponent={
               <Empty
                 icon="chat"
-                title="WhatsApp Business Conversation"
-                body="Send a client WhatsApp message or leave an internal team whisper note. All history is saved permanently."
+                title="No messages yet"
+                body="Write to the client in WhatsApp, or leave a note for the team."
               />
             }
             renderItem={({ item: m }) => {
@@ -162,14 +154,13 @@ export default function WhatsAppThread() {
                         : styles.bubbleIn,
                   ]}>
                   {isWhisper ? (
-                    <Text style={styles.whisperTag}>🔒 INTERNAL TEAM WHISPER · {m.senderName}</Text>
+                    <Text style={styles.whisperTag}>TEAM NOTE · {m.senderName}</Text>
                   ) : !isOut ? (
                     <Text style={styles.inSender}>{m.senderName}</Text>
                   ) : null}
                   <Text style={styles.bodyText}>{m.body}</Text>
                   <View style={styles.metaRow}>
                     <Text style={styles.metaTime}>{clock(m.createdAt)}</Text>
-                    {isOut ? <Text style={styles.ticks}>✓✓</Text> : null}
                   </View>
                 </View>
               );
@@ -216,7 +207,7 @@ export default function WhatsAppThread() {
                 mode === 'INTERNAL_NOTE' && { backgroundColor: '#B45309', borderColor: '#B45309' },
               ]}>
               <Text style={[styles.modeChipText, mode === 'INTERNAL_NOTE' && { color: '#FFFFFF' }]}>
-                🔒 Team Whisper Note
+                Team note
               </Text>
             </Pressable>
             <Pressable
@@ -232,7 +223,7 @@ export default function WhatsAppThread() {
               onChangeText={setText}
               placeholder={
                 mode === 'INTERNAL_NOTE'
-                  ? 'Internal whisper note (hidden from client)…'
+                  ? 'Note for the team (the client never sees it)…'
                   : 'Message on WhatsApp…'
               }
               placeholderTextColor="#737D8C"
@@ -334,11 +325,6 @@ const styles = StyleSheet.create({
     fontFamily: font.medium,
     fontSize: 11,
     color: '#526071',
-  },
-  ticks: {
-    fontFamily: font.bold,
-    fontSize: 12,
-    color: '#0284C7',
   },
   tplDrawer: {
     backgroundColor: '#FFFFFF',

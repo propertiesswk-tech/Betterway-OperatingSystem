@@ -47,7 +47,7 @@ export const RBAC_ROLES: readonly RbacRoleMeta[] = [
     label: 'Co-Owner / Managing Partner',
     shortLabel: 'Owner',
     tier: 'Tier 1 · Supreme',
-    scopeSummary: 'Full sovereignty, 2-of-2 quorum sign-off, VAT consolidation & private fast-track.',
+    scopeSummary: 'Everything, including approvals by both Owners, VAT and private clients.',
   },
   {
     role: 'OFFICE_ADMIN',
@@ -75,14 +75,14 @@ export const RBAC_ROLES: readonly RbacRoleMeta[] = [
     label: 'HR & People Manager',
     shortLabel: 'HR Mgr',
     tier: 'Tier 3 · Specialist',
-    scopeSummary: 'Manages 360° HR dossiers, UAE visa/EID validity, Hikvision attendance & MOHRE WPS.',
+    scopeSummary: 'Manages 360° HR dossiers, UAE visa and Emirates ID validity, attendance and salaries.',
   },
   {
     role: 'IT_MARKETING',
     label: 'IT, Website & Growth',
     shortLabel: 'IT / Mktg',
     tier: 'Tier 3 · Specialist',
-    scopeSummary: 'Operates Website Studio CMS, rate showcases, HMAC intake & digital campaigns.',
+    scopeSummary: 'Runs the website, featured rates, enquiries and campaigns.',
   },
   {
     role: 'ADVISOR',
@@ -150,7 +150,7 @@ export const RBAC_MODULES: readonly RbacModuleDef[] = [
     id: 'owner_hr_governance',
     title: '6. Owner & HR Governance',
     shortLabel: 'Owner & HR',
-    description: '2-of-2 quorum approvals, HNW privacy fast-track, 360° HR dossiers, WPS & RBAC.',
+    description: 'Approvals by both Owners, private clients, staff files, salaries and access.',
   },
   {
     id: 'tools_backups',
@@ -227,7 +227,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
   {
     key: 'mortgage.eligibility_run',
     moduleId: 'mortgage_desk_rates',
-    label: 'Run CBUAE Eligibility & Stress Engine',
+    label: 'Check client eligibility',
     description: 'Evaluate LTV, DBR, age, and bank-policy eligibility across 24 UAE banks.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'ADVISOR'],
   },
@@ -272,7 +272,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     key: 'cases.login_create',
     moduleId: 'case_logins_vault',
     label: 'Open Case Logins & Client Portal Links',
-    description: 'Initiate bank submission packs and issue client upload portal tokens.',
+    description: 'Initiate bank submission packs and send clients their upload link.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'ADVISOR'],
   },
   {
@@ -299,7 +299,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
   {
     key: 'cases.crm_vault_assign',
     moduleId: 'case_logins_vault',
-    label: 'Assign Encrypted CRM Privacy Vault Leads',
+    label: 'Assign private clients',
     description: 'Allocate masked HNW vault contacts to licensed mortgage advisors.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER'],
   },
@@ -412,7 +412,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
   {
     key: 'governance.quorum_2of2',
     moduleId: 'owner_hr_governance',
-    label: 'Approve 2-of-2 Dual-Owner Quorum Queues',
+    label: 'Approve requests that need both Owners',
     description: 'Sign off on permanent deletions, partner payouts, seals & Master Log.',
     ownerLocked: true,
     defaultRoles: ['OWNER'],
@@ -435,13 +435,13 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     key: 'governance.field_gps_monitor',
     moduleId: 'owner_hr_governance',
     label: 'Monitor Live GPS Field Visits & Attendance',
-    description: 'Track advisor site visits, Hikvision punches, and Oud Metha geofence.',
+    description: 'See field visits and office check-ins.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'HR_MANAGER'],
   },
   {
     key: 'governance.rbac_audit_manage',
     moduleId: 'owner_hr_governance',
-    label: 'Edit Roles, RBAC Matrix & Audit Trail',
+    label: 'Change roles and access, and see the change history',
     description: 'Provision staff accounts, override role permissions, and inspect audit logs.',
     ownerLocked: true,
     defaultRoles: ['OWNER'],
@@ -480,21 +480,21 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     key: 'tools.website_cms_studio',
     moduleId: 'tools_backups',
     label: 'Manage betterwaymortgages.ae Website Studio',
-    description: 'Publish banners, featured rates, HMAC form sync, SEO & public team directory.',
+    description: 'Publish banners, featured rates, website enquiries, search text and the team page.',
     defaultRoles: ['OWNER', 'IT_MARKETING', 'OFFICE_ADMIN'],
   },
   {
     key: 'tools.meetings_pbx_inside',
     moduleId: 'tools_backups',
-    label: 'Host WebRTC Meetings, PBX Calls & Inside Chat',
-    description: 'Start video/screen-share rooms, dial via Cloud PBX & manage team channels.',
+    label: 'Team meetings, calls and chat',
+    description: 'Start video meetings, make calls and manage team channels.',
     defaultRoles: ALL,
   },
   {
     key: 'tools.master_backup_export',
     moduleId: 'tools_backups',
     label: 'Export 17-Sheet Master Excel Backup',
-    description: 'Download full SHA-256 verified corporate ledger backup workbook.',
+    description: 'Download the full Excel backup.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN'],
   },
   {
@@ -536,14 +536,14 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     key: 'tools.mobile_app_downloads',
     moduleId: 'tools_backups',
     label: 'Access Mobile & Betterway Inside App Downloads',
-    description: 'View latest signed Android APK & iOS PWA install links for OS & Inside.',
+    description: 'Install Betterway OS and Betterway Inside on a phone.',
     defaultRoles: ALL,
   },
   {
     key: 'tools.integrations_manage',
     moduleId: 'tools_backups',
-    label: 'Configure Integrations, AI Keys, PBX & Google Workspace',
-    description: 'Manage encrypted AI provider keys, Google Workspace SSO, SMTP, WhatsApp & PBX.',
+    label: 'Connect services',
+    description: 'Connect the AI helper, Google sign-in, email, WhatsApp and phone lines.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'IT_MARKETING'],
   },
 ] as const;
@@ -651,6 +651,7 @@ export const ENTITY_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> =
   employee_warnings: 'governance.hr_360_dossiers',
   payslips: 'governance.wps_payroll_eosb',
   hr_documents: 'governance.wps_payroll_eosb',
+  wps_batches: 'governance.wps_payroll_eosb',
 
   // Website & Social
   website_offers: 'tools.website_cms_studio',
@@ -665,10 +666,25 @@ export const ENTITY_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> =
   apl_projects: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'governance.admin_console'],
   communities: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'governance.admin_console'],
   developers: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'governance.admin_console'],
+  master_change_requests: 'governance.admin_console',
 
   // Document Studio
   doc_templates: 'tools.document_studio_templates',
   generated_docs: 'tools.document_studio_templates',
+};
+
+/**
+ * Changing these needs more than opening them: attendance comes from a real check-in, and a public business card or
+ * a qualification must not be written by the person it is about.
+ */
+export const ENTITY_WRITE_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> = {
+  attendance_events: 'governance.hr_360_dossiers',
+  field_sessions: 'governance.hr_360_dossiers',
+  digital_cards: 'governance.hr_360_dossiers',
+  competencies: 'governance.hr_360_dossiers',
+  staff_qualifications: 'governance.hr_360_dossiers',
+  activity_skill_rules: 'governance.hr_360_dossiers',
+  agent_targets: 'crm.leads_view_all',
 };
 
 /**
@@ -704,6 +720,7 @@ export const MODULE_TO_RBAC_PERMS: Readonly<Record<string, readonly string[]>> =
 export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> = {
   // My Day
   'sb-pin-owner': 'governance.owner_suite',
+  'sb-pin-my-work': [],
   'sb-mw-advisor-desk': ['mortgage.eligibility_run', 'crm.cold_calling_desk'],
 
   // Mortgage Pipeline
@@ -735,7 +752,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'sb-op-calendar': ['pipeline.stage_advance', 'cases.login_create', 'tools.meetings_pbx_inside'],
   'sb-op-inside': 'tools.meetings_pbx_inside',
   'sb-op-meetings': 'tools.meetings_pbx_inside',
-  'sb-op-work-automations': ['governance.admin_console', 'crm.routing_rules_manage'],
+  'sb-op-work-automations': 'governance.admin_console',
   'sb-op-partner-agents': 'pipeline.partners_admin',
   'sb-op-website-studio': 'tools.website_cms_studio',
   'sb-op-social-media': 'tools.social_media_hub',
@@ -772,7 +789,8 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'sb-ac-doc-studio': 'tools.document_studio_templates',
   'sb-ts-word': 'tools.document_word_pdf_studio',
   'sb-ts-pdf-ocr': 'tools.document_word_pdf_studio',
-  'sb-ac-files-esign': ['finance.statements_view', 'cases.vault_verify_docs', 'governance.hr_360_dossiers'],
+  // The whole library: Operations and managers open a case's files on the case itself.
+  'sb-ac-files-esign': ['finance.statements_view', 'governance.hr_360_dossiers'],
   'sb-ts-calculators': 'mortgage.calculators_access',
   'sb-ts-ai': 'tools.ai_copilot',
   'sb-ts-lists': ['crm.leads_create_edit', 'tools.document_word_pdf_studio'],
@@ -870,7 +888,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
   { prefix: '/documents-tools', permission: 'tools.document_word_pdf_studio' },
   { prefix: '/document-tools', permission: 'tools.document_word_pdf_studio' },
   { prefix: '/bank-forms', permission: 'tools.document_word_pdf_studio' },
-  { prefix: '/documents', permission: ['finance.statements_view', 'cases.vault_verify_docs', 'governance.hr_360_dossiers'] },
+  { prefix: '/documents', permission: ['finance.statements_view', 'governance.hr_360_dossiers'] },
   { prefix: '/utilities/word', permission: 'tools.document_word_pdf_studio' },
   { prefix: '/word-studio', permission: 'tools.document_word_pdf_studio' },
   { prefix: '/word', permission: 'tools.document_word_pdf_studio' },
@@ -888,7 +906,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
   { prefix: '/customise-ui', permission: 'tools.ui_customise' },
   { prefix: '/mobile-apps', permission: 'tools.mobile_app_downloads' },
   { prefix: '/integrations', permission: 'tools.integrations_manage' },
-  { prefix: '/automations', permission: ['governance.admin_console', 'crm.routing_rules_manage'] },
+  { prefix: '/automations', permission: 'governance.admin_console' },
   { prefix: '/lists', permission: ['crm.leads_create_edit', 'tools.document_word_pdf_studio'] },
 ];
 

@@ -111,11 +111,13 @@ export const financeRoutes: FastifyPluginAsync = async app => {
     const invoiceId = idOf((req.params as { invoiceId: string }).invoiceId)
     const inv = q.get<any>(`SELECT * FROM invoices WHERE id = ? AND deleted_at IS NULL`, invoiceId)
     if (!inv) throw bad('Invoice not found')
+    const trn = String(getSetting('company_trn') || '').trim()
+    if (!/^\d{15}$/.test(trn)) throw bad('Add the company Tax Registration Number (15 digits) under Invoice Designer first')
     const xml = generatePintAeXml({
       invoiceNo: String(inv.invoice_no || `INV-${inv.id}`),
       issueDate: String(inv.invoice_date || todayStr()),
       sellerName: String(getSetting('company_name') || 'Betterway Mortgage Broker L.L.C'),
-      sellerTrn: String(getSetting('company_trn') || '100000000000003'),
+      sellerTrn: trn,
       buyerName: String(inv.reference || 'Partner Lending Bank'),
       subtotalAed: fromCents(Number(inv.subtotal || 0)),
       vatAmountAed: fromCents(Number(inv.vat_total || 0)),
@@ -481,6 +483,10 @@ export const financeRoutes: FastifyPluginAsync = async app => {
     const totalAed = r2(subtotalAed + vatAed)
     const validDocTypes = new Set(['Tax Invoice', 'Bank DSA Tax Invoice', 'Proforma Invoice', 'Credit Note'])
     const docType = validDocTypes.has(String(b.doc_type)) ? String(b.doc_type) : 'Tax Invoice'
+    const sellerTrn = String(getSetting('company_trn') || b.companyTrn || '').replace(/\s+/g, '')
+    if (docType !== 'Proforma Invoice' && !/^\d{15}$/.test(sellerTrn)) {
+      throw bad('Add the company tax number (TRN, 15 digits) in the invoice settings first. A tax invoice is not valid without it.')
+    }
 
     const rec = createRecord(
       getDef('custom_invoices'),

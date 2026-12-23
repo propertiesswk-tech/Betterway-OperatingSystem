@@ -141,7 +141,8 @@ function maskEmailValue(raw?: string): string {
 }
 
 export function CrmHubPage() {
-  const { user, isOwner } = useMeta();
+  const { user, isOwner, hasPerm } = useMeta();
+  const setsRouting = hasPerm('crm.routing_rules_manage');
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const refParam = (searchParams.get('ref') || '').trim().toUpperCase();
@@ -167,6 +168,7 @@ export function CrmHubPage() {
 
   // Vault assignment draft map
   const [assignDraft, setAssignDraft] = useState<Record<number, string>>({});
+  const [shareDraft, setShareDraft] = useState<Record<number, boolean>>({});
 
   // Routing rule form
   const [ruleName, setRuleName] = useState('');
@@ -194,7 +196,7 @@ export function CrmHubPage() {
     const [leadRes, vaultRes, ruleRes, teamRes] = await Promise.all([
       apiGet<{ rows?: LeadRow[] }>('/api/e/leads?pageSize=120').catch(() => null),
       apiGet<{ leads?: VaultLeadRow[] }>('/api/crm-vault/leads').catch(() => null),
-      apiGet<{ rules?: RoutingRule[] }>('/api/crm/routing-rules').catch(() => null),
+      setsRouting ? apiGet<{ rules?: RoutingRule[] }>('/api/crm/routing-rules').catch(() => null) : null,
       apiGet<{ members?: TeamMember[] }>('/api/team').catch(() => null),
     ]);
     if (leadRes?.rows) setLeads(leadRes.rows);
@@ -204,7 +206,7 @@ export function CrmHubPage() {
       setTeam(teamRes.members);
       if (teamRes.members[0] && !ruleAdvisorId) setRuleAdvisorId(String(teamRes.members[0].id));
     }
-  }, [ruleAdvisorId]);
+  }, [ruleAdvisorId, setsRouting]);
 
   useEffect(() => {
     load();
@@ -250,8 +252,11 @@ export function CrmHubPage() {
     const targetUid = Number(assignDraft[vaultId] || team[0]?.id || 0);
     if (!targetUid) return;
     try {
-      await apiPost(`/api/crm-vault/leads/${vaultId}/assign`, { user_id: targetUid });
-      toast.success('Vault lead assigned to advisor');
+      await apiPost(`/api/crm-vault/leads/${vaultId}/assign`, {
+        user_id: targetUid,
+        share_mode: shareDraft[vaultId] ? 'unmasked' : 'masked',
+      });
+      toast.success(shareDraft[vaultId] ? 'Assigned. The advisor can see the name and number.' : 'Assigned. The name and number stay hidden from the advisor.');
       load();
     } catch (err) {
       toast.error(err);
@@ -387,7 +392,7 @@ export function CrmHubPage() {
       <PageHeader
         eyebrow="Multi-Channel Intake · 9-Tab Sovereign CRM Hub"
         title="CRM Hub & Permanent BW-REF Ledger"
-        subtitle="Permanent BW-REF leads, PDPL masked contacts, encrypted Client Vault assignment, stage board, routing rules, broadcast templates, hygiene audit & bulk AI importer."
+        subtitle="All leads with their BW-REF numbers, the stage board, private clients, message templates and import."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link to="/cold-calling">
@@ -403,7 +408,7 @@ export function CrmHubPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricTile label="Active CRM Leads" value={leads.length} hint="Permanent BW-REF tracked" tone="navy" />
         <MetricTile label="Qualified / Proposal" value={qualifiedCount} hint={`${loggedInCount} Case Logged In`} tone="gold" />
-        <MetricTile label="Encrypted Vault Leads" value={vaultLeads.length} hint="PDPL masked allocation" tone="emerald" />
+        <MetricTile label="Protected clients" value={vaultLeads.length} hint="Names and numbers hidden" tone="emerald" />
         <MetricTile
           label="Data Hygiene Score"
           value={`${hygieneAudit.completeScore}%`}
@@ -417,15 +422,15 @@ export function CrmHubPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'ledger', label: '1. BW-REF Ledger', icon: <Inbox className="w-3.5 h-3.5" />, count: leads.length },
-          { id: 'contacts', label: '2. Masked Contacts', icon: <Eye className="w-3.5 h-3.5" /> },
-          { id: 'vault_assign', label: '3. Vault Assignment', icon: <FolderLock className="w-3.5 h-3.5" />, count: vaultLeads.length },
-          { id: 'stages', label: '4. Opportunities', icon: <Kanban className="w-3.5 h-3.5" /> },
-          { id: 'routing', label: '5. Routing Rules', icon: <GitBranch className="w-3.5 h-3.5" />, count: routingRules.length },
-          { id: 'templates', label: '6. WA & Email Templates', icon: <MessageCircle className="w-3.5 h-3.5" /> },
-          { id: 'hygiene', label: '7. Hygiene Audit', icon: <AlertTriangle className="w-3.5 h-3.5" />, count: hygieneAudit.duplicates.length },
-          { id: 'attribution', label: '8. Source KPIs', icon: <BarChart3 className="w-3.5 h-3.5" /> },
-          { id: 'bulk_import', label: '9. Bulk WA/CSV Import', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
+          { id: 'ledger', label: 'BW-REF Ledger', icon: <Inbox className="w-3.5 h-3.5" />, count: leads.length },
+          { id: 'contacts', label: 'Masked Contacts', icon: <Eye className="w-3.5 h-3.5" /> },
+          { id: 'vault_assign', label: 'Vault Assignment', icon: <FolderLock className="w-3.5 h-3.5" />, count: vaultLeads.length },
+          { id: 'stages', label: 'Opportunities', icon: <Kanban className="w-3.5 h-3.5" /> },
+          ...(setsRouting ? [{ id: 'routing', label: 'Routing Rules', icon: <GitBranch className="w-3.5 h-3.5" />, count: routingRules.length } as const] : []),
+          { id: 'templates', label: 'WA & Email Templates', icon: <MessageCircle className="w-3.5 h-3.5" /> },
+          { id: 'hygiene', label: 'Hygiene Audit', icon: <AlertTriangle className="w-3.5 h-3.5" />, count: hygieneAudit.duplicates.length },
+          { id: 'attribution', label: 'Source KPIs', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+          { id: 'bulk_import', label: 'Bulk WA/CSV Import', icon: <Upload className="w-3.5 h-3.5" />, count: parsedBulk.items.length },
         ]}
       />
 
@@ -491,7 +496,7 @@ export function CrmHubPage() {
                 <option value="WhatsApp">WhatsApp</option>
                 <option value="Partner Agency Referral">Partner Agency Referral</option>
                 <option value="Developer Referral">Developer Referral</option>
-                <option value="Walk-in">DIFC Walk-In</option>
+                <option value="Walk-in">Walk-in</option>
                 <option value="Inbound Call">Inbound Call</option>
                 <option value="Cold Call">Cold Call</option>
               </select>
@@ -633,9 +638,9 @@ export function CrmHubPage() {
 
       {/* Tab 3: Client Vault Assignment */}
       {tab === 'vault_assign' && (
-        <SectionCard title={`Encrypted Client Vault Assignment (${vaultLeads.length})`} subtitle="Allocate AES-256-GCM masked HNW vault leads to licensed mortgage advisors">
+        <SectionCard title={`Protected clients (${vaultLeads.length})`} subtitle="Give a protected client to an advisor. The name and number stay hidden unless you share them.">
           {vaultLeads.length === 0 ? (
-            <div className="py-5 text-xs text-[var(--bwos-muted,#516075)]">No encrypted CRM vault leads loaded.</div>
+            <div className="py-5 text-xs text-[var(--bwos-muted,#516075)]">No protected clients yet.</div>
           ) : (
             <div className="space-y-2 text-xs">
               {vaultLeads.map((v) => (
@@ -664,6 +669,14 @@ export function CrmHubPage() {
                             </option>
                           ))}
                         </select>
+                        <label className="inline-flex items-center gap-1.5 text-[11px]">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(shareDraft[v.id])}
+                            onChange={(e) => setShareDraft((d) => ({ ...d, [v.id]: e.target.checked }))}
+                          />
+                          Share name and number
+                        </label>
                         <CorporateActionButton variant="primary" size="sm" icon={<UserCheck className="w-3.5 h-3.5" />} onClick={() => assignVaultLead(v.id)}>
                           Assign
                         </CorporateActionButton>

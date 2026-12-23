@@ -49,17 +49,17 @@ export function CrmVaultPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Audited Contact Protection"
+        eyebrow="Clients"
         title="Client Vault"
-        subtitle="Encrypted PDPL Decree-Law 45/2021 contact vault. Every unmask event requires an audit reason."
+        subtitle="Names and numbers are hidden. Opening one needs a reason, and the Owners can see who opened it."
       />
-      <SectionCard title={`Protected Leads (${leads.length})`} actions={<FolderLock className="w-4 h-4 text-[#0E6954]" />}>
+      <SectionCard title={`Protected clients (${leads.length})`} actions={<FolderLock className="w-4 h-4 text-[#0E6954]" />}>
         <div className="mb-4 max-w-md text-xs">
-          <label className="block font-semibold mb-1">Audit Reason for Co-Owner Unmasking</label>
+          <label className="block font-semibold mb-1">Why do you need to see the contact?</label>
           <input
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="Reason required (min 4 chars)…"
+            placeholder="For example, calling the client back"
             className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
         </div>

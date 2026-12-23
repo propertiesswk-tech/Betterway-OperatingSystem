@@ -30,6 +30,8 @@ export interface SessionUser {
   branch_id: number | null
   party_id: number | null
   apiKey?: boolean
+  /** Signed in with a temporary password that must be replaced first. */
+  mustChangePassword?: boolean
 }
 
 let onMissingStaffSync: (() => void) | null = null
@@ -376,6 +378,7 @@ export function loadUser(userId: number): SessionUser | null {
     permissions: perms,
     branch_id: u.branch_id ?? null,
     party_id: u.party_id ?? null,
+    mustChangePassword: Boolean(u.must_change_password),
   }
 
   // Portal accounts may never carry elevated/wildcard permissions or internal company modules.

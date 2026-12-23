@@ -3,17 +3,18 @@
 // Staff can also upload a bank's form, or add a bank web address to track (a PDF, or a forms page whose
 // mortgage / home finance PDFs are then tracked one by one).
 import crypto from 'node:crypto'
-import http from 'node:http'
-import https from 'node:https'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
+import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import type { SessionUser } from '../auth'
 import { q } from '../db'
 import { openStored, storage } from '../integrations/storage'
+import { assertSafeExternalUrl, readBoundedResponse, safeFetch } from '../lib/net-guard'
 import { bad, HttpError, notFound, nowIso } from '../util'
 import { body, logAudit, reqCtx } from './helpers'
 
 const MAX_FORM_BYTES = 30 * 1024 * 1024
 const FETCH_TIMEOUT_MS = 60_000
-const UA = 'Mozilla/5.0 (compatible; BetterwayOS-FormsCheck/1.0)'
+const UA = 'Mozilla/5.0 (compatible; FormsCheck/1.0)'
 const MORTGAGE_LINK_RE = /mortgage|home[\s_-]?(finance|loan)|hf[_-]|property[\s_-]?finance|ijara/i
 
 /** Verified starting points. Staff add more banks from the Bank Forms page. */
@@ -49,6 +50,9 @@ function staff(req: FastifyRequest) {
   return user
 }
 
+const MANAGERS = new Set(['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'])
+const isManager = (user: SessionUser) => isOwnerBwUser(user) || MANAGERS.has(String(resolveBwRole(user)))
+
 function dto(r: Record<string, any>) {
   return {
     id: Number(r.id),
@@ -65,6 +69,7 @@ function dto(r: Record<string, any>) {
     lastCheckedAt: r.last_checked_at ? String(r.last_checked_at) : null,
     lastChangedAt: r.last_changed_at ? String(r.last_changed_at) : null,
     fileUrl: r.stored_name ? `/api/bank-forms/${r.id}/file` : '',
+    createdBy: r.created_by ? Number(r.created_by) : null,
   }
 }
 
@@ -75,66 +80,36 @@ const titleFromUrl = (url: string) =>
     .trim()
     .slice(0, 160) || 'Form'
 
-function safeUrl(raw: unknown): string {
+/** Only public https websites: never internal, loopback or private addresses. */
+async function safeUrl(raw: unknown): Promise<string> {
   try {
-    const u = new URL(String(raw ?? '').trim())
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('x')
-    // Only public bank websites: never internal or loopback hosts.
-    if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[)/i.test(u.hostname) || !u.hostname.includes('.')) throw new Error('x')
-    return u.toString()
+    return (await assertSafeExternalUrl(String(raw ?? '').trim(), { label: 'Bank website' })).url.toString()
   } catch {
     throw bad('Enter the full web address of the bank form (https://…)')
   }
 }
 
-/** Some bank sites (e.g. CBD) send more header bytes than fetch accepts; read those with a larger header limit. */
-function getLargeHeaders(url: string, redirects = 5): Promise<{ status: number; type: string; buf: Buffer }> {
-  return new Promise((resolve, reject) => {
-    const lib = url.startsWith('https:') ? https : http
-    const req = lib.get(url, { headers: { 'user-agent': UA }, maxHeaderSize: 128 * 1024, timeout: FETCH_TIMEOUT_MS }, res => {
-      const status = res.statusCode || 0
-      if (status >= 300 && status < 400 && res.headers.location && redirects > 0) {
-        res.resume()
-        resolve(getLargeHeaders(new URL(res.headers.location, url).toString(), redirects - 1))
-        return
-      }
-      const type = String(res.headers['content-type'] || '').split(';')[0]!.trim().toLowerCase()
-      const chunks: Buffer[] = []
-      let total = 0
-      res.on('data', (c: Buffer) => {
-        total += c.length
-        if (total > MAX_FORM_BYTES) req.destroy(new Error('File is larger than 30 MB'))
-        else chunks.push(c)
-      })
-      res.on('end', () => resolve({ status, type, buf: status < 400 ? Buffer.concat(chunks) : Buffer.alloc(0) }))
-      res.on('error', reject)
-    })
-    req.on('timeout', () => req.destroy(new Error('The bank website did not answer in time')))
-    req.on('error', reject)
-  })
-}
-
+/** Every address and every redirect is checked before it is opened, so a link can never reach the company's own network. */
 async function fetchLimited(url: string): Promise<{ status: number; type: string; buf: Buffer }> {
-  try {
-    return await fetchSmall(url)
-  } catch (err) {
-    if ((err as { cause?: { code?: string } })?.cause?.code === 'UND_ERR_HEADERS_OVERFLOW') return getLargeHeaders(url)
-    throw err
+  const res = await fetchBank(url, {
+    headers: { 'user-agent': UA, accept: 'application/pdf,text/html;q=0.9,*/*;q=0.5' },
+    timeoutMs: FETCH_TIMEOUT_MS,
+    maxRedirects: 5,
+    maxHeaderSize: 128 * 1024, // CBD sends more header bytes than the usual limit
+    label: 'Bank website',
+  })
+  const type = String(res.headers.get('content-type') || '').split(';')[0]!.trim().toLowerCase()
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => undefined)
+    return { status: res.status, type, buf: Buffer.alloc(0) }
   }
+  return { status: res.status, type, buf: await readBoundedResponse(res, MAX_FORM_BYTES) }
 }
 
-async function fetchSmall(url: string): Promise<{ status: number; type: string; buf: Buffer }> {
-  const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/pdf,text/html;q=0.9,*/*;q=0.5' }, redirect: 'follow', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
-  const type = String(res.headers.get('content-type') || '').split(';')[0]!.trim().toLowerCase()
-  if (!res.ok || !res.body) return { status: res.status, type, buf: Buffer.alloc(0) }
-  const chunks: Buffer[] = []
-  let total = 0
-  for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-    total += chunk.length
-    if (total > MAX_FORM_BYTES) throw new Error('File is larger than 30 MB')
-    chunks.push(Buffer.from(chunk))
-  }
-  return { status: res.status, type, buf: Buffer.concat(chunks) }
+let fetchBank: typeof safeFetch = safeFetch
+/** Tests replace the bank websites. */
+export function setBankFetchForTests(fn: typeof safeFetch) {
+  fetchBank = fn
 }
 
 const isPdf = (buf: Buffer) => buf.subarray(0, 5).toString('latin1') === '%PDF-'
@@ -256,14 +231,14 @@ export const bankFormsRoutes: FastifyPluginAsync = async app => {
   app.get('/api/bank-forms', async req => {
     staff(req)
     const rows = q.all<Record<string, any>>(`SELECT * FROM bank_forms WHERE deleted_at IS NULL ORDER BY bank_name, title`)
-    return { ok: true, forms: rows.map(dto), seedBanks: BANK_FORM_SEED.map(s => s.bankCode) }
+    return { ok: true, forms: rows.map(dto), seedBanks: BANK_FORM_SEED.map(s => s.bankCode), canManage: isManager(req.user!), userId: req.user!.id }
   })
 
   // Track a bank web address: a PDF, or a forms page whose mortgage PDFs are each tracked.
   app.post('/api/bank-forms/track', async req => {
     const user = staff(req)
     const b = body<{ bankCode?: string; bankName?: string; url?: string; title?: string }>(req)
-    const url = safeUrl(b.url)
+    const url = await safeUrl(b.url)
     const bankCode = String(b.bankCode || '').trim().slice(0, 60)
     if (!bankCode) throw bad('Choose the bank')
     let ids: number[]
@@ -338,7 +313,7 @@ export const bankFormsRoutes: FastifyPluginAsync = async app => {
   })
 
   app.post('/api/bank-forms/check-all', async req => {
-    staff(req)
+    if (!isManager(staff(req))) throw new HttpError(403, 'Only a manager can check every form at once. They are also checked every day.')
     return { ok: true, ...(await runBankFormsCheck()) }
   })
 
@@ -368,8 +343,9 @@ export const bankFormsRoutes: FastifyPluginAsync = async app => {
   })
 
   app.delete('/api/bank-forms/:id', async req => {
-    staff(req)
+    const user = staff(req)
     const row = formFor(req)
+    if (!isManager(user) && Number(row.created_by) !== Number(user.id)) throw new HttpError(403, 'Only a manager, or the person who added this form, can remove it')
     q.run(`UPDATE bank_forms SET deleted_at = ? WHERE id = ?`, nowIso(), row.id)
     logAudit(reqCtx(req), 'bank_forms', Number(row.id), 'delete', {})
     return { ok: true }

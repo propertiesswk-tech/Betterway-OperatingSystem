@@ -24,12 +24,12 @@ interface ReleaseManifest {
 }
 
 function formatSize(bytes?: number | null): string {
-  if (!bytes || bytes <= 0) return 'Signed Release APK';
+  if (!bytes || bytes <= 0) return 'About 35 MB';
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function formatDate(iso?: string | null): string {
-  if (!iso) return 'Current Production Build';
+  if (!iso) return 'Current version';
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
@@ -40,7 +40,7 @@ export default function LatestAppsScreen() {
   const insideRel = useApi<ReleaseManifest>('/api/v1/public/inside-release');
 
   const currentBuild = getAppBuildNumber();
-  const currentVersion = String(Constants.expoConfig?.version ?? '4.11.0');
+  const currentVersion = String(Constants.expoConfig?.version ?? '4.11.1');
 
   const onRefresh = () => {
     void osRel.refresh();
@@ -70,14 +70,14 @@ export default function LatestAppsScreen() {
             <Txt variant="caption" tone="muted">{subtitle}</Txt>
           </View>
           {isCurrentApp ? (
-            <Badge label={hasUpdate ? 'Update Available' : 'Up to date ✓'} tone={hasUpdate ? 'warning' : 'success'} />
+            <Badge label={hasUpdate ? 'Update available' : 'Up to date'} tone={hasUpdate ? 'warning' : 'success'} />
           ) : (
-            <Badge label="Latest Build" tone="gold" />
+            <Badge label="Latest version" tone="gold" />
           )}
         </Row>
 
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-          <Badge label={`v${version} · Build ${build}`} tone="info" />
+          <Badge label={`Version ${version}`} tone="info" />
           <Badge label={formatSize(manifest?.apkSizeBytes)} tone="neutral" />
           <Badge label={formatDate(published)} tone="neutral" />
         </Row>
@@ -85,7 +85,7 @@ export default function LatestAppsScreen() {
         {manifest?.release?.notes ? <Txt variant="caption" tone="muted">{manifest.release.notes}</Txt> : null}
 
         <Button
-          title={`Download Latest APK (v${version})`}
+          title={hasUpdate ? `Update to version ${version}` : 'Download for Android'}
           icon="download"
           kind={isCurrentApp ? 'primary' : 'gold'}
           onPress={() => void Linking.openURL(apkUrl)}
@@ -103,29 +103,29 @@ export default function LatestAppsScreen() {
       {osRel.error ? <ErrorBanner message={osRel.error.message} onRetry={onRefresh} /> : null}
 
       <Card style={{ gap: 4 }}>
-        <Txt variant="label" tone="primary">Current Latest Deployment Only</Txt>
+        <Txt variant="label" tone="primary">This phone</Txt>
         <Txt variant="bodyStrong">Installed: Betterway OS v{currentVersion} (build {currentBuild})</Txt>
         <Txt variant="caption" tone="muted">
-          Only the single current latest signed production APK is published per app.
+          The newest version of each app is always offered here.
         </Txt>
       </Card>
 
       {renderAppCard(
         'Betterway OS',
-        'Full UAE Mortgage Advisory, CBUAE Calculators, Social Media Hub & Approvals',
+        'Mortgage calculators, cases, tasks, check-in and approvals',
         osRel.data,
-        '4.11.0',
-        63,
+        '4.11.1',
+        64,
         '/api/public/app/apk',
         true,
       )}
 
       {renderAppCard(
         'Betterway Inside',
-        'LiveKit HD Calling, Always-On Alerts, Social Media Hub & Client Vault',
+        'Team chat and calls, alerts, social media and the client vault',
         insideRel.data,
-        '1.3.3',
-        12,
+        '1.3.6',
+        15,
         '/api/public/inside/apk',
         false,
       )}

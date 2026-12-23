@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import { markCompanyPdf } from '../../../shared/pdf-company';
 import { Download, Eraser, ImagePlus, Paperclip, Trash2, Type } from 'lucide-react';
 import { ActionButton } from '../../ui/kit';
 
@@ -85,6 +86,7 @@ export async function buildEditedPdf(bytes: ArrayBuffer, items: Item[]): Promise
       }
     }
   }
+  markCompanyPdf(doc);
   return doc.save();
 }
 

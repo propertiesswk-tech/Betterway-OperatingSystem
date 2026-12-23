@@ -373,10 +373,10 @@ export function MortgageDeskPage() {
       const liveCash = Math.round(activeSummary.handover.totalCashAtHandoverAed);
       if (Math.abs(serverLoan - liveLoan) > 1 || Math.abs(serverCash - liveCash) > 1) {
         toast.warn(
-          `Server check differs from the live preview (loan ${fmtMoney(serverLoan)} vs ${fmtMoney(liveLoan)}, cash ${fmtMoney(serverCash)} vs ${fmtMoney(liveCash)}). Refresh rates and re-check.`,
+          `The final check differs from the preview (loan ${fmtMoney(serverLoan)} vs ${fmtMoney(liveLoan)}, cash ${fmtMoney(serverCash)} vs ${fmtMoney(liveCash)}). Refresh rates and re-check.`,
         );
       } else {
-        toast.success('CBUAE eligibility verified on server — matches the live preview');
+        toast.success('Eligibility checked — matches the preview');
       }
     } catch (err) {
       toast.error(err);
@@ -468,7 +468,7 @@ export function MortgageDeskPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="CBUAE Revenue & Underwriting Engine"
+        eyebrow="Mortgage desk"
         title="UAE Mortgage Desk"
         subtitle="Full 24-Bank CBUAE Eligibility with Policy Overrides, 3-Bank Proposal Studio, Credit & CTO Statement Desk, and 4-Tab Live Rates Admin."
         actions={

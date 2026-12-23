@@ -72,8 +72,8 @@ export default function Leads() {
         eyebrow="Client Privacy Vault ▾"
         statusText={
           tab === 'mine'
-            ? `${myRows.length} Protected Leads · FLAG_SECURE`
-            : `${unassignedCount} Waiting to Assign · FLAG_SECURE`
+            ? `${myRows.length} protected leads`
+            : `${unassignedCount} waiting to assign`
         }
         statusIcon="shield"
         statusOnline
@@ -127,7 +127,7 @@ export default function Leads() {
                 icon={masked ? 'shield' : 'leads'}
                 tone={masked ? Brand.midnight : '#0E6954'}
                 orgTitle={item.vaultRef}
-                verifiedText={masked ? 'FLAG_SECURE · Masked number' : 'FLAG_SECURE · Unmasked profile'}
+                verifiedText={masked ? 'Number hidden' : 'Details shared with you'}
                 metaRight={item.lastContactedAt ? timeShort(item.lastContactedAt) : 'New'}
                 badgeIcon="shield"
                 badgeTone={statusTone(item.status, t)}
@@ -142,7 +142,7 @@ export default function Leads() {
                 pills={[
                   item.status,
                   item.mortgagePurpose || 'Mortgage',
-                  item.loanBand || (masked ? 'Masked Vault' : 'Unmasked'),
+                  item.loanBand || (masked ? 'Hidden' : 'Shared'),
                 ]}
                 unread={!item.lastContactedAt}
                 onPress={() => router.push(`/lead/${item.id}`)}
@@ -175,11 +175,11 @@ export default function Leads() {
               badgeIcon="shield"
               badgeTone={item.assignedUserId ? '#0E6954' : Brand.gold}
               headline={`${item.vaultRef} · ${item.communityArea || item.mortgagePurpose || 'Dubai'}`}
-              subtitle={item.advisorBrief || `Share mode: ${item.shareMode} · Source: ${item.source || 'Vault'}`}
+              subtitle={item.advisorBrief || `${item.shareMode === 'unmasked' ? 'Details shared' : 'Details hidden'} · ${item.source || 'Vault'}`}
               pills={[
                 item.status,
                 item.assignedUserId ? `Advisor #${item.assignedUserId}` : 'Unassigned',
-                item.shareMode === 'unmasked' ? 'Unmasked' : 'Masked',
+                item.shareMode === 'unmasked' ? 'Shared' : 'Hidden',
               ]}
               unread={!item.assignedUserId}
               onPress={() => router.push(`/assign/${item.id}`)}

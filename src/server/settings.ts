@@ -363,6 +363,28 @@ export function setSettings(patch: Record<string, any>) {
   caches.delete(currentDb())
 }
 
+/** Company details and app preferences every signed-in person may see. All other settings stay with the administrators. */
+const EVERYONE_SETTINGS = [
+  'company_name',
+  'company_name_ar',
+  'company_address',
+  'company_address_ar',
+  'company_phone',
+  'company_email',
+  'company_info_email',
+  'company_website',
+  'company_trade_license',
+  'company_dul',
+  'base_currency',
+  'ui_lang',
+  'nav_layout',
+] as const
+
+export function everyoneSettings(): Record<string, unknown> {
+  const loaded = loadSettings()
+  return Object.fromEntries(EVERYONE_SETTINGS.map(k => [k, loaded[k]]))
+}
+
 export function publicSettings(includeSecrets = false) {
   const loaded = loadSettings()
   const s = Object.fromEntries(Object.keys(SETTING_DEFAULTS).map(k => [k, loaded[k]]))

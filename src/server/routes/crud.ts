@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify'
-import { q } from '../db'
+import { q, tx } from '../db'
 import {
   createRecord,
   getDef,
@@ -13,7 +13,7 @@ import {
 } from '../engine'
 import { canViewEmployeeRecords, isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { sanitizeSpreadsheetCell } from '../domain/excel-letterhead'
-import { bad, forbidden, nowIso, parseCsv, toCsv } from '../util'
+import { bad, forbidden, HttpError, nowIso, parseCsv, toCsv } from '../util'
 import { body, idOf, logAudit, need, parseListParams, reqCtx } from './helpers'
 
 const MASTER_GATED_ENTITIES = new Set([
@@ -147,15 +147,22 @@ export const crudRoutes: FastifyPluginAsync = async app => {
     }
 
     const createdIds: number[] = []
-    for (const row of parsed.slice(1)) {
-      const input: Record<string, any> = {}
-      for (const [idx, fname] of fieldByHeader.entries()) {
-        if (row[idx] !== undefined && row[idx] !== '') input[fname] = row[idx]
+    // All rows or none, so a corrected file can be sent again without doubling the first rows.
+    tx(() => {
+      for (const [i, row] of parsed.slice(1).entries()) {
+        const input: Record<string, any> = {}
+        for (const [idx, fname] of fieldByHeader.entries()) {
+          if (row[idx] !== undefined && row[idx] !== '') input[fname] = row[idx]
+        }
+        if (!Object.keys(input).length) continue
+        try {
+          createdIds.push(Number(createRecord(def, input, ctx).id))
+        } catch (err) {
+          if (err instanceof HttpError) throw new HttpError(err.status, `Row ${i + 2}: ${err.message}. Nothing was added.`, err.details)
+          throw err
+        }
       }
-      if (!Object.keys(input).length) continue
-      const rec = createRecord(def, input, ctx)
-      createdIds.push(Number(rec.id))
-    }
+    })
     return { ok: true, imported: createdIds.length, ids: createdIds }
   })
 

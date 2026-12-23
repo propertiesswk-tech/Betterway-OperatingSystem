@@ -1,7 +1,7 @@
 # Betterway Inside on Google Play: Launch Checklist
 
 Everything Google Play requires, in Play Console order. Store graphics are in `store/`.
-Package ID: `com.betterwaymortgages.inside` · Version: `1.2.1` · `versionCode`: `5`.
+Package ID: `com.betterwaymortgages.inside` · Version: `1.3.6` · `versionCode`: `15`.
 
 > **Staff-only distribution?** Use **Managed Google Play** (private organisation app) or the
 > **Internal testing** track (up to 100 invited staff emails, no public listing). The declarations
@@ -40,12 +40,13 @@ Raise `android.versionCode` in `mobile-inside/app.json` by 1 for every Google Pl
 | Field | Value |
 | :--- | :--- |
 | App name | Betterway Inside |
-| Short description (<= 80 chars) | Team chat, LiveKit & PBX calls, Client Vault and Advisor Desk for Betterway. |
+| Short description (<= 80 chars) | Team chat, voice and video calls, Client Vault and Advisor Desk for Betterway. |
 | Category | Business (or Communication) |
-| Contact email | info@betterwaymortgages.com |
+| Contact email | info@betterwaymortgages.ae |
 | Phone | +971 55 155 4680 |
 | Website | https://betterwaymortgages.ae |
 | Privacy policy | https://os.betterwaymortgages.ae/privacy |
+| Terms and copyright | https://os.betterwaymortgages.ae/legal |
 
 **Full description**
 
@@ -53,8 +54,8 @@ Raise `android.versionCode` in `mobile-inside/app.json` by 1 for every Google Pl
 Betterway Inside is the internal staff messenger, calling suite, and mobile Advisor Desk of Betterway Mortgage Broker L.L.C, Dubai (DET Licence 1193921 · DUL CC5804). Sign in with your Betterway OS corporate account.
 
 • Team chat: 1:1 and group channels with real-time delivery, replies, reactions, and quick reply from Android notifications.
-• Team & PBX calls: LiveKit voice and video calls with colleagues (full-screen lock-screen ringing) plus Zadarma Cloud PBX dialer and call logs.
-• Protected Client Vault: access assigned mortgage leads with Android screen-capture protection (FLAG_SECURE), masked call/WhatsApp/SMS logging, and structured follow-up remarks.
+• Calls: voice and video calls with colleagues (full-screen ringing on the lock screen), and a record of client calls placed from your phone.
+• Protected Client Vault: access assigned mortgage leads with screenshots blocked, masked call, WhatsApp and SMS records, and structured follow-up remarks.
 • Advisor Desk: track daily UAE mortgage cases, bank logins, property valuations, NOC/trustee milestones, and contacts on the 12-stage mortgage pipeline.
 • Mortgage Academy: CBUAE DBR/LTV rules, sales mastery lessons, and certification quizzes.
 
@@ -106,6 +107,7 @@ or shared for advertising.
 | `USE_FULL_SCREEN_INTENT` | Calling app behavior: renders incoming team calls full screen over the lock screen (`IncomingCallActivity`) with Answer and Decline actions. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Real-time enterprise messenger requiring uninterrupted SSE delivery on aggressive battery-saving Android devices. Requested once with plain explanation; falls back cleanly to system battery settings if declined. |
 | `RECORD_AUDIO`, `CAMERA` | LiveKit voice and video calls between staff members. Requested at runtime when joining a call. |
+| `BLUETOOTH_CONNECT`, `MODIFY_AUDIO_SETTINGS` | Lets a call use the speaker or a Bluetooth headset. |
 | `RECEIVE_BOOT_COMPLETED` | Automatically restores the live messenger service after device reboot if an authenticated staff session exists. |
 
 ## 7. Pre-Release Verification
@@ -115,7 +117,7 @@ cd mobile-inside && npm run typecheck && npm test
 ```
 
 Verify on Android 12–16 devices: sign in, locked-screen incoming call, inline notification reply,
-`FLAG_SECURE` blocking screenshots on the Leads Vault tab, Advisor Desk entry creation, and sign-out cleanup.
+`FLAG_SECURE` blocking screenshots on the Vault tab, Advisor Desk entry creation, and sign-out cleanup.
 
 ## 8. Automatic Upload to Internal Testing
 

@@ -5,7 +5,8 @@ import { departmentForRole, resolvePermittedSidebarFolders } from '../../shared/
 import { SIDEBAR_CATALOG_ITEMS } from '../../shared/sidebar-catalog'
 import type { EntityDef } from '../../shared/types'
 import { q } from '../db'
-import { can, canViewEntity } from '../engine'
+import { canViewEntity } from '../engine'
+import { entityRights } from '../lib/entity-rights'
 import { canUserAccessEntityRbac, getUserEffectiveRbac } from '../lib/rbac-enforce'
 import { forbidden, notFound, safeJson } from '../util'
 import { readLayout } from './layout'
@@ -29,14 +30,6 @@ const uiConfig = (): UiConfig => {
 }
 
 const canOpen = (user: User, def: EntityDef) => !def.child && canViewEntity(def, { user }) && canUserAccessEntityRbac(user, def.key)
-
-/** Accounts and roles are changed under Staff Accounts, where sign-in and approval rules apply. */
-const READ_ONLY_HERE = new Set(['users', 'roles', 'api_keys', 'webhooks'])
-
-const rights = (user: User, def: EntityDef) => {
-  const open = !def.readonlyApi && !READ_ONLY_HERE.has(def.key)
-  return { create: open && can(user, def.module, 'create'), edit: open && can(user, def.module, 'edit') }
-}
 
 export const desksRoutes: FastifyPluginAsync = async (app) => {
   app.get('/api/v1/desks', async (req) => {
@@ -80,7 +73,7 @@ export const desksRoutes: FastifyPluginAsync = async (app) => {
         description: def.description ?? '',
         title: def.title,
         statusField: def.statusField ?? null,
-        ...rights(user, def),
+        ...(({ create, edit }) => ({ create, edit }))(entityRights(user, def)),
         fields: def.fields
           .filter((f) => !f.secret && !f.writeOnly && !f.virtual && !f.hidden)
           .map((f) => ({

@@ -127,7 +127,7 @@ export default function ApprovalSheet() {
             subtitle={Number(a.amount_aed) > 0 ? aed(Number(a.amount_aed), false) : 'Co-Owner Governance Queue'}
             tags={[
               a.kind_label || humanize(a.kind),
-              a.approval_mode === '2_OF_2' ? '2-of-2 Quorum' : '1-of-2 Owner',
+              a.approval_mode === '2_OF_2' ? 'Both Owners' : '1-of-2 Owner',
               humanize(a.status),
             ]}>
             <SirenAttributeStrip
@@ -179,7 +179,7 @@ export default function ApprovalSheet() {
 
             {isSecondOwnerStep ? (
               <Card style={{ backgroundColor: '#FDF8EC', borderColor: '#EAD69E' }}>
-                <Txt variant="bodyStrong">First owner approved (2-of-2 Dual-Owner)</Txt>
+                <Txt variant="bodyStrong">First Owner approved</Txt>
                 <Txt variant="caption" tone="muted">
                   Second Co-Owner sign-off completes this request.
                 </Txt>

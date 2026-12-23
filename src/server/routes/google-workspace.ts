@@ -1,7 +1,8 @@
+import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
 import { q } from '../db'
 import { config } from '../config'
-import { createSession } from '../auth'
+import { createSession, hashPassword } from '../auth'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
 import { COOKIE, extractProxyClientIp } from '../app'
 import {
@@ -116,6 +117,15 @@ export const googleWorkspaceRoutes: FastifyPluginAsync = async app => {
     }
 
     const user = validation.user
+    // Google has confirmed who this is, so a temporary password that was never replaced is retired for good.
+    if (q.get(`SELECT id FROM users WHERE id = ? AND must_change_password = 1`, user.id)) {
+      q.run(
+        `UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?`,
+        hashPassword(`${crypto.randomBytes(24).toString('base64url')}aA1!`),
+        nowIso(),
+        user.id,
+      )
+    }
     const { token } = createSession(user.id, ip ?? undefined, ua)
     const nowMin = nowIso().slice(0, 16)
     q.run(`UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = ? WHERE id = ?`, nowMin, user.id)

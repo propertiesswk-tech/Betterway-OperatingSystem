@@ -5,6 +5,7 @@ import { q } from '../db'
 import { createRecord, filterCaseLoginsForActor, getDef } from '../engine'
 import {
   DEFAULT_LETTERHEAD_PRESETS,
+  letterheadOffices,
   DOCUMENT_STUDIO_CATEGORIES,
   DOCUMENT_STUDIO_TEMPLATES,
   type LetterheadAddressPreset,
@@ -160,11 +161,11 @@ export const studioRoutes: FastifyPluginAsync = async app => {
       count: templates.length,
       templates,
       categories: DOCUMENT_STUDIO_CATEGORIES,
-      letterheadPresets: Array.isArray(savedLh.presets) && savedLh.presets.length === 4 ? savedLh.presets : DEFAULT_LETTERHEAD_PRESETS,
+      letterheadPresets: letterheadOffices(savedLh.presets),
       letterheadConfig: {
         defaultPreset: savedLh.defaultPreset || 'executive-difc',
         visualStyle: savedLh.visualStyle || 'emerald-gold',
-        presets: Array.isArray(savedLh.presets) && savedLh.presets.length === 4 ? savedLh.presets : DEFAULT_LETTERHEAD_PRESETS,
+        presets: letterheadOffices(savedLh.presets),
       },
       recentDocs,
     }
@@ -183,7 +184,7 @@ export const studioRoutes: FastifyPluginAsync = async app => {
       ok: true,
       defaultPreset: saved.defaultPreset || 'executive-difc',
       visualStyle: saved.visualStyle || 'emerald-gold',
-      presets: Array.isArray(saved.presets) && saved.presets.length === 4 ? saved.presets : DEFAULT_LETTERHEAD_PRESETS,
+      presets: letterheadOffices(saved.presets),
       studioDefaults: saved.studioDefaults && typeof saved.studioDefaults === 'object' ? saved.studioDefaults : null,
     }
   })
@@ -209,16 +210,14 @@ export const studioRoutes: FastifyPluginAsync = async app => {
       defaultPreset: b.defaultPreset && allowedPresets.has(b.defaultPreset) ? b.defaultPreset : prev.defaultPreset || 'executive-difc',
       visualStyle: b.visualStyle && allowedStyles.has(b.visualStyle) ? b.visualStyle : prev.visualStyle || 'emerald-gold',
       presets:
-        Array.isArray(b.presets) && b.presets.length === 4
-          ? b.presets.map((p, i) => ({
+        Array.isArray(b.presets) && b.presets.length > 0
+          ? letterheadOffices(b.presets).map((p, i) => ({
               id: String(p.id || DEFAULT_LETTERHEAD_PRESETS[i]?.id || `preset-${i + 1}`).slice(0, 40),
               label: String(p.label || DEFAULT_LETTERHEAD_PRESETS[i]?.label || `Preset ${i + 1}`).slice(0, 80),
               address: String(p.address || '').slice(0, 240),
               phone: String(p.phone || '').slice(0, 40),
             }))
-          : prev.presets && prev.presets.length === 4
-            ? prev.presets
-            : DEFAULT_LETTERHEAD_PRESETS,
+          : letterheadOffices(prev.presets),
       studioDefaults:
         b.studioDefaults === null
           ? undefined

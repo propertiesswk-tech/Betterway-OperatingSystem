@@ -89,7 +89,7 @@ const appJsonPath = path.join(MOBILE_DIR, 'app.json')
 assert.ok(fs.existsSync(appJsonPath), 'mobile-native/app.json must exist')
 const appJson = JSON.parse(readText(appJsonPath))
 assert.equal(appJson.expo.android.package, 'com.betterwaymortgages.os')
-assert.equal(appJson.expo.version, '4.11.0')
+assert.equal(appJson.expo.version, '4.11.1')
 assert.ok(appJson.expo.android.versionCode >= 53, `Expected versionCode >= 53, got ${appJson.expo.android.versionCode}`)
 assert.equal(appJson.expo.scheme, 'betterwayos')
 assert.equal(appJson.expo.userInterfaceStyle, 'light')
@@ -112,7 +112,12 @@ assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'patches/expo-callkit-telecom+1.0.
 // 3. package.json identity & Expo 58 dependencies
 const pkgJson = JSON.parse(readText(path.join(MOBILE_DIR, 'package.json')))
 assert.equal(pkgJson.name, 'betterway-mortgages-mobile')
-assert.equal(pkgJson.version, '4.11.0')
+assert.equal(pkgJson.version, '4.11.1')
+assert.doesNotMatch(
+  fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/config.ts'), 'utf8'),
+  /@betterwaymortgages\.com/,
+  'the app must show the working .ae address',
+)
 for (const dep of [
   'expo',
   'react-native',
@@ -405,5 +410,5 @@ assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'src/app/(app)/social-media.tsx'))
 assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'src/app/(app)/apps.tsx')), 'mobile-native apps.tsx must exist')
 
 console.log(
-  `PASS: mobile-native-parity verified (${mobileTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, ${SHARED_FILES.length} shared math modules byte-identical, com.betterwaymortgages.os v4.11.0 build 63, zero SWK/vercel leakage).`,
+  `PASS: mobile-native-parity verified (${mobileTextFiles.length} files scanned, ${tsFiles.length} TS/TSX files syntax+import checked, ${SHARED_FILES.length} shared math modules byte-identical, com.betterwaymortgages.os v4.11.1 build 64, zero SWK/vercel leakage).`,
 )

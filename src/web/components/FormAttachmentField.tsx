@@ -24,7 +24,7 @@ export function FormAttachmentField({
     try {
       // Stored as a library file; the field keeps the path that opens it with the signed-in session.
       const res = await uploadFile<{ ok?: boolean; id?: number | string }>('/api/files/upload', file, { entity });
-      if (!res?.id) throw new Error('The server did not return the uploaded file');
+      if (!res?.id) throw new Error('The file was not saved. Please try again');
       onChange(`/api/files/${res.id}`);
       toast.success(`Uploaded ${file.name}`);
     } catch (err) {

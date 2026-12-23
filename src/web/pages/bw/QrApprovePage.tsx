@@ -24,6 +24,7 @@ export function QrApprovePage() {
   );
   const [expiresAt, setExpiresAt] = useState<string>('');
   const [message, setMessage] = useState<string>('');
+  const [requestedFrom, setRequestedFrom] = useState<{ ip?: string; device?: string } | null>(null);
 
   useEffect(() => {
     if (!token) {
@@ -31,20 +32,21 @@ export function QrApprovePage() {
       return;
     }
     let cancelled = false;
-    apiGet<{ ok?: boolean; status?: string; expiresAt?: string }>(
+    apiGet<{ ok?: boolean; status?: string; expiresAt?: string; requestedFrom?: { ip?: string; device?: string } }>(
       `/api/auth/qr-session/${encodeURIComponent(token)}/info`,
     )
       .then((res) => {
         if (cancelled) return;
         if (!res?.ok || res.status === 'EXPIRED') {
           setStatus('expired');
-          setMessage('This desktop QR sign-in token has expired. Refresh the QR code on the desktop login screen.');
+          setMessage('This code has expired. Get a new one on the computer and scan it again.');
         } else if (res.status === 'APPROVED') {
           setStatus('approved');
           setMessage('This desktop session has already been approved.');
         } else {
           setStatus('pending');
           setExpiresAt(res.expiresAt || '');
+          setRequestedFrom(res.requestedFrom || null);
         }
       })
       .catch(() => {
@@ -68,7 +70,7 @@ export function QrApprovePage() {
       toast.success('Desktop Betterway OS session approved');
     } catch (err) {
       setStatus('error');
-      setMessage(extractErrorMessage(err, 'Could not approve QR session — token may have expired.'));
+      setMessage(extractErrorMessage(err, 'Could not approve. The code may have expired.'));
     }
   }
 
@@ -91,9 +93,9 @@ export function QrApprovePage() {
 
           {status === 'missing' && (
             <div className="space-y-3 text-xs">
-              <div className="font-bold text-sm text-rose-700">No QR Handshake Token Provided</div>
+              <div className="font-bold text-sm text-rose-700">No code found</div>
               <p className="text-[var(--bwos-muted,#516075)]">
-                Scan a live QR code from the Betterway OS desktop login screen using your signed-in mobile device to open <span className="font-mono">/qr-approve?token=…</span>.
+                On the computer, choose QR sign-in on the sign-in page. Then scan the code with this phone.
               </p>
               <Link to="/home">
                 <ActionButton variant="secondary" size="sm">Return to Home</ActionButton>
@@ -102,7 +104,7 @@ export function QrApprovePage() {
           )}
 
           {status === 'checking' && (
-            <div className="text-xs text-[var(--bwos-muted,#516075)]">Verifying QR session token…</div>
+            <div className="text-xs text-[var(--bwos-muted,#516075)]">Checking the code…</div>
           )}
 
           {(status === 'pending' || status === 'approving') && (
@@ -114,7 +116,10 @@ export function QrApprovePage() {
                 <div className="font-bold text-sm">{user?.name || 'Betterway Staff'}</div>
                 <div className="text-[var(--bwos-muted,#516075)]">{user?.email}</div>
                 <div className="pt-2 mt-2 border-t border-black/10 flex items-center justify-between font-mono text-[11px]">
-                  <span>Token: {token.slice(0, 12)}…</span>
+                  <span>
+                    Request from {requestedFrom?.device || 'a browser'}
+                    {requestedFrom?.ip ? `, ${requestedFrom.ip}` : ''}
+                  </span>
                   {expiresAt && (
                     <span className="inline-flex items-center gap-1 text-[#8A6518]">
                       <Clock className="w-3 h-3" /> Expires {new Date(expiresAt).toLocaleTimeString()}
@@ -123,6 +128,9 @@ export function QrApprovePage() {
                 </div>
               </div>
 
+              <p className="text-left text-[var(--bwos-muted,#516075)]">
+                Approve only if you opened the sign-in page on that computer yourself. Approving signs it in as you.
+              </p>
               <ActionButton
                 variant="primary"
                 size="lg"

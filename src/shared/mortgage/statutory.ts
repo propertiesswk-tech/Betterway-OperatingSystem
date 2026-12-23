@@ -96,17 +96,23 @@ export function generatePintAeXml(inv: {
 </Invoice>`;
 }
 
-export function generateGoAmlXml(rep: { reportId: string; subjectName: string; reason: string }): string {
+/**
+ * A working draft of a goAML report, for the compliance officer to type into the goAML portal. It is not the full
+ * goAML schema and cannot be uploaded: the entity number and the transaction details are entered on the portal.
+ */
+export function generateGoAmlXml(rep: { reportId: string; subjectName: string; reason: string; reportType?: string; entityId?: string; amountAed?: number; transactionDate?: string }): string {
+  const code = /^(STR|SAR|FFR|PNMR)\b/.exec(rep.reportType ?? '')?.[1] ?? 'STR';
   return `<?xml version="1.0" encoding="UTF-8"?>
+<!-- DRAFT for the compliance officer. Confidential: telling the person about this report is an offence (tipping off). File it on the goAML portal. -->
 <report>
-  <rentity_id>BETTERWAY-MORTGAGES-LLC-AE</rentity_id>
+  <rentity_id>${xmlEsc(rep.entityId || 'ENTER THE GOAML ENTITY NUMBER')}</rentity_id>
   <submission_code>E</submission_code>
-  <report_code>STR</report_code>
+  <report_code>${code}</report_code>
   <entity_reference>${xmlEsc(rep.reportId)}</entity_reference>
   <submission_date>${new Date().toISOString()}</submission_date>
   <currency_code_local>AED</currency_code_local>
   <reason>${xmlEsc(rep.reason)}</reason>
-  <subject><name>${xmlEsc(rep.subjectName)}</name></subject>
+  <subject><name>${xmlEsc(rep.subjectName)}</name></subject>${rep.amountAed ? `\n  <amount_local>${rep.amountAed.toFixed(2)}</amount_local>` : ''}${rep.transactionDate ? `\n  <date_transaction>${xmlEsc(rep.transactionDate)}</date_transaction>` : ''}
 </report>`;
 }
 
@@ -121,6 +127,7 @@ export function generateMohreWpsSif(
   molEmployerId: string,
   periodYm: string,
   employees: Array<{ molId: string; routingCode: string; iban: string; fixedAed: number; variableAed: number }>,
+  employerRoutingCode: string,
 ): string {
   const [y, m] = String(periodYm || '').split('-');
   const yearNum = Number.isFinite(Number(y)) && Number(y) >= 2000 && Number(y) <= 2100 ? Number(y) : new Date().getUTCFullYear();
@@ -156,7 +163,7 @@ export function generateMohreWpsSif(
     hourCycle: 'h23',
   }).formatToParts(now);
   const dubaiHhMm = `${timeParts.find((p) => p.type === 'hour')?.value ?? '12'}${timeParts.find((p) => p.type === 'minute')?.value ?? '00'}`;
-  const scr = `SCR,${safeEmployerId},026100101,${dubaiDate},${dubaiHhMm},${paddedMonth}${yearNum},${employees.length},${(totalFils / 100).toFixed(2)},AED,Betterway Mortgages LLC`;
+  const scr = `SCR,${safeEmployerId},${sanitizeSifField(employerRoutingCode, 9)},${dubaiDate},${dubaiHhMm},${paddedMonth}${yearNum},${employees.length},${(totalFils / 100).toFixed(2)},AED,`;
   return [...edrLines, scr].join('\n');
 }
 

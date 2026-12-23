@@ -2,7 +2,7 @@
   "name": "betterway-mortgages-os",
   "version": "5.0.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "Betterway Mortgage Broker L.L.C",
   "description": "Betterway OS — Dubai Mortgage Brokerage Operating System",
   "type": "module",
@@ -113,5 +113,11 @@
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",
     "vite": "^7.1.12"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    }
   }
 }

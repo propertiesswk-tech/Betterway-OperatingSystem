@@ -103,7 +103,7 @@ export default function StaffDetail() {
                 iconColor: '#0E6954',
                 label: 'Office Presence',
                 value: m.checkedInToday ? 'Checked In' : 'Not Checked In',
-                hint: 'Business Bay HQ',
+                hint: 'Today',
               }}
               right={{
                 icon: 'trend',

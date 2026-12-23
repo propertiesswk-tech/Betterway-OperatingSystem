@@ -9,7 +9,7 @@ import { NoticePanel } from '../components/NoticePanel';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<{ emailed?: boolean; message?: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -18,8 +18,7 @@ export function ForgotPasswordPage() {
     setBusy(true);
     setErr(null);
     try {
-      await apiPost('/api/auth/forgot-password', { email: email.trim() }, { skipAuth: true });
-      setSent(true);
+      setSent(await apiPost<{ emailed?: boolean; message?: string }>('/api/auth/forgot-password', { email: email.trim() }, { skipAuth: true }));
     } catch (error) {
       setErr(extractErrorMessage(error));
     } finally {
@@ -41,9 +40,9 @@ export function ForgotPasswordPage() {
         {err && <NoticePanel tone="error" title="Could not send reset link" message={err} />}
         {sent ? (
           <NoticePanel
-            tone="success"
-            title="Check your Betterway mailbox"
-            message="If an active account matches that email, password recovery instructions have been dispatched."
+            tone={sent.emailed ? 'success' : 'info'}
+            title={sent.emailed ? 'Check your email' : 'Ask an Owner to reset it'}
+            message={sent.message || 'If that email has an active Betterway account, a reset link is on its way.'}
           />
         ) : (
           <form onSubmit={submit} className="space-y-4">

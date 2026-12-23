@@ -119,7 +119,7 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
     targetPositions: ['Mortgage Advisors', 'Team Manager', 'Operations Manager', 'HR Manager', 'IT & Marketing Lead'],
     learningObjectives: [
       'Articulate Betterway’s 3-pillar competitive wedge against Huspy, Holo, and direct bank branches in under 30 seconds.',
-      'Apply the Sovereign DIFC voice standard ("calm senior banker on your side") across every call, WhatsApp, and email.',
+      'Apply the Betterway voice standard ("calm senior banker on your side") across every call, WhatsApp, and email.',
       'Shift prospects from "what is your lowest rate?" to total 5-year ownership cost (fixed rate + revert margin + floor + life cover + fees).',
       'Explain clearly why Betterway is 100% pure-play neutral and never competes with referring Dubai RERA real estate agents.',
     ],
@@ -193,14 +193,14 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
       },
       {
         id: 's01-q3',
-        question: 'Which client-facing phrasing aligns with Betterway’s locked Sovereign DIFC brand voice?',
+        question: 'Which client-facing phrasing aligns with Betterway’s brand voice?',
         options: [
           '"Unlock exclusive zero-fee guaranteed mortgage deals today!"',
           '"The bank pays us. You don’t. Here is what your fixed rate reverts to after year three."',
           '"We are Dubai’s #1 fastest mortgage platform with 100% approval odds."',
         ],
         correctIndex: 1,
-        explanation: 'Betterway’s voice is calm, plain, specific, and strictly CBUAE-compliant — zero unproven superlatives.',
+        explanation: 'Betterway’s voice is calm, plain, specific, and honest, with no unproven claims.',
       },
     ],
   },
@@ -620,7 +620,7 @@ export const SALES_CLASS_LESSONS: readonly SalesVideoLesson[] = [
         bullets: [
           'Mandatory Co-Borrower 1:1 Parity: Every joint application requires identical personal details AND the full matching document checklist for BOTH Main Applicant and Co-Borrower.',
           'Mandatory Official Work Email: Both Main Applicant and Co-Borrower must provide valid corporate/official work emails (required for UAE bank employer verification).',
-          'Private Client Portal Vault (/portal): Never collect sensitive Emirates IDs or bank statements over insecure public forms — auto-provision the Client Portal upon Case Login so files land securely inside Supabase client-vault.',
+          'Private Client Portal Vault (/portal): Never collect sensitive Emirates IDs or bank statements over insecure public forms — auto-provision the Client Portal upon Case Login so files arrive safely in the Client Vault.',
           'Creator-Only Isolation & Integrity: Staff only view/edit their own created Clients/Case Logins; Ownership maintains global visibility on /os/executive. Commission vests strictly on verified compliant files.',
         ],
       },

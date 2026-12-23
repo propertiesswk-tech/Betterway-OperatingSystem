@@ -1,5 +1,7 @@
 # Mortgage Workflow Review — Findings and Fixes
 
+> Record of the review of December 2026. Later changes are in [HISTORY.md](HISTORY.md).
+
 Scope: the Dubai mortgage flow in Betterway OS, from lead and eligibility, through the bank proposal,
 case login, coordinator review, applications to one or more banks by email, bank replies (more
 documents, decline, approval), to valuation, FOL and disbursal.
@@ -52,7 +54,7 @@ Checked by `tests/mortgage-workflow-consistency.ts` (added to `npm test`) and th
 | 30 | Anyone signed in could change or close any task by its number | Only the assignee, the creator, Owners and team leads can |
 | 31 | Owner notes to a person or to all staff, and owner approve / reject decisions, told nobody | The person (or all staff, for an owner broadcast) gets a live alert; the requester hears the decision and the note |
 | 32 | The engine's leadership alert for edits made with a reason was never connected | Connected |
-| 33 | Bank emails were only logged | When SMTP is set in Settings (or `SMTP_*` variables), the email is sent with the matching case documents attached and marked Sent / Send failed with the reason; without SMTP it is logged and "Open in Mail" stays. The demo workspace never sends |
+| 33 | Bank emails were only logged | When the `SMTP_*` variables are set on the server, the email is sent with the matching case documents attached and marked Sent / Send failed with the reason; without SMTP it is logged and "Open in Mail" stays. The demo workspace never sends |
 | 34 | Calculators, partner tools and document tools used an older fee model (no agency fee, fixed fees) | They use the Mortgage Desk fee builder and list every line with its basis |
 | 35 | Trustee fee at handover could only be changed by typing 0 | "Charge trustee fee" switch on the desk, with a note for handovers |
 | 36 | The case list read the newest 200 cases company-wide, then filtered by access | Access is applied while reading, so each person sees their own cases however old |
@@ -77,11 +79,12 @@ list, note alerts, task links) take effect when the server is deployed; the live
 1. **Bank replies arrive only through the webhook** (`POST /api/v1/case-logins/bank-mail-webhook` with
    `BW_BANK_MAIL_WEBHOOK_SECRET`) or by pasting into the analyser. A mailbox rule that forwards bank replies to the
    webhook is needed for automatic tracking.
-2. **Sending needs an SMTP account.** Set the SMTP host, port, user, password and sender in Settings (or the `SMTP_*`
-   variables). Until then bank emails are logged only.
+2. **Sending needs an SMTP account.** Set the `SMTP_*` variables on the server (host, port, user, password and
+   sender; there is no screen for them). Until then bank emails are logged only.
 3. **Trustee fee at handover** is charged by default. Confirm with operations whether the trustee office fee applies on
    Oqood-to-title handovers for your banks; switch it off per deal with "Charge trustee fee".
-4. **Stage evidence is a warning, not a block.** Making it a hard stop is a policy decision.
+4. **Stage evidence is a warning, not a block,** on the case file. The *Deals Board* does ask for a short evidence note
+   before a case moves forward. Making the warning a hard stop is a policy decision.
 5. **Case stage is the furthest any bank has reached.** If the chosen bank later declines, the case stage does not move back
    on its own (rollback stays an Owner action); the bank's own status shows "Declined".
 6. Eligibility "cash needed" uses the benchmark bank's processing and valuation fee; the proposal uses the banks chosen

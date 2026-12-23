@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
   Check,
@@ -11,7 +11,6 @@ import {
   MonitorUp,
   PhoneOff,
   Plus,
-  Radio,
   Users,
   Video,
   VideoOff,
@@ -29,6 +28,7 @@ import {
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { PageHeader, SectionCard } from '../../ui/kit';
 import { useLiveReload } from '../../lib/live';
+import { useTeamRoom, type RoomTile } from '../../lib/useTeamRoom';
 
 interface TeamMeeting {
   id: number;
@@ -45,11 +45,35 @@ interface TeamMeeting {
   createdAt: string;
 }
 
-interface SignalEvent {
-  id: number;
-  senderName: string;
-  signalType: string;
-  createdAt: string;
+function VideoTile({ tile }: { tile: RoomTile }) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  const { track } = tile;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !track) return;
+    track.attach(el);
+    return () => {
+      track.detach(el);
+    };
+  }, [track]);
+  return (
+    <div className="relative rounded-xl overflow-hidden bg-[#0C192C] border border-white/10 aspect-video flex items-center justify-center">
+      {track ? (
+        <video
+          ref={ref}
+          autoPlay
+          playsInline
+          muted={tile.local}
+          className={`w-full h-full ${tile.screen ? 'object-contain' : 'object-cover'} ${tile.local && !tile.screen ? 'scale-x-[-1]' : ''}`}
+        />
+      ) : (
+        <div className="w-14 h-14 rounded-full bg-[#0E6954]/40 border border-[#D7B158]/40 flex items-center justify-center text-lg font-bold text-[#ECD9A2]">
+          {tile.name.slice(0, 2).toUpperCase()}
+        </div>
+      )}
+      <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-black/70 text-[11px] font-semibold text-white">{tile.name}</span>
+    </div>
+  );
 }
 
 const EXTERNAL_CONNECTORS = [
@@ -65,22 +89,17 @@ export function MeetingsPage() {
   const [tab, setTab] = useState<'room' | 'schedule' | 'connectors'>('room');
   const [meetings, setMeetings] = useState<TeamMeeting[]>([]);
   const [activeRoom, setActiveRoom] = useState<TeamMeeting | null>(null);
-  const [signals, setSignals] = useState<SignalEvent[]>([]);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  // WebRTC media state (graceful fallback when camera/mic unavailable)
-  const [camOn, setCamOn] = useState(false);
-  const [micOn, setMicOn] = useState(false);
-  const [screenOn, setScreenOn] = useState(false);
-  const [mediaNotice, setMediaNotice] = useState<string>('Standby · Camera & Microphone ready (graceful fallback active if no hardware attached)');
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const screenStreamRef = useRef<MediaStream | null>(null);
+  const [searchParams] = useSearchParams();
+  const invitedRoom = (searchParams.get('room') || '').trim().toUpperCase();
+  const room = useTeamRoom();
+  const inRoom = room.status === 'joined' || room.status === 'reconnecting';
 
   // Create / schedule form
   const [title, setTitle] = useState('');
   const [permanentRef, setPermanentRef] = useState('');
-  const [participantsText, setParticipantsText] = useState('Co-Owners, Sales Team Manager, Operations Manager');
+  const [participantsText, setParticipantsText] = useState('');
   const [scheduledAt, setScheduledAt] = useState(() => new Date(Date.now() + 3600_000).toISOString().slice(0, 16));
   const [extProvider, setExtProvider] = useState<string>('zoom');
   const [extUrl, setExtUrl] = useState('');
@@ -89,72 +108,39 @@ export function MeetingsPage() {
 
   const loadMeetings = useCallback(async () => {
     try {
-      const res = await apiGet<{ meetings?: TeamMeeting[] }>('/api/v1/meetings');
+      const res = await apiGet<{ meetings?: TeamMeeting[] }>(`/api/v1/meetings${invitedRoom ? `?room=${encodeURIComponent(invitedRoom)}` : ''}`);
       const list = Array.isArray(res?.meetings) ? res.meetings : [];
       setMeetings(list);
       if (!activeRoom) {
-        const liveOne = list.find((m) => m.status === 'live') || list[0] || null;
+        const liveOne =
+          list.find((m) => invitedRoom && m.roomCode.toUpperCase() === invitedRoom) || list.find((m) => m.status === 'live') || list[0] || null;
         if (liveOne) setActiveRoom(liveOne);
       }
     } catch {
       // silent graceful load
     }
-  }, [activeRoom]);
+  }, [activeRoom, invitedRoom]);
 
   useEffect(() => {
     loadMeetings();
   }, [loadMeetings]);
   useLiveReload(loadMeetings, ['meetings']);
 
-  const stopAllMedia = useCallback(() => {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    screenStreamRef.current?.getTracks().forEach((t) => t.stop());
-    screenStreamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
-    setCamOn(false);
-    setMicOn(false);
-    setScreenOn(false);
-  }, []);
-
-  useEffect(() => {
-    return () => stopAllMedia();
-  }, [stopAllMedia]);
-
-  const loadSignals = useCallback(async (roomCode: string) => {
-    try {
-      const res = await apiGet<{ signals?: SignalEvent[] }>(`/api/v1/meetings/${encodeURIComponent(roomCode)}/signal`);
-      if (Array.isArray(res?.signals)) setSignals(res.signals);
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!activeRoom?.roomCode) return;
-    loadSignals(activeRoom.roomCode);
-  }, [activeRoom?.roomCode, loadSignals]);
-
   async function startInstantRoom() {
     setBusy(true);
     try {
       const res = await apiPost<{ meeting?: TeamMeeting }>('/api/v1/meetings', {
-        title: title.trim() || `Betterway Instant Desk Room (${user?.name || 'Advisor'})`,
+        title: title.trim() || `Meeting with ${user?.name || 'Betterway'}`,
         status: 'live',
         permanentRef: permanentRef.trim() || undefined,
         participants: participantsText,
-        notes: 'Instant Sovereign WebRTC Room',
       });
       if (res?.meeting) {
         setActiveRoom(res.meeting);
         setMeetings((prev) => [res.meeting!, ...prev]);
-        await apiPost(`/api/v1/meetings/${encodeURIComponent(res.meeting.roomCode)}/signal`, {
-          signalType: 'join',
-          payload: { host: user?.name || 'Host', ts: Date.now() },
-        }).catch(() => undefined);
-        loadSignals(res.meeting.roomCode);
         setTab('room');
-        toast.success(`Live Sovereign Meeting Room minted: ${res.meeting.roomCode}`);
+        toast.success('Room is open. Copy the invite and send it to your colleagues.');
+        void room.join(res.meeting.roomCode);
       }
     } catch (err) {
       toast.error(err);
@@ -194,112 +180,28 @@ export function MeetingsPage() {
     }
   }
 
-  async function updateRoomStatus(room: TeamMeeting, status: 'live' | 'ended' | 'scheduled') {
+  async function updateRoomStatus(meeting: TeamMeeting, status: 'live' | 'ended' | 'scheduled') {
     try {
-      const res = await apiPatch<{ meeting?: TeamMeeting }>(`/api/v1/meetings/${encodeURIComponent(room.roomCode)}/status`, {
+      const res = await apiPatch<{ meeting?: TeamMeeting }>(`/api/v1/meetings/${encodeURIComponent(meeting.roomCode)}/status`, {
         status,
       });
       if (res?.meeting) {
-        setMeetings((prev) => prev.map((m) => (m.roomCode === room.roomCode ? res.meeting! : m)));
-        if (activeRoom?.roomCode === room.roomCode) setActiveRoom(res.meeting);
-        if (status === 'ended') stopAllMedia();
-        toast.success(`Room ${room.roomCode} marked ${status.toUpperCase()}`);
+        setMeetings((prev) => prev.map((m) => (m.roomCode === meeting.roomCode ? res.meeting! : m)));
+        if (activeRoom?.roomCode === meeting.roomCode) setActiveRoom(res.meeting);
+        if (status === 'ended') void room.leave();
+        toast.success(status === 'ended' ? 'Meeting ended' : 'Meeting updated');
       }
     } catch (err) {
       toast.error(err);
     }
   }
 
-  async function toggleCameraOrMic(kind: 'video' | 'audio') {
-    const nextVideo = kind === 'video' ? !camOn : camOn;
-    const nextAudio = kind === 'audio' ? !micOn : micOn;
-
-    if (!nextVideo && !nextAudio) {
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-      if (videoRef.current && !screenOn) videoRef.current.srcObject = null;
-      setCamOn(false);
-      setMicOn(false);
-      setMediaNotice('Camera & Microphone muted');
-      return;
-    }
-
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCamOn(nextVideo);
-      setMicOn(nextAudio);
-      setMediaNotice('Simulated WebRTC audio/video active (browser media hardware unavailable in this environment)');
-      return;
-    }
-
-    try {
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      const stream = await navigator.mediaDevices.getUserMedia({ video: nextVideo, audio: nextAudio });
-      streamRef.current = stream;
-      if (videoRef.current && !screenOn) {
-        videoRef.current.srcObject = stream;
-      }
-      setCamOn(nextVideo);
-      setMicOn(nextAudio);
-      setMediaNotice(`Live local media active (${nextVideo ? 'Camera ON' : 'Camera OFF'} · ${nextAudio ? 'Mic ON' : 'Mic OFF'})`);
-      if (activeRoom) {
-        await apiPost(`/api/v1/meetings/${encodeURIComponent(activeRoom.roomCode)}/signal`, {
-          signalType: 'offer',
-          payload: { video: nextVideo, audio: nextAudio, ts: Date.now() },
-        }).catch(() => undefined);
-        loadSignals(activeRoom.roomCode);
-      }
-    } catch {
-      // Graceful fallback when no physical camera/mic is attached
-      setCamOn(nextVideo);
-      setMicOn(nextAudio);
-      setMediaNotice('No physical camera/microphone detected — running in Sovereign Audio/Signaling Fallback Mode');
-    }
-  }
-
-  async function toggleScreenShare() {
-    if (screenOn) {
-      screenStreamRef.current?.getTracks().forEach((t) => t.stop());
-      screenStreamRef.current = null;
-      if (videoRef.current) videoRef.current.srcObject = streamRef.current;
-      setScreenOn(false);
-      setMediaNotice('Screen share stopped');
-      return;
-    }
-
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia) {
-      setScreenOn(true);
-      setMediaNotice('Screen share channel armed (desktop capture unavailable in headless browser)');
-      return;
-    }
-
-    try {
-      const displayStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-      screenStreamRef.current = displayStream;
-      if (videoRef.current) videoRef.current.srcObject = displayStream;
-      setScreenOn(true);
-      setMediaNotice('Live Screen Share broadcasting to room peers');
-      displayStream.getVideoTracks()[0]?.addEventListener('ended', () => {
-        setScreenOn(false);
-        if (videoRef.current) videoRef.current.srcObject = streamRef.current;
-      });
-      if (activeRoom) {
-        await apiPost(`/api/v1/meetings/${encodeURIComponent(activeRoom.roomCode)}/signal`, {
-          signalType: 'screenshare',
-          payload: { active: true, ts: Date.now() },
-        }).catch(() => undefined);
-        loadSignals(activeRoom.roomCode);
-      }
-    } catch {
-      setMediaNotice('Screen share cancelled or blocked by browser permissions');
-    }
-  }
-
-  async function copyRoomInvite(room: TeamMeeting) {
-    const inviteUrl = `${window.location.origin}/meetings?room=${encodeURIComponent(room.roomCode)}`;
+  async function copyRoomInvite(meeting: TeamMeeting) {
+    const inviteUrl = `${window.location.origin}/meetings?room=${encodeURIComponent(meeting.roomCode)}`;
     try {
       await navigator.clipboard.writeText(inviteUrl);
-      setCopiedCode(room.roomCode);
-      toast.success(`Room invite copied: ${room.roomCode}`);
+      setCopiedCode(meeting.roomCode);
+      toast.success('Invite copied');
       setTimeout(() => setCopiedCode(null), 2000);
     } catch {
       toast.info(`Room link: ${inviteUrl}`);
@@ -313,9 +215,9 @@ export function MeetingsPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="Sovereign Communications & Case Reviews"
-        title="Betterway Team Meetings & WebRTC Video Room"
-        subtitle="Instant WebRTC Video/Audio & Screen-Share rooms (BW-MTG-XXXXXX), Zoom/Teams/Google Meet external connectors & BW-REF case review calendar."
+        eyebrow="Meetings"
+        title="Team meetings"
+        subtitle="Open a video room with colleagues, or plan a meeting with a Zoom, Teams or Google Meet link."
         actions={
           <CorporateActionButton
             variant="primary"
@@ -324,16 +226,16 @@ export function MeetingsPage() {
             icon={<Video className="w-3.5 h-3.5" />}
             onClick={startInstantRoom}
           >
-            Start Instant Meeting Room
+            Start a meeting now
           </CorporateActionButton>
         }
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile label="Live Rooms Now" value={liveCount} hint="Active WebRTC signaling" tone="emerald" />
+        <MetricTile label="Live Rooms Now" value={liveCount} hint="Open right now" tone="emerald" />
         <MetricTile label="Scheduled Reviews" value={scheduledCount} hint="Upcoming team briefings" tone="navy" />
-        <MetricTile label="BW-REF Linked" value={linkedCount} hint="Tied to mortgage dossiers" tone="gold" />
-        <MetricTile label="Total Room History" value={meetings.length} hint="Audited meeting log" tone="default" />
+        <MetricTile label="BW-REF Linked" value={linkedCount} hint="Linked to a case" tone="gold" />
+        <MetricTile label="Total Room History" value={meetings.length} hint="All meetings you can see" tone="default" />
       </div>
 
       <AnimatedTabRail
@@ -341,9 +243,9 @@ export function MeetingsPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'room', label: 'WebRTC Meeting Room', icon: <Video className="w-3.5 h-3.5" />, count: liveCount },
-          { id: 'schedule', label: 'Schedule & Case Calendar', icon: <Calendar className="w-3.5 h-3.5" />, count: meetings.length },
-          { id: 'connectors', label: 'Zoom / Teams / Meet Connectors', icon: <ExternalLink className="w-3.5 h-3.5" /> },
+          { id: 'room', label: 'Meeting room', icon: <Video className="w-3.5 h-3.5" />, count: liveCount },
+          { id: 'schedule', label: 'Schedule', icon: <Calendar className="w-3.5 h-3.5" />, count: meetings.length },
+          { id: 'connectors', label: 'Zoom, Teams, Meet', icon: <ExternalLink className="w-3.5 h-3.5" /> },
         ]}
       />
 
@@ -355,10 +257,10 @@ export function MeetingsPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-[10.5px] uppercase tracking-widest text-[#D7B158] font-bold">
-                    {activeRoom ? `Room ${activeRoom.roomCode}` : 'Instant Sovereign WebRTC Studio'}
+                    {activeRoom ? `Room ${activeRoom.roomCode}` : 'Meeting room'}
                   </div>
                   <h2 className="text-base font-bold mt-0.5">
-                    {activeRoom ? activeRoom.title : 'Start or Select a Betterway Meeting Room'}
+                    {activeRoom ? activeRoom.title : 'Start a meeting, or choose one from Schedule'}
                   </h2>
                 </div>
                 <div className="flex items-center gap-2">
@@ -377,50 +279,74 @@ export function MeetingsPage() {
                 </div>
               </div>
 
-              <div className="relative rounded-2xl overflow-hidden bg-[#0C192C] border border-white/10 aspect-video flex items-center justify-center">
-                <video ref={videoRef} autoPlay muted playsInline className={`w-full h-full object-cover ${camOn || screenOn ? 'block' : 'hidden'}`} />
-                {!(camOn || screenOn) && (
-                  <div className="text-center p-6 space-y-2">
-                    <div className="w-16 h-16 mx-auto rounded-full bg-[#0E6954]/30 border border-[#D7B158]/40 flex items-center justify-center text-xl font-bold text-[#ECD9A2]">
-                      {(user?.name || 'BW').slice(0, 2).toUpperCase()}
-                    </div>
-                    <div className="text-sm font-bold">{user?.name || 'Betterway Advisor'}</div>
-                    <div className="text-xs text-slate-300 max-w-md mx-auto">{mediaNotice}</div>
+              <div ref={room.audioRef} className="hidden" aria-hidden="true" />
+              {room.tiles.length > 0 ? (
+                <div className={`grid gap-2 ${room.tiles.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+                  {room.tiles.map((tile) => (
+                    <VideoTile key={tile.key} tile={tile} />
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-[#0C192C] border border-white/10 aspect-video flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <div className="text-sm text-slate-200 max-w-md">
+                    {room.status === 'joining'
+                      ? 'Joining the room…'
+                      : room.message ||
+                        (activeRoom?.status === 'ended'
+                          ? 'This meeting has ended.'
+                          : activeRoom
+                            ? 'Join to talk to everyone in this room. Your browser asks for the microphone first; the camera stays off until you turn it on.'
+                            : 'Start a meeting to open a room.')}
                   </div>
-                )}
-              </div>
+                  {activeRoom && activeRoom.status !== 'ended' && (
+                    <CorporateActionButton
+                      variant="gold"
+                      size="sm"
+                      loading={room.status === 'joining'}
+                      icon={<Video className="w-3.5 h-3.5" />}
+                      onClick={() => void room.join(activeRoom.roomCode)}
+                    >
+                      Join room
+                    </CorporateActionButton>
+                  )}
+                </div>
+              )}
+              {room.message && room.tiles.length > 0 && <div className="text-xs text-amber-300">{room.message}</div>}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => toggleCameraOrMic('video')}
-                    className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-                      camOn ? 'bg-[#0E6954] text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                    disabled={!inRoom}
+                    onClick={() => void room.toggle('camera')}
+                    className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      room.camOn ? 'bg-[#0E6954] text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'
                     }`}
                   >
-                    {camOn ? <Video className="w-3.5 h-3.5" /> : <VideoOff className="w-3.5 h-3.5" />}
-                    {camOn ? 'Camera On' : 'Camera Off'}
+                    {room.camOn ? <Video className="w-3.5 h-3.5" /> : <VideoOff className="w-3.5 h-3.5" />}
+                    {room.camOn ? 'Camera On' : 'Camera Off'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => toggleCameraOrMic('audio')}
-                    className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-                      micOn ? 'bg-[#0E6954] text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                    disabled={!inRoom}
+                    onClick={() => void room.toggle('mic')}
+                    className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      room.micOn ? 'bg-[#0E6954] text-white' : 'bg-white/10 text-slate-200 hover:bg-white/20'
                     }`}
                   >
-                    {micOn ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
-                    {micOn ? 'Mic On' : 'Mic Muted'}
+                    {room.micOn ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
+                    {room.micOn ? 'Mic On' : 'Mic Muted'}
                   </button>
                   <button
                     type="button"
-                    onClick={toggleScreenShare}
-                    className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-                      screenOn ? 'bg-[#D7B158] text-[#070E1A]' : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                    disabled={!inRoom}
+                    onClick={() => void room.toggle('screen')}
+                    className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      room.screenOn ? 'bg-[#D7B158] text-[#070E1A]' : 'bg-white/10 text-slate-200 hover:bg-white/20'
                     }`}
                   >
                     <MonitorUp className="w-3.5 h-3.5" />
-                    {screenOn ? 'Stop Share' : 'Share Screen'}
+                    {room.screenOn ? 'Stop Share' : 'Share Screen'}
                   </button>
                 </div>
 
@@ -435,6 +361,15 @@ export function MeetingsPage() {
                         {copiedCode === activeRoom.roomCode ? <Check className="w-3.5 h-3.5 text-[#8ADBC4]" /> : <Copy className="w-3.5 h-3.5" />}
                         Copy Invite
                       </button>
+                      {inRoom && (
+                        <button
+                          type="button"
+                          onClick={() => void room.leave()}
+                          className="h-9 px-3 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                        >
+                          Leave
+                        </button>
+                      )}
                       {activeRoom.status !== 'ended' && (
                         <button
                           type="button"
@@ -452,29 +387,7 @@ export function MeetingsPage() {
           </div>
 
           <div className="lg:col-span-4 space-y-4">
-            <SectionCard title="WebRTC Peer Signaling Relay" actions={<Radio className="w-4 h-4 text-[#0E6954]" />}>
-              <div className="space-y-2 text-xs">
-                <div className="text-[11px] opacity-75">
-                  Room Code: <span className="font-mono font-bold text-[#0E6954]">{activeRoom?.roomCode || 'Not joined'}</span>
-                </div>
-                {signals.length === 0 ? (
-                  <div className="text-[11px] opacity-65 py-2">Start an instant room or toggle media to relay SDP / ICE peer signals.</div>
-                ) : (
-                  <div className="space-y-1.5 max-h-56 overflow-y-auto">
-                    {signals.slice(-10).map((sig) => (
-                      <div key={sig.id} className="p-2 rounded-lg bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-2">
-                        <span className="font-medium truncate">
-                          <strong>{sig.senderName}</strong> · {sig.signalType.toUpperCase()}
-                        </span>
-                        <span className="text-[10px] font-mono opacity-65">{sig.createdAt.slice(11, 19)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </SectionCard>
-
-            <SectionCard title="Active Participants" actions={<Users className="w-4 h-4 text-[#0E6954]" />}>
+            <SectionCard title="Invited" actions={<Users className="w-4 h-4 text-[#0E6954]" />}>
               <div className="flex flex-wrap gap-1.5 text-xs">
                 {(activeRoom?.participants || [user?.name || 'Host']).map((p, idx) => (
                   <StatusPill key={`${p}-${idx}`} label={p} tone="emerald" />
@@ -488,7 +401,7 @@ export function MeetingsPage() {
       {/* Tab 2: Scheduled Meetings & Case Review Calendar Ledger */}
       {tab === 'schedule' && (
         <div className="space-y-4">
-          <SectionCard title="Schedule Team Meeting / BW-REF Case Review">
+          <SectionCard title="Schedule a meeting">
             <form onSubmit={(e) => scheduleMeeting(e, false)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
               <input
                 required
@@ -512,13 +425,13 @@ export function MeetingsPage() {
               <input
                 value={participantsText}
                 onChange={(e) => setParticipantsText(e.target.value)}
-                placeholder="Participants (comma separated)"
+                placeholder="Names or emails, separated by commas, or: all staff"
                 className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <input
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Agenda / Underwriting Talking Points"
+                placeholder="Agenda"
                 className="sm:col-span-2 lg:col-span-3 h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <CorporateActionButton type="submit" variant="primary" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
@@ -527,7 +440,7 @@ export function MeetingsPage() {
             </form>
           </SectionCard>
 
-          <SectionCard title={`Case Review & Team Meetings Calendar (${meetings.length})`}>
+          <SectionCard title={`Meetings (${meetings.length})`}>
             <div className="space-y-2 text-xs">
               {meetings.length === 0 ? (
                 <div className="py-4 text-[var(--bwos-muted,#516075)]">No meetings scheduled yet. Start an instant room or schedule one above.</div>
@@ -564,11 +477,12 @@ export function MeetingsPage() {
                         variant="secondary"
                         size="sm"
                         onClick={() => {
+                          if (activeRoom?.roomCode !== m.roomCode) void room.leave();
                           setActiveRoom(m);
                           setTab('room');
                         }}
                       >
-                        Enter Room
+                        Open
                       </CorporateActionButton>
                     </div>
                   </div>
@@ -592,7 +506,7 @@ export function MeetingsPage() {
                   <StatusPill label={conn.badge} tone="navy" />
                   <h3 className="text-sm font-bold mt-2">{conn.name}</h3>
                   <p className="text-xs text-[var(--bwos-muted,#516075)] mt-1">
-                    Quick-launch an external client/banker video bridge and bind the URL to a Betterway BW-REF case review.
+                    Start a meeting there, then paste its link below so the team finds it here.
                   </p>
                 </div>
                 <a
@@ -607,7 +521,7 @@ export function MeetingsPage() {
             ))}
           </div>
 
-          <SectionCard title="Bind External Meeting Link to BW-REF Deal">
+          <SectionCard title="Add a meeting link">
             <form onSubmit={(e) => scheduleMeeting(e, true)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
               <select
                 value={extProvider}
@@ -640,7 +554,7 @@ export function MeetingsPage() {
                 className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <CorporateActionButton type="submit" variant="gold" loading={busy} icon={<Link2 className="w-3.5 h-3.5" />}>
-                Bind External Link
+                Save link
               </CorporateActionButton>
             </form>
           </SectionCard>

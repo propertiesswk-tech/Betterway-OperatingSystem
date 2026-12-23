@@ -1,5 +1,7 @@
 # Betterway OS v5 (100% SWKOS Engine Replica for Dubai Mortgages) Implementation Plan
 
+> **Kept as history.** This is the plan of 15 December 2026, before the work was done. Versions, addresses, hosting and file names have changed since. For how things are now, start at the [README](../../../README.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Rebuild `swkpropertiesuae/BETTERWAYOS` on `feat/swkos-mortgage-replica` as a 100% architectural, UI/UX, dual-Android-app, and AWS-deployment replica of `swkpropertiesuae/SWKOS`, tailored completely to Dubai mortgage brokerage while preserving 100% of Betterway's locked DIFC brand, 2026 CBUAE mortgage math, 24-bank/12-bank proposal engines, live EIBOR sync, Dual-Owner governance, and live `betterwaymortgages.ae` website/portal API contracts.

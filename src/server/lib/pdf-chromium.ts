@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium, type Browser } from 'playwright-core'
+import { markCompanyPdf } from '../../shared/pdf-company'
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import {
   BW_COMPANY_NAME,
@@ -161,6 +162,17 @@ function buildFooterTemplate(opts: {
   return { footerTemplate, hasFooter }
 }
 
+/** Puts the company's name in the file details; the file itself is unchanged. */
+async function withCompanyDetails(bytes: Uint8Array): Promise<Buffer> {
+  try {
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false })
+    markCompanyPdf(doc)
+    return Buffer.from(await doc.save())
+  } catch {
+    return Buffer.from(bytes)
+  }
+}
+
 /**
  * Pure-JS A4 PDF fallback using pdf-lib when Chromium is unavailable in local dev/CI test containers.
  * Respects View / Hide / Edit customization flags and Sovereign DIFC letterhead details.
@@ -284,6 +296,7 @@ async function renderFallbackPdfLib(opts: {
     page.drawRectangle({ x: 0, y: 10, width, height: 2, color: rgb(0.843, 0.694, 0.345) })
   }
 
+  markCompanyPdf(doc)
   return Buffer.from(await doc.save())
 }
 
@@ -359,7 +372,7 @@ export async function renderPrintPdf(
     })
 
     const { footerTemplate, hasFooter } = buildFooterTemplate(opts)
-    return Buffer.from(
+    return await withCompanyDetails(
       await page.pdf({
         format: 'A4',
         printBackground: true,
@@ -418,7 +431,7 @@ export async function renderHtmlPdf(
     const page = await ctx.newPage()
     await page.setContent(html, { waitUntil: 'load', timeout: 20000 })
     const { footerTemplate, hasFooter } = buildFooterTemplate(opts)
-    return Buffer.from(
+    return await withCompanyDetails(
       await page.pdf({
         format: 'A4',
         printBackground: true,

@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { q, tableExists } from '../db'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
+import { statutoryDates } from '../../shared/compliance-dates'
+import { getSetting } from '../settings'
 import { getDef } from '../engine'
 import { daysBetween, forbidden, fromCents, todayStr } from '../util'
 
@@ -43,22 +45,34 @@ const entityLabel = (key: string) => {
   }
 }
 
+/** Where the company stands on the UAE e-invoicing dates (Ministerial Decision 244 of 2025, as amended). */
 export function getUaeEinvoicingReadiness(today = todayStr()) {
-  const phase1Deadline = '2026-07-01'
-  const mandatoryDeadline = '2027-01-01'
-  const daysToPhase1 = daysBetween(today, phase1Deadline)
-  const daysToMandatory = daysBetween(today, mandatoryDeadline)
+  const steps = statutoryDates(today, {
+    licenceExpiry: '',
+    vatRegistered: false,
+    vatFrequency: '',
+    yearEnd: '',
+    revenueOver50m: Boolean(getSetting('einv_revenue_over_50m')),
+  }).filter(d => d.code.startsWith('e-invoice'))
+  const provider = String(getSetting('einv_asp_name') || '').trim()
+  const appoint = steps.find(s => s.code === 'e-invoice-1')
+  const goLive = steps.find(s => s.code === 'e-invoice-2')
+  const day = (iso?: string) =>
+    iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : ''
+  const next = !provider && appoint ? appoint : goLive
+  const days = next ? daysBetween(today, next.nextDate) : null
   return {
-    standard: 'UAE MoF PINT AE (Peppol)',
-    phase1Deadline,
-    mandatoryDeadline,
-    daysToPhase1,
-    daysToMandatory,
-    level: daysToPhase1 < 0 ? 'overdue' : daysToPhase1 <= 120 ? 'warn' : 'info',
-    message:
-      daysToPhase1 <= 0
-        ? `UAE MoF Phase 1 B2B e-invoicing readiness check active (mandatory go-live ${mandatoryDeadline})`
-        : `${daysToPhase1} days until UAE MoF PINT AE Phase 1 deadline (${phase1Deadline})`,
+    title: 'UAE e-invoicing',
+    providerName: provider,
+    appointBy: appoint?.nextDate ?? null,
+    goLive: goLive?.nextDate ?? null,
+    daysLeft: days,
+    level: days === null ? 'info' : days < 0 ? 'overdue' : days <= 120 ? 'warn' : 'info',
+    message: !goLive
+      ? 'E-invoicing is mandatory now. Tax invoices to businesses must go through your accredited provider.'
+      : provider
+        ? `${provider} is your accredited provider. E-invoicing is mandatory from ${day(goLive.nextDate)}.`
+        : `Appoint an accredited e-invoicing provider by ${day(appoint?.nextDate)}. E-invoicing is mandatory from ${day(goLive.nextDate)}. ${appoint?.basis ?? ''}`.trim(),
   }
 }
 

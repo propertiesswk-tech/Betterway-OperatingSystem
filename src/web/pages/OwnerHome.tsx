@@ -93,8 +93,8 @@ export function OwnerHome() {
       {config.showPintAeBanner && data?.eInvoicingAlert && (
         <EditableUiBlock
           id="owner-pint-ae-banner"
-          defaultTitle={data.eInvoicingAlert.title || 'UAE PINT-AE E-Invoicing Readiness'}
-          defaultSubtitle={data.eInvoicingAlert.message || 'Review VAT-201 and Peppol XML readiness in Finance & Compliance.'}
+          defaultTitle={data.eInvoicingAlert.title || 'UAE e-invoicing'}
+          defaultSubtitle={data.eInvoicingAlert.message || 'See the dates under Finance.'}
         >
           {({ title, subtitle }) => (
             <NoticePanel
@@ -117,7 +117,7 @@ export function OwnerHome() {
       <EditableUiBlock
         id="owner-today-strip"
         defaultTitle="Today at Betterway Mortgages"
-        defaultSubtitle={today?.date ? `Live DIFC snapshot for ${today.date}` : 'Executive operational pulse'}
+        defaultSubtitle={today?.date ? `Today, ${today.date}` : 'Executive operational pulse'}
       >
         {({ title, subtitle }) => (
           <SectionCard
@@ -150,7 +150,7 @@ export function OwnerHome() {
               <SkeletonRows rows={2} />
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-                <EditableUiBlock id="owner-kpi-staff" defaultTitle="Staff Checked In" defaultSubtitle="DIFC & Field Team">
+                <EditableUiBlock id="owner-kpi-staff" defaultTitle="Staff Checked In" defaultSubtitle="Office and field">
                   {({ title: t, subtitle: s }) => (
                     <StatTile
                       label={t}
@@ -214,7 +214,7 @@ export function OwnerHome() {
                     />
                   )}
                 </EditableUiBlock>
-                <EditableUiBlock id="owner-kpi-decisions" defaultTitle="Pending Decisions" defaultSubtitle="2-of-2 Quorum Queue">
+                <EditableUiBlock id="owner-kpi-decisions" defaultTitle="Pending Decisions" defaultSubtitle="Waiting for both Owners">
                   {({ title: t, subtitle: s }) => (
                     <StatTile
                       label={t}

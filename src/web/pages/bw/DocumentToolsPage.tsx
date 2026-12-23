@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { markCompanyPdf } from '../../../shared/pdf-company';
 import {
   ArrowDown,
   ArrowUp,
@@ -196,6 +197,7 @@ export function DocumentToolsPage() {
         const copied = await merged.copyPages(src, src.getPageIndices());
         copied.forEach((p) => merged.addPage(p));
       }
+      markCompanyPdf(merged);
       const bytes = await merged.save();
       downloadBytes(bytes, `Betterway-Merged-${Date.now()}.pdf`);
       toast.success(`Merged ${mergeItems.length} PDFs (${merged.getPageCount()} pages total)`);
@@ -234,6 +236,7 @@ export function DocumentToolsPage() {
       const out = await PDFDocument.create();
       const copied = await out.copyPages(src, indices);
       copied.forEach((p) => out.addPage(p));
+      markCompanyPdf(out);
       const bytes = await out.save();
       downloadBytes(bytes, `Extracted-${splitFile.name}`);
       toast.success(`Extracted ${indices.length} page(s)`);
@@ -269,6 +272,7 @@ export function DocumentToolsPage() {
           rotate: degrees(wmAngle),
         });
       }
+      markCompanyPdf(doc);
       const bytes = await doc.save();
       downloadBytes(bytes, `Watermarked-${wmFile.name}`);
       toast.success('Diagonal watermark applied to all pages');
@@ -331,6 +335,7 @@ export function DocumentToolsPage() {
           height: drawH,
         });
       }
+      markCompanyPdf(pdf);
       const bytes = await pdf.save();
       downloadBytes(bytes, `Betterway-Images-A4-${Date.now()}.pdf`);
       toast.success(`Converted ${imgItems.length} image(s) to A4 PDF`);
@@ -349,12 +354,17 @@ export function DocumentToolsPage() {
     }
     setBusy(true);
     setOcrProgress(5);
-    setOcrStatus('Initializing Tesseract OCR engine…');
+    setOcrStatus('Getting ready…');
     try {
       const { createWorker } = await import('tesseract.js');
+      // The reader and its language file come from our own server; the picture never leaves this device.
       const worker = await createWorker('eng', 1, {
+        workerPath: '/ocr/worker.min.js',
+        workerBlobURL: false,
+        corePath: '/ocr/core.wasm.js',
+        langPath: '/ocr',
         logger: (m: { status?: string; progress?: number }) => {
-          if (m.status) setOcrStatus(m.status);
+          if (m.status) setOcrStatus(m.status === 'recognizing text' ? 'Reading the text…' : 'Getting ready…');
           if (typeof m.progress === 'number') setOcrProgress(Math.round(m.progress * 100));
         },
       });
@@ -386,9 +396,9 @@ export function DocumentToolsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Client-Side Document Workbench"
-        title="PDF, Image, OCR & Closing Tools"
-        subtitle="100% browser-local PDF merge, split, diagonal watermark, image-to-A4 PDF, Tesseract OCR Emirates ID/IBAN scanner & UAE closing estimator."
+        eyebrow="Documents"
+        title="PDF, image and closing-cost tools"
+        subtitle="Merge, split and stamp PDFs, turn photos into a PDF, read text from a picture, and estimate closing costs. Your files stay on this device."
       />
 
       {/* 6-Tab Switcher */}
@@ -427,7 +437,7 @@ export function DocumentToolsPage() {
           <div className="space-y-3 text-xs">
             {mergeItems.length === 0 ? (
               <div className="p-8 rounded-2xl border-2 border-dashed border-[var(--bwos-border,rgba(7,14,26,0.18))] text-center text-[var(--bwos-muted,#516075)]">
-                Upload 2 or more PDF files above to reorder and merge instantaneously in your browser (zero server upload).
+                Upload 2 or more PDF files above to reorder and merge them. The files stay on this device.
               </div>
             ) : (
               <div className="space-y-2">
@@ -616,11 +626,11 @@ export function DocumentToolsPage() {
         </SectionCard>
       )}
 
-      {/* TAB 5: DOCUMENT OCR SCANNER (tesseract.js) */}
+      {/* TAB 5: READ TEXT FROM A PICTURE */}
       {tab === 'ocr' && (
         <SectionCard
-          title="Document OCR Scanner (Tesseract.js + UAE Regex Extractor)"
-          subtitle="Scan Emirates ID, Salary Certificate, Bank Statement or Passport images locally and auto-extract 784- EID, AE IBAN, AED amounts, Email & Phone"
+          title="Read text from a picture"
+          subtitle="Emirates ID, salary certificate, bank statement or passport: finds the ID number, IBAN, amounts, email and phone. The picture stays on this device."
         >
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
             <div className="space-y-3">
@@ -685,13 +695,13 @@ export function DocumentToolsPage() {
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="font-semibold">Extracted OCR Text (Editable / Test Regex)</label>
+                  <label className="font-semibold">Text found (you can edit it)</label>
                   {ocrText && (
                     <button
                       type="button"
                       onClick={() => {
                         navigator.clipboard.writeText(ocrText).catch(() => undefined);
-                        toast.success('OCR text copied');
+                        toast.success('Text copied');
                       }}
                       className="inline-flex items-center gap-1 text-[#0E6954] font-semibold cursor-pointer hover:underline"
                     >
@@ -703,7 +713,7 @@ export function DocumentToolsPage() {
                   rows={8}
                   value={ocrText}
                   onChange={(e) => setOcrText(e.target.value)}
-                  placeholder="OCR result will appear here (you can also paste raw text to test UAE Emirates ID / IBAN / AED regex extraction)…"
+                  placeholder="The text will appear here. You can also paste text to pick out the ID number, IBAN and amounts."
                   className="w-full p-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
               </div>

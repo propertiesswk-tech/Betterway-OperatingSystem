@@ -336,7 +336,7 @@ export function CustomiseUiPage() {
       {tab === 'theme' && (
         <div className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <SectionCard title="Theme Polarity (Locked DIFC Palette)">
+            <SectionCard title="Light or dark">
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <button
                   type="button"
@@ -401,7 +401,7 @@ export function CustomiseUiPage() {
                   />
                 </label>
                 <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer">
-                  <span>Show UAE PINT-AE E-Invoicing Readiness Banner</span>
+                  <span>Show the UAE e-invoicing notice</span>
                   <input
                     type="checkbox"
                     checked={config.showPintAeBanner}

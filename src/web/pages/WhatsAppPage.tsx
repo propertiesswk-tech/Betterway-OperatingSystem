@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MessageCircle, Send } from 'lucide-react';
+import { waLink } from '../lib/pbxLive';
 import { useToast } from '../lib/toast';
 import { ActionButton, PageHeader, SectionCard } from '../ui/kit';
 
@@ -8,7 +9,7 @@ export function WhatsAppPage() {
   const [phone, setPhone] = useState('+971 50 ');
   const [template, setTemplate] = useState('PRE_APPROVAL_CHECKLIST');
   const [body, setBody] = useState(
-    'Dear Client, thank you for speaking with Betterway Mortgages (DIFC). Please share your Emirates ID, Passport, and 6-month bank statements via your encrypted Client Portal.',
+    'Dear Client, thank you for speaking with Betterway Mortgages. Please share your Emirates ID, Passport, and 6-month bank statements via your encrypted Client Portal.',
   );
 
   function openWhatsApp(e: React.FormEvent) {
@@ -18,7 +19,7 @@ export function WhatsAppPage() {
       toast.warn('Enter a valid UAE or international mobile number.');
       return;
     }
-    window.open(`https://wa.me/${digits}?text=${encodeURIComponent(body)}`, '_blank', 'noopener,noreferrer');
+    window.open(waLink(phone, body), '_blank', 'noopener,noreferrer');
     toast.success('Opened WhatsApp conversation');
   }
 
@@ -27,7 +28,7 @@ export function WhatsAppPage() {
       <PageHeader
         eyebrow="Omnichannel Comms"
         title="WhatsApp Desk"
-        subtitle="Pre-approved DIFC client messaging templates for KYC collection, valuations & FOL milestones."
+        subtitle="Ready messages for documents, valuations and offer letters. They open in WhatsApp, where you press send."
       />
       <SectionCard title="Compose Borrower WhatsApp Message">
         <form onSubmit={openWhatsApp} className="space-y-3 text-xs">

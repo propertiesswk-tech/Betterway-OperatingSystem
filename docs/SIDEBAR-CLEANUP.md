@@ -2,6 +2,8 @@
 
 The sidebar now follows the mortgage pipeline step by step, then the company folders. Every desk appears once, defined in `src/shared/sidebar-catalog.ts` (checked by `tests/sidebar-pipeline.ts`).
 
+This is a record of that cleanup. What changed later is marked in the tables. Section 6 shows the menu as it is now.
+
 Items below were taken off the sidebar, the `/home` launcher, Ctrl+K and *New*. Their pages still open by address. Deleting their code is a separate decision. What each remaining desk does, and why it is needed, is in `SIDEBAR-GUIDE.md`.
 
 ## 1. Items that appeared twice
@@ -35,7 +37,7 @@ Items below were taken off the sidebar, the `/home` launcher, Ctrl+K and *New*. 
 | Team Today (`/command`) | Four counters and EIBOR, all on Home | Home, My Team |
 | Contacts (`/e/contacts`) | Not used by any pipeline stage | Leads & Enquiries |
 | Demo Scenarios | Demo data | — |
-| Translator | Not part of any procedure | In-House AI |
+| Translator | Not part of any procedure | In-House AI. The page (`/translator`) works for people who open it by address or from the phone app |
 | Sections & Menu locks | Saved settings nothing read | Customise UI |
 | Sales & Disbursal workbench, Mortgage Cases list | Same cases as the board | Deals Board |
 | Approved Projects, Bank Products, UAE Market Pulse | Reference data shown inside Mortgage Desk | Mortgage Desk |
@@ -43,7 +45,7 @@ Items below were taken off the sidebar, the `/home` launcher, Ctrl+K and *New*. 
 | Client Vault reveal (`/crm-vault`) | CRM *Masked Contacts* tab | Leads & Enquiries |
 | Master Log | Decisions has a Master Log filter | Decisions |
 | Field Live Map | Owner Suite shows GPS | Owner Suite |
-| My Work & Shifts | Covered by Advisor Desk and Attendance | Advisor Desk |
+| My Work & Shifts | Covered by Advisor Desk and Attendance | **Back in *My Day* as My Work** (later in December 2026): open tasks and handover notes |
 | Client Portal, Partner Portal | Public pages, not staff desks | — |
 | My Profile | In the profile menu | Profile menu |
 | Sidebar customiser (`/sidebar`) | Now opens Customise UI | Customise UI |
@@ -62,12 +64,12 @@ Items below were taken off the sidebar, the `/home` launcher, Ctrl+K and *New*. 
 - Owner Decisions banner in the sidebar; the pending count is on the *Decisions* desk.
 - *New* menu: CBUAE Eligibility Check, New Case Login and Generate Document (each is a desk in the pipeline); *New Lead* and *New Mortgage Case* stay.
 
-## 6. New sidebar order
+## 6. Sidebar order now
 
-1. **My Day:** Owner Home (Owners) or Home, Advisor Desk, My Team
+1. **My Day:** Owner Home (Owners) or Home, Advisor Desk, My Work, My Team
 2. **Mortgage Pipeline:** Deals Board (1–12) · 01 Cold Calling, Calling Lists, Leads & Enquiries · 02 Consultations · 02–03 Mortgage Desk · 03 Mandate & KFS · 04 Client Documents, CTO Statement Check, Bank Forms · 05–06 Case Logins · 07 Valuations · 08 Final Offer (FOL) · 09 Developer NOC · 10 Manager Cheques, DLD Transfer · 11 Commissions · 12 Rate-Reset Watch · Withdrawals & Refunds
 3. **Company Operations:** Decisions (Owners), Owner Suite (Owners), Dashboard, Reports & MIS, Calendar, Betterway Inside, Team Meetings, Automations, Partner Agents, Website Studio, Social Media Hub, Agreements, Company Records, Delete Requests
-4. **HR & Team:** Team & HR 360°, Positions & Teams, Attendance QR, Field Visits GPS, Warnings & Notices, Company & Staff Vault, Onboarding & Brand Kits, Digital Business Cards, Mortgage Academy
+4. **HR & Team:** Team & HR 360°, Leave & HR Documents, Positions & Teams, Attendance QR, Field Visits GPS, Warnings & Notices, Company & Staff Vault, Onboarding & Brand Kits, Digital Business Cards, Mortgage Academy
 5. **Accounts & Compliance:** Tax Invoices, Invoice Studio, Receipts, Payments, Bills, Expenses & Petty Cash, Bank Matching, P&L & VAT 201, Owner Withdrawals (Owners), KYC / AML Compliance
 6. **Tools:** Document Studio, Word Studio, PDF & OCR Tools, All Files & E-Signatures, Mortgage Calculators, In-House AI, Custom Lists, Mobile Apps
 7. **Settings:** Company Settings, Staff Accounts, Roles & Access, Integrations, Customise UI, Backups & Excel Export, Change History

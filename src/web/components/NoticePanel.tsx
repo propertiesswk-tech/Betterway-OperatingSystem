@@ -29,7 +29,7 @@ export function NoticePanel({
     const defaultTitle = isDenied ? 'Restricted Sovereign Workspace' : 'Page Not Found';
     const defaultMsg = isDenied
       ? 'This desk is reserved for Managing Partners / Principals or designated Betterway staff roles.'
-      : 'The requested route does not exist in Betterway OS. Use the launcher or return home.';
+      : 'This page does not exist, or it has moved. Go back to your home page.';
     const homeHref = isOwner ? '/owner' : '/home';
 
     return (
@@ -43,7 +43,7 @@ export function NoticePanel({
         </div>
         <div>
           <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0E6954] dark:text-[#D7B158]">
-            {isDenied ? '403 Access Guard' : '404 Route Guard'}
+            {isDenied ? 'No access' : 'Not found'}
           </div>
           <h2 className="text-lg font-bold text-[var(--bwos-ink,#070E1A)] mt-1">{title || defaultTitle}</h2>
           <p className="text-xs md:text-sm text-[var(--bwos-muted,#516075)] mt-1 max-w-xl leading-relaxed">

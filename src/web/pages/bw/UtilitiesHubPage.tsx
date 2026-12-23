@@ -110,7 +110,7 @@ export function UtilitiesHubPage() {
       <PageHeader
         eyebrow="Brokerage Utilities & Print Kits"
         title="Utilities Hub — 17-Sheet Master Workbook & APL Brochure Kit"
-        subtitle="Inspect all 17 vault-masked sheets of Betterway's live Excel backup, trigger daily checksummed snapshots, or build 24-Bank APL client brochures."
+        subtitle="See what the Excel backup contains, make a new backup, or prepare client brochures."
         actions={
           <div className="flex flex-wrap gap-2">
             <ActionButton
@@ -146,7 +146,7 @@ export function UtilitiesHubPage() {
           }`}
         >
           <FileSpreadsheet className="w-4 h-4" />
-          17-Sheet Master Workbook Spec Browser
+          Excel backup
         </button>
         <button
           type="button"
@@ -158,23 +158,23 @@ export function UtilitiesHubPage() {
           }`}
         >
           <BookOpen className="w-4 h-4" />
-          24-Bank APL Catalog &amp; Brochure Print Kit
+          Client brochures
         </button>
       </div>
 
       {activeTab === 'excel' && (
         <div className="space-y-5">
-          {/* Live Daily Backup Telemetry */}
+          {/* Last backup */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <div className="p-4 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]">
-              <div className="text-[10.5px] font-bold uppercase text-[var(--bwos-muted,#516075)]">Workbook Architecture</div>
+              <div className="text-[10.5px] font-bold uppercase text-[var(--bwos-muted,#516075)]">Workbook</div>
               <div className="text-xl font-extrabold text-[#0E6954] mt-1">{status?.sheetCount || 17} Sheets</div>
-              <div className="text-[11px] opacity-75">Formula-Injection Sanitized</div>
+              <div className="text-[11px] opacity-75">One Excel file</div>
             </div>
             <div className="p-4 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]">
-              <div className="text-[10.5px] font-bold uppercase text-[var(--bwos-muted,#516075)]">Live Role-Scoped Rows</div>
+              <div className="text-[10.5px] font-bold uppercase text-[var(--bwos-muted,#516075)]">Records</div>
               <div className="text-xl font-extrabold mt-1 font-mono">{(status?.totalRows ?? 0).toLocaleString()}</div>
-              <div className="text-[11px] opacity-75">Generated {status?.generatedAtDubai || 'Live GST'}</div>
+              <div className="text-[11px] opacity-75">{status?.generatedAtDubai || 'Now'}</div>
             </div>
             <div className="p-4 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]">
               <div className="text-[10.5px] font-bold uppercase text-[var(--bwos-muted,#516075)]">Last Daily Backup</div>
@@ -186,9 +186,9 @@ export function UtilitiesHubPage() {
               </div>
             </div>
             <div className="p-4 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]">
-              <div className="text-[10.5px] font-bold uppercase text-[var(--bwos-muted,#516075)]">SHA-256 Integrity</div>
-              <div className="text-xs font-mono font-bold mt-1.5 truncate text-[#0E6954]" title={status?.sha256 || ''}>
-                {status?.sha256 ? `${status.sha256.slice(0, 18)}…` : 'Verified on Export'}
+              <div className="text-[10.5px] font-bold uppercase text-[var(--bwos-muted,#516075)]">File check</div>
+              <div className="text-sm font-extrabold mt-1 text-[#0E6954]">
+                {status?.sha256 ? 'Complete' : 'Checked on export'}
               </div>
               <button
                 type="button"
@@ -201,10 +201,10 @@ export function UtilitiesHubPage() {
             </div>
           </div>
 
-          {/* 17-Sheet Interactive Spec Browser */}
+          {/* What each sheet contains */}
           <SectionCard
-            title={`17-Sheet Master Workbook Specification (${filteredSheets.length}/17)`}
-            subtitle="Every worksheet, column schema, and non-Owner vault-masking policy enforced by buildMasterBackupWorkbook()"
+            title={`Sheets in the backup (${filteredSheets.length})`}
+            subtitle="What each sheet holds, and what is hidden from people who are not Owners"
             actions={
               <div className="relative w-56">
                 <Search className="w-3.5 h-3.5 text-[var(--bwos-muted,#516075)] absolute left-2.5 top-2.5" />

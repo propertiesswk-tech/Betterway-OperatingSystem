@@ -87,8 +87,8 @@ export default function CallScreen() {
         if (closing.current) return;
         closing.current = true;
         Alert.alert(
-          'LiveKit calling not connected',
-          'LiveKit credentials are not configured yet. Ask an Owner to connect LiveKit in Web OS → Settings → LiveKit Real Calling.',
+          'Team calls are not set up yet',
+          'Please ask an Owner to switch on team calls in Settings.',
         );
         void act('end');
         router.back();
@@ -114,7 +114,7 @@ export default function CallScreen() {
         if (code === 'PERMISSION_DENIED') {
           Alert.alert(c.video ? 'Camera or microphone needed' : 'Microphone needed', msg || 'Allow access in Settings to make calls.');
         } else {
-          Alert.alert('Could not connect call', msg || 'Unable to connect to the LiveKit calling server. Please check your connection or LiveKit settings.');
+          Alert.alert('Could not connect call', msg || 'Check your internet connection and try again.');
         }
         void act('end');
         throw err;

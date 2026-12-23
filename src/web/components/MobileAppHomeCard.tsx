@@ -6,11 +6,11 @@ import { SectionCard } from '../ui/kit';
 export function MobileAppHomeCard() {
   return (
     <SectionCard
-      title="Mobile & Companion Apps"
-      subtitle="Betterway ONE APK, PWA & Standalone Betterway Inside Dialer"
+      title="Mobile apps"
+      subtitle="Betterway on your phone"
       actions={
         <Link to="/mobile-apps" className="text-xs font-semibold text-[#0E6954] dark:text-[#D7B158] hover:underline">
-          Install Center →
+          Install →
         </Link>
       }
     >
@@ -21,8 +21,8 @@ export function MobileAppHomeCard() {
         >
           <Smartphone className="w-5 h-5 text-[#0E6954] shrink-0" />
           <div className="min-w-0">
-            <div className="text-xs font-bold truncate">Betterway ONE</div>
-            <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)] truncate">Android APK & PWA</div>
+            <div className="text-xs font-bold truncate">Betterway OS</div>
+            <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)] truncate">Android and iPhone</div>
           </div>
         </Link>
         <Link
@@ -32,7 +32,7 @@ export function MobileAppHomeCard() {
           <PhoneCall className="w-5 h-5 text-[#D7B158] shrink-0" />
           <div className="min-w-0">
             <div className="text-xs font-bold truncate">Betterway Inside</div>
-            <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)] truncate">Standalone /inside</div>
+            <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)] truncate">Chat, calls and alerts</div>
           </div>
         </Link>
         <Link
@@ -42,7 +42,7 @@ export function MobileAppHomeCard() {
           <QrCode className="w-5 h-5 text-[#0E6954] shrink-0" />
           <div className="min-w-0">
             <div className="text-xs font-bold truncate">Reception QR</div>
-            <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)] truncate">DIFC Desk Check-In</div>
+            <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)] truncate">Office check-in</div>
           </div>
         </Link>
       </div>

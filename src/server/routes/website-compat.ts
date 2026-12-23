@@ -18,7 +18,7 @@ import {
   BW_DUL_NUMBER,
   BW_FEE_POLICY,
 } from '../../shared/corporate-footer'
-import { BW_STAFF_ACCOUNTS } from '../../shared/bw-staff-access'
+import { BW_STAFF_ACCOUNTS, seesSystemDetails } from '../../shared/bw-staff-access'
 import { assertV1BaseModelIntegrity } from '../../shared/v1-base-lock'
 import { UAE_BANKS } from '../../shared/mortgage/banks'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
@@ -132,7 +132,7 @@ function vcardEscape(val: unknown): string {
 }
 
 export const websiteCompatRoutes: FastifyPluginAsync = async app => {
-  app.get('/api/health', async () => {
+  app.get('/api/health', async req => {
     let dbOk = false
     try {
       const one = q.val<number>(`SELECT 1`)
@@ -141,18 +141,20 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       dbOk = false
     }
     const now = nowIso()
-    const v1BaseModel = assertV1BaseModelIntegrity()
+    // Strangers and monitors learn only whether it works; what it runs on is for the Owners and the IT role.
     return {
-      ok: true,
-      status: 'operational',
-      service: 'betterway-os',
-      version: '5.0.0',
+      ok: dbOk,
+      status: dbOk ? 'operational' : 'degraded',
       time: now,
-      timestamp: now,
-      originLocked: Boolean(getCloudflareEdgeSecret()),
-      db: isPg ? 'postgres' : 'sqlite',
-      dbOk,
-      v1BaseModel,
+      ...(seesSystemDetails(req.user)
+        ? {
+            service: 'betterway-os',
+            version: '5.0.0',
+            originLocked: Boolean(getCloudflareEdgeSecret()),
+            db: isPg ? 'postgres' : 'sqlite',
+            v1BaseModel: assertV1BaseModelIntegrity(),
+          }
+        : {}),
     }
   })
 
@@ -248,7 +250,7 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       partnerRef: parsed.partnerRef,
       advisorHint: tm?.email || 'manager@betterwaymortgages.ae',
       notes: parsed.notes,
-      marketingConsent: 'Opted in',
+      marketingConsent: 'Unknown',
       payloadJson: rawBody.slice(0, 8000),
     })
 
@@ -400,29 +402,44 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
     }
   })
 
+  /** One person's public card. A card that was switched off or deleted stays closed, also for the starting accounts. */
+  const publicCard = (slug: string): Record<string, any> => {
+    const row = q.get<Record<string, any>>(
+      `SELECT slug, full_name, designation, email, phone, linkedin_url, portrait_url, active, vcard_enabled, deleted_at
+       FROM digital_cards WHERE lower(slug) = ? ORDER BY CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END, id DESC LIMIT 1`,
+      slug,
+    )
+    if (row) {
+      if (row.deleted_at || !Number(row.active) || !Number(row.vcard_enabled)) throw notFound('Digital business card not found')
+      return row
+    }
+    const prof = BW_STAFF_ACCOUNTS.find(t => t.slug.toLowerCase() === slug)
+    if (!prof) throw notFound('Digital business card not found')
+    return { slug: prof.slug, full_name: prof.name, designation: prof.designation, email: prof.email, phone: prof.phone, linkedin_url: prof.linkedin, portrait_url: prof.portraitUrl }
+  }
+
+  app.get('/api/v1/public/card/:slug', async req => {
+    const slug = clampString((req.params as any).slug, 80).toLowerCase()
+    if (!slug) throw notFound('Digital business card not found')
+    const card = publicCard(slug)
+    return {
+      ok: true,
+      card: {
+        slug: card.slug,
+        name: card.full_name || '',
+        title: card.designation || '',
+        email: card.email || '',
+        phone: card.phone || '',
+        photo: card.portrait_url || '',
+      },
+    }
+  })
+
   app.get('/api/v1/public/vcard/:slug', async (req, reply) => {
     const slug = clampString((req.params as any).slug, 80).toLowerCase()
     if (!slug) throw notFound('Staff profile not found')
 
-    let card = q.get<Record<string, any>>(
-      `SELECT slug, full_name, designation, email, phone, linkedin_url
-       FROM digital_cards WHERE lower(slug) = ? AND deleted_at IS NULL AND active = 1 AND vcard_enabled = 1 LIMIT 1`,
-      slug,
-    )
-    if (!card) {
-      const prof = BW_STAFF_ACCOUNTS.find(t => t.slug.toLowerCase() === slug)
-      if (prof) {
-        card = {
-          slug: prof.slug,
-          full_name: prof.name,
-          designation: prof.designation,
-          email: prof.email,
-          phone: prof.phone,
-          linkedin_url: prof.linkedin,
-        }
-      }
-    }
-    if (!card) throw notFound('Digital business card not found')
+    const card = publicCard(slug)
 
     const parts = String(card.full_name || 'Betterway Advisor').trim().split(/\s+/)
     const first = parts[0] || ''

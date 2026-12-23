@@ -188,7 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginRequest = useCallback(
     async (email: string, password: string) => {
       const res = await api<MePayload & { token?: string }>('/auth/login', { body: { email, password } });
-      if (!res.token) throw new ApiError('Server does not support the mobile app yet. Update Betterway OS.', 500);
+      if (!res.token) throw new ApiError('Please update the app and sign in again.', 500);
       setAuthToken(res.token);
       await secure.set(K_TOKEN, res.token);
       const me = await api<MePayload>('/auth/me');

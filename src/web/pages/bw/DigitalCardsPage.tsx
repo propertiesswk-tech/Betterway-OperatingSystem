@@ -31,6 +31,7 @@ import {
   type CardFinishId,
   type DigitalCardStaffProfile,
 } from '@shared/assets/staff-digital-assets';
+import { useMeta } from '../../lib/meta';
 import { apiGet, apiPost } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard } from '../../ui/kit';
@@ -57,6 +58,7 @@ export function DigitalCardsPage() {
   const [copiedSig, setCopiedSig] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
+  const canIssue = useMeta().hasPerm('governance.hr_360_dossiers');
   // Issue new card form
   const [fullName, setFullName] = useState('');
   const [designation, setDesignation] = useState('Mortgage Advisor');
@@ -235,7 +237,7 @@ export function DigitalCardsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="DIFC Brand Identity Studio"
+        eyebrow="Digital cards"
         title="Digital Business Cards & Corporate Brand Assets"
         subtitle="NFC Metal & Executive Cotton front/back print cards with live vCard QR, .vcf download, HTML email signature, LinkedIn banner & Zoom/Teams backdrop."
         actions={
@@ -320,7 +322,7 @@ export function DigitalCardsPage() {
       {activeStaff && (
         <SectionCard
           title={`${CARD_FINISHES[finish].name} — ${activeStaff.name}`}
-          subtitle={`CR80 Print-Ready 1050×662 · Live QR points to /api/v1/public/vcard/${activeStaff.slug}`}
+          subtitle={'Ready to print (card size). The code opens the contact card.'}
           actions={
             viewMode === 'flip' ? (
               <ActionButton variant="gold" size="sm" icon={<FlipHorizontal2 className="w-3.5 h-3.5" />} onClick={() => setFlipped((f) => !f)}>
@@ -470,7 +472,7 @@ export function DigitalCardsPage() {
         </div>
       )}
 
-      {/* Issue New Custom Staff Card */}
+      {canIssue && (
       <SectionCard title="Issue New Staff Digital Card" actions={<BadgeCheck className="w-4 h-4 text-[#D7B158]" />}>
         <form onSubmit={createCard} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
           <input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Staff Full Name" className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
@@ -482,6 +484,7 @@ export function DigitalCardsPage() {
           </ActionButton>
         </form>
       </SectionCard>
+      )}
     </div>
   );
 }

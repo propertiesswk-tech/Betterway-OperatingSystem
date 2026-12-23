@@ -21,8 +21,10 @@ import {
   Users,
 } from 'lucide-react';
 import { BW_DET_LICENCE, BW_DUL_NUMBER } from '@shared/corporate-footer';
-import { apiGet, apiPost, downloadAuthFile } from '../../lib/api';
+import { apiGet, downloadAuthFile } from '../../lib/api';
+import { calculateUaeEosbGratuity } from '@shared/mortgage/statutory';
 import { fmtMoney } from '../../lib/format';
+import { useToast } from '../../lib/toast';
 import { useMeta } from '../../lib/meta';
 import { StaffPhoto } from '../../components/ui/staff-photo';
 import { OwnerStaffManager } from '../../components/admin/OwnerStaffManager';
@@ -58,20 +60,24 @@ interface StaffDossier {
   designation: string;
   department: string;
   joinDate: string;
-  seatLabel: string;
+  contractType: string;
+  employeeId: number | null;
   digitalCardSlug: string;
   emiratesIdNo: string;
   emiratesIdExpiry: string;
   visaNumber: string;
   visaExpiry: string;
-  reraDetLicenceNo: string;
-  reraDetExpiry: string;
+  workPermitNo: string;
+  workPermitExpiry: string;
+  passportExpiry: string;
+  healthCardExpiry: string;
+  iloeStatus: string;
   molPersonId: string;
-  basicSalaryAed: number;
-  housingAllowanceAed: number;
-  transportAllowanceAed: number;
-  commissionSplitPct: number;
-  monthlyTargetAed: number;
+  basicSalaryAed: number | null;
+  housingAllowanceAed: number | null;
+  transportAllowanceAed: number | null;
+  otherAllowanceAed: number | null;
+  commissionSplitPct: number | null;
   iban: string;
   activeCasesCount: number;
   disbursedVolumeAed: number;
@@ -83,26 +89,47 @@ interface StaffDossier {
   annualLeaveTakenDays: number;
   sickLeaveTakenDays: number;
   warningsCount: number;
-  devices: Array<{ item: string; tag: string; status: string }>;
-  complianceItems: Array<{ label: string; done: boolean }>;
+  assets: Array<{ item: string; tag: string; status: string }>;
+  documents: Array<{ title: string; expiry: string; state: string }>;
+  checks: Array<{ label: string; done: boolean }>;
 }
 
 type DossierTab = 'identity' | 'immigration' | 'comp' | 'performance' | 'attendance' | 'assets' | 'compliance';
 
-function daysUntil(dateStr: string): number {
+const NOT_ON_FILE = 'Not on file';
+const orMissing = (v: string) => v || NOT_ON_FILE;
+const money = (v: number | null) => (v === null ? NOT_ON_FILE : fmtMoney(v));
+const gross = (d: StaffDossier) =>
+  d.basicSalaryAed === null
+    ? null
+    : d.basicSalaryAed + (d.housingAllowanceAed ?? 0) + (d.transportAllowanceAed ?? 0) + (d.otherAllowanceAed ?? 0);
+
+/** Days until a document expires, or null when no date is on file. */
+function daysUntil(dateStr: string): number | null {
   const ms = Date.parse(dateStr);
-  if (!Number.isFinite(ms)) return 999;
-  return Math.ceil((ms - Date.now()) / 86_400_000);
+  return Number.isFinite(ms) ? Math.ceil((ms - Date.now()) / 86_400_000) : null;
 }
 
-function expiryTone(days: number): 'red' | 'gold' | 'emerald' {
+const expiryLabel = (days: number | null) => (days === null ? 'No expiry date' : days > 0 ? `${days} days left` : 'Expired');
+
+function expiryTone(days: number | null): 'red' | 'gold' | 'emerald' | 'slate' {
+  if (days === null) return 'slate';
   if (days <= 30) return 'red';
   if (days <= 90) return 'gold';
   return 'emerald';
 }
 
+const idDocuments = (d: StaffDossier) => [
+  { title: 'Emirates ID', refNo: d.emiratesIdNo, exp: d.emiratesIdExpiry },
+  { title: 'Residence visa', refNo: d.visaNumber, exp: d.visaExpiry },
+  { title: 'Work permit', refNo: d.workPermitNo, exp: d.workPermitExpiry },
+  { title: 'Passport', refNo: '', exp: d.passportExpiry },
+  { title: 'Health insurance', refNo: '', exp: d.healthCardExpiry },
+];
+
 export function TeamPage() {
   const { isOwner } = useMeta();
+  const toast = useToast();
   const [dossiers, setDossiers] = useState<StaffDossier[]>([]);
   const [wpsEmployees, setWpsEmployees] = useState<Array<Record<string, unknown>>>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -145,96 +172,82 @@ export function TeamPage() {
     return dossiers.find((d) => d.id === selectedId) || dossiers[0] || null;
   }, [dossiers, selectedId]);
 
-  async function calcEosb(e: React.FormEvent) {
+  function calcEosb(e: React.FormEvent) {
     e.preventDefault();
-    try {
-      const res = await apiPost<{ gratuityAed?: number }>('/api/hr/eosb', {
-        basicSalaryAed: Number(basicSalary) || 0,
-        yearsOfService: Number(yearsService) || 0,
-      });
-      setEosbResult(res?.gratuityAed ?? 0);
-    } catch {
-      const yrs = Number(yearsService) || 0;
-      const sal = Number(basicSalary) || 0;
-      const days = yrs <= 5 ? yrs * 21 : 5 * 21 + (yrs - 5) * 30;
-      setEosbResult(Math.round((sal / 30) * days));
-    }
+    setEosbResult(calculateUaeEosbGratuity(Number(basicSalary) || 0, Number(yearsService) || 0));
   }
 
   function printStaffDossier(staff: StaffDossier) {
-    const grossSalary = staff.basicSalaryAed + staff.housingAllowanceAed + staff.transportAllowanceAed;
-    const leaveRemaining = Math.max(0, staff.annualLeaveQuotaDays - staff.annualLeaveTakenDays);
+    const pay = gross(staff);
+    const leaveLeft = Math.max(0, staff.annualLeaveQuotaDays - staff.annualLeaveTakenDays);
     setStudioDoc({
-      title: `360° Staff HR Dossier — ${staff.name}`,
-      docCategory: 'DIFC & MOHRE People Operations',
-      referenceCode: `BW-HR-${staff.empCode}`,
+      title: `Staff file: ${staff.name}`,
+      docCategory: 'Human Resources',
+      referenceCode: `BW-HR-${staff.empCode || staff.id}`,
       issueDate: new Date().toISOString().slice(0, 10),
-      clientName: `${staff.name} (${staff.designation})`,
-      advisorName: 'Betterway HR & People Operations',
+      clientName: `${staff.name}${staff.designation ? ` (${staff.designation})` : ''}`,
+      advisorName: 'Betterway Human Resources',
       advisorTitle: `Betterway Mortgage Broker L.L.C · DET ${BW_DET_LICENCE} · DUL ${BW_DUL_NUMBER}`,
-      executiveSummary: `Confidential 360° UAE HR, MOHRE Immigration, Compensation, Active BW-REF Pipeline, Attendance & Compliance Dossier for ${staff.name} (${staff.empCode}).`,
+      executiveSummary: `Confidential staff file for ${staff.name}. It shows only what is recorded in Betterway on the issue date.`,
       metrics: [
-        { label: 'Gross Monthly Package', value: grossSalary > 0 ? fmtMoney(grossSalary) : 'Partner Draw' },
-        { label: 'Commission Split', value: `${staff.commissionSplitPct}% / ${100 - staff.commissionSplitPct}%` },
-        { label: 'Active BW-REF Cases', value: String(staff.activeCasesCount) },
-        { label: 'Annual Leave Balance', value: `${leaveRemaining} / ${staff.annualLeaveQuotaDays} Days` },
+        { label: 'Monthly pay', value: money(pay) },
+        { label: 'Open cases', value: String(staff.activeCasesCount) },
+        { label: 'Annual leave left', value: `${leaveLeft} of ${staff.annualLeaveQuotaDays} days` },
+        { label: 'Warnings', value: String(staff.warningsCount) },
       ],
       sections: [
         {
           id: 'hr_identity',
-          title: '1. Profile & Corporate Identity',
+          title: '1. Profile',
           type: 'kv',
           kv: [
-            { label: 'Employee Code', value: staff.empCode },
-            { label: 'Full Name (EN / AR)', value: `${staff.name}${staff.nameAr ? ` · ${staff.nameAr}` : ''}` },
-            { label: 'Role & Designation', value: `${staff.designation} (${staff.role})` },
-            { label: 'Department & Seat', value: `${staff.department} · ${staff.seatLabel}` },
-            { label: 'Corporate Email & Phone', value: `${staff.email} · ${staff.phone}` },
-            { label: 'Joining Date', value: staff.joinDate },
+            { label: 'Employee code', value: orMissing(staff.empCode) },
+            { label: 'Full name', value: `${staff.name}${staff.nameAr ? ` · ${staff.nameAr}` : ''}` },
+            { label: 'Position', value: orMissing(staff.designation) },
+            { label: 'Department', value: orMissing(staff.department) },
+            { label: 'Email and phone', value: [staff.email, staff.phone].filter(Boolean).join(' · ') || NOT_ON_FILE },
+            { label: 'Joining date', value: orMissing(staff.joinDate) },
+            { label: 'Contract', value: orMissing(staff.contractType) },
           ],
         },
         {
           id: 'hr_immigration',
-          title: '2. UAE Emirates ID, Residence Visa & RERA/DET Validity',
+          title: '2. Identity and residence documents',
           type: 'table',
-          headers: ['Document', 'Reference No.', 'Expiry Date', 'Days Remaining'],
-          rows: [
-            ['Emirates ID', staff.emiratesIdNo, staff.emiratesIdExpiry, `${daysUntil(staff.emiratesIdExpiry)} days`],
-            ['UAE Residence Visa', staff.visaNumber, staff.visaExpiry, `${daysUntil(staff.visaExpiry)} days`],
-            ['DET / RERA Brokerage Licence', staff.reraDetLicenceNo, staff.reraDetExpiry, `${daysUntil(staff.reraDetExpiry)} days`],
-            ['MOHRE Labour / MOL Person ID', staff.molPersonId, 'Active WPS', 'Compliant'],
-          ],
+          headers: ['Document', 'Number', 'Expiry date', 'Status'],
+          rows: idDocuments(staff).map((d) => [d.title, orMissing(d.refNo), orMissing(d.exp), expiryLabel(daysUntil(d.exp))]),
         },
         {
           id: 'hr_comp',
-          title: '3. Compensation, Base Salary & Commission Split Terms',
+          title: '3. Pay',
           type: 'kv',
           kv: [
-            { label: 'Basic Salary', value: fmtMoney(staff.basicSalaryAed) },
-            { label: 'Housing Allowance', value: fmtMoney(staff.housingAllowanceAed) },
-            { label: 'Transport Allowance', value: fmtMoney(staff.transportAllowanceAed) },
-            { label: 'Commission Split Terms', value: `${staff.commissionSplitPct}% Advisor / ${100 - staff.commissionSplitPct}% Brokerage (Net of Bank Clawback)` },
-            { label: 'Monthly Volume Target', value: fmtMoney(staff.monthlyTargetAed) },
+            { label: 'Basic salary', value: money(staff.basicSalaryAed) },
+            { label: 'Housing', value: money(staff.housingAllowanceAed) },
+            { label: 'Transport', value: money(staff.transportAllowanceAed) },
+            { label: 'Other', value: money(staff.otherAllowanceAed) },
+            { label: 'Commission share', value: staff.commissionSplitPct === null ? NOT_ON_FILE : `${staff.commissionSplitPct}%` },
           ],
         },
         {
           id: 'hr_pipeline',
-          title: '4. Assigned BW-REF Deals Pipeline & Disbursed Volume',
+          title: '4. Work',
           type: 'kv',
           kv: [
-            { label: 'Active Assigned BW-REF Cases', value: String(staff.activeCasesCount) },
-            { label: 'Total Assigned Pipeline Volume', value: fmtMoney(staff.totalPipelineAed) },
-            { label: 'Disbursed Volume', value: fmtMoney(staff.disbursedVolumeAed) },
-            { label: 'Hikvision Punches & Field Visits', value: `${staff.attendanceDays} Office Punches · ${staff.fieldVisitsCount} GPS Field Visits` },
+            { label: 'Open cases', value: String(staff.activeCasesCount) },
+            { label: 'Value of open cases', value: fmtMoney(staff.totalPipelineAed) },
+            { label: 'Paid out', value: fmtMoney(staff.disbursedVolumeAed) },
+            { label: 'Attendance', value: `${staff.attendanceDays} days recorded · ${staff.fieldVisitsCount} field visits` },
           ],
         },
         {
           id: 'hr_assets_compliance',
-          title: '5. Corporate Assets & Compliance Checklist',
+          title: '5. Company items, documents and checks',
           type: 'bullets',
           bullets: [
-            ...staff.devices.map((dv) => `Asset: ${dv.item} (${dv.tag}) — ${dv.status}`),
-            ...staff.complianceItems.map((ci) => `[${ci.done ? 'VERIFIED' : 'PENDING'}] ${ci.label}`),
+            ...(staff.assets.length ? staff.assets.map((a) => `Item: ${a.item} (${a.tag}), ${a.status}`) : ['No company items recorded']),
+            ...staff.documents.map((d) => `Document: ${d.title}, ${d.state}${d.expiry ? `, valid until ${d.expiry}` : ''}`),
+            ...staff.checks.map((c) => `${c.done ? 'Done' : 'Not done'}: ${c.label}`),
           ],
         },
       ],
@@ -247,9 +260,9 @@ export function TeamPage() {
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
-        eyebrow="DIFC & MOHRE People Operations"
-        title="Betterway Team Directory & 7-Tab 360° Staff HR Dossiers"
-        subtitle="Full 360° employee dossiers (Identity, Emirates ID/Visa/DET expiry, 50/50 Commission Split, Active BW-REF Pipeline, Hikvision Attendance, Assets & NDA), MOHRE WPS (.SIF) & EOSB."
+        eyebrow="Human resources"
+        title="Team and staff files"
+        subtitle="Documents, pay, work, attendance and checks for each person, the monthly salary file and end-of-service pay."
         actions={
           <div className="flex flex-wrap gap-2">
             {isOwner && (
@@ -269,7 +282,7 @@ export function TeamPage() {
                 icon={<Printer className="w-3.5 h-3.5" />}
                 onClick={() => printStaffDossier(active)}
               >
-                Print 360° HR Dossier
+                Print staff file
               </CorporateActionButton>
             )}
             <Link to={active ? `/onboarding-kits?userId=${active.id}` : '/onboarding-kits'}>
@@ -294,19 +307,19 @@ export function TeamPage() {
               variant="secondary"
               size="sm"
               icon={<Download className="w-3.5 h-3.5" />}
-              onClick={() => downloadAuthFile('/api/hr/wps/sif', 'betterway-wps.sif')}
+              onClick={() => void downloadAuthFile('/api/hr/wps/sif', 'salary-file.SIF').catch((err) => toast.error(err))}
             >
-              Download MOHRE WPS (.SIF)
+              Salary file (WPS)
             </CorporateActionButton>
           </div>
         }
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile label="Active Betterway Staff" value={dossiers.length} hint="7 Corporate RBAC Tiers" tone="navy" />
-        <MetricTile label="WPS Registered Payroll" value={wpsEmployees.length} hint="MOHRE .SIF compliant" tone="emerald" />
-        <MetricTile label="Assigned BW-REF Cases" value={totalActiveCases} hint="Across active advisors" tone="gold" />
-        <MetricTile label="Disbursed Loan Volume" value={fmtMoney(totalDisbursed)} hint="Verified closed deals" tone="default" />
+        <MetricTile label="Active Betterway Staff" value={dossiers.length} hint="Active accounts" tone="navy" />
+        <MetricTile label="On payroll" value={wpsEmployees.length} hint="Active employees" tone="emerald" />
+        <MetricTile label="Open cases" value={totalActiveCases} hint="Across active advisors" tone="gold" />
+        <MetricTile label="Disbursed Loan Volume" value={fmtMoney(totalDisbursed)} hint="Paid out by the banks" tone="default" />
       </div>
 
       {isOwner && showAccountsManager && <OwnerStaffManager onChanged={loadDossiers} />}
@@ -384,7 +397,7 @@ export function TeamPage() {
                   icon={<Printer className="w-3.5 h-3.5" />}
                   onClick={() => printStaffDossier(active)}
                 >
-                  Printable 360° Dossier
+                  Print
                 </CorporateActionButton>
               </div>
 
@@ -394,70 +407,75 @@ export function TeamPage() {
                 onChange={setDossierTab}
                 tabs={[
                   { id: 'identity', label: '1. Identity', icon: <UserCheck className="w-3.5 h-3.5" /> },
-                  { id: 'immigration', label: '2. EID / Visa / DET', icon: <BadgeCheck className="w-3.5 h-3.5" /> },
-                  { id: 'comp', label: '3. Comp & 50/50', icon: <CreditCard className="w-3.5 h-3.5" /> },
-                  { id: 'performance', label: '4. BW-REF Pipeline', icon: <Briefcase className="w-3.5 h-3.5" />, count: active.activeCasesCount },
+                  { id: 'immigration', label: '2. ID and visa', icon: <BadgeCheck className="w-3.5 h-3.5" /> },
+                  { id: 'comp', label: '3. Pay', icon: <CreditCard className="w-3.5 h-3.5" /> },
+                  { id: 'performance', label: '4. Cases', icon: <Briefcase className="w-3.5 h-3.5" />, count: active.activeCasesCount },
                   { id: 'attendance', label: '5. Attendance & Leave', icon: <CalendarClock className="w-3.5 h-3.5" /> },
-                  { id: 'assets', label: '6. Assets & Card', icon: <Laptop className="w-3.5 h-3.5" /> },
-                  { id: 'compliance', label: '7. NDA & Onboarding', icon: <ShieldCheck className="w-3.5 h-3.5" /> },
+                  { id: 'assets', label: '6. Items and card', icon: <Laptop className="w-3.5 h-3.5" /> },
+                  { id: 'compliance', label: '7. Documents and checks', icon: <ShieldCheck className="w-3.5 h-3.5" /> },
                 ]}
               />
 
-              {/* Tab 1: Profile & Corporate Identity */}
               {dossierTab === 'identity' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                    <div className="text-[10.5px] opacity-65">Corporate Role & Access Tier</div>
-                    <div className="font-bold mt-0.5">{active.role} · {active.tier}</div>
+                    <div className="text-[10.5px] opacity-65">Role</div>
+                    <div className="font-bold mt-0.5 break-words">{`${active.role} · ${active.tier}`}</div>
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                    <div className="text-[10.5px] opacity-65">HQ Desk / Seat Assignment</div>
-                    <div className="font-bold mt-0.5">{active.seatLabel}</div>
+                    <div className="text-[10.5px] opacity-65">Department</div>
+                    <div className="font-bold mt-0.5 break-words">{orMissing(active.department)}</div>
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                    <div className="text-[10.5px] opacity-65">Corporate Email</div>
-                    <div className="font-mono font-bold mt-0.5 break-all">{active.email}</div>
+                    <div className="text-[10.5px] opacity-65">Email</div>
+                    <div className="font-bold mt-0.5 break-words">{orMissing(active.email)}</div>
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                    <div className="text-[10.5px] opacity-65">Direct UAE Mobile / WhatsApp</div>
-                    <div className="font-mono font-bold mt-0.5">{active.phone}</div>
+                    <div className="text-[10.5px] opacity-65">Phone</div>
+                    <div className="font-bold mt-0.5 break-words">{orMissing(active.phone)}</div>
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                    <div className="text-[10.5px] opacity-65">Joining Date</div>
-                    <div className="font-mono font-bold mt-0.5">{active.joinDate}</div>
+                    <div className="text-[10.5px] opacity-65">Joining date</div>
+                    <div className="font-bold mt-0.5 break-words">{orMissing(active.joinDate)}</div>
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                    <div className="text-[10.5px] opacity-65">Arabic Legal Display Name</div>
-                    <div className="font-bold mt-0.5">{active.nameAr || '—'}</div>
+                    <div className="text-[10.5px] opacity-65">Contract</div>
+                    <div className="font-bold mt-0.5 break-words">{orMissing(active.contractType)}</div>
                   </div>
+                  <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
+                    <div className="text-[10.5px] opacity-65">Name in Arabic</div>
+                    <div className="font-bold mt-0.5 break-words">{orMissing(active.nameAr)}</div>
+                  </div>
+                  {active.employeeId && (
+                    <Link to={`/e/employees/${active.employeeId}`} className="p-3 rounded-xl bg-[#0E6954]/10 font-bold text-[#0E6954] flex items-center">
+                      Edit this staff file →
+                    </Link>
+                  )}
                 </div>
               )}
 
-              {/* Tab 2: Employment, Emirates ID, Visa & RERA/DET Licence Validity */}
               {dossierTab === 'immigration' && (
                 <div className="space-y-2.5 text-xs">
-                  {[
-                    { title: 'UAE Emirates ID', refNo: active.emiratesIdNo, exp: active.emiratesIdExpiry },
-                    { title: 'UAE Residence Visa', refNo: active.visaNumber, exp: active.visaExpiry },
-                    { title: 'RERA / DET Brokerage Licence', refNo: active.reraDetLicenceNo, exp: active.reraDetExpiry },
-                  ].map((doc) => {
-                    const rem = daysUntil(doc.exp);
+                  {idDocuments(active).map((doc) => {
+                    const left = daysUntil(doc.exp);
                     return (
                       <div key={doc.title} className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="font-bold">{doc.title}</div>
-                          <div className="font-mono text-[11px] opacity-75">Ref: {doc.refNo} • Valid Until: {doc.exp}</div>
+                          <div className="font-mono text-[11px] opacity-75">
+                            {[doc.refNo, doc.exp && `valid until ${doc.exp}`].filter(Boolean).join(' · ') || NOT_ON_FILE}
+                          </div>
                         </div>
-                        <StatusPill label={rem > 0 ? `${rem} days remaining` : 'Expired'} tone={expiryTone(rem)} />
+                        <StatusPill label={expiryLabel(left)} tone={expiryTone(left)} />
                       </div>
                     );
                   })}
                   <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div className="font-bold">MOHRE Labour Person ID</div>
-                      <div className="font-mono text-[11px] opacity-75">{active.molPersonId}</div>
+                      <div className="font-bold">MOHRE person number</div>
+                      <div className="font-mono text-[11px] opacity-75">{orMissing(active.molPersonId)}</div>
                     </div>
-                    <StatusPill label="MOHRE WPS Active" tone="emerald" />
+                    <StatusPill label={`Unemployment insurance: ${active.iloeStatus || NOT_ON_FILE}`} tone={active.iloeStatus === 'Subscribed' ? 'emerald' : 'gold'} />
                   </div>
                 </div>
               )}
@@ -468,31 +486,32 @@ export function TeamPage() {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
                       <div className="text-[10.5px] opacity-65">Basic Salary</div>
-                      <div className="font-mono font-bold text-sm mt-0.5">{fmtMoney(active.basicSalaryAed)}</div>
+                      <div className="font-mono font-bold text-sm mt-0.5">{money(active.basicSalaryAed)}</div>
                     </div>
                     <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
                       <div className="text-[10.5px] opacity-65">Housing Allowance</div>
-                      <div className="font-mono font-bold text-sm mt-0.5">{fmtMoney(active.housingAllowanceAed)}</div>
+                      <div className="font-mono font-bold text-sm mt-0.5">{money(active.housingAllowanceAed)}</div>
                     </div>
                     <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
                       <div className="text-[10.5px] opacity-65">Transport Allowance</div>
-                      <div className="font-mono font-bold text-sm mt-0.5">{fmtMoney(active.transportAllowanceAed)}</div>
+                      <div className="font-mono font-bold text-sm mt-0.5">{money(active.transportAllowanceAed)}</div>
                     </div>
                     <div className="p-3 rounded-xl bg-[#0E6954]/10 border border-[#0E6954]/25">
                       <div className="text-[10.5px] text-[#0E6954] font-semibold">Gross Monthly</div>
                       <div className="font-mono font-bold text-sm text-[#0E6954] mt-0.5">
-                        {fmtMoney(active.basicSalaryAed + active.housingAllowanceAed + active.transportAllowanceAed)}
+                        {money(gross(active))}
                       </div>
                     </div>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div className="font-bold">Commission Split Schedule</div>
+                      <div className="font-bold">Commission share</div>
                       <div className="text-[11px] opacity-75">
-                        {active.commissionSplitPct}% Advisor / {100 - active.commissionSplitPct}% Betterway Brokerage · Monthly Target: {fmtMoney(active.monthlyTargetAed)}
+                        {active.commissionSplitPct === null
+                          ? NOT_ON_FILE
+                          : `${active.commissionSplitPct}% to the advisor, ${100 - active.commissionSplitPct}% to the company`}
                       </div>
                     </div>
-                    <StatusPill label={`${active.commissionSplitPct}/${100 - active.commissionSplitPct} Split`} tone="gold" />
                   </div>
                 </div>
               )}
@@ -502,11 +521,11 @@ export function TeamPage() {
                 <div className="space-y-3 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                      <div className="text-[10.5px] opacity-65">Active BW-REF Cases</div>
+                      <div className="text-[10.5px] opacity-65">Open cases</div>
                       <div className="font-mono font-bold text-lg text-[#0E6954]">{active.activeCasesCount}</div>
                     </div>
                     <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                      <div className="text-[10.5px] opacity-65">Assigned Pipeline Volume</div>
+                      <div className="text-[10.5px] opacity-65">Value of open cases</div>
                       <div className="font-mono font-bold text-lg">{fmtMoney(active.totalPipelineAed)}</div>
                     </div>
                     <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
@@ -516,7 +535,7 @@ export function TeamPage() {
                   </div>
                   {active.activeCases.length === 0 ? (
                     <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] text-[var(--bwos-muted,#516075)]">
-                      No active BW-REF mortgage cases assigned to this staff member yet.
+                      No open cases.
                     </div>
                   ) : (
                     <div className="space-y-2">
@@ -548,14 +567,14 @@ export function TeamPage() {
               {dossierTab === 'attendance' && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                    <div className="text-[10.5px] opacity-65">Hikvision Punches</div>
+                    <div className="text-[10.5px] opacity-65">Attendance days</div>
                     <div className="font-mono font-bold text-lg text-[#0E6954]">{active.attendanceDays}</div>
-                    <div className="text-[10px] opacity-70">Oud Metha Biometric</div>
+                    <div className="text-[10px] opacity-70">Recorded</div>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                    <div className="text-[10.5px] opacity-65">GPS Field Visits</div>
+                    <div className="text-[10.5px] opacity-65">Field visits</div>
                     <div className="font-mono font-bold text-lg">{active.fieldVisitsCount}</div>
-                    <div className="text-[10px] opacity-70">Geo-verified logs</div>
+                    <div className="text-[10px] opacity-70">Recorded</div>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
                     <div className="text-[10.5px] opacity-65">Annual Leave Remaining</div>
@@ -569,67 +588,77 @@ export function TeamPage() {
                     <div className="font-mono font-bold text-lg">
                       {active.sickLeaveTakenDays}d / {active.warningsCount}
                     </div>
-                    <div className="text-[10px] opacity-70">HR Ledger</div>
+                    <div className="text-[10px] opacity-70">This year / all time</div>
                   </div>
                 </div>
               )}
 
-              {/* Tab 6: Corporate Assets, Device Inventory & Digital Card Link */}
               {dossierTab === 'assets' && (
                 <div className="space-y-3 text-xs">
-                  <div className="p-3.5 rounded-xl bg-[#0E6954]/10 border border-[#0E6954]/25 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="font-bold text-[#0E6954]">Public Digital Business Card & vCard</div>
-                      <div className="font-mono text-[11px] opacity-80">/card/{active.digitalCardSlug}</div>
+                  {active.digitalCardSlug && (
+                    <div className="p-3.5 rounded-xl bg-[#0E6954]/10 border border-[#0E6954]/25 flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-bold text-[#0E6954]">Digital business card</div>
+                      <Link
+                        to={`/card/${encodeURIComponent(active.digitalCardSlug)}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0E6954] text-white font-bold"
+                      >
+                        Open card <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
                     </div>
-                    <Link
-                      to={`/card/${encodeURIComponent(active.digitalCardSlug)}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0E6954] text-white font-bold"
-                    >
-                      Open Digital Card <ExternalLink className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                  <div className="space-y-2">
-                    {active.devices.map((dev) => (
-                      <div key={dev.tag} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-2">
+                  )}
+                  {active.assets.length === 0 ? (
+                    <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] text-[var(--bwos-muted,#516075)]">
+                      No company items are recorded for this person. Add them in <Link to="/e/fixed_assets" className="font-bold text-[#0E6954]">Fixed assets</Link>, under “Given to”.
+                    </div>
+                  ) : (
+                    active.assets.map((a) => (
+                      <div key={a.tag} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-2">
                         <div>
-                          <div className="font-bold">{dev.item}</div>
-                          <div className="font-mono text-[11px] opacity-70">Asset Tag: {dev.tag}</div>
+                          <div className="font-bold">{a.item}</div>
+                          <div className="font-mono text-[11px] opacity-70">{a.tag}</div>
                         </div>
-                        <StatusPill label={dev.status} tone="emerald" />
+                        <StatusPill label={a.status} tone={a.status === 'In use' ? 'emerald' : 'slate'} />
                       </div>
-                    ))}
-                  </div>
+                    ))
+                  )}
                 </div>
               )}
 
-              {/* Tab 7: Compliance, NDA & Onboarding Checklist */}
               {dossierTab === 'compliance' && (
                 <div className="space-y-2 text-xs">
-                  {active.complianceItems.map((item) => (
+                  {active.documents.map((d) => (
+                    <div key={d.title} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-2">
+                      <span className="font-medium">{d.title}{d.expiry ? ` · valid until ${d.expiry}` : ''}</span>
+                      <StatusPill label={d.state} tone={d.state === 'Expired' ? 'red' : d.state === 'Checked' ? 'emerald' : 'gold'} />
+                    </div>
+                  ))}
+                  {active.documents.length === 0 && (
+                    <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] text-[var(--bwos-muted,#516075)]">No documents uploaded for this person yet.</div>
+                  )}
+                  {active.checks.map((item) => (
                     <div key={item.label} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2 font-medium">
-                        <CheckCircle2 className="w-4 h-4 text-[#0E6954] shrink-0" />
+                        <CheckCircle2 className={`w-4 h-4 shrink-0 ${item.done ? 'text-[#0E6954]' : 'opacity-30'}`} />
                         {item.label}
                       </span>
-                      <StatusPill label={item.done ? 'Verified' : 'Pending'} tone={item.done ? 'emerald' : 'gold'} />
+                      <StatusPill label={item.done ? 'Done' : 'Not recorded'} tone={item.done ? 'emerald' : 'gold'} />
                     </div>
                   ))}
                 </div>
               )}
             </SpotlightSurface>
           ) : (
-            <SectionCard title="360° Staff HR Dossier">
-              <div className="text-xs text-[var(--bwos-muted,#516075)] py-6">Loading staff HR dossiers…</div>
+            <SectionCard title="Staff file">
+              <div className="text-xs text-[var(--bwos-muted,#516075)] py-6">Loading…</div>
             </SectionCard>
           )}
         </div>
       </div>
 
       {/* WPS Payroll Table */}
-      <SectionCard title={`MOHRE Wage Protection System (WPS) Roster (${wpsEmployees.length})`} actions={<Award className="w-4 h-4 text-[#D7B158]" />}>
+      <SectionCard title={`Payroll (${wpsEmployees.length})`} actions={<Award className="w-4 h-4 text-[#D7B158]" />}>
         {wpsEmployees.length === 0 ? (
-          <div className="text-xs text-[var(--bwos-muted,#516075)] py-4">No active WPS employee records loaded or visible to current role.</div>
+          <div className="text-xs text-[var(--bwos-muted,#516075)] py-4">No employees to show.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -663,7 +692,7 @@ export function TeamPage() {
       </SectionCard>
 
       {/* UAE EOSB Gratuity Calculator */}
-      <SectionCard title="UAE End-of-Service Gratuity (EOSB) Calculator">
+      <SectionCard title="End-of-service pay calculator">
         <form onSubmit={calcEosb} className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs items-end">
           <div>
             <label className="block font-semibold mb-1">Basic Monthly Salary (AED)</label>
@@ -685,7 +714,7 @@ export function TeamPage() {
             />
           </div>
           <CorporateActionButton type="submit" variant="primary" icon={<Calculator className="w-3.5 h-3.5" />}>
-            Calculate EOSB
+            Calculate
           </CorporateActionButton>
           {eosbResult !== null && (
             <div className="p-2.5 rounded-xl bg-[#0E6954]/10 text-[#0E6954] font-mono font-bold text-sm">

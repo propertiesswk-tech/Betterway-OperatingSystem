@@ -41,16 +41,16 @@ export function ResetPasswordPage() {
             required
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            placeholder="Recovery token"
+            placeholder="Code from your email"
             className="w-full h-10 px-3 rounded-xl text-sm font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
           <input
             type="password"
             required
-            minLength={8}
+            minLength={10}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="New strong password (min 8 chars)"
+            placeholder="New password (10 or more, upper and lower case, and a number)"
             className="w-full h-10 px-3 rounded-xl text-sm bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
           <ActionButton type="submit" variant="primary" loading={busy} className="w-full" icon={<KeyRound className="w-4 h-4" />}>

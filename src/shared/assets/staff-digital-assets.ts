@@ -55,7 +55,7 @@ export const CARD_FINISHES: Record<CardFinishId, CardFinishPalette> = {
   'executive-cotton': {
     id: 'executive-cotton',
     name: 'Executive Cotton — Alabaster & Emerald',
-    subtitle: '600gsm Warm DIFC Cotton Stock · Sovereign Emerald & Gold Foil',
+    subtitle: '600gsm cotton stock, emerald and gold foil',
     bg: '#F1EFE9',
     bgSecondary: '#FFFFFF',
     ink: '#070E1A',

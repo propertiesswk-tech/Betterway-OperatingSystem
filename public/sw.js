@@ -97,7 +97,7 @@ self.addEventListener('push', event => {
 self.addEventListener('pushsubscriptionchange', event => {
   event.waitUntil((async () => {
     try {
-      const keyRes = await fetch('/api/push/vapid-key', { credentials: 'same-origin', headers: { 'x-bw-client': 'web' } })
+      const keyRes = await fetch('/api/push/vapid-public-key', { credentials: 'same-origin', headers: { 'x-bw-client': 'web' } })
       if (!keyRes.ok) return
       const { publicKey } = await keyRes.json()
       const pad = '='.repeat((4 - (publicKey.length % 4)) % 4)

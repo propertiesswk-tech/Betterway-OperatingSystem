@@ -99,10 +99,10 @@ export function InvoiceDesignerPage() {
   const { user } = useMeta();
 
   // Corporate FTA Billing Config (persisted)
-  const [companyTrn, setCompanyTrn] = useState('104000000000003');
-  const [bankName, setBankName] = useState('Emirates NBD');
-  const [iban, setIban] = useState('AE000260001010000000001');
-  const [swift, setSwift] = useState('EBILAEAD');
+  const [companyTrn, setCompanyTrn] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [iban, setIban] = useState('');
+  const [swift, setSwift] = useState('');
   const [footerNote, setFooterNote] = useState('Please remit in AED quoting the Invoice Number & Permanent BW-REF. Betterway Mortgage Broker L.L.C.');
   const [showConfig, setShowConfig] = useState(false);
 
@@ -216,6 +216,11 @@ export function InvoiceDesignerPage() {
   async function saveToLedger() {
     if (!billToCompany.trim()) {
       toast.error('Enter the recipient bank or client company');
+      return;
+    }
+    if (docType !== 'Proforma Invoice' && !/^\d{15}$/.test(companyTrn.replace(/\s+/g, ''))) {
+      toast.error('Add the company tax number (TRN, 15 digits) first. A tax invoice is not valid without it.');
+      setShowConfig(true);
       return;
     }
     setBusy(true);
@@ -543,7 +548,7 @@ export function InvoiceDesignerPage() {
                 <div>
                   <div className="text-sm font-extrabold">{BW_COMPANY_NAME}</div>
                   <div className="text-[10.5px] text-slate-600">DET {BW_DET_LICENCE} · DUL {BW_DUL_NUMBER}</div>
-                  <div className="text-[10.5px] font-mono font-semibold text-[#0E6954] mt-0.5">TRN: {companyTrn}</div>
+                  <div className="text-[10.5px] font-mono font-semibold text-[#0E6954] mt-0.5">TRN: {companyTrn || 'Add your tax number in the settings above'}</div>
                 </div>
                 <div className="text-right" dir="rtl">
                   <div className="text-sm font-extrabold text-[#0E6954]">{DOC_TYPE_META[docType].labelAr}</div>
@@ -586,8 +591,8 @@ export function InvoiceDesignerPage() {
               </div>
 
               <div className="pt-2 border-t border-slate-200 text-[10.5px] font-mono space-y-0.5 text-slate-700">
-                <div>Bank: {bankName} · SWIFT: {swift}</div>
-                <div>IBAN: {iban}</div>
+                <div>Bank: {bankName || 'Not added yet'}{swift ? ` · SWIFT: ${swift}` : ''}</div>
+                <div>IBAN: {iban || 'Not added yet'}</div>
               </div>
             </div>
           </SectionCard>

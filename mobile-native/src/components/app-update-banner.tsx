@@ -27,7 +27,7 @@ export function AppUpdateBanner() {
     lastAlertAt = Date.now();
     Alert.alert(
       data.forceUpdate ? 'Betterway OS Update Required' : 'Betterway OS Update Available',
-      `Build ${data.latestBuild} of Betterway OS is available${data.myBuild ? ` (this device runs build ${data.myBuild})` : ''}.${data.releaseNotes ? `\n\n${data.releaseNotes}` : ''}`,
+      `A new version of Betterway OS is ready${data.latestVersion ? ` (${data.latestVersion})` : ''}.${data.releaseNotes ? `\n\n${data.releaseNotes}` : ''}`,
       [
         ...(data.forceUpdate ? [] : [{ text: 'Later', style: 'cancel' as const }]),
         { text: 'Update now', onPress: () => void Linking.openURL(url) },

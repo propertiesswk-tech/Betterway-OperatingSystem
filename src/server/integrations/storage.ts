@@ -160,6 +160,22 @@ function supabaseAdmin(): SupabaseClient {
   return sbClient
 }
 
+/** Saves a file in its own private Supabase bucket (made on first use), apart from the client files. */
+export async function supabasePutPrivate(bucket: string, key: string, body: Buffer, contentType: string): Promise<void> {
+  const sb = supabaseAdmin()
+  const { error: bucketErr } = await sb.storage.createBucket(bucket, { public: false })
+  if (bucketErr && !/already exists|duplicate/i.test(bucketErr.message)) {
+    throw new Error(`STORAGE_FAILED: ${bucketErr.message}`)
+  }
+  if (bucketErr) {
+    const { data, error } = await sb.storage.getBucket(bucket)
+    if (error || !data) throw new Error(`STORAGE_FAILED: ${error?.message || `cannot read bucket ${bucket}`}`)
+    if (data.public) throw new Error(`STORAGE_FAILED: bucket ${bucket} is public; make it private first`)
+  }
+  const { error } = await sb.storage.from(bucket).upload(sanitizeStorageKey(key), body, { contentType, upsert: true })
+  if (error) throw new Error(`STORAGE_FAILED: ${error.message}`)
+}
+
 async function streamToBuffer(s: NodeJS.ReadableStream | ReadableStream<Uint8Array>): Promise<Buffer> {
   if ('getReader' in s && typeof s.getReader === 'function') {
     const reader = s.getReader()

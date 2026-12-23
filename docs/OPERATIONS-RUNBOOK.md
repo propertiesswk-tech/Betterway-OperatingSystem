@@ -1,75 +1,154 @@
-# Betterway OS v5 — Operations Runbook
+# Betterway OS v5: Operations Runbook
 
-Operational reference for the **IT & Marketing**, **Office Admin**, and **Co-Owner** roles managing live production deployments.
+For the **IT & Marketing**, **Office Admin** and **Co-Owner** roles. The live system runs on Google Cloud Run behind Cloudflare; how it is built is in [DEPLOY-CLOUDRUN.md](DEPLOY-CLOUDRUN.md). Commands for the two other setups are in section 8.
 
 ---
 
-## 1. Routine Code Updates
+## 1. Updating the System
 
-### Stack A — AWS Lightsail / UAE EC2 (`deploy/lightsail/`)
+1. Merge the finished change into `main`.
+2. `CI` runs on GitHub (*Actions*). When it passes, **Deploy to Google Cloud Run** starts by itself.
+3. The deploy ends with a check of `https://os.betterwaymortgages.ae/api/health`. A red run means that the check failed: look at the logs (section 2), and go back to the last good version if needed ([DEPLOY-CLOUDRUN.md](DEPLOY-CLOUDRUN.md), section 1).
+
+Database changes run by themselves when the new version starts (`src/server/schema.ts`). They only add; going back to an older version does not undo them.
+
+**Phone apps** are built after `CI` passes on `main` (Betterway OS) and when `mobile-inside/` changes (Betterway Inside). See section 7.
+
+---
+
+## 2. Health and Logs
+
+```bash
+curl -fsS https://os.betterwaymortgages.ae/api/health
+```
+
+- `"ok":true` and `"status":"operational"`: the server and its database answer. `"degraded"`: the server runs but cannot reach the database.
+- Signed in as an Owner or the IT role, the same address also shows the version, `"db":"postgres"` and `"originLocked":true`.
+- **Server logs:** Google Cloud console → *Cloud Run → betterway-os → Logs*.
+- **Cloudflare logs:** Cloudflare dashboard → *Workers & Pages → betterway-os-edge* (every request) or *betterway-os-cron* (rate updates).
+- **Who did what in the system:** *Settings › Change History*.
+
+---
+
+## 3. Changing Secrets
+
+1. Create the new value: `openssl rand -hex 32`.
+2. Google Cloud console → *Secret Manager*: add a new version. Then *Cloud Run → betterway-os → Edit and deploy new revision*, so the server reads it.
+3. Change it in the same hour everywhere else it is used:
+
+| Secret | Also change it in |
+|---|---|
+| `CRON_SECRET` | Cloudflare Worker `betterway-os-cron` |
+| `BW_CLOUDFLARE_EDGE_SECRET` | Cloudflare Worker `betterway-os-edge` (the system is closed until both match) |
+| `BW_INTAKE_HMAC_SECRET` | The public website |
+| `BW_CMS_REVALIDATE_SECRET` | GitHub repository secrets (app builds) |
+| `BW_HIKVISION_HMAC_SECRET` | The door relay on the reception PC |
+| `BW_BANK_MAIL_WEBHOOK_SECRET` | The mail rule that forwards bank replies |
+| `BW_SESSION_SECRET`, `BW_CLIENT_PORTAL_SECRET`, `BW_PARTNER_PORTAL_SECRET` | Nowhere. Clients and partners must sign in again |
+
+**Do not change `APP_SECRET` like this.** It encrypts the connection passwords saved under *Settings › Integrations*, and staff sessions depend on it. If it must change, everyone signs in again and every saved connection password has to be typed in again.
+
+---
+
+## 4. Staff Accounts and Passwords
+
+Only an **Owner** can create a staff account, change a role, switch an account off or set a new password. Office Admin can open the list but not change it.
+
+- **Someone forgot their password:** *Forgot password* on the sign-in page sends a link that works for 30 minutes. This needs outgoing email: the `SMTP_*` variables on the server (there is no screen for them). Without it, the page tells the person to ask an Owner, who sets a new one.
+- **An Owner sets a new password:** *Settings › Staff Accounts* → the person → new password. It is temporary: the person must choose their own at the next sign-in, and all their open sessions end at once.
+- **Someone leaves:** switch the account off in *Staff Accounts*. All their sessions end at once.
+- **An Owner forgot their password:** the other Owner sets a new one, or use *Forgot password*.
+
+The password variables (`OWNER_PASSWORD`, `ADMIN_PASSWORD` and so on) work only when an account is first created. Changing them later does **not** reset an existing account.
+
+---
+
+### Where outside services are connected
+
+| Service | Where |
+|---|---|
+| Outgoing email (password links, bank submissions) | `SMTP_*` variables on the server |
+| Voice and video calls between colleagues | `LIVEKIT_*` variables on the server ([deploy/livekit/README.md](../deploy/livekit/README.md)) |
+| Phone notifications | `FCM_SERVICE_ACCOUNT_JSON` and `VAPID_*` on the server |
+| AI assistant, Google Workspace, Meta lead forms, e-signature, bank rate feeds | *Settings › Integrations* |
+| MOHRE employer number and WPS routing code | *Settings › Company Settings* |
+
+There is no company phone line (PBX) or WhatsApp Business service connected. Calls and messages to clients open in the phone's own dialler or in WhatsApp, and the system keeps a record of them. The old `ZADARMA_*`, `WHATSAPP_*` and `RESEND_API_KEY` variables do nothing.
+
+---
+
+## 5. Timed Jobs
+
+| Job | When (Dubai) | Runs from |
+|---|---|---|
+| EIBOR and bank rates | Every hour, if a newer rate is due (weekdays after about 12:15) or the saved one is over 6 hours old | Inside the server. The Cloudflare Worker `betterway-os-cron` is a second way (weekdays 12:45) |
+| Nightly backup | First hour after midnight | Inside the server (section 6) |
+| Late stages and bank document requests open for more than 48 hours | Every hour | Inside the server |
+| Expired sessions, codes and GPS points (90 days), unfinished uploads | Every hour | Inside the server |
+| Check for new versions of bank forms | Once a day | Inside the server |
+
+The jobs inside the server run only while `SCHEDULER_ENABLED=true` and the server is awake: on Cloud Run, minimum instances 1 with CPU always allocated.
+
+To run the rate update by hand (read the secret without showing it on the screen):
+
+```bash
+read -rsp "CRON_SECRET: " CRON_SECRET; echo
+curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://os.betterwaymortgages.ae/api/v1/rates/cron-sync
+unset CRON_SECRET
+```
+
+---
+
+## 6. Backups
+
+**Every night:** the server saves the Master Excel workbook (17 sheets) in the private storage folder `daily-backups`, in the first hour after midnight. It needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`, or the `R2_*` values. If a try fails, the Owners get a message and the server tries again every hour. It refuses a folder that is open to the public.
+
+**Check it once a week:** *Settings › Backups & Excel Export* shows when the last nightly copy was saved. Old files are not deleted by the system: remove what is no longer needed, because the files hold client data.
+
+**By hand:** the same screen downloads the workbook. Keep it only in the company's protected storage.
+
+**If the server cannot do it** (for example `SCHEDULER_ENABLED=false`), use the GitHub workflow `daily-backup.yml`, which is turned off:
+
+1. Add these GitHub repository secrets: `DATABASE_URL`, `APP_SECRET`, `PG_CA_CERT` if the database needs it, and `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` or the `R2_*` values.
+2. *Actions → Betterway OS Daily Master Excel Backup → Enable workflow*, then *Run workflow* once.
+3. Check that the new `.xlsx` file is in the private `daily-backups` storage folder. The workflow never keeps backups on GitHub.
+
+The workbook is a readable copy of the data, not a full database copy. For a full restore, use the database provider's backup. Keep `APP_SECRET` in a safe place next to every backup: without it the saved connection passwords cannot be read. Try a restore into an empty test database twice a year.
+
+---
+
+## 7. Phone App Downloads
+
+- Staff download from `https://os.betterwaymortgages.ae/get-app` (Betterway OS) and `/get-inside` (Betterway Inside). The old address `download.betterwaymortgages.ae` leads to the same page.
+- Each build sends its file to the server (signed with `BW_CMS_REVALIDATE_SECRET`, or `BW_INTAKE_HMAC_SECRET` when that is not set). The server keeps it in the company's private storage. As a second way, the server fetches the file from the code repository.
+- **Before the code repository becomes private:**
+  1. Set `BW_GITHUB_TOKEN` on the server: a fine-grained token with *Contents: read* for this repository only.
+  2. Put the current version live.
+  3. Open both download addresses once and check that the file arrives.
+  4. Make the repository private, then open both addresses again.
+
+---
+
+## 8. The Other Setups (Not in Use)
+
+**AWS Lightsail / EC2** ([DEPLOY-LIGHTSAIL.md](DEPLOY-LIGHTSAIL.md)): update with
 
 ```bash
 cd betterwayos && git checkout main && git pull
-cd deploy/lightsail
-docker compose --env-file ../../.env up -d --build
-docker compose --env-file ../../.env logs --tail 50 betterwayos
+cd deploy/lightsail && docker compose --env-file ../../.env up -d --build
 ```
 
-Wait for `[Betterway OS v5] Listening on http://0.0.0.0:8080 (scheduler=enabled)` and `healthy` status in `docker compose --env-file ../../.env ps`.
+After editing `.env`, recreate the container; a plain `restart` does not read the file again:
 
-### Stack B — AWS ECS Fargate UAE (`me-central-1`)
+```bash
+docker compose --env-file ../../.env up -d --force-recreate betterwayos
+```
 
-1. Merge verified changes to `main` (ensure `CI` workflow — including `verify` and `verify-postgres` — is green).
-2. Trigger **Actions → Deploy to AWS ECS Fargate (`deploy-ecs.yml`)** via `workflow_dispatch` (or push a release tag `v*`).
-3. The workflow builds the 3-stage `Dockerfile`, pushes `:latest` and `:<sha>` to ECR `betterway-os`, updates ECS service `betterway-os`, and waits for steady-state health checks on `/api/health`.
-4. Failed rollouts are automatically rolled back by ECS Deployment Circuit Breaker.
-
----
-
-## 2. Health Checks & Log Inspection
-
-- **Public Endpoint:** `curl -fsS https://os.betterwaymortgages.ae/api/health`
-  - Confirms `"ok":true`, `"status":"operational"`, `"db":"postgres"` (or `"sqlite"`), `"dbOk":true`, and `"originLocked":true` (when `BW_CLOUDFLARE_EDGE_SECRET` is active).
-- **Stack A Logs:** `docker compose --env-file ../../.env logs -f betterwayos` (inside `deploy/lightsail/`).
-- **Stack B Logs:** AWS CloudWatch Logs group `/ecs/betterway-os` in region `me-central-1`.
-
----
-
-## 3. Rotating Environment Secrets
-
-- **Stack A (Lightsail / EC2):** Edit `.env` (`chmod 600 .env`) and recreate the container (a plain `restart` does not reload `.env`):
-  ```bash
-  cd deploy/lightsail && docker compose --env-file ../../.env up -d --force-recreate betterwayos
-  ```
-- **Stack B (ECS Fargate):** Update the JSON key/value secret `betterway-os/production` in AWS Secrets Manager (`me-central-1`), then run `deploy-ecs.yml` (or `aws ecs update-service --force-new-deployment`) so `scripts/start-server.mjs` hydrates the updated `BW_SECRETS_JSON`.
-
----
-
-## 4. Resetting Staff or Leadership Passwords
-
-- **Standard Staff Accounts:** **Office Admin** or **Co-Owner** resets the password in-app under **Team / Settings → Staff Master List** (or **My Password** self-service reset flow). Changing or resetting a password rotates the session `pv` fingerprint, immediately invalidating all active sessions for that user.
-- **Co-Owner Emergency Reset:** Only a **Co-Owner** can reset an `OWNER` account, or rotate via environment override (`OWNER_PASSWORD` / `OWNER2_PASSWORD` applied carefully on redeploy and immediately changed in-app afterwards). Never enter secrets into terminal command history unmasked:
-  ```bash
-  read -rsp "New password: " P; echo
-  # Update .env or Secrets Manager securely, recreate service, then unset P
-  unset P
-  ```
-
----
-
-## 5. Authoritative Cron & Backup Operations
-
-| Workflow | Schedule (GST / UTC) | Action | Storage / Target |
-|---|---|---|---|
-| `.github/workflows/scheduled-jobs.yml` | Weekdays 12:30 PM & 2:00 PM GST (`30 8 * * 1-5`, `0 10 * * 1-5` UTC) | Calls `GET /api/v1/rates/cron-sync` with `Authorization: Bearer $CRON_SECRET` | Syncs CBUAE EIBOR & bank rate snapshots |
-| `.github/workflows/daily-backup.yml` | Daily 00:00 GST (`0 20 * * *` UTC) | Runs `npx tsx scripts/daily-backup.ts` against `DATABASE_URL` | Uploads 17-sheet `.xlsx` exclusively to private Supabase `daily-backups` bucket (and R2 if configured). Never writes GitHub PII artifacts. |
-| Lightsail `backup` container | Every 24 hours | Compresses `/data` + `sqlite3 .backup` snapshot to `BACKUP_DIR/betterwayos-YYYY-MM-DD.tgz` | Local 14-day retention |
-
-### Restoring a Lightsail `/data` Archive
+Its `backup` container writes `betterwayos-YYYY-MM-DD.tgz` to `BACKUP_DIR` every 24 hours and keeps 14 days. To restore:
 
 ```bash
 docker run --rm -v betterway-data:/data -v "$PWD/backups":/b alpine:3.20 \
   tar xzf /b/betterwayos-YYYY-MM-DD.tgz -C /data
 ```
 
-Always preserve `APP_SECRET` (and `/data/.secret` if SQLite-local auto-generated) alongside backups; encrypted integration credentials require the same encryption key after restoration.
+**AWS ECS Fargate** ([AWS_CLOUDFLARE_DEPLOYMENT.md](AWS_CLOUDFLARE_DEPLOYMENT.md)): *Actions → Deploy to AWS ECS Fargate → Run workflow*. Logs are in CloudWatch, group `/ecs/betterway-os`. Secrets are in AWS Secrets Manager (`betterway-os/production`); run the workflow again after a change.

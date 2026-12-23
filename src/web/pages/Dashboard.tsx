@@ -61,7 +61,7 @@ export function Dashboard() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="DIFC Executive Telemetry"
+        eyebrow="Overview"
         title="Executive Dashboard"
         subtitle="Real-time Betterway mortgage origination volume, lender mix & UAE EIBOR benchmark curve."
         actions={
@@ -123,7 +123,7 @@ export function Dashboard() {
             <EditableUiBlock
               id="dashboard-pipeline-chart"
               defaultTitle="12-Stage Pipeline Distribution"
-              defaultSubtitle="Live database case distribution across UAE underwriting milestones"
+              defaultSubtitle="Where your cases stand now"
               className="lg:col-span-2"
             >
               {({ title, subtitle }) => (

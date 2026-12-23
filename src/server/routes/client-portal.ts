@@ -62,26 +62,33 @@ export const clientPortalRoutes: FastifyPluginAsync = async app => {
       })
     }
 
+    // The same file tried from many addresses is locked too.
+    const accountKey = `portal:lock:${refUpper}`
+    const accountLock = checkDbLockout(accountKey, 30)
+    if (accountLock.locked) {
+      reply.header('Retry-After', String(accountLock.retryAfterSec))
+      return reply.code(429).send({ error: 'Portal temporarily locked after failed attempts. Please wait and try again.', retryAfterSec: accountLock.retryAfterSec })
+    }
+
+    // An unknown reference takes as long as a wrong password and gets the same answer; "paused" is told only to someone with the password.
     const row = getCaseLoginByIdOrRef(refUpper)
-    if (!row) {
+    const pwOk =
+      (!row && verifyPassword(parsed.password, null)) ||
+      (row?.portal_password_hash && verifyPassword(parsed.password, String(row.portal_password_hash))) ||
+      (row?.portal_temp_password_hash && verifyPassword(parsed.password, String(row.portal_temp_password_hash)))
+    if (!row || !pwOk) {
       await checkDbRateLimit(lockKey, 5, 15 * 60)
+      await checkDbRateLimit(accountKey, 30, 60 * 60)
       await checkDbRateLimit(ipFailKey, 15, 15 * 60)
       return reply.code(401).send({ error: 'Invalid reference ID or password' })
     }
+
     if (row.portal_enabled === 0) {
       return reply.code(403).send({ error: 'Client portal access has been paused for this file' })
     }
 
-    const pwOk =
-      (row.portal_password_hash && verifyPassword(parsed.password, String(row.portal_password_hash))) ||
-      (row.portal_temp_password_hash && verifyPassword(parsed.password, String(row.portal_temp_password_hash)))
-    if (!pwOk) {
-      await checkDbRateLimit(lockKey, 5, 15 * 60)
-      await checkDbRateLimit(ipFailKey, 15, 15 * 60)
-      return reply.code(401).send({ error: 'Invalid reference ID or password' })
-    }
-
     clearDbLockout(lockKey)
+    clearDbLockout(accountKey)
     const now = nowIso()
     q.run(
       `UPDATE case_logins

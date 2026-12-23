@@ -94,7 +94,7 @@ export function FieldLiveMapPage() {
       <PageHeader
         eyebrow="Leadership Oversight"
         title="Field Live Map & Active Escorts"
-        subtitle={`Real-time UAE trustee & bank visit locations • GPS SSE: ${liveStatus.toUpperCase()}`}
+        subtitle={`Where the team is during field visits${liveStatus === 'live' ? ' · live' : ''}`}
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
             Refresh Pins

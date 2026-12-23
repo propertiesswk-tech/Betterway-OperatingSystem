@@ -8,7 +8,7 @@ import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge } from '..
 export function FinanceExtras() {
   const toast = useToast();
   const [vat, setVat] = useState<{ boxes?: Record<string, number>; trn?: string } | null>(null);
-  const [pint, setPint] = useState<{ readiness?: Record<string, unknown>; invoices?: Array<{ id: number; invoice_no: string; total: number; status: string }> } | null>(null);
+  const [pint, setPint] = useState<{ readiness?: { message?: string; level?: string; providerName?: string }; invoices?: Array<{ id: number; invoice_no: string; total: number; status: string }> } | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -23,7 +23,7 @@ export function FinanceExtras() {
   async function downloadInvoiceXml(invoiceId: number, invoiceNo: string) {
     try {
       await downloadAuthPostFile(`/api/finance/pint-ae/${invoiceId}/xml`, {}, `${invoiceNo}.xml`);
-      toast.success(`PINT-AE XML generated for ${invoiceNo}`);
+      toast.success(`E-invoice file for ${invoiceNo} downloaded`);
     } catch (err) {
       toast.error(err);
     }
@@ -32,9 +32,9 @@ export function FinanceExtras() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="FTA & PINT-AE"
-        title="UAE VAT-201 & E-Invoicing Readiness"
-        subtitle={vat?.trn ? `Corporate TRN: ${vat.trn}` : 'UAE Federal Tax Authority VAT-201 & MoF PINT-AE B2B readiness'}
+        eyebrow="Tax"
+        title="VAT return and e-invoicing"
+        subtitle={vat?.trn ? `Tax Registration Number (TRN): ${vat.trn}` : 'Add the company Tax Registration Number under Invoice Designer.'}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -43,14 +43,17 @@ export function FinanceExtras() {
         <StatTile label="Net VAT Payable" value={fmtMoney(vat?.boxes?.box14_netVatPayableAed ?? 0)} tone="gold" />
       </div>
 
-      <SectionCard title="Peppol PINT-AE E-Invoicing Readiness" actions={<FileText className="w-4 h-4 text-[#0E6954]" />}>
+      <SectionCard title="E-invoicing" actions={<FileText className="w-4 h-4 text-[#0E6954]" />}>
         <div className="space-y-3 text-xs">
           <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap justify-between items-center gap-2">
             <div>
-              <div className="font-bold">MoF UAE PINT-AE Compliance Status</div>
-              <div className="opacity-75">{String(pint?.readiness?.phase || '2026 UAE Ministry of Finance B2B E-Invoicing Mandate')}</div>
+              <div className="font-bold">UAE e-invoicing rule</div>
+              <div className="opacity-75">{pint?.readiness?.message || 'Loading the dates…'}</div>
+              <div className="opacity-75 mt-1">
+                The files below are drafts for your accredited provider. A file is a legal e-invoice only after the provider has sent it.
+              </div>
             </div>
-            <StatusBadge status="ACTIVE" label={String(pint?.readiness?.status || 'READY')} />
+            <StatusBadge status={pint?.readiness?.providerName ? 'ACTIVE' : 'PENDING'} label={pint?.readiness?.providerName ? 'Provider appointed' : 'No provider yet'} />
           </div>
           {(pint?.invoices || []).slice(0, 6).map((inv) => (
             <div key={inv.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-2">
@@ -59,7 +62,7 @@ export function FinanceExtras() {
                 <div className="text-[11px] font-mono">{fmtMoney(Number(inv.total || 0) / 100)}</div>
               </div>
               <ActionButton variant="secondary" size="sm" icon={<Download className="w-3.5 h-3.5" />} onClick={() => downloadInvoiceXml(inv.id, inv.invoice_no)}>
-                PINT-AE XML
+                E-invoice draft
               </ActionButton>
             </div>
           ))}
@@ -71,7 +74,7 @@ export function FinanceExtras() {
 
 export function BankImportPage() {
   const toast = useToast();
-  const [csv, setCsv] = useState('date,description,amount\n2026-12-01,ENBD DSA Commission Receipt,18500\n2026-12-03,DEWA Office Utility,-1250');
+  const [csv, setCsv] = useState('');
   const [imported, setImported] = useState<number | null>(null);
 
   async function importCsv(e: React.FormEvent) {
@@ -92,7 +95,9 @@ export function BankImportPage() {
         <form onSubmit={importCsv} className="space-y-3 text-xs">
           <textarea
             rows={7}
+            required
             value={csv}
+            placeholder={'date,description,amount\n2026-12-01,Commission received,18500\n2026-12-03,Electricity bill,-1250'}
             onChange={(e) => setCsv(e.target.value)}
             className="w-full p-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />

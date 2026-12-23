@@ -153,8 +153,8 @@ export default function TabsLayout() {
             <QuickActionRow
               icon="call"
               tone="#0E6954"
-              title="Start LiveKit Voice Call"
-              subtitle="1:1 or group HD voice call with colleagues"
+              title="Start a voice call"
+              subtitle="One colleague or a group"
               onPress={() => {
                 setQuickOpen(false);
                 router.push({ pathname: '/call-people', params: { video: '0' } });
@@ -163,8 +163,8 @@ export default function TabsLayout() {
             <QuickActionRow
               icon="video"
               tone={Brand.midnight}
-              title="Start LiveKit HD Video Call"
-              subtitle="Instant encrypted team video meeting room"
+              title="Start a video call"
+              subtitle="One colleague or a group"
               onPress={() => {
                 setQuickOpen(false);
                 router.push({ pathname: '/call-people', params: { video: '1' } });

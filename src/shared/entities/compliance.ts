@@ -201,7 +201,7 @@ export const compliance: EntityDef[] = [
         default: 'Active',
         list: true,
       }),
-      B('cbuae_exam_passed', 'CBUAE mortgage rules training passed', { default: true, list: true }),
+      B('cbuae_exam_passed', 'CBUAE mortgage rules training passed', { default: false, list: true }),
       B('work_auth_verified', 'UAE work visa verified', { default: false, list: true }),
       B('aml_training_completed', 'AML & UAE PDPL training completed', { default: false, list: true }),
       B('conduct_policy_acknowledged', 'Code of conduct signed', { default: false, list: true }),

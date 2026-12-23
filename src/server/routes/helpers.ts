@@ -122,7 +122,7 @@ export function safePublicBaseUrl(): string {
   const configured = String(config.baseUrl || '').trim().replace(/\/+$/, '')
   if (configured) return configured
   if (!config.isProd) return `http://127.0.0.1:${config.port}`
-  throw new HttpError(503, 'PUBLIC_URL must be configured in production before generating external links')
+  throw new HttpError(503, 'Links cannot be created yet: the PUBLIC_URL setting is missing')
 }
 
 export function escapeLike(raw: string): string {
@@ -134,7 +134,7 @@ export function assertCookieCsrfIfBrowser(req: FastifyRequest): void {
   if (hasCookieAuth && !(req as any).isApiKey) {
     const clientHdr = String(req.headers['x-bw-client'] ?? '').trim().toLowerCase()
     if (clientHdr !== 'web' && clientHdr !== 'mobile' && clientHdr !== 'native') {
-      throw new HttpError(403, 'Missing X-BW-Client CSRF header')
+      throw new HttpError(403, 'This request was not accepted. Reload the page and try again.')
     }
   }
 }

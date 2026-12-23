@@ -178,25 +178,25 @@ interface RoleTrackBlueprint {
 
 const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
   OWNER: {
-    reportingTo: 'Dual Co-Owner Managing Partnership Quorum',
-    slaTarget: '2-of-2 Quorum Decisions < 4 hrs · Institutional Bank Escalations < 2 hrs',
+    reportingTo: 'Both Co-Owners',
+    slaTarget: 'Owner decisions within 4 hours · Bank escalations within 2 hours',
     primaryKpi: 'Brokerage Disbursal Volume, Net Commission Margin, Zero Regulatory / PDPL Breach',
     day1: [
-      'Sign in via @betterwaymortgages.ae & verify TOTP 2FA + biometric mobile session on Betterway OS & Betterway Inside.',
-      'Inspect /owner Morning Pulse, /decisions 2-of-2 Dual-Owner Quorum Queue, and /owner-suite Private Fast-Track.',
-      'Audit live staff roster & corporate credentials in /admin/users and 3-state RBAC overrides in /admin/roles.',
-      'Verify Google Workspace SSO & 7-provider AI Omni-Router encrypted keys in /integrations.',
+      'Sign in with your company email, turn on two-step sign-in, and set up both phone apps.',
+      'Look through Owner Home, Decisions and the Owner Suite.',
+      'Check the staff accounts and what each role may open.',
+      'Check that company email sign-in and the AI helper are connected.',
     ],
     week1: [
-      'Review all 12 Corporate Licences (DET 1193921, DUL CC5804, FTA VAT TRN, MOHRE, GDRFA) in /company-vault Expiry Radar.',
-      'Verify live CBUAE EIBOR rate sync & 24-bank spread matrix in /mortgage-desk and /website-studio.',
-      'Test 2-of-2 quorum sign-off workflow across company seal requests, partner payouts, and Master Log proposals.',
-      'Download & verify SHA-256 17-Sheet Master Excel Backup snapshot in /admin/backup.',
+      'Review all 12 Corporate Licences (DET 1193921, DUL CC5804, FTA VAT TRN, MOHRE, GDRFA) in Company & Staff Vault Expiry Radar.',
+      'Verify live CBUAE EIBOR rate sync & 24-bank spread matrix in Mortgage Desk and Website Studio.',
+      'Try one approval that needs both Owners: a seal request, a partner payout or a Master Log change.',
+      'Download the Excel backup and open it once.',
     ],
     days306090: [
-      'Day 30: Conduct monthly advisor conversion, bank turnaround, and 50/50 commission split review in /reports & /commissions.',
-      'Day 60: Audit quarterly FTA VAT 201 return readiness, MoF PINT-AE e-invoices, and GoAML compliance logs in /compliance.',
-      'Day 90: Execute quarterly institutional bank DSA review, team capacity planning, and full disaster-recovery backup drill.',
+      'Day 30: Conduct monthly advisor conversion, bank turnaround, and 50/50 commission split review in Reports & Commissions.',
+      'Day 60: Audit quarterly the VAT return, tax invoices and compliance records.',
+      'Day 90: Execute quarterly institutional bank DSA review, team capacity planning, and practise restoring a backup.',
     ],
   },
   OFFICE_ADMIN: {
@@ -204,21 +204,21 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'Reception & Master Log Triage < 2 hrs · Daily Cashbook & Voucher Entry Same-Day',
     primaryKpi: '100% Reception Attendance Accuracy, Clean Tax Invoice / Expense Ledgers & Timely Master Log Proposals',
     day1: [
-      'Activate @betterwaymortgages.ae login, enable 2FA in /profile, and upload mandatory HR documents in /company-vault.',
-      'Verify Dubai HQ Reception Rotating QR Poster (/reception-qr/poster) and Hikvision biometric punch feed.',
-      'Review UAE Office Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST · Sun Off) in /admin/settings.',
+      'Activate @betterwaymortgages.ae login, turn on two-step sign-in in your profile, and upload mandatory HR documents in Company & Staff Vault.',
+      'Check the reception poster and the reception check-in screen.',
+      'Review UAE Office Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST · Sun Off) in Company Settings.',
       'Download personal NFC Metal card, Office ID Lanyard Badge, and paste Google Workspace HTML Email Signature.',
     ],
     week1: [
-      'Practice logging VAT-recoverable office expenses & supplier tax receipts in /expenses.',
-      'Generate sample bilingual AR/EN 5% UAE VAT tax invoices with PINT-AE readiness in /invoice-designer.',
-      'Submit a Master Log change proposal in /master-log for 2-of-2 Co-Owner verification.',
-      'Issue & verify staff Digital Business Cards (/digital-cards) and 40 corporate letter templates (/studio).',
+      'Practice logging VAT-recoverable office expenses & supplier tax receipts in Expenses.',
+      'Prepare a practice tax invoice in English and Arabic in the Invoice Studio.',
+      'Submit a Master Log change proposal for both Co-Owners to check.',
+      'Issue & verify staff Digital Business Cards and 40 corporate letter templates.',
     ],
     days306090: [
       'Day 30: Own daily reception attendance reconciliation, bank mail dispatch triage, and client portal resets.',
-      'Day 60: Coordinate monthly 50/50 advisor commission statements (/commissions) and 17-sheet backup verification.',
-      'Day 90: Complete Betterway Mortgage Academy certification (/academy) and quarterly audit readiness checklist.',
+      'Day 60: Coordinate monthly 50/50 advisor commission statements and check the monthly Excel backup.',
+      'Day 90: Complete Betterway Mortgage Academy certification and quarterly audit readiness checklist.',
     ],
   },
   TEAM_MANAGER: {
@@ -226,20 +226,20 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'Inbound Lead Assignment < 15 mins · Complex Structuring & 3-Bank Proposal Review < 4 hrs',
     primaryKpi: 'Team Pre-Approval-to-FOL Conversion %, Disbursal Target Achievement & Partner Broker Growth',
     day1: [
-      'Sign in to Betterway OS Web, install Betterway OS v4.11.0 & Betterway Inside v1.3.5 mobile apps, and configure 2FA.',
-      'Upload mandatory UAE HR & DET/brokerage credentials in /company-vault.',
-      'Review /crm Permanent BW-REF Ledger, lead routing rules (/e/lead_routing_rules), and /pipeline 12-Step Deals Board.',
+      'Sign in to Betterway OS Web, install the Betterway OS and Betterway Inside mobile apps, and turn on two-step sign-in.',
+      'Upload mandatory UAE HR & DET/brokerage credentials in Company & Staff Vault.',
+      'Review CRM Permanent BW-REF Ledger, lead routing rules, and Pipeline 12-Step Deals Board.',
       'Install personal Google Workspace HTML Email Signature, LinkedIn Banner, and NFC Metal Digital Card.',
     ],
     week1: [
-      'Run stressed CBUAE 50% DBR & LTV structuring with custom underwriting overrides in /mortgage-desk.',
-      'Coach advisors on Cold Calling (/cold-calling) conversion into permanent BW-REF borrower files.',
-      'Audit 18-Document CBUAE Client Vault readiness (/client-vault) and encrypted CRM Privacy Vault assignments.',
-      'Onboard & review active real estate referral partners in /partner-agents.',
+      'Run stressed CBUAE 50% DBR & LTV structuring with custom underwriting overrides in Mortgage Desk.',
+      'Coach advisors on Cold Calling conversion into permanent BW-REF borrower files.',
+      'Audit 18-Document CBUAE Client Vault are complete, and check who private clients are assigned to.',
+      'Onboard & review active real estate referral partners in Partner Agents.',
     ],
     days306090: [
-      'Day 30: Drive daily /command Team Today stand-ups, zero overdue follow-ups, and 100% 3-bank proposal quality.',
-      'Day 60: Complete all 16 Niche Demo Scenarios (/demo-scenarios) and lead weekly team case clinics via /meetings.',
+      'Day 30: Drive daily Dashboard Team Today stand-ups, zero overdue follow-ups, and 100% 3-bank proposal quality.',
+      'Day 60: Complete all 16 Niche Demo Scenarios and lead weekly team case clinics via Team Meetings.',
       'Day 90: Achieve Betterway Academy Capstone Certification and hit quarterly team disbursal & partner referral targets.',
     ],
   },
@@ -248,20 +248,20 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'Bank Case Login < 4 hrs of Complete Vault · Valuation / FOL / DLD Milestone Updates Same-Day',
     primaryKpi: 'Bank Turnaround Days (Login -> Pre-Approval -> FOL -> Disbursal) & Zero Document Rejection Rework',
     day1: [
-      'Activate @betterwaymortgages.ae workspace, configure 2FA, and pair Betterway Inside v1.3.5 for bank RM & advisor calls.',
-      'Upload mandatory HR documents to /company-vault and download Office ID Badge & Google Workspace signature.',
-      'Inspect /coordinator 5-Tab Case Login Workbench, /client-vault 18-Doc CBUAE checklist, and /pipeline.',
+      'Activate @betterwaymortgages.ae workspace, turn on two-step sign-in, and sign in to Betterway Inside for team calls.',
+      'Upload mandatory HR documents to Company & Staff Vault and download Office ID Badge & Google Workspace signature.',
+      'Inspect Case Logins 5-Tab Case Login Workbench, Client Vault 18-Doc CBUAE checklist, and Pipeline.',
       'Review live 24-bank EIBOR rate matrices and bank submission templates.',
     ],
     week1: [
-      'Verify & approve/reject 18-Doc CBUAE borrower packs in /client-vault prior to bank portal submission.',
-      'Order & log panel property valuations (/e/case_valuations), tracking shortfalls and re-valuation appeals.',
-      'Coordinate Final Offer Letters (/e/fol_records), developer NOCs (/e/developer_nocs), and manager cheques.',
-      'Manage Dubai Land Department Trustee transfer bookings (/e/dld_mortgage_filings) through final disbursal.',
+      'Verify & approve/reject 18-Doc CBUAE borrower packs in Client Vault prior to bank portal submission.',
+      'Order & log panel property valuations, tracking shortfalls and re-valuation appeals.',
+      'Coordinate Final Offer Letters, developer NOCs, and manager cheques.',
+      'Manage Dubai Land Department Trustee transfer bookings through final disbursal.',
     ],
     days306090: [
       'Day 30: Maintain < 4-hour bank login SLA across all 24 UAE Conventional & Islamic banking partners.',
-      'Day 60: Audit Company & Staff Document Vault Expiry Radar (/company-vault) for zero expired bank DSA or HR files.',
+      'Day 60: Audit Company & Staff Document Vault Expiry Radar for zero expired bank DSA or HR files.',
       'Day 90: Earn Betterway Academy Capstone Certificate and optimize bank-by-bank FOL-to-disbursal cycle times.',
     ],
   },
@@ -270,16 +270,16 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'New-Hire Onboarding Kit & Vault Setup Day 1 · Zero Visa/EID Expiry Breach · WPS (.SIF) by 28th',
     primaryKpi: '100% MOHRE / GDRFA / DHA Compliance, Staff Vault Completion % & Academy Certification Rate',
     day1: [
-      'Sign in via @betterwaymortgages.ae, enable TOTP 2FA, and review /team 7-Tab 360° Staff HR Dossiers.',
-      'Inspect /company-vault Staff HR Document Vault (11 statutory UAE slots per employee) & Unified Expiry Radar.',
-      'Verify Reception Rotating QR (/reception-qr) & UAE Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST).',
+      'Sign in via @betterwaymortgages.ae, turn on two-step sign-in, and review the staff files in Team.',
+      'Inspect Company & Staff Vault Staff HR Document Vault (11 statutory UAE slots per employee) & Unified Expiry Radar.',
+      'Check the reception check-in screen & UAE Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST).',
       'Export your personal Digital Asset Suite from Tab 5 and configure Gmail signature.',
     ],
     week1: [
       'Verify Emirates ID, UAE Residence Visa, Passport, MOHRE Contract, Medical Card & WPS IBAN letters for every seat.',
-      'Generate test MOHRE Wage Protection System (.SIF) file and run UAE Art. 51 EOSB calculations in /team.',
-      'Issue personalized Onboarding Kits & Printable Office ID Lanyard Badges from /onboarding-kits for all active staff.',
-      'Generate official HR employment certificates & NOC letters using the 40-template Document Studio (/studio).',
+      'Prepare the monthly salary file (WPS) and run UAE Art. 51 EOSB calculations in Team.',
+      'Issue personalized Onboarding Kits & Printable Office ID Lanyard Badges from Onboarding kits for all active staff.',
+      'Generate official HR employment certificates & NOC letters using the 40-template Document Studio.',
     ],
     days306090: [
       'Day 30: Achieve 100% verified green status across all 11 mandatory HR document slots per employee.',
@@ -289,24 +289,24 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
   },
   IT_MARKETING: {
     reportingTo: 'Co-Owners / Managing Partners',
-    slaTarget: 'Website Rate & Campaign Publishing < 1 hr · HMAC Lead Intake & Social Media Hub 100% Uptime',
+    slaTarget: 'Website Rate & Campaign Publishing < 1 hr · Website enquiries and Social Media Hub checked daily',
     primaryKpi: 'Inbound Verified Borrower Leads, 7-Platform Team Social Compliance & Zero Brand Governance Drift',
     day1: [
-      'Activate @betterwaymortgages.ae account, enable 2FA, and upload HR onboarding documents in /company-vault.',
-      'Inspect 6-Tab Website CMS Studio (/website-studio) managing betterwaymortgages.ae banners, rates, SEO & team directory.',
-      'Review /integrations (Google Workspace, 7-Provider AI Omni-Router, Cloud PBX, WhatsApp & HMAC intake).',
+      'Activate @betterwaymortgages.ae account, turn on two-step sign-in, and upload HR onboarding documents in Company & Staff Vault.',
+      'Inspect 6-Tab Website CMS Studio managing betterwaymortgages.ae banners, rates, SEO & team directory.',
+      'Review Integrations (Google Workspace, AI helper, WhatsApp and website enquiries).',
       'Download personal Digital Asset Suite (NFC Card, LinkedIn Banner, Video Backdrop & Gmail HTML Signature).',
     ],
     week1: [
       'Sync live CBUAE EIBOR & 24-bank featured mortgage products to betterwaymortgages.ae.',
-      'Launch a 7-platform team post pack in /social-media and review advisor video/reel submissions.',
-      'Test smart bulk CSV / WhatsApp lead imports into /crm with automatic permanent BW-REF minting.',
-      'Verify latest Android APK & iOS Safari PWA install flows on /mobile-apps, /get-app, and /get-inside.',
+      'Publish a team post pack in Social Media Hub and review advisor video/reel submissions.',
+      'Test smart bulk CSV / WhatsApp lead imports into CRM (each new lead gets its BW-REF number).',
+      'Check that the apps install from Mobile Apps, the Betterway OS page and the Betterway Inside page.',
     ],
     days306090: [
-      'Day 30: Maintain 100% Sovereign DIFC brand consistency (DET 1193921 · DUL CC5804 · AED 0 Residential Client Fee).',
+      'Day 30: Maintain brand consistency (DET 1193921 · DUL CC5804 · AED 0 Residential Client Fee).',
       'Day 60: Optimize organic & campaign lead-to-eligibility conversion funnels with Sales Team Manager.',
-      'Day 90: Complete Betterway Academy Certification and quarterly cybersecurity / PDPL webhook audit.',
+      'Day 90: Complete Betterway Academy Certification and the quarterly security and data protection review.',
     ],
   },
   ADVISOR: {
@@ -314,21 +314,21 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'New Lead First Contact < 15 mins · CBUAE Eligibility & 3-Bank Proposal < 2 hrs · Daily Follow-Ups 100%',
     primaryKpi: 'Monthly Disbursed Mortgage Volume (AED), Lead-to-FOL Conversion % & 5-Star Client Advocacy',
     day1: [
-      'Sign in with @betterwaymortgages.ae on Web, Betterway OS mobile app (v4.11.0), and Betterway Inside dialer (v1.3.5).',
-      'Exempt Betterway Inside from Android battery optimization so incoming LiveKit calls & lead alerts ring on lock screen.',
-      'Upload your 11 UAE HR documents in /company-vault (Passport, Visa, Emirates ID, MOHRE Contract, Signed NDA, WPS IBAN).',
+      'Sign in with @betterwaymortgages.ae on Web, the Betterway OS app and the Betterway Inside app.',
+      'Turn off battery saving for Betterway Inside, so team calls and lead alerts ring when the phone is locked.',
+      'Upload your 11 UAE HR documents in Company & Staff Vault (Passport, Visa, Emirates ID, MOHRE Contract, Signed NDA, WPS IBAN).',
       'Download your NFC Metal Card, LinkedIn Cover, Video Backdrop, Office ID Badge & paste your Gmail HTML Signature.',
     ],
     week1: [
-      'Work assigned outbound queues in /cold-calling and convert qualified prospects into permanent BW-REF leads.',
-      'Run CBUAE 50% DBR & LTV stress checks and export 3-Bank Branded Proposals (with Blind Mode) in /mortgage-desk.',
-      'Issue encrypted Client Portal upload links (/coordinator) to collect the 18-Document CBUAE borrower pack.',
-      'Practice all 12 UAE Mortgage Calculators (/calculators) and walk through 16 Demo Scenarios (/demo-scenarios).',
+      'Work assigned outbound queues in Cold Calling and convert qualified prospects into permanent BW-REF leads.',
+      'Run CBUAE 50% DBR & LTV stress checks and export 3-Bank Branded Proposals (with Blind Mode) in Mortgage Desk.',
+      'Send clients their secure upload link to collect the 18-Document CBUAE borrower pack.',
+      'Practice all 12 UAE Mortgage Calculators and walk through 16 Demo Scenarios.',
     ],
     days306090: [
-      'Day 30: Log 100% of daily borrower touches in /advisor-desk, GPS field meetings in /field-duty, and 7-app posts in /social-media.',
+      'Day 30: Log 100% of daily borrower touches in Advisor Desk, GPS field meetings in Field Visits, and 7-app posts in Social Media Hub.',
       'Day 60: Advance active BW-REF files cleanly from Pre-Approval through Valuation, FOL, NOC, and DLD Trustee Transfer.',
-      'Day 90: Pass all Betterway Mortgage Academy modules (/academy), earn your Capstone Certificate, and hit monthly AED disbursal targets.',
+      'Day 90: Pass all Betterway Mortgage Academy modules, earn your Capstone Certificate, and hit monthly AED disbursal targets.',
     ],
   },
 };
@@ -657,7 +657,7 @@ export function OnboardingKitsPage() {
       },
       {
         id: 'onb_hr_vault',
-        title: '3. Required UAE Staff HR Vault Uploads (/company-vault)',
+        title: '3. Required UAE Staff HR Vault Uploads',
         type: 'table',
         headers: ['Document Title', 'Category', 'Issuing Authority', 'Requirement', 'Expiry Tracked'],
         rows: std.hrVaultChecklist.map((slot) => [
@@ -670,28 +670,28 @@ export function OnboardingKitsPage() {
       },
       {
         id: 'onb_rbac_desks',
-        title: `4. Permitted Betterway OS Desks (${selectedMember.effectivePermissionsCount}/${selectedMember.totalPermissionsCount} Owner RBAC Permissions)`,
+        title: `4. Your desks in Betterway OS (${selectedMember.effectivePermissionsCount}/${selectedMember.totalPermissionsCount} permissions)`,
         type: 'table',
         headers: ['Sidebar Folder', 'Desk Count', 'Authorized Workbenches'],
         rows: selectedMember.permittedFolders.map((f) => [
           f.title,
           String(f.deskCount),
-          f.desks.map((d) => `${d.label} (${d.path})`).join(', '),
+          f.desks.map((d) => d.label).join(', '),
         ]),
       },
       {
         id: 'onb_apps',
-        title: '5. Companion Mobile Applications & Live Access Endpoints',
+        title: '5. Phone apps and web address',
         type: 'kv',
         kv: [
           { label: 'Betterway OS (Web)', value: std.osUrl },
           {
             label: 'Mobile App 1 — Betterway OS',
-            value: `${std.mobileApps.betterwayOs.packageId} · v${std.mobileApps.betterwayOs.version} (Build ${std.mobileApps.betterwayOs.build})`,
+            value: `${std.osUrl}/get-app`,
           },
           {
             label: 'Mobile App 2 — Betterway Inside',
-            value: `${std.mobileApps.betterwayInside.packageId} · v${std.mobileApps.betterwayInside.version} (Build ${std.mobileApps.betterwayInside.build})`,
+            value: `${std.osUrl}/get-inside`,
           },
           { label: 'Client Fee Policy', value: std.feePolicy },
         ],
@@ -701,23 +701,23 @@ export function OnboardingKitsPage() {
     if (showOwnerGovernanceTrack) {
       sections.splice(1, 0, {
         id: 'onb_owner_sovereign',
-        title: 'Co-Owner Sovereign Governance Track (Strictly Confidential)',
+        title: 'For the Co-Owners only',
         type: 'bullets',
         bullets: [
-          '2-of-2 Dual-Owner Quorum Approvals (/decisions): Mandatory dual sign-off for record purges, partner payouts, corporate seal attachments, Master Log edits & capital withdrawals.',
-          'Private Fast-Track Lock (/owner-suite): Isolated executive pipeline for confidential HNW & family-office mandates.',
-          'Editable Team Accounts & Passwords (/admin/users): Live runtime control over every seat display name, @betterwaymortgages.ae email, designation, role & password with instant session revocation.',
-          '3-State Individual RBAC Matrix (/admin/roles): Role-level matrix + per-user Allow / Inherit / Deny overrides with Owner-locked anti-escalation.',
-          'Google Workspace & 7-Provider AI Omni-Router (/integrations): Domain SSO enforcement + encrypted LLM keys (Gemini, OpenAI, Anthropic, DeepSeek, Groq, OpenRouter, Custom Gateway) with PDPL PII Shield.',
-          'Company & Staff Document Vault (/company-vault): 12 corporate licences + 11 HR files per employee monitored by 30/60/90-day Unified Expiry Radar.',
-          'FTA VAT 201, MoF PINT-AE & 17-Sheet SHA-256 Master Backups (/finance/year-end, /invoice-designer, /admin/backup).',
+          'Approvals by both Owners: deleting records, partner payouts, company seals, Master Log changes and withdrawals.',
+          'Private clients: a separate list that only the Owners can open.',
+          'Staff accounts: change names, emails, titles, roles and passwords; the person is signed out at once.',
+          'Roles and access: set what each role may open, and allow or block a single person.',
+          'Connections: company email sign-in, the AI helper and other services.',
+          'Company & Staff Document Vault: 12 corporate licences + 11 HR files per employee monitored by 30/60/90-day Unified Expiry Radar.',
+          'VAT return, tax invoices and Excel backups.',
         ],
       });
     }
 
     setStudioDoc({
       title: docTitle,
-      subtitle: `${std.companyName} · Official Onboarding, RBAC Desk Authorization & Operating Guide`,
+      subtitle: `${std.companyName} · Onboarding and Working Guide`,
       docCategory: 'People Operations & Corporate Onboarding',
       referenceCode: `BW-ONB-${selectedMember.empCode}`,
       issueDate: new Date().toISOString().slice(0, 10),
@@ -726,7 +726,7 @@ export function OnboardingKitsPage() {
       clientPhone: formatUaePhone(selectedMember.phone),
       advisorName: std.companyName,
       advisorTitle: `DET Licence ${std.detLicence} · DUL ${std.dulNumber} · ${std.domain}`,
-      executiveSummary: `Official Sovereign DIFC onboarding pack dynamically generated from live Betterway OS database credentials for ${selectedMember.name} (${selectedMember.empCode} · ${selectedMember.roleLabel}). Governs UAE statutory duty schedule (${std.dutySchedule.summary}), mandatory HR Vault uploads, authorized Owner RBAC desks, and Web/Mobile operating standards.`,
+      executiveSummary: `Onboarding pack for ${selectedMember.name} (${selectedMember.empCode} · ${selectedMember.roleLabel}). Governs UAE statutory duty schedule (${std.dutySchedule.summary}), mandatory HR Vault uploads, the desks this person may open, and how we use the web and phone apps.`,
       metrics: [
         { label: 'Employee Code', value: selectedMember.empCode },
         { label: 'Role Tier', value: selectedMember.role },
@@ -867,15 +867,15 @@ export function OnboardingKitsPage() {
     () => [
       {
         id: 'signin-sso-qr',
-        title: '1. Sign-In: Corporate @betterwaymortgages.ae, Google Workspace SSO & QR Scan Login',
-        badge: 'Zero-Trust Auth',
+        title: '1. Signing in',
+        badge: 'Start here',
         link: '/profile',
-        linkLabel: 'Open My Profile & 2FA →',
+        linkLabel: 'Open my profile →',
         steps: [
-          'Corporate Password Login: Sign in at https://os.betterwaymortgages.ae/login using your assigned @betterwaymortgages.ae email and strong password.',
-          'Google Workspace SSO: Click "Continue with Google Workspace" for 1-click OAuth 2.0 sign-in restricted strictly to verified @betterwaymortgages.ae accounts.',
-          'QR Scan Login: On any office desktop, display the Login QR and scan it from your logged-in phone via /qr-approve for passwordless desk pairing.',
-          'TOTP 2FA & Active Sessions: Open /profile to enroll an authenticator app and revoke lost or older device sessions immediately.',
+          'With your password: go to os.betterwaymortgages.ae and use your company email and password.',
+          'With Google: choose Continue with Google and pick your company account.',
+          'With your phone: on an office computer choose QR sign-in, scan the code with your phone and approve it there. Approve only a code you opened yourself.',
+          'In your profile, turn on two-step sign-in and sign out a phone or computer you no longer use.',
         ],
       },
       {
@@ -901,24 +901,24 @@ export function OnboardingKitsPage() {
         link: '/crm',
         linkLabel: 'Open CRM & BW-REF Ledger →',
         steps: [
-          'Stage 1 — Cold Calling & Intake (/cold-calling, /crm): Every qualified prospect mints one immutable BW-REF-YYYY-XXXXXX identifier preserved across the entire deal lifecycle.',
-          'Stage 2 — CBUAE Eligibility & 2–3 Bank Proposal (/mortgage-desk): Stress-test 50% DBR & LTV across 24 UAE banks and export a branded 2–3 bank comparison (with optional Blind Bank Mode).',
-          'Stage 3 — Case Login & 18-Doc Client Vault (/coordinator, /client-vault): Issue encrypted borrower upload links, verify KYC/Salary/AECB/Property files, and dispatch bank info sheets.',
-          'Stage 4 — 12-Step Pipeline to DLD Transfer (/pipeline): Advance seamlessly through Pre-Approval, Panel Valuation, Final Offer Letter (FOL), Developer NOC, Manager Cheques & DLD Trustee Transfer.',
-          'Stage 5 — Commission, Bilingual VAT Invoice & Client Care (/commissions, /invoice-designer, /portal): Settle 50/50 advisor commission splits, issue 5% UAE VAT TRN tax invoices to the bank DSA, and transition the borrower to rate-reset Client Care.',
+          'Stage 1 — Cold Calling & Intake: Every qualified prospect gets one BW-REF number that stays with the client until the end.',
+          'Stage 2 — CBUAE Eligibility & 2–3 Bank Proposal: Stress-test 50% DBR & LTV across 24 UAE banks and export a branded 2–3 bank comparison (with optional Blind Bank Mode).',
+          'Stage 3 — Case Login & 18-Doc Client Vault: Send clients their secure upload link, verify KYC/Salary/AECB/Property files, and dispatch bank info sheets.',
+          'Stage 4 — 12-Step Pipeline to DLD Transfer: Advance seamlessly through Pre-Approval, Panel Valuation, Final Offer Letter (FOL), Developer NOC, Manager Cheques & DLD Trustee Transfer.',
+          'Stage 5 — Commission, Bilingual VAT Invoice & Client Care: Settle 50/50 advisor commission splits, issue 5% UAE VAT TRN tax invoices to the bank DSA, and transition the borrower to rate-reset Client Care.',
         ],
       },
       {
         id: 'studio-customise-ui',
-        title: '4. Per-Element Edit / Hide / Unhide in DocumentPreviewStudio & Customise UI',
-        badge: 'Sovereign Studio',
+        title: '4. Editing documents and the look of your screen',
+        badge: 'Documents',
         link: '/customise-ui',
         linkLabel: 'Open Customise UI →',
         steps: [
-          'DocumentPreviewStudio Controls: Every proposal, calculator sheet, HR dossier, and onboarding kit opens in DocumentPreviewStudio where you can edit any text/table cell inline and toggle visibility of logos, licence headers, KPI strips, notes, or signatures.',
+          'Every proposal, calculator sheet and letter opens in a preview. Click any text to edit it, and hide or show logos, headers, notes and signatures.',
           'Blind Proposal Mode: Mask bank names as "Tier-1 UAE Bank A / B / C" when presenting initial rate structures before mandate sign-off.',
-          'Multi-Format Export: Export any studio packet in 1 click to Print / Chromium PDF, Word (.doc/.docx), Standalone Letterhead HTML, CSV, or WhatsApp executive summary.',
-          'Customise UI (/customise-ui): Switch between Warm DIFC Alabaster Light (#F1EFE9) and Midnight Navy Dark (#070E1A), toggle English LTR / Arabic RTL, and pin favorite desks.',
+          'Save it as PDF or Word, print it, or copy a short summary for WhatsApp.',
+          'Customise UI: Switch between light and dark, toggle English LTR / Arabic RTL, and pin favorite desks.',
         ],
       },
       {
@@ -928,32 +928,32 @@ export function OnboardingKitsPage() {
         link: '/calculators',
         linkLabel: 'Open 12 Calculators →',
         steps: [
-          'Automated EIBOR Sync: Scheduled weekday GST syncs update Overnight, 1M, 3M, 6M & 1Y CBUAE EIBOR benchmarks and 24 Conventional/Islamic lender sheets.',
-          '12 Specialized Calculators (/calculators): Standard EMI, CBUAE Max Loan by 50% DBR, Upfront DLD & Trustee Closing Costs, Buyout / Refinance Break-Even, Early Settlement Cap, Islamic Murabaha/Ijara, Equity Release, Overpayment, Offset, Rent-vs-Buy, Commercial & Multi-Currency FX.',
-          '16 Niche Demo Scenarios (/demo-scenarios): Pre-built resident, non-resident, self-employed, golden-visa, and rescue case studies that launch directly into /mortgage-desk.',
+          'EIBOR rates are updated every working day.',
+          '12 Specialized Calculators: Standard EMI, CBUAE Max Loan by 50% DBR, Upfront DLD & Trustee Closing Costs, Buyout / Refinance Break-Even, Early Settlement Cap, Islamic Murabaha/Ijara, Equity Release, Overpayment, Offset, Rent-vs-Buy, Commercial & Multi-Currency FX.',
+          '16 Niche Demo Scenarios: Pre-built resident, non-resident, self-employed, golden-visa, and rescue case studies that launch directly into Mortgage Desk.',
         ],
       },
       {
         id: 'client-and-company-vaults',
         title: '6. 18-Doc CBUAE Client Vault vs Company & Staff Document Vault',
-        badge: 'Encrypted Vaults',
+        badge: 'Documents',
         link: '/company-vault',
         linkLabel: 'Open Company & Staff Vault →',
         steps: [
-          '18-Doc CBUAE Client Vault (/client-vault): Manages borrower Passport, Visa, Emirates ID, Salary Certificate, 6-Month Bank Statements, Pay Slips, AECB Credit Report, Liability Letters, Title Deed & MOU.',
-          'Company & Staff Document Vault (/company-vault): Houses the 12 statutory UAE corporate licences (DET 1193921, DUL CC5804, MOA, FTA VAT TRN, MOHRE, GDRFA, Commercial Lease, CBUAE/DSA, Chamber, Bank Mandate, Insurance, Stamp Pack) plus 11 HR files per employee.',
+          '18-Doc CBUAE Client Vault: Manages borrower Passport, Visa, Emirates ID, Salary Certificate, 6-Month Bank Statements, Pay Slips, AECB Credit Report, Liability Letters, Title Deed & MOU.',
+          'Company & Staff Document Vault: Houses the 12 statutory UAE corporate licences (DET 1193921, DUL CC5804, MOA, FTA VAT TRN, MOHRE, GDRFA, Commercial Lease, CBUAE/DSA, Chamber, Bank Mandate, Insurance, Stamp Pack) plus 11 HR files per employee.',
           'Unified Expiry Radar: Colour-coded Expired / 30-Day / 60-Day / 90-Day countdown alerts prevent any corporate licence or staff visa/EID lapse.',
         ],
       },
       {
         id: 'ai-omni-pdpl',
-        title: '7. AI Omni-Router Copilot with UAE PDPL PII Shield',
-        badge: 'PDPL Shielded',
+        title: '7. Betterway AI',
+        badge: 'Private',
         link: '/ai',
         linkLabel: 'Open Betterway AI →',
         steps: [
-          '7-Provider AI Omni-Router (/ai): Routes underwriting, bank policy comparison, and Arabic/English drafting queries across Gemini, OpenAI, Anthropic, DeepSeek, Groq, OpenRouter, or Custom Gateway.',
-          'Automatic UAE PDPL Redaction Shield: Strips Emirates ID numbers, passport numbers, IBANs, phone numbers, and borrower emails locally before any external provider call.',
+          'Ask about bank rules, compare offers, or draft letters in English and Arabic.',
+          'ID numbers, passport numbers, bank account numbers, phone numbers and emails are removed before a question is answered. Still, do not type a client’s name.',
         ],
       },
       {
@@ -963,8 +963,8 @@ export function OnboardingKitsPage() {
         link: '/social-media',
         linkLabel: 'Open Social Media Hub →',
         steps: [
-          'Social Media Hub (/social-media): Copy approved campaign captions, publish across LinkedIn, Instagram, TikTok, YouTube, Facebook, X & Snapchat, mark each platform posted, and submit advisor video reels for compliance approval.',
-          'Betterway Mortgage Academy (/academy): Complete CBUAE regulatory video masterclasses, download presentation decks, pass module quizzes, and mint your verifiable Capstone Completion Certificate.',
+          'Social Media Hub: Copy approved campaign captions, publish across LinkedIn, Instagram, TikTok, YouTube, Facebook, X & Snapchat, mark each platform posted, and submit advisor video reels for compliance approval.',
+          'Betterway Mortgage Academy: Complete CBUAE regulatory video masterclasses, download presentation decks, pass the short tests, and earn your certificate.',
         ],
       },
     ],
@@ -987,10 +987,10 @@ export function OnboardingKitsPage() {
     <CorporatePageTransition className="space-y-5 min-w-0">
       <div data-testid="onboarding-kits-page" className="space-y-5 min-w-0">
         <PageHeader
-          eyebrow="Sovereign DIFC People & Brand Enablement"
-          title="Onboarding & Digital Asset Kits Hub"
-          subtitle={`Live database-driven role onboarding kits, Betterway OS Web & Mobile operating manuals, and 1-click personal brand assets · DET ${BW_DET_LICENCE} · DUL ${BW_DUL_NUMBER}.`}
-          badge={<StatusPill label="Live DB Synced · Zero Static Names" tone="emerald" />}
+          eyebrow="Welcome to Betterway"
+          title="Onboarding and brand kits"
+          subtitle={`A welcome guide for each role, how to use the web and phone apps, and your personal card, badge and signature · DET ${BW_DET_LICENCE} · DUL ${BW_DUL_NUMBER}.`}
+          badge={<StatusPill label="Always up to date" tone="emerald" />}
           actions={
             <div className="flex flex-wrap gap-2">
               <CorporateActionButton
@@ -1040,12 +1040,12 @@ export function OnboardingKitsPage() {
             tone="emerald"
           />
           <MetricTile
-            label="Granted RBAC Desks"
+            label="Desks you can open"
             value={`${totalPermittedDesks} Desks`}
             hint={
               selectedMember
-                ? `${selectedMember.effectivePermissionsCount}/${selectedMember.totalPermissionsCount} Owner RBAC Permissions`
-                : 'Live RBAC Policy'
+                ? `${selectedMember.effectivePermissionsCount}/${selectedMember.totalPermissionsCount} permissions`
+                : 'Set by the Owners'
             }
             tone="gold"
           />
@@ -1137,10 +1137,10 @@ export function OnboardingKitsPage() {
                   <Lock className="w-4 h-4 text-[#0E6954] shrink-0" />
                   <div className="min-w-0">
                     <div className="font-bold truncate">
-                      Personal Seat Scope: {selectedMember?.name} ({selectedMember?.empCode})
+                      Your guide: {selectedMember?.name} ({selectedMember?.empCode})
                     </div>
                     <div className="text-[11px] text-[var(--bwos-muted,#516075)] truncate">
-                      Synced live to your @betterwaymortgages.ae account &amp; Owner RBAC policy.
+                      Shows only your own account and the desks you can open.
                     </div>
                   </div>
                 </div>
@@ -1167,12 +1167,12 @@ export function OnboardingKitsPage() {
             },
             {
               id: 'mobile-os',
-              label: `3. Betterway OS App (v${osApp?.version || '4.11.0'})`,
+              label: `3. Betterway OS App (v${osApp?.version || '4.11.1'})`,
               icon: <Smartphone className="w-3.5 h-3.5" />,
             },
             {
               id: 'mobile-inside',
-              label: `4. Betterway Inside (v${insideApp?.version || '1.3.5'})`,
+              label: `4. Betterway Inside (v${insideApp?.version || '1.3.6'})`,
               icon: <PhoneCall className="w-3.5 h-3.5" />,
             },
             {
@@ -1274,8 +1274,8 @@ export function OnboardingKitsPage() {
             {/* Dedicated Co-Owner Sovereign Governance Track (STRICTLY Owner-Only!) */}
             {showOwnerGovernanceTrack && (
               <SectionCard
-                title="Co-Owner Sovereign Governance Track (Tier-1 Supreme Clearance)"
-                subtitle="Exclusive dual-partner operating controls across 2-of-2 quorum, Private Fast-Track, team credentials, 3-state RBAC, Vault Radar, VAT 201 & 17-sheet backups"
+                title="For the Co-Owners only"
+                subtitle="Approvals, private clients, staff accounts, access, document expiry, VAT and backups"
                 actions={<Crown className="w-4 h-4 text-[#D7B158]" />}
               >
                 <div
@@ -1284,52 +1284,52 @@ export function OnboardingKitsPage() {
                 >
                   {[
                     {
-                      title: '1. 2-of-2 Quorum Approvals',
+                      title: '1. Approvals by both Owners',
                       desc: 'Dual Co-Owner sign-off required for permanent deletions, partner agency payouts, corporate seal attachment, Master Log changes & withdrawals.',
                       to: '/decisions',
-                      cta: 'Open /decisions →',
+                      cta: 'Open →',
                     },
                     {
-                      title: '2. Private Fast-Track Lock',
-                      desc: 'Confidential executive pipeline isolating HNW, royal & family-office mortgage mandates under direct Co-Owner custody.',
+                      title: '2. Private clients',
+                      desc: 'A separate list of confidential clients that only the Co-Owners can open.',
                       to: '/owner-suite',
-                      cta: 'Open /owner-suite →',
+                      cta: 'Open →',
                     },
                     {
-                      title: '3. Editable Team Accounts & Passwords',
+                      title: '3. Staff accounts',
                       desc: 'Edit any seat display name, @betterwaymortgages.ae email, role, title & password anytime — Onboarding Kits & Digital Cards update live.',
                       to: '/admin/users',
-                      cta: 'Open /admin/users →',
+                      cta: 'Open →',
                     },
                     {
-                      title: '4. 3-State Individual RBAC Matrix',
-                      desc: 'Control 7 corporate roles plus per-user Allow / Inherit / Deny overrides with fail-closed Owner-locked anti-escalation.',
+                      title: '4. Roles and access',
+                      desc: 'Set what each of the 7 roles may open, and allow or block a single person.',
                       to: '/admin/roles',
-                      cta: 'Open /admin/roles →',
+                      cta: 'Open →',
                     },
                     {
-                      title: '5. Google Workspace & 7-AI Omni-Router',
-                      desc: 'Administer @betterwaymortgages.ae OAuth SSO and encrypted keys across Gemini, OpenAI, Anthropic, DeepSeek, Groq, OpenRouter & Custom Gateway.',
+                      title: '5. Connections',
+                      desc: 'Company email sign-in, the AI helper and other connected services.',
                       to: '/integrations',
-                      cta: 'Open /integrations →',
+                      cta: 'Open →',
                     },
                     {
                       title: '6. Company & Staff Vault Expiry Radar',
                       desc: '12 statutory UAE corporate licences (DET 1193921, DUL CC5804, VAT, MOHRE) + 11 staff HR files tracked at 30/60/90 days.',
                       to: '/company-vault',
-                      cta: 'Open /company-vault →',
+                      cta: 'Open →',
                     },
                     {
-                      title: '7. FTA VAT 201 & MoF PINT-AE',
-                      desc: 'Quarterly UAE 5% VAT 201 return consolidation, bilingual AR/EN TRN tax invoicing, bank statement matching & GoAML XML.',
+                      title: '7. VAT return and tax invoices',
+                      desc: 'Quarterly VAT return, tax invoices in English and Arabic, and matching of bank statements.',
                       to: '/finance/year-end',
                       cta: 'Open VAT 201 Desk →',
                     },
                     {
-                      title: '8. 17-Sheet SHA-256 Master Backups',
-                      desc: 'Automated daily 00:00 GST encrypted cloud backups plus on-demand 17-sheet Excel corporate ledger export.',
+                      title: '8. Backups',
+                      desc: 'A backup every night, and an Excel copy whenever you want one.',
                       to: '/admin/backup',
-                      cta: 'Open /admin/backup →',
+                      cta: 'Open →',
                     },
                   ].map((item) => (
                     <div
@@ -1400,12 +1400,12 @@ export function OnboardingKitsPage() {
               </div>
             </SectionCard>
 
-            {/* Required HR Vault Uploads + Exact Permitted Desks Granted by Owner RBAC */}
+            {/* Required HR Vault Uploads + Exact Desks you can open */}
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
               <div className="xl:col-span-6 min-w-0">
                 <SectionCard
                   title={`Required UAE HR Vault Uploads (${std?.hrVaultChecklist.length || 11} Slots)`}
-                  subtitle="Upload clear PDF/JPG scans in /company-vault for MOHRE, GDRFA, DHA & CBUAE compliance"
+                  subtitle="Upload clear PDF/JPG scans in Company & Staff Vault for MOHRE, GDRFA, DHA & CBUAE compliance"
                   actions={
                     <Link to={`/company-vault?tab=staff&staffId=${selectedMember.id}`}>
                       <CorporateActionButton variant="primary" size="sm" icon={<FolderLock className="w-3.5 h-3.5" />}>
@@ -1441,8 +1441,8 @@ export function OnboardingKitsPage() {
 
               <div className="xl:col-span-6 min-w-0">
                 <SectionCard
-                  title={`Permitted Desks Granted by Owner RBAC (${totalPermittedDesks} Desks)`}
-                  subtitle={`${selectedMember.effectivePermissionsCount} of ${selectedMember.totalPermissionsCount} granular permissions active for ${selectedMember.name}`}
+                  title={`Desks you can open (${totalPermittedDesks} Desks)`}
+                  subtitle={`${selectedMember.effectivePermissionsCount} of ${selectedMember.totalPermissionsCount} permissions for ${selectedMember.name}`}
                   actions={<ShieldCheck className="w-4 h-4 text-[#0E6954]" />}
                 >
                   <div
@@ -1564,7 +1564,7 @@ export function OnboardingKitsPage() {
         )}
 
         {/* ================================================================= */}
-        {/* TAB 3: MOBILE APP 1 GUIDE — BETTERWAY OS (v4.11.0)                 */}
+        {/* TAB 3: MOBILE APP 1 GUIDE — BETTERWAY OS (v4.11.1)                 */}
         {/* ================================================================= */}
         {activeTab === 'mobile-os' && (
           <div data-testid="onboarding-panel-mobile-os" className="space-y-5 min-w-0">
@@ -1573,17 +1573,16 @@ export function OnboardingKitsPage() {
                 <div className="lg:col-span-8 flex flex-wrap sm:flex-nowrap items-start gap-4 min-w-0">
                   <img
                     src={osApp?.iconUrl || '/brand/betterway-os-ios-icon-3d.png'}
-                    alt="Betterway OS 3D App Icon"
+                    alt="Betterway OS"
                     className="w-20 h-20 sm:w-24 sm:h-24 rounded-[22px] border border-[#D7B158]/45 shadow-lg bg-[#070E1A] shrink-0 object-cover"
                   />
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusPill label={osApp?.packageId || 'com.betterwaymortgages.os'} tone="navy" />
-                      <StatusPill label={`v${osApp?.version || '4.11.0'} · Build ${osApp?.build || 62}`} tone="gold" />
-                      <StatusPill label="Android APK + iOS Safari PWA" tone="emerald" />
+                      <StatusPill label={`Version ${osApp?.version || '4.11.1'}`} tone="gold" />
+                      <StatusPill label="Android and iPhone" tone="emerald" />
                     </div>
                     <h2 className="text-xl font-bold">
-                      Mobile App 1 — Betterway OS Companion ({osApp?.packageId || 'com.betterwaymortgages.os'})
+                      Betterway OS on your phone
                     </h2>
                     <p className="text-xs text-[var(--bwos-muted,#516075)] leading-relaxed">
                       Executive &amp; field mortgage operating app for Co-Owner 2-of-2 biometric approvals, Advisor Desk,
@@ -1592,17 +1591,17 @@ export function OnboardingKitsPage() {
                     <div className="flex flex-wrap gap-2 pt-1">
                       <a href={osApp?.apkDownloadPath || '/api/public/app/apk'} target="_blank" rel="noreferrer">
                         <CorporateActionButton variant="primary" size="sm" icon={<Download className="w-3.5 h-3.5" />}>
-                          Download Signed APK (v{osApp?.version || '4.11.0'})
+                          Download for Android
                         </CorporateActionButton>
                       </a>
                       <Link to="/get-app">
                         <CorporateActionButton variant="secondary" size="sm" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                          Open /get-app Install Page
+                          Install page
                         </CorporateActionButton>
                       </Link>
                       <Link to="/mobile-apps">
                         <CorporateActionButton variant="ghost" size="sm" icon={<Smartphone className="w-3.5 h-3.5" />}>
-                          Mobile Deployments Hub
+                          Mobile apps
                         </CorporateActionButton>
                       </Link>
                     </div>
@@ -1630,16 +1629,16 @@ export function OnboardingKitsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 text-xs">
               {[
                 {
-                  title: '1. Installation & First Sign-In',
-                  body: 'Scan the QR above (or visit /get-app on Android), install the signed Betterway corporate APK, sign in with your @betterwaymortgages.ae credentials, and enable FaceID / Fingerprint device unlock.',
+                  title: '1. Install and sign in',
+                  body: 'Scan the code above with your phone, install the app, sign in with your company email, and turn on face or fingerprint unlock.',
                 },
                 {
-                  title: '2. Role-Adaptive Navigation Tabs',
-                  body: 'Bottom navigation adapts automatically to your Owner RBAC tier: Command / Today, Approvals / Tasks, 12-Step Pipeline, and Team / Me — showing strictly the modules permitted for your seat.',
+                  title: '2. The tabs at the bottom',
+                  body: 'Today, Tasks, Pipeline and Team. You only see what your role can open.',
                 },
                 {
-                  title: '3. 2-of-2 Biometric Owner Approvals',
-                  body: 'Co-Owners receive real-time push alerts for pending 2-of-2 quorum items (deletions, seals, partner payouts, Master Log) and approve or reject with hardware biometric verification.',
+                  title: '3. Owner approvals',
+                  body: 'Co-Owners get an alert for each item that needs both of them, and approve or reject it with face or fingerprint.',
                 },
                 {
                   title: '4. Mobile Advisor Desk & BW-REF Lookup',
@@ -1662,8 +1661,8 @@ export function OnboardingKitsPage() {
                   body: 'Log geo-verified developer briefings, bank branch signings, and DLD Trustee escorts with live GPS timestamps — plus a 1-tap SOS alert to leadership if assistance is required.',
                 },
                 {
-                  title: '9. Social Media Hub & Single-Latest OTA Updates',
-                  body: 'Copy approved 7-platform post packs, submit field video reels for review, and check /api/public/app/info inside Settings so every device stays on the single current v4.11.0+ release.',
+                  title: '9. Social Media Hub and updates',
+                  body: 'Copy approved 7-platform post packs, send in your videos for review, and update the app when it tells you a new version is ready.',
                 },
               ].map((card) => (
                 <div
@@ -1677,8 +1676,8 @@ export function OnboardingKitsPage() {
             </div>
 
             <SectionCard
-              title="iPhone & iPad Apple Safari PWA Installation (15-Second Setup)"
-              subtitle="Full-screen iOS installation with sculpted 3D Betterway OS icon & Web Push notifications"
+              title="iPhone and iPad"
+              subtitle="Add Betterway OS to your home screen"
             >
               <ol className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                 <li className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
@@ -1688,7 +1687,7 @@ export function OnboardingKitsPage() {
                   <strong>Step 2:</strong> Tap the <strong>Share</strong> button in the Safari toolbar and choose <strong>Add to Home Screen</strong>.
                 </li>
                 <li className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
-                  <strong>Step 3:</strong> Launch <strong>Betterway OS</strong> from your Home Screen with its 3D gold-emerald icon and sign in with @betterwaymortgages.ae.
+                  <strong>Step 3:</strong> Launch <strong>Betterway OS</strong> from your Home Screen and sign in with your company email.
                 </li>
               </ol>
             </SectionCard>
@@ -1696,7 +1695,7 @@ export function OnboardingKitsPage() {
         )}
 
         {/* ================================================================= */}
-        {/* TAB 4: MOBILE APP 2 GUIDE — BETTERWAY INSIDE (v1.3.5)             */}
+        {/* TAB 4: MOBILE APP 2 GUIDE — BETTERWAY INSIDE (v1.3.6)             */}
         {/* ================================================================= */}
         {activeTab === 'mobile-inside' && (
           <div data-testid="onboarding-panel-mobile-inside" className="space-y-5 min-w-0">
@@ -1705,36 +1704,34 @@ export function OnboardingKitsPage() {
                 <div className="lg:col-span-8 flex flex-wrap sm:flex-nowrap items-start gap-4 min-w-0">
                   <img
                     src={insideApp?.iconUrl || '/brand/betterway-inside-ios-icon-3d.png'}
-                    alt="Betterway Inside 3D App Icon"
+                    alt="Betterway Inside"
                     className="w-20 h-20 sm:w-24 sm:h-24 rounded-[22px] border border-[#D7B158]/45 shadow-lg bg-[#070E1A] shrink-0 object-cover"
                   />
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusPill label={insideApp?.packageId || 'com.betterwaymortgages.inside'} tone="navy" />
-                      <StatusPill label={`v${insideApp?.version || '1.3.5'} · Build ${insideApp?.build || 12}`} tone="gold" />
-                      <StatusPill label="Always-On Dialer & LiveKit HD" tone="emerald" />
+                      <StatusPill label={`Version ${insideApp?.version || '1.3.6'}`} tone="gold" />
+                      <StatusPill label="Chat, calls and alerts" tone="emerald" />
                     </div>
                     <h2 className="text-xl font-bold">
-                      Mobile App 2 — Betterway Inside ({insideApp?.packageId || 'com.betterwaymortgages.inside'})
+                      Betterway Inside on your phone
                     </h2>
                     <p className="text-xs text-[var(--bwos-muted,#516075)] leading-relaxed">
-                      Dedicated native Kotlin foreground communications &amp; vault companion: always-on SSE live alerts,
-                      lock-screen LiveKit HD voice/video calls, Zadarma Cloud PBX softphone, WhatsApp inbox &amp; FLAG_SECURE Client Vault.
+                      Team chat and calls, live alerts, client messages and the protected client list, always at hand.
                     </p>
                     <div className="flex flex-wrap gap-2 pt-1">
                       <a href={insideApp?.apkDownloadPath || '/api/public/inside/apk'} target="_blank" rel="noreferrer">
                         <CorporateActionButton variant="obsidian" size="sm" icon={<Download className="w-3.5 h-3.5" />}>
-                          Download Inside APK (v{insideApp?.version || '1.3.5'})
+                          Download for Android
                         </CorporateActionButton>
                       </a>
                       <Link to="/inside">
                         <CorporateActionButton variant="gold" size="sm" icon={<PhoneCall className="w-3.5 h-3.5" />}>
-                          Launch /inside Web Desk
+                          Open in browser
                         </CorporateActionButton>
                       </Link>
                       <Link to="/get-inside">
                         <CorporateActionButton variant="secondary" size="sm" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                          Open /get-inside Page
+                          Install page
                         </CorporateActionButton>
                       </Link>
                     </div>
@@ -1762,27 +1759,27 @@ export function OnboardingKitsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               {[
                 {
-                  title: '1. Android Battery Optimization Exemption & BwLiveService',
-                  body: 'On first launch, grant Notifications, Microphone/Camera, and set Battery Usage to "Unrestricted". This keeps the native Kotlin BwLiveService foreground SSE stream connected 24/7 with automatic live-ack event deduplication so zero calls or lead assignments are missed.',
+                  title: '1. Allow it to stay on',
+                  body: 'The first time you open it, allow notifications, microphone and camera, and set battery use to “Unrestricted”, so that you do not miss a call or a new lead.',
                 },
                 {
-                  title: '2. Lock-Screen Incoming LiveKit HD Voice & Video Calls',
-                  body: 'Incoming team & executive calls trigger IncomingCallActivity directly over the Android lock screen with full-screen ringtone & 1-swipe Answer/Decline, powered by calls.betterwaymortgages.ae WebRTC & TURN.',
+                  title: '2. Calls on the lock screen',
+                  body: 'Team calls ring even when the phone is locked. Answer or decline with one swipe.',
                 },
                 {
-                  title: '3. Zadarma Cloud PBX Softphone & Call Recordings',
-                  body: 'Dial UAE borrowers and bank RMs directly from your corporate PBX extension, log call outcomes to the borrower BW-REF timeline automatically, and replay compliance call recordings.',
+                  title: '3. Calling clients',
+                  body: 'Call clients and banks from the company line and note the outcome on the client’s file. Marketing calls: 9 am to 6 pm only, never to numbers on the Do Not Call list.',
                 },
                 {
-                  title: '4. WhatsApp Business & External Lines Inbox',
-                  body: 'Respond to inbound borrower WhatsApp enquiries and external messaging channels from a unified team inbox using pre-approved CBUAE disclosure templates.',
+                  title: '4. WhatsApp messages',
+                  body: 'Answer client WhatsApp messages from the team inbox, with approved texts.',
                 },
                 {
-                  title: '5. FLAG_SECURE Screenshot-Protected Client Vault & Lead Assignment',
-                  body: 'Confidential Client Vault screens enforce hardware Android FLAG_SECURE protection — blocking screenshots, screen recording, and recent-apps thumbnails when viewing masked HNW leads or KYC files.',
+                  title: '5. Protected client list',
+                  body: 'Screenshots and screen recording are blocked while client details are on screen.',
                 },
                 {
-                  title: '6. Inline Notification Reply, Social Media Hub & Mobile Academy',
+                  title: '6. Quick replies, social media and Academy',
                   body: 'Reply to internal team @mentions directly from the notification shade, mark daily 7-platform Social Media Hub campaigns posted, and stream Betterway Mortgage Academy lessons on the move.',
                 },
               ].map((card) => (
@@ -1797,11 +1794,11 @@ export function OnboardingKitsPage() {
             </div>
 
             <SectionCard
-              title="iPhone & iPad Dedicated Betterway Inside PWA Setup"
-              subtitle="Automatically serves inside-manifest.webmanifest with the dedicated 3D Betterway Inside icon"
+              title="iPhone and iPad"
+              subtitle="Add Betterway Inside to your home screen"
             >
               <div className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] text-xs leading-relaxed">
-                On iPhone or iPad, open <span className="font-mono font-bold text-[#0E6954]">https://os.betterwaymortgages.ae/inside</span> in <strong>Safari</strong> → tap <strong>Share</strong> → <strong>Add to Home Screen</strong>. Betterway OS automatically injects the dedicated <strong>Betterway Inside</strong> manifest and 3D icon alongside your main Betterway OS app.
+                On iPhone or iPad, open <span className="font-mono font-bold text-[#0E6954]">https://os.betterwaymortgages.ae/inside</span> in <strong>Safari</strong> → tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.
               </div>
             </SectionCard>
           </div>
@@ -1861,11 +1858,11 @@ export function OnboardingKitsPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div className="lg:col-span-6 min-w-0">
                 <SectionCard
-                  title="1. Studio DIFC Portrait & 1080×1080 Square Avatar"
+                  title="1. Portrait and square avatar"
                   subtitle={
                     selectedMember.avatarUrl
-                      ? 'Regenerated DIFC studio portrait + framed 1080×1080 corporate avatar'
-                      : 'Sovereign DIFC monogram avatar (automatically upgrades when studio portrait is present)'
+                      ? 'Studio portrait and framed 1080×1080 avatar'
+                      : 'Initials avatar, replaced when a portrait is added'
                   }
                   actions={<ImageIcon className="w-4 h-4 text-[#0E6954]" />}
                 >
@@ -1880,7 +1877,7 @@ export function OnboardingKitsPage() {
                     <div className="space-y-2.5 text-xs">
                       <div className="font-bold">Ready for Google Workspace, Slack, WhatsApp Business &amp; LinkedIn</div>
                       <p className="text-[11px] text-[var(--bwos-muted,#516075)] leading-relaxed">
-                        High-DPI 1080×1080 PNG rendered live from {selectedMember.name}&apos;s database profile.
+                        A square picture (1080 × 1080) made from {selectedMember.name}&apos;s profile.
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <CorporateActionButton
@@ -2046,7 +2043,7 @@ export function OnboardingKitsPage() {
 
             {/* Asset 3: Executive Alabaster Cotton Business Card */}
             <SectionCard
-              title="3. Executive Alabaster Cotton Business Card — 600gsm Warm DIFC Stock"
+              title="3. Executive Alabaster Cotton Business Card — 600gsm cotton stock"
               subtitle="CR80 1050×662 Alabaster & Sovereign Emerald front and QR back"
               actions={<Award className="w-4 h-4 text-[#0E6954]" />}
             >

@@ -15,10 +15,10 @@ import { useLiveConnected } from '@/lib/live';
 import { deliveryHealth, registerForPush, type DeliveryHealth } from '@/lib/push';
 import { Brand, space, useTheme } from '@/lib/theme';
 
-/** Displays "Version 1.3.5 (build 14)" so staff and IT can verify the installed Betterway Inside build. */
+/** Displays "Version 1.3.6 (build 15)" so staff and IT can verify the installed Betterway Inside build. */
 function appVersionText(): string {
   const cfg = Constants.expoConfig;
-  const version = cfg?.version ?? '1.3.5';
+  const version = cfg?.version ?? '1.3.6';
   const build = Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 9;
   return `Version ${version}${build ? ` (build ${build})` : ''}`;
 }
@@ -73,21 +73,15 @@ export default function Me() {
           </Txt>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
             <Pill label={user.role} tone={t.brand} />
-            <Pill label={live ? 'Live SSE Active' : 'Reconnecting…'} tone={live ? t.success : t.warning} />
+            <Pill label={live ? 'Connected' : 'Reconnecting…'} tone={live ? t.success : t.warning} />
           </View>
         </LinearGradient>
 
         <UpdateBanner />
 
-        <SectionTitle>My line & live status</SectionTitle>
+        <SectionTitle>Connection</SectionTitle>
         <Card style={{ marginHorizontal: 18, borderRadius: 24, gap: space.md }}>
           <Row label="Live connection" ok={live} text={live ? 'Connected to Betterway OS' : 'Reconnecting…'} />
-          <Row
-            label="Cloud PBX"
-            ok={line.pbx_configured && Boolean(line.extension)}
-            text={line.extension ? `Ext ${line.extension.number}` : line.pbx_configured ? 'No extension yet' : 'Ready'}
-          />
-          <Row label="SMS gateway" ok={line.sms_enabled} text={line.sms_enabled ? 'Available' : 'Unavailable'} />
           {eibor?.threeMonth ? (
             <Row label="3M EIBOR" ok text={`${Number(eibor.threeMonth).toFixed(2)}%`} />
           ) : null}
@@ -155,6 +149,12 @@ export default function Me() {
             subtitle="Betterway Mortgage Broker L.L.C (DET 1193921)"
             left={<Icon name="shield" size={22} color={Brand.gold} />}
             onPress={() => void Linking.openURL(`${getActiveApiBaseUrl()}/privacy`)}
+          />
+          <ListRow
+            title="Terms of use and notices"
+            subtitle="Ownership, your licence and third-party notices"
+            left={<Icon name="doc" size={22} color={t.textMuted} />}
+            onPress={() => void Linking.openURL(`${getActiveApiBaseUrl()}/legal`)}
           />
           <ListRow
             title="Sign out"

@@ -13,7 +13,7 @@ You have two ways to connect LiveKit:
    - **WebSocket URL** (e.g. `wss://betterway-os-xxxx.livekit.cloud`)
    - **API Key** (e.g. `APIxxxxxxxxxxxx`)
    - **API Secret**
-3. In Betterway OS, go to **Admin → Integrations → LiveKit**, paste the 3 values, and save; or set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` in `.env` (Lightsail Stack A) or AWS Secrets Manager `BW_SECRETS_JSON` (ECS Stack B). Environment variables take precedence over stored settings.
+3. Set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` on the server: the Cloud Run service (keep the last two in Secret Manager), or `.env` / AWS Secrets Manager in the two other setups. There is no screen for them in Betterway OS.
 
 ---
 
@@ -35,4 +35,4 @@ Requirements: Linux host with a public IPv4 (2 vCPU / 4 GB RAM handles dozens of
    ./setup.sh calls.betterwaymortgages.ae turn.betterwaymortgages.ae
    docker compose up -d
    ```
-4. Copy the printed `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` into **Admin → Integrations → LiveKit**, `.env`, or AWS Secrets Manager `BW_SECRETS_JSON`.
+4. Copy the printed `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` into the server's variables, as in option A, step 3.

@@ -104,10 +104,8 @@ try {
   await waitForHealth(baseUrl)
   const healthRes = await fetch(`${baseUrl}/api/health`)
   const healthJson = await healthRes.json()
-  assert.equal(healthJson?.v1BaseModel?.version, '1.0.0', '/api/health must expose v1BaseModel.version = 1.0.0')
-  assert.equal(healthJson?.v1BaseModel?.tag, 'v1.0.0-base-model', '/api/health must expose v1BaseModel.tag')
-  assert.equal(healthJson?.v1BaseModel?.branch, 'base/v1-locked', '/api/health must expose v1BaseModel.branch')
-  assert.equal(healthJson?.v1BaseModel?.commit, '5d99a44', '/api/health must expose v1BaseModel.commit')
+  assert.equal(healthJson?.status, 'operational')
+  assert.equal(healthJson?.v1BaseModel, undefined, 'a stranger learns nothing about how the system is built')
 
   const executablePath = resolveBrowserExecutable()
   browser = await chromium.launch({
@@ -486,7 +484,7 @@ try {
   await page.goto(`${baseUrl}/ai`, { waitUntil: 'networkidle' })
   await page.waitForSelector('[data-testid="ai-omni-picker-bar"]', { timeout: 10000 })
   const aiText = await page.locator('body').innerText()
-  assert.ok(aiText.includes('Betterway AI Copilot') && aiText.includes('PDPL Shield'), '/ai must render AI Omni-Route Copilot & PDPL Shield')
+  assert.ok(aiText.includes('Betterway AI Copilot') && aiText.includes('Personal details hidden'), '/ai must render the assistant and say that personal details are hidden')
   assertNoForbiddenText(aiText, '/ai')
 
   // 10b. Wave 3 Studios: /word-studio, /document-tools, /utilities, /digital-cards, /invoice-designer, /expenses, /reception-qr/poster
@@ -510,17 +508,17 @@ try {
   // 10c. Wave 4 Executive, HR, RBAC, Meetings, Partners, Website Studio, 9-Tab CRM & Demo Scenarios
   const wave4Checks = [
     { path: '/owner-suite', expectText: 'Day-by-Day Executive Operations Matrix' },
-    { path: '/team', expectText: '360° Staff HR Dossiers' },
+    { path: '/team', expectText: 'Team and staff files' },
     { path: '/admin/roles', expectText: 'Roles & Access by Department' },
-    { path: '/meetings', expectText: 'WebRTC Video Room' },
+    { path: '/meetings', expectText: 'Team meetings' },
     { path: '/partner-agents', expectText: 'Partner Real Estate Agencies' },
-    { path: '/website-studio', expectText: '6-Tab Website CMS Studio' },
+    { path: '/website-studio', expectText: 'Website Studio' },
     { path: '/crm', expectText: 'CRM Hub & Permanent BW-REF Ledger' },
     { path: '/demo-scenarios', expectText: '16 UAE Mortgage Demo Scenarios' },
     { path: '/social-media', expectText: 'Social Media Hub' },
-    { path: '/mobile-apps', expectText: 'Current Latest Deployment Only' },
+    { path: '/mobile-apps', expectText: 'Betterway OS and Betterway Inside' },
     { path: '/company-vault', expectText: 'Company & Staff Document Vault' },
-    { path: '/admin/settings', expectText: 'Standard UAE Company Systems & Settings' },
+    { path: '/admin/settings', expectText: 'Company details and UAE rules' },
   ]
   for (const w4 of wave4Checks) {
     await page.goto(`${baseUrl}${w4.path}`, { waitUntil: 'networkidle' })
@@ -581,7 +579,7 @@ try {
   await page.goto(`${baseUrl}/meetings`, { waitUntil: 'networkidle' })
   const [mtgRes] = await Promise.all([
     page.waitForResponse(r => r.url().includes('/api/v1/meetings') && r.request().method() === 'POST'),
-    page.click('button:has-text("Start Instant Meeting Room")'),
+    page.click('button:has-text("Start a meeting now")'),
   ])
   assert.equal(mtgRes.status(), 201, 'Instant Meeting Room POST must return HTTP 201')
   await page.waitForFunction(() => document.body.innerText.includes('BW-MTG-'), { timeout: 6000 })
@@ -606,8 +604,8 @@ try {
   )
   assertNoForbiddenText(await page.locator('body').innerText(), '/inside')
 
-  // 12. /get-app, /get-inside, /privacy
-  for (const pubPath of ['/get-app', '/get-inside', '/privacy']) {
+  // 12. /get-app, /get-inside, /privacy, /legal
+  for (const pubPath of ['/get-app', '/get-inside', '/privacy', '/legal']) {
     await page.goto(`${baseUrl}${pubPath}`, { waitUntil: 'networkidle' })
     const txt = await page.locator('body').innerText()
     assert.ok(txt.includes('Betterway'), `${pubPath} must render Betterway branding`)

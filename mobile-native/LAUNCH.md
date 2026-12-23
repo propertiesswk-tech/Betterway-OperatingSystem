@@ -1,8 +1,8 @@
 # Launching Betterway OS on Google Play (`com.betterwaymortgages.os`)
 
-Betterway OS Mobile (v4.2.0, Android `versionCode 50`, `minSdkVersion 26`, `targetSdkVersion 36`, URI scheme `betterwayos://`) connects exclusively to `https://os.betterwaymortgages.ae` (`app.json` → `extra.apiBaseUrl` and `src/lib/server-trust.ts`). No other host is compiled in, and the sign-in screen exposes no server switcher.
+Betterway OS Mobile (v4.11.1, Android `versionCode 64`, `minSdkVersion 26`, `targetSdkVersion 36`, URI scheme `betterwayos://`) connects exclusively to `https://os.betterwaymortgages.ae` (`app.json` → `extra.apiBaseUrl` and `src/lib/server-trust.ts`). No other host is compiled in, and the sign-in screen exposes no server switcher.
 
-Team chat, client WhatsApp lines, and VoIP calling live in the standalone **Betterway Inside** Android app; Betterway OS links directly to it from Utilities.
+Team chat, client WhatsApp messages, and voice and video calling live in the standalone **Betterway Inside** Android app; Betterway OS links directly to it from Home and Utilities.
 
 ## 1. Google Play Store Listing & Compliance
 
@@ -13,16 +13,19 @@ Team chat, client WhatsApp lines, and VoIP calling live in the standalone **Bett
 | Category | Business |
 | Audience | Authorized internal mortgage brokerage staff (18+, work account required) |
 | Privacy Policy URL | `https://os.betterwaymortgages.ae/privacy` |
+| Terms and copyright | `https://os.betterwaymortgages.ae/legal` |
+| Contact email | `info@betterwaymortgages.ae` |
 | Account Deletion | Managed via the Office Administrator role (`https://os.betterwaymortgages.ae/privacy`) |
 | Store Assets | `store/icon-512.png` (512 × 512 PNG) and `store/feature-graphic-1024x500.png` (1024 × 500 PNG) |
 
 ## 2. Permissions & Play Console Declarations
 
-- `CAMERA`: Reception QR check-in and multi-page document scan to PDF.
+- `CAMERA`: Reception QR check-in, multi-page document scan to PDF, and photos added to cases, tasks and enquiries.
+- `RECORD_AUDIO` / `MODIFY_AUDIO_SETTINGS` / `BLUETOOTH_CONNECT`: Voice messages and calls, started by the user.
 - `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`: Foreground geofence verification at office check-in and GPS-pinned field visits (no background location permission requested in store builds).
 - `USE_BIOMETRIC` / `USE_FINGERPRINT`: App unlock and biometric confirmation for Dual-Owner approvals.
 - `POST_NOTIFICATIONS`: Approvals, bank case handoffs, task assignments, and attendance alerts.
-- `USE_FULL_SCREEN_INTENT` & `FOREGROUND_SERVICE_*`: Declared under Play Console calling category for native LiveKit / CallKit voice and video bridges.
+- `USE_FULL_SCREEN_INTENT`, `MANAGE_OWN_CALLS` & `FOREGROUND_SERVICE_*` (phone call, microphone, camera): Declared under Play Console calling category for native LiveKit / CallKit voice and video bridges.
 
 ## 3. Firebase Push & Release Signing
 
@@ -43,10 +46,11 @@ Use `--profile preview` to generate an installable APK for internal QA across Ow
 
 ## 5. Pre-Release Verification Checklist (Role-Based)
 
-- Sign in as an **Owner** account: verify `Command`, `Approvals`, `Pipeline`, and `Team` tabs (Inbox hidden), biometric approval gating, and 2-of-2 Dual-Owner status.
-- Sign in as a **Management** account (Team Manager / Operations Manager / Office Admin): verify `Today`, `Tasks`, `Pipeline`, and `Team` tabs.
-- Sign in as an **Advisor / Staff** account: verify `Today`, `Tasks`, `Pipeline`, and `Me` tabs, Advisor Desk CRUD, Mortgage Academy quiz submission, and all 12 UAE CBUAE calculators.
-- Verify `/api/v1/mobile/update-status` banner and `https://os.betterwaymortgages.ae/privacy` accessibility.
+- Sign in as an **Owner** account: verify `Command`, `Pipeline`, `Approvals`, and `Team` tabs (Inbox hidden), biometric approval gating, and 2-of-2 Dual-Owner status.
+- Sign in as a **Management** account (Team Manager / Operations Manager / Office Admin): verify `Today`, `Pipeline`, `Tasks`, and `Team` tabs.
+- Sign in as an **Advisor / Staff** account: verify `Today`, `Pipeline`, `Tasks`, and `Me` tabs, *All desks*, *Calls*, leave requests, Advisor Desk CRUD, Mortgage Academy quiz submission, and all 12 UAE CBUAE calculators.
+- Verify the update banner, and that *Privacy policy* and *Terms and copyright* open from *Me*.
+- Declare the same data in Play Console as in `https://os.betterwaymortgages.ae/privacy`: name and work email, precise location while the app is in use (check-in and field visits, GPS points kept 90 days), photos and files the user adds, voice messages, and the notification token. Encrypted in transit, never sold, not used for ads.
 
 ## 6. iPhone & iPad Access (Safari PWA)
 

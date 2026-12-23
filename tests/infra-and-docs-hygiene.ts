@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -135,8 +137,10 @@ try {
 assert.equal(invalidFailed, true, 'scripts/start-server.mjs must exit non-zero on invalid BW_SECRETS_JSON')
 
 const dailyBackupSrc = readRel('scripts/daily-backup.ts')
-assert.match(dailyBackupSrc, /buildMasterBackupWorkbook/, 'scripts/daily-backup.ts must use buildMasterBackupWorkbook')
-assert.match(dailyBackupSrc, /daily-backups/, 'scripts/daily-backup.ts must upload to private daily-backups bucket')
+assert.match(dailyBackupSrc, /runDailyBackup\('github-actions'\)/, 'scripts/daily-backup.ts must use the same backup as the server')
+const serverIndexSrc = readRel('src/server/index.ts')
+assert.match(serverIndexSrc, /if \(config\.isProd\) registerScheduledJob\('nightly-backup'/, 'the live server must save a backup every night')
+assert.match(serverIndexSrc, /registerScheduledJob\('rates-update'/, 'the server must look for new rates every hour')
 assert.doesNotMatch(dailyBackupSrc, /src\/lib\/supabase|src\/lib\/backup|from 'dotenv'/, 'scripts/daily-backup.ts must not import legacy Next.js v3 modules or dotenv')
 
 // ---------------------------------------------------------------------------
@@ -248,8 +252,8 @@ assert.match(ciYml, /image:\s*(?:public\.ecr\.aws\/docker\/library\/)?postgres:1
 
 const mobileAndroidYml = readRel('.github/workflows/mobile-android.yml')
 assert.match(mobileAndroidYml, /mobile-native/, 'mobile-android.yml must build mobile-native/')
-assert.match(mobileAndroidYml, /APP_VERSION:\s*['"]4\.11\.0['"]/, 'mobile-android.yml must match v4.11.0')
-assert.match(mobileAndroidYml, /APP_BUILD:\s*['"]63['"]/, 'mobile-android.yml must match build 63')
+assert.match(mobileAndroidYml, /APP_VERSION:\s*['"]4\.11\.1['"]/, 'mobile-android.yml must match v4.11.1')
+assert.match(mobileAndroidYml, /APP_BUILD:\s*['"]64['"]/, 'mobile-android.yml must match build 64')
 assert.match(mobileAndroidYml, /mobile-latest/, 'mobile-android.yml must publish mobile-latest GitHub Release')
 assert.match(mobileAndroidYml, /\/api\/v1\/public\/mobile-release/, 'mobile-android.yml must notify /api/v1/public/mobile-release')
 assert.match(mobileAndroidYml, /IS_MAIN=/, 'mobile-android.yml must gate BW_REQUIRE_RELEASE_SIGNING to main branch')
@@ -257,8 +261,8 @@ assert.ok(fs.existsSync(path.join(ROOT, 'mobile-native/package-lock.json')), 'mo
 
 const insideNativeYml = readRel('.github/workflows/inside-native-build.yml')
 assert.match(insideNativeYml, /mobile-inside/, 'inside-native-build.yml must build mobile-inside/')
-assert.match(insideNativeYml, /APP_VERSION:\s*['"]1\.3\.5['"]/, 'inside-native-build.yml must match v1.3.5')
-assert.match(insideNativeYml, /APP_BUILD:\s*['"]14['"]/, 'inside-native-build.yml must match build 14')
+assert.match(insideNativeYml, /APP_VERSION:\s*['"]1\.3\.6['"]/, 'inside-native-build.yml must match v1.3.6')
+assert.match(insideNativeYml, /APP_BUILD:\s*['"]15['"]/, 'inside-native-build.yml must match build 15')
 assert.match(insideNativeYml, /inside-latest/, 'inside-native-build.yml must publish inside-latest GitHub Release')
 assert.match(insideNativeYml, /\/api\/v1\/public\/inside-release/, 'inside-native-build.yml must notify /api/v1/public/inside-release')
 assert.match(insideNativeYml, /IS_MAIN=/, 'inside-native-build.yml must gate BW_REQUIRE_RELEASE_SIGNING to main branch')
@@ -287,8 +291,8 @@ assert.doesNotMatch(dailyBackupYml, /upload-artifact/i, 'daily-backup.yml must N
 const appDownloadSrc = readRel('src/server/routes/app-download.ts')
 assert.match(appDownloadSrc, /com\.betterwaymortgages\.os/, 'app-download.ts must advertise com.betterwaymortgages.os')
 assert.match(appDownloadSrc, /com\.betterwaymortgages\.inside/, 'app-download.ts must advertise com.betterwaymortgages.inside')
-assert.match(appDownloadSrc, /4\.11\.0/, 'app-download.ts must advertise OS version 4.11.0')
-assert.match(appDownloadSrc, /1\.3\.5/, 'app-download.ts must advertise Inside version 1.3.5')
+assert.match(appDownloadSrc, /4\.11\.1/, 'app-download.ts must advertise OS version 4.11.1')
+assert.match(appDownloadSrc, /1\.3\.6/, 'app-download.ts must advertise Inside version 1.3.6')
 assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts must not advertise retired ae.betterwaymortgages.* IDs')
 
 // Live Fastify inject check for /api/public/app/info, /api/v1/public/*-release, /api/inside/update-status
@@ -314,22 +318,80 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
         await seedReference()
         const app = await buildApp(db)
 
+        // -------------------------------------------------------------------
+        // Nightly backup: private storage only, once a day, tried again after a failure
+        // -------------------------------------------------------------------
+        {
+          const { q } = await import('../src/server/db')
+          const { setSettings } = await import('../src/server/settings')
+          const { runNightlyBackupJob, lastDailyBackupAt } = await import('../src/server/domain/daily-backup')
+          assert.equal(await runNightlyBackupJob(), 'no-storage', 'without private storage nothing is written anywhere')
+
+          const calls: { method: string; url: string; bytes: number }[] = []
+          let uploadStatus = 200
+          let bucketIsPublic = false
+          const store = http.createServer((req, res) => {
+            const chunks: Buffer[] = []
+            req.on('data', c => chunks.push(c))
+            req.on('end', () => {
+              calls.push({ method: req.method!, url: req.url!, bytes: Buffer.concat(chunks).length })
+              const send = (code: number, json: unknown) => {
+                res.writeHead(code, { 'content-type': 'application/json' })
+                res.end(JSON.stringify(json))
+              }
+              if (req.method === 'POST' && req.url === '/storage/v1/bucket') {
+                return send(409, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' })
+              }
+              if (req.method === 'GET') return send(200, { id: 'daily-backups', name: 'daily-backups', public: bucketIsPublic })
+              if (uploadStatus !== 200) return send(uploadStatus, { statusCode: String(uploadStatus), error: 'x', message: 'storage is down' })
+              return send(200, { Key: 'ok', Id: '1' })
+            })
+          })
+          await new Promise<void>(r => store.listen(0, '127.0.0.1', r))
+          setSettings({ supabase_url: `http://127.0.0.1:${(store.address() as AddressInfo).port}`, supabase_service_key: 'test-key' })
+          try {
+            bucketIsPublic = true
+            await assert.rejects(runNightlyBackupJob(), /is public/, 'client data must never go to a public folder')
+            assert.ok(!calls.some(c => c.url.startsWith('/storage/v1/object/')), 'nothing may be uploaded to a public folder')
+            bucketIsPublic = false
+
+            uploadStatus = 500
+            await assert.rejects(runNightlyBackupJob(), /storage is down/)
+            assert.equal(lastDailyBackupAt(), null, 'a failed backup must not be recorded as done')
+
+            uploadStatus = 200
+            calls.length = 0
+            assert.equal(await runNightlyBackupJob(), 'saved', 'the next hour must try again')
+            const up = calls.find(c => c.url.startsWith('/storage/v1/object/daily-backups/Betterway-Master-Backup-'))
+            assert.ok(up && up.bytes > 5000, 'the workbook must reach the private daily-backups folder')
+            assert.ok(lastDailyBackupAt())
+
+            calls.length = 0
+            assert.equal(await runNightlyBackupJob(), 'done-before', 'one backup a day')
+            assert.equal(calls.length, 0)
+          } finally {
+            store.close()
+            setSettings({ supabase_url: '', supabase_service_key: '' })
+            q.run(`DELETE FROM scheduled_runs WHERE job = 'nightly-backup'`)
+          }
+        }
+
         const infoRes = await app.inject({ method: 'GET', url: '/api/public/app/info' })
         assert.equal(infoRes.statusCode, 200)
         assert.equal(infoRes.json().packageId, 'com.betterwaymortgages.os')
-        assert.equal(infoRes.json().version, '4.11.0')
-        assert.equal(infoRes.json().build, 63)
+        assert.equal(infoRes.json().version, '4.11.1')
+        assert.equal(infoRes.json().build, 64)
 
         const mobRes = await app.inject({ method: 'GET', url: '/api/v1/public/mobile-release' })
         assert.equal(mobRes.statusCode, 200)
         assert.equal(mobRes.json().packageId, 'com.betterwaymortgages.os')
-        assert.equal(mobRes.json().build, 63)
+        assert.equal(mobRes.json().build, 64)
 
         const insideRes = await app.inject({ method: 'GET', url: '/api/v1/public/inside-release' })
         assert.equal(insideRes.statusCode, 200)
         assert.equal(insideRes.json().packageId, 'com.betterwaymortgages.inside')
-        assert.equal(insideRes.json().version, '1.3.5')
-        assert.equal(insideRes.json().build, 14)
+        assert.equal(insideRes.json().version, '1.3.6')
+        assert.equal(insideRes.json().build, 15)
 
         // Unsigned POST to mobile-release must be rejected
         const badPost = await app.inject({
@@ -407,7 +469,7 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
 
         const updatedInside = await app.inject({ method: 'GET', url: '/api/v1/public/inside-release' })
         assert.equal(updatedInside.json().build, 6)
-        assert.match(updatedInside.json().androidApkUrl, /Betterway-Inside-Android-v1\.2\.1\.apk/)
+        assert.match(updatedInside.json().androidApkUrl, /\/api\/public\/inside\/apk$/, 'the download link is always our own address')
 
         const insideStatus = await app.inject({ method: 'GET', url: '/api/inside/update-status' })
         assert.equal(insideStatus.statusCode, 200)
@@ -419,7 +481,7 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
           /^https:\/\/os\.betterwaymortgages\.ae\/api\/public\/inside\/apk$/,
           'inside update-status downloadUrl must point to trusted server /api/public/inside/apk endpoint',
         )
-        assert.match(insideStatus.json().releaseUrl, /Betterway-Inside-Android-v1\.2\.1\.apk/)
+        for (const text of [updatedInside.body, insideStatus.body, goodPost.body, mobPost.body]) assert.doesNotMatch(text, /github|commit|releaseUrl|"tag"/i)
 
         await app.close()
       })

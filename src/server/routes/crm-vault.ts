@@ -5,7 +5,7 @@ import { MASK, nextSeq } from '../engine'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
 import { decryptSecret, encryptSecret, hmacWithAppSecret } from '../settings'
 import { bad, forbidden, notFound, nowIso, todayStr } from '../util'
-import { body, idOf } from './helpers'
+import { body, idOf, logAudit, reqCtx } from './helpers'
 
 function maskPhone(raw: string): string {
   const digits = raw.replace(/\D/g, '')
@@ -35,11 +35,13 @@ export const crmVaultRoutes: FastifyPluginAsync = async app => {
       const name = decryptSecret(r.client_name_enc)
       const phone = decryptSecret(r.phone_enc)
       const email = decryptSecret(r.email_enc)
-      const canUnmask = owner && (req.query as any)?.unmask === '1'
+      // An Owner can share the contact details with the assigned person; otherwise they stay hidden from staff.
+      const shared = !owner && r.share_mode === 'unmasked'
+      const canUnmask = shared || (owner && (req.query as any)?.unmask === '1')
       return {
         id: r.id,
         vaultRef: r.vault_ref,
-        clientName: owner ? name : `Vault Client #${r.id}`,
+        clientName: owner || shared ? name : `Vault Client #${r.id}`,
         phone: canUnmask ? phone : maskPhone(phone),
         email: canUnmask ? email : email ? maskEmail(email) : '',
         phoneLast4: r.phone_last4,
@@ -58,6 +60,9 @@ export const crmVaultRoutes: FastifyPluginAsync = async app => {
       }
     })
 
+    if (owner && (req.query as any)?.unmask === '1' && rows.length) {
+      logAudit(reqCtx(req), 'crm_vault_leads', 0, 'reveal_list', { count: rows.length })
+    }
     return { ok: true, isOwner: owner, leads }
   })
 
@@ -90,7 +95,7 @@ export const crmVaultRoutes: FastifyPluginAsync = async app => {
       b.loan_band || '',
       b.source || 'Owner Vault',
       b.advisor_brief || '',
-      b.share_mode || 'masked',
+      b.share_mode === 'unmasked' ? 'unmasked' : 'masked',
       b.assigned_user_id ? Number(b.assigned_user_id) : null,
       req.user!.id,
       now,
@@ -103,18 +108,21 @@ export const crmVaultRoutes: FastifyPluginAsync = async app => {
   app.post('/api/crm-vault/leads/:id/assign', async req => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners can assign vault leads')
     const id = idOf((req.params as { id: string }).id)
-    const b = body<{ user_id?: number; advisor_brief?: string }>(req)
+    const b = body<{ user_id?: number; advisor_brief?: string; share_mode?: string }>(req)
     const targetUserId = b.user_id ? Number(b.user_id) : null
+    // Every new assignment starts hidden unless the Owner chooses to share the contact details with this person.
+    const shareMode = targetUserId && b.share_mode === 'unmasked' ? 'unmasked' : 'masked'
     const now = nowIso()
     q.run(
       `UPDATE crm_vault_leads
-       SET assigned_user_id = ?, assigned_by_user_id = ?, assigned_at = ?, advisor_brief = COALESCE(?, advisor_brief), status = COALESCE(?, status), updated_at = ?
+       SET assigned_user_id = ?, assigned_by_user_id = ?, assigned_at = ?, advisor_brief = COALESCE(?, advisor_brief), status = COALESCE(?, status), share_mode = ?, updated_at = ?
        WHERE id = ? AND deleted_at IS NULL`,
       targetUserId,
       req.user!.id,
       now,
       b.advisor_brief ?? null,
       targetUserId ? 'Assigned' : 'In Vault',
+      shareMode,
       now,
       id,
     )
@@ -124,7 +132,7 @@ export const crmVaultRoutes: FastifyPluginAsync = async app => {
       id,
       req.user!.id,
       req.user!.name,
-      `Assigned to user #${targetUserId ?? 'unassigned'}`,
+      targetUserId ? `Assigned to user #${targetUserId}, contact details ${shareMode === 'unmasked' ? 'shared' : 'hidden'}` : 'Taken back into the vault',
       now,
     )
     return { ok: true }

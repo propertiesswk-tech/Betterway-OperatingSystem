@@ -99,13 +99,6 @@ function readStoredAppRelease(settingKey: string, defaultVersion: string, defaul
 }
 
 export const onboardingKitsRoutes: FastifyPluginAsync = async app => {
-  app.get('/api/public/staff-portraits', async () => {
-    return {
-      ok: true,
-      slugs: listAvailableStaffPortraitSlugs(),
-    }
-  })
-
   app.get('/api/v1/onboarding-kits', async req => {
     if (!req.user || req.user.party_id) {
       throw forbidden('Staff workspace access required')
@@ -240,8 +233,8 @@ export const onboardingKitsRoutes: FastifyPluginAsync = async app => {
 
     const dutySummary = `Mon–Fri ${monFriStart}–${monFriEnd} · Sat ${satStart}–${satEnd} GST · ${sunOff ? 'Sun Closed' : 'Sun Open'}`
 
-    const osRel = readStoredAppRelease('release:mobile_latest', '4.11.0', 63)
-    const insideRel = readStoredAppRelease('release:inside_latest', '1.3.5', 14)
+    const osRel = readStoredAppRelease('release:mobile_latest', '4.11.1', 64)
+    const insideRel = readStoredAppRelease('release:inside_latest', '1.3.6', 15)
 
     return {
       ok: true,

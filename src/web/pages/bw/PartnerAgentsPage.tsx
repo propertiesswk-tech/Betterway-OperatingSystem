@@ -96,6 +96,7 @@ export function PartnerAgentsPage() {
   // Payout form
   const [payoutPartnerId, setPayoutPartnerId] = useState('');
   const [payoutAmount, setPayoutAmount] = useState('12000');
+  const [payoutChecked, setPayoutChecked] = useState(false);
   const [payoutNote, setPayoutNote] = useState('Disbursed Mortgage Introducer Settlement');
 
   const load = useCallback(async () => {
@@ -182,17 +183,26 @@ export function PartnerAgentsPage() {
     const target = partners.find((p) => String(p.id) === payoutPartnerId);
     const amount = Number(payoutAmount) || 0;
     if (amount <= 0) return;
+    if (!target?.corporateIban) {
+      toast.error('This partner has no company bank account (IBAN) on file. Add it on the partner record first.');
+      return;
+    }
+    if (!payoutChecked) {
+      toast.error('Confirm that you have seen the trade licence and the bank letter');
+      return;
+    }
     try {
       await apiPost(`/api/v1/partners/${payoutPartnerId}/payouts`, {
         amountAed: amount,
         vatAmountAed: target?.vatRegistered ? Math.round(amount * 0.05) : 0,
         payeeAccountType: 'CORPORATE',
-        destinationIban: target?.corporateIban || 'AE070331234567890123456',
-        ornVerified: true,
-        bankLetterVerified: true,
+        destinationIban: target.corporateIban,
+        ornVerified: payoutChecked,
+        bankLetterVerified: payoutChecked,
         note: payoutNote.trim(),
       });
-      toast.success('Corporate partner payout queued for 2-of-2 Owner sign-off');
+      setPayoutChecked(false);
+      toast.success('Sent to both Owners for approval');
       load();
     } catch (err) {
       toast.error(err);
@@ -406,7 +416,7 @@ export function PartnerAgentsPage() {
         </SectionCard>
       ) : (
         <div className="space-y-4">
-          <SectionCard title="Initiate Corporate Partner Commission Payout" subtitle="UAE Corporate IBAN only · Routed to 2-of-2 Co-Owner Quorum">
+          <SectionCard title="Initiate Corporate Partner Commission Payout" subtitle="UAE company bank account only · both Co-Owners approve">
             <form onSubmit={createPayout} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
               <select
                 required
@@ -436,8 +446,12 @@ export function PartnerAgentsPage() {
                 placeholder="BW-REF / Settlement Reference"
                 className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
+              <label className="sm:col-span-2 lg:col-span-4 flex items-start gap-2 leading-snug">
+                <input type="checkbox" checked={payoutChecked} onChange={(e) => setPayoutChecked(e.target.checked)} className="mt-0.5" />
+                <span>I have seen this partner&apos;s valid trade licence and the bank letter for the company account.</span>
+              </label>
               <CorporateActionButton type="submit" variant="gold" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-                Queue Payout for 2-of-2 Sign-Off
+                Send to both Owners
               </CorporateActionButton>
             </form>
           </SectionCard>

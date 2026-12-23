@@ -271,12 +271,14 @@ export interface SafeFetchOptions extends Omit<RequestInit, 'redirect'> {
   allowedPorts?: number[]
   allowedHostSuffixes?: string[]
   label?: string
+  /** Largest response header block accepted, in bytes. Some bank websites send more than the usual 16 KB. */
+  maxHeaderSize?: number
 }
 
 async function pinnedFetch(
   url: URL,
   pinned: { address: string; family: number },
-  init: { method?: string; headers: Headers; body?: RequestInit['body']; signal?: AbortSignal },
+  init: { method?: string; headers: Headers; body?: RequestInit['body']; signal?: AbortSignal; maxHeaderSize?: number },
 ): Promise<Response> {
   const isHttps = url.protocol === 'https:'
   const mod = isHttps ? https : http
@@ -314,6 +316,7 @@ async function pinnedFetch(
       method: (init.method || 'GET').toUpperCase(),
       headers: hdrs,
       lookup: pinnedLookup as any,
+      ...(init.maxHeaderSize ? { maxHeaderSize: init.maxHeaderSize } : {}),
       ...(isHttps ? { servername: net.isIP(url.hostname) ? undefined : url.hostname } : {}),
     }
     const req = mod.request(reqOpts, res => {
@@ -359,6 +362,7 @@ export async function safeFetch(rawUrl: string, opts: SafeFetchOptions = {}): Pr
     allowedPorts,
     allowedHostSuffixes,
     label,
+    maxHeaderSize,
     headers: initHeaders,
     signal: externalSignal,
     ...rest
@@ -383,6 +387,7 @@ export async function safeFetch(rawUrl: string, opts: SafeFetchOptions = {}): Pr
       headers,
       body: rest.body,
       signal,
+      maxHeaderSize,
     })
     if (res.status >= 300 && res.status < 400) {
       const loc = res.headers.get('location')

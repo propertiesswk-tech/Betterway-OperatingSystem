@@ -444,7 +444,7 @@ export function OwnerStaffManager({
                   Add New Betterway Staff Member
                 </h3>
                 <p className="text-[11px] text-[var(--bwos-muted,#516075)]">
-                  Provision a live account on @{domain} with instant RBAC &amp; Digital Card sync.
+                  Provision a live account on @{domain} Access and digital cards update at once.
                 </p>
               </div>
               <button type="button" onClick={() => setAddOpen(false)} className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer">
@@ -727,7 +727,7 @@ export function OwnerStaffManager({
               <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <span>
-                  Changing this password immediately invalidates all prior sessions and mobile tokens via cryptographic fingerprint (`pv`) rotation.
+                  Changing the password signs this person out everywhere.
                 </span>
               </div>
               <div className="flex justify-end gap-2 pt-1">

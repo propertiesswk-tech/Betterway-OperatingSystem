@@ -1,41 +1,30 @@
 import { ApiErrorPayload, ApiHttpError, friendlyStatusMessage } from './http-messages';
-import { readNativeToken, syncNativeToken } from './mobileBridge';
 
-const TOKEN_KEY = 'bwos_token';
+/**
+ * The session lives in an HttpOnly cookie that page scripts cannot read. This flag only remembers that someone
+ * signed in on this browser, so a visitor who never signed in is sent straight to the sign-in page.
+ */
+const SIGNED_IN_KEY = 'bwos_signed_in';
 const DEVICE_KEY = 'bwos_device_id';
 export const AUTH_EXPIRED_EVENT = 'bwos:auth-expired';
 
-export function getToken(): string | null {
+export function maySignedIn(): boolean {
   try {
-    const stored = localStorage.getItem(TOKEN_KEY);
-    if (stored) return stored;
-    const native = readNativeToken();
-    if (native) {
-      localStorage.setItem(TOKEN_KEY, native);
-      return native;
-    }
-    return null;
+    return localStorage.getItem(SIGNED_IN_KEY) === '1' || localStorage.getItem('bwos_token') !== null;
   } catch {
-    return null;
+    return true;
   }
 }
 
-export function setToken(token: string): void {
+export function markSignedIn(signedIn: boolean): void {
   try {
-    localStorage.setItem(TOKEN_KEY, token);
+    // Older versions kept the session token here; it is removed the first time this runs.
+    localStorage.removeItem('bwos_token');
+    if (signedIn) localStorage.setItem(SIGNED_IN_KEY, '1');
+    else localStorage.removeItem(SIGNED_IN_KEY);
   } catch {
-    // ignore storage errors
+    // storage is blocked in this browser; the cookie still works
   }
-  syncNativeToken(token);
-}
-
-export function clearToken(): void {
-  try {
-    localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // ignore storage errors
-  }
-  syncNativeToken(null);
 }
 
 export function getDeviceId(): string {
@@ -66,13 +55,6 @@ export async function api<T = unknown>(path: string, opts: ApiRequestOptions = {
   const headers = new Headers(customHeaders || {});
   headers.set('X-BW-Client', 'web');
   headers.set('X-BW-Device', getDeviceId());
-
-  if (!skipAuth) {
-    const token = getToken();
-    if (token && !headers.has('Authorization')) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
-  }
 
   let finalBody: BodyInit | null | undefined = body;
   if (json !== undefined) {
@@ -190,8 +172,6 @@ export async function downloadAuthFile(path: string, filename: string): Promise<
     'X-BW-Client': 'web',
     'X-BW-Device': getDeviceId(),
   });
-  const token = getToken();
-  if (token) headers.set('Authorization', `Bearer ${token}`);
 
   const res = await fetch(path, { method: 'GET', headers, credentials: 'include' });
   if (!res.ok) {
@@ -205,8 +185,6 @@ export async function downloadAuthFile(path: string, filename: string): Promise<
 /** Bytes of a signed-in file (e.g. a PDF to open in the editor). */
 export async function fetchAuthBytes(path: string): Promise<ArrayBuffer> {
   const headers = new Headers({ 'X-BW-Client': 'web', 'X-BW-Device': getDeviceId() });
-  const token = getToken();
-  if (token) headers.set('Authorization', `Bearer ${token}`);
   const res = await fetch(path, { method: 'GET', headers, credentials: 'include' });
   if (!res.ok) {
     const payload = await res.json().catch(() => ({} as ApiErrorPayload));
@@ -221,8 +199,6 @@ export async function downloadAuthPostFile(path: string, body: unknown, filename
     'X-BW-Client': 'web',
     'X-BW-Device': getDeviceId(),
   });
-  const token = getToken();
-  if (token) headers.set('Authorization', `Bearer ${token}`);
 
   const res = await fetch(path, {
     method: 'POST',

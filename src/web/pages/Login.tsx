@@ -41,7 +41,7 @@ import { QrCodeScanLogin } from '../components/motion/QrCodeScanLogin';
 import { LogoAmbientBackground } from '../components/motion/LogoAmbientBackground';
 
 export function Login() {
-  const { authenticated, isOwner, loginWithToken } = useMeta();
+  const { authenticated, isOwner, completeSignIn } = useMeta();
   const { prefs, toggleTheme } = useUiCustomization();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -53,7 +53,6 @@ export function Login() {
   const [needsTotp, setNeedsTotp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [demoMode, setDemoMode] = useState(false);
   const [gwsConfig, setGwsConfig] = useState<{ enabled: boolean; configured: boolean; domain: string }>({
     enabled: false,
     configured: false,
@@ -85,9 +84,6 @@ export function Login() {
   }, [authenticated, isOwner, navigate, params]);
 
   useEffect(() => {
-    apiGet<{ ok?: boolean; demo?: boolean }>('/api/auth/branding')
-      .then((res) => setDemoMode(Boolean(res?.demo)))
-      .catch(() => undefined);
     apiGet<{ ok?: boolean; enabled?: boolean; configured?: boolean; domain?: string }>('/api/auth/google/config', {
       skipAuth: true,
     })
@@ -107,15 +103,15 @@ export function Login() {
     const errCode = params.get('error');
     if (!errCode) return;
     const map: Record<string, string> = {
-      gws_not_configured: 'Configure Google Workspace OAuth in Integrations to activate 1-click SSO.',
-      gws_cancelled: 'Google Workspace sign-in was cancelled.',
-      gws_invalid_state: 'Sign-in session expired. Please try Google Workspace SSO again.',
-      gws_unverified_email: 'Your Google Workspace email must be verified to sign in.',
-      gws_domain_mismatch: `Only verified @${gwsConfig.domain} Google Workspace accounts are permitted.`,
-      gws_account_not_found: 'No active Betterway OS staff seat exists for this Google Workspace email. Ask an Owner to add your seat.',
-      gws_exchange_failed: 'Unable to verify Google Workspace token. Check OAuth Client ID & Secret in Integrations.',
+      gws_not_configured: 'Google sign-in is not switched on. Use your email and password.',
+      gws_cancelled: 'Google sign-in was cancelled.',
+      gws_invalid_state: 'Google sign-in took too long. Please try again.',
+      gws_unverified_email: 'Your Google account email must be verified before you can sign in with it.',
+      gws_domain_mismatch: `Use your @${gwsConfig.domain} Google account.`,
+      gws_account_not_found: 'There is no active staff account for this email. Ask an Owner to add you.',
+      gws_exchange_failed: 'Google could not confirm your account. Please try again, or use your email and password.',
     };
-    setErrorMsg(map[errCode] || 'Google Workspace sign-in could not be completed.');
+    setErrorMsg(map[errCode] || 'Google sign-in could not be completed.');
   }, [params, gwsConfig.domain]);
 
   async function handleLogin(e: React.FormEvent) {
@@ -125,7 +121,6 @@ export function Login() {
     try {
       const res = await apiPost<{
         ok?: boolean;
-        token?: string;
         user?: { role?: string; bw_role?: string; email?: string };
         needsTotp?: boolean;
         error?: string;
@@ -135,19 +130,19 @@ export function Login() {
         totp: totp.trim() || undefined,
       });
 
-      if (res?.needsTotp && !res?.token) {
+      if (res?.needsTotp) {
         setNeedsTotp(true);
         setSubmitting(false);
         return;
       }
 
-      if (!res?.token) {
+      if (!res?.ok) {
         setErrorMsg(res?.error || 'Invalid email or password.');
         setSubmitting(false);
         return;
       }
 
-      await loginWithToken(res.token);
+      await completeSignIn();
       navigateAfterAuth(res.user);
     } catch (err) {
       setErrorMsg(extractErrorMessage(err, 'Unable to sign in. Check your credentials.'));
@@ -157,18 +152,18 @@ export function Login() {
   }
 
   const handleQrAuthenticated = useCallback(
-    async (token: string, user?: { role?: string; bw_role?: string; email?: string }) => {
-      await loginWithToken(token);
+    async (user?: { role?: string; bw_role?: string; email?: string }) => {
+      await completeSignIn();
       navigateAfterAuth(user);
     },
-    [loginWithToken, navigateAfterAuth],
+    [completeSignIn, navigateAfterAuth],
   );
 
   const orbitPillars = useMemo<OrbitIconSpec[]>(
     () => [
       {
         id: 'cbuae',
-        label: 'CBUAE 50% DBR & LTV Engine',
+        label: 'Affordability checks',
         icon: <Scale className="w-4 h-4" />,
         radius: 108,
         duration: 28,
@@ -176,7 +171,7 @@ export function Login() {
       },
       {
         id: 'dld',
-        label: 'DLD Title & Mortgage Registration',
+        label: 'Property and mortgage registration',
         icon: <Building2 className="w-4 h-4" />,
         radius: 108,
         duration: 28,
@@ -184,7 +179,7 @@ export function Login() {
       },
       {
         id: 'eibor',
-        label: 'Live CBUAE EIBOR Curve',
+        label: 'Interest rates',
         icon: <TrendingUp className="w-4 h-4" />,
         radius: 158,
         duration: 36,
@@ -193,7 +188,7 @@ export function Login() {
       },
       {
         id: 'banks',
-        label: '24 UAE Partner Lenders',
+        label: 'UAE lenders',
         icon: <Landmark className="w-4 h-4" />,
         radius: 158,
         duration: 36,
@@ -212,7 +207,7 @@ export function Login() {
       <div className="relative z-10 lg:w-[49%] bg-[#070E1A] text-white p-6 sm:p-10 lg:p-12 flex flex-col justify-between overflow-hidden border-b lg:border-b-0 lg:border-r border-[#D7B158]/25">
         <img
           src="/images/hero-dubai-residence.webp"
-          alt="Dubai DIFC Skyline"
+          alt="Homes in Dubai"
           className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none"
         />
         <div className="absolute inset-0 bg-gradient-to-br from-[#070E1A]/95 via-[#071A24]/90 to-[#0E6954]/65 pointer-events-none" />
@@ -220,7 +215,7 @@ export function Login() {
         <div className="relative z-10 flex items-center justify-between gap-2">
           <BwLogo variant="master" style={{ height: 34 }} tone="dark" />
           <span className="px-3 py-1 rounded-full bg-[#D7B158]/15 border border-[#D7B158]/40 text-[#D7B158] text-[10px] font-bold uppercase tracking-[0.16em]">
-            DIFC Regulated
+            {BW_DUL_NUMBER ? `DUL ${BW_DUL_NUMBER.replace(/^DUL\s*/i, '')}` : 'Dubai, UAE'}
           </span>
         </div>
 
@@ -235,7 +230,7 @@ export function Login() {
                     <BwEmblem detail="master" className="w-full h-full" />
                   </div>
                   <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#D7B158]">
-                    CBUAE · DLD · EIBOR · 24 Banks
+                    {BW_COMPANY_NAME}
                   </div>
                 </div>
               }
@@ -245,35 +240,20 @@ export function Login() {
           <div className="space-y-3 max-w-lg mx-auto lg:mx-0">
             <BoxReveal delay={0.04}>
               <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#D7B158]">
-                UAE Mortgage Brokerage Operating System
+                Betterway Mortgages
               </div>
             </BoxReveal>
             <BoxReveal delay={0.1}>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-[1.14]">
-                Sovereign Precision Across Every UAE Home Loan.
+                Every home loan, handled with care.
               </h1>
             </BoxReveal>
             <BoxReveal delay={0.16} width="100%">
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                CBUAE-compliant eligibility sizing, 24-bank EIBOR margin intelligence, live coordinator logins, and dual
-                Co-Owner governance under {BW_COMPANY_NAME}.
+                For Betterway staff, partners and clients. Please keep your sign-in details private.
               </p>
             </BoxReveal>
 
-            <div className="grid grid-cols-3 gap-2.5 pt-2">
-              <div className="p-3 rounded-2xl bg-white/8 border border-white/12 backdrop-blur-xs">
-                <div className="text-lg font-bold font-mono-num text-[#D7B158]">24</div>
-                <div className="text-[11px] text-slate-300">UAE Lenders</div>
-              </div>
-              <div className="p-3 rounded-2xl bg-white/8 border border-white/12 backdrop-blur-xs">
-                <div className="text-lg font-bold font-mono-num text-emerald-300">40</div>
-                <div className="text-[11px] text-slate-300">Studio Templates</div>
-              </div>
-              <div className="p-3 rounded-2xl bg-white/8 border border-white/12 backdrop-blur-xs">
-                <div className="text-lg font-bold font-mono-num text-white">12</div>
-                <div className="text-[11px] text-slate-300">UAE Calculators</div>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -437,7 +417,7 @@ export function Login() {
                         if (gwsConfig.enabled) {
                           window.location.assign('/api/auth/google/start');
                         } else {
-                          setGwsHint('Configure Google Workspace OAuth in Integrations to activate 1-click SSO.');
+                          setGwsHint('Google sign-in is not switched on. Use your email and password.');
                         }
                       }}
                       className="w-full h-11 px-4 rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.16))] bg-[var(--bwos-surface-2,#F6F4EF)] hover:border-[#0E6954] hover:bg-white dark:hover:bg-[#0C1524] text-xs font-bold flex items-center justify-center gap-2.5 transition-all cursor-pointer"
@@ -449,7 +429,7 @@ export function Login() {
                         <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1c.95-2.84 3.6-4.95 6.72-4.95Z" />
                       </svg>
                       <span>
-                        Continue with Google Workspace (<span className="font-mono">@{gwsConfig.domain}</span>)
+                        Continue with Google
                       </span>
                     </button>
 
@@ -459,21 +439,6 @@ export function Login() {
                       </div>
                     )}
 
-                    {demoMode && (
-                      <div className="pt-2 text-[11px] text-[var(--bwos-muted,#5E6B7B)] flex items-center justify-between border-t border-[var(--bwos-border,rgba(7,14,26,0.08))]">
-                        <span>Demo environment active</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEmail('warda@betterwaymortgages.ae');
-                            setPassword('Betterway!2026');
-                          }}
-                          className="font-semibold text-[#0E6954] dark:text-[#D7B158] hover:underline cursor-pointer"
-                        >
-                          Fill Co-Owner Demo
-                        </button>
-                      </div>
-                    )}
                   </motion.form>
                 ) : (
                   <motion.div
@@ -504,10 +469,16 @@ export function Login() {
                 Client Portal
               </Link>
             </div>
-            <Link to="/privacy" className="inline-flex items-center gap-1 hover:text-[#0E6954] dark:hover:text-[#D7B158]">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Privacy
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <a href="/privacy" className="inline-flex items-center gap-1 hover:text-[#0E6954] dark:hover:text-[#D7B158]">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Privacy
+              </a>
+              <a href="/legal" className="hover:text-[#0E6954] dark:hover:text-[#D7B158]">
+                Terms of use
+              </a>
+            </div>
+            <p className="basis-full">By signing in you accept the terms of use and the privacy policy.</p>
           </div>
         </div>
       </div>

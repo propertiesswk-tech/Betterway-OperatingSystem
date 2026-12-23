@@ -48,10 +48,9 @@ export default function CheckIn() {
   } = useApi<{ staffBadgeQrDataUrl?: string; badgeCode?: string }>('/attendance/qr-terminal');
   const badgeLoading = badgeInitialLoading || (badgeRefreshing && !badgeData?.staffBadgeQrDataUrl);
   const badgeQr = badgeData?.staffBadgeQrDataUrl ?? null;
-  const badgeCode = badgeData?.badgeCode ?? '';
   const badgeError =
     badgeApiErr?.message ??
-    (!badgeLoading && !badgeQr ? 'Signed QR badge unavailable. Tap retry.' : null);
+    (!badgeLoading && !badgeQr ? 'Your badge could not be loaded. Tap Refresh.' : null);
 
   const readCoords = async (): Promise<{ latitude?: number; longitude?: number }> => {
     if (office.coords) {
@@ -83,16 +82,17 @@ export default function CheckIn() {
     scanLock.current = true;
     const label =
       action === 'checkout'
-        ? 'Recording Duty Check-Out…'
+        ? 'Checking you out…'
         : extra.qrToken
-          ? 'Verifying Reception QR Signature…'
-          : 'Verifying Duty Check-In…';
+          ? 'Checking the code…'
+          : 'Checking you in…';
     setStatus({ kind: 'busy', label });
     const coords = action === 'checkout' ? {} : await readCoords();
 
     try {
       const res = await api<{
         eventKind?: string;
+        personName?: string;
         dubaiTimeStr?: string;
         lateMinutes?: number;
       }>('/attendance/checkin', {
@@ -123,7 +123,7 @@ export default function CheckIn() {
   const scheduleDisplay =
     office.schedule?.display || 'Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST (15m grace)';
   const branchAddress =
-    office.branch?.address || 'Office 102, Metha Plaza Building B, Oud Metha, Dubai';
+    office.branch?.address || '';
   const cameraActive =
     mode === 'scan_reception' && Boolean(permission?.granted) && status.kind === 'idle';
 
@@ -202,7 +202,7 @@ export default function CheckIn() {
             <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <View style={{ flex: 1 }}>
                 <Txt variant="label" style={{ color: Brand.emerald }}>
-                  UAE DUTY SCHEDULE · DUBAI GST
+                  OFFICE HOURS
                 </Txt>
                 <Txt variant="bodyStrong" style={{ marginTop: 2 }}>
                   {scheduleDisplay}
@@ -290,15 +290,15 @@ export default function CheckIn() {
                       {office.wifiVerified
                         ? `Office Wi-Fi Verified (${ssidLabel})`
                         : office.inside
-                          ? 'HQ Geofence Verified (Oud Metha)'
-                          : 'Mobile / Field Duty Check-In'}
+                          ? 'You are at the office'
+                          : 'Field duty check-in'}
                     </Txt>
                     <Txt variant="caption" tone="muted">
                       {office.wifiVerified
-                        ? `LAN ${office.localIp || 'verified'} · Instant 1-tap attendance unlocked`
+                        ? 'You are on the office network'
                         : office.inside
-                          ? `Within ${office.distance ?? 0}m of Oud Metha HQ`
-                          : `Not on ${ssidLabel} Wi-Fi — add an optional client/bank visit note or scan Reception QR`}
+                          ? `${office.distance ?? 0} m from the office`
+                          : `You are away from the office. Add a note about your visit, or join ${ssidLabel} Wi-Fi.`}
                     </Txt>
                   </View>
                 </Row>
@@ -307,7 +307,7 @@ export default function CheckIn() {
                   label="Shift / Client Visit Note (Optional)"
                   value={dutyNote}
                   onChangeText={setDutyNote}
-                  placeholder="e.g. Morning desk shift / Morning bank RM meeting at DIFC"
+                  placeholder="e.g. Morning desk shift / Morning bank meeting"
                   maxLength={200}
                 />
 
@@ -315,10 +315,10 @@ export default function CheckIn() {
                   <Button
                     title={
                       office.wifiVerified
-                        ? 'Check In via Office Wi-Fi'
+                        ? 'Check in at the office'
                         : office.inside
-                          ? 'Check In at HQ (GPS Verified)'
-                          : 'Check In (Mobile / Field Duty)'
+                          ? 'Check in at the office'
+                          : 'Check in for field duty'
                     }
                     icon="checkCircle"
                     onPress={() => void submitPunch(primaryAction)}
@@ -367,14 +367,14 @@ export default function CheckIn() {
                     Allow Camera for Reception QR
                   </Txt>
                   <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
-                    Scan the live 20-second Reception Kiosk QR or the printed Wall Poster QR at Oud Metha HQ.
+                    Scan the code on the reception screen or the wall poster.
                   </Txt>
                   <Button title="Grant Camera Access" onPress={requestPermission} style={{ alignSelf: 'stretch' }} />
                 </View>
               ) : (
                 <View style={styles.centerBox}>
                   <Txt variant="label" style={{ color: Brand.emerald }}>
-                    LIVE RECEPTION QR SCANNER
+                    SCAN THE RECEPTION CODE
                   </Txt>
                   {/* Bounded camera container prevents Android SurfaceView z-order bleed/flicker */}
                   <View style={styles.cameraViewport}>
@@ -391,7 +391,7 @@ export default function CheckIn() {
                     <View pointerEvents="none" style={styles.reticle} />
                   </View>
                   <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
-                    Point at the Reception Kiosk screen (20s rotating code) or printed HQ Wall Poster QR.
+                    Point the camera at the reception screen or the wall poster. Reception staff can also scan a colleague’s badge.
                   </Txt>
                 </View>
               )}
@@ -400,7 +400,7 @@ export default function CheckIn() {
             <Card>
               <View style={styles.centerBox}>
                 <Txt variant="label" style={{ color: Brand.emerald }}>
-                  SIGNED STAFF ATTENDANCE BADGE
+                  MY BADGE
                 </Txt>
                 <Txt variant="h2" style={{ textAlign: 'center' }}>
                   {user?.name || 'Betterway Staff'}
@@ -414,7 +414,7 @@ export default function CheckIn() {
                     <View style={styles.qrPlaceholder}>
                       <ActivityIndicator size="large" color={Brand.emerald} />
                       <Txt variant="caption" tone="muted">
-                        Generating signed QR…
+                        Loading your badge…
                       </Txt>
                     </View>
                   ) : badgeQr ? (
@@ -429,16 +429,10 @@ export default function CheckIn() {
                   )}
                 </View>
 
-                {badgeCode ? (
-                  <Txt variant="caption" tone="faint" numberOfLines={1}>
-                    {badgeCode.slice(0, 34)}…
-                  </Txt>
-                ) : null}
-
                 <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
-                  Present this signed QR to the Reception Kiosk scanner or Hikvision terminal at Oud Metha HQ.
+                  Show this to reception. The Office Admin or HR scans it with their Betterway app. It is valid today only.
                 </Txt>
-                <Button title="Refresh Signed Badge" kind="secondary" small onPress={loadBadge} />
+                <Button title="Refresh" kind="secondary" small onPress={loadBadge} />
               </View>
             </Card>
           )}

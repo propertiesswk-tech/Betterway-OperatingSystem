@@ -4,19 +4,20 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
 
 | Platform / App | Package ID & Version | Workflow & Portal | Core Purpose |
 |---|---|---|---|
-| **Betterway OS** (`mobile-native/`) | `com.betterwaymortgages.os` · v`4.11.0` (`versionCode: 63`) | `.github/workflows/mobile-android.yml` (`mobile-latest`, `/get-app`) | Full brokerage operations: Command / Today, 2-of-2 Biometric Owner Approvals, 12-stage Pipeline, Advisor Desk, Eligibility, Proposal Studio & Mortgage Calculator, 12 CBUAE Calculators, Document Studio & Scan-to-PDF, Reception QR Check-in, Field Duty GPS/SOS, Mortgage Academy |
-| **Betterway Inside** (`mobile-inside/`) | `com.betterwaymortgages.inside` · v`1.3.3` (`versionCode: 12`) | `.github/workflows/inside-native-build.yml` (`inside-latest`, `/get-inside`) | Always-on messenger & dialer: Kotlin `BwLiveService` foreground SSE + live-ack, LiveKit voice/video calling (`IncomingCallActivity`), Zadarma Cloud PBX dialer, WhatsApp Business inbox, masked Client Vault with `FLAG_SECURE`, Advisor Desk, Mortgage Academy |
+| **Betterway OS** (`mobile-native/`) | `com.betterwaymortgages.os` · v`4.11.1` (`versionCode: 64`) | `.github/workflows/mobile-android.yml` (`mobile-latest`, `/get-app`) | Full brokerage operations: Command / Today, 2-of-2 Biometric Owner Approvals, 12-stage Pipeline, Advisor Desk, Eligibility, Proposal Studio & Mortgage Calculator, 12 CBUAE Calculators, Document Studio & Scan-to-PDF, Reception QR Check-in, Field Duty GPS/SOS, Mortgage Academy |
+| **Betterway Inside** (`mobile-inside/`) | `com.betterwaymortgages.inside` · v`1.3.6` (`versionCode: 15`) | `.github/workflows/inside-native-build.yml` (`inside-latest`, `/get-inside`) | Always-on messenger & dialer: Kotlin `BwLiveService` foreground SSE + live-ack, LiveKit voice/video calling (`IncomingCallActivity`), client calls through the phone's own dialler with a call record, client WhatsApp messages written here and sent from WhatsApp, masked Client Vault with `FLAG_SECURE`, Advisor Desk, Mortgage Academy |
 | **iPhone / iPad PWA** | Safari → `https://os.betterwaymortgages.ae` → **Add to Home Screen** | Served directly from `public/manifest.webmanifest` & `public/inside-manifest.webmanifest` | Instant web-pushed mobile workspace with zero App Store binary |
 
 ---
 
 ## 1. Betterway OS (`mobile-native/` — `com.betterwaymortgages.os`)
 
-- **Role-Adaptive Tabs (`NativeTabs`):**
-  - **Co-Owner (`OWNER`):** `Command` · `Approvals` · `Pipeline` · `Team`
-  - **Management (`TEAM_MANAGER`, `OPERATIONS_MANAGER`, `OFFICE_ADMIN`):** `Today` · `Tasks` · `Pipeline` · `Team`
-  - **Advisor / Staff (`ADVISOR`, `HR_MANAGER`, `IT_MARKETING`):** `Today` · `Tasks` · `Pipeline` · `Me`
-  - *Note:* Team Inbox is hidden in `mobile-native/` because messaging and PBX calling live in **Betterway Inside** (`betterwayinside://`).
+- **Bottom Bar by Role (`src/app/(app)/(tabs)/_layout.tsx`):** four tabs with a round *Scan and tools* button in the middle (office check-in, scan to PDF, quick mortgage quote, new enquiry).
+  - **Co-Owner (`OWNER`):** `Command` · `Pipeline` · `Approvals` · `Team`
+  - **Management (`TEAM_MANAGER`, `OPERATIONS_MANAGER`, `OFFICE_ADMIN`):** `Today` · `Pipeline` · `Tasks` · `Team`
+  - **Advisor / Staff (`ADVISOR`, `HR_MANAGER`, `IT_MARKETING`):** `Today` · `Pipeline` · `Tasks` · `Me`
+  - A tab is left out when the role may not open it.
+  - *Note:* Team Inbox is hidden in `mobile-native/` because messaging and calling live in **Betterway Inside** (`betterwayinside://`).
 - **Home (`src/app/(app)/(tabs)/index.tsx`), top to bottom.** No section numbers; each section is a title, one text action and a card.
   - **Top bar:** the date, a greeting and the bell.
   - **Desk shortcuts (first):** Staff see Check in / Close day, **Betterway Inside**, Advisor desk, Calculator, Academy, Field duty, Utilities and Search. Owners see Approvals, Betterway Inside, Team, Advisor desk, Calculator, Academy, Utilities and Search. Each tile is shown only with the matching permission.
@@ -49,7 +50,8 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
   - **Server (`src/server/routes/record-files.ts`):** `GET /api/v1/files?type=&id=` lists, `POST /api/v1/files` (multipart: `type`, `id`, optional `category`, then the file) adds, `GET /api/v1/files/:id` opens inline in its own format, `DELETE /api/v1/files/:id` removes. Only people who can open the record can see or add its files: tasks for the assignee, the creator and leaders; enquiries and cases as on their screens; approvals for the Owners. Anyone else gets "not found". `GET /api/v1/tasks` adds `attachmentCount`, and `GET /api/v1/tasks/:id` returns one task.
 - **App icons:** Both apps use the Betterway brand kit marks: the "b with house" for OS and the calling mark for Inside. `scripts/build-app-icons.mjs` renders every launcher, adaptive, splash, notification and web icon from `mobile-native/assets/brand/kit/`.
 - **Byte-Identical Mortgage Math (`src/lib/shared/`):** `types.ts`, `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, `workflow.ts`, and `desk.ts` remain byte-for-byte identical to `src/shared/mortgage/` (enforced in CI by `tests/mobile-native-parity.ts`).
-- **Update Detection:** Sends `X-BW-Client: native` and `X-BW-App-Build` (the Android `versionCode`, 57 in v4.5.0), polling `GET /api/v1/mobile/update-status` (Home banner) and `/api/v1/public/mobile-release` (Apps screen). Both report the same latest build: the published `mobile-latest` release.
+- **Update Detection:** Sends `X-BW-Client: native` and `X-BW-App-Build` (the Android `versionCode`, 64 in 4.11.1), and asks `GET /api/v1/mobile/update-status` (Home banner) and `/api/v1/public/mobile-release` (Apps screen). Both give the same latest version, and the download link is always `https://os.betterwaymortgages.ae/api/public/app/apk` (section 3).
+- **Legal pages:** *Privacy policy* and *Terms and copyright* open from the *Me* screen.
 - **Store Checklist:** See [`mobile-native/LAUNCH.md`](../mobile-native/LAUNCH.md).
 
 ---
@@ -61,14 +63,18 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
   - `BwLiveModule.kt`: exposes ref-counted `acquireScreenSecure()`, `releaseScreenSecure()`, and `resetScreenSecure()` to toggle Android `WindowManager.LayoutParams.FLAG_SECURE` across all Client Vault and lead assignment screens.
   - `IncomingCallActivity.kt`: lock-screen ringing UI forwarding `video`, `group`, `title`, and `roomName` parameters cleanly into LiveKit call rooms.
   - `BwLiveNotifier.kt` / `BwLiveReceiver.kt`: grouped notifications with inline **Reply** and **Mark as read**.
-- **Privacy Policy & Store Checklist:** Public privacy policy served at `https://os.betterwaymortgages.ae/privacy` (`public/privacy.html`). Play Store declarations live in [`mobile-inside/PLAY-STORE.md`](../mobile-inside/PLAY-STORE.md).
+- **Client calls and messages:** no phone or WhatsApp service is connected on the server. *Call* opens the phone's dialler, *WhatsApp* opens WhatsApp with the text ready to send, and both are kept in the record.
+- **Update check:** `GET /api/inside/update-status`; the download link is always `https://os.betterwaymortgages.ae/api/public/inside/apk`.
+- **Privacy Policy & Store Checklist:** Both apps link to the privacy policy and the terms. The policy is served at `https://os.betterwaymortgages.ae/privacy` (`public/privacy.html`). Play Store declarations live in [`mobile-inside/PLAY-STORE.md`](../mobile-inside/PLAY-STORE.md).
 
 ---
 
 ## 3. Building & Signing in CI
 
-1. **Betterway OS (`mobile-android.yml`):** Runs on `CI` completion on `main`, matching branch pushes, or `workflow_dispatch`. Uses `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, and optional `GOOGLE_SERVICES_JSON_BASE64`. Publishes `mobile-latest` release and notifies `POST /api/v1/public/mobile-release`.
-2. **Betterway Inside (`inside-native-build.yml`):** Builds `mobile-inside/` APK + Play Store AAB with Gradle, publishes `inside-latest` release, and notifies `POST /api/v1/public/inside-release`.
+1. **Betterway OS (`mobile-android.yml`):** Runs on `CI` completion on `main`, matching branch pushes, or `workflow_dispatch`. Uses `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, and optional `GOOGLE_SERVICES_JSON_BASE64`. Publishes the `mobile-latest` release, sends the app file to `PUT /api/v1/public/mobile-release/file` and announces it with `POST /api/v1/public/mobile-release`.
+2. **Betterway Inside (`inside-native-build.yml`):** Builds `mobile-inside/` APK + Play Store AAB with Gradle, publishes the `inside-latest` release, and sends the file and the announcement to `/api/v1/public/inside-release` in the same way.
+3. **Handing the app out:** The server checks the signature (`BW_CMS_REVALIDATE_SECRET`, or `BW_INTAKE_HMAC_SECRET`) and the file's checksum, keeps the file in the company's private storage and serves it from `/get-app` and `/get-inside`. If a build could not send its file, the server fetches it from the release store once; when the repository is private this needs `BW_GITHUB_TOKEN`. Phones never see the release store.
+4. **New version:** raise `version` and `android.versionCode` in the app's `app.json`, and `APP_VERSION` and `APP_BUILD` in its workflow, together.
 
 Local verification from repository root:
 
