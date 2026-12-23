@@ -575,10 +575,17 @@ try {
 
     assert.equal((await app.inject({ method: 'GET', url: '/api/v1/cases', headers: portalHeaders })).statusCode, 403)
     assert.equal((await app.inject({ method: 'GET', url: '/api/v1/leads', headers: portalHeaders })).statusCode, 403)
-    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/cases', headers: hrHeaders })).statusCode, 403)
-    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/leads', headers: hrHeaders })).statusCode, 403)
-    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/cases', headers: itHeaders })).statusCode, 403)
-    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/leads', headers: itHeaders })).statusCode, 403)
+    // HR and marketing take their own leads forward: they open the lists, but nobody else's cases, and marketing nobody else's leads.
+    for (const [who, headers] of [['HR', hrHeaders], ['IT & Marketing', itHeaders]] as const) {
+      const cases = await app.inject({ method: 'GET', url: '/api/v1/cases', headers })
+      assert.equal(cases.statusCode, 200)
+      assert.deepEqual(cases.json().cases, [], `${who} must not see the mortgage cases of other people`)
+      assert.equal((await app.inject({ method: 'GET', url: `/api/e/mortgage_cases/${createdCase.id}`, headers })).statusCode, 404)
+    }
+    assert.equal((await app.inject({ method: 'GET', url: '/api/v1/leads', headers: hrHeaders })).statusCode, 200)
+    const v1LeadsIt = await app.inject({ method: 'GET', url: '/api/v1/leads', headers: itHeaders })
+    assert.equal(v1LeadsIt.statusCode, 200)
+    assert.deepEqual(v1LeadsIt.json().leads, [], 'IT & Marketing must not see the leads of other people')
     const v1CasesAdv = await app.inject({ method: 'GET', url: '/api/v1/cases', headers: advisorHeaders })
     assert.equal(v1CasesAdv.statusCode, 200)
     assert.equal(

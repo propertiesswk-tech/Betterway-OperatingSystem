@@ -6,6 +6,16 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Calling and leads for every department, and Assign Work; phone app 4.14.0 (build 67):**
+  - **Everyone calls and takes leads forward:** Cold Calling, Leads, Enquiries, the eligibility check, bank offers and the mortgage application open for every role (`src/shared/rbac-matrix.ts`, `src/shared/bw-staff-access.ts`). Each person sees the numbers, leads, enquiries and cases that are theirs. HR sees all leads, numbers and enquiries, but only their own cases.
+  - **Assign Work** (`/assign-work`, `src/server/domain/give-out.ts`, `src/server/routes/assign-work.ts`): numbers to call, leads and enquiries that nobody has yet, or that should move to someone else. Tick them and choose one person, or several to share them evenly. The Owners, HR and the Office Admin give to anyone in any department or to themselves; managers and operations to their own people. Each person gets one message for all of it.
+  - **The same rule everywhere:** the name on a number, a lead or an enquiry can be changed on the record too, and the server applies the same rule there, in the import and in the change of many records. Advisors and Marketing & IT no longer put a lead on a colleague's name.
+  - **A number nobody has** is on nobody's call sheet any more. It is under *Assign Work* until it is given to someone. Before, every advisor saw the ones that were not from an uploaded sheet.
+  - **Numbers from a sheet** are given out only after the person confirms the check against the Do Not Call Registry, as in Bulk Sheets.
+  - **An enquiry given to someone** opens for that person, also without the enquiries permission, and its lead goes with it as long as nobody has contacted the client.
+  - **A number that becomes a lead** stays with the person who has the number, whoever presses the button.
+  - **Phone app 4.14.0:** *Assign work*, *Make it a lead* on a number, *Give to someone else* on numbers, leads and enquiries, and Calls and Leads on the home screen of everyone. Call and chat buttons in the call sheet now start through the server, so the calling hours, the do-not-call mark and the call limits also count there.
+  - **Tests:** `tests/assign-work.ts`.
 - **Salaries, follow-up of staff, teams, case groups and cards that can be changed; phone app 4.13.0 (build 66):**
   - **Pay Salaries** (`/pay-salaries`, `src/shared/salary.ts`, `src/server/domain/salaries.ts`, `src/server/routes/salaries.ts`): HR and the Owners check, approve and pay each month in one list; the Office Admin looks. Only an Owner pays an Owner or HR. One day of pay is the monthly salary divided by the working days of the month. Overtime, bonuses, advances and approved commissions are lines on the salary.
   - **One calculation everywhere:** the attendance sheet, the salary list, the payslip, the bank salary file (WPS), Profit & Loss, the Excel export and the app take their figures from the same two files (`src/shared/attendance-month.ts`, `src/shared/salary.ts`). An approved salary does not change by itself. If the attendance of a paid month is corrected, the difference goes into the next salary.

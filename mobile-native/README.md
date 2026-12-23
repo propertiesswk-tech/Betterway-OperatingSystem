@@ -3,7 +3,7 @@
 Canonical native Android companion app for **Betterway Mortgage Broker L.L.C** built with **React Native 0.88.1 + Expo SDK 58 + Expo Router**, locked to the **Sovereign DIFC** light corporate design system (`#F1EFE9` Alabaster canvas, `#FFFFFF` cards, `#070E1A` Midnight Navy, `#0E6954` Sovereign Emerald, `#D7B158` Champagne Gold).
 
 - **Android Package:** `com.betterwaymortgages.os` (in-place upgrade over legacy v4.0.0 build 48)
-- **Version:** `4.13.0` (`versionCode: 66`, `minSdkVersion: 26`, `targetSdkVersion: 36`)
+- **Version:** `4.14.0` (`versionCode: 67`, `minSdkVersion: 26`, `targetSdkVersion: 36`)
 - **Deep Link Scheme:** `betterwayos://`
 - **Hardcoded Server Origin:** `https://os.betterwaymortgages.ae` (enforced by `src/lib/server-trust.ts`)
 - **Privacy Policy:** `https://os.betterwaymortgages.ae/privacy`
@@ -25,6 +25,7 @@ The round button in the middle opens office check-in, scan to PDF, a quick mortg
 The full description of every screen is in [docs/MOBILE-APP.md](../docs/MOBILE-APP.md).
 
 - **Working day (Home):** tasks, leads, my cases, daily work, next-day plan, my team, follow-ups and bank logins.
+- **Assign work (`/assign-work`):** numbers to call, leads and enquiries given to anyone in any department, shared evenly between several people when wanted.
 - **My team (`/my-team`, `/person/[id]`, `/staff-report`, `/staff-reports`, `/team-builder`, `/team-leads`):** each person's full record, reports to the Owners and their decisions, teams made in one go, and the leads given to the team.
 - **Follow-up, case groups and salaries (`/staff-follow-up`, `/case-groups`, `/pay-salaries`):** what each person has open with questions that wait for an answer, one group for one case, and the month's salaries for HR and the Owners.
 - **Enquiries (`/enquiries`):** website, live chat, Hub, partner and client messages, with an alert at once and again after one hour without an answer.
@@ -39,7 +40,7 @@ The full description of every screen is in [docs/MOBILE-APP.md](../docs/MOBILE-A
 - **12 UAE CBUAE Calculators + Quick Quote:** Byte-locked math engine in `src/lib/shared/` (`types.ts`, `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, `workflow.ts`, `desk.ts`) kept byte-for-byte identical to `src/shared/mortgage/`.
 - **Dual-Owner Biometric Approvals (`/approval/[id]`):** Biometric confirmation with 1-of-2 and 2-of-2 Dual-Owner status tracking.
 - **Field Operations & Governance:** Geofenced reception QR & office Wi-Fi check-in, field duty GPS & SOS, field reports, daily close, letter studio, multi-page scan to PDF, mortgage glossary, unified search, and Office suite (Home Board, Notes, Invoices, Commissions, Warnings).
-- **Live Update Banner (`src/lib/update.ts`):** Polls `/api/v1/mobile/update-status` with `X-BW-Client: native` and `X-BW-App-Build: 66`. Downloads come only from `https://os.betterwaymortgages.ae`.
+- **Live Update Banner (`src/lib/update.ts`):** Polls `/api/v1/mobile/update-status` with `X-BW-Client: native` and `X-BW-App-Build: 67`. Downloads come only from `https://os.betterwaymortgages.ae`.
 
 ## Local Development & Verification
 

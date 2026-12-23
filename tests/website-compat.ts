@@ -1449,13 +1449,13 @@ try {
       assert.equal(hikHrOk.json().results[0].matched, true)
       assert.equal(hikHrOk.json().results[0].employeeId > 0, true)
 
-      // F. Advisor Desk forbids HR_MANAGER & allows clearing scheduled_at to null
-      const hrDeskBlocked = await app.inject({
+      // F. Advisor Desk opens for every department with the person's own work & allows clearing scheduled_at to null
+      const hrDesk = await app.inject({
         method: 'GET',
         url: '/api/advisor-desk/today',
         headers: { cookie: rahabaCookie },
       })
-      assert.equal(hrDeskBlocked.statusCode, 403)
+      assert.equal(hrDesk.statusCode, 200)
 
       const scheduledPost = await app.inject({
         method: 'POST',

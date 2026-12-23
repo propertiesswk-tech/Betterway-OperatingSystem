@@ -105,7 +105,8 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
   const chat = useApi<{ channels: Record<string, ChannelSummary>; totalUnread?: number }>(canInside ? '/chat?summary=1' : null, {
     pollMs: live ? 120_000 : 60_000,
   });
-  const answers = owner || hasPerm('crm.enquiries_desk');
+  // Without the enquiries permission the list holds only the ones given to this person.
+  const answers = owner || hasPerm(['crm.enquiries_desk', 'crm.leads_create_edit']);
   const desk = useApi<{ counts: { waiting: number } }>(answers ? '/enquiry-desk?show=waiting' : null, { pollMs: 60_000, areas: ['enquiries'] });
   const enquiries: Shortcut = {
     key: 'enquiries',
@@ -115,6 +116,9 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
     onPress: () => router.push('/enquiries'),
     allowed: answers,
   };
+  const calls: Shortcut = { key: 'calls', icon: 'call', label: 'Calls', onPress: () => router.push('/call-sheet'), allowed: owner || hasPerm('crm.cold_calling_desk') };
+  const leads: Shortcut = { key: 'leads', icon: 'personAdd', label: 'Leads', onPress: () => router.push({ pathname: '/my-cases', params: { view: 'enquiries' } }), allowed: owner || hasPerm(['crm.leads_create_edit', 'crm.leads_view_all']) };
+  const assign: Shortcut = { key: 'assign', icon: 'send', label: 'Assign work', onPress: () => router.push('/assign-work'), allowed: owner || hasPerm(['crm.calling_lists_manage', 'crm.leads_view_all']) };
   const cards: Shortcut = { key: 'cards', icon: 'card', label: 'My card', onPress: () => router.push('/digital-card') };
   const expenses: Shortcut = { key: 'expenses', icon: 'money', label: 'Expenses', onPress: () => router.push('/expenses') };
   const guide: Shortcut = { key: 'guide', icon: 'book', label: 'Button guide', onPress: () => router.push('/guide') };
@@ -137,7 +141,10 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
     ? [
         { key: 'approvals', icon: 'approvals', label: 'Approvals', badge: pendingApprovals, onPress: () => router.navigate('/approvals') },
         inside,
+        calls,
+        leads,
         enquiries,
+        assign,
         { key: 'my-team', icon: 'team', label: 'My team', onPress: () => router.push('/my-team') },
         { key: 'follow-up', icon: 'reply', label: 'Follow up', onPress: () => router.push('/staff-follow-up') },
         { key: 'report', icon: 'trend', label: 'Staff report', onPress: () => router.push('/staff-report') },
@@ -159,7 +166,10 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
     : [
         attendance,
         inside,
+        calls,
+        leads,
         enquiries,
+        assign,
         { key: 'my-team', icon: 'team', label: 'My team', onPress: () => router.push('/my-team') },
         { key: 'follow-up', icon: 'reply', label: 'Follow up', onPress: () => router.push('/staff-follow-up'), allowed: ['HR_MANAGER', 'OFFICE_ADMIN', 'OPERATIONS_MANAGER', 'TEAM_MANAGER'].includes(String(user?.role)) },
         expenses,
@@ -172,7 +182,6 @@ function DeskShortcuts({ pendingApprovals }: { pendingApprovals: number }) {
           onPress: () => router.push('/advisor-desk'),
           allowed: hasPerm(['mortgage.eligibility_run', 'crm.cold_calling_desk']),
         },
-        { key: 'calls', icon: 'call', label: 'Calls', onPress: () => router.push('/call-sheet'), allowed: hasPerm('crm.cold_calling_desk') },
         { key: 'elig', icon: 'approvals', label: 'Eligibility', onPress: () => router.push('/calculator'), allowed: hasPerm('mortgage.calculators_access') },
         {
           key: 'proposal',

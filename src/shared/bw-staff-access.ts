@@ -406,16 +406,23 @@ export function canAccessAdminLogic(user: BwAccessUser | null | undefined): bool
   return role === 'OWNER' || role === 'OFFICE_ADMIN'
 }
 
-/** Mortgage Advisor Desk & Case Pipeline workspace access. */
+/** Advisor's Day: every department calls numbers and takes leads forward, so every staff member has one. */
 export function canUseAdvisorDesk(user: BwAccessUser | null | undefined): boolean {
+  return resolveBwRole(user) !== null
+}
+
+/**
+ * Leads and calling numbers: advisors and the marketing and IT team see what they added or were given. The Owners, the
+ * office admin and HR give them out and the managers follow them, so they see all.
+ */
+export function ownLeadsOnly(user: BwAccessUser | null | undefined): boolean {
   const role = resolveBwRole(user)
-  return (
-    role === 'OWNER' ||
-    role === 'OFFICE_ADMIN' ||
-    role === 'TEAM_MANAGER' ||
-    role === 'OPERATIONS_MANAGER' ||
-    role === 'ADVISOR'
-  )
+  return role === 'ADVISOR' || role === 'IT_MARKETING'
+}
+
+/** Mortgage cases, proposals and bank work: HR too sees only the cases they opened or were given. */
+export function ownCasesOnly(user: BwAccessUser | null | undefined): boolean {
+  return ownLeadsOnly(user) || resolveBwRole(user) === 'HR_MANAGER'
 }
 
 /** Confidential Client / Lead Vault privileged access (unmasked PII & sharing control). */
@@ -566,6 +573,10 @@ export const BW_ROLE_PERMISSIONS: Record<BwRole, '*' | Record<string, string[]>>
   },
   HR_MANAGER: {
     dashboard: ['view'],
+    crm: ['view', 'create', 'edit'],
+    mortgage: ['view', 'create', 'edit'],
+    proposals: ['view', 'create', 'edit', 'export'],
+    cases: ['view', 'create', 'edit'],
     hr: ALL_ACTIONS,
     documents: ['view', 'create', 'edit', 'export'],
     masters: ['view'],
@@ -574,6 +585,10 @@ export const BW_ROLE_PERMISSIONS: Record<BwRole, '*' | Record<string, string[]>>
   },
   IT_MARKETING: {
     dashboard: ['view'],
+    crm: ['view', 'create', 'edit'],
+    mortgage: ['view', 'create', 'edit'],
+    proposals: ['view', 'create', 'edit', 'export'],
+    cases: ['view', 'create', 'edit'],
     website: ALL_ACTIONS,
     campaigns: ALL_ACTIONS,
     masters: ['view'],

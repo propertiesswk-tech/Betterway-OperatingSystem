@@ -26,6 +26,7 @@ import { PageHeader, SectionCard } from '../../ui/kit';
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { AnimatedTabRail, CorporateActionButton, SpotlightSurface } from '../../components/motion/CorporatePrimitives21';
 import { CallReportDialog } from '../../components/CallReportDialog';
+import { GiveTo, useGiveChoice } from '../../components/staff/give-to';
 import { isLiveReload, useLiveReload } from '../../lib/live';
 
 type ColdCallStatus =
@@ -156,6 +157,7 @@ export function ColdCallingPage() {
   const listId = params.get('listId') ?? '';
   const [page, setPage] = useState(1);
   const [reportId, setReportId] = useState<number | null>(null);
+  const choice = useGiveChoice();
   useEffect(() => setPage(1), [viewMode, listFilter, statusFilter, searchQ, listId]);
 
   // Inline remarks cache
@@ -617,7 +619,7 @@ export function ColdCallingPage() {
           />
           <input value={newInterest} onChange={(e) => setNewInterest(e.target.value)} placeholder="Property / Community" className={inputCls} />
           <input value={newRemarks} onChange={(e) => setNewRemarks(e.target.value)} placeholder="Remarks…" className={inputCls} />
-          <CorporateActionButton type="submit" variant="primary" size="md" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
+          <CorporateActionButton type="submit" variant="primary" size="md" className="whitespace-nowrap" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
             Add Prospect
           </CorporateActionButton>
         </form>
@@ -672,6 +674,12 @@ export function ColdCallingPage() {
                           {row.company && <span>• {row.company}</span>}
                           {row.monthly_salary_aed > 0 && <span className="font-mono">• {fmtMoney(row.monthly_salary_aed)}/mo</span>}
                         </div>
+                        {choice ? (
+                          <div className="mt-1.5 flex items-center gap-1.5 text-[11px]">
+                            <span className="opacity-75">With</span>
+                            {row.status === 'converted' ? <b>{row.assigned_to_name || 'Nobody'}</b> : <GiveTo kind="numbers" id={row.id} name={row.full_name} holder={row.assigned_to} holderName={row.assigned_to_name || ''} choice={choice} onGiven={() => void load()} className="h-7" />}
+                          </div>
+                        ) : null}
                         {row.property_interest && (
                           <div className="text-[10.5px] text-[#0E6954] dark:text-[#8ADBC4] mt-0.5">{row.property_interest}</div>
                         )}
@@ -805,6 +813,7 @@ export function ColdCallingPage() {
                             <CorporateActionButton
                               variant="primary"
                               size="sm"
+                              className="whitespace-nowrap"
                               disabled={busy}
                               icon={<UserPlus className="w-3 h-3" />}
                               onClick={() => void handleConvertToLead(row)}

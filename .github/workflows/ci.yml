@@ -96,6 +96,7 @@ jobs:
           npx tsx tests/salaries.ts
           npx tsx tests/staff-follow-up.ts
           npx tsx tests/case-groups.ts
+          npx tsx tests/assign-work.ts
           npx tsx tests/brand-kit.ts
       - name: Verify production server boot & /api/health against PostgreSQL 16
         env:

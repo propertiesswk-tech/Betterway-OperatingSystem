@@ -16,7 +16,7 @@ import { useApi } from '@/lib/use-api';
 type View_ = 'cases' | 'enquiries';
 type EnquiryRow = Lead & { next_follow_up?: string | null; interest?: string; est_value?: number | null };
 
-/** My cases: the case files (logins) and enquiries of this person's own clients. Others' are never listed. */
+/** The case files (logins) and leads of this person's own clients; the server adds those of others for whoever may see them. */
 export default function MyCases() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -28,6 +28,7 @@ export default function MyCases() {
   const leads = useApi<{ leads: EnquiryRow[] }>(view === 'enquiries' ? '/leads' : null, { pollMs: 120_000, areas: ['leads'] });
   const active = view === 'cases' ? cases : leads;
   const leader = isSupervisor(user);
+  const allLeads = hasPerm('crm.leads_view_all');
 
   const needle = q.trim().toLowerCase();
   const caseList = useMemo(
@@ -38,7 +39,7 @@ export default function MyCases() {
     [cases.data, needle],
   );
   const leadList = useMemo(
-    () => (leads.data?.leads ?? []).filter((l) => !needle || `${l.contact_name} ${l.reference_code} ${l.source_channel}`.toLowerCase().includes(needle)),
+    () => (leads.data?.leads ?? []).filter((l) => !needle || `${l.contact_name} ${l.reference_code} ${l.source_channel} ${l.assigned_to_name ?? ''}`.toLowerCase().includes(needle)),
     [leads.data, needle],
   );
 
@@ -51,7 +52,7 @@ export default function MyCases() {
       <View>
         <Txt variant="title">My cases</Txt>
         <Txt variant="caption" tone="muted">
-          {leader ? 'Mortgage cases and leads of your people' : 'Only your own clients’ mortgage cases and leads'}
+          {leader ? 'Mortgage cases and leads of your people' : allLeads ? 'Your own clients’ mortgage cases, and everyone’s leads' : 'Your own clients’ mortgage cases, and the leads you added or were given'}
         </Txt>
       </View>
       <Segmented<View_>
@@ -121,7 +122,7 @@ export default function MyCases() {
           })
         )
       ) : leadList.length === 0 ? (
-        <EmptyState icon="personAdd" title="No leads" body="Leads you add appear here." />
+        <EmptyState icon="personAdd" title="No leads" body="Leads you add or are given appear here." />
       ) : (
         leadList.map((l) => {
           const due = l.next_follow_up ? dueLabel(l.next_follow_up) : null;
@@ -135,6 +136,11 @@ export default function MyCases() {
                   <Txt variant="caption" tone="faint">
                     {l.reference_code} · {l.source_channel} · {dayLabel(l.received_date_dubai)}
                   </Txt>
+                  {allLeads ? (
+                    <Txt variant="caption" tone={l.assigned_to_name ? 'muted' : 'danger'}>
+                      {l.assigned_to_name ? `With ${l.assigned_to_name}` : 'Nobody has it'}
+                    </Txt>
+                  ) : null}
                 </View>
                 <Badge label={statusWord(l.status)} tone="info" />
               </Row>

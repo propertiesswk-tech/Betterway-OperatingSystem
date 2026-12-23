@@ -217,6 +217,7 @@ export interface Lead {
   property_price_aed: number;
   received_date_dubai: string;
   assigned_to: string | null;
+  assigned_to_name?: string | null;
   created_at: string;
 }
 

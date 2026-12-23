@@ -3,6 +3,7 @@ import { RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FollowUpCard, type FollowUp } from '@/components/follow-up-card';
+import { GiveTo } from '@/components/give-to';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
 import { RecordFiles } from '@/components/record-files';
 import { Card, Divider, ErrorBanner, Row, SectionHeader, Skeleton, Txt } from '@/components/ui';
@@ -54,6 +55,9 @@ export default function EnquiryScreen() {
         <>
           <Txt variant="title">{d.enquiry.name}</Txt>
           <FollowUpCard item={d.enquiry} lists={d} onSaved={res.reload} />
+          <Card>
+            <GiveTo kind="leads" id={Number(d.enquiry.id)} client={d.enquiry.name} holder={Number(d.enquiry.ownerId) || null} holderName={d.enquiry.ownerName} onGiven={() => void res.reload()} />
+          </Card>
           {d.sections.map((s) => (
             <View key={s.title} style={{ gap: space.sm }}>
               <SectionHeader title={s.title} />

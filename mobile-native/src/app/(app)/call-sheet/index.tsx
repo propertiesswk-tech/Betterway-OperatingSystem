@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Linking, RefreshControl, ScrollView, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 
+import { useGivesWork } from '@/components/give-to';
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, Field, Row, Skeleton, Txt } from '@/components/ui';
+import { startContact } from '@/lib/contact';
 import { OUTCOME_LABEL } from '@/lib/shared/calling-lists';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -17,6 +19,7 @@ interface CallRow {
   particular_remarks: string;
   callback_at: string | null;
   is_overdue: boolean;
+  assigned_to_name: string | null;
 }
 interface CallSheet {
   summary: { total: number; newCount: number; followUpTotal: number; overdueCallbacks: number };
@@ -32,6 +35,7 @@ type View_ = keyof typeof VIEWS;
 export default function CallSheetScreen() {
   const t = useTheme();
   const params = useLocalSearchParams<{ listId?: string }>();
+  const gives = useGivesWork();
   const [listId, setListId] = useState(params.listId ?? '');
   const [view, setView] = useState<View_>('new');
   const [query, setQuery] = useState('');
@@ -65,7 +69,7 @@ export default function CallSheetScreen() {
           <View>
             <Txt variant="title">Numbers to call</Txt>
             <Txt variant="caption" tone="muted">
-              {listId && d?.rows[0] ? d.rows[0].list_name : 'Everything assigned to you'}
+              {listId && d?.rows[0] ? d.rows[0].list_name : gives ? 'Yours and everyone else’s' : 'Everything assigned to you'}
             </Txt>
           </View>
           {listId ? <Button small kind="secondary" title="Show all my numbers" onPress={() => { setListId(''); setPage(1); }} /> : null}
@@ -99,6 +103,11 @@ export default function CallSheetScreen() {
                 {item.full_name}
               </Txt>
               <Txt tone="muted">{item.phone}</Txt>
+              {gives ? (
+                <Txt variant="caption" tone={item.assigned_to_name ? 'faint' : 'danger'}>
+                  {item.assigned_to_name ? `With ${item.assigned_to_name}` : 'Nobody has it'}
+                </Txt>
+              ) : null}
             </View>
             <Badge label={OUTCOME_LABEL[item.status] ?? item.status} tone={item.status === 'interested' || item.status === 'converted' ? 'success' : item.is_overdue ? 'danger' : 'neutral'} />
           </Row>
@@ -113,8 +122,8 @@ export default function CallSheetScreen() {
             </Txt>
           ) : null}
           <Row style={{ gap: space.sm, marginTop: space.sm, flexWrap: 'wrap' }}>
-            <Button small icon="call" title="Call" onPress={() => void Linking.openURL(`tel:+${item.phone.replace(/\D/g, '')}`)} />
-            <Button small kind="secondary" icon="chat" title="Chat" onPress={() => void Linking.openURL(`https://wa.me/${item.phone.replace(/\D/g, '')}`)} />
+            <Button small icon="call" title="Call" onPress={() => void startContact(item.id, 'call')} />
+            <Button small kind="secondary" icon="chat" title="Chat" onPress={() => void startContact(item.id, 'message')} />
             <Button small kind="secondary" icon="check" title="Report" onPress={() => router.push({ pathname: '/call-sheet/[id]', params: { id: String(item.id), listId } })} />
           </Row>
         </Card>

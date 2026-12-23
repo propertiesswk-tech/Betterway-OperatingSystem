@@ -40,7 +40,7 @@ export function normalizeWorkKind(raw: unknown): WorkKind {
 
 // ----------------------------------------------------------------------------- who sees whom
 const TEAM_VIEW_ROLES = new Set<BwRole>(['OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'HR_MANAGER'])
-const LEAD_TEAM_ROLES = new Set<BwRole>(['OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'])
+const LEAD_TEAM_ROLES = new Set<BwRole>(['OFFICE_ADMIN', 'HR_MANAGER', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'])
 
 export function roleOf(user: SessionUser): BwRole | null {
   return user.isOwner || isOwnerBwUser(user) ? 'OWNER' : resolveBwRole(user)
@@ -76,7 +76,7 @@ export function canSeeTeamDay(user: SessionUser): boolean {
   return roleSeesTeamDay(user) || ledUserIds(user.id).size > 0
 }
 
-/** Owners, Office Admin, Team and Operations managers see every enquiry (as on /api/v1/leads). */
+/** Owners, Office Admin, HR, Team and Operations managers see every lead (as on /api/v1/leads). */
 function canSeeAllLeads(user: SessionUser): boolean {
   const role = roleOf(user)
   return role === 'OWNER' || (!!role && LEAD_TEAM_ROLES.has(role))

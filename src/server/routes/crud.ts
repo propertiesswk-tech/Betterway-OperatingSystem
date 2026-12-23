@@ -12,7 +12,7 @@ import {
   type Ctx,
 } from '../engine'
 import { FORMER_FIELD_LABELS } from '../../shared/entities/former-labels'
-import { canViewEmployeeRecords, isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import { canViewEmployeeRecords, isOwnerBwUser, ownCasesOnly, ownLeadsOnly } from '../../shared/bw-staff-access'
 import { sanitizeSpreadsheetCell } from '../domain/excel-letterhead'
 import { bad, forbidden, HttpError, nowIso, parseCsv, toCsv } from '../util'
 import { body, idOf, logAudit, need, parseListParams, reqCtx } from './helpers'
@@ -33,7 +33,6 @@ const HR_SENSITIVE_FIELDS = ['emirates_id', 'passport_no', 'visa_no', 'iban', 'b
 function applyRoleScoping(entity: string, ctx: Ctx, rows: Record<string, any>[]): Record<string, any>[] {
   const user = ctx.user
   if (!user) return []
-  const role = resolveBwRole(user)
 
   if (entity === 'employees' && !canViewEmployeeRecords(user)) {
     return rows
@@ -45,11 +44,11 @@ function applyRoleScoping(entity: string, ctx: Ctx, rows: Record<string, any>[])
       })
   }
 
-  if (entity === 'mortgage_cases' && role === 'ADVISOR' && !user.isOwner) {
+  if (entity === 'mortgage_cases' && ownCasesOnly(user) && !user.isOwner) {
     return rows.filter(r => Number(r.advisor_id) === Number(user.id) || Number(r.created_by) === Number(user.id))
   }
 
-  if (entity === 'leads' && role === 'ADVISOR' && !user.isOwner) {
+  if (entity === 'leads' && ownLeadsOnly(user) && !user.isOwner) {
     return rows.filter(r => !r.owner_id || Number(r.owner_id) === Number(user.id) || Number(r.created_by) === Number(user.id))
   }
 
@@ -119,7 +118,7 @@ export const crudRoutes: FastifyPluginAsync = async app => {
     }
     if (!fieldByHeader.size) throw bad('No matching entity columns found in CSV header')
 
-    const ctx = reqCtx(req)
+    const ctx = { ...reqCtx(req), many: true }
     if (MASTER_GATED_ENTITIES.has(entity) && !isOwnerBwUser(req.user)) {
       const changeRequestIds: number[] = []
       const now = nowIso()
@@ -175,7 +174,7 @@ export const crudRoutes: FastifyPluginAsync = async app => {
     const b = body<{ ids?: unknown[]; action?: string; patch?: Record<string, any>; reason?: string }>(req)
     const ids = (Array.isArray(b.ids) ? b.ids : []).map(idOf).slice(0, 200)
     if (!ids.length) throw bad('Select at least one record')
-    const ctx = reqCtx(req)
+    const ctx = { ...reqCtx(req), many: ids.length > 1 }
 
     if (b.action === 'delete') {
       need(req, def.module, 'delete')

@@ -14,6 +14,7 @@ import {
   Kanban,
   Mail,
   MessageCircle,
+  Phone,
   Plus,
   Search,
   ShieldCheck,
@@ -37,6 +38,7 @@ import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 import { statusWord } from '../../../shared/status-words';
 import { useLiveReload } from '../../lib/live';
+import { GiveTo, PeopleOptions, useGiveChoice } from '../../components/staff/give-to';
 
 interface LeadRow {
   id: number;
@@ -54,6 +56,8 @@ interface LeadRow {
   monthly_income_aed?: number;
   remarks?: string;
   created_at?: string;
+  owner_id?: number | null;
+  _labels?: { owner_id?: string };
 }
 
 interface VaultLeadRow {
@@ -143,7 +147,11 @@ function maskEmailValue(raw?: string): string {
 
 export function CrmHubPage() {
   const { user, isOwner, hasPerm } = useMeta();
+  const seesAll = hasPerm('crm.leads_view_all');
   const setsRouting = hasPerm('crm.routing_rules_manage');
+  const choice = useGiveChoice();
+  // Who takes the new lead forward; empty means the person adding it.
+  const [newOwner, setNewOwner] = useState('');
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const refParam = (searchParams.get('ref') || '').trim().toUpperCase();
@@ -233,6 +241,7 @@ export function CrmHubPage() {
         monthly_income_aed: Number(salary) || 0,
         target_community: community.trim() || undefined,
         status: 'New',
+        owner_id: Number(newOwner) || user?.id,
       });
       const mintedRef = String(created?.lead_no || created?.permanent_ref || '');
       setLastCreatedRef(mintedRef || null);
@@ -396,6 +405,11 @@ export function CrmHubPage() {
         subtitle="Every lead with its BW-REF number, the stage board, private clients and message templates."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {seesAll ? (
+              <Link to="/assign-work">
+                <ActionButton variant="primary" size="sm">Assign Work</ActionButton>
+              </Link>
+            ) : null}
             <Link to="/cold-calling">
               <ActionButton variant="secondary" size="sm">Cold Calling</ActionButton>
             </Link>
@@ -521,6 +535,16 @@ export function CrmHubPage() {
                 placeholder="Loan wanted (AED)"
                 className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
+              {choice ? (
+                <select
+                  value={newOwner || choice.me}
+                  onChange={(e) => setNewOwner(e.target.value)}
+                  aria-label="Who takes it forward"
+                  className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
+                >
+                  <PeopleOptions {...choice} />
+                </select>
+              ) : null}
               <CorporateActionButton type="submit" variant="primary" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
                 Add lead
               </CorporateActionButton>
@@ -569,6 +593,14 @@ export function CrmHubPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
+                      {seesAll ? (
+                        <GiveTo kind="leads" id={l.id} name={l.company || l.contact_name || 'This lead'} holder={l.owner_id ?? null} holderName={l._labels?.owner_id ?? ''} choice={choice} onGiven={load} />
+                      ) : null}
+                      {l.phone ? (
+                        <a href={`tel:${l.phone}`} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#070E1A] text-[#D7B158] font-bold text-[11px]">
+                          <Phone className="w-3 h-3" /> Call
+                        </a>
+                      ) : null}
                       <Link
                         to={`/e/leads/${l.id}`}
                         className="px-2.5 py-1 rounded-lg bg-white border border-black/15 font-bold text-[11px]"

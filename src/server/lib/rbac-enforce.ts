@@ -204,8 +204,13 @@ export function resolveRequiredApiPermission(
     return 'crm.calling_lists_manage'
   }
 
+  // Without the enquiries permission a person gets only the ones given to them.
   if (matchPrefix(pathOnly, '/api/v1/enquiry-desk')) {
-    return 'crm.enquiries_desk'
+    return ['crm.enquiries_desk', 'crm.leads_create_edit']
+  }
+
+  if (matchPrefix(pathOnly, '/api/v1/assign-work')) {
+    return ['crm.calling_lists_manage', 'crm.leads_view_all']
   }
 
   // 3. Social Media & Campaign Management

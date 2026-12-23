@@ -10,6 +10,7 @@ export const FORMER_FIELD_LABELS: Readonly<Record<string, readonly string[]>> = 
   'Section': ['module / entity'],
   'Full name or company name': ['full / entity name'],
   'Lead it came from': ['originating lead'],
+  'Assigned to': ['assigned advisor'],
   'Where it came from': ['origin'],
   'Step': ['pipeline stage', 'stage tag'],
   'Current step': ['current stage'],

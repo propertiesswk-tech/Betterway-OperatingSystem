@@ -24,6 +24,8 @@ import {
   canViewEmployeeRecords,
   getCaseLoginScope,
   isOwnerBwUser,
+  ownCasesOnly,
+  ownLeadsOnly,
   resolveBwRole,
   type BwAccessUser,
 } from '../shared/bw-staff-access'
@@ -45,6 +47,8 @@ export interface Ctx {
   system?: boolean
   auditReason?: string
   recycleBin?: boolean
+  /** One of many rows saved together, such as a file import: people get one notice, not one for each row. */
+  many?: boolean
   after?: (() => void)[]
 }
 export const SYSTEM_CTX: Ctx = { user: null, system: true }
@@ -84,6 +88,10 @@ interface EngineCallbacks {
   emitWebhooks?: (event: string, payload: unknown) => void
   emitChange?: (entity: string, module: string, id: number, op: 'create' | 'update' | 'delete') => void
   notifyLeadership?: (title: string, body: string, link: string, kind: string) => void
+  /** A lead is being saved with another person on it: whether this user may give it to them. */
+  mayGiveLead?: (by: SessionUser, toUserId: number | null) => void
+  /** A lead now belongs to another person. */
+  leadGiven?: (rec: Rec, fromUserId: number | null, by: SessionUser, many: boolean) => void
   /** The step of a mortgage case was changed on its record. */
   caseMoved?: (rec: Rec, by: SessionUser | null) => void
 }
@@ -152,7 +160,11 @@ function collectExistingPermanentRefs(): Set<string> {
 
 // Canonical Permanent Reference Number (BW-REF-YYYY-XXXXXX) lifecycle hooks
 registerEntityHooks('leads', {
-  beforeSave({ rec, isNew }) {
+  beforeSave({ rec, old, isNew, ctx }) {
+    // Someone who works on their own leads adds one for themselves.
+    if (isNew && !rec.owner_id && ctx.user && !ctx.system && ownLeadsOnly(ctx.user)) rec.owner_id = ctx.user.id
+    const to = Number(rec.owner_id) || null
+    if (ctx.user && !ctx.system && to !== (Number(old?.owner_id) || null) && to !== Number(ctx.user.id)) engineCallbacks.mayGiveLead?.(ctx.user, to)
     const explicit = normalizePermanentRef(rec.permanent_ref) || normalizePermanentRef(rec.lead_no)
     if (explicit) {
       rec.permanent_ref = explicit
@@ -164,6 +176,14 @@ registerEntityHooks('leads', {
     } else if (rec.lead_no && !rec.permanent_ref) {
       rec.permanent_ref = String(rec.lead_no).trim().toUpperCase()
     }
+  },
+  afterSave({ rec, old, ctx }) {
+    const by = ctx.user
+    const from = Number(old?.owner_id) || null
+    if (!by || ctx.system || !rec.owner_id || Number(rec.owner_id) === from) return
+    const run = () => engineCallbacks.leadGiven?.(rec, from, by, ctx.many === true)
+    if (ctx.after) ctx.after.push(run)
+    else run()
   },
 })
 
@@ -1010,12 +1030,14 @@ function refSearchSubquery(f: FieldDef, op: string, value: any): { sql: string; 
 }
 
 /**
- * Which rows of an entity an advisor may reach: their own enquiries, cases and clients, and what hangs off those
- * (mandates, bank submissions, proposals, valuations, messages…). Null when the entity is not limited, or for
- * anyone who is not an advisor. Used for lists, single records, edits and the side panel alike.
+ * Which rows of an entity a person who works on their own leads and cases may reach: those, their clients, and what
+ * hangs off them (mandates, bank submissions, proposals, valuations, messages…). Null when the entity is not limited,
+ * or for the people who see all of it. HR gives leads and numbers out and sees them all, but only their own cases.
+ * Used for lists, single records, edits and the side panel alike.
  */
 export function ownRowsClause(def: EntityDef, ctx: Ctx): { sql: string; args: any[] } | null {
-  if (ctx.system || !ctx.user || ctx.user.party_id || resolveBwRole(ctx.user) !== 'ADVISOR') return null
+  if (ctx.system || !ctx.user || ctx.user.party_id || !ownCasesOnly(ctx.user)) return null
+  if (!ownLeadsOnly(ctx.user) && !['mortgage', 'proposals', 'cases', 'disbursal'].includes(def.module)) return null
   const uid = ctx.user.id ?? 0
   const has = (name: string) => def.fields.some(f => f.name === name)
   const myLeads = `SELECT id FROM leads WHERE owner_id = ? OR created_by = ?`
@@ -1030,11 +1052,8 @@ export function ownRowsClause(def: EntityDef, ctx: Ctx): { sql: string; args: an
     case 'mortgage_cases':
       return { sql: `(advisor_id = ? OR created_by = ?)`, args: [uid, uid] }
     case 'cold_calls':
-      // As on the Cold Calling desk: numbers of a bulk list show only to the person they are assigned to.
-      return {
-        sql: `(assigned_to = ? OR owner_id = ? OR created_by = ? OR (assigned_to IS NULL AND owner_id IS NULL AND list_id IS NULL))`,
-        args: [uid, uid, uid],
-      }
+      // As on the Cold Calling desk: the numbers given to this person and the ones they added.
+      return { sql: `(assigned_to = ? OR owner_id = ? OR created_by = ?)`, args: [uid, uid, uid] }
     case 'agent_commissions':
       return { sql: `(advisor_id = ? OR employee_id IN (SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL))`, args: [uid, uid] }
     case 'parties':
