@@ -7,6 +7,7 @@ export interface StatusMeta {
 }
 
 const STATUS_MAP: Record<string, { label: string; tone: StatusTone }> = {
+  CASE_LOGGED_IN: { label: 'Case opened', tone: 'emerald' },
   ENQUIRY: { label: 'Enquiry', tone: 'slate' },
   QUALIFICATION: { label: 'Qualification', tone: 'navy' },
   PRE_APPROVAL: { label: 'Pre-Approval', tone: 'navy' },
@@ -14,7 +15,7 @@ const STATUS_MAP: Record<string, { label: string; tone: StatusTone }> = {
   FOL_PROCESSING: { label: 'FOL Processing', tone: 'gold' },
   BANK_SIGNING: { label: 'Bank Signing', tone: 'gold' },
   DLD_TRANSFER: { label: 'Property Transfer (DLD)', tone: 'emerald' },
-  DISBURSED: { label: 'Disbursed', tone: 'emerald' },
+  DISBURSED: { label: 'Loan paid out', tone: 'emerald' },
   CLIENT_CARE: { label: 'Client Care', tone: 'emerald' },
   ON_HOLD: { label: 'On Hold', tone: 'amber' },
   DECLINED: { label: 'Declined', tone: 'crimson' },
@@ -25,9 +26,9 @@ const STATUS_MAP: Record<string, { label: string; tone: StatusTone }> = {
   ONGOING: { label: 'Ongoing', tone: 'emerald' },
   IN_PROGRESS: { label: 'In Progress', tone: 'navy' },
   PENDING: { label: 'Pending', tone: 'amber' },
-  PENDING_OWNER: { label: 'Awaiting Owners', tone: 'gold' },
-  PENDING_CO_OWNER: { label: 'Awaiting Co-Owner', tone: 'gold' },
-  AWAITING_SECOND_OWNER: { label: '1/2 Owners Approved', tone: 'gold' },
+  PENDING_OWNER: { label: 'Waiting for both Owners', tone: 'gold' },
+  PENDING_CO_OWNER: { label: 'Waiting for the other Owner', tone: 'gold' },
+  AWAITING_SECOND_OWNER: { label: 'One Owner approved', tone: 'gold' },
   APPROVED: { label: 'Approved', tone: 'emerald' },
   REJECTED: { label: 'Rejected', tone: 'crimson' },
   CANCELLED: { label: 'Cancelled', tone: 'slate' },

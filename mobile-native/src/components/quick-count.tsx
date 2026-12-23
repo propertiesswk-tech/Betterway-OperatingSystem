@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import { WORK_KIND_META, type WorkEntry, type WorkKind } from '@/lib/staff-day';
 import { radius, space, useTheme } from '@/lib/theme';
 
-const COUNTED: WorkKind[] = ['CALL', 'FOLLOW_UP', 'VISIT', 'MEETING', 'DOCS', 'BANK'];
+const COUNTED: WorkKind[] = ['CALL', 'FOLLOW_UP', 'MEETING', 'VISIT', 'DOCS', 'LOGIN'];
 
 /** Work done many times a day: tap plus for one more, minus when it was one too many. */
 export function QuickCount({ entries, onSaved }: { entries: WorkEntry[]; onSaved: () => Promise<void> }) {

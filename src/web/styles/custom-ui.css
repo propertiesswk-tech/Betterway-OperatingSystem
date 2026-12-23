@@ -101,7 +101,7 @@
   }
 
   /* Text ink override inside workspace */
-  html[data-ui-customized='1'] .bwos-main :where(.text-\[\#070E1A\], .text-\[\#0a0b0e\], .text-\[\#121212\], .text-ink):not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *):not(.bw-welcome-hero *) {
+  html[data-ui-customized='1'] .bwos-main :where(.text-\[\#070E1A\], .text-\[\#0a0b0e\], .text-\[\#121212\], .text-ink):not(.bg-\[\#D7B158\]):not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *):not(.bw-welcome-hero *) {
     color: var(--ink) !important;
   }
   html[data-ui-customized='1'] .bwos-main :where(.text-\[\#4b5262\], .text-\[\#5b616e\], .text-\[\#5b6778\], .text-\[\#475569\], .text-\[\#64748b\], .text-muted):not(.bwos-customise-studio-panel *):not(.studio-paper *):not(.print-sheet *):not(.bw-welcome-hero *) {

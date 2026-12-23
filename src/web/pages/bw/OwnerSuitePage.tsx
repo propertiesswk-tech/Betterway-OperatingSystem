@@ -274,9 +274,9 @@ export function OwnerSuitePage() {
         'Daily sovereign operational pulse across outbound cold calling, permanent BW-REF lead minting, bank logins, FOLs, and 5% VAT DSA invoicing.',
       metrics: [
         { label: '7-Day Cold Calls', value: String(totals7d.coldCalls) },
-        { label: '7-Day New BW-REF Leads', value: String(totals7d.newLeads) },
+        { label: '7-Day New leads Leads', value: String(totals7d.newLeads) },
         { label: '7-Day Mortgage Applications', value: String(totals7d.caseLogins) },
-        { label: '7-Day Billed Revenue', value: fmtMoney(totals7d.revenueAed) },
+        { label: '7-Day Invoiced', value: fmtMoney(totals7d.revenueAed) },
       ],
       sections: [
         {
@@ -584,10 +584,10 @@ export function OwnerSuitePage() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile label="7D Cold Calls" value={totals7d.coldCalls} hint="Outbound desk activity" tone="navy" />
-        <MetricTile label="7D New BW-REF Leads" value={totals7d.newLeads} hint={`${totals7d.caseLogins} Mortgage Applications`} tone="emerald" />
+        <MetricTile label="7D Cold Calls" value={totals7d.coldCalls} hint="Calls to new clients" tone="navy" />
+        <MetricTile label="7D New leads Leads" value={totals7d.newLeads} hint={`${totals7d.caseLogins} Mortgage Applications`} tone="emerald" />
         <MetricTile label="7D Disbursals & FOLs" value={`${totals7d.disbursals} / ${totals7d.fols}`} hint={`${totals7d.preApprovals} Pre-Approvals`} tone="gold" />
-        <MetricTile label="7D Billed Revenue" value={fmtMoney(totals7d.revenueAed)} hint={`${decisions.length} waiting`} tone="default" />
+        <MetricTile label="7D Invoiced" value={fmtMoney(totals7d.revenueAed)} hint={`${decisions.length} waiting`} tone="default" />
       </div>
 
       <AnimatedTabRail
@@ -627,12 +627,12 @@ export function OwnerSuitePage() {
                 <tr className="border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-muted,#516075)]">
                   <th className="py-2 pr-3">Date (Dubai)</th>
                   <th className="py-2 pr-3 text-right">Cold Calls</th>
-                  <th className="py-2 pr-3 text-right">New BW-REF</th>
+                  <th className="py-2 pr-3 text-right">New leads</th>
                   <th className="py-2 pr-3 text-right">Mortgage Applications</th>
                   <th className="py-2 pr-3 text-right">Pre-Approvals</th>
                   <th className="py-2 pr-3 text-right">FOLs</th>
                   <th className="py-2 pr-3 text-right">Disbursals</th>
-                  <th className="py-2 text-right">Billed Revenue</th>
+                  <th className="py-2 text-right">Invoiced</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
@@ -901,7 +901,7 @@ export function OwnerSuitePage() {
                   required
                   value={dossierClient}
                   onChange={(e) => setDossierClient(e.target.value)}
-                  placeholder="Borrower Full Name"
+                  placeholder="Client full name"
                   className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
                 <CorporateActionButton type="submit" variant="primary" size="sm" icon={<Plus className="w-3.5 h-3.5" />}>

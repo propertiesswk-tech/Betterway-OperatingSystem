@@ -91,7 +91,7 @@ export function BankImportPage() {
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="Accounts & Compliance" title="Bank Statement Matching" subtitle="Upload the bank statement file and match each line to a receipt or a payment." />
-      <SectionCard title="Upload CSV Transactions" actions={<FileSpreadsheet className="w-4 h-4 text-[#0E6954]" />}>
+      <SectionCard title="Upload the bank statement" actions={<FileSpreadsheet className="w-4 h-4 text-[#0E6954]" />}>
         <form onSubmit={importCsv} className="space-y-3 text-xs">
           <textarea
             rows={7}
@@ -126,10 +126,10 @@ export function YearEndPage() {
     <div className="space-y-5">
       <PageHeader eyebrow="Accounts & Compliance" title="Profit & Loss and VAT" subtitle="What the company earned and spent, the money that moved, and closing the year." />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatTile label="Revenue (Pre-VAT)" value={fmtMoney(fin?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" icon={<Landmark className="w-4 h-4" />} />
-        <StatTile label="Operating Costs" value={fmtMoney(fin?.pnl?.operatingCostsPreVatAed ?? 0)} tone="navy" />
+        <StatTile label="Income before VAT" value={fmtMoney(fin?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" icon={<Landmark className="w-4 h-4" />} />
+        <StatTile label="Costs" value={fmtMoney(fin?.pnl?.operatingCostsPreVatAed ?? 0)} tone="navy" />
         <StatTile label="Net Profit" value={fmtMoney(fin?.pnl?.netProfitAed ?? 0)} tone="gold" />
-        <StatTile label="Net Cashflow" value={fmtMoney(fin?.cashflow?.netCashflowAed ?? 0)} tone="emerald" />
+        <StatTile label="Money in minus money out" value={fmtMoney(fin?.cashflow?.netCashflowAed ?? 0)} tone="emerald" />
       </div>
       <FinanceExtras />
     </div>

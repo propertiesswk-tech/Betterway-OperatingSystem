@@ -220,26 +220,26 @@ export function PartnerAgentsPage() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile label="Approved Partners" value={counts.approved} hint="Active Portal Enabled" tone="emerald" />
-        <MetricTile label="Pending Review" value={counts.pending} hint="Awaiting RERA/ORN check" tone="gold" />
+        <MetricTile label="Approved Partners" value={counts.approved} hint="Can use the Hub" tone="emerald" />
+        <MetricTile label="Pending Review" value={counts.pending} hint="Waiting for the licence check" tone="gold" />
         <MetricTile label="Suspended / Rejected" value={`${counts.suspended} / ${counts.rejected}`} hint="On hold" tone="navy" />
         <MetricTile label="Partner payouts" value={fmtMoney(totalPayoutsAed)} hint={`${counts.payouts} settlement entries`} tone="default" />
       </div>
 
-      <SectionCard title="Onboard Partner Real Estate Brokerage">
+      <SectionCard title="Add a partner agency">
         <form onSubmit={addPartner} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <input
             required
             value={companyName}
             onChange={(e) => setCompanyName(e.target.value)}
-            placeholder="Real Estate Brokerage Name *"
+            placeholder="Agency name *"
             className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
           <input
             required
             value={contactName}
             onChange={(e) => setContactName(e.target.value)}
-            placeholder="Primary Contact / Director *"
+            placeholder="Contact person *"
             className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
           <input
@@ -247,7 +247,7 @@ export function PartnerAgentsPage() {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Corporate Email *"
+            placeholder="Company e-mail *"
             className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
           <input
@@ -276,7 +276,7 @@ export function PartnerAgentsPage() {
             max="50"
             value={splitPct}
             onChange={(e) => setSplitPct(e.target.value)}
-            placeholder="Referral Fee Split %"
+            placeholder="Partner’s share %"
             className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
           />
           <CorporateActionButton type="submit" variant="primary" icon={<Plus className="w-3.5 h-3.5" />}>
@@ -303,12 +303,12 @@ export function PartnerAgentsPage() {
         <PartnerPlansPanel />
       ) : tab !== 'payouts' ? (
         <SectionCard
-          title={`${tab.charAt(0).toUpperCase() + tab.slice(1)} Partner Brokerages (${visiblePartners.length})`}
+          title={`${tab.charAt(0).toUpperCase() + tab.slice(1)} agencies (${visiblePartners.length})`}
           actions={<Users className="w-4 h-4 text-[#0E6954]" />}
         >
           {visiblePartners.length === 0 ? (
             <div className="py-6 text-xs text-[var(--bwos-muted,#516075)]">
-              No partner agencies in the <strong>{tab}</strong> queue.
+              No {tab} agencies.
             </div>
           ) : (
             <div className="space-y-3 text-xs">

@@ -164,7 +164,8 @@ export function BrandKit({ person, designs }: { person: KitPerson; designs: KitD
         subtitle="Gmail: Settings, See all settings, Signature. Paste it and save."
         actions={<ActionButton variant="primary" size="sm" disabled={!signature} icon={copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} onClick={() => void copySignature()}>{copied ? 'Copied' : 'Copy signature'}</ActionButton>}
       >
-        {signature ? <div className="overflow-x-auto rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.12))] bg-white p-5" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(signature) }} /> : <SkeletonRows rows={3} />}
+        {/* Shown with the logo of this server; the copied one keeps the full address, as mail programs need it. */}
+        {signature ? <div data-keep-white className="overflow-x-auto rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.12))] bg-white p-5" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(signature.replace(/src="https?:\/\/[^"/]+\/brand\//g, 'src="/brand/')) }} /> : <SkeletonRows rows={3} />}
       </SectionCard>
 
       <SectionCard title="Everything in one file" subtitle="All pictures in light and dark, the files for the print shop and the signature.">

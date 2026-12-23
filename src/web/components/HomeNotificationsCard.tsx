@@ -39,7 +39,7 @@ export function HomeNotificationsCard() {
   return (
     <SectionCard
       title="Recent Alerts & Notifications"
-      subtitle={`${unread} unread across bank logins & desk workflows`}
+      subtitle={`${unread} unread messages`}
       actions={
         unread > 0 && (
           <ActionButton variant="ghost" size="sm" icon={<Check className="w-3.5 h-3.5" />} onClick={markAllRead}>

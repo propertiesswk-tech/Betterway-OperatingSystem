@@ -1,8 +1,8 @@
 # Sidebar Guide: Every Desk and Why It Is Needed
 
-The sidebar has 7 folders and 73 desks, each listed once (`src/shared/sidebar-catalog.ts`). It starts with your own day, then follows a mortgage from the first call to client care, then the company folders. Each role sees only the desks its permissions open. Access is fixed by department and role; *Settings › Roles & Access* shows who opens what. Desks marked **Owners** are shown to the Co-Owners only.
+The sidebar has 7 folders and 78 desks, each listed once (`src/shared/sidebar-catalog.ts`). It starts with your own day, then follows a mortgage from the first call to client care, then the company folders. Each role sees only the desks its permissions open. Access is fixed by department and role; *Settings › Roles & Access* shows who opens what. Desks marked **Owners** are shown to the Co-Owners only.
 
-What was removed, and why, is in `SIDEBAR-CLEANUP.md`.
+On any page, *Guide* at the top explains every button and box in plain words. What was removed from the menu, and why, is in `SIDEBAR-CLEANUP.md`.
 
 ---
 
@@ -16,7 +16,9 @@ Where every person starts the day. These desks gather each person's own work, so
 | **Home** | Your follow-ups, notifications and the shortcuts your role uses. | One start page for every staff member, so calls, callbacks and alerts are not missed. |
 | **Advisor Desk** | Today's borrower calls, follow-ups and desk tasks. | Advisors bring in every case. This desk turns the pipeline into a list of what to do today. |
 | **My Work** | Your open tasks in one list, and handover notes: write to a colleague what they must take over, and confirm the notes written to you. | When someone is on leave or changes shift, the next person knows what is open. The note stays until it is confirmed. |
-| **My Team** | Who is in, each person's plan against work done, and team updates. Owners and managers also see every team and everyone's day. | Team leaders check their team's day here, and team members see each other's work (without client phone numbers). Owners and managers see each team without holding a position in it. |
+| **Daily Work & Plan** | Write what you did today (calls, visits, meetings, bank, documents), many lines at once if you like, and your plan for the next working day. Yesterday's plan is ticked off here, and what was missed needs a reason. | The manager and the Owners see the work without asking for it, and tomorrow starts with a plan. |
+| **My Team** | Who is in, each person's plan against work done, and team updates. Press a person to open their full record: sign-ins, attendance, calls, follow-ups, leads, cases, visits, tasks, daily work and plans, for a day or up to 31 days at a time. *Staff report* compares everyone. *Report to the Owners* sends a concern or good work with the figures. Owners, HR and Office Admin make and change teams here. | A manager sees what each person in their team really did, and can hand a problem to the Owners with the facts. The Owners decide in the same place: no action, a talk, a written warning, a question back, or a word of thanks. |
+| **My Expenses** | Money you spent for the company, or for a colleague: amount, reason and photo of the receipt. See when it is approved and paid back. | Nobody waits for their money without knowing why, and every payment has its receipt. |
 
 ## 2. Leads & Cases
 
@@ -26,8 +28,10 @@ The procedure, in order. The number on each desk is the stage of the 12-stage Al
 |---|---|---|---|
 | 1–12 | **All Mortgage Cases** | Every case on the 12-stage board, with the evidence each stage needs before it can move on. | The single view of all live cases. Managers see where each case is stuck, and each stage lists the evidence it needs before the case moves on. |
 | 01 | **Cold Calling** | The call sheet, follow-ups and callbacks. A good call becomes a lead. | Most enquiries start with a call. Without a call sheet, callbacks are forgotten and the same person is called twice. |
-| 01 | **Bulk Sheets** | For Owners, Office Admin, HR and managers: upload an Excel or CSV file of numbers of any size, assign the numbers to the people who will call, and see what was reported on each number. | Bulk calling needs one place that shows who has which numbers and what came of every call. The people calling work their numbers in *Cold Calling* or in the phone app. |
+| 01 | **Bulk Sheets** | Only for Owners, Office Admin and HR: upload an Excel or CSV file of numbers of any size, assign the numbers to the people who will call, and see what was reported on each number. | Bulk calling needs one place that shows who has which numbers and what came of every call. The people calling work their numbers in *Cold Calling* or in the phone app, and managers follow them in *Team Leads*. |
 | 01 | **Leads** | Every enquiry with its permanent BW-REF number, source, assigned advisor and message templates. | The BW-REF number given here follows the client to the end. Leads are routed to an advisor here, and the source (website, partner, call) is recorded. |
+| 01 | **Enquiries** | Everything people send us: website forms, live chat, questions from the Hub, partner messages, clients sent by partners, client portal messages and online applications. Answer, note how you answered by phone, give it to a colleague, turn it into a lead. For Marketing & IT, managers, Office Admin and Owners. | Nobody waits without an answer. The team gets a pop-up at once and again after one hour, then every hour up to six times, until someone answers. |
+| 01 | **Team Leads** | For managers and Owners: every lead and calling number given to your own people, and what happened with each. | A manager sees the complete work given to their team without opening the company's bulk sheets. |
 | 02 | **Consultations** | Meetings with the client (and the bank, where needed) for the fact-find. | Stage 02 needs the client's income, debts and property facts. The meeting record is the evidence for that stage. |
 | 02–03 | **Eligibility & Bank Offers** | The CBUAE eligibility check (loan-to-value, 50% debt-burden limit with the stress rate), then a 2 to 3 bank proposal for the client. | Shows whether the client qualifies and for how much before any bank is approached, and gives the client a written comparison to choose from. |
 | 03 | **Client Agreement & KFS** | The client signs the mandate and the bank's Key Facts Statement for the chosen bank. | The broker needs the client's signed mandate to act for them, and CBUAE requires the client to receive the Key Facts Statement before applying. |
@@ -58,7 +62,7 @@ Running the company after the pipeline: approvals, reports, calendar, communicat
 | **Betterway Inside** | Team chat, voice and video calls between colleagues, and the record of client calls and WhatsApp messages. A client call opens the phone's dialler and a message opens WhatsApp, where the person presses send. | Colleagues talk inside the system, and every contact with a client is on record. |
 | **Team Meetings** | Video rooms and case review meetings. | Case reviews and team meetings with notes kept next to the work. |
 | **Automations** | Reminders and escalations that run on their own. For Owners and Office Admin. | Sends reminders and escalations on a schedule, so follow-ups do not depend on someone remembering. |
-| **Partner Agents** | Referring real estate agencies, their plans and payouts. | Many cases come from agents. Their agreements and payouts are kept here, and payouts go only to verified company accounts. |
+| **Partner Agents** | Referring real estate agencies, their plans and payouts, and what they read in the Betterway Hub. Their messages arrive in *Enquiries*. | Many cases come from agents. Their agreements and payouts are kept here, and payouts go only to verified company accounts. |
 | **Website** | The public website: banners, rates and the application form intake. | Website applications arrive as cases. The rates and offers shown to the public are controlled here. |
 | **Social Media** | Post packs and staff posting across social networks. | Keeps marketing posts on-brand and planned. |
 | **Agreements** | Bank DSA agreements, partner referral agreements and service agreements, with renewal dates. | The company can only place cases with banks it holds a valid agreement with. Renewal dates are tracked here. |
@@ -72,12 +76,13 @@ Running the company after the pipeline: approvals, reports, calendar, communicat
 | **Staff & Salaries** | Staff files, WPS payroll and end-of-service. | UAE labour rules require WPS salary payment and correct end-of-service pay. Staff records are kept here. |
 | **Leave & HR Documents** | Request leave and open your own HR documents. HR, Office Admin and Owners approve leave and issue salary certificates and commission slips. | Requests are answered the same day and nobody is double-booked. Every certificate and slip has a number and a copy. |
 | **Positions** | Positions, who holds each one, who reports to whom, and teams. | Teams are built from positions, so when someone joins or leaves only the holder changes, and team leaders see the right people. |
+| **Attendance Sheet** | One month at a glance, a line for each person and a code for each day: present, late, visit, half day, absent, leave, day off, public holiday. HR corrects a day or sets a public holiday. HR, Office Admin and Owners also see the pay deduction and download the sheet. Managers see their team without pay; staff see their own month. | Payroll and warnings rest on one agreed record of the days worked. |
 | **Attendance QR** | Reception QR check-in and its printable poster. | Records arrival times for attendance and the late rule. |
 | **Bank & Client Visits** | GPS check-in at banks, valuations and trustee offices. | Much of the work happens outside the office. This records where staff were and when. |
-| **Warnings & Notices** | Confidential staff warnings and HR notices. | HR actions need a dated, private record. |
+| **Warnings & Notices** | Confidential staff warnings and HR notices. Each person reads and accepts their own; a written warning decided in *My Team* is issued here. | HR actions need a dated, private record. |
 | **Company & Staff Documents** | Company licences and staff documents (visas, IDs) with expiry alerts. | Expired visas or licences cause fines. The vault warns before they expire. |
 | **New Staff Guide & Brand Files** | Each role's onboarding kit, manuals and personal brand assets. | New staff learn the procedure and the brand rules from one kit. |
-| **Digital Business Cards** | QR business cards and email signatures. | Every staff member presents the same company details. |
+| **Digital Business Cards** | Your business card, badge, e-mail banner, social posts and e-mail signature, in light and dark, with files for the printer. Also in the phone app. | Every staff member presents the same company details with the correct logo. |
 | **Mortgage Academy** | Course modules with tests, client scenarios, call scripts, how-to guides, videos and the final exam. | Advisors must know the CBUAE rules and the procedure. New and existing staff train here. |
 
 ## 5. Accounts & Compliance

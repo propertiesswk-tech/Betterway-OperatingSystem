@@ -90,7 +90,7 @@ export function SalesDisbursalPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatTile label="Disbursed & Care Cases" value={disbursed.length} tone="emerald" icon={<Landmark className="w-4 h-4" />} />
-        <StatTile label="Disbursed Volume" value={fmtCompactMoney(totalVol)} tone="gold" icon={<TrendingUp className="w-4 h-4" />} />
+        <StatTile label="Loans paid out" value={fmtCompactMoney(totalVol)} tone="gold" icon={<TrendingUp className="w-4 h-4" />} />
         <StatTile label="Est. Bank DSA (0.85%)" value={fmtCompactMoney(totalVol * 0.0085)} tone="navy" />
       </div>
 

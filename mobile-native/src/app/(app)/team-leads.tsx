@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { Choice, Page } from '@/components/page';
 import { Badge, Button, Card, EmptyState, Field, Row, Segmented, Txt } from '@/components/ui';
 import { dayLabel, timeAgo } from '@/lib/format';
+import { statusWord } from '@/lib/shared/status-words';
 import { useApi } from '@/lib/use-api';
 
 type Line = {
@@ -85,7 +86,7 @@ export default function TeamLeadsScreen() {
             <Txt variant="bodyStrong" style={{ flex: 1 }}>
               {r.name}
             </Txt>
-            <Badge label={r.status} tone={/^new/i.test(r.status) ? 'gold' : 'info'} />
+            <Badge label={statusWord(r.status)} tone={/^new/i.test(r.status) ? 'gold' : 'info'} />
           </Row>
           <Txt variant="caption" tone="muted">
             {[r.phone, r.ref, r.source].filter(Boolean).join(' · ')}

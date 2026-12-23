@@ -792,7 +792,7 @@ export function AdminSettingsPage() {
                     <div className="text-[10px] font-bold uppercase tracking-wider text-[#8A6518]">Both Co-Owners approve</div>
                     <div className="text-lg font-extrabold text-[#070E1A]">Two approvals</div>
                     <div className="text-[11px] text-[#516075]">
-                      Permanent deletions, company seal approvals, Master Log &amp; capital withdrawals require Co-Owner clearance.
+                      Permanent deletions, company seal approvals, Changes to records &amp; capital withdrawals require Co-Owner clearance.
                     </div>
                   </div>
                 </div>

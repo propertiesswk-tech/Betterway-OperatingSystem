@@ -78,7 +78,7 @@ const CHANNEL_DEFAULTS: Record<
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Numbers assigned to you for calling are now in the app under Calls: call or WhatsApp in one tap, report how it went, set when to call again, and see every earlier report and the details from the uploaded file.',
+    defaultNotes: 'Your team’s full activity and reports, enquiries from the website and partners with instant alerts, the attendance sheet, expenses, business cards and a guide that explains every button.',
   },
   inside: {
     appName: 'Betterway Inside',

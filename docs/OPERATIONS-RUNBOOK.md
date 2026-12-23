@@ -83,6 +83,8 @@ There is no company phone line (PBX) or WhatsApp Business service connected. Cal
 |---|---|---|
 | EIBOR and bank rates | Every hour, if a newer rate is due (weekdays after about 12:15) or the saved one is over 6 hours old | Inside the server. The Cloudflare Worker `betterway-os-cron` is a second way (weekdays 12:45) |
 | Nightly backup | First hour after midnight | Inside the server (section 6) |
+| Enquiries without an answer for one hour: the team is alerted again, then every hour up to six times | Checked every minute | Inside the server |
+| People who are not checked in one hour after the office opens: their manager is told | Checked every minute | Inside the server |
 | Late stages and bank document requests open for more than 48 hours | Every hour | Inside the server |
 | Expired sessions, codes and GPS points (90 days), unfinished uploads | Every hour | Inside the server |
 | Check for new versions of bank forms | Once a day | Inside the server |

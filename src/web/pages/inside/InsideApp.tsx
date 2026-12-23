@@ -755,7 +755,7 @@ export function InsideApp() {
             icon={<FolderLock className="w-4 h-4" />}
           />
           <StatTile
-            label="My Active Cases / Logins"
+            label="My Open cases and bank submissions"
             value={`${summary?.myCases ?? 0} / ${summary?.myLogins ?? 0}`}
             hint={bootstrap?.eibor?.threeMonth ? `3M EIBOR ${bootstrap.eibor.threeMonth}%` : 'Cases / bank logins'}
             tone="navy"

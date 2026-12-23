@@ -501,10 +501,10 @@ export function CreditStatementDesk({
               ))}
             </div>
 
-            {/* Live DBR Visual Impact Bar */}
+            {/* LiveR Visual Impact Bar */}
             <div className="pt-2 border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] space-y-2">
               <div className="flex justify-between text-[11px] font-semibold">
-                <span>Live DBR Impact (Income: {fmtMoney(monthlyIncomeAed)}/mo)</span>
+                <span>LiveR Impact (Income: {fmtMoney(monthlyIncomeAed)}/mo)</span>
                 <span className="font-mono">
                   {currentDbrPct}% → <strong className="text-[#0E6954]">{newDbrPct}%</strong> (50% Cap)
                 </span>

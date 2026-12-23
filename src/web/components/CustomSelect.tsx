@@ -1,3 +1,4 @@
+import { statusWord } from '../../shared/status-words';
 import React from 'react';
 
 export interface SelectOption {
@@ -23,7 +24,7 @@ export function CustomSelect({
   className?: string;
 }) {
   const normalized: SelectOption[] = options.map((opt) =>
-    typeof opt === 'string' ? { value: opt, label: opt.replace(/_/g, ' ') } : opt,
+    typeof opt === 'string' ? { value: opt, label: statusWord(opt).replace(/_/g, ' ') } : opt,
   );
 
   return (

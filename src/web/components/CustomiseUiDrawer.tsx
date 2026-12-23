@@ -41,26 +41,26 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   {
     id: 'welcome-kpi-cases',
     defaultTitle: 'Active Mortgage Cases',
-    defaultSubtitle: '12-stage live book',
-    area: 'Welcome KPI Strip',
+    defaultSubtitle: 'In all 12 steps',
+    area: 'Numbers at the top',
   },
   {
     id: 'welcome-kpi-logins',
     defaultTitle: 'Bank Applications',
-    defaultSubtitle: 'Coordinator tracker',
-    area: 'Welcome KPI Strip',
+    defaultSubtitle: 'At the banks now',
+    area: 'Numbers at the top',
   },
   {
     id: 'welcome-kpi-lenders',
-    defaultTitle: 'UAE Panel Lenders',
+    defaultTitle: 'Banks we work with',
     defaultSubtitle: 'Conventional & Islamic',
-    area: 'Welcome KPI Strip',
+    area: 'Numbers at the top',
   },
   {
     id: 'welcome-kpi-studio',
     defaultTitle: 'Letters & Templates',
     defaultSubtitle: 'PDF and Word',
-    area: 'Welcome KPI Strip',
+    area: 'Numbers at the top',
   },
   {
     id: 'welcome-eibor-marquee',
@@ -82,7 +82,7 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   },
   {
     id: 'owner-decisions-section',
-    defaultTitle: 'Decisions Requiring Co-Owner Sign-Off',
+    defaultTitle: 'Decisions that need both Owners',
     defaultSubtitle: '2-of-2 quorum governance queue',
     area: 'Owner Home',
   },

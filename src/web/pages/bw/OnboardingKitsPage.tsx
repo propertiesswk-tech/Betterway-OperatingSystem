@@ -155,7 +155,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     week1: [
       'Review all 12 Corporate Licences (DET 1193921, DUL CC5804, FTA VAT TRN, MOHRE, GDRFA) in Company & Staff Documents Expiry Radar.',
       'Verify live CBUAE EIBOR rate sync & 24-bank spread matrix in Eligibility & Bank Offers and Website.',
-      'Try one approval that needs both Owners: a seal request, a partner payout or a Master Log change.',
+      'Try one approval that needs both Owners: a seal request, a partner payout or a Changes to records change.',
       'Download the Excel backup and open it once.',
     ],
     days306090: [
@@ -166,8 +166,8 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
   },
   OFFICE_ADMIN: {
     reportingTo: 'Co-Owners / Managing Partners',
-    slaTarget: 'Reception & Master Log Triage < 2 hrs · Daily Cashbook & Voucher Entry Same-Day',
-    primaryKpi: '100% Reception Attendance Accuracy, Clean Tax Invoice / Expense Ledgers & Timely Master Log Proposals',
+    slaTarget: 'Reception & Changes to records Triage < 2 hrs · Daily Cashbook & Voucher Entry Same-Day',
+    primaryKpi: '100% Reception Attendance Accuracy, Clean Tax Invoice / Expense Ledgers & Timely Changes to records Proposals',
     day1: [
       'Activate @betterwaymortgages.ae login, turn on two-step sign-in in your profile, and upload mandatory HR documents in Company & Staff Documents.',
       'Check the reception poster and the reception check-in screen.',
@@ -177,7 +177,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     week1: [
       'Practice logging VAT-recoverable office expenses & supplier tax receipts in Expenses.',
       'Prepare a practice tax invoice in English and Arabic in the Invoice Design.',
-      'Submit a Master Log change proposal for both Co-Owners to check.',
+      'Submit a Changes to records change proposal for both Co-Owners to check.',
       'Issue & verify staff Digital Business Cards and 40 corporate letter templates.',
     ],
     days306090: [
@@ -567,7 +567,7 @@ export function OnboardingKitsPage() {
         title: 'For the Co-Owners only',
         type: 'bullets',
         bullets: [
-          'Approvals by both Owners: deleting records, partner payouts, company seals, Master Log changes and withdrawals.',
+          'Approvals by both Owners: deleting records, partner payouts, company seals, Changes to records changes and withdrawals.',
           'Private clients: a separate list that only the Owners can open.',
           'Staff accounts: change names, emails, titles, roles and passwords; the person is signed out at once.',
           'Roles and access: set what each role may open, and allow or block a single person.',
@@ -1026,7 +1026,7 @@ export function OnboardingKitsPage() {
                   {[
                     {
                       title: '1. Approvals by both Owners',
-                      desc: 'Dual Co-Owner sign-off required for permanent deletions, partner agency payouts, corporate seal attachment, Master Log changes & withdrawals.',
+                      desc: 'Dual Co-Owner sign-off required for permanent deletions, partner agency payouts, corporate seal attachment, Changes to records changes & withdrawals.',
                       to: '/decisions',
                       cta: 'Open →',
                     },

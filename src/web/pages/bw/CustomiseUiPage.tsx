@@ -66,16 +66,16 @@ const FORM_SCOPES: ReadonlyArray<{
 }> = [
   {
     scope: 'mortgage-desk-profile',
-    title: 'Eligibility & Bank Offers — Borrower & Property Profile',
+    title: 'Eligibility & Bank Offers — Client and property',
     description: 'Controls fields displayed across Eligibility, 2–3 Bank Proposal & Credit Desk.',
     builtIns: [
       { key: 'clientName', label: 'Client Full Name' },
       { key: 'residency', label: 'Residency Status' },
-      { key: 'loanProfile', label: 'Employment & Bank Profile' },
+      { key: 'loanProfile', label: 'Job and bank' },
       { key: 'propertyType', label: 'Property Type' },
       { key: 'propertyValue', label: 'Property Value (AED)' },
       { key: 'monthlyIncome', label: 'Monthly Income (AED)' },
-      { key: 'existingEmis', label: 'Existing Monthly EMIs (AED)' },
+      { key: 'existingEmis', label: 'Loan payments per month (AED)' },
       { key: 'creditCardLimits', label: 'Total Credit Card Limits (AED)' },
     ],
   },
@@ -392,7 +392,7 @@ export function CustomiseUiPage() {
                   </button>
                 </div>
                 <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer">
-                  <span>Show Live CBUAE EIBOR Ticker Strip</span>
+                  <span>Show today’s EIBOR line</span>
                   <input
                     type="checkbox"
                     checked={config.showEiborTicker}

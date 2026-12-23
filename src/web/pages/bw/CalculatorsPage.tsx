@@ -30,18 +30,18 @@ import { DocumentPreviewStudio, type StudioDocumentPayload } from '../../compone
 import { PageHeader, SectionCard } from '../../ui/kit';
 
 const CALCULATORS = [
-  { id: 'emi', title: '1. Standard EMI & Full Amortization', subtitle: 'Fixed -> revert EMI, insurance & full monthly/yearly schedule' },
-  { id: 'rentbuy', title: '2. Buy vs Rent (10-Year Dubai Wealth)', subtitle: '10-year net equity vs cumulative Dubai rent & break-even' },
+  { id: 'emi', title: '1. Monthly payment (EMI), year by year', subtitle: 'Payment during and after the fixed years, with insurance' },
+  { id: 'rentbuy', title: '2. Buy or rent over 10 years', subtitle: '10-year net equity vs cumulative Dubai rent & break-even' },
   { id: 'prepay', title: '3. Prepayment / Partial Settlement Saver', subtitle: 'Annual free prepayment & lump-sum interest + tenure shaved' },
-  { id: 'buyout', title: '4. Refinance / Mortgage Buyout Breakeven', subtitle: 'Incumbent vs new bank + CBUAE 1% (max AED 10k) cap' },
-  { id: 'equity', title: '5. Equity Release / Cash-Out (CBUAE LTV)', subtitle: 'Unlock tax-free UAE property equity under CBUAE LTV tiers' },
-  { id: 'nonres', title: '6. Non-Resident UAE Mortgage Estimator', subtitle: 'International investor 60% LTV, FX haircut & transfer fees' },
+  { id: 'buyout', title: '4. Refinance / Mortgage Buyout Breakeven', subtitle: 'Is moving to another bank worth it?' },
+  { id: 'equity', title: '5. Equity Release / Cash-Out (CBUAE LTV)', subtitle: 'Take cash out of a property the client owns' },
+  { id: 'nonres', title: '6. Non-Resident UAE Mortgage Estimator', subtitle: 'For clients who live outside the UAE' },
   { id: 'upfront', title: '7. Complete DLD, Trustee & Upfront Cash', subtitle: 'Dubai DLD 4% / Abu Dhabi ADM 2% / Sharjah / RAK closing sheet' },
   { id: 'btl', title: '8. Buy-to-Let Yield, Service Charge & DSCR', subtitle: 'Gross/net yield after service charge, vacancy & monthly cashflow' },
-  { id: 'shock', title: '9. Fixed-to-Revert EIBOR Rate Shock', subtitle: 'Monthly & 3-year impact across -0.75%, flat, +1% & +2% stress' },
+  { id: 'shock', title: '9. When the fixed rate ends', subtitle: 'Monthly & 3-year impact across -0.75%, flat, +1% & +2% stress' },
   { id: 'offplan', title: '10. Off-Plan Payment Plan & Handover Loan', subtitle: 'Construction milestones (50% cap) vs handover ready mortgage' },
-  { id: 'coborrower', title: '11. Co-Borrower Joint Affordability & Split', subtitle: 'Combined household income, DBR room & ownership/EMI split' },
-  { id: 'cbuae', title: '12. CBUAE Stress-Test DBR Capacity', subtitle: 'Official UAE 50% DBR cap, 5% card rule & +2% stress buffer' },
+  { id: 'coborrower', title: '11. Two people buying together', subtitle: 'Both incomes, and who pays which part' },
+  { id: 'cbuae', title: '12. How much debt the income allows (DBR)', subtitle: 'Central Bank rule: at most 50% of income, 5% of card limits, tested at +2%' },
 ] as const;
 
 type CalcId = (typeof CALCULATORS)[number]['id'];
@@ -576,21 +576,21 @@ export function CalculatorsPage() {
           tone="emerald"
         />
         <MetricTile
-          label="CBUAE Max Borrowing"
+          label="Highest loan allowed"
           value={<AnimatedNumber value={cbuae.eligibleLoanAed} prefix="AED " />}
           hint={`LTV Cap ${cbuae.maxLtvPct}% · Stressed DBR ${fmtPct(cbuae.stressedDbrPct)}`}
           tone="navy"
         />
         <MetricTile
-          label="Upfront Cash to Close"
+          label="Cash needed to buy"
           value={<AnimatedNumber value={upfront.netUpfrontCashAed} prefix="AED " />}
           hint={`Closing Fees: ${fmtMoney(upfront.totalFeesAed)}`}
           tone="gold"
         />
         <MetricTile
-          label="+2% EIBOR Stress EMI"
+          label="Payment if the rate rises 2%"
           value={<AnimatedNumber value={shock.scenarios[3]?.emiAed ?? 0} prefix="AED " />}
-          hint={`Lifetime Interest: ${fmtMoney(amort.totalInterestAed)}`}
+          hint={`Total interest: ${fmtMoney(amort.totalInterestAed)}`}
           tone={cbuae.stressedDbrPct > 50 ? 'red' : 'default'}
         />
       </div>
@@ -629,7 +629,7 @@ export function CalculatorsPage() {
               <input type="number" value={price} onChange={(e) => setPrice(e.target.value)} className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Finance / LTV %</label>
+              <label className="block font-semibold mb-1">Loan to value (LTV) %</label>
               <input type="number" max={85} value={ltvPct} onChange={(e) => setLtvPct(e.target.value)} className="w-full h-9 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
             </div>
             <div>
@@ -664,7 +664,7 @@ export function CalculatorsPage() {
                 <div className="p-3 rounded-xl bg-[#EDF7F4]"><span className="text-[#0A4A3E] block">Fixed Monthly EMI</span><strong className="font-mono text-sm text-[#0E6954]">{fmtMoney(amort.fixedEmiAed)}</strong></div>
                 <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]"><span className="opacity-75 block">Total w/ Life & Prop Ins.</span><strong className="font-mono text-sm">{fmtMoney(amort.totalMonthlyWithInsAed)}</strong></div>
                 <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]"><span className="opacity-75 block">Revert EMI (@ {rRev}%)</span><strong className="font-mono text-sm">{fmtMoney(amort.postFixedEmiAed)}</strong></div>
-                <div className="p-3 rounded-xl bg-[#FAF5E8]"><span className="text-[#8A6518] block">Lifetime Interest</span><strong className="font-mono text-sm text-[#8A6518]">{fmtMoney(amort.totalInterestAed)}</strong></div>
+                <div className="p-3 rounded-xl bg-[#FAF5E8]"><span className="text-[#8A6518] block">Total interest</span><strong className="font-mono text-sm text-[#8A6518]">{fmtMoney(amort.totalInterestAed)}</strong></div>
                 <div className="p-3 rounded-xl bg-[#070E1A] text-white"><span className="text-[#ECD9A2] block">Total Payable</span><strong className="font-mono text-sm">{fmtMoney(amort.totalPayableAed)}</strong></div>
               </div>
               <div className="space-y-1.5">
@@ -710,7 +710,7 @@ export function CalculatorsPage() {
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="p-3 rounded-xl bg-[#EDF7F4] flex justify-between"><span>Total Interest Saved</span><strong className="font-mono text-[#0E6954]">{fmtMoney(prepay.interestSavedAed)}</strong></div>
                 <div className="p-3 rounded-xl bg-[#070E1A] text-white flex justify-between"><span>Tenure Shaved</span><strong className="font-mono text-[#D7B158]">{prepay.monthsSaved} mos ({prepay.yearsSaved} yrs)</strong></div>
-                <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between"><span>Original Lifetime Interest</span><strong className="font-mono">{fmtMoney(prepay.baseTotalInterestAed)}</strong></div>
+                <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between"><span>Original Total interest</span><strong className="font-mono">{fmtMoney(prepay.baseTotalInterestAed)}</strong></div>
                 <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between"><span>New Payoff Horizon</span><strong className="font-mono">{prepay.newPayoffYears} years</strong></div>
               </div>
             </div>
@@ -796,12 +796,12 @@ export function CalculatorsPage() {
                 <div className="p-3 rounded-xl bg-[#EDF7F4] flex justify-between"><span>Net Operating Yield</span><strong className="font-mono text-[#0E6954]">{fmtPct(btl.netYieldPct)}</strong></div>
                 <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between"><span>Annual Service Charge</span><strong className="font-mono">{fmtMoney(btl.annualServiceChargeAed)}</strong></div>
                 <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between"><span>DSCR Coverage Ratio</span><strong className="font-mono">{btl.dscr}x ({btl.dscrVerdict})</strong></div>
-                <div className="p-3 rounded-xl bg-[#070E1A] text-white col-span-2 flex justify-between"><span>Monthly Net Cashflow (60% LTV)</span><strong className="font-mono text-[#D7B158]">{fmtMoney(btl.monthlyNetCashflowAed)} / mo (CoC {fmtPct(btl.cashOnCashRoiPct)})</strong></div>
+                <div className="p-3 rounded-xl bg-[#070E1A] text-white col-span-2 flex justify-between"><span>Monthly Money in minus money out (60% LTV)</span><strong className="font-mono text-[#D7B158]">{fmtMoney(btl.monthlyNetCashflowAed)} / mo (CoC {fmtPct(btl.cashOnCashRoiPct)})</strong></div>
               </div>
             </div>
           )}
 
-          {/* 9. Fixed-to-Revert EIBOR Rate Shock */}
+          {/* 9. When the fixed rate ends */}
           {selected === 'shock' && (
             <div className="space-y-2.5 text-xs">
               {shock.scenarios.map((s) => (
@@ -860,7 +860,7 @@ export function CalculatorsPage() {
             </div>
           )}
 
-          {/* 12. CBUAE Stress-Test DBR Capacity */}
+          {/* 12. How much debt the income allows (DBR) */}
           {selected === 'cbuae' && (
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               <div className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between"><span>CBUAE Max Loan by DBR</span><strong className="font-mono">{fmtMoney(cbuae.maxLoanByDbrAed)}</strong></div>
@@ -878,8 +878,8 @@ export function CalculatorsPage() {
 
       {/* Full By year AND By month Amortization Schedule */}
       <SectionCard
-        title="Complete Amortization Schedule (By year & By month)"
-        subtitle={`Principal ${fmtMoney(amort.loanAed)} (${principalSharePct}%) vs Lifetime Interest ${fmtMoney(amort.totalInterestAed)} (${100 - principalSharePct}%)`}
+        title="All payments, by year and by month"
+        subtitle={`Principal ${fmtMoney(amort.loanAed)} (${principalSharePct}%) vs Total interest ${fmtMoney(amort.totalInterestAed)} (${100 - principalSharePct}%)`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <AnimatedTabRail

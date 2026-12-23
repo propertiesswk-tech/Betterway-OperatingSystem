@@ -811,6 +811,10 @@ export async function buildApp(
       prefix: '/',
       wildcard: false,
       index: false,
+      // The logo in an e-mail signature is loaded by the reader's web mail, so other sites may show our brand pictures.
+      setHeaders: (res, file) => {
+        if (file.startsWith(path.join(staticRoot, 'brand') + path.sep)) res.header('Cross-Origin-Resource-Policy', 'cross-origin')
+      },
     })
 
     const sendInsideHtml = (reply: FastifyReply) => {

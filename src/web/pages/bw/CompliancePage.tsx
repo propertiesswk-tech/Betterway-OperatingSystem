@@ -61,7 +61,7 @@ export function CompliancePage() {
         <StatTile label="Checks failed" value={metrics.kycFlagged ?? 0} tone="crimson" />
       </div>
 
-      <SectionCard title="Record a client check">
+      <SectionCard title="Check a client">
         <form onSubmit={submitKyc} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
           <RefSelect entity="parties" value={partyId} onChange={setPartyId} placeholder="Client" />
           <select aria-label="Check" value={checkType} onChange={(e) => setCheckType(e.target.value)} className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]">

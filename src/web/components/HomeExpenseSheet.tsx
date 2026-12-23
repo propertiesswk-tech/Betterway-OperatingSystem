@@ -68,7 +68,7 @@ export function HomeExpenseSheet() {
   return (
     <SectionCard
       title="Quick Expense & Petty Cash Entry"
-      subtitle="Valuation transport, courier, client hospitality & petty cash — synced live with /expenses"
+      subtitle="Transport to valuations, courier, client meals and petty cash"
       actions={
         <Link to="/expenses" className="text-xs font-semibold text-[#0E6954] dark:text-[#D7B158] hover:underline">
           Open Expenses & Petty Cash →

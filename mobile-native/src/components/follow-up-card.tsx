@@ -6,6 +6,7 @@ import { Icon } from '@/components/icon';
 import { Badge, Button, Card, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
 import { aed, dayLabel, dueLabel, shiftDate, timeAgo, todayDubai } from '@/lib/format';
+import { statusWord } from '@/lib/shared/status-words';
 import { space, useTheme } from '@/lib/theme';
 
 export type FollowUp = {
@@ -64,7 +65,7 @@ export function FollowUpCard({
               {showOwner && item.ownerName ? ` · ${item.ownerName}` : ''}
             </Txt>
           </View>
-          <Badge label={item.status} tone="info" />
+          <Badge label={statusWord(item.status)} tone="info" />
         </Row>
       </Pressable>
       <Txt variant="caption" tone={due.overdue ? 'danger' : due.today ? 'warning' : 'muted'} style={{ marginTop: 6, fontWeight: '700' }}>
@@ -174,7 +175,7 @@ function LogForm({ item, lists, onSaved }: { item: FollowUp; lists: FollowUpList
   const chips = (options: string[], value: string, set: (v: string) => void, allowClear = false) => (
     <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
       {options.map((o) => (
-        <Chip key={o} label={o} selected={value === o} onPress={() => set(allowClear && value === o ? '' : o)} />
+        <Chip key={o} label={statusWord(o)} selected={value === o} onPress={() => set(allowClear && value === o ? '' : o)} />
       ))}
     </Row>
   );
@@ -193,7 +194,7 @@ function LogForm({ item, lists, onSaved }: { item: FollowUp; lists: FollowUpList
         ))}
       </Row>
       {next ? <Field label="Next follow-up purpose" value={nextNote} onChangeText={setNextNote} maxLength={200} /> : null}
-      <Txt variant="field">Change the lead’s status (optional · now {item.status})</Txt>
+      <Txt variant="field">Change the lead’s status (optional · now {statusWord(item.status)})</Txt>
       {chips(lists.statuses, status, setStatus, true)}
       <Button title="Save follow-up" icon="check" loading={busy} onPress={save} />
       <Row style={{ gap: 6 }}>

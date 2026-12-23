@@ -531,11 +531,11 @@ export function SocialMediaPage() {
         <MetricTile
           label="Active Campaigns"
           value={overview?.summary.activeCampaigns ?? 0}
-          hint="Live team post packs"
+          hint="Posts ready to share"
           tone="navy"
         />
         <MetricTile
-          label="My Posted Slots"
+          label="Posted by me"
           value={overview?.summary.myPostedCount ?? 0}
           hint={`of ${overview?.summary.myRequiredSlots ?? 0} assigned`}
           tone="emerald"
@@ -543,7 +543,7 @@ export function SocialMediaPage() {
         <MetricTile
           label="My Pending Posts"
           value={overview?.summary.myPendingPosts ?? 0}
-          hint="Click a platform to mark live"
+          hint="Press a network once you have posted"
           tone={overview && overview.summary.myPendingPosts > 0 ? 'gold' : 'emerald'}
         />
         <MetricTile

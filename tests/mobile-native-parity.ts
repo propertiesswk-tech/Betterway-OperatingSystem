@@ -188,7 +188,7 @@ assert.ok(
   'mobile-native/src/lib/shared/studio-recalc.ts must match src/shared/studio-recalc.ts, so previews recompute totals the same way',
 )
 
-for (const file of ['staff-reports.ts', 'attendance-month.ts', 'enquiries.ts', 'expenses.ts']) {
+for (const file of ['staff-reports.ts', 'attendance-month.ts', 'enquiries.ts', 'expenses.ts', 'status-words.ts']) {
   assert.ok(
     fs.readFileSync(path.join(ROOT, 'src/shared', file)).equals(fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/shared', file))),
     `mobile-native/src/lib/shared/${file} must match src/shared/${file}, so the app and the OS use the same words and rules`,

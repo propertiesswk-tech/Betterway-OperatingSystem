@@ -425,7 +425,7 @@ export function ColdCallingPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Outbound Refinance & Acquisition Desk"
+        eyebrow="New clients and refinance calls"
         title={viewMode === 'followups' ? 'Cold Calling · Follow-ups' : 'Cold Calling Call sheet'}
         subtitle="Your call list for today: call or message, note the result, plan callbacks and turn a contact into a lead."
         actions={
@@ -453,7 +453,7 @@ export function ColdCallingPage() {
       {/* Sovereign KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <SpotlightSurface className="rounded-[18px]">
-          <MetricTile label="Total Dial List" value={summary.total} hint={`${summary.newCount} untouched · ${listNames.length} batches`} tone="navy" />
+          <MetricTile label="Numbers to call" value={summary.total} hint={`${summary.newCount} untouched · ${listNames.length} batches`} tone="navy" />
         </SpotlightSurface>
         <SpotlightSurface className="rounded-[18px]">
           <MetricTile
@@ -466,15 +466,15 @@ export function ColdCallingPage() {
                 )}
               </span>
             }
-            hint="Immediate red-alert follow-up"
+            hint="Call these first"
             tone="red"
           />
         </SpotlightSurface>
         <SpotlightSurface className="rounded-[18px]">
-          <MetricTile label="Today Follow-Ups" value={summary.todayFollowUps} hint={`${summary.followUpTotal} total scheduled`} tone="gold" />
+          <MetricTile label="Follow-ups today" value={summary.todayFollowUps} hint={`${summary.followUpTotal} total scheduled`} tone="gold" />
         </SpotlightSurface>
         <SpotlightSurface className="rounded-[18px]">
-          <MetricTile label="Converted to BW-REF" value={summary.converted} hint={`${summary.interested} warm interested`} tone="emerald" />
+          <MetricTile label="Became leads" value={summary.converted} hint={`${summary.interested} warm interested`} tone="emerald" />
         </SpotlightSurface>
       </div>
 
@@ -597,7 +597,7 @@ export function ColdCallingPage() {
       )}
 
       {/* Quick-Add Inline Bar */}
-      <SectionCard title="Quick-Add Outbound Prospect" subtitle="Single number entry with automatic UAE phone formatting & duplicate guard">
+      <SectionCard title="Add one number" subtitle="A number we already have is not added twice">
         <form onSubmit={handleQuickAdd} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 text-xs">
           <input
             required
@@ -607,7 +607,7 @@ export function ColdCallingPage() {
             className={`${inputCls} font-mono`}
           />
           <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Prospect Name" className={inputCls} />
-          <input value={newCompany} onChange={(e) => setNewCompany(e.target.value)} placeholder="Company / Employer" className={inputCls} />
+          <input value={newCompany} onChange={(e) => setNewCompany(e.target.value)} placeholder="Company or employer" className={inputCls} />
           <input
             type="number"
             value={newSalary}
@@ -616,7 +616,7 @@ export function ColdCallingPage() {
             className={`${inputCls} font-mono`}
           />
           <input value={newInterest} onChange={(e) => setNewInterest(e.target.value)} placeholder="Property / Community" className={inputCls} />
-          <input value={newRemarks} onChange={(e) => setNewRemarks(e.target.value)} placeholder="Particular remarks…" className={inputCls} />
+          <input value={newRemarks} onChange={(e) => setNewRemarks(e.target.value)} placeholder="Remarks…" className={inputCls} />
           <CorporateActionButton type="submit" variant="primary" size="md" loading={busy} icon={<Plus className="w-3.5 h-3.5" />}>
             Add Prospect
           </CorporateActionButton>
@@ -634,7 +634,7 @@ export function ColdCallingPage() {
                 ? `Overdue Callbacks (${total.toLocaleString('en-US')})`
                 : viewMode === 'converted'
                   ? `Converted Leads (${total.toLocaleString('en-US')})`
-                  : `Outbound Call sheet (${total.toLocaleString('en-US')})`}
+                  : `Call sheet (${total.toLocaleString('en-US')})`}
           </span>
         }
         subtitle="Edit particular remarks inline (auto-saves on Enter or blur). Red rows = overdue callback; Amber = scheduled follow-up; Emerald = converted BW-REF."
@@ -644,8 +644,8 @@ export function ColdCallingPage() {
           <div className="p-8 text-center text-xs opacity-70">Loading cold calling desk…</div>
         ) : rows.length === 0 ? (
           <div className="p-10 text-center space-y-2 text-xs">
-            <div className="font-bold text-sm">No prospects in this view yet</div>
-            <p className="opacity-70">Use Quick-Add above or click Add many numbers to load a calling batch.</p>
+            <div className="font-bold text-sm">No numbers here yet</div>
+            <p className="opacity-70">Add one number above, or press Add many numbers.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">

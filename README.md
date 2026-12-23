@@ -9,7 +9,7 @@ This software belongs to the company and is not open source. See [LICENSE](LICEN
 | **Server** | **Fastify 5** on **Node.js 22**, port `8080` (`src/server/`, bundled to `dist/server/index.mjs`) |
 | **Web app** | **Vite 7 + React 19 + TypeScript + Tailwind CSS v4** (`src/web/`, built to `dist/web/` and served by the server) |
 | **Database** | **PostgreSQL** in live use (schema `betterway`, through `src/server/pgbridge.ts`), or **SQLite** (`DATA_DIR/betterway.db`) for local work |
-| **Live address** | `https://os.betterwaymortgages.ae`; Partner Hub `https://hub.betterwaymortgages.ae`; public website `https://betterwaymortgages.ae` |
+| **Live address** | `https://os.betterwaymortgages.ae`; Betterway Hub for clients and partners `https://hub.betterwaymortgages.ae`; public website `https://betterwaymortgages.ae` |
 | **Live hosting** | **Google Cloud Run** behind **Cloudflare**. Every change merged to `main` goes live by itself once the checks pass. See [docs/DEPLOY-CLOUDRUN.md](docs/DEPLOY-CLOUDRUN.md) |
 | **Other hosting (prepared, not in use)** | AWS Lightsail / EC2 with Docker Compose ([docs/DEPLOY-LIGHTSAIL.md](docs/DEPLOY-LIGHTSAIL.md)); AWS ECS Fargate ([docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md)) |
 | **Phone apps** | **Betterway OS** (`mobile-native/`, `com.betterwaymortgages.os`, 4.12.0 build 65) and **Betterway Inside** (`mobile-inside/`, `com.betterwaymortgages.inside`, 1.3.6 build 15) for Android. iPhone and iPad use the web app from Safari. See [docs/MOBILE-APP.md](docs/MOBILE-APP.md) |
@@ -30,14 +30,14 @@ npm start                         # runs the built version on http://0.0.0.0:808
 Tests:
 
 ```bash
-npm test                          # all 40 test suites (same as npm run test:all)
+npm test                          # all 43 test suites (same as npm run test:all)
 npm run test:audit                # only the check for other companies' names and dead paths
 npm run test:e2e                  # browser test of the web app
 RUN_PLAYWRIGHT=1 npm test         # all suites, then both browser tests
 npx tsx tests/hr-desk.ts          # one suite on its own
 ```
 
-The list of all suites is in `tests/run-all.mjs`. CI (`.github/workflows/ci.yml`) runs a shorter list: the 14 suites in `tests/run-all.sh`, the browser test, and the database suites on PostgreSQL 16. Run `npm test` before you merge, because CI does not cover the other suites.
+The list of all suites is in `tests/run-all.mjs`. CI (`.github/workflows/ci.yml`) runs a shorter list: the 17 suites in `tests/run-all.sh`, the browser test, and the database suites on PostgreSQL 16. Run `npm test` before you merge, because CI does not cover the other suites.
 
 > **First passwords in production:** `src/server/seed.ts` never sets a shared default password when `NODE_ENV=production`. Set `BW_DEFAULT_STAFF_PASSWORD` (12 or more characters) or one password per role (`OWNER_PASSWORD`, `OWNER2_PASSWORD`, `ADMIN_PASSWORD` and so on), or let the first start create a one-time password for each new account. One-time passwords are printed once in the server log and must be changed at first sign-in. These variables are read only when an account is first created.
 
@@ -47,15 +47,17 @@ The list of all suites is in `tests/run-all.mjs`. CI (`.github/workflows/ci.yml`
 
 What each desk is for is in [docs/SIDEBAR-GUIDE.md](docs/SIDEBAR-GUIDE.md).
 
-- **My Day** (`/owner`, `/home`, `/advisor-desk`, `/my-work`, `/my-team`): the day's calls, tasks, handovers between colleagues and the team.
-- **Leads & Mortgage Cases** (`/pipeline`, `/crm`, `/calling-lists`, `/mortgage-desk`, `/statement-check`, `/bank-forms`, `/coordinator` and the record lists for valuations, final offers, NOCs, cheques and transfers): the 12 stages from `01` Enquiry to `12` Client Care, with the CBUAE eligibility check, 1 to 3 bank proposals, bank statement checks and case logins with co-applicants.
+- **My Day** (`/owner`, `/home`, `/advisor-desk`, `/my-work`, `/daily-work`, `/my-team`, `/my-expenses`): the day's calls, tasks and handovers, daily work and the plan for the next day, and expenses. In *My Team* a manager opens the full record of each person in their team and can report it to the Owners, who decide.
+- **Leads & Mortgage Cases** (`/pipeline`, `/crm`, `/enquiries`, `/team-leads`, `/calling-lists`, `/mortgage-desk`, `/statement-check`, `/bank-forms`, `/coordinator` and the record lists for valuations, final offers, NOCs, cheques and transfers): the 12 stages from `01` Enquiry to `12` Client Care, with the CBUAE eligibility check, 1 to 3 bank proposals, bank statement checks and case logins with co-applicants.
+- **Enquiries** (`/enquiries`): everything people send from the website, live chat, the Hub, partners and the client portal, answered from one list. The team is alerted at once and again after one hour without an answer.
 - **Company Operations** (`/decisions`, `/owner-suite`, `/dashboard`, `/reports`, `/calendar`, `/meetings`, `/partners`, `/website-studio`, `/recycle-bin`): approvals by both Co-Owners, reports, partners, the public website and delete requests.
-- **HR & Team** (`/team`, `/hr-desk`, `/company-vault`, `/reception-qr`, `/field-duty`, `/academy`): staff files, leave, salary certificates, WPS `.SIF` payroll file, reception check-in, field visits and the Mortgage Academy.
+- **HR & Team** (`/team`, `/hr-desk`, `/company-vault`, `/attendance-sheet`, `/reception-qr`, `/digital-cards`, `/warnings`, `/field-duty`, `/academy`): staff files, leave, salary certificates, WPS `.SIF` payroll file, the monthly attendance sheet, reception check-in, field visits, business cards and the Mortgage Academy.
 - **Accounts & Compliance** (`/expenses`, `/commissions`, `/invoice-designer`, `/finance/bank-import`, `/finance/year-end`, `/compliance`): VAT invoices, commission splits, bank matching, VAT 201 and KYC / AML / goAML records.
 - **Tools** (`/studio`, `/word-studio`, `/document-tools`, `/calculators`, `/translator`, `/ai`): 40 built-in document templates, PDF and picture-to-text tools that run on our own server, 12 calculators and an AI assistant that hides client details.
 - **Betterway Inside** (`/inside` and `mobile-inside/`): team chat, voice and video calls between colleagues, a record of client calls and WhatsApp messages (sent from the person's own phone), and the masked Client Vault.
 - **Printed material** (`print-kits/`): company brochure, staff client booklets and checklists, reception posters. Change the `.html` file, open it in Chrome and save it as PDF next to it (A4, no margins, background graphics on).
-- **Portals:** the Client Portal (`/portal`) shows one client only their own case. The Partner Portal (`/partner-portal`, and the Partner Hub address) shows a partner only the first name, stage and payout of their own referrals.
+- **Betterway Hub** (`https://hub.betterwaymortgages.ae`, or `/hub`): one address for clients and partners. A client applies, signs in, uploads papers and writes to us, and sees only their own case. A partner sees only the first name, stage and payout of the clients they sent. Messages arrive live in *Enquiries*.
+- **Button guide:** *Guide* at the top of every page explains the page, each button and each box in plain words. The texts are in `src/shared/guide/`.
 
 ---
 
@@ -88,7 +90,7 @@ Documents in this repository describe **roles only**: never staff names, persona
 | [docs/OPERATIONS-RUNBOOK.md](docs/OPERATIONS-RUNBOOK.md) | Daily running: updates, logs, passwords, timed jobs, backups, app downloads |
 | [docs/POSTGRES.md](docs/POSTGRES.md) | How the two databases work, region and TLS rules |
 | [docs/MOBILE-APP.md](docs/MOBILE-APP.md) | Both Android apps and the iPhone web app |
-| [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) | Website forms, client portal, partner portal and Partner Hub |
+| [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) | Website forms, live chat, Enquiries and the Betterway Hub (clients and partners) |
 | [docs/SIDEBAR-GUIDE.md](docs/SIDEBAR-GUIDE.md) | Every desk in the menu and why it is needed |
 | [docs/SIDEBAR-CLEANUP.md](docs/SIDEBAR-CLEANUP.md) | What was taken off the menu in December 2026, and why |
 | [docs/MORTGAGE-WORKFLOW-REVIEW.md](docs/MORTGAGE-WORKFLOW-REVIEW.md) | Findings and fixes in the mortgage calculations and case workflow |

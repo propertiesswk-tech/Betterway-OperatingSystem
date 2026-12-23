@@ -331,7 +331,7 @@ export function CompanyStaffVaultPage() {
       docKey: `custom_${Date.now().toString(36)}`,
       isCustom: true,
       title: '',
-      category: scope === 'company' ? 'Corporate Governance' : 'HR & Compliance',
+      category: scope === 'company' ? 'Company papers' : 'HR & Compliance',
       docNumber: '',
       issuingAuthority: scope === 'company' ? 'Dubai / UAE Authority' : 'Betterway HR Operations',
       issueDate: '',
@@ -558,7 +558,7 @@ export function CompanyStaffVaultPage() {
       docCategory: 'Corporate & HR Governance Audit',
       referenceCode: `BW-VAULT-${overview.todayDubai.replace(/-/g, '')}`,
       issueDate: overview.todayDubai,
-      advisorName: 'Betterway Corporate Governance & HR',
+      advisorName: 'Betterway Company papers & HR',
       advisorTitle: `Betterway Mortgage Broker L.L.C · DET ${BW_DET_LICENCE} · DUL ${BW_DUL_NUMBER}`,
       executiveSummary: `Consolidated UAE compliance snapshot across ${companyChecklist.length} statutory corporate document slots (${overview.summary.companyCompletionPct}% populated), ${overview.staffRoster.length} active staff HR dossiers (${overview.summary.staffCompletionPct}% avg completion), ${overview.summary.expiredCount} expired items, and ${overview.summary.expiring60Count} renewals due within 60 days.`,
       metrics: [
@@ -891,7 +891,7 @@ export function CompanyStaffVaultPage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <div className="lg:col-span-4 space-y-3">
                   <SectionCard
-                    title={`Live Staff Roster (${filteredStaff.length})`}
+                    title={`Live Staff list (${filteredStaff.length})`}
                     actions={<FolderLock className="w-4 h-4 text-[#0E6954]" />}
                   >
                     <div className="relative mb-3">

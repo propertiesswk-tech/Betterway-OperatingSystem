@@ -10,6 +10,7 @@ import { type EnquiryConversation, type EnquiryDesk, waitTone } from '@/lib/enqu
 import { timeAgo } from '@/lib/format';
 import { ENQUIRY_ANSWER_WAYS, type EnquiryAnswerWay, waitingLabel } from '@/lib/shared/enquiries';
 import { radius, space, useTheme } from '@/lib/theme';
+import { statusWord } from '@/lib/shared/status-words';
 import { useApi } from '@/lib/use-api';
 
 type Mode = 'reply' | 'outside' | 'note';
@@ -119,7 +120,7 @@ function Conversation({ d, reload }: { d: EnquiryConversation; reload: () => Pro
       </Card>
 
       <SectionHeader title="This enquiry" />
-      {d.lead ? <Button title={`Lead ${d.lead.ref} · ${d.lead.status}`} icon="team" kind="secondary" onPress={() => router.push({ pathname: '/enquiry/[id]', params: { id: String(d.lead?.id) } })} /> : null}
+      {d.lead ? <Button title={`Lead ${d.lead.ref} · ${statusWord(d.lead.status)}`} icon="team" kind="secondary" onPress={() => router.push({ pathname: '/enquiry/[id]', params: { id: String(d.lead?.id) } })} /> : null}
       {d.case ? <Button title={`Case ${d.case.ref}`} icon="folder" kind="secondary" onPress={() => router.push({ pathname: '/case-file/[id]', params: { id: String(d.case?.id) } })} /> : null}
       {d.partner ? <Txt variant="caption" tone="muted">{`Partner ${d.partner.name} · ${d.partner.code} · ${d.partner.status}`}</Txt> : null}
       {!d.lead && !d.case && !d.partner && !lead ? <Button title="Add to leads" icon="personAdd" kind="gold" onPress={() => setLead({ name: /visitor/i.test(t.name) ? '' : t.name, phone: t.phone, email: t.email })} /> : null}

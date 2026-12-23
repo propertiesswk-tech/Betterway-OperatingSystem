@@ -202,9 +202,9 @@ export function WebsiteStudioPage() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile label="Active Hero Banners" value={banners.length} hint="Hero & Rates Strip" tone="navy" />
-        <MetricTile label="Live Rate Showcases" value={offers.length} hint={`3M EIBOR ${overview?.eibor?.threeMonth ?? 4.18}%`} tone="emerald" />
-        <MetricTile label="Inbound Website Leads" value={intakeLeads.length} hint="Received from the website" tone="gold" />
+        <MetricTile label="Banners on the website" value={banners.length} hint="Home page" tone="navy" />
+        <MetricTile label="Rates shown on the website" value={offers.length} hint={`3M EIBOR ${overview?.eibor?.threeMonth ?? 4.18}%`} tone="emerald" />
+        <MetricTile label="Leads from the website" value={intakeLeads.length} hint="Received from the website" tone="gold" />
         <MetricTile
           label="Team shown on website"
           value={`${publicTeamSet.size || teamRoster.length} / ${teamRoster.length}`}
@@ -231,10 +231,10 @@ export function WebsiteStudioPage() {
       {tab === 'banners' && (
         <div className="space-y-4">
           <SectionCard
-            title="Top Announcement Ribbon"
+            title="Message at the top of the website"
             actions={
               <CorporateActionButton variant="primary" size="sm" loading={savingSettings} icon={<Save className="w-3.5 h-3.5" />} onClick={() => saveStudioSettings()}>
-                Save Ribbon
+                Save message
               </CorporateActionButton>
             }
           >
@@ -246,13 +246,13 @@ export function WebsiteStudioPage() {
             />
           </SectionCard>
 
-          <SectionCard title="Publish New Hero / Campaign Banner">
+          <SectionCard title="Add a banner">
             <form onSubmit={addBanner} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
               <input
                 required
                 value={bannerTitle}
                 onChange={(e) => setBannerTitle(e.target.value)}
-                placeholder="Hero Headline *"
+                placeholder="Headline *"
                 className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <input
@@ -264,7 +264,7 @@ export function WebsiteStudioPage() {
               <input
                 value={bannerCta}
                 onChange={(e) => setBannerCta(e.target.value)}
-                placeholder="CTA Label"
+                placeholder="Button text"
                 className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
               <select
@@ -283,7 +283,7 @@ export function WebsiteStudioPage() {
             </form>
           </SectionCard>
 
-          <SectionCard title={`Active Website Banners (${banners.length})`}>
+          <SectionCard title={`Banners on the website (${banners.length})`}>
             <div className="space-y-2 text-xs">
               {banners.map((b, i) => (
                 <div key={String(b.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">

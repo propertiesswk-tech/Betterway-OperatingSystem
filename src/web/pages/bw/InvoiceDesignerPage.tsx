@@ -437,7 +437,7 @@ export function InvoiceDesignerPage() {
                 <input value={billToCompany} onChange={(e) => setBillToCompany(e.target.value)} className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
               </div>
               <div>
-                <label className="block font-semibold mb-1">Recipient Contact / Desk</label>
+                <label className="block font-semibold mb-1">Contact person</label>
                 <input value={billToContact} onChange={(e) => setBillToContact(e.target.value)} className="w-full h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
               </div>
               <div>
@@ -542,8 +542,8 @@ export function InvoiceDesignerPage() {
 
         {/* Right: Live Bilingual Invoice Preview & Saved Ledger */}
         <div className="lg:col-span-5 space-y-4">
-          <SectionCard title="Live Bilingual FTA Tax Invoice Preview">
-            <div className="p-5 rounded-xl bg-white text-[#070E1A] border border-slate-200 space-y-3 text-xs">
+          <SectionCard title="Tax invoice preview (English and Arabic)">
+            <div data-keep-white className="p-5 rounded-xl bg-white text-[#070E1A] border border-slate-200 space-y-3 text-xs">
               <div className="flex items-start justify-between gap-2 pb-3 border-b-2 border-[#D7B158]">
                 <div>
                   <div className="text-sm font-extrabold">{BW_COMPANY_NAME}</div>

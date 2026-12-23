@@ -10,6 +10,7 @@ import { bankStatusTone, type CaseFile } from '@/lib/staff-day';
 import { stageOf } from '@/lib/stages';
 import { radius, space, useTheme } from '@/lib/theme';
 import type { Lead } from '@/lib/types';
+import { statusWord } from '@/lib/shared/status-words';
 import { useApi } from '@/lib/use-api';
 
 type View_ = 'cases' | 'enquiries';
@@ -135,7 +136,7 @@ export default function MyCases() {
                     {l.reference_code} · {l.source_channel} · {dayLabel(l.received_date_dubai)}
                   </Txt>
                 </View>
-                <Badge label={l.status} tone="info" />
+                <Badge label={statusWord(l.status)} tone="info" />
               </Row>
               <Txt variant="caption" tone={due?.overdue ? 'danger' : due?.today ? 'warning' : 'muted'} style={{ marginTop: 6 }}>
                 {[l.interest, l.property_price_aed ? `Property ${aed(l.property_price_aed)}` : '', due ? `Follow-up ${due.text}` : 'No follow-up date'].filter(Boolean).join(' · ')}

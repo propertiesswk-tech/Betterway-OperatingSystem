@@ -51,12 +51,12 @@ export function ReportsPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <StatTile label="Value of open cases" value={fmtCompactMoney(totalPipelineVolume)} tone="emerald" icon={<BarChart3 className="w-4 h-4" />} />
-        <StatTile label="Disbursed Loan Volume" value={fmtCompactMoney(disbursedVolume)} tone="gold" />
-        <StatTile label="Active Cases / Logins" value={`${dash?.totalCases ?? 0} / ${dash?.activeCaseLogins ?? 0}`} tone="navy" />
-        {seesFinance && <StatTile label="Collected Revenue" value={fmtCompactMoney(fin?.cashflow?.collectedAed ?? fin?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" />}
+        <StatTile label="Loans paid out" value={fmtCompactMoney(disbursedVolume)} tone="gold" />
+        <StatTile label="Open cases and bank submissions" value={`${dash?.totalCases ?? 0} / ${dash?.activeCaseLogins ?? 0}`} tone="navy" />
+        {seesFinance && <StatTile label="Money received" value={fmtCompactMoney(fin?.cashflow?.collectedAed ?? fin?.pnl?.revenuePreVatAed ?? 0)} tone="emerald" />}
       </div>
 
-      <SectionCard title="One-Click CSV Exports">
+      <SectionCard title="Excel files">
         <div className="flex flex-wrap gap-2">
           {['mortgage_cases', 'leads', 'bank_submissions', 'agent_commissions', 'invoices', 'payments'].filter((entity) => entities[entity]?.rights?.export).map((entity) => (
             <ActionButton

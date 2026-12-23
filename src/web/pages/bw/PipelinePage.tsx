@@ -261,23 +261,23 @@ export function PipelinePage() {
           icon={<Landmark className="w-4 h-4" />}
         />
         <StatTile
-          label="Facility Volume"
+          label="Loan amount in total"
           value={fmtMoney(totals.totalLoanAed)}
-          hint="Requested AED Loan Book"
+          hint="Asked for in open cases"
           tone="gold"
           icon={<ShieldCheck className="w-4 h-4" />}
         />
         <StatTile
-          label="Pre-Approved & Beyond"
+          label="Pre-approved or further"
           value={totals.preApprovedPlus}
-          hint="Stages 06 – 12"
+          hint="Steps 6 to 12"
           tone="navy"
           icon={<CheckCircle2 className="w-4 h-4" />}
         />
         <StatTile
-          label="Disbursed / Client Care"
+          label="Paid out and client care"
           value={totals.disbursedCount}
-          hint="Stages 10 – 12"
+          hint="Steps 10 to 12"
           tone="emerald"
           icon={<Clock className="w-4 h-4" />}
         />
@@ -291,7 +291,7 @@ export function PipelinePage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search BW-REF, borrower name, community, or mortgage type…"
+            placeholder="Search by BW-REF, client, area or type…"
             className="w-full h-9 pl-9 pr-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]"
           />
         </div>
@@ -322,7 +322,7 @@ export function PipelinePage() {
               <SectionCard
                 key={st.code}
                 title={st.shortLabel}
-                subtitle={`${st.ownerDesk}${st.slaHours > 0 ? ` • SLA ${st.slaHours}h` : ''}`}
+                subtitle={`${st.ownerDesk}${st.slaHours > 0 ? ` · within ${st.slaHours} hours` : ''}`}
                 actions={
                   <span className="px-2 py-0.5 rounded-full bg-[#0E6954]/12 text-[#0E6954] text-[11px] font-bold">
                     {list.length}
@@ -521,9 +521,9 @@ export function PipelinePage() {
 
             <div className="p-3 rounded-xl bg-[#0E6954]/8 border border-[#0E6954]/20 text-xs space-y-1">
               <div className="font-bold text-[#0E6954]">
-                Required Exit Evidence ({findPipelineStageDef(moveModal.targetStage).ownerDesk}
+                What this step needs ({findPipelineStageDef(moveModal.targetStage).ownerDesk}
                 {findPipelineStageDef(moveModal.targetStage).slaHours > 0
-                  ? ` · SLA ${findPipelineStageDef(moveModal.targetStage).slaHours}h`
+                  ? ` · within ${findPipelineStageDef(moveModal.targetStage).slaHours} hours`
                   : ''}
                 )
               </div>

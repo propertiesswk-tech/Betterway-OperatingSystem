@@ -47,7 +47,7 @@ export interface StaffAccountRow {
 }
 
 const ROLE_LABELS: Record<BwRole, string> = {
-  OWNER: 'Co-Owner (Supreme)',
+  OWNER: 'Co-Owner',
   OFFICE_ADMIN: 'Office Administrator',
   TEAM_MANAGER: 'Sales Team Manager',
   OPERATIONS_MANAGER: 'Operations Manager',
@@ -478,7 +478,7 @@ export function OwnerStaffManager({
                   >
                     {BW_ALL_ROLES.map((r) => (
                       <option key={r} value={r}>
-                        {r} — {ROLE_LABELS[r]}
+                        {ROLE_LABELS[r]}
                       </option>
                     ))}
                   </select>
@@ -487,7 +487,7 @@ export function OwnerStaffManager({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="font-semibold">Corporate Email *</label>
+                  <label className="font-semibold">Company e-mail *</label>
                   <button
                     type="button"
                     onClick={() => setAddEmail((prev) => applyDomainSuffix(prev || addName.toLowerCase().replace(/[^a-z0-9]+/g, '.'), domain))}
@@ -611,7 +611,7 @@ export function OwnerStaffManager({
                   >
                     {BW_ALL_ROLES.map((r) => (
                       <option key={r} value={r}>
-                        {r} — {ROLE_LABELS[r]}
+                        {ROLE_LABELS[r]}
                       </option>
                     ))}
                   </select>
@@ -620,7 +620,7 @@ export function OwnerStaffManager({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="font-semibold">Corporate Email *</label>
+                  <label className="font-semibold">Company e-mail *</label>
                   <button
                     type="button"
                     onClick={() => setEditEmail((prev) => applyDomainSuffix(prev, domain))}

@@ -37,7 +37,7 @@ export function MasterLogPage() {
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="Accounts & Compliance" title="Important Changes" subtitle="Changes to money and company records that both Co-Owners must approve." />
-      <SectionCard title={`Master Log Requests (${rows.length})`} actions={<Database className="w-4 h-4 text-[#0E6954]" />}>
+      <SectionCard title={`Changes to records Requests (${rows.length})`} actions={<Database className="w-4 h-4 text-[#0E6954]" />}>
         <div className="space-y-2 text-xs">
           {rows.map((r, i) => (
             <div key={String(r.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">

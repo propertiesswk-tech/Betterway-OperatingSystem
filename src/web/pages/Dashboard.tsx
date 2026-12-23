@@ -93,15 +93,15 @@ export function Dashboard() {
                 to="/pipeline"
               />
               <StatTile
-                label="Total Volume Under Review"
+                label="Loan amount of open cases"
                 value={fmtCompactMoney(totalVolumeAed)}
-                hint="Live 12-stage portfolio"
+                hint="In all 12 steps"
                 tone="gold"
                 icon={<TrendingUp className="w-4 h-4" />}
                 to="/sales"
               />
               <StatTile
-                label="Live Bank Logins"
+                label="At the banks now"
                 value={dash?.activeCaseLogins ?? 0}
                 hint="Across 24 UAE lenders"
                 tone="navy"
@@ -109,7 +109,7 @@ export function Dashboard() {
                 to="/coordinator"
               />
               <StatTile
-                label="Pending FOL & NOC"
+                label="Waiting for FOL or NOC"
                 value={`${dash?.pendingFol ?? 0} / ${dash?.pendingNoc ?? 0}`}
                 hint="FOLs pending • NOCs pending"
                 tone="gold"
@@ -146,7 +146,7 @@ export function Dashboard() {
             {config.showEiborTicker && (
               <EditableUiBlock
                 id="dashboard-eibor-curve"
-                defaultTitle="UAE EIBOR Benchmark Curve"
+                defaultTitle="EIBOR today"
                 defaultSubtitle={effectiveDate ? `Central Bank of the UAE fixing (${effectiveDate})` : 'Central Bank of the UAE live fixing'}
               >
                 {({ title, subtitle }) => (
@@ -178,9 +178,9 @@ export function Dashboard() {
             )}
           </div>
 
-          <EditableUiBlock id="dashboard-recent-cases" defaultTitle="Recent Brokerage Cases">
+          <EditableUiBlock id="dashboard-recent-cases" defaultTitle="Latest cases">
             {({ title }) => (
-              <SectionCard title={title} actions={<StatusBadge status="ACTIVE" label="Live DB" />}>
+              <SectionCard title={title} actions={<StatusBadge status="ACTIVE" label="Live" />}>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                   {recentCases.slice(0, 6).map((d, i) => (
                     <Link

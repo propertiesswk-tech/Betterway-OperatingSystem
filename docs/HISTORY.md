@@ -6,6 +6,23 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **My Team with full records, Enquiries inbox, Betterway Hub, new business cards and a full button guide; phone app 4.12.0 (build 65):**
+  - **My Team** (`/my-team`, `src/server/domain/staff-activity.ts`, `src/server/routes/team-desk.ts`): press a person to open everything they did: sign-ins, check-in and check-out, calls, follow-ups, leads, cases, visits, tasks, daily work and the plan for the next working day, for one day or up to 31 days at a time, with a spreadsheet to download. A manager sees their own team, the Owners see everyone.
+  - **Report to the Owners:** from that record a manager reports a concern, or good work, with the figures attached. The Owners decide: no action, speak to the person, written warning, ask for more information, or say well done. Each decision carries out its own step (a task, a warning letter, a message), and the manager is told. The person it is about is not shown the report.
+  - **Staff report:** one line for each person with days in, late and missed, calls, follow-ups, leads and plan done. The days come from the attendance sheet, so public holidays, leave and days before joining are never counted as missed.
+  - **Make a team in one go:** Owners, HR and Office Admin choose the leader, tick the people and save. Positions are filled in by the system.
+  - **Bulk Sheets** open only for the Owners, HR and Office Admin. **Team Leads** (`/team-leads`) shows a manager every lead and number given to their own people, and what happened with each.
+  - **Enquiries** (`/enquiries`, `src/server/domain/enquiries.ts`, `src/server/routes/enquiry-desk.ts`), next to Leads: website forms and live chat, questions from the Hub, partner messages, clients sent by partners, client portal messages and online applications in one list. The team is alerted at once with a pop-up in the middle of the screen and on the phone, and **again after one hour without an answer**, then every hour up to six times. An answer typed there reaches the person where they wrote.
+  - **Betterway Hub** (`hub.betterwaymortgages.ae`): one address for clients and partners in the look of the OS: apply for a mortgage, sign in, papers, messages and the partner pages. Messages and changes appear live on both sides. *Apply* and *Sign in* on the website open the Hub.
+  - **Daily Work & Plan** (`/daily-work`), **My Expenses** (`/my-expenses`: company expenses and money between colleagues, with the receipt, approval and payment) and **Attendance Sheet** (`/attendance-sheet`: a month at a glance, corrections by HR, public holidays, pay deductions, download). One hour after the office opens, each manager is told who has not checked in.
+  - **Button guide** (`src/shared/guide/`): press *Guide* on any page to read what the page is for, what each button does, what to write in each box and what happens next. A second mode explains a button when you press it, without doing it. `tests/button-guide.ts` fails when a new page, button or field has no explanation.
+  - **Business cards and pictures** (`src/server/routes/brand-kit.ts`): card, staff badge, e-mail banner, posts and signature drawn from the official logo file in green, navy and gold, light and dark, with print files in the real size. Everyone finds their own in the OS and in the app; partners in the Hub.
+  - **Plain names** on every page, field and button, with the words used for mortgages in Dubai. Codes and technical words are no longer shown.
+  - **Dark mode:** green links, tinted boxes and gold buttons are readable on every page.
+  - **Phone app 4.12.0:** the same pages for activity records, reports, teams, team leads, enquiries, attendance, expenses, business card and button guide, with the same live updates.
+  - **Also:** an SOS during a visit alerts the Owners and managers at once; logos in e-mail signatures show in web mail.
+  - **Database:** migration `030_enquiry_inbox_activity_reports_staff_claims`.
+  - **Tests:** `tests/team-activity-and-enquiries.ts`, `tests/button-guide.ts`, `tests/brand-kit.ts`, and more checks in the existing suites.
 - **App downloads over 32 MB, and nothing personal kept in between:**
   - Google Cloud Run refuses an answer of 32 MB or more that states its size, and both app files are larger. The server now sends large files in pieces (`src/server/app.ts`).
   - Answers of the system carry `private, no-store`, and the Cloudflare Worker stores only the fixed design files.

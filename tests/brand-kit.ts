@@ -70,6 +70,11 @@ try {
     const advisor = await login('advisor1@betterwaymortgages.ae')
     const manager = await login('manager@betterwaymortgages.ae')
 
+    // The logo of a signature opens inside another company's web mail; every other file stays closed to other sites.
+    const logo = await app.inject({ method: 'GET', url: '/brand/logo-email.png' })
+    assert.equal(logo.statusCode, 200)
+    assert.equal(logo.headers['cross-origin-resource-policy'], 'cross-origin')
+
     // ---- 3. Everyone on the staff sees their own card first ----
     const kit = (await get(advisor, '/api/v1/brand-kit')).json()
     const me = kit.people.find((p: any) => p.mine)
