@@ -273,7 +273,7 @@ export function Login() {
             <div>
               <h2 className="text-2xl font-bold tracking-tight">Sign in to Betterway OS</h2>
               <p className="text-xs text-[var(--bwos-muted,#5E6B7B)] mt-1">
-                Authorized brokerage staff &amp; leadership access
+                For Betterway staff
               </p>
             </div>
             <button
@@ -330,7 +330,7 @@ export function Login() {
                     className="space-y-4"
                   >
                     <InteractiveField
-                      label="Corporate Email"
+                      label="Work e-mail"
                       htmlFor="bw-login-email"
                       icon={<Mail className="w-4 h-4" />}
                       required
@@ -405,7 +405,7 @@ export function Login() {
                     <div className="relative flex items-center py-0.5">
                       <div className="flex-1 border-t border-[var(--bwos-border,rgba(7,14,26,0.12))]" />
                       <span className="px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--bwos-muted,#5E6B7B)]">
-                        or corporate SSO
+                        or
                       </span>
                       <div className="flex-1 border-t border-[var(--bwos-border,rgba(7,14,26,0.12))]" />
                     </div>
@@ -460,7 +460,7 @@ export function Login() {
             <div className="flex flex-wrap items-center gap-3">
               <Link to="/get-app" className="inline-flex items-center gap-1 hover:text-[#0E6954] dark:hover:text-[#D7B158]">
                 <Smartphone className="w-3.5 h-3.5" />
-                Get Betterway ONE
+                Get the Betterway OS app
               </Link>
               <Link to="/get-inside" className="hover:text-[#0E6954] dark:hover:text-[#D7B158]">
                 Get Inside App

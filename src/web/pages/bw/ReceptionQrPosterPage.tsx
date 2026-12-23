@@ -280,17 +280,17 @@ export function ReceptionQrPosterPage() {
                 </div>
               </div>
 
-              {/* Betterway ONE Mobile App Download Block */}
+              {/* Betterway OS app download */}
               <div className="p-4 rounded-2xl bg-[#F6F4EF] border border-[#DEDAD0] flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  {appQr && <img src={appQr} alt="Download Betterway ONE QR" className="w-20 h-20 rounded-xl bg-white p-1.5 border border-black/10" />}
+                  {appQr && <img src={appQr} alt="QR code to install the Betterway OS app" className="w-20 h-20 rounded-xl bg-white p-1.5 border border-black/10" />}
                   <div className="space-y-1">
                     <div className="font-extrabold text-sm flex items-center gap-1.5">
                       <Smartphone className="w-4 h-4 text-[#0E6954]" />
-                      Betterway ONE Staff &amp; Advisory Suite
+                      Betterway OS app for staff
                     </div>
                     <div className="text-[#516075]">
-                      Scan to install the official mobile companion app or scan desktop sign-in QR via <span className="font-mono">/qr-approve</span>.
+                      Scan to install the app. To sign in on a computer with your phone, open <span className="font-mono">/qr-approve</span>.
                     </div>
                   </div>
                 </div>
