@@ -1,16 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronRight, RefreshCw, Users } from 'lucide-react';
 import { apiGet } from '../../lib/api';
 import { extractErrorMessage } from '../../lib/http-messages';
-import { ActionButton, EmptyState, ErrorBox, PageHeader, SectionCard, SkeletonRows, StatTile } from '../../ui/kit';
+import { addDays, count, dayLabel, dubaiTime, KIND_LABEL, lineFor, Pill, PLAN_LABEL, type PlanState, workSummary } from '../../components/staff/bits';
+import { ActionButton, EmptyState, ErrorBox, PageHeader, SectionCard, SkeletonRows, StatTile, TabsBar } from '../../ui/kit';
 import { isLiveReload, useLiveReload } from '../../lib/live';
+import { useMeta } from '../../lib/meta';
+import { PersonActivity } from './my-team/PersonActivity';
+import { ReportsPanel } from './my-team/ReportsPanel';
+import { StaffReportPanel } from './my-team/StaffReportPanel';
+import { TeamsPanel } from './my-team/TeamsPanel';
 
 // A team is a position and every position that reports to it (Positions & Teams). Everyone in the team sees this
 // board; the leader also sees client phone numbers and notes, and can open each person's full day. Owners and
 // managers who see staff by role also see every team, and everyone's day under "Everyone today".
-
-type PlanState = 'done' | 'missed' | 'due' | 'planned';
 
 interface WorkEntry {
   id: string;
@@ -127,85 +131,13 @@ interface TeamDayResponse {
   totals: { staff: number; checkedIn: number; late: number; planned: number; planDone: number; planMissed: number; planPending: number; workLogged: number };
 }
 
-const KIND_LABEL: Record<string, string> = {
-  CALL: 'Call',
-  VISIT: 'Visit',
-  MEETING: 'Meeting',
-  BANK: 'Bank work',
-  DOCS: 'Documents',
-  LOGIN: 'Case login',
-  FOLLOW_UP: 'Follow-up',
-  ENQUIRY: 'Enquiry',
-  B2B: 'Partner work',
-  OTHER: 'Other',
-};
-const KIND_PLURAL: Record<string, string> = {
-  CALL: 'Calls',
-  VISIT: 'Visits',
-  MEETING: 'Meetings',
-  BANK: 'Bank work',
-  DOCS: 'Documents',
-  LOGIN: 'Case logins',
-  FOLLOW_UP: 'Follow-ups',
-  ENQUIRY: 'Enquiries',
-  B2B: 'Partner work',
-  OTHER: 'Other work',
-};
-const KIND_ORDER = Object.keys(KIND_LABEL);
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-const PLAN_LABEL: Record<PlanState, { label: string; tone: Tone }> = {
-  done: { label: 'Done', tone: 'emerald' },
-  missed: { label: 'Not done', tone: 'crimson' },
-  due: { label: 'Due today', tone: 'amber' },
-  planned: { label: 'Planned', tone: 'slate' },
-};
-
-type Tone = 'emerald' | 'amber' | 'crimson' | 'slate' | 'gold' | 'navy';
-const TONE: Record<Tone, string> = {
-  emerald: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
-  amber: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25',
-  crimson: 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25',
-  slate: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-400/25',
-  gold: 'bg-amber-400/18 text-amber-800 dark:text-[#D7B158] border-[#D7B158]/40',
-  navy: 'bg-slate-900/8 dark:bg-slate-200/12 text-[var(--bwos-ink,#070E1A)] border-slate-400/30',
-};
-
-function Pill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${TONE[tone]}`}>{children}</span>
-  );
-}
-
-function addDays(date: string, n: number): string {
-  const d = new Date(`${date}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
 function dayChip(date: string, i: number): string {
   if (i === 0) return 'Today';
   if (i === 1) return 'Yesterday';
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return dayLabel(date);
 }
 
-function dubaiTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dubai' });
-}
-
-function workSummary(byKind: Record<string, number>): string {
-  const parts = KIND_ORDER.filter((k) => byKind[k]).map((k) => `${byKind[k]} ${(byKind[k] === 1 ? KIND_LABEL[k]! : KIND_PLURAL[k]!).toLowerCase()}`);
-  return parts.length ? parts.join(' · ') : 'No work logged';
-}
-
-function lineFor(x: { title: string; contactName: string; company: string; caseRef: string; contactPhone: string }): string {
-  const who = [x.contactName, x.company, x.caseRef].filter((v) => v && v !== x.title).join(' · ');
-  return [x.title, who, x.contactPhone].filter(Boolean).join(' — ');
-}
-
-function PositionCard({ row, past, working }: { row: PositionRow; past: boolean; working: boolean }) {
+function PositionCard({ row, past, working, onOpenPerson }: { row: PositionRow; past: boolean; working: boolean; onOpenPerson: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const att = row.attendance;
   const hasDetail = row.entries.length > 0 || row.planItems.length > 0;
@@ -219,7 +151,18 @@ function PositionCard({ row, past, working }: { row: PositionRow; past: boolean;
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--bwos-muted,#516075)]">{row.positionTitle}</div>
-          <div className="text-sm font-bold text-[var(--bwos-ink,#070E1A)] truncate">{row.name}</div>
+          {row.userId && row.canOpenDay ? (
+            <button
+              type="button"
+              onClick={() => onOpenPerson(row.userId!)}
+              className="block max-w-full truncate text-left text-sm font-bold text-[var(--bwos-ink,#070E1A)] hover:text-[#0E6954] hover:underline cursor-pointer"
+              data-testid={`open-person-${row.userId}`}
+            >
+              {row.name}
+            </button>
+          ) : (
+            <div className="text-sm font-bold text-[var(--bwos-ink,#070E1A)] truncate">{row.name}</div>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {row.isLeader ? <Pill tone="gold">Team leader</Pill> : null}
@@ -243,7 +186,7 @@ function PositionCard({ row, past, working }: { row: PositionRow; past: boolean;
           <p className="mt-2 text-xs text-[var(--bwos-muted,#516075)]">
             {workSummary(row.work.byKind)}
             {row.work.enquiries || row.work.caseLogins || row.work.tasksDone
-              ? ` — ${count(row.work.enquiries, 'enquiry', 'enquiries')} filed, ${count(row.work.caseLogins, 'case login', 'case logins')}, ${count(row.work.tasksDone, 'task', 'tasks')} done`
+              ? ` — ${count(row.work.enquiries, 'enquiry', 'enquiries')} filed, ${count(row.work.caseLogins, 'bank submission', 'bank submissions')}, ${count(row.work.tasksDone, 'task', 'tasks')} done`
               : ''}
           </p>
           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
@@ -254,6 +197,12 @@ function PositionCard({ row, past, working }: { row: PositionRow; past: boolean;
             >
               {row.plan.total ? `Plan: ${row.plan.done} of ${row.plan.total} done${row.plan.notDone ? ` · ${row.plan.notDone} ${past ? 'not done' : 'open'}` : ''}` : 'No plan made for this day'}
             </span>
+            <span className="flex flex-wrap items-center gap-3">
+            {row.userId && row.canOpenDay ? (
+              <button type="button" onClick={() => onOpenPerson(row.userId!)} className="text-xs font-semibold text-[#0E6954] hover:underline cursor-pointer">
+                Open full activity
+              </button>
+            ) : null}
             {hasDetail ? (
               <button
                 type="button"
@@ -265,6 +214,7 @@ function PositionCard({ row, past, working }: { row: PositionRow; past: boolean;
                 {open ? 'Hide work and plan' : 'Show work and plan'}
               </button>
             ) : null}
+            </span>
           </div>
         </>
       ) : null}
@@ -272,7 +222,7 @@ function PositionCard({ row, past, working }: { row: PositionRow; past: boolean;
       {open ? (
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--bwos-muted,#516075)] mb-1.5">Work logged</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--bwos-muted,#516075)] mb-1.5">Work done</div>
             {row.entries.length ? (
               <ul className="space-y-1.5">
                 {row.entries.map((e) => (
@@ -313,14 +263,14 @@ function PositionCard({ row, past, working }: { row: PositionRow; past: boolean;
 }
 
 /** Everyone's day for Owners and managers (as on the phone's Team day): attendance, work logged and the plan. */
-function EveryoneToday({ day, past }: { day: TeamDayResponse; past: boolean }) {
+function EveryoneToday({ day, past, onOpenPerson }: { day: TeamDayResponse; past: boolean; onOpenPerson: (id: string) => void }) {
   const [onlyGaps, setOnlyGaps] = useState(false);
   const working = day.working;
   const staff = day.staff.filter((s) => !onlyGaps || s.plan.notDone > 0 || (working && (!s.attendance.checkIn || s.work.total === 0)));
   return (
     <SectionCard
       title={past ? 'Everyone that day' : 'Everyone today'}
-      subtitle={`${day.totals.checkedIn} of ${day.totals.staff} checked in${day.totals.late ? ` · ${day.totals.late} late` : ''} · ${count(day.totals.workLogged, 'piece of work', 'pieces of work')} logged · plan ${day.totals.planDone} of ${day.totals.planned} done`}
+      subtitle={`${day.totals.checkedIn} of ${day.totals.staff} checked in${day.totals.late ? ` · ${day.totals.late} late` : ''} · ${count(day.totals.workLogged, 'piece of work', 'pieces of work')} recorded · plan ${day.totals.planDone} of ${day.totals.planned} done`}
       actions={
         <div className="flex gap-1.5" role="group" aria-label="Show">
           {[
@@ -346,7 +296,7 @@ function EveryoneToday({ day, past }: { day: TeamDayResponse; past: boolean }) {
     >
       {staff.length === 0 ? (
         <p className="text-xs text-[var(--bwos-muted,#516075)]">
-          {onlyGaps ? 'No gaps: everyone checked in, logged work and finished their plan.' : 'No staff to show.'}
+          {onlyGaps ? 'No gaps: everyone checked in, recorded work and finished their plan.' : 'No staff to show.'}
         </p>
       ) : (
         <div className="overflow-x-auto" data-testid="everyone-today">
@@ -355,7 +305,7 @@ function EveryoneToday({ day, past }: { day: TeamDayResponse; past: boolean }) {
               <tr className="text-left text-[11px] uppercase tracking-wider text-[var(--bwos-muted,#516075)]">
                 <th className="py-2 pr-3 font-semibold">Name</th>
                 <th className="py-2 pr-3 font-semibold">Attendance</th>
-                <th className="py-2 pr-3 font-semibold">Work logged</th>
+                <th className="py-2 pr-3 font-semibold">Work done</th>
                 <th className="py-2 font-semibold">Plan</th>
               </tr>
             </thead>
@@ -363,7 +313,9 @@ function EveryoneToday({ day, past }: { day: TeamDayResponse; past: boolean }) {
               {staff.map((s) => (
                 <tr key={s.userId} className="border-t border-[var(--bwos-border,rgba(7,14,26,0.08))] align-top">
                   <td className="py-2 pr-3">
-                    <div className="font-semibold text-[var(--bwos-ink,#070E1A)]">{s.name}</div>
+                    <button type="button" onClick={() => onOpenPerson(s.userId)} className="text-left font-semibold text-[var(--bwos-ink,#070E1A)] hover:text-[#0E6954] hover:underline cursor-pointer">
+                      {s.name}
+                    </button>
                     {s.designation ? <div className="text-[11px] text-[var(--bwos-muted,#516075)]">{s.designation}</div> : null}
                   </td>
                   <td className="py-2 pr-3">
@@ -381,7 +333,7 @@ function EveryoneToday({ day, past }: { day: TeamDayResponse; past: boolean }) {
                   <td className="py-2 pr-3 text-[var(--bwos-muted,#516075)]">
                     {workSummary(s.work.byKind)}
                     {s.work.enquiries || s.work.caseLogins || s.work.tasksDone
-                      ? ` — ${count(s.work.enquiries, 'enquiry', 'enquiries')} filed, ${count(s.work.caseLogins, 'case login', 'case logins')}, ${count(s.work.tasksDone, 'task', 'tasks')} done`
+                      ? ` — ${count(s.work.enquiries, 'enquiry', 'enquiries')} filed, ${count(s.work.caseLogins, 'bank submission', 'bank submissions')}, ${count(s.work.tasksDone, 'task', 'tasks')} done`
                       : ''}
                   </td>
                   <td className="py-2">
@@ -413,7 +365,56 @@ function EveryoneToday({ day, past }: { day: TeamDayResponse; past: boolean }) {
   );
 }
 
+type Tab = 'today' | 'report' | 'reports' | 'teams';
+
+/** My Team: today's board, the staff report, reports to the Owners and the teams, or one person's full activity. */
 export function MyTeamPage() {
+  const [params, setParams] = useSearchParams();
+  const { bwRole, isOwner } = useMeta();
+  const person = params.get('person') ?? '';
+  const asked = params.get('tab') as Tab | null;
+  const makesTeams = isOwner || bwRole === 'OFFICE_ADMIN' || bwRole === 'HR_MANAGER';
+  const [leads, setLeads] = useState(false);
+  const tab: Tab = params.get('report') ? 'reports' : asked && ['report', 'reports', 'teams'].includes(asked) ? asked : 'today';
+  const go = (next: Record<string, string>) => setParams(next);
+
+  if (person) {
+    return <PersonActivity userId={person} onBack={() => go({})} onReported={(id) => go({ report: String(id) })} />;
+  }
+  const tabs: Array<{ id: Tab; label: string; testId: string }> = [
+    { id: 'today', label: 'Team today', testId: 'team-tab-today' },
+    { id: 'report', label: leads ? 'Staff report' : 'My report', testId: 'team-tab-report' },
+    ...(leads || isOwner ? [{ id: 'reports' as const, label: 'Reports to the Owners', testId: 'team-tab-reports' }] : []),
+    ...(makesTeams ? [{ id: 'teams' as const, label: 'Make and change teams', testId: 'team-tab-teams' }] : []),
+  ];
+  const bar = <TabsBar tabs={tabs} value={tab} onChange={(t) => go(t === 'today' ? {} : { tab: t })} />;
+  const openPerson = (id: string | number) => go({ person: String(id) });
+  return (
+    <>
+      {tab === 'today' ? null : (
+        <div className="space-y-5">
+          <PageHeader eyebrow="My Team" title={tabs.find((t) => t.id === tab)?.label ?? 'My Team'} subtitle={SUBTITLE[tab]} />
+          {bar}
+          {tab === 'report' ? <StaffReportPanel onOpenPerson={openPerson} /> : null}
+          {tab === 'reports' ? <ReportsPanel openId={Number(params.get('report')) || null} onOpen={(id) => go(id ? { report: String(id) } : { tab: 'reports' })} onOpenPerson={openPerson} /> : null}
+          {tab === 'teams' ? <TeamsPanel onOpenPerson={openPerson} /> : null}
+        </div>
+      )}
+      <div hidden={tab !== 'today'}>
+        <TeamBoardToday bar={bar} openPerson={openPerson} onLeads={setLeads} />
+      </div>
+    </>
+  );
+}
+
+const SUBTITLE: Record<Tab, string> = {
+  today: '',
+  report: 'One line per person for the days you choose: attendance, calls, follow-ups, work and plan.',
+  reports: 'What managers reported about a person, and what the Owners decided.',
+  teams: 'Choose who leads and who is in the team. Attendance, daily work and plans then show under the leader.',
+};
+
+function TeamBoardToday({ bar, openPerson, onLeads }: { bar: React.ReactNode; openPerson: (id: string) => void; onLeads: (leads: boolean) => void }) {
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState<MyTeamResponse | null>(null);
   const [everyone, setEveryone] = useState<TeamDayResponse | null>(null);
@@ -442,6 +443,7 @@ export function MyTeamPage() {
         ? await apiGet<TeamDayResponse>(`/api/v1/team-day${date ? `?date=${date}` : ''}`).catch(() => null)
         : null;
       setData(res);
+      onLeads(!!res.everyone || res.teams.some((t) => t.viewerLeads || t.viewerOversees));
       setEveryone(all && Array.isArray(all.staff) && all.scope !== 'team' ? all : null);
       setErr(null);
     } catch (e) {
@@ -449,7 +451,7 @@ export function MyTeamPage() {
     } finally {
       setLoading(false);
     }
-  }, [date, teamId]);
+  }, [date, teamId, onLeads]);
 
   useEffect(() => {
     load();
@@ -502,18 +504,18 @@ export function MyTeamPage() {
         }
       />
 
+      {bar}
       {err ? <ErrorBox message={err} /> : null}
 
       {!data && !err ? <SkeletonRows rows={6} /> : null}
 
       {data && (team || everyone) ? (
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Day">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Day">
           {dates.map((d, i) => (
             <button
               key={d}
               type="button"
-              role="tab"
-              aria-selected={shown === d}
+              aria-pressed={shown === d}
               onClick={() => setDate(i === 0 ? '' : d)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                 shown === d
@@ -533,15 +535,8 @@ export function MyTeamPage() {
           title={everyone ? 'No teams set up yet' : 'You are not in a team yet'}
           description={
             everyone
-              ? 'Teams come from positions: give each position its holder and the position it reports to under Positions & Teams. Everyone’s day is below.'
-              : 'Teams come from positions. Ask HR or Office Admin to set your position, and the position it reports to, under Positions & Teams.'
-          }
-          action={
-            everyone ? (
-              <Link to="/e/positions" className="text-xs font-semibold text-[#0E6954] hover:underline">
-                Open Positions & Teams
-              </Link>
-            ) : undefined
+              ? 'Choose a leader and the people in the team under “Make and change teams”. Everyone’s day is below.'
+              : 'Ask HR, the office admin or an Owner to add you to a team. Your own numbers are under “My report”.'
           }
         />
       ) : null}
@@ -556,9 +551,9 @@ export function MyTeamPage() {
               tone={team.totals.late ? 'amber' : 'emerald'}
             />
             <StatTile
-              label="Work logged"
+              label="Work done"
               value={team.totals.workLogged}
-              hint={`${count(team.totals.enquiries, 'enquiry', 'enquiries')} · ${count(team.totals.caseLogins, 'case login', 'case logins')}`}
+              hint={`${count(team.totals.enquiries, 'enquiry', 'enquiries')} · ${count(team.totals.caseLogins, 'bank submission', 'bank submissions')}`}
               tone="navy"
             />
             <StatTile label="Plan done" value={`${team.totals.planDone}/${team.totals.planned}`} tone="emerald" />
@@ -572,7 +567,7 @@ export function MyTeamPage() {
           <div className="grid gap-5 lg:grid-cols-3">
             <div className="lg:col-span-2 space-y-3">
               {team.positions.map((row) => (
-                <PositionCard key={row.positionId} row={row} past={past} working={working} />
+                <PositionCard key={row.positionId} row={row} past={past} working={working} onOpenPerson={openPerson} />
               ))}
               {someHidden ? (
                 <p className="text-xs text-[var(--bwos-muted,#516075)]">
@@ -607,7 +602,7 @@ export function MyTeamPage() {
         </>
       ) : null}
 
-      {everyone ? <EveryoneToday day={everyone} past={past || everyone.date < everyone.today} /> : null}
+      {everyone ? <EveryoneToday day={everyone} past={past || everyone.date < everyone.today} onOpenPerson={openPerson} /> : null}
     </div>
   );
 }
