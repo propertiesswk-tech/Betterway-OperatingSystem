@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
+import { isAskingPermission } from '@/lib/ask-permission';
 import { useAuth } from '@/lib/auth';
 import { space } from '@/lib/theme';
 import { Button, Txt } from './ui';
@@ -39,7 +40,7 @@ export function LockScreen() {
 export function PrivacyCover() {
   const [hidden, setHidden] = useState(AppState.currentState !== 'active');
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (next) => setHidden(next !== 'active'));
+    const sub = AppState.addEventListener('change', (next) => setHidden(next !== 'active' && !isAskingPermission()));
     return () => sub.remove();
   }, []);
   if (!hidden) return null;

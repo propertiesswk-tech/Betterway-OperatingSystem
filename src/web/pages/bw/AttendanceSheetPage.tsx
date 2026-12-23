@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { CalendarDays, Download } from 'lucide-react';
 import type { AttendancePolicy, DayCode, MonthDay, MonthRow } from '@shared/attendance-month';
 import { apiGet, apiPost, apiPut } from '../../lib/api';
@@ -6,7 +7,7 @@ import { fmtMoney } from '../../lib/format';
 import { extractErrorMessage } from '../../lib/http-messages';
 import { isLiveReload, useLiveReload } from '../../lib/live';
 import { useToast } from '../../lib/toast';
-import { dayLabel, Field, INPUT, MUTED, TH } from '../../components/staff/bits';
+import { dayLabel, Field, INPUT, MUTED, Pill, TH } from '../../components/staff/bits';
 import { ActionButton, EmptyState, ErrorBox, ModalDialog, PageHeader, SectionCard, SkeletonRows, StatTile } from '../../ui/kit';
 
 interface Data {
@@ -20,7 +21,7 @@ interface Data {
   codes: Record<Exclude<DayCode, ''>, { label: string; costs: string }>;
   marks: string[];
   rows: MonthRow[];
-  totals: { present: number; late: number; absent: number; paidLeave: number; unpaidLeave: number; hours: number; gross: number; deduction: number; net: number };
+  totals: { present: number; late: number; absent: number; paidLeave: number; unpaidLeave: number; hours: number; gross: number; deduction: number; added: number; takenOff: number; net: number };
 }
 const CELL: Record<string, string> = {
   P: 'bg-emerald-500/14 text-emerald-800 dark:text-emerald-300',
@@ -38,7 +39,8 @@ const thisMonth = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia
 
 export function AttendanceSheetPage() {
   const toast = useToast();
-  const [month, setMonth] = useState(thisMonth);
+  const [asked] = useState(() => new URLSearchParams(window.location.search).get('month') ?? '');
+  const [month, setMonth] = useState(() => (/^\d{4}-\d{2}$/.test(asked) ? asked : thisMonth()));
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ row: MonthRow | null; date: string; day?: MonthDay } | null>(null);
@@ -77,7 +79,7 @@ export function AttendanceSheetPage() {
             <StatTile label="Days present" value={data.totals.present} hint={`${data.totals.hours} hours`} tone="emerald" />
             <StatTile label="Late" value={data.totals.late} tone="amber" />
             <StatTile label="Absent" value={data.totals.absent} hint={`${data.totals.unpaidLeave} unpaid leave`} tone="crimson" />
-            {data.seesPay ? <StatTile label="Deduction" value={fmtMoney(data.totals.deduction)} hint={`Pay after it ${fmtMoney(data.totals.net)}`} tone="gold" /> : <StatTile label="Paid leave" value={data.totals.paidLeave} tone="gold" />}
+            {data.seesPay ? <StatTile label="Taken off for days" value={fmtMoney(data.totals.deduction)} hint={`To pay ${fmtMoney(data.totals.net)}`} tone="gold" /> : <StatTile label="Paid leave" value={data.totals.paidLeave} tone="gold" />}
           </div>
           {data.rows.length ? (
             <SectionCard noPad>
@@ -95,7 +97,7 @@ export function AttendanceSheetPage() {
                           </th>
                         );
                       })}
-                      {['Present', 'Late', 'Absent', 'Leave', 'Hours', ...(data.seesPay ? ['Salary', 'Deduction', 'To pay'] : [])].map((h) => <th key={h} className="px-2 text-right font-semibold whitespace-nowrap">{h}</th>)}
+                      {['Present', 'Late', 'Absent', 'Leave', 'Hours', ...(data.seesPay ? ['Salary', 'Taken off for days', 'Added', 'Taken off', 'To pay', 'Status'] : [])].map((h) => <th key={h} className="px-2 text-right font-semibold whitespace-nowrap">{h}</th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -108,7 +110,7 @@ export function AttendanceSheetPage() {
                           return <td key={d.date} className="p-0">{data.canEdit && d.date <= data.today ? <button type="button" title={title} aria-label={title} onClick={() => setEdit({ row: r, date: d.date, day: d })} className={`${cls} cursor-pointer hover:ring-2 hover:ring-[#0E6954]`}>{d.code || '·'}</button> : <span title={title} className={cls}>{d.code || '·'}</span>}</td>;
                         })}
                         {[r.present, r.late, r.absent, r.paidLeave + r.unpaidLeave, r.hours].map((v, i) => <td key={i} className="px-2 text-right tabular-nums">{v}</td>)}
-                        {data.seesPay ? <><td className="px-2 text-right tabular-nums whitespace-nowrap">{fmtMoney(r.gross, '')}</td><td className="px-2 text-right tabular-nums whitespace-nowrap font-semibold">{r.noRecord ? 'Check' : fmtMoney(r.deduction, '')}</td><td className="px-2 text-right tabular-nums whitespace-nowrap">{fmtMoney(r.net, '')}</td></> : null}
+                        {data.seesPay ? <><td className="px-2 text-right tabular-nums whitespace-nowrap">{fmtMoney(r.gross, '')}</td><td className="px-2 text-right tabular-nums whitespace-nowrap font-semibold">{r.noRecord && !r.deduction && r.payStatus === 'To check' ? 'Check' : fmtMoney(r.deduction, '', 2)}</td><td className="px-2 text-right tabular-nums whitespace-nowrap">{fmtMoney(r.added, '', 2)}</td><td className="px-2 text-right tabular-nums whitespace-nowrap">{fmtMoney(r.takenOff, '', 2)}</td><td className="px-2 text-right tabular-nums whitespace-nowrap font-semibold">{fmtMoney(r.net, '', 2)}</td><td className="px-2"><Pill tone={r.payStatus === 'Paid' ? 'emerald' : r.payStatus === 'Approved' ? 'navy' : 'amber'}>{r.payStatus}</Pill></td></> : null}
                       </tr>
                     ))}
                   </tbody>
@@ -120,6 +122,7 @@ export function AttendanceSheetPage() {
             </SectionCard>
           ) : <SectionCard><EmptyState icon={<CalendarDays className="w-5 h-5" />} title="No staff on the sheet" description="People appear here once HR adds their staff record and links it to their sign-in." /></SectionCard>}
           {data.canEdit && noRecord.length ? <p className="rounded-xl border border-amber-500/25 bg-amber-500/8 px-3 py-2 text-xs">No check-in at all this month: {noRecord.map((r) => r.name).join(', ')}. Nothing is deducted for them until you mark their days, because they may not use check-in.</p> : null}
+          {data.seesPay ? <p className={`text-xs ${MUTED}`}>Attendance is not kept for the Owners and the office admin, so they are not on this sheet. Their salary is on <Link to={`/pay-salaries?month=${month}`} className="font-semibold underline">Pay Salaries</Link>, with the same amounts for everybody here.</p> : null}
           {data.canEdit ? <LateRule data={data} onSaved={load} /> : data.policy.latesPerDay ? <p className={`text-xs ${MUTED}`}>Every {data.policy.latesPerDay} late days cost one day of pay.</p> : null}
         </>
       ) : null}

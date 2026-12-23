@@ -7,6 +7,7 @@ import { addDays, count, dayLabel, dubaiTime, KIND_LABEL, lineFor, Pill, PLAN_LA
 import { ActionButton, EmptyState, ErrorBox, PageHeader, SectionCard, SkeletonRows, StatTile, TabsBar } from '../../ui/kit';
 import { isLiveReload, useLiveReload } from '../../lib/live';
 import { useMeta } from '../../lib/meta';
+import { FollowUpPanel, QuestionDialog, QuestionsForMe } from './my-team/FollowUp';
 import { PersonActivity } from './my-team/PersonActivity';
 import { ReportsPanel } from './my-team/ReportsPanel';
 import { StaffReportPanel } from './my-team/StaffReportPanel';
@@ -365,7 +366,7 @@ function EveryoneToday({ day, past, onOpenPerson }: { day: TeamDayResponse; past
   );
 }
 
-type Tab = 'today' | 'report' | 'reports' | 'teams';
+type Tab = 'today' | 'follow-up' | 'report' | 'reports' | 'teams';
 
 /** My Team: today's board, the staff report, reports to the Owners and the teams, or one person's full activity. */
 export function MyTeamPage() {
@@ -375,46 +376,63 @@ export function MyTeamPage() {
   const asked = params.get('tab') as Tab | null;
   const makesTeams = isOwner || bwRole === 'OFFICE_ADMIN' || bwRole === 'HR_MANAGER';
   const [leads, setLeads] = useState(false);
-  const tab: Tab = params.get('report') ? 'reports' : asked && ['report', 'reports', 'teams'].includes(asked) ? asked : 'today';
+  const tab: Tab = params.get('report') ? 'reports' : asked && ['follow-up', 'report', 'reports', 'teams'].includes(asked) ? asked : 'today';
   const go = (next: Record<string, string>) => setParams(next);
+  const question = Number(params.get('question')) || null;
+  const openQuestion = (id: number | null) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set('question', String(id));
+    else next.delete('question');
+    setParams(next);
+  };
+  const questionBox = question ? <QuestionDialog key={question} id={question} onClose={() => openQuestion(null)} /> : null;
 
   if (person) {
-    return <PersonActivity userId={person} onBack={() => go({})} onReported={(id) => go({ report: String(id) })} />;
+    return (
+      <>
+        <PersonActivity key={person} userId={person} onBack={() => go(asked ? { tab: asked } : {})} onReported={(id) => go({ report: String(id) })} onOpenQuestion={openQuestion} />
+        {questionBox}
+      </>
+    );
   }
   const tabs: Array<{ id: Tab; label: string; testId: string }> = [
     { id: 'today', label: 'Team today', testId: 'team-tab-today' },
+    { id: 'follow-up', label: leads ? 'Follow up staff' : 'Questions to me', testId: 'team-tab-follow-up' },
     { id: 'report', label: leads ? 'Staff report' : 'My report', testId: 'team-tab-report' },
     ...(leads || isOwner ? [{ id: 'reports' as const, label: 'Reports to the Owners', testId: 'team-tab-reports' }] : []),
     ...(makesTeams ? [{ id: 'teams' as const, label: 'Make and change teams', testId: 'team-tab-teams' }] : []),
   ];
   const bar = <TabsBar tabs={tabs} value={tab} onChange={(t) => go(t === 'today' ? {} : { tab: t })} />;
-  const openPerson = (id: string | number) => go({ person: String(id) });
+  const openPerson = (id: string | number) => go({ person: String(id), ...(tab === 'today' ? {} : { tab }) });
   return (
     <>
       {tab === 'today' ? null : (
         <div className="space-y-5">
           <PageHeader eyebrow="My Team" title={tabs.find((t) => t.id === tab)?.label ?? 'My Team'} subtitle={SUBTITLE[tab]} />
           {bar}
+          {tab === 'follow-up' ? <FollowUpPanel key={String(leads)} leads={leads} onOpenPerson={openPerson} onOpenQuestion={openQuestion} /> : null}
           {tab === 'report' ? <StaffReportPanel onOpenPerson={openPerson} /> : null}
           {tab === 'reports' ? <ReportsPanel openId={Number(params.get('report')) || null} onOpen={(id) => go(id ? { report: String(id) } : { tab: 'reports' })} onOpenPerson={openPerson} /> : null}
           {tab === 'teams' ? <TeamsPanel onOpenPerson={openPerson} /> : null}
         </div>
       )}
       <div hidden={tab !== 'today'}>
-        <TeamBoardToday bar={bar} openPerson={openPerson} onLeads={setLeads} />
+        <TeamBoardToday bar={bar} openPerson={openPerson} onLeads={setLeads} top={<QuestionsForMe onOpen={openQuestion} />} />
       </div>
+      {questionBox}
     </>
   );
 }
 
 const SUBTITLE: Record<Tab, string> = {
   today: '',
+  'follow-up': 'Open cases, leads and tasks of each person, what is late, and the answers you wait for.',
   report: 'One line per person for the days you choose: attendance, calls, follow-ups, work and plan.',
   reports: 'What managers reported about a person, and what the Owners decided.',
   teams: 'Choose who leads and who is in the team. Attendance, daily work and plans then show under the leader.',
 };
 
-function TeamBoardToday({ bar, openPerson, onLeads }: { bar: React.ReactNode; openPerson: (id: string) => void; onLeads: (leads: boolean) => void }) {
+function TeamBoardToday({ bar, top, openPerson, onLeads }: { bar: React.ReactNode; top: React.ReactNode; openPerson: (id: string) => void; onLeads: (leads: boolean) => void }) {
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState<MyTeamResponse | null>(null);
   const [everyone, setEveryone] = useState<TeamDayResponse | null>(null);
@@ -505,6 +523,7 @@ function TeamBoardToday({ bar, openPerson, onLeads }: { bar: React.ReactNode; op
       />
 
       {bar}
+      {top}
       {err ? <ErrorBox message={err} /> : null}
 
       {!data && !err ? <SkeletonRows rows={6} /> : null}

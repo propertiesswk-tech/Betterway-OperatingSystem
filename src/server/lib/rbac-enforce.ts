@@ -159,6 +159,7 @@ export function resolveRequiredApiPermission(
     matchPrefix(pathOnly, '/api/v1/teams') ||
     matchPrefix(pathOnly, '/api/v1/team-leads') ||
     matchPrefix(pathOnly, '/api/v1/staff-reports') ||
+    matchPrefix(pathOnly, '/api/v1/staff-questions') ||
     pathOnly === '/api/v1/staff-report' ||
     matchPrefix(pathOnly, '/api/v1/expenses') ||
     matchPrefix(pathOnly, '/api/v1/attendance/month') ||
@@ -184,8 +185,9 @@ export function resolveRequiredApiPermission(
     // Everyone reads their own warnings; the handler shows all of them only to HR, Office Admin and Owners.
     (pathOnly === '/api/warnings' && method === 'GET') ||
     (pathOnly === '/api/v1/onboarding-kits' && method === 'GET') ||
-    // Everyone sees and saves the business cards and posts; the handler refuses clients and partners.
-    (matchPrefix(pathOnly, '/api/v1/brand-kit') && method === 'GET') ||
+    // Everyone sees and saves the business cards and posts and changes their own; the handler refuses clients,
+    // partners and changes to somebody else's card.
+    matchPrefix(pathOnly, '/api/v1/brand-kit') ||
     (pathOnly === '/api/team' && method === 'GET') ||
     (pathOnly === '/api/v1/rates/live' && method === 'GET') ||
     (pathOnly === '/api/integrations/ai-omni' && method === 'GET')
@@ -380,6 +382,9 @@ export function resolveRequiredApiPermission(
   }
   if (matchPrefix(pathOnly, '/api/team/dossiers')) {
     return 'governance.hr_360_dossiers'
+  }
+  if (matchPrefix(pathOnly, '/api/v1/salaries')) {
+    return method === 'GET' ? 'governance.wps_payroll_eosb' : 'governance.salaries_pay'
   }
   if (matchPrefix(pathOnly, '/api/hr/wps') || matchPrefix(pathOnly, '/api/hr/eosb')) {
     return 'governance.wps_payroll_eosb'

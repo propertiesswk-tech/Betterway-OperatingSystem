@@ -3,15 +3,15 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Share, useWindowDimensions, View } from 'react-native';
 
+import { type CardPerson as Person, EditCard } from '@/components/edit-card';
 import { Choice, Page, useJob } from '@/components/page';
-import { Button, Card, EmptyState, Field, Row, SectionHeader, Segmented, success, Txt } from '@/components/ui';
+import { Avatar, Button, Card, EmptyState, Field, Row, SectionHeader, Segmented, success, Txt } from '@/components/ui';
 import { api, getAuthToken, nativeClientHeaders } from '@/lib/api';
 import { getActiveApiBaseUrl } from '@/lib/config';
 import { downloadAndShare } from '@/lib/files';
 import { radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
-type Person = { slug: string; name: string; title: string; phone: string; email: string; staffNo: string; link: string; mine: boolean };
 type Design = { id: string; name: string; use: string; w: number; h: number; group: 'card' | 'profile' | 'post'; print: boolean; headline: string | null; subline: string | null };
 type Kit = { mine: string | null; people: Person[]; designs: Design[] };
 type Look = 'light' | 'dark';
@@ -33,6 +33,7 @@ export default function BusinessCards() {
   const [look, setLook] = useState<Look>('light');
   const [group, setGroup] = useState<Design['group']>('card');
   const [copied, setCopied] = useState('');
+  const [editing, setEditing] = useState('');
   const [busy, run] = useJob();
   const d = kit.data;
   const person = d?.people.find((p) => p.slug === (slug || d.mine)) ?? d?.people[0];
@@ -57,9 +58,16 @@ export default function BusinessCards() {
       {d && !person ? <EmptyState icon="card" title="No card yet" body="HR or the office admin switches your card on." /> : null}
       {d && person ? (
         <>
+          {editing === person.slug ? <EditCard key={person.slug} person={person} onClose={() => setEditing('')} onSaved={kit.reload} /> : null}
+          {editing !== person.slug ? (
           <Card style={{ gap: 4 }}>
-            <Txt variant="h2">{person.name}</Txt>
-            <Txt tone="muted">{person.title}</Txt>
+            <Row style={{ gap: space.md }}>
+              <Avatar name={person.name} url={person.photo} size={56} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt variant="h2">{person.name}</Txt>
+                <Txt tone="muted">{person.title}</Txt>
+              </View>
+            </Row>
             <Txt variant="caption" tone="muted" selectable>
               {[person.phone, person.email].filter(Boolean).join(' · ')}
             </Txt>
@@ -67,8 +75,10 @@ export default function BusinessCards() {
               <Button small title="Send my card" icon="send" loading={busy} onPress={() => void run(() => downloadAndShare(`/brand-kit/${encodeURIComponent(person.slug)}/share.png?look=${look}`, `${person.name}.png`, 'image/png'), 'Not sent')} />
               <Button small title="Send the link" icon="globe" kind="secondary" onPress={() => void Share.share({ message: `${person.name}, ${person.title}\n${person.link}` }).catch(() => {})} />
               <Button small title={copied === 'link' ? 'Copied' : 'Copy the link'} icon="copy" kind="secondary" onPress={() => void copy('link', person.link)} />
+              {person.right ? <Button small title="Edit details" icon="note" kind="secondary" onPress={() => setEditing(person.slug)} /> : null}
             </Row>
           </Card>
+          ) : null}
           {d.people.length > 1 ? (
             <Button small title={others ? 'Hide colleagues' : 'Show a colleague’s card'} icon="team" kind="ghost" onPress={() => setOthers((x) => !x)} style={{ alignSelf: 'flex-start' }} />
           ) : null}
@@ -122,8 +132,6 @@ function DesignCard({ d, person, look }: { d: Design; person: Person; look: Look
       .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
       .join('&');
   const base = `/brand-kit/${encodeURIComponent(person.slug)}`;
-  // Part of the address, so a new phone number shows at once instead of the picture kept on the phone.
-  const version = `${person.name}|${person.title}|${person.phone}|${person.email}`;
   const print = d.id === 'card-front' || d.id === 'card-back' ? 'card' : d.id;
   const file = `${person.name} ${d.name}`;
   return (
@@ -134,7 +142,7 @@ function DesignCard({ d, person, look }: { d: Design; person: Person; look: Look
           {d.use}
         </Txt>
       </View>
-      <Picture path={`${base}/${d.id}.png?${query({ small: '1', v: version })}`} w={d.w} h={d.h} label={`${d.name} of ${person.name}`} />
+      <Picture path={`${base}/${d.id}.png?${query({ small: '1', v: person.version })}`} w={d.w} h={d.h} label={`${d.name} of ${person.name}`} />
       {draft ? (
         <View style={{ gap: space.md }}>
           <Field label="Big line" value={draft.headline} maxLength={90} onChangeText={(v) => setDraft({ ...draft, headline: v })} />

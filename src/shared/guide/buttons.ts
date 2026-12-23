@@ -32,6 +32,7 @@ export const COMMON_BUTTONS: Record<string, string> = {
   'Try again': 'Tries once more. | After an error, for example when the internet was away.',
   Reconnect: 'Connects the live updates again after the internet was away.',
   Open: 'Opens it so you can read or change it.',
+  LinkedIn: 'Opens the LinkedIn page of this person.',
   View: 'Opens the record.',
   'View →': 'Opens the record.',
   Preview: 'Shows it on the screen without saving a file.',

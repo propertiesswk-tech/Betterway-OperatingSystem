@@ -86,6 +86,8 @@ const MyTeamPage = lazy(() => import('./pages/bw/MyTeamPage').then((m) => ({ def
 const EnquiriesPage = lazy(() => import('./pages/bw/EnquiriesPage').then((m) => ({ default: m.EnquiriesPage })));
 const TeamLeadsPage = lazy(() => import('./pages/bw/TeamLeadsPage').then((m) => ({ default: m.TeamLeadsPage })));
 const MyExpensesPage = lazy(() => import('./pages/bw/MyExpensesPage').then((m) => ({ default: m.MyExpensesPage })));
+const CaseGroupsPage = lazy(() => import('./pages/bw/CaseGroupsPage').then((m) => ({ default: m.CaseGroupsPage })));
+const PaySalariesPage = lazy(() => import('./pages/bw/PaySalariesPage').then((m) => ({ default: m.PaySalariesPage })));
 const AttendanceSheetPage = lazy(() => import('./pages/bw/AttendanceSheetPage').then((m) => ({ default: m.AttendanceSheetPage })));
 const DailyWorkPage = lazy(() => import('./pages/bw/DailyWorkPage').then((m) => ({ default: m.DailyWorkPage })));
 const MasterLogPage = lazy(() => import('./pages/bw/MasterLogPage').then((m) => ({ default: m.MasterLogPage })));
@@ -371,6 +373,8 @@ export function App() {
           <Route path="/enquiries" element={<WrappedShellRoute><EnquiriesPage /></WrappedShellRoute>} />
           <Route path="/team-leads" element={<WrappedShellRoute><TeamLeadsPage /></WrappedShellRoute>} />
           <Route path="/my-expenses" element={<WrappedShellRoute><MyExpensesPage /></WrappedShellRoute>} />
+          <Route path="/case-groups" element={<WrappedShellRoute><CaseGroupsPage /></WrappedShellRoute>} />
+          <Route path="/pay-salaries" element={<WrappedShellRoute><PaySalariesPage /></WrappedShellRoute>} />
           <Route path="/attendance-sheet" element={<WrappedShellRoute><AttendanceSheetPage /></WrappedShellRoute>} />
           <Route path="/daily-work" element={<WrappedShellRoute><DailyWorkPage /></WrappedShellRoute>} />
           <Route path="/warnings" element={<WrappedShellRoute><WarningsPage /></WrappedShellRoute>} />

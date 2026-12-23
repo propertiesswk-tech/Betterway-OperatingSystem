@@ -6,7 +6,7 @@ import { q } from '../db'
 import { loadUser } from '../auth'
 import { forbidden } from '../util'
 import { canAssignTaskByRole, isOwnerBwUser, resolveBwRole, type BwAccessUser, type BwRole } from '../../shared/bw-staff-access'
-import { positionLineManagerUserIds } from './teams'
+import { ledUserIds, positionLineManagerUserIds } from './teams'
 
 type Actor = BwAccessUser & { id: number; isOwner?: boolean | null }
 
@@ -15,7 +15,10 @@ function actorRole(actor: Actor): BwRole | null {
   return resolveBwRole(actor)
 }
 
-/** User ids above this user in their reporting line (employees.manager_id chain and positions above theirs). */
+/**
+ * User ids above this user in their reporting line (employees.manager_id chain and positions above theirs), without
+ * the people this user leads in another team: those get tasks from them there.
+ */
 export function lineManagerUserIds(userId: number): Set<number> {
   const out = positionLineManagerUserIds(userId)
   let emp = q.get<{ id: number; manager_id: number | null }>(
@@ -33,6 +36,7 @@ export function lineManagerUserIds(userId: number): Set<number> {
     if (mgr.user_id) out.add(Number(mgr.user_id))
     emp = mgr
   }
+  for (const id of ledUserIds(userId)) out.delete(id)
   return out
 }
 

@@ -573,8 +573,9 @@ export const hrDeskRoutes: FastifyPluginAsync = async app => {
     const user = require(req, DOCS_PERM, DOCS_ONLY)
     const id = idOf((req.params as { id: string }).id)
     const b = parse(z.object({ reason: z.string().trim().min(3, 'Write why it is cancelled').max(300) }), req.body)
-    const row = q.get<{ doc_no: string }>(`SELECT doc_no FROM hr_documents WHERE id = ? AND deleted_at IS NULL`, id)
+    const row = q.get<{ doc_no: string; kind: string }>(`SELECT doc_no, kind FROM hr_documents WHERE id = ? AND deleted_at IS NULL`, id)
     if (!row) throw notFound('Document not found')
+    if (row.kind === 'Payslip') throw bad('A payslip follows the payment. An Owner takes the payment back on Pay Salaries, and the payslip is cancelled with it.')
     const done = q.run(
       `UPDATE hr_documents SET status = 'Cancelled', cancel_reason = ?, updated_at = ?, updated_by = ? WHERE id = ? AND status = 'Issued'`,
       b.reason,

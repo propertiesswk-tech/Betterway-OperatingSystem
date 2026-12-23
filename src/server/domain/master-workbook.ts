@@ -8,6 +8,8 @@ import { forbidden, fromCents, safeJson } from '../util'
 import { BW_COMPANY_ADDRESS } from '../../shared/corporate-footer'
 import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { EIBOR_SNAPSHOT } from '../../shared/mortgage/banks'
+import { monthlySalaryAed } from '../../shared/hr-desk'
+import { salaryParts } from './attendance-month'
 import { latestDbEiborSnapshot } from './live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import {
@@ -215,6 +217,9 @@ export async function buildMasterBackupWorkbook(
     : []
   const employees = canReadHr
     ? safeSelectAll(`SELECT * FROM employees WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 5000`)
+    : []
+  const payslips = canReadHr
+    ? safeSelectAll(`SELECT employee_id, period, net_pay, paid_on FROM payslips WHERE deleted_at IS NULL AND status = 'Paid' ORDER BY period ASC, id ASC LIMIT 10000`)
     : []
 
   // Hard vault index (by HMAC hash + last4 fallback) for non-Owner masking
@@ -476,9 +481,11 @@ export async function buildMasterBackupWorkbook(
 
   // Sheet 17
   const ws17 = wb.addWorksheet('17_Expenses_HR_Payroll')
-  hdr(ws17, ['Category', 'Code / Date', 'Party / Employee', 'Amount AED', 'Status'], 'Expenses & HR Payroll Master')
+  hdr(ws17, ['Category', 'Code / Date / Month', 'Party / Employee', 'Amount AED', 'Status'], 'Expenses & HR Payroll Master')
   for (const ex of expenses) addSafeRow(ws17, ['Expense', ex.expense_date || ex.expense_no || '', ex.description || ex.category || '', fromCents(Number(ex.amount || 0)), ex.status || ''])
-  for (const emp of employees) addSafeRow(ws17, ['Employee', emp.emp_no || emp.id, emp.name || '', fromCents(Number(emp.basic_salary || 0)), emp.status || ''])
+  for (const emp of employees) addSafeRow(ws17, ['Monthly salary', emp.emp_no || emp.id, emp.name || '', monthlySalaryAed(salaryParts(emp)), emp.status || ''])
+  const staffName = new Map(employees.map(e => [Number(e.id), String(e.name || '')]))
+  for (const s of payslips) addSafeRow(ws17, ['Salary paid', s.period || '', staffName.get(Number(s.employee_id)) ?? '', fromCents(Number(s.net_pay || 0)), `Paid ${s.paid_on || ''}`.trim()])
 
   const rawBuf = await wb.xlsx.writeBuffer()
   const buffer = Buffer.from(rawBuf)

@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, Tabs } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
@@ -20,7 +20,7 @@ interface OrbQuickAction {
   subtitle: string;
   icon: IconName;
   accent: string;
-  href: '/check-in' | '/scan' | '/calculator' | '/new-lead';
+  href: '/check-in?mode=scan' | '/scan' | '/calculator' | '/new-lead';
 }
 
 const ORB_ACTIONS: readonly OrbQuickAction[] = [
@@ -30,7 +30,7 @@ const ORB_ACTIONS: readonly OrbQuickAction[] = [
     subtitle: 'Scan the reception code to check in',
     icon: 'qr',
     accent: '#0E6954',
-    href: '/check-in',
+    href: '/check-in?mode=scan',
   },
   {
     key: 'scan',
@@ -128,7 +128,8 @@ export default function TabsLayout() {
   const launchOrbAction = (href: OrbQuickAction['href']) => {
     tap();
     setOrbOpen(false);
-    router.push(href);
+    // iOS cannot open a full screen while the sheet is still closing: it would stay stuck on the way.
+    setTimeout(() => router.push(href), Platform.OS === 'ios' ? 350 : 0);
   };
 
   return (
@@ -191,10 +192,10 @@ export default function TabsLayout() {
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Txt variant="label" style={{ color: Brand.teal }}>
-                  Sovereign Quick Actions
+                  Quick actions
                 </Txt>
                 <Txt variant="h2" style={{ marginTop: 2 }}>
-                  Scanner &amp; Eligibility & Bank Offers
+                  What do you want to do?
                 </Txt>
               </View>
               <Pressable

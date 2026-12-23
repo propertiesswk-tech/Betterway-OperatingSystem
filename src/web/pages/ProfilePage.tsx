@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { KeyRound, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { KeyRound, PencilLine, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
 import { useMeta } from '../lib/meta';
@@ -21,6 +22,7 @@ interface SessionRow {
 export function ProfilePage() {
   const { user, bwRole, totpEnabled, refreshMeta } = useMeta();
   const toast = useToast();
+  const navigate = useNavigate();
 
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [oldPassword, setOldPassword] = useState('');
@@ -124,7 +126,10 @@ export function ProfilePage() {
               <div className="text-xs font-semibold text-[#0E6954] mt-0.5">{bwRole || user?.role}</div>
             </div>
           </div>
-          <StatusBadge status={totpEnabled ? 'VERIFIED' : 'PENDING'} label={totpEnabled ? '2FA Active' : '2FA Optional'} />
+          <div className="flex flex-wrap items-center gap-3">
+            <ActionButton size="sm" icon={<PencilLine className="w-3.5 h-3.5" />} onClick={() => navigate('/digital-cards?edit=1')}>Change photo or number</ActionButton>
+            <StatusBadge status={totpEnabled ? 'VERIFIED' : 'PENDING'} label={totpEnabled ? '2FA Active' : '2FA Optional'} />
+          </div>
         </div>
       </SectionCard>
 

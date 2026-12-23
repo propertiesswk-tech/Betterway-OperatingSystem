@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
+import { askPermission } from '@/lib/ask-permission';
 import { api } from '@/lib/api';
 import { radius, space, useTheme } from '@/lib/theme';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
@@ -78,7 +79,7 @@ export default function FieldReport() {
     setBusy(true);
     try {
       let gps: Record<string, number> = {};
-      const perm = await Location.requestForegroundPermissionsAsync();
+      const perm = await askPermission(() => Location.requestForegroundPermissionsAsync());
       if (perm.granted) {
         const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
         gps = { gpsLat: p.coords.latitude, gpsLng: p.coords.longitude, gpsAccuracyM: Math.round(p.coords.accuracy ?? 15) };

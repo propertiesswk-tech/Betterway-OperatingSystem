@@ -14,12 +14,14 @@ import {
   listRecords,
   SYSTEM_CTX,
 } from '../engine'
+import { caseGroupEvent } from '../domain/case-groups'
 import { alertStickyNote, alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
 import { assertCanAssignTask, assignableStaff } from '../domain/task-hierarchy'
-import { importLegacyDayLog, logDailyWork } from './staff-day'
+import { importLegacyDayLog, logDailyWork, visibleStaff } from './staff-day'
 import { endFieldVisit, pingFieldVisit, sosFieldVisit, startFieldVisit } from './field-gps'
 import { storage } from '../integrations/storage'
 import { pgPubSub } from '../lib/pg-pubsub'
+import { staffPhotosById } from '../lib/staff-identity'
 import { dubaiDateString, timingSafeStringEqual } from '../lib/website-security'
 import { liveScope } from '../notify'
 import { resolveRecord, taskFileCounts } from './record-files'
@@ -409,6 +411,8 @@ function normalizeTaskDto(t: Record<string, any>, userNameById: Map<number, stri
     toId: assigneeId ? String(assigneeId) : undefined,
     toName: assigneeId ? userNameById.get(assigneeId) : undefined,
     case_id: t.link_entity === 'mortgage_cases' && t.link_id ? String(t.link_id) : null,
+    group_id: t.link_entity === 'case_groups' && t.link_id ? String(t.link_id) : null,
+    group_title: t.link_entity === 'case_groups' ? String(t.link_label || '') : '',
     completed_at: t.status === 'Done' ? t.updated_at || nowIso() : null,
     attachmentCount: fileCounts?.get(Number(t.id)) ?? 0,
   }
@@ -731,7 +735,18 @@ export async function recordAttendance(req: FastifyRequest, reply: FastifyReply,
     throw bad('Choose how you are checking in, or scan the reception code.')
   }
 
-  const lateMinutes = attRow ? Number(attRow.status === 'Late' ? arrival.lateMinutes : 0) : arrival.lateMinutes
+  // Only the first check-in of the day counts for being late; somebody who comes back from a visit is not late again.
+  const first = attRow?.check_in
+    ? q.get<{ late_minutes: number }>(`SELECT late_minutes FROM attendance_events WHERE employee_id = ? AND work_date = ? AND deleted_at IS NULL ORDER BY id LIMIT 1`, emp.id, workDate)
+    : undefined
+  const lateMinutes = attRow?.check_in ? (attRow.status === 'Late' ? Number(first?.late_minutes ?? 0) : 0) : arrival.lateMinutes
+  // The same scan sent twice (a slow line, two taps, two phones at reception) is one check-in.
+  const last = q.get<{ check_in_at: string | null; check_out_at: string | null }>(
+    `SELECT check_in_at, check_out_at FROM attendance_events WHERE employee_id = ? AND work_date = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`,
+    emp.id,
+    workDate,
+  )
+  const again = Boolean(attRow?.check_in && last?.check_in_at && !last.check_out_at && nowDate.getTime() - Date.parse(last.check_in_at) < 60_000)
   let rec: Record<string, any>
   if (attRow) {
     if (!attRow.check_in) {
@@ -753,7 +768,8 @@ export async function recordAttendance(req: FastifyRequest, reply: FastifyReply,
     )
   }
 
-  createRecord(
+  if (!again)
+    createRecord(
     getDef('attendance_events'),
     {
       employee_id: emp.id,
@@ -764,8 +780,8 @@ export async function recordAttendance(req: FastifyRequest, reply: FastifyReply,
       terminal_type: terminalType,
       qr_token_ref: qrRef,
       check_in_at: now,
-      duty_status: arrival.isLate ? 'Late Arrival' : 'On Duty',
-      late_minutes: arrival.lateMinutes,
+      duty_status: !attRow?.check_in && arrival.isLate ? 'Late Arrival' : 'On Duty',
+      late_minutes: attRow?.check_in ? 0 : arrival.lateMinutes,
       gps_lat: hasCoords ? String(lat) : undefined,
       gps_lng: hasCoords ? String(lng) : undefined,
       client_ip: b.localIp || clientIp,
@@ -842,6 +858,8 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
       eibor: snap.eibor,
       unreadNotifications,
       openTasks,
+      // The photo of each colleague, by account number, for the round pictures in the app.
+      photos: staffPhotosById(),
       serverTime: nowIso(),
     }
   })
@@ -1054,6 +1072,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
       { stage: [currentStage, targetStage], evidence: logNote },
       refCode || String(caseId),
     )
+    if (targetStage !== currentStage) caseGroupEvent([refCode], `The case is now at: ${targetDef.label}. ${logNote}`, user)
 
     const freshRecord = getRecord(getDef('mortgage_cases'), caseId, reqCtx(req))
     const dto = normalizeMortgageCaseDto(freshRecord)
@@ -1141,10 +1160,14 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const names = loadUserNameMap()
     const qScope = String((req.query as any)?.scope || '')
     const isSup = isOwnerBwUser(user) || ['TEAM_MANAGER', 'OPERATIONS_MANAGER', 'OFFICE_ADMIN', 'HR_MANAGER'].includes(resolveBwRole(user) || '')
+    // HR follows up everyone except the Owners and the office admin.
+    const staff = resolveBwRole(user) === 'HR_MANAGER' && !isOwnerBwUser(user) ? visibleStaff(user).map(p => Number(p.id)) : null
+    const followed = staff ? `AND (assignee_id IS NULL OR created_by = ? OR assignee_id IN (${staff.map(() => '?').join(', ')}))` : ''
     const rows =
       qScope === 'team' && isSup
         ? q.all<any>(
-            `SELECT * FROM tasks WHERE deleted_at IS NULL ORDER BY COALESCE(due_date,'9999-12-31') ASC, id DESC LIMIT 150`,
+            `SELECT * FROM tasks WHERE deleted_at IS NULL ${followed} ORDER BY COALESCE(due_date,'9999-12-31') ASC, id DESC LIMIT 150`,
+            ...(staff ? [user.id, ...staff] : []),
           )
         : q.all<any>(
             `SELECT * FROM tasks WHERE deleted_at IS NULL AND (assignee_id = ? OR created_by = ?) ORDER BY COALESCE(due_date,'9999-12-31') ASC, id DESC LIMIT 120`,
@@ -1282,7 +1305,8 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     })
 
     const checkedInToday = Boolean(attRow?.check_in) || events.some(e => e.event_kind === 'CHECK_IN')
-    const checkedOutToday = Boolean(attRow?.check_out) || events.some(e => e.event_kind === 'CHECK_OUT')
+    // Somebody who checked out for a visit and came back is on duty again.
+    const checkedOutToday = events.length ? events.at(-1)!.event_kind === 'CHECK_OUT' : Boolean(attRow?.check_out)
     const dailyCloseSubmitted = Boolean(readKvJson<unknown>(`daily_close:${workDate}:${user.id}`, null)) || Boolean(attRow?.daily_report_verified)
 
     return {

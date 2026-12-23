@@ -484,11 +484,11 @@ export function importLegacyOfficePapers(): void {
     const rec = createRecord(getDef('employee_warnings'), { ...warningInput(r), issued_by_name: text(r.issuedByName || r.createdByName, 160) }, ctx)
     const ack = r.acknowledged ? r.acknowledgedAt || nowIso() : null
     q.run(
-      `UPDATE employee_warnings SET created_by = ?, acknowledged_at = ?, employee_response = ?, status = CASE WHEN status = 'Issued' AND ? IS NOT NULL THEN 'Acknowledged by employee' ELSE status END WHERE id = ?`,
+      `UPDATE employee_warnings SET created_by = ?, acknowledged_at = ?, employee_response = ?, status = CASE WHEN status = 'Issued' AND ? = 1 THEN 'Acknowledged by employee' ELSE status END WHERE id = ?`,
       Number(r.issuedBy || r.createdBy) || null,
       ack,
       text(r.employeeResponse, 1000),
-      ack,
+      ack ? 1 : 0,
       rec.id,
     )
   })

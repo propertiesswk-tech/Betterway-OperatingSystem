@@ -7,6 +7,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+type Row = Record<string, any>
+
 const SECRET = 'bw-enquiries-test-hmac-secret-2026-abcdef'
 process.env.BW_DEFAULT_STAFF_PASSWORD = 'BetterwayTeamActivity2026!'
 process.env.BW_SESSION_SECRET = 'bw-team-activity-session-secret-2026'
@@ -84,11 +86,71 @@ try {
     assert.equal(alerts(manager.id, 'You lead Sales Team A'), 1)
     assert.equal(alerts(a1.id, 'You are now in Sales Team A'), 1)
     assert.equal(Number(q.val(`SELECT manager_id FROM employees WHERE user_id = ?`, a1.id)), Number(q.val(`SELECT id FROM employees WHERE user_id = ?`, manager.id)), 'the staff record follows the team')
-    assert.equal((await call(admin, 'POST', '/api/v1/teams', { name: 'Loop', leaderId: a1.id, memberIds: [manager.id] })).status, 400, 'a leader above cannot be placed below')
     assert.equal((await call(admin, 'POST', '/api/v1/teams', { name: 'Owners', leaderId: a1.id, memberIds: [owner.id] })).status, 400, 'an Owner is never placed in a team')
-    assert.equal((await call(admin, 'POST', '/api/v1/teams', { name: 'Second', leaderId: manager.id, memberIds: [a1.id] })).status, 400, 'one leader, one team')
     const smaller = await call(admin, 'POST', '/api/v1/teams', { id: made.json.team.id, name: 'Sales Team A', leaderId: manager.id, memberIds: [a1.id] })
     assert.deepEqual(smaller.json.team.memberIds, [a1.id], smaller.body)
+
+    // One tap on a team: HR adds, takes out, changes the leader and the name; everything else in the team stays.
+    const teamId = made.json.team.id
+    const tap = (u: typeof hr, body: Row) => call(u, 'PATCH', `/api/v1/teams/${teamId}`, body)
+    assert.equal((await tap(manager, { add: [a2.id] })).status, 403)
+    assert.deepEqual([...(await tap(hr, { add: [a2.id] })).json.team.memberIds].sort(), [a1.id, a2.id].sort(), 'adding one person keeps the others')
+    const newLeader = await tap(hr, { leaderId: a2.id })
+    assert.equal(newLeader.json.team.leaderId, a2.id, newLeader.body)
+    assert.deepEqual([...newLeader.json.team.memberIds].sort(), [a1.id, manager.id].sort(), 'the old leader stays in the team')
+    const back = await tap(hr, { leaderId: manager.id, name: 'Sales Team One' })
+    assert.equal(back.json.team.name, 'Sales Team One')
+    assert.deepEqual([...back.json.team.memberIds].sort(), [a1.id, a2.id].sort())
+    assert.equal((await tap(hr, { add: [owner.id] })).status, 400, 'an Owner is never placed in a team')
+    const empty = await tap(hr, { remove: [a1.id, a2.id] })
+    assert.deepEqual(empty.json.team.memberIds, [], empty.body)
+    assert.ok((await call(hr, 'GET', '/api/v1/teams')).json.teams.some((t: Row) => t.id === teamId), 'a team stays when its last person leaves')
+    const second = await call(hr, 'POST', '/api/v1/teams', { name: 'New Starters', leaderId: it.id, memberIds: [] })
+    assert.equal(second.status, 200, second.body)
+    assert.deepEqual((await call(hr, 'PATCH', `/api/v1/teams/${second.json.team.id}`, { add: [a1.id] })).json.team.memberIds, [a1.id])
+    assert.deepEqual((await tap(hr, { add: [a1.id], from: Number(second.json.team.id) })).json.team.memberIds, [a1.id], 'moving takes them out of the other team in the same step')
+    const teamsNow = async () => (await call(hr, 'GET', '/api/v1/teams')).json as { people: Row[]; teams: Row[] }
+    const teamNow = async (id: string) => (await teamsNow()).teams.find(t => t.id === id)!
+    const who = async (id: number) => (await teamsNow()).people.find(p => p.id === id)!
+    const bossOf = (id: number) => Number(q.val(`SELECT m.user_id FROM employees e JOIN employees m ON m.id = e.manager_id WHERE e.user_id = ?`, id) ?? 0)
+    const sees = async (u: typeof hr, id: number) => (await call(u, 'GET', `/api/v1/team/person/${id}`)).status === 200
+    assert.deepEqual((await teamNow(second.json.team.id)).memberIds, [])
+    assert.equal(bossOf(a1.id), manager.id)
+
+    // One person in several teams, and leading one of them.
+    const secondId = second.json.team.id as string
+    const places = () => Number(q.val(`SELECT COUNT(*) FROM positions WHERE deleted_at IS NULL`))
+    const placesBefore = places()
+    assert.deepEqual((await call(hr, 'PATCH', `/api/v1/teams/${secondId}`, { add: [a1.id] })).json.team.memberIds, [a1.id])
+    assert.deepEqual((await teamNow(teamId)).memberIds, [a1.id], 'joining a second team does not take them out of the first')
+    assert.deepEqual([...(await who(a1.id)).inTeams].sort(), [teamId, secondId].sort())
+    assert.equal(bossOf(a1.id), manager.id, 'the line manager stays the leader of the first team')
+    assert.ok((await sees(it, a1.id)) && (await sees(manager, a1.id)), 'both leaders see their day')
+    const third = (await call(admin, 'POST', '/api/v1/teams', { name: 'Eid Campaign', leaderId: a1.id, memberIds: [a2.id, manager.id] })).json.team
+    assert.equal(third.leaderId, a1.id, 'a member of two teams leads a third one')
+    assert.deepEqual([...third.memberIds].sort(), [a2.id, manager.id].sort(), 'with their own manager in it')
+    assert.deepEqual([(await who(a1.id)).leadsTeams, [...(await who(a1.id)).inTeams].sort()], [[third.id], [teamId, secondId].sort()])
+    assert.deepEqual((await teamNow(teamId)).members.map((m: Row) => m.id), [a1.id], 'the people of the third team do not appear in the first')
+    assert.equal(alerts(a1.id, 'You lead Eid Campaign'), 1)
+    assert.deepEqual([await sees(a1, a2.id), await sees(a1, manager.id), await sees(manager, a1.id)], [true, false, true], 'a member who leads a group does not see the day of their own manager')
+    const task = (from: typeof hr, to: number) => call(from, 'POST', '/api/v1/tasks', { title: 'Call the client', assignedTo: to }).then(r => r.status < 300)
+    assert.deepEqual([await task(a1, a2.id), await task(manager, a1.id), await task(a1, manager.id)], [true, true, false], 'tasks go to the people one leads, not to a more senior role')
+    assert.equal((await call(manager, 'GET', '/api/v1/team-day')).status, 200)
+    const twice = (await call(admin, 'POST', '/api/v1/teams', { name: 'Bank Desk', leaderId: manager.id, memberIds: [a1.id, a2.id] })).json.team
+    assert.equal((await who(manager.id)).leadsTeams.length, 2, 'one leader, two teams')
+    // Another leader who is already in the team; the old one stays in it, and nothing changes elsewhere.
+    const swapped = (await call(hr, 'PATCH', `/api/v1/teams/${twice.id}`, { leaderId: a1.id })).json.team
+    assert.deepEqual([swapped.leaderId, [...swapped.memberIds].sort()], [a1.id, [a2.id, manager.id].sort()])
+    assert.deepEqual([(await teamNow(teamId)).leaderId, (await teamNow(teamId)).memberIds, (await teamNow(third.id)).leaderId], [manager.id, [a1.id], a1.id])
+    // Out of one team only, then the teams end: the extra places are gone and the first team is as before.
+    assert.deepEqual((await call(hr, 'PATCH', `/api/v1/teams/${secondId}`, { remove: [a1.id] })).json.team.memberIds, [])
+    assert.deepEqual((await teamNow(teamId)).memberIds, [a1.id])
+    for (const id of [twice.id, third.id]) assert.equal((await call(hr, 'DELETE', `/api/v1/teams/${id}`)).status, 200)
+    assert.deepEqual([(await who(a1.id)).inTeams, (await who(a1.id)).leadsTeams, bossOf(a1.id)], [[teamId], [], manager.id])
+    assert.ok(places() <= placesBefore + 1, `${places()} places, ${placesBefore} before: extra places do not stay behind`)
+    assert.equal((await call(hr, 'DELETE', `/api/v1/teams/${second.json.team.id}`)).status, 200)
+    assert.ok(!(await call(hr, 'GET', '/api/v1/teams')).json.teams.some((t: Row) => t.id === second.json.team.id), 'an ended team is gone')
+    assert.equal((await tap(hr, { name: 'Sales Team A' })).status, 200)
 
     // ---- 2. One person's whole activity, for the people above them only ----
     assert.equal((await call(a1, 'POST', '/api/v1/daily-work', { kind: 'CALL', title: 'Called the developer', contactName: 'Mr Test', notes: 'asked for the price list' })).status, 201)
@@ -267,7 +329,7 @@ try {
     assert.ok(joined.json.points.includes('No check-in on 1 working day'), `only the day marked by hand: ${JSON.stringify(joined.json.points)}`)
     q.run(`UPDATE employees SET join_date = '2020-01-01' WHERE id = ?`, emp1)
     const csv = await call(admin, 'GET', `/api/v1/attendance/month?month=${month}&format=csv`)
-    assert.ok(csv.body.includes('Deduction (AED)'))
+    assert.ok(csv.body.includes('Taken off for days (AED)') && csv.body.includes('To pay (AED)'))
     assert.equal((await call(admin, 'PUT', '/api/v1/attendance/policy', { latesPerDay: 3 })).json.policy.latesPerDay, 3)
 
     // ---- 10. Many lines at once, counters, the plan filled in one tap, the staff report, attendance alerts ----

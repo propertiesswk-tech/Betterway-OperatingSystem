@@ -4,8 +4,10 @@
 import { q } from '../db'
 import { registerEngineCallbacks, registerEntityHooks, type Rec } from '../engine'
 import { notify, notifyLeadership } from '../notify'
-import { forbidden, notFound } from '../util'
+import { bad, forbidden, notFound } from '../util'
 import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
+import { findPipelineStageDef } from '../../shared/mortgage/workflow'
+import { caseGroupEvent, followUpDone } from './case-groups'
 import { assertCanAssignTask } from './task-hierarchy'
 
 type Actor = Parameters<typeof isOwnerBwUser>[0] & { id: number; name?: string | null; isOwner?: boolean }
@@ -60,6 +62,7 @@ export function alertTaskAssigned(task: Rec, actor: Actor | null | undefined, li
 /** Tell the creator when someone else finishes their task. */
 export function alertTaskStatus(task: Rec, oldStatus: unknown, actor: Actor | null | undefined, link = TASKS_LINK): void {
   if (!actor || !isDoneStatus(task.status) || isDoneStatus(oldStatus)) return
+  if (task.link_entity === 'case_groups') followUpDone(task, actor)
   const creator = Number(task.created_by)
   if (!creator || creator === Number(actor.id)) return
   notify(creator, `Task done: ${String(task.title ?? 'Task')}`, `${actor.name || 'A colleague'} marked it done.`, link, 'task', `task:${task.id}:done`)
@@ -116,11 +119,14 @@ export function registerTaskAlerts(): void {
   registered = true
   registerEngineCallbacks({
     notifyLeadership: (title, body, link, kind) => notifyLeadership(title, body, link, kind),
+    caseMoved: (rec, by) => caseGroupEvent([rec.permanent_ref, rec.case_no], `The case is now at: ${findPipelineStageDef(rec.stage).label}`, by),
   })
   registerEntityHooks('tasks', {
     // Nobody gives a task to an Owner or to someone senior to them; system jobs are exempt.
     beforeSave({ rec, old, isNew, ctx }) {
       const actor = ctx.user as Actor | null
+      // A follow-up of a case group is given inside the group, where it is checked who is in it.
+      if (!ctx.system && rec.link_entity === 'case_groups' && (isNew || old?.link_entity !== 'case_groups' || Number(old?.link_id) !== Number(rec.link_id))) throw bad('Give the follow-up inside the group')
       if (!actor || ctx.system || !rec.assignee_id) return
       if (isNew || Number(old?.assignee_id) !== Number(rec.assignee_id)) assertCanAssignTask(actor, rec.assignee_id)
     },

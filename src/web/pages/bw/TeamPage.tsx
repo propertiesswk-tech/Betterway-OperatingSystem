@@ -9,7 +9,7 @@ import {
   CalendarClock,
   CheckCircle2,
   CreditCard,
-  Download,
+  Banknote,
   ExternalLink,
   FolderLock,
   KeyRound,
@@ -21,10 +21,9 @@ import {
   Users,
 } from 'lucide-react';
 import { BW_DET_LICENCE, BW_DUL_NUMBER } from '@shared/corporate-footer';
-import { apiGet, downloadAuthFile } from '../../lib/api';
+import { apiGet } from '../../lib/api';
 import { calculateUaeEosbGratuity } from '@shared/mortgage/statutory';
 import { fmtMoney } from '../../lib/format';
-import { useToast } from '../../lib/toast';
 import { useMeta } from '../../lib/meta';
 import { StaffPhoto } from '../../components/ui/staff-photo';
 import { OwnerStaffManager } from '../../components/admin/OwnerStaffManager';
@@ -130,7 +129,6 @@ const idDocuments = (d: StaffDossier) => [
 
 export function TeamPage() {
   const { isOwner } = useMeta();
-  const toast = useToast();
   const [dossiers, setDossiers] = useState<StaffDossier[]>([]);
   const [wpsEmployees, setWpsEmployees] = useState<Array<Record<string, unknown>>>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -304,14 +302,11 @@ export function TeamPage() {
                 Open staff documents →
               </CorporateActionButton>
             </Link>
-            <CorporateActionButton
-              variant="secondary"
-              size="sm"
-              icon={<Download className="w-3.5 h-3.5" />}
-              onClick={() => void downloadAuthFile('/api/hr/wps/sif', 'salary-file.SIF').catch((err) => toast.error(err))}
-            >
-              Salary file (WPS)
-            </CorporateActionButton>
+            <Link to="/pay-salaries">
+              <CorporateActionButton variant="secondary" size="sm" icon={<Banknote className="w-3.5 h-3.5" />}>
+                Pay salaries
+              </CorporateActionButton>
+            </Link>
           </div>
         }
       />
@@ -669,7 +664,7 @@ export function TeamPage() {
                   <th className="py-2 pr-3">Name</th>
                   <th className="py-2 pr-3">Designation</th>
                   <th className="py-2 pr-3">Labour card no.</th>
-                  <th className="py-2 pr-3">Basic (AED)</th>
+                  <th className="py-2 pr-3">Monthly salary (AED)</th>
                   <th className="py-2">Status</th>
                 </tr>
               </thead>
@@ -680,7 +675,7 @@ export function TeamPage() {
                     <td className="py-2 pr-3 font-bold">{String(emp.name)}</td>
                     <td className="py-2 pr-3">{String(emp.designation || 'Staff')}</td>
                     <td className="py-2 pr-3 font-mono">{String(emp.mol_person_id || '—')}</td>
-                    <td className="py-2 pr-3 font-mono">{fmtMoney(Number(emp.basic_salary || 0) / 100)}</td>
+                    <td className="py-2 pr-3 font-mono">{fmtMoney((Number(emp.basic_salary || 0) + Number(emp.housing_allowance || 0) + Number(emp.transport_allowance || 0) + Number(emp.other_allowance || 0)) / 100)}</td>
                     <td className="py-2">
                       <StatusBadge status={emp.status || 'Active'} />
                     </td>

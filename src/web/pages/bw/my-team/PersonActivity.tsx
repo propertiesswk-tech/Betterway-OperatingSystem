@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Flag } from 'lucide-react';
+import { ArrowLeft, Flag, MessageCircleQuestion } from 'lucide-react';
 import { REPORT_CONCERNS } from '@shared/staff-reports';
 import { apiGet, apiPost } from '../../../lib/api';
 import { fmtDate } from '../../../lib/format';
@@ -7,6 +7,7 @@ import { extractErrorMessage } from '../../../lib/http-messages';
 import { isLiveReload, useLiveReload } from '../../../lib/live';
 import { useToast } from '../../../lib/toast';
 import { addDays, AREA, Chips, count, dayLabel, dubaiTime, Field, INPUT, KIND_LABEL, lineFor, MUTED, Pill, PLAN_LABEL, type PlanState, TH, TR, workSummary } from '../../../components/staff/bits';
+import { AskDialog, PipelineCard } from './FollowUp';
 import { ActionButton, ErrorBox, ModalDialog, PageHeader, SectionCard, SkeletonRows, StatTile } from '../../../ui/kit';
 
 interface Plan {
@@ -77,7 +78,7 @@ const RANGES = [
 ] as const;
 type Range = (typeof RANGES)[number]['value'];
 
-export function PersonActivity({ userId, onBack, onReported }: { userId: string; onBack: () => void; onReported: (reportId: number) => void }) {
+export function PersonActivity({ userId, onBack, onReported, onOpenQuestion }: { userId: string; onBack: () => void; onReported: (reportId: number) => void; onOpenQuestion: (id: number) => void }) {
   const [range, setRange] = useState<Range>('7');
   const [own, setOwn] = useState({ from: '', to: '' });
   const [data, setData] = useState<Activity | null>(null);
@@ -85,6 +86,7 @@ export function PersonActivity({ userId, onBack, onReported }: { userId: string;
   const [type, setType] = useState('all');
   const [shown, setShown] = useState(60);
   const [reporting, setReporting] = useState(false);
+  const [asking, setAsking] = useState(false);
   const today = data?.today ?? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
 
   const load = useCallback(async () => {
@@ -130,6 +132,11 @@ export function PersonActivity({ userId, onBack, onReported }: { userId: string;
             <ActionButton size="sm" icon={<ArrowLeft className="w-3.5 h-3.5" />} onClick={onBack}>
               Back to the team
             </ActionButton>
+            {data && !data.self ? (
+              <ActionButton size="sm" variant="primary" icon={<MessageCircleQuestion className="w-3.5 h-3.5" />} onClick={() => setAsking(true)} data-testid="ask-person">
+                Ask for an update
+              </ActionButton>
+            ) : null}
             {data?.canReport ? (
               <ActionButton size="sm" variant="gold" icon={<Flag className="w-3.5 h-3.5" />} onClick={() => setReporting(true)} data-testid="report-person">
                 Report to the Owners
@@ -162,6 +169,8 @@ export function PersonActivity({ userId, onBack, onReported }: { userId: string;
               </ul>
             </SectionCard>
           ) : null}
+
+          <PipelineCard person={data.person} onOpenQuestion={onOpenQuestion} />
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatTile label="Days in the office" value={`${t.daysIn}/${t.workingDays}`} hint={t.daysLate ? `Late ${count(t.daysLate!, 'day')}, ${t.lateMinutes} min` : 'Never late'} tone={t.daysLate ? 'amber' : 'emerald'} />
@@ -225,7 +234,7 @@ export function PersonActivity({ userId, onBack, onReported }: { userId: string;
                   </ul>
                 ) : <p className={`text-xs ${MUTED}`}>No plan written yet.</p>}
               </SectionCard>
-              <SectionCard title="Open now">
+              <SectionCard title="In numbers">
                 <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-xs">
                   {([['Follow-ups past the date', data.open.followUpsOverdue], ['Open leads', data.open.leadsOpen], ['Numbers still to call', data.open.numbersToCall], ['Open tasks', data.open.tasksOpen], ['Tasks past the date', data.open.tasksOverdue]] as const).map(([k, v]) => (
                     <React.Fragment key={k}><dt className={MUTED}>{k}</dt><dd className="font-semibold tabular-nums text-right">{v}</dd></React.Fragment>
@@ -257,6 +266,7 @@ export function PersonActivity({ userId, onBack, onReported }: { userId: string;
           </SectionCard>
         </>
       ) : null}
+      {asking && data ? <AskDialog person={data.person} onClose={() => setAsking(false)} /> : null}
       {reporting && data ? <ReportDialog data={data} onClose={() => setReporting(false)} onSent={onReported} /> : null}
     </div>
   );

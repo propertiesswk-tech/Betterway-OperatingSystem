@@ -204,6 +204,7 @@ function TeamPages({ leads, everyone }: { leads: boolean; everyone: boolean }) {
   return (
     <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
       {everyone ? <Button small kind="secondary" icon="team" title="Everyone today" onPress={() => router.push('/team-day')} /> : null}
+      <Button small kind="secondary" icon="reply" title={leads ? 'Follow up staff' : 'Questions to me'} onPress={() => router.push('/staff-follow-up')} />
       <Button small kind="secondary" icon="trend" title={leads ? 'Staff report' : 'My report'} onPress={() => router.push('/staff-report')} />
       {leads ? <Button small kind="secondary" icon="folder" title="Team leads" onPress={() => router.push('/team-leads')} /> : null}
       {leads || owner ? <Button small kind="secondary" icon="flag" title="Reports to the Owners" onPress={() => router.push('/staff-reports')} /> : null}

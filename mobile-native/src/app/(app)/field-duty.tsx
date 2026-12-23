@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, AppState, FlatList, Linking, View } from 'react-native';
 
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
+import { askPermission } from '@/lib/ask-permission';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { distanceMeters } from '@/lib/geofence';
@@ -31,7 +32,7 @@ interface Visit {
 }
 
 async function here(balanced = false) {
-  const perm = await Location.requestForegroundPermissionsAsync();
+  const perm = await askPermission(() => Location.requestForegroundPermissionsAsync());
   if (!perm.granted) throw new Error('Location permission is needed for field duty.');
   const p = await Location.getCurrentPositionAsync({
     accuracy: balanced ? Location.Accuracy.Balanced : Location.Accuracy.High,

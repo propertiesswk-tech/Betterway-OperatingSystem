@@ -7,6 +7,7 @@ import { loadSettings } from '../settings'
 import { addDays } from '../util'
 import { attendanceFor, canSeeTeamDay, visibleStaff } from '../routes/staff-day'
 import { attendancePolicy } from './attendance-month'
+import { lateArrivals } from './late-arrivals'
 import { getDubaiTimeParts, getDutyScheduleForDate } from '../../shared/uae-company-standards'
 
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
@@ -46,12 +47,8 @@ export function sendAttendanceAlerts(now = new Date()): number {
       sent++
     }
     for (const p of late) {
-      const n = Number(
-        q.val<number>(
-          `SELECT COUNT(DISTINCT a.work_date) FROM attendance_events a JOIN employees e ON e.id = a.employee_id WHERE e.user_id = ? AND a.deleted_at IS NULL AND a.work_date > ? AND a.work_date <= ? AND COALESCE(a.late_minutes,0) > 0`,
-          p.id, addDays(date, -7), date,
-        ) ?? 0,
-      )
+      const empId = q.val<number>(`SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL ORDER BY id LIMIT 1`, p.id)
+      const n = empId ? [...lateArrivals(addDays(date, -6), date, empId).values()].filter(m => m > 0).length : 0
       if (n === 3) notify(leader.id, `${p.name} was late 3 times in 7 days`, 'Open their activity to see the days, or report it to the Owners.', `/my-team?person=${p.id}`, 'approval', `late3:${p.id}:${date}:${leader.id}`)
     }
   }

@@ -1,15 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, View } from 'react-native';
 
-import { Icon } from '@/components/icon';
 import { Page, useJob } from '@/components/page';
-import { Badge, Button, Card, Divider, EmptyState, Field, ListRow, Row, SectionHeader, tap, Txt } from '@/components/ui';
+import { Badge, Button, Card, Chip, Divider, EmptyState, Field, ListRow, Row, SectionHeader, Txt } from '@/components/ui';
+import { Tick } from '@/components/tick';
 import { api } from '@/lib/api';
-import { space, useTheme } from '@/lib/theme';
+import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
-type Person = { id: number; name: string; designation: string; isOwner: boolean; inTeam: string | null; leadsTeam: string | null };
+type Person = { id: number; name: string; designation: string; isOwner: boolean; inTeams: string[]; leadsTeams: string[] };
 type Team = {
   id: string;
   name: string;
@@ -21,38 +21,92 @@ type Team = {
   vacant: string[];
 };
 type Teams = { people: Person[]; teams: Team[] };
+type Change = { add?: number[]; remove?: number[]; from?: number; leaderId?: number; name?: string };
+/** What the person is doing: a new team, adding people to a team, or choosing its leader. */
+type Job = { kind: 'new'; start: number[] } | { kind: 'add' | 'lead'; team: Team } | null;
 
-/** Owners, HR and the office admin make a team in one go: who leads, who is in it, save. */
+const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+const inNone = (p: Person) => !p.isOwner && !p.inTeams.length && !p.leadsTeams.length;
+/** "Leads Sales. In Bank Desk": all teams of a person, without the one on the screen. */
+function teamsOf(p: Person, teams: Team[], here?: string): string {
+  const say = (ids: string[]) => ids.filter((id) => id !== here).map((id) => teams.find((t) => t.id === id)?.name).filter(Boolean).join(', ');
+  const leads = say(p.leadsTeams);
+  const inside = say(p.inTeams);
+  return [leads && `Leads ${leads}`, inside && `In ${inside}`].filter(Boolean).join('. ');
+}
+/** "Sara’s team", or "Sara’s team 2" when there is one already. */
+function suggestName(boss: Person, teams: Team[]): string {
+  const base = `${first(boss.name)}’s team`;
+  let n = 1;
+  while (teams.some((t) => t.name === (n > 1 ? `${base} ${n}` : base))) n++;
+  return n > 1 ? `${base} ${n}` : base;
+}
+const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+
+/** Owners, HR and the office admin: tap people into a team, make a new one, change the leader. Every tap is saved at once. */
 export default function TeamBuilder() {
   const res = useApi<Teams>('/teams', { areas: ['team', 'users'] });
-  const [editing, setEditing] = useState<Team | 'new' | null>(null);
-  const [, run] = useJob();
+  const [job, setJob] = useState<Job>(null);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [busy, run] = useJob();
   const d = res.data;
-  if (d && editing) {
+  const save = (work: () => Promise<unknown>) => run(() => work().then(res.reload));
+  const change = (t: Team, body: Change) => save(() => api(`/teams/${t.id}`, { method: 'PATCH', body }));
+
+  if (d && job) {
     return (
-      <TeamForm
+      <PickPeople
+        key={job.kind === 'new' ? 'new' : `${job.kind}-${job.team.id}`}
         d={d}
-        team={editing === 'new' ? null : editing}
-        onDone={() => {
-          setEditing(null);
-          void res.reload();
-        }}
+        job={job}
+        busy={busy}
+        onClose={() => setJob(null)}
+        onSave={(body) =>
+          void save(() => (job.kind === 'new' ? api('/teams', { body }) : api(`/teams/${job.team.id}`, { method: 'PATCH', body }))).then((ok) => {
+            if (ok) {
+              setJob(null);
+              setPicked([]);
+            }
+          })
+        }
       />
     );
   }
-  const free = d?.people.filter((p) => !p.isOwner && !p.inTeam && !p.leadsTeam) ?? [];
+
+  const free = d?.people.filter(inNone) ?? [];
+  const waiting = picked.filter((id) => free.some((p) => p.id === id));
   const end = (t: Team) =>
-    Alert.alert(`End ${t.name}?`, `${t.leaderName} will no longer see the work and attendance of these ${t.members.length} people. Nobody’s sign-in, records or past work are removed.`, [
+    Alert.alert(`End ${t.name}?`, `${t.leaderId ? t.leaderName : 'The leader'} will no longer see the work and attendance of these ${people(t.members.length)}. Nobody’s sign-in, records or past work are removed.`, [
       { text: 'Keep the team', style: 'cancel' },
-      { text: 'End team', style: 'destructive', onPress: () => void run(() => api(`/teams/${t.id}`, { method: 'DELETE' }).then(res.reload)) },
+      { text: 'End team', style: 'destructive', onPress: () => void save(() => api(`/teams/${t.id}`, { method: 'DELETE' })) },
     ]);
   return (
-    <Page title="Make and change teams" subtitle="Choose who leads and who is in the team. Their attendance, work and plans then show under the leader." feed={res}>
-      {d ? <Button title="Make a team" icon="plus" onPress={() => setEditing('new')} /> : null}
-      {d ? (
-        <Txt variant="caption" tone="muted">
-          {free.length ? `Not in a team yet: ${free.map((p) => p.name).join(', ')}` : 'Everyone is in a team.'}
-        </Txt>
+    <Page title="Make and change teams" subtitle="Tap people into a team. The leader sees their attendance, work and plans at once." feed={res}>
+      {d ? <Button title="New team" icon="plus" onPress={() => setJob({ kind: 'new', start: [] })} /> : null}
+      {free.length ? (
+        <View style={{ gap: space.sm }}>
+          <SectionHeader title="Not in a team yet" />
+          <Txt variant="caption" tone="muted">
+            Tap the names, then tap the team they join.
+          </Txt>
+          <Row style={{ flexWrap: 'wrap' }}>
+            {free.map((p) => (
+              <Chip key={p.id} label={p.name} selected={waiting.includes(p.id)} onPress={() => setPicked(waiting.includes(p.id) ? waiting.filter((x) => x !== p.id) : [...waiting, p.id])} />
+            ))}
+          </Row>
+          {waiting.length ? (
+            <Card>
+              <Txt variant="field">{`Put ${people(waiting.length)} in:`}</Txt>
+              <Row style={{ flexWrap: 'wrap', marginTop: space.sm }}>
+                {d?.teams
+                  .filter((t) => t.leaderId)
+                  .map((t) => <Button key={t.id} small kind="secondary" title={t.name} disabled={busy} onPress={() => void change(t, { add: waiting }).then((ok) => ok && setPicked([]))} />)}
+                <Button small kind="secondary" icon="plus" title="A new team" onPress={() => setJob({ kind: 'new', start: waiting })} />
+              </Row>
+            </Card>
+          ) : null}
+        </View>
       ) : null}
       {d?.teams.map((t) => (
         <View key={t.id}>
@@ -64,113 +118,135 @@ export default function TeamBuilder() {
               right={<Badge label="Leader" tone="gold" />}
               onPress={t.leaderId ? () => router.push({ pathname: '/person/[id]', params: { id: String(t.leaderId) } }) : undefined}
             />
-            {t.members.map((m) => (
-              <View key={m.id} style={{ paddingLeft: Math.min(m.depth - 1, 3) * space.lg }}>
-                <Divider inset={space.lg} />
-                <ListRow title={m.name} subtitle={m.title} onPress={() => router.push({ pathname: '/person/[id]', params: { id: String(m.id) } })} />
-              </View>
-            ))}
+            {t.members.map((m) => {
+              const key = `${t.id}:${m.id}`;
+              const direct = t.memberIds.includes(m.id);
+              const p = d.people.find((x) => x.id === m.id);
+              const also = p ? teamsOf(p, d.teams, t.id) : '';
+              const free = d.teams.filter((x) => x.id !== t.id && x.leaderId && x.leaderId !== m.id && !x.memberIds.includes(m.id));
+              return (
+                <View key={m.id} style={{ paddingLeft: Math.min(m.depth - 1, 3) * space.lg }}>
+                  <Divider inset={space.lg} />
+                  <ListRow
+                    title={m.name}
+                    subtitle={also ? `${m.title}. Also: ${also}` : m.title}
+                    chevron={false}
+                    right={direct ? <Button small kind="ghost" title={open === key ? 'Close' : 'Change'} onPress={() => setOpen(open === key ? null : key)} /> : undefined}
+                    onPress={() => router.push({ pathname: '/person/[id]', params: { id: String(m.id) } })}
+                  />
+                  {open === key ? (
+                    <View style={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.md }}>
+                      {free.length
+                        ? ([['Also in', false], ['Move to', true]] as const).map(([label, moves]) => (
+                            <View key={label} style={{ gap: 6 }}>
+                              <Txt variant="caption" tone="muted">
+                                {label}
+                              </Txt>
+                              <Row style={{ flexWrap: 'wrap' }}>
+                                {free.map((x) => (
+                                  <Button key={x.id} small kind="secondary" title={x.name} disabled={busy} onPress={() => void change(x, { add: [m.id], ...(moves && { from: Number(t.id) }) }).then((ok) => ok && setOpen(null))} />
+                                ))}
+                              </Row>
+                            </View>
+                          ))
+                        : null}
+                      <Row style={{ flexWrap: 'wrap' }}>
+                        <Button small kind="secondary" title="Make leader" disabled={busy} onPress={() => void change(t, { leaderId: m.id }).then((ok) => ok && setOpen(null))} />
+                        <Button small kind="danger" title="Take out" disabled={busy} onPress={() => void change(t, { remove: [m.id] }).then((ok) => ok && setOpen(null))} />
+                      </Row>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
             {t.vacant.length ? (
               <Txt variant="caption" tone="faint" style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>{`Empty positions: ${t.vacant.join(', ')}`}</Txt>
             ) : null}
           </Card>
-          <Row style={{ marginTop: space.sm }}>
-            <Button small title="Change" kind="secondary" onPress={() => setEditing(t)} style={{ flex: 1 }} />
-            <Button small title="End team" kind="ghost" onPress={() => end(t)} style={{ flex: 1 }} />
+          <Row style={{ marginTop: space.sm, flexWrap: 'wrap' }}>
+            <Button small title="Add people" icon="personAdd" disabled={!t.leaderId} onPress={() => setJob({ kind: 'add', team: t })} style={{ flexGrow: 1 }} />
+            <Button small title={t.leaderId ? 'Change leader' : 'Choose leader'} kind="secondary" onPress={() => setJob({ kind: 'lead', team: t })} style={{ flexGrow: 1 }} />
+            <Button small title="End team" kind="ghost" onPress={() => end(t)} />
           </Row>
         </View>
       ))}
-      {d && !d.teams.length ? <EmptyState icon="team" title="No teams yet" body="Choose a leader and tick the people in the team. It takes one step." /> : null}
+      {d && !d.teams.length ? <EmptyState icon="team" title="No teams yet" body="Press New team, tap the leader, then tap the people." /> : null}
     </Page>
   );
 }
 
-function TeamForm({ d, team, onDone }: { d: Teams; team: Team | null; onDone: () => void }) {
-  const [leader, setLeader] = useState<number | null>(team?.leaderId ?? null);
-  const [members, setMembers] = useState<ReadonlySet<number>>(new Set(team?.memberIds ?? []));
-  const [name, setName] = useState(team?.name ?? '');
-  const [named, setNamed] = useState(!!team);
+function PickPeople({ d, job, busy, onClose, onSave }: {
+  d: Teams;
+  job: NonNullable<Job>;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (body: Change & { memberIds?: number[] }) => void;
+}) {
+  const [leader, setLeader] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<number[]>(job.kind === 'new' ? job.start : []);
+  const [typed, setTyped] = useState<string | null>(null);
   const [find, setFind] = useState('');
-  const [busy, run] = useJob();
-  const other = (id: string | null) => (id && id !== team?.id ? d.teams.find((t) => t.id === id)?.name : undefined);
-  const wanted = find.trim().toLowerCase();
-  const people = d.people.filter((p) => `${p.name} ${p.designation}`.toLowerCase().includes(wanted));
+  const making = job.kind === 'new';
+  const team = making ? null : job.team;
   const boss = d.people.find((p) => p.id === leader);
-
-  const choose = (p: Person) => {
-    setLeader(p.id);
-    setMembers((m) => new Set([...m].filter((x) => x !== p.id)));
-    if (!named) setName(`${p.name.split(' ')[0]}’s team`);
-    setFind('');
+  const name = typed ?? (making ? (boss ? suggestName(boss, d.teams) : '') : team!.name);
+  const wanted = find.trim().toLowerCase();
+  const list = d.people
+    .filter((p) => `${p.name} ${p.designation}`.toLowerCase().includes(wanted))
+    .filter((p) =>
+      job.kind === 'new'
+        ? !boss || p.id === leader || !p.isOwner
+        : job.kind === 'add'
+          ? !p.isOwner && p.id !== job.team.leaderId && !job.team.memberIds.includes(p.id)
+          : p.id !== job.team.leaderId,
+    )
+    .sort((a, b) => Number(!inNone(a)) - Number(!inNone(b)));
+  const where = (p: Person) => teamsOf(p, d.teams, team?.id) || p.designation || 'No team';
+  const onTap = (id: number) => {
+    if (job.kind === 'lead') setLeader(id === leader ? null : id);
+    else if (making && id === leader) setLeader(null);
+    else if (making && !leader) {
+      setLeader(id);
+      setChosen((c) => c.filter((x) => x !== id));
+      setFind('');
+    } else setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   };
-  const toggle = (id: number) =>
-    setMembers((m) => {
-      const next = new Set(m);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const text =
+    job.kind === 'lead'
+      ? { title: `Who leads ${job.team.name}?`, hint: job.team.leaderId ? `${first(job.team.leaderName)} stays in the team.` : 'Tap the leader.', button: 'Save leader' }
+      : job.kind === 'add'
+        ? { title: `Add to ${job.team.name}`, hint: 'Tap everyone who joins. They also stay in the teams they are in now.', button: chosen.length ? `Add ${people(chosen.length)}` : 'Add' }
+        : { title: 'New team', hint: boss ? `${boss.name} leads. Now tap everyone in the team. People in another team stay there too.` : 'Tap the person who leads the team.', button: chosen.length ? `Create team with ${people(chosen.length)}` : 'Create team' };
+  const ready = job.kind === 'add' ? chosen.length > 0 : !!leader && name.trim().length >= 2;
 
   return (
-    <Page title={team ? `Change ${team.name}` : 'Make a team'} subtitle="Choose the leader, tick the people, save.">
-      <SectionHeader title="1. Who leads?" />
-      {boss ? (
-        <Card padded={false}>
-          <ListRow title={boss.name} subtitle={boss.designation} right={<Button small title="Change" kind="ghost" onPress={() => setLeader(null)} />} />
-        </Card>
-      ) : null}
-      {boss ? <Field label="Team name" value={name} maxLength={80} onChangeText={(v) => { setName(v); setNamed(true); }} /> : null}
-      {boss ? <SectionHeader title={`2. Who is in the team? (${members.size})`} /> : null}
-      <Field label="Find a name" value={find} onChangeText={setFind} autoCorrect={false} />
+    <Page title={text.title} subtitle={text.hint}>
+      {making && boss ? <Field label="Team name" value={name} maxLength={80} onChangeText={setTyped} /> : null}
+      {d.people.length > 8 ? <Field label="Find a name" value={find} onChangeText={setFind} autoCorrect={false} /> : null}
       <Card padded={false}>
-        {people
-          .filter((p) => (boss ? !p.isOwner && p.id !== leader : true))
-          .map((p, i) => {
-            const on = members.has(p.id);
-            const now = other(p.inTeam);
-            return (
-              <View key={p.id}>
-                {i ? <Divider inset={space.lg} /> : null}
-                {boss ? (
-                  <Tick on={on} title={p.name} subtitle={`${p.designation}${now ? ` · now in ${now}, will move` : ''}${other(p.leadsTeam) ? ` · leads ${other(p.leadsTeam)}` : ''}`} onPress={() => toggle(p.id)} />
-                ) : (
-                  <ListRow title={p.name} subtitle={p.designation} onPress={() => choose(p)} />
-                )}
-              </View>
-            );
-          })}
-        {!people.length ? (
+        {list.map((p, i) => (
+          <View key={p.id}>
+            {i ? <Divider inset={space.lg} /> : null}
+            <Tick on={p.id === leader || chosen.includes(p.id)} leader={p.id === leader} title={p.name} subtitle={where(p)} onPress={() => onTap(p.id)} />
+          </View>
+        ))}
+        {!list.length ? (
           <Txt variant="caption" tone="faint" style={{ padding: space.lg }}>
-            Nobody by that name.
+            {wanted ? 'Nobody by that name.' : 'Everyone is in this team.'}
           </Txt>
         ) : null}
       </Card>
       <Row>
-        <Button title="Cancel" kind="secondary" onPress={onDone} style={{ flex: 1 }} />
+        <Button title="Cancel" kind="secondary" onPress={onClose} />
         <Button
-          title={team ? 'Save team' : 'Make team'}
+          title={text.button}
           icon="check"
           loading={busy}
-          disabled={!leader || !members.size || name.trim().length < 2}
+          disabled={!ready}
           style={{ flex: 1 }}
-          onPress={() => void run(() => api('/teams', { body: { id: team ? Number(team.id) : null, name, leaderId: leader, memberIds: [...members] } })).then((ok) => ok && onDone())}
+          onPress={() => onSave(job.kind === 'add' ? { add: chosen } : job.kind === 'lead' ? { leaderId: leader! } : { name: name.trim(), leaderId: leader!, memberIds: chosen })}
         />
       </Row>
     </Page>
-  );
-}
-
-function Tick({ on, title, subtitle, onPress }: { on: boolean; title: string; subtitle: string; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: on }}
-      accessibilityLabel={title}
-      onPress={() => {
-        tap();
-        onPress();
-      }}>
-      <ListRow title={title} subtitle={subtitle} left={<Icon name={on ? 'checkCircle' : 'circle'} size={22} color={on ? t.primary : t.textFaint} />} />
-    </Pressable>
   );
 }

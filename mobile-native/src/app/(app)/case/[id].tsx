@@ -220,6 +220,7 @@ export default function CaseDetail() {
                 {/* Quick Outreach & Task Actions */}
                 <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
                   <Button small kind="secondary" icon="plus" title="Task" style={{ flexGrow: 1, minWidth: 96 }} onPress={openNewTask} />
+                  <Button small kind="secondary" icon="team" title="Group" style={{ flexGrow: 1, minWidth: 96 }} onPress={() => router.push({ pathname: '/case-groups', params: { ref: c.case_code } })} />
                   {phoneUsable ? (
                     <>
                       <Button

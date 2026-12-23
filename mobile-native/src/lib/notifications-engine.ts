@@ -214,18 +214,27 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null, current
     const id = (name: string) => new RegExp(`[?&]${name}=(\\d+)`).exec(clean)?.[1];
     const report = id('report');
     const person = id('person');
+    const question = id('question');
+    if (question) return `/staff-question/${question}`;
     if (report) return `/staff-reports/${report}`;
     if (person) return `/person/${person}`;
+    if (clean.includes('tab=follow-up')) return '/staff-follow-up';
     if (clean.includes('tab=reports')) return '/staff-reports';
     if (clean.includes('tab=report')) return '/staff-report';
     if (clean.includes('tab=teams')) return '/team-builder';
     return '/my-team';
   }
   if (clean.startsWith('/team-leads')) return '/team-leads';
+  if (clean.startsWith('/case-groups')) {
+    const group = /[?&]group=(\d+)/.exec(clean);
+    return group ? `/case-group/${group[1]}` : '/case-groups';
+  }
   if (clean.startsWith('/my-expenses')) return '/expenses';
   if (clean.startsWith('/attendance-sheet')) return '/attendance-sheet';
+  if (clean.startsWith('/pay-salaries')) return /month=\d{4}-\d{2}/.test(clean) ? `/pay-salaries?${/month=\d{4}-\d{2}/.exec(clean)![0]}` : '/pay-salaries';
   if (clean.startsWith('/daily-work')) return clean.includes('tab=plan') ? '/day-plan' : '/day-log';
-  if (clean.startsWith('/check-in') || clean.startsWith('/os/qr-scanner')) return '/check-in';
+  if (clean.startsWith('/os/qr-scanner') || clean.startsWith('/check-in?mode=scan')) return '/check-in?mode=scan';
+  if (clean.startsWith('/check-in')) return '/check-in';
   if (clean.startsWith('/day-close') || clean.startsWith('/os/attendance')) return '/day-close';
   if (
     clean.startsWith('/inside') ||
@@ -285,7 +294,7 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null, current
   if (clean.startsWith('/warnings')) return '/office/warnings';
   const record = /^\/e\/([a-z0-9_]+)(?:\/(\d+))?/.exec(clean);
   if (record) return record[2] ? `/records/${record[1]}/${record[2]}` : `/records/${record[1]}`;
-  if (clean.startsWith('/case/') || clean.startsWith('/thread/') || clean.startsWith('/call/') || clean.startsWith('/staff/')) return clean;
+  if (clean.startsWith('/case/') || clean.startsWith('/case-group/') || clean.startsWith('/thread/') || clean.startsWith('/call/') || clean.startsWith('/staff/')) return clean;
   return '/notifications';
 }
 

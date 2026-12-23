@@ -180,6 +180,8 @@ export default function CaseFileScreen() {
             </Row>
           </View>
 
+          <Button kind="secondary" icon="team" title="Group for this case" onPress={() => router.push({ pathname: '/case-groups', params: { ref: c.permanentRef || c.refId } })} />
+
           <SectionHeader title="Property & loan" />
           <Facts obj={c.propertyDetails} />
           <SectionHeader title="Main applicant" />

@@ -31,7 +31,9 @@ export default function Utilities() {
           { icon: 'doc' as IconName, title: 'Visit report', subtitle: 'What was said, with photos and place', href: '/field-report' as Href, color: t.accent },
         ]
       : []),
+    { icon: 'team', title: 'Case groups', subtitle: 'Updates and follow-ups of one case', href: '/case-groups', color: t.info },
     { icon: 'calendar', title: 'Attendance sheet', subtitle: 'Your month, day by day', href: '/attendance-sheet' },
+    ...(hasPerm('governance.wps_payroll_eosb') ? [{ icon: 'money' as IconName, title: 'Pay salaries', subtitle: 'Check, approve and pay the month', href: '/pay-salaries' as Href, color: t.success }] : []),
     { icon: 'note', title: 'Close the day', subtitle: 'Daily report and check-out', href: '/day-close', color: t.warning },
   ];
   const docs: Item[] = [

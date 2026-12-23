@@ -167,7 +167,7 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
 
-export async function downloadAuthFile(path: string, filename: string): Promise<void> {
+export async function downloadAuthFile(path: string, filename: string | null): Promise<void> {
   const headers = new Headers({
     'X-BW-Client': 'web',
     'X-BW-Device': getDeviceId(),
@@ -179,7 +179,8 @@ export async function downloadAuthFile(path: string, filename: string): Promise<
     throw new ApiHttpError(res.status, payload.error || friendlyStatusMessage(res.status), payload);
   }
   const blob = await res.blob();
-  triggerBlobDownload(blob, filename);
+  // Without a name the file keeps the one the server gave it; banks check the name of a salary file.
+  triggerBlobDownload(blob, filename ?? (/filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] || 'download'));
 }
 
 /** Bytes of a signed-in file (e.g. a PDF to open in the editor). */

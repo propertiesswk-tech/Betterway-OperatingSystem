@@ -371,6 +371,7 @@ export function PipelinePage() {
                               LTV {d.ltv_pct.toFixed(0)}% · {d.community}
                             </span>
                           </div>
+                          <Link to={`/case-groups?ref=${encodeURIComponent(d.case_code)}`} className="inline-block text-[11px] font-semibold text-[#0E6954] hover:underline dark:text-[#4FC3A1]">Group</Link>
 
                           {st.order >= 2 && (
                             <button

@@ -157,6 +157,20 @@ export function positionLineManagerUserIds(userId: number): Set<number> {
   return out
 }
 
+/** The people below a leading position, each once at their nearest place; somebody can have a place in several teams. */
+function roster(chart: Chart, lead: PositionNode): TeamMember[] {
+  const seen = new Set<number | null>([holderOf(chart, lead)])
+  return below(chart, lead.id)
+    .filter(({ node }) => {
+      const h = holderOf(chart, node)
+      if (!h) return true
+      if (seen.has(h)) return false
+      seen.add(h)
+      return true
+    })
+    .map(({ node, depth }) => member(chart, node, depth))
+}
+
 function member(chart: Chart, p: PositionNode, depth: number): TeamMember {
   const h = holderOf(chart, p)
   const person = h ? chart.people.get(h) : undefined
@@ -185,7 +199,7 @@ export function teamsForUser(userId: number): TeamInfo[] {
       existing.viewerLeads = existing.viewerLeads || viewerLeads
       return
     }
-    const members = below(chart, lead.id).map(({ node, depth }) => member(chart, node, depth))
+    const members = roster(chart, lead)
     teams.set(lead.id, {
       id: String(lead.id),
       name: lead.teamName || lead.title,
@@ -203,16 +217,16 @@ export function teamsForUser(userId: number): TeamInfo[] {
   return [...teams.values()].sort((a, b) => Number(b.viewerLeads) - Number(a.viewerLeads) || a.name.localeCompare(b.name))
 }
 
-/** Every team in the chart: each active position that has positions below it, by team name. */
+/** Every team in the chart: each active position with positions below it, and each named team still waiting for people. */
 export function allTeams(): TeamInfo[] {
   const chart = loadChart()
   return [...chart.byId.values()]
-    .filter(p => (chart.children.get(p.id) ?? []).length > 0)
+    .filter(p => p.teamName || (chart.children.get(p.id) ?? []).length > 0)
     .map(lead => ({
       id: String(lead.id),
       name: lead.teamName || lead.title,
       leader: member(chart, lead, 0),
-      members: below(chart, lead.id).map(({ node, depth }) => member(chart, node, depth)),
+      members: roster(chart, lead),
       viewerLeads: false,
     }))
     .sort((a, b) => a.name.localeCompare(b.name))

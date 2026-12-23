@@ -4,7 +4,8 @@ import { ENTITY_LIST } from '../shared/entities'
 import type { EntityDef, FieldDef } from '../shared/types'
 import { nowIso } from './util'
 
-export const MIGRATIONS: { id: string; sql: string }[] = [
+/** `needs` names a record table the step corrects: a new database has nothing to correct yet. */
+export const MIGRATIONS: { id: string; sql: string; needs?: string }[] = [
   {
     id: '001_core_system_tables',
     sql: `
@@ -1682,6 +1683,91 @@ export const MIGRATIONS: { id: string; sql: string }[] = [
     CREATE INDEX IF NOT EXISTS ix_audit_user_at ON audit_log(user_id, at);
   `,
   },
+  {
+    id: '031_staff_questions',
+    sql: `
+    CREATE TABLE IF NOT EXISTS staff_questions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL DEFAULT '',
+      asked_by INTEGER NOT NULL,
+      asked_by_name TEXT NOT NULL DEFAULT '',
+      about TEXT NOT NULL DEFAULT 'General',
+      subject TEXT NOT NULL DEFAULT '',
+      due_date TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Waiting',
+      reminded_on TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_staff_questions_user ON staff_questions(user_id, status);
+    CREATE INDEX IF NOT EXISTS ix_staff_questions_by ON staff_questions(asked_by, status);
+
+    CREATE TABLE IF NOT EXISTS staff_question_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      question_id INTEGER NOT NULL,
+      author_id INTEGER NOT NULL,
+      author_name TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_staff_question_messages ON staff_question_messages(question_id, id);
+  `,
+  },
+  {
+    // A card added for somebody without an account was filed under the account of whoever added it.
+    id: '032_cards_without_account',
+    needs: 'digital_cards',
+    sql: `
+    UPDATE digital_cards SET user_id = NULL
+    WHERE user_id = created_by
+      AND lower(COALESCE(email, '')) <> COALESCE((SELECT lower(u.email) FROM users u WHERE u.id = digital_cards.user_id), '')
+      AND lower(COALESCE(full_name, '')) <> COALESCE((SELECT lower(u.name) FROM users u WHERE u.id = digital_cards.user_id), '');
+  `,
+  },
+  {
+    // A group for one case: its people and their updates. Its follow-ups are tasks linked to the group.
+    id: '033_case_groups',
+    sql: `
+    CREATE TABLE IF NOT EXISTS case_groups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      case_ref TEXT NOT NULL DEFAULT '',
+      leader_id INTEGER NOT NULL,
+      created_by INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Open',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_case_groups_open ON case_groups(case_ref) WHERE status = 'Open' AND case_ref <> '';
+
+    CREATE TABLE IF NOT EXISTS case_group_members (
+      group_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      last_read_id INTEGER NOT NULL DEFAULT 0,
+      joined_at TEXT NOT NULL,
+      PRIMARY KEY (group_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS ix_case_group_members_user ON case_group_members(user_id);
+
+    CREATE TABLE IF NOT EXISTS case_group_updates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      group_id INTEGER NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'update',
+      author_id INTEGER,
+      author_name TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_case_group_updates ON case_group_updates(group_id, id);
+
+    CREATE TABLE IF NOT EXISTS case_group_seen (
+      group_id INTEGER NOT NULL,
+      event_key TEXT NOT NULL,
+      PRIMARY KEY (group_id, event_key)
+    );
+  `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */
@@ -1754,7 +1840,7 @@ export function syncSchema() {
   for (const m of MIGRATIONS) {
     if (done.has(m.id)) continue
     tx(() => {
-      db.exec(ddl(m.sql))
+      if (!m.needs || tableExists(m.needs)) db.exec(ddl(m.sql))
       q.run('INSERT INTO schema_migrations(id, applied_at) VALUES (?, ?)', m.id, nowIso())
     })
   }

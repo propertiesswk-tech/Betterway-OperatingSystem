@@ -36,8 +36,13 @@ export default function AppLayout() {
       <Stack.Screen name="staff-reports/index" options={{ title: '' }} />
       <Stack.Screen name="staff-reports/[id]" options={{ title: '' }} />
       <Stack.Screen name="team-builder" options={{ title: '' }} />
+      <Stack.Screen name="staff-follow-up" options={{ title: '' }} />
+      <Stack.Screen name="staff-question/[id]" options={{ title: '' }} />
       <Stack.Screen name="team-leads" options={{ title: '' }} />
       <Stack.Screen name="attendance-sheet" options={{ title: '' }} />
+      <Stack.Screen name="case-groups" options={{ title: '' }} />
+      <Stack.Screen name="case-group/[id]" options={{ title: '' }} />
+      <Stack.Screen name="pay-salaries" options={{ title: '' }} />
       <Stack.Screen name="expenses" options={{ title: '' }} />
       <Stack.Screen name="new-expense" options={sheet} />
       <Stack.Screen name="enquiries/index" options={{ title: '' }} />
@@ -54,7 +59,7 @@ export default function AppLayout() {
       <Stack.Screen name="file-view" options={{ title: '' }} />
       <Stack.Screen name="bio-setup" options={{ ...sheet, sheetAllowedDetents: [0.5] }} />
       <Stack.Screen name="advance" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
-      <Stack.Screen name="check-in" options={{ presentation: 'fullScreenModal', headerShown: false }} />
+      <Stack.Screen name="check-in" dangerouslySingular options={{ presentation: 'fullScreenModal', headerShown: false }} />
       <Stack.Screen name="call/[id]" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false, animation: 'fade' }} />
       <Stack.Screen name="call-people" options={{ presentation: 'modal', title: 'New call' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />

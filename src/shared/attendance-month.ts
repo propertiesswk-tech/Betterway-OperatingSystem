@@ -1,4 +1,6 @@
 /** The monthly attendance sheet, as the OS and the app read it. */
+import type { SalaryStatus } from './salary'
+
 export type DayCode = 'P' | 'L' | 'F' | 'R' | 'H' | 'A' | 'V' | 'U' | 'O' | 'PH' | ''
 
 export const DAY_CODES: Record<Exclude<DayCode, ''>, { label: string; costs: string }> = {
@@ -40,14 +42,26 @@ export interface MonthRow {
   absent: number
   paidLeave: number
   unpaidLeave: number
+  /** Working days before the person joined or after their last day: not paid. */
+  notEmployed: number
   hours: number
   /** No check-in at all this month: absences are not charged until HR confirms, because the person may not use check-in. */
   noRecord: boolean
+  /** Attendance is not kept for the Owners and the office admin: nothing is taken off for days. */
+  notTracked: boolean
+  workingDays: number
   gross: number
   dayPay: number
   deductionDays: number
   deduction: number
+  /** Overtime, bonus or commission added, and advances or fines taken off, on Pay Salaries. */
+  added: number
+  takenOff: number
+  /** What the person is paid: the same amount as on the payslip and in the bank file. */
   net: number
+  payStatus: SalaryStatus
+  /** The attendance changed after the salary was approved: more (above zero) or less to take off. */
+  changedAed: number
 }
 
 export interface AttendancePolicy {

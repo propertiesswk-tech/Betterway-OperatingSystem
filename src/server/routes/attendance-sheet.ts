@@ -30,16 +30,23 @@ export const attendanceSheetRoutes: FastifyPluginAsync = async app => {
     const pay = (r: MonthRow) => hr || r.userId === Number(u.id)
     const rows = attendanceMonth(month)
       .filter(r => hr || (r.userId !== null && seen.has(r.userId)))
-      .map(r => (pay(r) ? r : { ...r, gross: 0, dayPay: 0, deduction: 0, net: 0 }))
+      .map(r =>
+        // What HR is still preparing is not shown to the person before it is approved.
+        hr || (pay(r) && r.payStatus !== 'To check')
+          ? r
+          : pay(r)
+            ? { ...r, added: 0, takenOff: 0, net: r2(r.gross - r.deduction) }
+            : { ...r, gross: 0, dayPay: 0, deduction: 0, added: 0, takenOff: 0, net: 0, changedAed: 0, payStatus: 'To check' as const },
+      )
     if (qs.format === 'csv') {
       const dates = rows[0]?.days.map(d => d.date) ?? []
       reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', `attachment; filename="attendance-${month}.csv"`)
-      const money = hr ? ['Gross salary (AED)', 'Deduction days', 'Deduction (AED)', 'Pay after deduction (AED)'] : ['Deduction days']
+      const money = hr ? ['Monthly salary (AED)', 'Days not paid', 'Taken off for days (AED)', 'Added (AED)', 'Taken off (AED)', 'To pay (AED)', 'Salary'] : ['Days not paid']
       return toCsv(
         ['Staff no.', 'Name', 'Designation', ...dates.map(d => d.slice(8)), 'Present', 'Late', 'Late minutes', 'Half days', 'Absent', 'Paid leave', 'Unpaid leave', 'Hours', ...money],
         rows.map(r => [
           r.empNo, r.name, r.designation, ...r.days.map(d => (d.in ? `${d.code} ${d.in}${d.out ? `-${d.out}` : ''}` : d.code)),
-          r.present, r.late, r.lateMinutes, r.half, r.absent, r.paidLeave, r.unpaidLeave, r.hours, ...(hr ? [r.gross, r.deductionDays, r.deduction, r.net] : [r.deductionDays]),
+          r.present, r.late, r.lateMinutes, r.half, r.absent, r.paidLeave, r.unpaidLeave, r.hours, ...(hr ? [r.gross, r.deductionDays, r.deduction, r.added, r.takenOff, r.net, r.payStatus] : [r.deductionDays]),
         ]),
       )
     }
@@ -47,7 +54,7 @@ export const attendanceSheetRoutes: FastifyPluginAsync = async app => {
     return {
       ok: true, month, today, scope: hr ? 'everyone' : leads ? 'team' : 'me', canEdit: hr, canSetPolicy: hr && roleOf(u) !== 'HR_MANAGER', seesPay: hr,
       policy: attendancePolicy(), codes: DAY_CODES, marks: DAY_MARKS, rows,
-      totals: { present: sum('present'), late: sum('late'), absent: sum('absent'), paidLeave: sum('paidLeave'), unpaidLeave: sum('unpaidLeave'), hours: sum('hours'), gross: sum('gross'), deduction: sum('deduction'), net: sum('net') },
+      totals: { present: sum('present'), late: sum('late'), absent: sum('absent'), paidLeave: sum('paidLeave'), unpaidLeave: sum('unpaidLeave'), hours: sum('hours'), gross: sum('gross'), deduction: sum('deduction'), added: sum('added'), takenOff: sum('takenOff'), net: sum('net') },
     }
   })
 

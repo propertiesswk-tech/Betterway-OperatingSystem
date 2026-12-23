@@ -63,6 +63,8 @@ const NATIVE: Record<string, Href> = {
   '/enquiries': '/enquiries',
   '/team-leads': '/team-leads',
   '/attendance-sheet': '/attendance-sheet',
+  '/pay-salaries': '/pay-salaries',
+  '/case-groups': '/case-groups',
   '/advisor-desk': '/advisor-desk',
   '/my-team': '/my-team',
   '/pipeline': '/pipeline',

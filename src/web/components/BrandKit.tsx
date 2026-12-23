@@ -6,7 +6,18 @@ import { useLiveReload } from '../lib/live';
 import { useToast } from '../lib/toast';
 import { ActionButton, ErrorBox, ModalDialog, SectionCard, SkeletonRows } from '../ui/kit';
 
-export interface KitPerson { slug: string; name: string; title: string; phone: string; email: string; staffNo: string; link: string; mine: boolean }
+export interface KitPerson {
+  slug: string; name: string; nameAr: string; title: string; phone: string; email: string; linkedin: string; staffNo: string; link: string; mine: boolean;
+  photo: string;
+  /** False when the photo came with the system, so there is nothing to remove. */
+  ownPhoto: boolean;
+  /** The photo that is shown after the person's own one is removed. Empty: the first letters of the name. */
+  photoWithout: string;
+  /** What you may change: everything, only the personal part of your own card, or nothing. */
+  right: 'all' | 'own' | '';
+  /** Changes with every detail and photo: part of each picture's address, so a new number shows at once. */
+  version: string;
+}
 export interface KitDesign { id: string; name: string; use: string; w: number; h: number; group: 'card' | 'profile' | 'post'; print: boolean; headline: string | null; subline: string | null }
 export interface KitData { mine: string | null; people: KitPerson[]; designs: KitDesign[]; canAdd: boolean }
 type Look = 'light' | 'dark';
@@ -64,8 +75,7 @@ export function BrandKit({ person, designs }: { person: KitPerson; designs: KitD
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const base = `/api/v1/brand-kit/${encodeURIComponent(person.slug)}`;
-  // Part of the address, so that a new phone number shows at once instead of the picture the browser kept.
-  const version = `${person.name}|${person.title}|${person.phone}|${person.email}`;
+  const { version } = person;
 
   useEffect(() => {
     let alive = true;

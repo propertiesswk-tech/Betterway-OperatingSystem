@@ -150,6 +150,11 @@ export function RecordView({ entity, id }: { entity: string; id: string }) {
             >
               List
             </ActionButton>
+            {entity === 'mortgage_cases' && record && (record.permanent_ref || record.case_no) ? (
+              <Link to={`/case-groups?ref=${encodeURIComponent(String(record.permanent_ref || record.case_no))}`} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.12))] px-3 text-xs font-semibold hover:bg-[var(--bwos-surface-2,#F6F4EF)]">
+                Group
+              </Link>
+            ) : null}
             {canCto && (
               <Link to={`/statement-check?case=${encodeURIComponent(id)}`}>
                 <ActionButton variant="secondary" size="sm" icon={<FileSearch className="w-3.5 h-3.5" />}>

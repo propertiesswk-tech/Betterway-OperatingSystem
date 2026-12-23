@@ -4,7 +4,7 @@ import { isLiveReload, useLiveReload } from './live';
 import { ApiHttpError, extractErrorMessage } from './http-messages';
 import { BwRole, BW_ROLE_PERMISSIONS, isOwnerBwUser, resolveBwRole } from '@shared/bw-staff-access';
 import { canAccessPermission, type RbacPermRequirement } from '@shared/rbac-matrix';
-import { registerAvailableStaffPortraitSlugs } from '../components/ui/staff-photo';
+import { registerAvailableStaffPortraitSlugs, registerUploadedStaffPhotos } from '../components/ui/staff-photo';
 import { useUiCustomization, UiPreferences } from './uiCustomization';
 
 export interface WebUser {
@@ -194,12 +194,14 @@ export function MetaProvider({ children }: { children: React.ReactNode }) {
         pipelineStages?: PipelineStageDef[];
         settings?: Record<string, unknown>;
         staffPortraitSlugs?: string[];
+        staffPhotos?: Record<string, string>;
       }>('/api/meta');
 
       if (meta) {
         if (Array.isArray(meta.staffPortraitSlugs)) {
           registerAvailableStaffPortraitSlugs(meta.staffPortraitSlugs);
         }
+        registerUploadedStaffPhotos(meta.staffPhotos);
         setUser((prev) => sameOr<WebUser | null>({ ...(prev || {}), ...signedIn, ...(meta.user || {}) } as WebUser)(prev));
         if (meta.rbacPermissions && typeof meta.rbacPermissions === 'object') {
           setRbacPermissions(sameOr(meta.rbacPermissions));

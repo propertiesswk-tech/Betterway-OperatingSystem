@@ -11,7 +11,7 @@ import { pingEntityChange } from '../lib/live-data'
 import { activityOf, MAX_ACTIVITY_DAYS } from '../domain/staff-activity'
 import { alertTaskAssigned } from '../domain/task-alerts'
 import { staffReport } from '../domain/staff-report'
-import { endTeam, roleMayEditTeams, saveTeam, teamPeople } from '../domain/team-builder'
+import { changeTeam, endTeam, roleMayEditTeams, saveTeam, teamPeople } from '../domain/team-builder'
 import { allTeams, positionLineManagerUserIds } from '../domain/teams'
 import { CLOSED_LEAD_STATUSES, canSeeTeamDay, cleanDate, roleOf, staffOnly, targetUser, visibleStaff } from './staff-day'
 import { idOf, logAudit, reqCtx } from './helpers'
@@ -234,6 +234,16 @@ export const teamDeskRoutes: FastifyPluginAsync = async app => {
       .parse(req.body)
     const team = saveTeam(b, reqCtx(req))
     return { ok: true, team: teamRow(team) }
+  })
+  // One tap on the team: add or take out people, change the leader or the name. Only what is sent changes. With `from`,
+  // the people added leave that team; without it they are in both.
+  app.patch('/api/v1/teams/:id', async req => {
+    teamEditor(req)
+    const ids = z.array(z.coerce.number().int().positive()).max(200).optional()
+    const b = z
+      .object({ add: ids, remove: ids, from: z.coerce.number().int().positive().optional(), leaderId: z.coerce.number().int().positive().optional(), name: z.string().trim().min(2, 'Give the team a name').max(80).optional() })
+      .parse(req.body)
+    return { ok: true, team: teamRow(changeTeam(idOf((req.params as { id: string }).id), b, reqCtx(req))) }
   })
   app.delete('/api/v1/teams/:id', async req => {
     teamEditor(req)

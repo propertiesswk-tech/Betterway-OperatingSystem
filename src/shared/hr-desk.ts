@@ -2,7 +2,7 @@
  * HR desk helpers shared by the OS and the phone app (copied to mobile-native/src/lib/shared): leave dates,
  * slip totals and the shape of an HR document. No imports, so both sides can use it as it is.
  */
-export const HR_DOCUMENT_KINDS = ['Salary certificate', 'Commission slip'] as const
+export const HR_DOCUMENT_KINDS = ['Salary certificate', 'Commission slip', 'Payslip'] as const
 export type HrDocumentKind = (typeof HR_DOCUMENT_KINDS)[number]
 
 export const LEAVE_TYPES = ['Annual', 'Sick', 'Unpaid', 'Maternity / paternity', 'Compassionate', 'Hajj', 'Public holiday swap'] as const

@@ -12,6 +12,7 @@ import { nowIso, safeJson } from '../util'
 import { notify } from '../notify'
 import { UAE_BANKS } from '../../shared/mortgage/banks'
 import { PIPELINE_STAGES } from '../../shared/mortgage/workflow'
+import { caseGroupEvent } from './case-groups'
 
 // ------------------------------------------------------------------ links & people
 
@@ -52,6 +53,7 @@ export function notifyCaseParticipants(
     notify(uid, title, body, link, opts.kind ?? 'info', opts.dedupe ? `${opts.dedupe}:${uid}` : undefined)
     sent++
   }
+  caseGroupEvent([row.permanent_ref, row.ref_id], [title, body].filter(Boolean).join(': '), actorUserId ? { id: actorUserId } : null, [...ids], opts.dedupe)
   return sent
 }
 

@@ -4,6 +4,7 @@ import { MAX_CO_APPLICANTS } from '../../shared/mortgage/workflow'
 import { config } from '../config'
 import { isPg, q } from '../db'
 import { checkDbRateLimit } from '../lib/pg-pubsub'
+import { cardPhoto } from '../lib/staff-portraits'
 import { bad, notFound, nowIso, safeJson } from '../util'
 import { extractProxyClientIp } from '../app'
 import { safePublicBaseUrl } from './helpers'
@@ -162,8 +163,8 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/v1/public/cms', async (_req, reply) => {
     const cards = q.all<Record<string, any>>(
-      `SELECT slug, full_name, name_ar, designation, department, email, phone, linkedin_url, portrait_url, bio, vcard_enabled
-       FROM digital_cards WHERE deleted_at IS NULL AND active = 1 ORDER BY id ASC`,
+      `SELECT c.slug, c.full_name, c.name_ar, c.designation, c.department, c.email, c.phone, c.linkedin_url, c.portrait_url, c.bio, c.vcard_enabled, u.photo_stored
+       FROM digital_cards c LEFT JOIN users u ON u.id = c.user_id WHERE c.deleted_at IS NULL AND c.active = 1 ORDER BY c.id ASC`,
     )
     const offers = q.all<Record<string, any>>(
       `SELECT slug, title, bank_name, segment, rate_pct, fixed_years, max_ltv_pct, min_salary_aed, highlights, sort_order
@@ -188,7 +189,7 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
           email: c.email || '',
           phone: c.phone || '',
           linkedinUrl: c.linkedin_url || '',
-          portraitUrl: c.portrait_url || '',
+          portraitUrl: cardPhoto(c),
           bio: c.bio || '',
           vcardUrl: c.vcard_enabled ? `/api/v1/public/vcard/${encodeURIComponent(c.slug)}` : undefined,
         }))
@@ -248,8 +249,8 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
   /** One person's public card. A card that was switched off or deleted stays closed, also for the starting accounts. */
   const publicCard = (slug: string): Record<string, any> => {
     const row = q.get<Record<string, any>>(
-      `SELECT slug, full_name, designation, email, phone, linkedin_url, portrait_url, active, vcard_enabled, deleted_at
-       FROM digital_cards WHERE lower(slug) = ? ORDER BY CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END, id DESC LIMIT 1`,
+      `SELECT c.slug, c.full_name, c.name_ar, c.designation, c.email, c.phone, c.linkedin_url, c.portrait_url, c.active, c.vcard_enabled, c.deleted_at, u.photo_stored
+       FROM digital_cards c LEFT JOIN users u ON u.id = c.user_id WHERE lower(c.slug) = ? ORDER BY CASE WHEN c.deleted_at IS NULL THEN 0 ELSE 1 END, c.id DESC LIMIT 1`,
       slug,
     )
     if (row) {
@@ -273,7 +274,9 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
         title: card.designation || '',
         email: card.email || '',
         phone: card.phone || '',
-        photo: card.portrait_url || '',
+        photo: cardPhoto(card),
+        nameAr: card.name_ar || '',
+        linkedin: card.linkedin_url || '',
       },
     }
   })

@@ -35,6 +35,7 @@ import {
   type SessionUser,
 } from './auth'
 import { generatePermanentRef, normalizePermanentRef } from '../shared/permanent-ref'
+import { identityOf, spreadIdentity } from './lib/staff-identity'
 
 export type { Perms, SessionUser }
 
@@ -83,6 +84,8 @@ interface EngineCallbacks {
   emitWebhooks?: (event: string, payload: unknown) => void
   emitChange?: (entity: string, module: string, id: number, op: 'create' | 'update' | 'delete') => void
   notifyLeadership?: (title: string, body: string, link: string, kind: string) => void
+  /** The step of a mortgage case was changed on its record. */
+  caseMoved?: (rec: Rec, by: SessionUser | null) => void
 }
 let engineCallbacks: EngineCallbacks = {}
 export function registerEngineCallbacks(cb: EngineCallbacks): void {
@@ -111,8 +114,18 @@ registerEntityHooks('users', {
     if (rec.__pwChanged || (old && old.password_hash && rec.password_hash && old.password_hash !== rec.password_hash)) {
       revokeOtherSessions(rec.id)
     }
+    if (old) spreadIdentity('users', rec.id, identityOf('users', rec), identityOf('users', old))
   },
 })
+
+// A name, job title or number changed in the staff file or on the business card changes in the other places too.
+for (const place of ['employees', 'digital_cards'] as const) {
+  registerEntityHooks(place, {
+    afterSave({ rec, old }) {
+      if (old) spreadIdentity(place, Number(rec.user_id) || null, identityOf(place, rec), identityOf(place, old))
+    },
+  })
+}
 
 function collectExistingPermanentRefs(): Set<string> {
   const refs = new Set<string>()
@@ -181,6 +194,12 @@ registerEntityHooks('mortgage_cases', {
     if (Number(rec.property_value_aed) > 0 && Number(rec.loan_amount_aed) > 0 && !rec.ltv_pct) {
       rec.ltv_pct = Math.round((Number(rec.loan_amount_aed) / Number(rec.property_value_aed)) * 10000) / 100
     }
+  },
+  afterSave({ rec, old, isNew, ctx }) {
+    if (isNew || !old || String(old.stage) === String(rec.stage)) return
+    const run = () => engineCallbacks.caseMoved?.(rec, ctx.user)
+    if (ctx.after) ctx.after.push(run)
+    else run()
   },
 })
 

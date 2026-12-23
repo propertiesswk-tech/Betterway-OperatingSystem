@@ -187,7 +187,7 @@ export function Badge({ label, tone = 'neutral', style }: { label: string; tone?
 }
 
 const absUrl = (u: string | null | undefined) =>
-  !u ? null : u.startsWith('http') ? u : `${getActiveApiBaseUrl()}${u.startsWith('/') ? '' : '/'}${u}`;
+  !u ? null : /^[a-z]+:/i.test(u) ? u : `${getActiveApiBaseUrl()}${u.startsWith('/') ? '' : '/'}${u}`;
 
 export function Avatar({ name, initials, url, size = 40, online }: { name?: string; initials?: string; url?: string | null; size?: number; online?: boolean }) {
   const t = useTheme();
