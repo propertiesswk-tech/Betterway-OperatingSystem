@@ -5,6 +5,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Button, Card, Divider, Field, Row, Segmented, success, tap, Txt } from '@/components/ui';
+import { askPermission } from '@/lib/ask-permission';
 import { api } from '@/lib/api';
 import { sharePhotosAsPdf } from '@/lib/files';
 import { radius, space, useTheme } from '@/lib/theme';
@@ -77,7 +78,7 @@ export default function Scan() {
             <Card style={{ alignItems: 'center', gap: space.md }}>
               <Icon name="qr" size={32} color={t.primary} />
               <Txt style={{ textAlign: 'center' }}>Camera access is needed to scan salary certificates, IDs and statements.</Txt>
-              <Button title="Allow camera" onPress={requestPermission} />
+              <Button title="Allow camera" onPress={() => void askPermission(requestPermission)} />
             </Card>
           ) : (
             <View style={styles.camWrap}>

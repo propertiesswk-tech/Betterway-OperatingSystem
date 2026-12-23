@@ -34,6 +34,17 @@ function kindStyle(kind: string, t: Theme): KindStyle {
       return { label: 'From the owner', icon: 'crown', color: t.accent, bar: t.gold };
     case 'task':
       return { label: 'Task', icon: 'tasks', color: t.brand, bar: t.brand };
+    case 'group':
+      return { label: 'Case group', icon: 'team', color: t.brand, bar: t.brand };
+    case 'question':
+      return { label: 'Question for you', icon: 'reply', color: t.brand, bar: t.brand };
+    case 'answer':
+      return { label: 'Answer', icon: 'reply', color: t.brand, bar: t.brand };
+    case 'enquiry':
+      return { label: 'New enquiry', icon: 'reply', color: t.brand, bar: t.brand };
+    case 'question_late':
+    case 'enquiry_late':
+      return { label: 'Still waiting for an answer', icon: 'clock', color: t.danger, bar: t.danger };
     case 'approval':
       return { label: 'Approval', icon: 'approvals', color: t.brand, bar: t.brand };
     case 'sos':

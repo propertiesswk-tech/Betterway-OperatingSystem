@@ -1,9 +1,11 @@
 /**
- * HR documents the office issues to staff: salary certificates and commission slips. The server builds the document
+ * HR documents the office issues to staff: salary certificates, commission slips and payslips. The server builds the document
  * once, stores it under its number, and the OS and the phone app both open that same copy.
  */
 import { BW_COMPANY_NAME, BW_DET_LICENCE } from './corporate-footer'
 import { aed, commissionSlipTotals, longDate, monthlySalaryAed, type CommissionLine, type HrDocument } from './hr-desk'
+
+import { salaryOf, type SalaryLine } from './salary'
 
 export * from './hr-desk'
 
@@ -146,5 +148,77 @@ export function buildCommissionSlip(i: CommissionSlipInput, issuer: HrIssuer): H
       { id: 'summary', title: 'Summary', type: 'table', headers: ['Item', 'Amount'], rows: summary },
     ],
     csvExport: { filename: `${i.reference}.csv`, headers, rows },
+  }
+}
+
+export interface PayslipInput {
+  reference: string
+  issueDate: string
+  /** "December 2026". */
+  month: string
+  employeeName: string
+  employeeNo: string
+  designation: string
+  basicAed: number
+  housingAed: number
+  transportAed: number
+  otherAed: number
+  workingDays: number
+  daysNotPaid: number
+  daysWhy: string
+  lines: SalaryLine[]
+  method: string
+  paidOn: string
+  bankReference: string
+  iban: string
+}
+
+export function buildPayslip(i: PayslipInput, issuer: HrIssuer): HrDocument {
+  const f = salaryOf(i, i.workingDays, i.daysNotPaid, i.lines)
+  const parts: Array<[string, number]> = [
+    ['Basic salary', i.basicAed],
+    ['Housing allowance', i.housingAed],
+    ['Transport allowance', i.transportAed],
+    ['Other allowances', i.otherAed],
+  ]
+  const items: Array<[string, number]> = [
+    ...parts.filter(([label, v]) => v > 0 || label === 'Basic salary'),
+    ...i.lines.filter((l) => l.amountAed > 0).map((l): [string, number] => [l.label, l.amountAed]),
+    ...(f.attendance ? [[`Days not paid: ${i.daysNotPaid} × ${aed(f.dayPay)}${i.daysWhy ? ` (${i.daysWhy})` : ''}`, -f.attendance] as [string, number]] : []),
+    ...i.lines.filter((l) => l.amountAed < 0).map((l): [string, number] => [l.label, l.amountAed]),
+    ['Paid to you', f.net],
+  ]
+  const account = i.iban.replace(/\s+/g, '')
+  return {
+    ...shell(i.reference, i.issueDate, issuer),
+    title: 'Payslip',
+    subtitle: `${i.employeeName} · ${i.month}`,
+    executiveSummary: `Salary of ${i.employeeName}${i.designation ? `, ${i.designation}` : ''}, for ${i.month}. Paid: ${aed(f.net)} on ${longDate(i.paidOn)}.`,
+    disclaimerText: 'Confidential between the company and the named employee. Days follow the attendance sheet of the month. Tell HR within 7 days if a line looks wrong.',
+    metrics: [
+      { label: 'Monthly salary', value: aed(f.gross), hint: `${i.workingDays} working days` },
+      { label: 'Added', value: aed(f.additions) },
+      { label: 'Taken off', value: aed(Math.round((f.attendance + f.deductions) * 100) / 100), hint: i.daysNotPaid ? `${i.daysNotPaid} days not paid` : 'No days taken off' },
+      { label: 'Paid to you', value: aed(f.net) },
+    ],
+    sections: [
+      {
+        id: 'employee',
+        title: 'Employee details',
+        type: 'kv',
+        kv: known([
+          ['Full name', i.employeeName],
+          ['Employee number', i.employeeNo],
+          ['Designation', i.designation],
+          ['Month', i.month],
+          ['Paid on', longDate(i.paidOn)],
+          ['Paid by', i.method],
+          ['Bank reference', i.bankReference],
+          ['Account', account ? `IBAN ending ${account.slice(-4)}` : undefined],
+        ]),
+      },
+      { id: 'salary', title: 'Salary of the month', type: 'table', headers: ['Item', 'Amount'], rows: items.map(([label, v]) => [label, aed(v)]) },
+    ],
+    csvExport: { filename: `${i.reference}.csv`, headers: ['Item', 'AED'], rows: items.map(([label, v]) => [label, v]) },
   }
 }

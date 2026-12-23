@@ -71,7 +71,7 @@ The password variables (`OWNER_PASSWORD`, `ADMIN_PASSWORD` and so on) work only 
 | Voice and video calls between colleagues | `LIVEKIT_*` variables on the server ([deploy/livekit/README.md](../deploy/livekit/README.md)) |
 | Phone notifications | `FCM_SERVICE_ACCOUNT_JSON` and `VAPID_*` on the server |
 | AI assistant, Google Workspace, Meta lead forms, e-signature, bank rate feeds | *Settings › Integrations* |
-| MOHRE employer number and WPS routing code | *Settings › Company Settings* |
+| MOHRE employer number and WPS routing code | *Settings › Company Settings*. Without them, and without the IBAN, MOHRE number and bank routing code on each staff file, *Pay Salaries* does not make the bank file and says what is missing |
 
 There is no company phone line (PBX) or WhatsApp Business service connected. Calls and messages to clients open in the phone's own dialler or in WhatsApp, and the system keeps a record of them. The old `ZADARMA_*`, `WHATSAPP_*` and `RESEND_API_KEY` variables do nothing.
 
@@ -85,6 +85,7 @@ There is no company phone line (PBX) or WhatsApp Business service connected. Cal
 | Nightly backup | First hour after midnight | Inside the server (section 6) |
 | Enquiries without an answer for one hour: the team is alerted again, then every hour up to six times | Checked every minute | Inside the server |
 | People who are not checked in one hour after the office opens: their manager is told | Checked every minute | Inside the server |
+| Open questions to staff and follow-ups in case groups: the person is reminded; whoever asked, or the leader of the group, is told once when it is late | Working days, 09:00 to 18:00 | Inside the server |
 | Late stages and bank document requests open for more than 48 hours | Every hour | Inside the server |
 | Expired sessions, codes and GPS points (90 days), unfinished uploads | Every hour | Inside the server |
 | Check for new versions of bank forms | Once a day | Inside the server |

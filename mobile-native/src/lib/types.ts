@@ -52,6 +52,9 @@ export interface Task {
   toId?: string;
   toName?: string;
   case_id: string | null;
+  /** Set when the task is a follow-up of a case group. */
+  group_id?: string | null;
+  group_title?: string;
   completed_at: string | null;
   contactName?: string;
   bankName?: string;

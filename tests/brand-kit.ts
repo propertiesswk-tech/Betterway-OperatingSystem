@@ -118,6 +118,78 @@ try {
     assert.equal(again.people.filter((p: any) => p.email === 'manager@betterwaymortgages.ae').length, 1)
     assert.ok(again.mine)
 
+    // ---- 5b. Details and photo of a card can be changed, and everything that shows them follows ----
+    const send = (method: 'PUT' | 'POST' | 'DELETE', headers: Record<string, string>, url: string, payload?: object | Buffer, more = {}) => app.inject({ method, url, headers: { ...headers, ...more }, payload: payload as any })
+    const hr = await login('hr@betterwaymortgages.ae')
+    const owner = await login('warda@betterwaymortgages.ae')
+    q.run(`UPDATE digital_cards SET active = 1, portrait_url = NULL WHERE slug = ?`, me.slug)
+    const at = `/api/v1/brand-kit/${me.slug}`
+    const cardOf = async (h: Record<string, string>, slug = me.slug) => (await get(h, '/api/v1/brand-kit')).json().people.find((p: any) => p.slug === slug)
+    const myId = q.val<number>(`SELECT id FROM users WHERE email = 'advisor1@betterwaymortgages.ae'`)!
+    q.run(`UPDATE employees SET phone = '' WHERE user_id = ?`, myId)
+    assert.deepEqual([(await cardOf(advisor)).right, (await cardOf(hr)).right, (await cardOf(manager)).right], ['own', 'all', ''])
+
+    // My own number, Arabic name and LinkedIn page; not my title, and not somebody else's card.
+    const version = (await cardOf(advisor)).version
+    const mineSaved = await send('PUT', advisor, at, { phone: '0501112233', nameAr: 'عمر', linkedin: 'linkedin.com/in/omar?x=1' })
+    assert.equal(mineSaved.statusCode, 200, mineSaved.body)
+    const now = await cardOf(advisor)
+    assert.deepEqual([now.phone.replace(/\D/g, ''), now.nameAr, now.linkedin], ['971501112233', 'عمر', 'https://linkedin.com/in/omar'])
+    assert.notEqual(now.version, version, 'the pictures get a new address')
+    assert.equal(q.val<string>(`SELECT phone FROM users WHERE id = ?`, myId)!.replace(/\D/g, ''), '971501112233', 'the account follows')
+    assert.equal(q.val<string>(`SELECT phone FROM employees WHERE user_id = ?`, myId)!.replace(/\D/g, ''), '971501112233', 'the staff file follows')
+    assert.equal((await send('PUT', advisor, at, { title: 'Chief Executive' })).statusCode, 403)
+    assert.equal((await send('PUT', advisor, at, { title: now.title, phone: now.phone })).json().changed, 0, 'the same words again are no change')
+    for (const wrong of [{ phone: 'call me' }, { phone: '12' }, { linkedin: 'https://example.com/in/omar' }, { linkedin: 'javascript:alert(1)' }]) assert.equal((await send('PUT', advisor, at, wrong)).statusCode, 400, JSON.stringify(wrong))
+    assert.equal((await send('PUT', manager, at, { phone: '+971501112244' })).statusCode, 403)
+    assert.ok((await send('PUT', {}, at, { phone: '+971501112244' })).statusCode >= 401)
+
+    // HR changes everything, the person is told, and an Owner's card stays with the Owners.
+    assert.equal((await send('PUT', hr, at, { name: 'Omar New Name', title: 'Mortgage Specialist', email: 'omar.new@betterwaymortgages.ae' })).statusCode, 200)
+    const u = q.get<Record<string, string>>(`SELECT name, designation, email FROM users WHERE id = ?`, myId)!
+    assert.deepEqual([u.name, u.designation, u.email], ['Omar New Name', 'Mortgage Specialist', 'advisor1@betterwaymortgages.ae'], 'the sign-in address never changes from here')
+    assert.match(q.val<string>(`SELECT body FROM notifications WHERE user_id = ? AND title = 'Your business card was changed' ORDER BY id DESC LIMIT 1`, myId) ?? '', /changed your name, job title and e-mail address/)
+    assert.equal((await cardOf(advisor)).mine, true, 'it is still my card')
+    assert.equal((await get({}, `/api/v1/public/card/${me.slug}`)).json().card.nameAr, 'عمر', 'the page behind the printed code keeps its address and shows the new details')
+    const boss = (await get(owner, '/api/v1/brand-kit')).json().mine
+    assert.equal((await send('PUT', hr, `/api/v1/brand-kit/${boss}`, { phone: '+971501112255' })).statusCode, 403)
+    assert.equal((await send('PUT', owner, `/api/v1/brand-kit/${boss}`, { phone: '+971501112255' })).statusCode, 200)
+
+    // The staff account changes too: the card follows.
+    assert.equal((await app.inject({ method: 'PATCH', url: `/api/admin/users/${myId}`, headers: owner, payload: { phone: '+971 50 999 0000' } })).statusCode, 200)
+    assert.equal((await cardOf(advisor)).phone.replace(/\D/g, ''), '971509990000')
+
+    // A photo: made smaller, shown everywhere, and the old one is gone.
+    const photo = (w: number, h: number, colour: string) => { const c = createCanvas(w, h), x = c.getContext('2d'); x.fillStyle = colour; x.fillRect(0, 0, w, h); return c.toBuffer('image/jpeg') }
+    const upload = (h: Record<string, string>, file: Buffer, to = at) => send('POST', h, `${to}/photo`, Buffer.concat([Buffer.from('--x\r\nContent-Disposition: form-data; name="file"; filename="me.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'), file, Buffer.from('\r\n--x--\r\n')]), { 'content-type': 'multipart/form-data; boundary=x' })
+    const plain = (await get(advisor, `${at}/badge.png`)).rawPayload
+    const put = await upload(advisor, photo(2400, 1800, '#C02020'))
+    assert.equal(put.statusCode, 200, put.body)
+    const first = put.json().photo as string
+    assert.match(first, /^\/api\/v1\/public\/staff-photo\/[a-f0-9]{32}\.jpg$/)
+    const kept = await get({}, first)
+    assert.equal(kept.headers['content-type'], 'image/jpeg')
+    const keptPicture = await loadImage(kept.rawPayload)
+    assert.deepEqual([keptPicture.width, keptPicture.height], [1080, 810])
+    assert.ok(!(await get(advisor, `${at}/badge.png`)).rawPayload.equals(plain), 'the badge shows the photo')
+    assert.equal((await get({}, `/api/v1/public/card/${me.slug}`)).json().card.photo, first)
+    assert.equal((await get(advisor, '/api/meta')).json().staffPhotos['advisor1@betterwaymortgages.ae'], first)
+    assert.equal((await get(advisor, '/api/v1/bootstrap')).json().photos[myId], first, 'the app shows it next to the name')
+    const second = (await upload(hr, photo(600, 600, '#2040C0'))).json().photo as string
+    assert.notEqual(second, first)
+    assert.equal((await get({}, first)).statusCode, 404, 'the replaced photo is deleted')
+    assert.equal((await upload(manager, photo(600, 600, '#000000'))).statusCode, 403)
+    assert.equal((await upload(advisor, photo(120, 120, '#000000'))).statusCode, 400, 'too small')
+    assert.equal((await upload(advisor, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'))).statusCode, 400)
+    assert.equal((await send('DELETE', advisor, `${at}/photo`)).statusCode, 200)
+    assert.deepEqual([(await cardOf(advisor)).ownPhoto, (await get({}, second)).statusCode], [false, 404])
+
+    // A card for somebody without an account belongs to nobody else, also not to the person who added it.
+    const added = await app.inject({ method: 'POST', url: '/api/digital-cards', headers: hr, payload: { full_name: 'Visiting Consultant', designation: 'Consultant', email: 'visiting@example.com', phone: '+971501239999' } })
+    assert.ok(added.statusCode < 300, added.body)
+    assert.equal(q.val<number>(`SELECT user_id FROM digital_cards WHERE email = 'visiting@example.com'`) ?? null, null)
+    assert.notEqual((await cardOf(hr, (await get(hr, '/api/v1/brand-kit')).json().mine)).email, 'visiting@example.com')
+
     // ---- 6. A partner gets the posts with their own name and client link, and no staff cards ----
     const partner = createRecord(getDef('partner_agencies'), { company_name: 'Test Realty', contact_name: 'Lina Agent', email: 'lina@example.com', phone: '+971501230000', partner_type: 'RERA Agent', status: 'Approved', portal_enabled: true, trade_license: 'T-1' }, SYSTEM_CTX)
     q.run(`UPDATE partner_agencies SET portal_password_hash = ?, status = 'Approved', portal_enabled = 1 WHERE id = ?`, hashPassword('PartnerPass2026!'), partner.id)

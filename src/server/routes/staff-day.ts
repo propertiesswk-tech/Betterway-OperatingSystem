@@ -17,7 +17,8 @@ import { idOf, reqCtx } from './helpers'
 import { BW_ROLE_SENIORITY, isOwnerBwUser, resolveBwRole, type BwRole } from '../../shared/bw-staff-access'
 import { getDutyScheduleForDate } from '../../shared/uae-company-standards'
 import { answeredElsewhere } from '../domain/enquiries'
-import { allTeams, ledUserIds, teamsForUser, type TeamInfo, type TeamMember } from '../domain/teams'
+import { lateArrivals } from '../domain/late-arrivals'
+import { allTeams, ledUserIds, positionLineManagerUserIds, teamsForUser, type TeamInfo, type TeamMember } from '../domain/teams'
 
 // ----------------------------------------------------------------------------- kinds
 export const WORK_KINDS = ['CALL', 'VISIT', 'MEETING', 'BANK', 'DOCS', 'LOGIN', 'FOLLOW_UP', 'ENQUIRY', 'B2B', 'OTHER'] as const
@@ -67,7 +68,7 @@ function teamsForViewer(viewer: SessionUser): TeamInfo[] {
   const own = teamsForUser(viewer.id)
   if (!seesStaffByRole(viewer)) return own
   const ids = new Set(own.map(t => t.id))
-  return [...own, ...allTeams().filter(t => !ids.has(t.id)).map(t => ({ ...t, viewerOversees: true }))]
+  return [...own, ...allTeams().filter(t => !ids.has(t.id) && t.members.length).map(t => ({ ...t, viewerOversees: true }))]
 }
 
 /** Leaders by role, and anyone holding a position that has positions below it, see their people's day. */
@@ -91,7 +92,8 @@ export interface StaffLite {
 /**
  * Staff whose day this viewer may see: themselves, the people holding positions below theirs, and (for leaders by
  * role) everyone junior to them; a manager does not oversee another manager at the same level, and Owners see all
- * staff. A Team Manager who leads a team by position sees that team only. The Owners' own days are never listed.
+ * staff. HR follows up everyone except the Owners and the office admin, the managers included. A Team Manager who
+ * leads a team by position sees that team only. The Owners' own days are never listed.
  */
 export function visibleStaff(viewer: SessionUser): StaffLite[] {
   const rows = q.all<{ id: number; name: string; designation: string | null }>(
@@ -100,6 +102,7 @@ export function visibleStaff(viewer: SessionUser): StaffLite[] {
   const viewerRole = roleOf(viewer)
   const viewerRank = viewerRole ? BW_ROLE_SENIORITY[viewerRole] : 0
   const led = ledUserIds(viewer.id)
+  const bosses = positionLineManagerUserIds(viewer.id)
   const byRole = seesStaffByRole(viewer, led)
   const out: StaffLite[] = []
   for (const r of rows) {
@@ -112,7 +115,11 @@ export function visibleStaff(viewer: SessionUser): StaffLite[] {
     const u = loadUser(Number(r.id))
     const role = u ? (u.isOwner ? 'OWNER' : resolveBwRole(u)) : null
     if (!role || role === 'OWNER') continue
-    if (!inTeam && viewerRole !== 'OWNER' && BW_ROLE_SENIORITY[role] >= viewerRank) continue
+    // Somebody who leads a group with their own manager in it does not see the manager's day.
+    if (inTeam && !byRole && BW_ROLE_SENIORITY[role] > viewerRank && bosses.has(Number(r.id))) continue
+    if (viewerRole === 'HR_MANAGER') {
+      if (role === 'OFFICE_ADMIN') continue
+    } else if (!inTeam && viewerRole !== 'OWNER' && BW_ROLE_SENIORITY[role] >= viewerRank) continue
     out.push({ id: Number(r.id), name: r.name, designation: r.designation || '', role })
   }
   return out
@@ -479,15 +486,7 @@ export function attendanceFor(userId: number, date: string) {
         date,
       )
     : undefined
-  const late = empId
-    ? Number(
-        q.val<number>(
-          `SELECT MAX(COALESCE(late_minutes, 0)) FROM attendance_events WHERE employee_id = ? AND work_date = ? AND deleted_at IS NULL`,
-          empId,
-          date,
-        ) ?? 0,
-      )
-    : 0
+  const late = empId ? (lateArrivals(date, date, Number(empId)).get(`${empId}|${date}`) ?? 0) : 0
   const closeRaw = q.val<string>(`SELECT value FROM settings WHERE key = ?`, `daily_close:${date}:${userId}`)
   return {
     checkIn: hhmm(att?.check_in),

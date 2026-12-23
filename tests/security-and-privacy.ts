@@ -83,7 +83,7 @@ try {
     // 4. A public business card shows only the card, and closes when it is switched off.
     const open = await app.inject({ method: 'GET', url: '/api/v1/public/card/test-card' })
     assert.equal(open.statusCode, 200)
-    assert.deepEqual(Object.keys(JSON.parse(open.body).card).sort(), ['email', 'name', 'phone', 'photo', 'slug', 'title'])
+    assert.deepEqual(Object.keys(JSON.parse(open.body).card).sort(), ['email', 'linkedin', 'name', 'nameAr', 'phone', 'photo', 'slug', 'title'])
     q.run(`UPDATE digital_cards SET active = 0 WHERE slug = 'test-card'`)
     assert.equal((await app.inject({ method: 'GET', url: '/api/v1/public/card/test-card' })).statusCode, 404)
     assert.equal((await app.inject({ method: 'GET', url: '/api/v1/public/vcard/test-card' })).statusCode, 404)

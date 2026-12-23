@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlarmClock, AlertTriangle, Bell, BellRing, CheckCheck, ClipboardList, Crown, Info, MessagesSquare, Siren, type LucideIcon } from 'lucide-react';
+import { AlarmClock, AlertTriangle, Bell, BellRing, CheckCheck, ClipboardList, Crown, Info, MessageCircleQuestion, MessagesSquare, Siren, type LucideIcon } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
 import { fmtRelativeTime } from '../lib/format';
 import { announceLiveData } from '../lib/live';
@@ -31,6 +31,10 @@ const KIND_STYLE: Record<string, KindStyle> = {
   sos: { label: 'Urgent', icon: Siren, tone: 'red' },
   enquiry: { label: 'New enquiry', icon: MessagesSquare, tone: 'emerald' },
   enquiry_late: { label: 'Still waiting for an answer', icon: AlarmClock, tone: 'red' },
+  question: { label: 'Question for you', icon: MessageCircleQuestion, tone: 'emerald' },
+  answer: { label: 'Answer', icon: MessageCircleQuestion, tone: 'emerald' },
+  question_late: { label: 'Still waiting for an answer', icon: AlarmClock, tone: 'red' },
+  group: { label: 'Case group', icon: MessagesSquare, tone: 'emerald' },
   info: { label: 'Notification', icon: Info, tone: 'navy' },
 };
 

@@ -14,6 +14,7 @@ import {
 } from '../../shared/rbac-matrix'
 import { CONNECTOR_SECTIONS } from '../integrations/connectors'
 import { safeFetch } from '../lib/net-guard'
+import { identityOf, spreadIdentity } from '../lib/staff-identity'
 import { dailyBackupStorageReady, lastDailyBackupAt } from '../domain/daily-backup'
 import { buildMasterBackupWorkbook } from '../domain/master-workbook'
 import { MASK } from '../engine'
@@ -232,23 +233,25 @@ export const adminRoutes: FastifyPluginAsync = async app => {
     const id = idOf((req.params as { id: string }).id)
     const b = body<{ active?: boolean; designation?: string; phone?: string; resetPassword?: string }>(req)
     const patchHash = b.resetPassword ? (validatePasswordStrength(b.resetPassword), hashPassword(b.resetPassword)) : null
+    const before = q.get<{ name: string; designation: string | null; phone: string | null }>(`SELECT name, designation, phone FROM users WHERE id = ? AND deleted_at IS NULL`, id)
     q.run(
       `UPDATE users
        SET active = COALESCE(?, active),
            designation = COALESCE(?, designation),
            phone = COALESCE(?, phone),
            password_hash = COALESCE(?, password_hash),
-           must_change_password = CASE WHEN ? IS NOT NULL THEN 1 ELSE must_change_password END,
+           must_change_password = COALESCE(?, must_change_password),
            updated_at = ?
        WHERE id = ? AND deleted_at IS NULL`,
       b.active === undefined ? null : b.active ? 1 : 0,
       b.designation ?? null,
       b.phone ?? null,
       patchHash,
-      patchHash,
+      patchHash ? 1 : null,
       nowIso(),
       id,
     )
+    if (before) spreadIdentity('users', id, { title: b.designation, phone: b.phone }, { title: before.designation ?? '', phone: before.phone ?? '' })
     logAudit(reqCtx(req), 'users', id, 'update')
     return { ok: true }
   })
@@ -548,31 +551,21 @@ export const adminRoutes: FastifyPluginAsync = async app => {
       }
     }
 
-    // Keep linked employee and digital card synchronized so UI reflects edits everywhere
-    q.run(
-      `UPDATE employees
-       SET name = ?, email = ?, designation = ?, phone = ?, status = ?, updated_at = ?
-       WHERE user_id = ? AND deleted_at IS NULL`,
-      nextName,
-      nextEmail,
-      nextTitle,
-      nextPhone,
-      nextActive ? 'Active' : 'Inactive',
-      now,
-      id,
-    )
-    q.run(
-      `UPDATE digital_cards
-       SET full_name = ?, email = ?, designation = ?, phone = ?, active = ?, updated_at = ?
-       WHERE user_id = ? AND deleted_at IS NULL`,
-      nextName,
-      nextEmail,
-      nextTitle,
-      nextPhone || '+971 55 155 4680',
-      nextActive ? 1 : 0,
-      now,
-      id,
-    )
+    // The staff file and the business card follow. A card can carry another e-mail address than the sign-in: that one stays.
+    spreadIdentity('users', id, { name: nextName, title: nextTitle, phone: nextPhone }, identityOf('users', existing))
+    const oldEmail = String(existing.email || '').trim().toLowerCase()
+    for (const place of ['employees', 'digital_cards'])
+      q.run(
+        `UPDATE ${place} SET email = CASE WHEN lower(COALESCE(email, '')) IN (?, '') THEN ? ELSE email END, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL`,
+        oldEmail,
+        nextEmail,
+        now,
+        id,
+      )
+    if (nextActive !== Boolean(existing.active)) {
+      q.run(`UPDATE employees SET status = ?, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL`, nextActive ? 'Active' : 'Inactive', now, id)
+      q.run(`UPDATE digital_cards SET active = ?, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL`, nextActive ? 1 : 0, now, id)
+    }
 
     logAudit(
       reqCtx(req),

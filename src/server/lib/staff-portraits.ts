@@ -179,3 +179,7 @@ export function resolveServerStaffPortrait(opts: {
 
   return null
 }
+
+/** The photo on a person's business card: the one they uploaded, else the one that came with the system. */
+export const cardPhoto = (c: { photo_stored?: string | null; portrait_url?: string | null; full_name?: string | null; email?: string | null }): string =>
+  resolveServerStaffPortrait({ explicitPhoto: c.photo_stored || c.portrait_url, name: c.full_name, email: c.email })?.portraitUrl ?? ''

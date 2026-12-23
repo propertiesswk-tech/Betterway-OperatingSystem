@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { DayPicker } from '@/components/day-picker';
+import { AskForm, PersonPipelineSection } from '@/components/follow-up';
 import { Choice, Facts, Page, useJob } from '@/components/page';
 import { Badge, Button, Card, Field, KpiTile, Row, SectionHeader, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -79,6 +80,7 @@ export default function PersonScreen() {
   const [type, setType] = useState('all');
   const [shown, setShown] = useState(40);
   const [reporting, setReporting] = useState(false);
+  const [asking, setAsking] = useState(false);
   const from = range === 'own' ? own.from : shiftDate(today, 1 - Number(range));
   const to = range === 'own' ? own.to : today;
   const res = useApi<Activity>(id ? `/team/person/${encodeURIComponent(id)}?from=${from}&to=${to}` : null, {
@@ -123,6 +125,8 @@ export default function PersonScreen() {
 
       {d && s ? (
         <>
+          {!d.self && !asking ? <Button title="Ask for an update" icon="reply" onPress={() => setAsking(true)} /> : null}
+          {asking ? <AskForm person={d.person} onClose={() => setAsking(false)} /> : null}
           {d.canReport && !reporting ? <Button title="Report to the Owners" icon="flag" kind="gold" onPress={() => setReporting(true)} /> : null}
           {reporting ? <ReportForm key={`${d.from}-${d.to}`} d={d} onClose={() => setReporting(false)} /> : null}
 
@@ -140,6 +144,8 @@ export default function PersonScreen() {
             </Card>
           ) : null}
 
+          <PersonPipelineSection person={d.person} />
+
           <Row style={{ flexWrap: 'wrap', gap: space.md, alignItems: 'stretch' }}>
             <KpiTile icon="clock" label="Days at work" value={`${s.daysIn}/${s.workingDays}`} hint={s.daysLate ? `Late ${n(s.daysLate, 'day')}, ${s.lateMinutes} min` : 'Never late'} tone={s.daysLate ? t.warning : t.success} />
             <KpiTile icon="call" label="Calls" value={String(s.calls)} hint={`${s.callsConnected} answered`} />
@@ -152,7 +158,7 @@ export default function PersonScreen() {
           </Row>
 
           <Card style={{ gap: space.sm }}>
-            <Txt variant="bodyStrong">Open now</Txt>
+            <Txt variant="bodyStrong">In numbers</Txt>
             <Facts
               items={[
                 ['Follow-ups past the date', d.open.followUpsOverdue],

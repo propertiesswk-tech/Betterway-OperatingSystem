@@ -33,6 +33,10 @@ function alertLook(n: NotificationItem, dark: boolean): { label: string; icon: I
   if (n.severity === 'warning') return { label: 'ACTION', icon: 'warning', accent: dark ? '#fbbf24' : '#b45309', pill: '#b45309' };
   const green = dark ? '#3fc79e' : '#0e6954';
   if (n.kind === 'task') return { label: 'TASK', icon: 'tasks', accent: green, pill: '#0e6954' };
+  if (n.kind === 'question' || n.kind === 'answer') return { label: n.kind.toUpperCase(), icon: 'reply', accent: green, pill: '#0e6954' };
+  if (n.kind === 'group') return { label: 'CASE GROUP', icon: 'team', accent: green, pill: '#0e6954' };
+  if (n.kind === 'enquiry') return { label: 'ENQUIRY', icon: 'reply', accent: green, pill: '#0e6954' };
+  if (n.kind === 'question_late' || n.kind === 'enquiry_late') return { label: 'NOT ANSWERED', icon: 'clock', accent: dark ? '#f87171' : '#dc2626', pill: '#dc2626' };
   if (n.kind === 'approval') return { label: 'APPROVAL', icon: 'approvals', accent: green, pill: '#0e6954' };
   return { label: 'UPDATE', icon: 'bell', accent: green, pill: '#0e6954' };
 }

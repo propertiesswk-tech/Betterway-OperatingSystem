@@ -139,6 +139,7 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
   'sb-pin-my-expenses': Wallet,
   // Leads & Cases
   'sb-mw-pipeline': Workflow,
+  'sb-mw-case-groups': MessagesSquare,
   'sb-crm-cold-calling': PhoneCall,
   'sb-crm-calling-lists': ListChecks,
   'sb-crm-ledger': Inbox,
@@ -179,6 +180,7 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
   'sb-hr-desk': CalendarDays,
   'sb-op-positions': Network,
   'sb-hr-attendance-sheet': CalendarCheck,
+  'sb-hr-pay-salaries': Banknote,
   'sb-op-reception-qr': QrCode,
   'sb-op-field-visits': MapPin,
   'sb-hr-warnings': ShieldAlert,
@@ -259,6 +261,14 @@ export const QUICK_CREATE: QuickCreateItem[] = [
     subtitle: 'Open a case file',
     path: '/e/mortgage_cases/new',
     icon: Briefcase,
+  },
+  {
+    id: 'qc-team',
+    label: 'New Team',
+    subtitle: 'Tap the leader, then the people',
+    path: '/my-team?tab=teams&new=1',
+    icon: Users,
+    requiredPermission: 'governance.hr_360_dossiers',
   },
   {
     id: 'qc-leave',

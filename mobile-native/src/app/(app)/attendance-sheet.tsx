@@ -19,9 +19,10 @@ type Sheet = {
   seesPay: boolean;
   policy: AttendancePolicy;
   rows: MonthRow[];
-  totals: { present: number; late: number; absent: number; paidLeave: number; unpaidLeave: number; hours: number; gross: number; deduction: number; net: number };
+  totals: { present: number; late: number; absent: number; paidLeave: number; unpaidLeave: number; hours: number; gross: number; deduction: number; added: number; takenOff: number; net: number };
 };
-const aed = (n: number) => `AED ${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+const plain = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const aed = (n: number) => `AED ${plain(n)}`;
 const markLabel = (m: string) => (m === 'Remote' ? 'Working from home' : m === 'Field Bank Visit' ? 'Bank or client visit' : m);
 const monthLabel = (m: string) => new Date(`${m}-15T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 function shiftMonth(m: string, n: number): string {
@@ -60,7 +61,7 @@ export default function AttendanceSheetScreen() {
           <KpiTile icon="checkCircle" label="Days present" value={String(d.totals.present)} hint={`${d.totals.hours} hours`} tone={t.success} />
           <KpiTile icon="clock" label="Late" value={String(d.totals.late)} tone={t.warning} />
           <KpiTile icon="warning" label="Absent" value={String(d.totals.absent)} hint={`${d.totals.unpaidLeave} unpaid leave`} tone={t.danger} />
-          {d.seesPay ? <KpiTile icon="money" label="Deduction" value={aed(d.totals.deduction)} hint={`To pay ${aed(d.totals.net)}`} /> : <KpiTile icon="calendar" label="Paid leave" value={String(d.totals.paidLeave)} />}
+          {d.seesPay ? <KpiTile icon="money" label="Taken off for days, AED" value={plain(d.totals.deduction)} hint={`To pay ${aed(d.totals.net)}`} /> : <KpiTile icon="calendar" label="Paid leave" value={String(d.totals.paidLeave)} />}
         </Row>
       ) : null}
 
@@ -164,7 +165,7 @@ function PersonMonth({ d, r, reload, onBack }: { d: Sheet; r: MonthRow; reload: 
             ['Paid leave', r.paidLeave],
             ['Unpaid leave', r.unpaidLeave],
             ['Hours at work', r.hours],
-            ...(r.gross ? ([['Salary', aed(r.gross)], ['Deduction', r.noRecord ? 'Check the days first' : aed(r.deduction)], ['To pay', aed(r.net)]] as const) : []),
+            ...(r.gross ? ([['Salary', aed(r.gross)], ['Taken off for days', r.noRecord && !r.deduction && r.payStatus === 'To check' ? 'Check the days first' : aed(r.deduction)], ...(r.added ? [['Added', aed(r.added)] as const] : []), ...(r.takenOff ? [['Taken off', aed(r.takenOff)] as const] : []), [r.payStatus === 'Paid' ? 'Paid' : 'To pay', aed(r.net)]] as const) : []),
           ]}
         />
       </Card>

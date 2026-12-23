@@ -3,17 +3,20 @@ import type { FastifyPluginAsync } from 'fastify'
 import { inDemo, q } from '../db'
 import { audit, createRecord, getDef } from '../engine'
 import { BW_STAFF_ACCOUNTS, isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
-import { calculateUaeEosbGratuity, generateMohreWpsSif, isValidUaeIban } from '../../shared/mortgage/statutory'
+import { calculateUaeEosbGratuity } from '../../shared/mortgage/statutory'
 import { evaluateDubaiArrival, getDutyScheduleForDate, isWithinDubaiDutyHours } from '../../shared/uae-company-standards'
 import { pgPubSub } from '../lib/pg-pubsub'
 import { notifyLeadership } from '../notify'
 import { hmacWithAppSecret, loadSettings } from '../settings'
+import { BW_COMPANY_PHONE } from '../../shared/corporate-footer'
 import { bad, forbidden, fromCents, notFound, nowIso, todayStr } from '../util'
 import { extractProxyClientIp } from '../app'
 import { assertRbacPermission } from '../lib/rbac-enforce'
 import { recordAttendance } from './mobile-v1'
 import { importLegacyOfficePapers, warningsFor } from './office-records'
+import { bankFile } from '../domain/salaries'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
+import { monthOf, payerOf } from './salaries'
 
 const OUD_METHA_LAT = 25.2397
 const OUD_METHA_LNG = 55.3119
@@ -184,57 +187,17 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
     need(req, 'hr', 'view')
     const employees = q.all(
       `SELECT id, emp_no, name, designation, bank_routing_code, bank_iban, mol_person_id, basic_salary, housing_allowance, transport_allowance, other_allowance, status
-       FROM employees WHERE deleted_at IS NULL AND COALESCE(status, 'Active') IN ('Active', 'Probation') ORDER BY id ASC`,
+       FROM employees WHERE deleted_at IS NULL AND COALESCE(status, 'Active') IN ('Active', 'On leave', 'Probation') ORDER BY name`,
     )
     return { ok: true, employees }
   })
 
   app.get('/api/hr/wps/sif', async (req, reply) => {
     need(req, 'hr', 'export')
-    const query = (req.query ?? {}) as { month?: string }
-    const periodYm = query.month || todayStr().slice(0, 7)
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodYm)) throw bad('Choose the salary month as YYYY-MM')
-    const settings = loadSettings()
-    const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '')
-    const employerId = digits(settings.wps_employer_id)
-    const employerRouting = digits(settings.hr_wps_bank_routing || settings.wps_bank_routing)
-    const rows = q.all<Record<string, any>>(
-      `SELECT id, emp_no, name, mol_person_id, bank_routing_code, bank_iban, basic_salary, housing_allowance, transport_allowance, other_allowance
-       FROM employees WHERE deleted_at IS NULL AND COALESCE(status, 'Active') IN ('Active', 'Probation', 'On leave') ORDER BY id`,
-    )
-    // A wrong or made-up number would be rejected by the bank or pay the wrong account, so nothing is filled in here.
-    const missing: string[] = []
-    if (employerId.length < 1 || employerId.length > 13) missing.push('the company’s MOHRE employer number (Admin, HR settings)')
-    if (employerRouting.length !== 9) missing.push('the company bank’s 9-digit routing code (Admin, HR settings)')
-    const paid = rows.filter(r => Number(r.basic_salary || 0) + Number(r.housing_allowance || 0) + Number(r.transport_allowance || 0) + Number(r.other_allowance || 0) > 0)
-    for (const r of paid) {
-      const gaps = [
-        digits(r.mol_person_id).length === 14 ? '' : 'MOHRE person number (14 digits)',
-        digits(r.bank_routing_code).length === 9 ? '' : 'bank routing code (9 digits)',
-        isValidUaeIban(String(r.bank_iban || '')) ? '' : 'IBAN',
-      ].filter(Boolean)
-      if (gaps.length) missing.push(`${r.name}: ${gaps.join(', ')}`)
-    }
-    if (!paid.length) missing.push('at least one employee with a salary')
-    if (missing.length) throw bad(`The salary file cannot be made yet. Add: ${missing.join('; ')}.`)
-    const sif = generateMohreWpsSif(
-      employerId.padStart(13, '0'),
-      periodYm,
-      paid.map(r => ({
-        molId: digits(r.mol_person_id),
-        routingCode: digits(r.bank_routing_code),
-        iban: String(r.bank_iban).replace(/\s+/g, '').toUpperCase(),
-        fixedAed: fromCents(Number(r.basic_salary || 0) + Number(r.housing_allowance || 0) + Number(r.transport_allowance || 0) + Number(r.other_allowance || 0)),
-        variableAed: 0,
-      })),
-      employerRouting,
-    )
-    logAudit(reqCtx(req), 'employees', 0, 'wps_file', { period: periodYm, employees: paid.length })
-    const stamp = new Date(Date.now() + 4 * 3600_000).toISOString().replace(/\D/g, '').slice(2, 14)
-    reply
-      .header('content-type', 'text/plain; charset=utf-8')
-      .header('content-disposition', `attachment; filename="${employerId.padStart(13, '0')}${stamp}.SIF"`)
-    return sif
+    // The same file as on Pay Salaries: approved salaries, with the amounts on the payslips.
+    const f = bankFile(monthOf((req.query as { month?: string }).month), payerOf(req), reqCtx(req))
+    reply.header('content-type', 'text/plain; charset=utf-8').header('content-disposition', `attachment; filename="${f.name}"`)
+    return f.content
   })
 
   app.post('/api/hr/eosb', async req => {
@@ -475,16 +438,25 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
     // A card is a public page in the company's name, so only Owners, Office Admin and HR issue one.
     assertRbacPermission(req.user, 'governance.hr_360_dossiers')
     const b = body<Record<string, any>>(req)
+    const email = String(b.email || '').trim().toLowerCase()
+    // Without an account the card stands on its own: it never belongs to the person who adds it.
+    const owner = Number(b.user_id) || q.get<{ id: number }>(`SELECT id FROM users WHERE lower(email) = ? AND email <> '' AND deleted_at IS NULL AND party_id IS NULL`, email)?.id
+    const name = String(b.full_name || '').trim()
+    if (!name) throw bad('Enter the name of the person')
+    if (owner && q.get(`SELECT id FROM digital_cards WHERE user_id = ? AND deleted_at IS NULL`, owner)) throw bad(`${name} already has a card. Choose the person in the list and press “Edit details”.`)
+    const base = String(b.slug || b.card_slug || name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'card'
+    const slug = q.get(`SELECT id FROM digital_cards WHERE lower(slug) = ?`, base) ? `${base}-${Date.now().toString(36)}` : base
     const rec = createRecord(
       getDef('digital_cards'),
       {
-        slug: b.slug || b.card_slug || `bw-${req.user!.id}-${Date.now()}`,
-        user_id: Number(b.user_id || req.user!.id),
-        full_name: b.full_name || req.user!.name,
+        slug,
+        user_id: owner ?? null,
+        full_name: name,
         designation: b.designation || 'Mortgage Advisor',
-        email: b.email || req.user!.email,
-        phone: b.phone || '+971 55 155 4680',
+        email,
+        phone: b.phone || BW_COMPANY_PHONE,
         active: true,
+        vcard_enabled: true,
       },
       reqCtx(req),
     )

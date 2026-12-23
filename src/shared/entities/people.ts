@@ -1,4 +1,5 @@
 import type { EntityDef } from '../types'
+import { PAY_METHODS } from '../salary'
 import { T, TA, I, N, M, P, B, E, PH, S, R, D, DT, J } from '../dsl'
 
 export const WARNING_LEVELS = [
@@ -33,6 +34,7 @@ export const people: EntityDef[] = [
       R('manager_id', 'Reports to', 'employees'),
       S('status', 'Status', ['Active', 'On leave', 'Probation', 'Resigned', 'Terminated'], { default: 'Active', list: true }),
       D('join_date', 'Join date', { list: true }),
+      D('last_day', 'Last working day', { help: 'For someone who leaves. Days after it are not paid, and the last salary is counted up to this day.' }),
       S('contract_type', 'Contract', ['Limited', 'Part-time', 'Contractor', 'Unlimited'], {
         help: 'UAE law allows fixed-term contracts only. Change any older unlimited contract to a limited one.',
       }),
@@ -222,7 +224,7 @@ export const people: EntityDef[] = [
     readonlyApi: true,
     fields: [
       T('doc_no', 'Document no.', { readonly: true, list: true, search: true, section: 'HR document' }),
-      S('kind', 'Kind', ['Salary certificate', 'Commission slip'], { required: true, list: true }),
+      S('kind', 'Kind', ['Salary certificate', 'Commission slip', 'Payslip'], { required: true, list: true }),
       R('employee_id', 'Employee', 'employees', { required: true, list: true }),
       D('issue_date', 'Issue date', { required: true, list: true }),
       D('period_from', 'Period from'),
@@ -286,17 +288,34 @@ export const people: EntityDef[] = [
     panel: true,
     statusField: 'status',
     print: 'payslip',
+    // Made, approved and paid on Pay Salaries only, so that every figure follows the attendance sheet.
+    readonlyApi: true,
+    noDelete: true,
     fields: [
       R('employee_id', 'Employee', 'employees', { required: true, list: true, section: 'Payslip' }),
-      T('period', 'Period (YYYY-MM)', { required: true, list: true }),
-      M('basic', 'Basic', { list: true }),
-      M('allowances', 'Allowances'),
-      M('overtime', 'Overtime'),
-      M('deductions', 'Deductions'),
-      M('net_pay', 'Net pay', { computed: true, list: true }),
-      N('unpaid_days', 'Unpaid leave days'),
+      T('period', 'Month (YYYY-MM)', { required: true, list: true }),
+      T('slip_key', 'Person and month', { unique: true, hidden: true }),
+      M('basic', 'Basic salary', { list: true }),
+      M('housing', 'Housing'),
+      M('transport', 'Transport'),
+      M('other_pay', 'Other allowances'),
+      M('allowances', 'All allowances'),
+      M('overtime', 'Added (overtime, bonus, commission)'),
+      M('attendance_deduction', 'Taken off for days not paid'),
+      M('deductions', 'Everything taken off'),
+      M('net_pay', 'Paid to the person', { computed: true, list: true }),
+      N('unpaid_days', 'Days not paid'),
+      T('days_why', 'Why days are not paid'),
+      I('working_days', 'Working days in the month'),
+      I('late_rule', 'Late days for one day of pay', { hidden: true }),
+      J('lines', 'Added and taken off', { hidden: true }),
+      S('method', 'Paid by', [...PAY_METHODS], { default: PAY_METHODS[0] }),
+      T('reference', 'Bank reference'),
       S('status', 'Status', ['Draft', 'Approved', 'Paid'], { default: 'Draft', list: true }),
-      D('paid_on', 'Paid on'),
+      R('approved_by_id', 'Approved by', 'users'),
+      R('paid_by_id', 'Paid by', 'users'),
+      D('paid_on', 'Paid on', { list: true }),
+      R('document_id', 'Payslip document', 'hr_documents', { hidden: true }),
       TA('notes', 'Notes'),
     ],
     defaultSort: { field: 'period', dir: 'desc' },

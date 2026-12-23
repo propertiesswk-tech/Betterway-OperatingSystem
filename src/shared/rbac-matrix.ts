@@ -1,5 +1,5 @@
 /**
- * Betterway Mortgage Broker L.L.C — 7 Corporate Roles × 40 Granular Permissions RBAC Matrix
+ * Betterway Mortgage Broker L.L.C — 7 Corporate Roles × Granular Permissions RBAC Matrix
  *
  * The access policy is fixed here, in code. Nothing saved in the database can add or remove access: a person's role
  * decides their department, and the department decides what they open, in the OS and in the phone app alike.
@@ -435,8 +435,15 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     key: 'governance.wps_payroll_eosb',
     moduleId: 'owner_hr_governance',
     label: 'Monthly salaries (WPS) and end-of-service pay',
-    description: 'The salary file for the bank and the end-of-service amount.',
+    description: 'See every salary, the salary file for the bank and the end-of-service amount.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER'],
+  },
+  {
+    key: 'governance.salaries_pay',
+    moduleId: 'owner_hr_governance',
+    label: 'Approve and pay salaries',
+    description: 'Check, approve and pay the monthly salaries. Only an Owner pays an Owner or HR.',
+    defaultRoles: ['OWNER', 'HR_MANAGER'],
   },
   {
     key: 'governance.field_gps_monitor',
@@ -734,6 +741,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
 
   // Leads & Cases
   'sb-mw-pipeline': ['pipeline.stage_advance', 'cases.login_view_all'],
+  'sb-mw-case-groups': [],
   'sb-crm-cold-calling': 'crm.cold_calling_desk',
   'sb-crm-calling-lists': 'crm.calling_lists_manage',
   'sb-crm-ledger': ['crm.leads_create_edit', 'crm.leads_view_all'],
@@ -778,6 +786,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'sb-op-positions': 'governance.hr_360_dossiers',
   // Everyone sees their own month; leaders see their people (the server decides).
   'sb-hr-attendance-sheet': [],
+  'sb-hr-pay-salaries': 'governance.wps_payroll_eosb',
   'sb-op-reception-qr': ['governance.hr_360_dossiers', 'governance.admin_console'],
   'sb-op-field-visits': ['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'],
   // Everyone reads and accepts their own; only HR, Office Admin and Owners see all and write one.
@@ -890,6 +899,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
   // HR, Team & Field
   { prefix: '/company-vault', permission: ['governance.company_staff_vault', 'governance.hr_360_dossiers', 'governance.admin_console'] },
   { prefix: '/hr/wps', permission: 'governance.wps_payroll_eosb' },
+  { prefix: '/pay-salaries', permission: 'governance.wps_payroll_eosb' },
   { prefix: '/team', permission: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'] },
   { prefix: '/field-live', permission: 'governance.field_gps_monitor' },
   { prefix: '/field-duty', permission: ['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'] },
@@ -928,6 +938,7 @@ const ALWAYS_ALLOWED_PREFIXES = [
   '/home',
   '/my-team',
   '/team-leads',
+  '/case-groups',
   '/daily-work',
   '/my-expenses',
   '/attendance-sheet',

@@ -98,6 +98,17 @@ export default function TaskScreen() {
             </Card>
           ) : null}
 
+          {task.group_id ? (
+            <Card padded={false} style={{ marginTop: space.md }}>
+              <ListRow
+                left={<IconBubble name="team" color={t.brand} />}
+                title="Open the group"
+                subtitle={task.group_title}
+                onPress={() => router.push({ pathname: '/case-group/[id]', params: { id: task.group_id! } })}
+              />
+            </Card>
+          ) : null}
+
           <RecordFiles type="task" id={task.id} />
         </>
       )}

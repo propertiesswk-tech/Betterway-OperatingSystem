@@ -354,3 +354,10 @@ export async function uploadReceipt(kind: 'company' | 'staff', id: number, file:
   appendPickedFile(form, file);
   await postMultipart(`/api/v1/expenses/${kind}/${id}/receipt`, form);
 }
+
+/** The photo on a business card. The server turns it the right way up and makes it smaller. */
+export async function uploadCardPhoto(slug: string, file: PickedMobileFile): Promise<void> {
+  const form = new FormData();
+  appendPickedFile(form, file);
+  await postMultipart(`/api/v1/brand-kit/${encodeURIComponent(slug)}/photo`, form);
+}

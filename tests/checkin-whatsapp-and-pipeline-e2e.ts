@@ -203,6 +203,28 @@ try {
         headers: advisor.headers,
       })
       assert.equal(afterOut.json().checkedOutToday, true)
+
+      // ---- Back from a visit: on duty again, not late again, and the same scan sent twice counts once ----
+      const punch = (payload: object) => app.inject({ method: 'POST', url: '/api/v1/attendance/checkin', headers: advisor.headers, payload })
+      const today = async () => (await app.inject({ method: 'GET', url: '/api/v1/attendance/checkin', headers: advisor.headers })).json()
+      const wifi = { action: 'wifi_checkin', localIp: '10.255.254.44' }
+      const emp = q.get<{ id: number }>(`SELECT id FROM employees WHERE user_id = (SELECT id FROM users WHERE email = 'advisor1@betterwaymortgages.ae')`)!.id
+      q.run(`UPDATE attendance_events SET late_minutes = 7 WHERE employee_id = ? AND check_out_at IS NULL`, emp)
+      q.run(`UPDATE attendance SET status = 'Late' WHERE employee_id = ?`, emp)
+      assert.equal((await punch(wifi)).json().lateMinutes, 7, 'the first arrival of the day stays the one that counts')
+      const back = await today()
+      assert.equal(back.checkedOutToday, false, 'on duty again')
+      assert.deepEqual([back.events.length, back.events.at(-1).late_minutes, back.events.at(-1).duty_status], [3, 0, 'On Duty'])
+      assert.equal((await punch(wifi)).statusCode, 200, 'the second of two equal scans is answered like the first')
+      assert.equal((await today()).events.length, 3, 'and is not written again')
+      // A record from before this rule, with a wrong "late" on the way back, no longer changes the sheet or the salary.
+      q.run(`UPDATE attendance_events SET late_minutes = 156 WHERE id = ?`, Number(back.events.at(-1).id))
+      const { lateArrivals } = await import('../src/server/domain/late-arrivals')
+      assert.equal(lateArrivals(back.today, back.today, emp).get(`${emp}|${back.today}`), 7)
+      const month = (await import('../src/server/domain/attendance-month')).attendanceMonth(back.today.slice(0, 7), { employeeIds: new Set([emp]) })
+      assert.ok([0, 7].includes(month[0]!.days.find((d: any) => d.date === back.today)!.lateMinutes), 'a day off is never late')
+      assert.equal((await punch({ action: 'checkout' })).json().eventKind, 'CHECK_OUT')
+      assert.equal((await today()).checkedOutToday, true)
     }
 
     // =========================================================================

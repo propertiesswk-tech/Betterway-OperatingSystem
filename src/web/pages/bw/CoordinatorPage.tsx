@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   Building2,
@@ -762,6 +762,8 @@ export function CoordinatorPage() {
               }
               subtitle={`${activeCase.propertyDetails?.community || 'Dubai'} · Loan ${fmtMoney(activeCase.propertyDetails?.requestedLoanAed || 0)} / Value ${fmtMoney(activeCase.propertyDetails?.propertyValueAed || 0)}`}
               actions={
+                <>
+                <Link to={`/case-groups?ref=${encodeURIComponent(activeCase.permanentRef || activeCase.refId)}`} className="inline-flex h-8 items-center rounded-lg border border-[var(--bwos-border,rgba(7,14,26,0.12))] px-3 text-xs font-semibold hover:bg-[var(--bwos-surface-2,#F6F4EF)]">Group</Link>
                 <select
                   value={activeCase.pipelineStage}
                   onChange={(e) => advanceStage(activeCase, e.target.value)}
@@ -774,6 +776,7 @@ export function CoordinatorPage() {
                     </option>
                   ))}
                 </select>
+                </>
               }
             >
               {/* Smart Next-Step Guidance Banner */}

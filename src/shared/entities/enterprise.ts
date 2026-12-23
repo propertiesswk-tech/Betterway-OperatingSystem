@@ -173,7 +173,7 @@ export const enterprise: EntityDef[] = [
     panel: true,
     fields: [
       T('slug', 'Web address ending', { required: true, unique: true, list: true, search: true, section: 'Card Identity' }),
-      R('user_id', 'Staff User', 'users', { required: true, list: true }),
+      R('user_id', 'Staff User', 'users', { list: true, help: 'Empty for somebody without an account.' }),
       T('full_name', 'Full Name', { required: true, list: true, search: true }),
       T('name_ar', 'Arabic Name'),
       T('designation', 'Designation', { required: true, list: true }),

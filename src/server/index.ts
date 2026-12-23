@@ -6,6 +6,8 @@ import { buildApp } from './app'
 import { triggerBackgroundCbuaeSync } from './domain/live-rates-db'
 import { registerScheduledJob, startScheduler, stopScheduler } from './scheduler'
 import { remindUnansweredEnquiries } from './domain/enquiries'
+import { remindGroupFollowUps } from './domain/case-groups'
+import { remindStaffQuestions } from './domain/staff-follow-up'
 import { sendAttendanceAlerts } from './domain/attendance-alerts'
 import { runBankFormsCheck } from './routes/bank-forms'
 import { runRatesUpdateIfDue } from './routes/rates'
@@ -58,10 +60,11 @@ async function main() {
     startJobWatch()
     const schedStarted = startScheduler()
     // Every minute: anyone who wrote to us an hour ago and has no answer yet is brought up again, and an hour after
-    // the office opens each leader hears who is not in.
+    // the office opens each leader hears who is not in. Questions to staff and the follow-ups of
+    // case groups are brought up again when they are due or late.
     if (schedStarted) {
       minuteTimer = setInterval(() => {
-        for (const job of [remindUnansweredEnquiries, sendAttendanceAlerts]) {
+        for (const job of [remindUnansweredEnquiries, sendAttendanceAlerts, remindStaffQuestions, remindGroupFollowUps]) {
           try {
             job()
           } catch (err) {

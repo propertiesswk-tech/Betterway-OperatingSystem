@@ -819,7 +819,8 @@ export function SirenDetailHeader({
           onPress={() => {
             tap();
             if (onBack) onBack();
-            else router.back();
+            else if (router.canGoBack()) router.back();
+            else router.replace('/');
           }}
           style={({ pressed }) => [styles.detailCircleBtn, pressed && { opacity: 0.82, transform: [{ scale: 0.95 }] }]}>
           <Icon name="back" size={19} color="#070E1A" />

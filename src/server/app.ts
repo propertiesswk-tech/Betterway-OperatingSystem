@@ -80,6 +80,9 @@ import { attendanceSheetRoutes } from './routes/attendance-sheet'
 import { callingListRoutes } from './routes/calling-lists'
 import { brandKitRoutes } from './routes/brand-kit'
 import { enquiryDeskRoutes } from './routes/enquiry-desk'
+import { salariesRoutes } from './routes/salaries'
+import { caseGroupRoutes } from './routes/case-groups'
+import { staffFollowUpRoutes } from './routes/staff-follow-up'
 import { staffMoneyRoutes } from './routes/staff-money'
 import { teamDeskRoutes } from './routes/team-desk'
 import { permanentRefRoutes } from './routes/permanent-ref'
@@ -780,6 +783,9 @@ export async function buildApp(
   await app.register(teamDeskRoutes)
   await app.register(staffMoneyRoutes)
   await app.register(attendanceSheetRoutes)
+  await app.register(salariesRoutes)
+  await app.register(staffFollowUpRoutes)
+  await app.register(caseGroupRoutes)
   await app.register(permanentRefRoutes)
   await app.register(meetingsRoutes)
   await app.register(googleWorkspaceRoutes)

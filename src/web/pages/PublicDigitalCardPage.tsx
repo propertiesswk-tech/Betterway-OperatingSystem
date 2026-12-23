@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Download, Globe, Mail, MapPin, MessageCircle, PhoneCall } from 'lucide-react';
+import { Contact, Download, Globe, Mail, MapPin, MessageCircle, PhoneCall } from 'lucide-react';
 import { BwLogo } from '../components/BwBrand';
 import { StaffPhoto } from '../components/ui/staff-photo';
 import { apiGet } from '../lib/api';
@@ -14,6 +14,8 @@ interface PublicCard {
   email: string;
   phone: string;
   photo: string;
+  nameAr: string;
+  linkedin: string;
 }
 
 export function PublicDigitalCardPage() {
@@ -47,6 +49,7 @@ export function PublicDigitalCardPage() {
           <div className="flex items-start gap-4">
             <div className="min-w-0 flex-1">
               <h1 className="text-2xl font-bold leading-tight">{card ? card.name : missing ? BW_COMPANY_NAME : ' '}</h1>
+              {card?.nameAr && <p lang="ar" dir="rtl" className="mt-1 text-left text-base text-[#516075]">{card.nameAr}</p>}
               <p className="mt-1 text-sm font-semibold text-[#0E6954]">{card ? card.title : missing ? 'This card is no longer active. You can reach the office here.' : ' '}</p>
             </div>
             {card?.photo && <StaffPhoto name={card.name} photo={card.photo} size={72} />}
@@ -70,6 +73,7 @@ export function PublicDigitalCardPage() {
             <p className={row}><PhoneCall className={icon} /> {phoneText(phone)}</p>
             <a href={`mailto:${email}`} className={`${row} break-all hover:text-[#0E6954]`}><Mail className={icon} /> {email}</a>
             <a href={`https://${BW_COMPANY_PRIMARY_WEBSITE}`} target="_blank" rel="noreferrer" className={`${row} hover:text-[#0E6954]`}><Globe className={icon} /> {BW_COMPANY_PRIMARY_WEBSITE}</a>
+            {card?.linkedin && <a href={card.linkedin} target="_blank" rel="noreferrer" className={`${row} hover:text-[#0E6954]`}><Contact className={icon} /> LinkedIn</a>}
             <p className={row}><MapPin className={icon} /> {BW_COMPANY_ADDRESS}</p>
           </div>
         </div>

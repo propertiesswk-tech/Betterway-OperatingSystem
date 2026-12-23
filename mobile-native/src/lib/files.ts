@@ -65,6 +65,23 @@ export async function postAndShare(path: string, body: unknown, filename: string
   await safeShareFile(target.uri, { mimeType, dialogTitle: safeName });
 }
 
+/** Share a small text file, such as the bank's salary file, under exactly this name. */
+export async function shareText(filename: string, content: string, mimeType = 'text/plain') {
+  const safeName = safeDownloadName(filename);
+  if (Platform.OS === 'web') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: mimeType }));
+    a.download = safeName;
+    a.click();
+    return;
+  }
+  const dir = new Directory(Paths.cache, 'downloads');
+  if (!dir.exists) dir.create();
+  const target = new File(dir, safeName);
+  await target.write(content);
+  await safeShareFile(target.uri, { mimeType, dialogTitle: safeName });
+}
+
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 interface Letterhead {

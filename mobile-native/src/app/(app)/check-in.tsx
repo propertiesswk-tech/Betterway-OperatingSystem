@@ -1,9 +1,8 @@
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { type BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
-import * as Location from 'expo-location';
-import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
@@ -14,8 +13,9 @@ import {
 } from '@/components/siren-ui';
 import { Badge, Button, Card, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
+import { askPermission } from '@/lib/ask-permission';
 import { useAuth } from '@/lib/auth';
-import { useOfficeDistance } from '@/lib/geofence';
+import { locateOnTap, useOfficeDistance } from '@/lib/geofence';
 import { Brand, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
@@ -28,13 +28,26 @@ type PunchResult =
   | { kind: 'error'; message: string };
 
 const OFFICE_WIFI_SSID = 'Betterway_Mortgage';
+const QR_ONLY = { barcodeTypes: ['qr' as const] };
+
+/** The camera. It is drawn once: the checks that run beside it do not restart it. */
+const Scanner = memo(function Scanner({ onCode }: { onCode: (code: string) => void }) {
+  const read = useCallback(({ data }: BarcodeScanningResult) => {
+    if (data) onCode(data);
+  }, [onCode]);
+  return <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={QR_ONLY} onBarcodeScanned={read} />;
+});
+
+const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export default function CheckIn() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [permission, requestPermission] = useCameraPermissions();
-  const [mode, setMode] = useState<Mode>('office_checkin');
+  // "Scan" shortcuts open the camera straight away.
+  const { mode: opened } = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<Mode>(opened === 'scan' ? 'scan_reception' : 'office_checkin');
   const [dutyNote, setDutyNote] = useState('');
   const [status, setStatus] = useState<PunchResult>({ kind: 'idle' });
   const scanLock = useRef(false);
@@ -52,20 +65,11 @@ export default function CheckIn() {
     badgeApiErr?.message ??
     (!badgeLoading && !badgeQr ? 'Your badge could not be loaded. Tap Refresh.' : null);
 
+  /** On the office Wi-Fi the position is not needed, so nobody waits for it. */
   const readCoords = async (): Promise<{ latitude?: number; longitude?: number }> => {
-    if (office.coords) {
-      return { latitude: office.coords.latitude, longitude: office.coords.longitude };
-    }
-    try {
-      const fg = await Location.requestForegroundPermissionsAsync();
-      if (fg.granted) {
-        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        return { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-      }
-    } catch {
-      /* optional fallback when on office Wi-Fi */
-    }
-    return {};
+    if (office.wifiVerified) return {};
+    const here = office.coords ?? (await locateOnTap());
+    return here ? { latitude: here.latitude, longitude: here.longitude } : {};
   };
 
   const resetStatus = () => {
@@ -119,6 +123,14 @@ export default function CheckIn() {
     }
   };
 
+  // The camera keeps one steady function; it always runs the newest check-in.
+  const punch = useRef(submitPunch);
+  useEffect(() => {
+    punch.current = submitPunch;
+  });
+  const onCode = useCallback((code: string) => void punch.current('wifi_checkin', { qrToken: code }), []);
+  const cameraOff = permission && !permission.granted && !permission.canAskAgain;
+
   const ssidLabel = office.branch?.wifi_ssid || OFFICE_WIFI_SSID;
   const scheduleDisplay =
     office.schedule?.display || 'Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST (15m grace)';
@@ -132,11 +144,14 @@ export default function CheckIn() {
     : office.inside
       ? 'gps_checkin'
       : 'remote_checkin';
+  // Until the Wi-Fi and the position are known, the button would offer the wrong kind of check-in.
+  const looking = !office.ready || (!office.wifiVerified && !office.coords && office.locating);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <SirenDetailHeader
         title="Attendance & Check-In"
+        onBack={leave}
         verified={office.checkedInToday}
         rightIcon="tasks"
         rightAccessibilityLabel="Open Daily Close"
@@ -179,7 +194,9 @@ export default function CheckIn() {
                   ? 'Checked Out'
                   : office.checkedInToday
                     ? 'On Duty'
-                    : 'Not Signed In',
+                    : office.ready
+                      ? 'Not Signed In'
+                      : 'Checking…',
                 label: 'Today Status',
               },
               {
@@ -191,8 +208,8 @@ export default function CheckIn() {
               {
                 icon: 'pin',
                 iconColor: office.inside ? '#0E6954' : '#D7B158',
-                value: office.distance !== null ? `${office.distance}m` : 'Ready',
-                label: 'HQ Distance',
+                value: office.distance !== null ? `${office.distance}m` : office.locating ? 'Checking…' : office.denied ? 'Location off' : 'Not known',
+                label: 'To the office',
               },
             ]}
           />
@@ -249,7 +266,7 @@ export default function CheckIn() {
                   <Button
                     title="Done"
                     style={{ flex: 1 }}
-                    onPress={() => router.back()}
+                    onPress={leave}
                   />
                   <Button
                     title="Stay Here"
@@ -287,14 +304,18 @@ export default function CheckIn() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Txt variant="bodyStrong">
-                      {office.wifiVerified
+                      {looking
+                        ? 'Checking where you are…'
+                        : office.wifiVerified
                         ? `Office Wi-Fi Verified (${ssidLabel})`
                         : office.inside
                           ? 'You are at the office'
                           : 'Field duty check-in'}
                     </Txt>
                     <Txt variant="caption" tone="muted">
-                      {office.wifiVerified
+                      {looking
+                        ? 'This takes a few seconds'
+                        : office.wifiVerified
                         ? 'You are on the office network'
                         : office.inside
                           ? `${office.distance ?? 0} m from the office`
@@ -321,6 +342,7 @@ export default function CheckIn() {
                           : 'Check in for field duty'
                     }
                     icon="checkCircle"
+                    loading={looking}
                     onPress={() => void submitPunch(primaryAction)}
                   />
                 ) : (
@@ -338,6 +360,7 @@ export default function CheckIn() {
                         title="Log Re-Entry"
                         kind="secondary"
                         style={{ flex: 1 }}
+                        disabled={looking}
                         onPress={() => void submitPunch(primaryAction)}
                       />
                       <Button
@@ -369,7 +392,11 @@ export default function CheckIn() {
                   <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
                     Scan the code on the reception screen or the wall poster.
                   </Txt>
-                  <Button title="Grant Camera Access" onPress={requestPermission} style={{ alignSelf: 'stretch' }} />
+                  <Button
+                    title={cameraOff ? 'Open the phone settings' : 'Allow the camera'}
+                    onPress={() => void (cameraOff ? Linking.openSettings() : askPermission(requestPermission))}
+                    style={{ alignSelf: 'stretch' }}
+                  />
                 </View>
               ) : (
                 <View style={styles.centerBox}>
@@ -378,16 +405,7 @@ export default function CheckIn() {
                   </Txt>
                   {/* Bounded camera container prevents Android SurfaceView z-order bleed/flicker */}
                   <View style={styles.cameraViewport}>
-                    {cameraActive ? (
-                      <CameraView
-                        style={StyleSheet.absoluteFill}
-                        facing="back"
-                        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                        onBarcodeScanned={({ data }) => {
-                          if (data) void submitPunch('wifi_checkin', { qrToken: data });
-                        }}
-                      />
-                    ) : null}
+                    {cameraActive ? <Scanner onCode={onCode} /> : null}
                     <View pointerEvents="none" style={styles.reticle} />
                   </View>
                   <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>

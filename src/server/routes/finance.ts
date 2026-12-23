@@ -7,6 +7,7 @@ import { bad, forbidden, fromCents, nowIso, parseCsv, r2, safeJson, todayStr, to
 import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { extractProxyClientIp } from '../app'
 import { getUaeEinvoicingReadiness } from './owner-home'
+import { salariesPaidAed } from '../domain/salaries'
 import { importLegacyOfficePapers } from './office-records'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
 
@@ -29,7 +30,8 @@ export const financeRoutes: FastifyPluginAsync = async app => {
     const paymentsTotal = q.val<number>(`SELECT COALESCE(SUM(amount),0) FROM payments WHERE deleted_at IS NULL AND status = 'Posted'`) ?? 0
 
     const revenueAed = fromCents(Number(invoiceTotals?.sub ?? 0))
-    const operatingCostsAed = r2(fromCents(Number(billTotals?.sub ?? 0)) + fromCents(Number(expenseTotals?.net ?? 0)))
+    const salariesAed = salariesPaidAed()
+    const operatingCostsAed = r2(fromCents(Number(billTotals?.sub ?? 0)) + fromCents(Number(expenseTotals?.net ?? 0)) + salariesAed)
     const netProfitAed = r2(revenueAed - operatingCostsAed)
 
     return {
@@ -37,12 +39,13 @@ export const financeRoutes: FastifyPluginAsync = async app => {
       pnl: {
         revenuePreVatAed: revenueAed,
         operatingCostsPreVatAed: operatingCostsAed,
+        salariesPaidAed: salariesAed,
         netProfitAed,
       },
       cashflow: {
         collectedAed: fromCents(receiptsTotal),
-        disbursedAed: fromCents(paymentsTotal),
-        netCashflowAed: r2(fromCents(receiptsTotal - paymentsTotal)),
+        disbursedAed: r2(fromCents(paymentsTotal) + salariesAed),
+        netCashflowAed: r2(fromCents(receiptsTotal - paymentsTotal) - salariesAed),
       },
       invoicesTotalAed: fromCents(Number(invoiceTotals?.tot ?? 0)),
       billsTotalAed: fromCents(Number(billTotals?.tot ?? 0)),

@@ -8,6 +8,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, View } from 'react-nativ
 import { Icon } from '@/components/icon';
 import { Section } from '@/components/staff-day-home';
 import { Button, Card, Divider, Row, Txt, success, warn } from '@/components/ui';
+import { askPermission } from '@/lib/ask-permission';
 import { api, uploadRecordFile, type PickedMobileFile, type RecordFile, type RecordType } from '@/lib/api';
 import { authedImageSource, fileKind, isImageFile, openFileInViewer, shareFile, sizeLabel } from '@/lib/file-open';
 import { timeAgo } from '@/lib/format';
@@ -31,7 +32,7 @@ export async function pickFiles(source: 'camera' | 'photos' | 'document'): Promi
     return res.assets.map((a) => ({ uri: a.uri, name: a.name || 'file', mimeType: a.mimeType, size: a.size, file: a.file }));
   }
   if (source === 'camera') {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    const perm = await askPermission(() => ImagePicker.requestCameraPermissionsAsync());
     if (!perm.granted) {
       Alert.alert('Camera is off', 'Allow the camera for Betterway OS in your phone settings to photograph documents.');
       return [];

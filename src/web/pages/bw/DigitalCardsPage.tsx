@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { PencilLine, Plus } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { BrandKit, boxClass, KitProblem, useBrandKit } from '../../components/BrandKit';
+import { EditCard } from '../../components/EditCard';
 import { apiPost } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 import { ActionButton, EmptyState, ModalDialog, PageHeader } from '../../ui/kit';
@@ -12,6 +14,10 @@ export function DigitalCardsPage() {
   const { data, error, reload } = useBrandKit();
   const [slug, setSlug] = useState('');
   const [adding, setAdding] = useState(false);
+  // `?edit=1` opens the form for your own card: the link on the profile page uses it.
+  const [params, setParams] = useSearchParams();
+  const editing = params.get('edit') === '1';
+  const setEditing = (on: boolean) => setParams(on ? { edit: '1' } : {}, { replace: true });
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
 
@@ -25,13 +31,12 @@ export function DigitalCardsPage() {
     e.preventDefault();
     setBusy(true);
     try {
-      const next = form.full_name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      await apiPost('/api/digital-cards', { ...form, slug: next });
+      const { card } = await apiPost<{ card: { slug: string } }>('/api/digital-cards', form);
       toast.success(`The card of ${form.full_name.trim()} is ready`);
       setAdding(false);
       setForm(EMPTY);
       reload();
-      setSlug(next);
+      setSlug(card.slug);
     } catch (err) {
       toast.error(err);
     } finally {
@@ -54,11 +59,14 @@ export function DigitalCardsPage() {
                 ))}
               </select>
             )}
+            {person?.right && <ActionButton variant="primary" icon={<PencilLine className="h-4 w-4" />} onClick={() => setEditing(true)}>Edit details</ActionButton>}
             {data?.canAdd && <ActionButton icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add a card</ActionButton>}
           </div>
         }
       />
       {!data ? <KitProblem error={error} retry={reload} /> : person ? <BrandKit key={person.slug} person={person} designs={data.designs} /> : <EmptyState title="No card yet" description="Your card was switched off. Ask HR to switch it on again." />}
+
+      {editing && person?.right && <EditCard key={person.slug} person={person} onClose={() => setEditing(false)} onSaved={reload} />}
 
       <ModalDialog open={adding} onClose={() => setAdding(false)} title="Add a card" subtitle="New staff get a card by themselves. Use this for somebody without an account.">
         <form onSubmit={add} className="space-y-3">

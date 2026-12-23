@@ -532,11 +532,12 @@ export async function syncGoogleWorkspaceDirectory(actorUserId: number) {
 
     const existing = q.get<{ id: number }>(`SELECT id FROM users WHERE lower(email) = ? AND deleted_at IS NULL`, email)
     if (existing) {
+      // Google only fills what is still empty: a name, title or number changed in the OS stays.
       q.run(
         `UPDATE users
-         SET name = COALESCE(NULLIF(?, ''), name),
-             designation = COALESCE(NULLIF(?, ''), designation),
-             phone = COALESCE(NULLIF(?, ''), phone),
+         SET name = COALESCE(NULLIF(name, ''), ?),
+             designation = COALESCE(NULLIF(designation, ''), ?),
+             phone = COALESCE(NULLIF(phone, ''), ?),
              updated_at = ?
          WHERE id = ?`,
         fullName,

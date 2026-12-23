@@ -4,6 +4,7 @@ import { PIPELINE_STAGES } from '../../shared/mortgage/workflow'
 import { canViewEntity } from '../engine'
 import { entityRights } from '../lib/entity-rights'
 import { canUserAccessEntityRbac, getUserEffectiveRbac } from '../lib/rbac-enforce'
+import { uploadedStaffPhotos } from '../lib/staff-identity'
 import { listAvailableStaffPortraitSlugs } from '../lib/staff-portraits'
 import { everyoneSettings } from '../settings'
 
@@ -30,6 +31,7 @@ export const metaRoutes: FastifyPluginAsync = async app => {
       pipelineStages: PIPELINE_STAGES,
       settings: everyoneSettings(),
       staffPortraitSlugs: listAvailableStaffPortraitSlugs(),
+      staffPhotos: user.party_id ? {} : uploadedStaffPhotos(),
     }
   })
 }

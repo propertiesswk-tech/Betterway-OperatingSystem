@@ -53,6 +53,7 @@ export const homeBoardRoutes: FastifyPluginAsync = async app => {
   app.post('/api/home/tasks', async (req, reply) => {
     const user = req.user!
     const b = body<{ title?: string; priority?: string; due_date?: string; assignee_id?: number; link_entity?: string; link_id?: number }>(req)
+    if (b.link_entity === 'case_groups') throw bad('Give the follow-up inside the group')
     const title = String(b.title ?? '').trim()
     if (!title) throw bad('Task title is required')
     assertCanAssignTask(user, b.assignee_id ? Number(b.assignee_id) : user.id)

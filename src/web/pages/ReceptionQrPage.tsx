@@ -24,8 +24,9 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
   const [manualCode, setManualCode] = useState('');
   const dutyToday = getDutyScheduleForDate(new Date());
 
+  // Runs every few seconds by itself, so it leaves a message about a check-in on the screen.
+  const [codeErr, setCodeErr] = useState<string | null>(null);
   const refreshToken = useCallback(async () => {
-    setErr(null);
     try {
       const res = await apiGet<{ ok?: boolean; token?: string; ttlSeconds?: number }>('/api/reception-qr/token');
       setTokenData(res);
@@ -37,10 +38,11 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
         });
         setQrDataUrl(url);
       }
+      setCodeErr(null);
     } catch (error) {
       setTokenData(null);
       setQrDataUrl('');
-      setErr(extractErrorMessage(error, 'The reception code could not be loaded. Check the connection.'));
+      setCodeErr(extractErrorMessage(error, 'The reception code could not be loaded. Check the connection.'));
     }
   }, []);
 
@@ -193,7 +195,8 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
               <p className="text-xs text-[var(--bwos-muted,#516075)]">
                 Scan this code with the Betterway app. The button below records the person signed in on this screen.
               </p>
-              {err && <NoticePanel tone="warn" title="The code is not available" message={err} />}
+              {codeErr && <NoticePanel tone="warn" title="The code is not available" message={codeErr} />}
+              {err && <NoticePanel tone="warn" title="Not recorded" message={err} />}
               {punchResult && <NoticePanel tone="success" title="Checked in" message={punchResult} />}
               <form onSubmit={punchIn} className="flex gap-2">
                 <input

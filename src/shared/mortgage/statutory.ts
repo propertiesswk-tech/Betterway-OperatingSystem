@@ -126,7 +126,7 @@ function sanitizeSifField(raw: unknown, maxLen = 40): string {
 export function generateMohreWpsSif(
   molEmployerId: string,
   periodYm: string,
-  employees: Array<{ molId: string; routingCode: string; iban: string; fixedAed: number; variableAed: number }>,
+  employees: Array<{ molId: string; routingCode: string; iban: string; fixedAed: number; variableAed: number; daysNotPaid?: number }>,
   employerRoutingCode: string,
 ): string {
   const [y, m] = String(periodYm || '').split('-');
@@ -145,7 +145,8 @@ export function generateMohreWpsSif(
     const molId = sanitizeSifField(e.molId, 24);
     const routingCode = sanitizeSifField(e.routingCode, 20);
     const iban = sanitizeSifField(e.iban, 34).replace(/\s+/g, '').toUpperCase();
-    return `EDR,${molId},${routingCode},${iban},${start},${end},${daysInMonth},${fixed.toFixed(2)},${variable.toFixed(2)},0`;
+    const leave = Math.min(daysInMonth, Math.max(0, Math.round(Number(e.daysNotPaid) || 0)));
+    return `EDR,${molId},${routingCode},${iban},${start},${end},${daysInMonth - leave},${fixed.toFixed(2)},${variable.toFixed(2)},${leave}`;
   });
   const totalFils = employees.reduce((s, e) => {
     const rawFixed = Number(e.fixedAed);

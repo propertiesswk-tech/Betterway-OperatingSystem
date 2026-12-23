@@ -11,6 +11,7 @@ interface BootstrapResponse {
   eibor?: { threeMonth?: number };
   unreadNotifications?: number;
   openTasks?: number;
+  photos?: Record<string, string>;
 }
 
 interface MobileDashboardResponse {
@@ -85,7 +86,7 @@ export function useDashboardOverview(pollMs = 120_000) {
   const { user, hasPerm } = useAuth();
   const isOwner = !!user?.isOwner;
 
-  const bootstrap = useApi<BootstrapResponse>('/bootstrap', { pollMs });
+  const bootstrap = useApi<BootstrapResponse>('/bootstrap', { pollMs, areas: ['users'] });
   // Live: a saved task, approval, check-in, enquiry or case refreshes Home within a second.
   const dash = useApi<MobileDashboardResponse>('/dashboard', { pollMs, areas: ['tasks', 'approvals', 'attendance', 'leads', 'cases'] });
   const tasksApi = useApi<MobileTasksResponse>('/tasks', { pollMs, areas: ['tasks'] });
@@ -147,7 +148,7 @@ export function useDashboardOverview(pollMs = 120_000) {
         userId: uid,
         name: fullName,
         designation: String(e.designation ?? e.role ?? 'Staff'),
-        avatarUrl: e.photo_stored ? String(e.photo_stored) : null,
+        avatarUrl: bootstrap.data?.photos?.[uid] ?? null,
         initials: initialsFrom(fullName),
         openCount: memberTasks.filter((t) => t.status !== 'Done').length,
         criticalCount: memberTasks.filter((t) => t.status !== 'Done' && (t.priority === 'Critical' || t.due_date < todayDubai)).length,
