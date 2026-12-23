@@ -63,7 +63,7 @@ The deploy service account needs *Cloud Run Admin*, *Service Account User* (on t
 | `SCHEDULER_ENABLED=true` with **minimum instances 1** and **CPU always allocated** | The hourly reminders and clean-up run inside the server, so it must not sleep |
 | Memory 2 GB or more | PDF files are made with a built-in browser |
 | `BW_GITHUB_TOKEN` | Read-only token (Contents: read, this repository only). Needed to fetch the phone app files once the repository is private |
-| `BW_CMS_REVALIDATE_SECRET` | Lets the app builds send new app files to the server. The same value must be a GitHub secret |
+| `BW_CMS_REVALIDATE_SECRET` | Lets the app builds announce a new version. The same value must be a GitHub secret. Cloud Run refuses requests over 32 MB, so the app files themselves are fetched by the server on the first download |
 
 ---
 
@@ -71,7 +71,7 @@ The deploy service account needs *Cloud Run Admin*, *Service Account User* (on t
 
 | Worker | Address or timer | What it does |
 |---|---|---|
-| `betterway-os-edge` | `os.` and `hub.betterwaymortgages.ae` | Sends every request to Cloud Run with the origin-lock header. Keeps `/assets/`, `/academy/` and `/brand/` files for one day |
+| `betterway-os-edge` | `os.` and `hub.betterwaymortgages.ae` | Sends every request to Cloud Run with the origin-lock header. Keeps `/assets/`, `/academy/` and `/brand/` files for one day. Everything else is fetched with `cache: 'no-store'`: pages and data differ per person and must never be stored |
 | `betterway-os-cron` | Monday to Friday 12:45 Dubai (`45 8 * * MON-FRI` UTC) | A second way to start the rate update; the server does it by itself (section 4). In December 2026 the server refused every call (`401`), because the two `CRON_SECRET` values differ: save the same value on both sides, or delete this Worker |
 | `betterway-app-download` | `download.betterwaymortgages.ae` | Sends every visitor of the old address to `https://os.betterwaymortgages.ae/get-app` |
 

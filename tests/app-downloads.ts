@@ -29,6 +29,8 @@ await runInDb(db, async () => {
   syncSchema()
   await seedReference()
   const app = await buildApp(db)
+  const big = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), crypto.randomBytes(34 * 1024 * 1024)])
+  app.get('/api/public/app/test-big', async (_req, reply) => reply.type('application/zip').send(big))
 
   // Nothing published yet: a plain answer, and no redirect anywhere.
   setReleaseSourceForTests(async () => new Response('{}', { status: 404 }))
@@ -111,6 +113,20 @@ await runInDb(db, async () => {
   // A new machine has an empty disk cache: the file comes back from the company's storage.
   fs.rmSync(path.join(dir, 'app-files'), { recursive: true, force: true })
   assert.ok((await app.inject({ url: '/api/public/inside/apk' })).rawPayload.equals(v2))
+
+  // The hosting refuses a sized answer of 32 MB or more, and both apps are larger: big files must leave in pieces.
+  assert.equal((await send(big, { sha: sha(big) })).statusCode, 200)
+  await app.listen({ port: 0, host: '127.0.0.1' })
+  const base = `http://127.0.0.1:${(app.server.address() as { port: number }).port}`
+  for (const url of ['/api/public/inside/apk', '/api/public/app/test-big']) {
+    const download = await fetch(base + url)
+    assert.equal(download.status, 200)
+    assert.equal(download.headers.get('content-length'), null, 'a large file must not announce its size')
+    assert.ok(Buffer.from(await download.arrayBuffer()).equals(big), 'the file must arrive complete')
+  }
+  const small = await fetch(`${base}/api/public/app/info`)
+  assert.ok(Number(small.headers.get('content-length')) > 0, 'small answers stay as they were')
+  assert.equal(small.headers.get('cache-control'), 'private, no-store', 'no browser or network may keep answers of the system')
   await app.close()
 })
 db.close()

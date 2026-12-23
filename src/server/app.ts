@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
+import { Readable } from 'node:stream'
 import Fastify, { type FastifyInstance, type FastifyPluginAsync, type FastifyReply, type FastifyRequest } from 'fastify'
 import cookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
@@ -350,6 +351,11 @@ function resolveOriginCorsPolicy(origin: string): { allowed: boolean; allowCrede
   return { allowed, allowCredentials }
 }
 
+const MAX_SIZED_ANSWER = 30 * 1024 * 1024
+function* inPieces(buf: Buffer): Generator<Buffer> {
+  for (let i = 0; i < buf.length; i += 1024 * 1024) yield buf.subarray(i, i + 1024 * 1024)
+}
+
 export async function buildApp(
   mainDbOrOpts?: Database.Database | BuildAppOptions,
   getDemoDbArg?: () => Database.Database | null,
@@ -425,6 +431,17 @@ export async function buildApp(
     crossOriginEmbedderPolicy: false,
     hsts: config.isProd ? { maxAge: 31536000, includeSubDomains: true } : false,
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+  app.addHook('onSend', async (req, reply, payload) => {
+    // Answers of the system differ per person: no browser or network in between may keep them.
+    if (req.url.startsWith('/api/') && !reply.hasHeader('cache-control')) reply.header('cache-control', 'private, no-store')
+    // The hosting refuses an answer of 32 MB or more that states its size, and sends one in pieces without a limit.
+    if (Buffer.isBuffer(payload) && payload.length > MAX_SIZED_ANSWER) {
+      reply.removeHeader('content-length')
+      return Readable.from(inPieces(payload))
+    }
+    if (Number(reply.getHeader('content-length')) > MAX_SIZED_ANSWER) reply.removeHeader('content-length')
+    return payload
   })
   // Only our own pages may ask for the camera, microphone, location or screen; nothing else is ever used.
   app.addHook('onSend', async (_req, reply) => {
