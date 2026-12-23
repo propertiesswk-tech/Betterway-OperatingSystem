@@ -13,7 +13,7 @@ const STATUS_MAP: Record<string, { label: string; tone: StatusTone }> = {
   PROPERTY_VALUATION: { label: 'Property Valuation', tone: 'amber' },
   FOL_PROCESSING: { label: 'FOL Processing', tone: 'gold' },
   BANK_SIGNING: { label: 'Bank Signing', tone: 'gold' },
-  DLD_TRANSFER: { label: 'DLD Transfer', tone: 'emerald' },
+  DLD_TRANSFER: { label: 'Property Transfer (DLD)', tone: 'emerald' },
   DISBURSED: { label: 'Disbursed', tone: 'emerald' },
   CLIENT_CARE: { label: 'Client Care', tone: 'emerald' },
   ON_HOLD: { label: 'On Hold', tone: 'amber' },

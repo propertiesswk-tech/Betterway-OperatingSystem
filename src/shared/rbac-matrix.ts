@@ -124,14 +124,14 @@ export const RBAC_MODULES: readonly RbacModuleDef[] = [
   },
   {
     id: 'mortgage_desk_rates',
-    title: '2. Mortgage Desk & Rates',
-    shortLabel: 'Mortgage Desk',
+    title: '2. Eligibility, Bank Offers & Rates',
+    shortLabel: 'Eligibility & Bank Offers',
     description: 'CBUAE eligibility, 3-bank proposals, live EIBOR rate sheets & demo scenarios.',
   },
   {
     id: 'case_logins_vault',
-    title: '3. Case Logins & Vault',
-    shortLabel: 'Case Logins',
+    title: '3. Mortgage Applications & Vault',
+    shortLabel: 'Mortgage Applications',
     description: '18-document CBUAE client vault, bank info sheet submission & coordinator triage.',
   },
   {
@@ -196,7 +196,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
   {
     key: 'crm.calling_lists_manage',
     moduleId: 'crm_cold_calling',
-    label: 'Upload & Assign Bulk Calling Lists',
+    label: 'Upload & Assign Bulk Sheets',
     description: 'Upload a file of numbers, share them out for calling and see what was reported on each one. Managers see the numbers given to their own team under Team Leads.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER'],
   },
@@ -230,7 +230,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'IT_MARKETING'],
   },
 
-  // 2. Mortgage Desk & Rates (6)
+  // 2. Eligibility, Bank Offers & Rates (6)
   {
     key: 'mortgage.eligibility_run',
     moduleId: 'mortgage_desk_rates',
@@ -270,22 +270,22 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
     key: 'mortgage.demo_scenarios_launch',
     moduleId: 'mortgage_desk_rates',
     label: 'Access 16 Demo Underwriting Scenarios',
-    description: 'Review win/rescue/loss underwriting briefs and simulate in Mortgage Desk.',
+    description: 'Review win/rescue/loss underwriting briefs and simulate in Eligibility & Bank Offers.',
     defaultRoles: ALL,
   },
 
-  // 3. Case Logins & Vault (6)
+  // 3. Mortgage Applications & Vault (6)
   {
     key: 'cases.login_create',
     moduleId: 'case_logins_vault',
-    label: 'Open Case Logins & Client Portal Links',
+    label: 'Open Mortgage Applications & Client Portal Links',
     description: 'Initiate bank submission packs and send clients their upload link.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'ADVISOR'],
   },
   {
     key: 'cases.login_view_all',
     moduleId: 'case_logins_vault',
-    label: 'View All Company Case Logins',
+    label: 'View All Company Mortgage Applications',
     description: 'Inspect every active case login across all advisors (non-creator scoped).',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'],
   },
@@ -322,7 +322,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
   {
     key: 'pipeline.stage_advance',
     moduleId: 'pipeline_disbursal',
-    label: 'Advance 12-Step Mortgage Pipeline Stages',
+    label: 'Advance Mortgage Cases Through the 12 Steps',
     description: 'Move deals from Pre-Approval through Valuation, FOL, DLD & Disbursal.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'ADVISOR'],
   },
@@ -336,7 +336,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
   {
     key: 'pipeline.fol_dld_manage',
     moduleId: 'pipeline_disbursal',
-    label: 'Manage FOL, Developer NOC & DLD Transfer',
+    label: 'Manage FOL, Developer NOC & Property Transfer (DLD)',
     description: 'Coordinate final offer letters, NOCs, trustee dates, and manager cheques.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'OPERATIONS_MANAGER'],
   },
@@ -472,21 +472,21 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
   {
     key: 'tools.document_word_pdf_studio',
     moduleId: 'tools_backups',
-    label: 'Use Word Studio, PDF/OCR Tools & Translator',
+    label: 'Use Write a Letter, PDF/OCR Tools & Translator',
     description: 'Edit DOCX memos, merge/OCR PDFs, run Arabic translation & utility hubs.',
     defaultRoles: ALL,
   },
   {
     key: 'tools.document_studio_templates',
     moduleId: 'tools_backups',
-    label: 'Operate 40-Template Corporate Document Studio',
+    label: 'Operate 40-Template Corporate Letters & Templates',
     description: 'Generate branded Betterway corporate letters, NOCs & letterhead packs.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER'],
   },
   {
     key: 'tools.website_cms_studio',
     moduleId: 'tools_backups',
-    label: 'Manage betterwaymortgages.ae Website Studio',
+    label: 'Manage betterwaymortgages.ae Website',
     description: 'Publish banners, featured rates, website enquiries, search text and the team page.',
     defaultRoles: ['OWNER', 'IT_MARKETING', 'OFFICE_ADMIN'],
   },
@@ -507,7 +507,7 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
   {
     key: 'tools.social_media_hub',
     moduleId: 'tools_backups',
-    label: 'Use Social Media Hub & Submit Videos / Reels',
+    label: 'Use Social Media & Submit Videos / Reels',
     description: 'View team post packs, mark platforms posted & submit reels for approval.',
     defaultRoles: ALL,
   },
@@ -535,8 +535,8 @@ export const RBAC_PERMISSIONS: readonly RbacPermissionDef[] = [
   {
     key: 'tools.ui_customise',
     moduleId: 'tools_backups',
-    label: 'Use Customise UI',
-    description: 'Open Customise UI and the field, column and section editors. Only Owners and Office Admin publish for all staff.',
+    label: 'Use Change the Layout',
+    description: 'Open Change the Layout and the field, column and section editors. Only Owners and Office Admin publish for all staff.',
     defaultRoles: ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'HR_MANAGER', 'IT_MARKETING'],
   },
   {
@@ -610,7 +610,7 @@ export const ENTITY_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> =
   cold_calls: 'crm.cold_calling_desk',
   lead_routing_rules: 'crm.routing_rules_manage',
 
-  // Mortgage Workflow & Case Logins
+  // Mortgage Workflow & Applications
   mortgage_cases: ['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all'],
   bank_submissions: ['cases.login_create', 'cases.login_view_all'],
   mortgage_proposals: ['mortgage.proposal_generate', 'cases.login_view_all'],
@@ -675,7 +675,7 @@ export const ENTITY_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> =
   developers: ['mortgage.calculators_access', 'mortgage.eligibility_run', 'governance.admin_console'],
   master_change_requests: 'governance.admin_console',
 
-  // Document Studio
+  // Letters & Templates
   doc_templates: 'tools.document_studio_templates',
   generated_docs: 'tools.document_studio_templates',
 };
@@ -728,13 +728,17 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   // My Day
   'sb-pin-owner': 'governance.owner_suite',
   'sb-pin-my-work': [],
+  'sb-pin-daily-work': [],
+  'sb-pin-my-expenses': [],
   'sb-mw-advisor-desk': ['mortgage.eligibility_run', 'crm.cold_calling_desk'],
 
-  // Mortgage Pipeline
+  // Leads & Cases
   'sb-mw-pipeline': ['pipeline.stage_advance', 'cases.login_view_all'],
   'sb-crm-cold-calling': 'crm.cold_calling_desk',
   'sb-crm-calling-lists': 'crm.calling_lists_manage',
   'sb-crm-ledger': ['crm.leads_create_edit', 'crm.leads_view_all'],
+  'sb-crm-enquiries': 'crm.enquiries_desk',
+  'sb-crm-team-leads': 'crm.leads_view_all',
   'sb-mw-consultations': ['mortgage.eligibility_run', 'pipeline.stage_advance'],
   'sb-mw-mortgage-desk': ['mortgage.eligibility_run', 'mortgage.proposal_generate'],
   'sb-mw-mandate-kfs': ['mortgage.eligibility_run', 'pipeline.stage_advance'],
@@ -772,12 +776,15 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   // Everyone files their own leave here; the approval and document tabs check HR access on the server.
   'sb-hr-desk': [],
   'sb-op-positions': 'governance.hr_360_dossiers',
+  // Everyone sees their own month; leaders see their people (the server decides).
+  'sb-hr-attendance-sheet': [],
   'sb-op-reception-qr': ['governance.hr_360_dossiers', 'governance.admin_console'],
   'sb-op-field-visits': ['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'],
-  'sb-hr-warnings': ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'],
+  // Everyone reads and accepts their own; only HR, Office Admin and Owners see all and write one.
+  'sb-hr-warnings': [],
   'sb-op-company-vault': ['governance.company_staff_vault', 'governance.hr_360_dossiers', 'governance.admin_console'],
   'sb-op-onboarding-kits': [],
-  'sb-op-digital-cards': ['crm.leads_create_edit', 'governance.hr_360_dossiers', 'tools.website_cms_studio'],
+  'sb-op-digital-cards': [],
   'sb-ts-academy': 'tools.academy_access',
 
   // Accounts & Compliance
@@ -844,6 +851,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
   // CRM & Cold Calling
   { prefix: '/cold-calling', permission: 'crm.cold_calling_desk' },
   { prefix: '/calling-lists', permission: 'crm.calling_lists_manage' },
+  { prefix: '/enquiries', permission: 'crm.enquiries_desk' },
   { prefix: '/crm-vault', permission: ['cases.crm_vault_assign', 'crm.phone_unmask_direct'] },
   { prefix: '/client-vault', permission: ['cases.crm_vault_assign', 'cases.vault_verify_docs'] },
   { prefix: '/crm-hub', permission: ['crm.leads_create_edit', 'crm.leads_view_all'] },
@@ -852,7 +860,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
   { prefix: '/whatsapp', permission: ['crm.leads_create_edit', 'crm.cold_calling_desk'] },
   { prefix: '/email', permission: ['crm.leads_create_edit', 'cases.bank_mail_dispatch'] },
 
-  // Mortgage Desk & Calculators
+  // Eligibility, Bank Offers & Calculators
   { prefix: '/advisor-desk', permission: ['mortgage.eligibility_run', 'crm.cold_calling_desk'] },
   { prefix: '/mortgage-desk', permission: ['mortgage.eligibility_run', 'mortgage.proposal_generate'] },
   { prefix: '/coordinator', permission: ['cases.login_create', 'cases.login_view_all'] },
@@ -883,11 +891,9 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
   { prefix: '/company-vault', permission: ['governance.company_staff_vault', 'governance.hr_360_dossiers', 'governance.admin_console'] },
   { prefix: '/hr/wps', permission: 'governance.wps_payroll_eosb' },
   { prefix: '/team', permission: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'] },
-  { prefix: '/warnings', permission: ['governance.hr_360_dossiers', 'governance.wps_payroll_eosb'] },
   { prefix: '/field-live', permission: 'governance.field_gps_monitor' },
   { prefix: '/field-duty', permission: ['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'] },
   { prefix: '/reception-qr', permission: ['governance.hr_360_dossiers', 'governance.admin_console'] },
-  { prefix: '/digital-cards', permission: ['crm.leads_create_edit', 'governance.hr_360_dossiers', 'tools.website_cms_studio'] },
   { prefix: '/calendar', permission: ['pipeline.stage_advance', 'cases.login_create', 'tools.meetings_pbx_inside'] },
 
   // Tools, CMS, Social, AI, Academy, Comms
@@ -921,6 +927,12 @@ const ALWAYS_ALLOWED_PREFIXES = [
   '/',
   '/home',
   '/my-team',
+  '/team-leads',
+  '/daily-work',
+  '/my-expenses',
+  '/attendance-sheet',
+  '/warnings',
+  '/digital-cards',
   '/onboarding-kits',
   '/profile',
   '/my-work',

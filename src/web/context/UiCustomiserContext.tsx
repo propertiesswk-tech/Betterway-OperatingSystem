@@ -129,7 +129,7 @@ export interface UiCustomiserContextValue {
   config: WorkspaceUiCustomisation;
   /** May publish changes for all staff (Owners and Office Admin). */
   canEdit: boolean;
-  /** May use Customise UI and its editors at all. */
+  /** May use Change the Layout and its editors at all. */
   canCustomise: boolean;
   editMode: boolean;
   setEditMode: (next: boolean) => void;
@@ -201,7 +201,7 @@ export function UiCustomiserProvider({ children }: { children: React.ReactNode }
       .then((res) => {
         if (!active || !res?.ok) return;
         if (typeof res.canEdit === 'boolean') setServerCanEdit(res.canEdit);
-        // Without Customise UI, changes this browser kept earlier are dropped: the person could not undo them.
+        // Without Change the Layout, changes this browser kept earlier are dropped: the person could not undo them.
         if (!canCustomise || (res.config && Object.keys(res.config).length > 0)) {
           const normalized = normalizeConfig(res.config);
           setConfig(normalized);

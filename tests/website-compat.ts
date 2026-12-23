@@ -1162,7 +1162,7 @@ try {
     }
 
     // -----------------------------------------------------------------------
-    // 9. Case Logins Parity, Isolation, Staff Download & Bank Mail Webhook
+    // 9. Mortgage Applications Parity, Isolation, Staff Download & Bank Mail Webhook
     // -----------------------------------------------------------------------
     {
       const clRes = await app.inject({
@@ -1247,7 +1247,7 @@ try {
     }
 
     // -----------------------------------------------------------------------
-    // 10. Mortgage Desk & Advisor Desk
+    // 10. Eligibility, Bank Offers & Advisor Desk
     // -----------------------------------------------------------------------
     {
       const eligRes = await app.inject({

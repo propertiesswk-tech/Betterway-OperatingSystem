@@ -694,7 +694,7 @@ function teamUpdates(
         at: e.createdAt,
         type: 'work',
         kind: e.kind,
-        text: e.title,
+        text: e.source === 'count' ? `${e.qty} counted` : e.title,
         detail: [who && who !== e.title ? who : '', e.outcome, e.planItemId ? 'From the plan' : ''].filter(Boolean).join(' — '),
       })
     }

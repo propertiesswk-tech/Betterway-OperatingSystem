@@ -162,7 +162,7 @@ try {
     assert.equal(pasted2.summary.avgMonthlyCredits, 12500)
     assert.equal((await app.inject({ method: 'DELETE', url: `/api/pipeline/statements/${pasted2.id}`, headers })).statusCode, 200)
 
-    // The Mortgage Desk fills from a reference: dirhams, not the fils they are stored in.
+    // Eligibility & Bank Offers fills from a reference: dirhams, not the fils they are stored in.
     const leadNo = JSON.parse((await app.inject({ method: 'GET', url: `/api/e/leads/${leadId}`, headers })).body).lead_no
     const ref = JSON.parse((await app.inject({ method: 'GET', url: `/api/v1/permanent-ref/${encodeURIComponent(leadNo)}`, headers })).body)
     assert.equal(ref.lead.monthly_income_aed, 25000)

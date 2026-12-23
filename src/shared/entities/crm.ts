@@ -54,7 +54,7 @@ export const MORTGAGE_MODES = [
 export const crm: EntityDef[] = [
   {
     key: 'parties',
-    label: 'Client / Party',
+    label: 'Client, bank or partner',
     plural: 'Clients, Banks & Partners',
     module: 'crm',
     icon: 'Building',
@@ -66,7 +66,7 @@ export const crm: EntityDef[] = [
     print: 'party',
     fields: [
       T('code', 'Code', { readonly: true, list: true, search: true, section: 'Party' }),
-      T('name', 'Full / Entity Name', { required: true, list: true, search: true, span: 2 }),
+      T('name', 'Full name or company name', { required: true, list: true, search: true, span: 2 }),
       T('legal_name', 'Legal name', { span: 2 }),
       S('status', 'Status', ['Prospect', 'Active', 'On hold', 'Blocked', 'Inactive'], {
         default: 'Active',
@@ -99,8 +99,8 @@ export const crm: EntityDef[] = [
       }),
       D('sanctions_screened_on', 'Screened on'),
       S('risk_rating', 'Risk rating', ['Low', 'Medium', 'High']),
-      B('is_pep', 'Politically exposed person (PEP)', { default: false }),
-      T('pep_details', 'PEP details'),
+      B('is_pep', 'Holds or held public office (PEP)', { default: false }),
+      T('pep_details', 'Public office details (PEP)'),
       TA('ubo_details', 'Beneficial owners (25%+)', { span: 3 }),
       S('source_of_funds', 'Source of funds', [
         'Salary / employment',
@@ -110,7 +110,7 @@ export const crm: EntityDef[] = [
         'Investment returns',
         'Other',
       ]),
-      S('marketing_consent', 'Marketing consent (PDPL)', ['Unknown', 'Opted in', 'Opted out'], {
+      S('marketing_consent', 'Agrees to receive marketing (PDPL)', ['Unknown', 'Opted in', 'Opted out'], {
         default: 'Unknown',
       }),
       D('consent_date', 'Consent date'),
@@ -130,7 +130,7 @@ export const crm: EntityDef[] = [
     panel: true,
     fields: [
       T('name', 'Name', { required: true, list: true, search: true, section: 'Contact' }),
-      R('party_id', 'Client / Entity', 'parties', { list: true }),
+      R('party_id', 'Client or company', 'parties', { list: true }),
       T('designation', 'Designation', { list: true }),
       E('email', 'E-mail', { list: true, search: true }),
       PH('phone', 'Phone', { list: true }),
@@ -167,7 +167,7 @@ export const crm: EntityDef[] = [
   {
     key: 'leads',
     label: 'Lead',
-    plural: 'Mortgage Leads',
+    plural: 'Leads',
     module: 'crm',
     icon: 'UserPlus',
     title: ['lead_no', 'company'],
@@ -189,7 +189,7 @@ export const crm: EntityDef[] = [
         { default: 'New', list: true },
       ),
       S('source', 'Source', LEAD_SOURCES, { list: true }),
-      S('marketing_consent', 'Marketing consent (PDPL)', ['Unknown', 'Opted in', 'Opted out'], { default: 'Unknown' }),
+      S('marketing_consent', 'Agrees to receive marketing (PDPL)', ['Unknown', 'Opted in', 'Opted out'], { default: 'Unknown' }),
       R('campaign_id', 'Campaign', 'campaigns'),
       R('owner_id', 'Assigned Advisor', 'users', { list: true }),
       S('interest', 'Mortgage Purpose', MORTGAGE_MODES, { list: true }),
@@ -198,9 +198,9 @@ export const crm: EntityDef[] = [
         default: 'salaried',
         list: true,
       }),
-      T('target_community', 'Target UAE Community', { list: true }),
+      T('target_community', 'Area wanted', { list: true }),
       M('property_value_aed', 'Property Value (AED)', { list: true }),
-      M('est_value', 'Target Loan Amount (AED)', { list: true }),
+      M('est_value', 'Loan wanted (AED)', { list: true }),
       M('monthly_income_aed', 'Monthly Income (AED)'),
       T('partner_ref', 'Partner Referral Code', { list: true }),
       // Full enquiry file (filled from the phone app's New enquiry form): everything the case needs.
@@ -229,7 +229,7 @@ export const crm: EntityDef[] = [
       S('emirate', 'Emirate', ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Ras Al Khaimah', 'Umm Al Quwain', 'Fujairah']),
       S('property_type', 'Property type', ['Apartment', 'Villa', 'Townhouse', 'Plot', 'Commercial']),
       T('project_building', 'Project / building'),
-      S('first_property', 'First property in UAE', ['Yes', 'No']),
+      S('first_property', 'First property in the UAE', ['Yes', 'No']),
       M('down_payment_aed', 'Down payment available (AED)', { min: 0 }),
       I('tenure_years', 'Preferred tenure (years)', { min: 1, max: 25 }),
       T('preferred_banks', 'Preferred banks'),
@@ -281,7 +281,7 @@ export const crm: EntityDef[] = [
       T('nationality', 'Nationality', { list: false, search: true }),
       M('monthly_salary_aed', 'Monthly Salary (AED)', { list: true }),
       T('property_interest', 'Property Interest / Community', { list: true, search: true }),
-      M('loan_amount_aed', 'Target Loan (AED)', { list: true }),
+      M('loan_amount_aed', 'Loan wanted (AED)', { list: true }),
       S('status', 'Status', COLD_CALL_STATUSES, { default: 'new', list: true }),
       I('attempt_count', 'Call attempts', { default: 0, list: true }),
       TA('particular_remarks', 'Particular remarks', { list: true, span: 3 }),
@@ -306,8 +306,8 @@ export const crm: EntityDef[] = [
   },
   {
     key: 'opportunities',
-    label: 'Opportunity',
-    plural: 'Opportunities',
+    label: 'Possible deal',
+    plural: 'Possible deals',
     module: 'crm',
     icon: 'Target',
     title: ['opp_no', 'title'],
@@ -327,7 +327,7 @@ export const crm: EntityDef[] = [
         ['Enquiry', 'Eligibility Check', 'Proposal Sent', 'Case Logged In', 'Pre-Approved', 'Disbursed', 'Lost'],
         { default: 'Enquiry', list: true },
       ),
-      M('value', 'Target Loan (AED)', { list: true }),
+      M('value', 'Loan wanted (AED)', { list: true }),
       P('probability', 'Probability %', { default: 30, list: true }),
       D('expected_close', 'Expected disbursal', { list: true }),
       R('owner_id', 'Advisor', 'users', { list: true }),
@@ -377,8 +377,8 @@ export const crm: EntityDef[] = [
   },
   {
     key: 'quotations',
-    label: 'Fee Quote',
-    plural: 'Advisory & DSA Quotes',
+    label: 'Fee quote',
+    plural: 'Fee Quotes',
     module: 'proposals',
     icon: 'FileSignature',
     title: ['quote_no'],
@@ -459,7 +459,7 @@ export const crm: EntityDef[] = [
   {
     key: 'contracts',
     label: 'Agreement',
-    plural: 'DSA & Service Agreements',
+    plural: 'Agreements (banks, partners, services)',
     module: 'compliance',
     icon: 'FileCheck2',
     title: ['contract_no', 'title'],
@@ -470,7 +470,7 @@ export const crm: EntityDef[] = [
     fields: [
       T('contract_no', 'Contract no.', { readonly: true, list: true, search: true, section: 'Contract' }),
       T('title', 'Title', { required: true, list: true, search: true, span: 2 }),
-      R('party_id', 'Counterparty', 'parties', { required: true, list: true }),
+      R('party_id', 'Other party', 'parties', { required: true, list: true }),
       S('type', 'Type', ['Bank DSA Agreement', 'Partner Referral Agreement', 'Client Engagement Mandate', 'NDA', 'Vendor SLA', 'Other'], {
         list: true,
       }),
@@ -488,8 +488,8 @@ export const crm: EntityDef[] = [
   },
   {
     key: 'lead_routing_rules',
-    label: 'Lead Routing Rule',
-    plural: 'Lead Routing Rules',
+    label: 'Lead sharing rule',
+    plural: 'Lead Sharing Rules',
     module: 'crm',
     icon: 'Route',
     title: ['name'],
@@ -507,7 +507,7 @@ export const crm: EntityDef[] = [
   },
   {
     key: 'agent_targets',
-    label: 'Advisor Target',
+    label: 'Advisor target',
     plural: 'Advisor Targets',
     module: 'crm',
     icon: 'Target',
@@ -517,7 +517,7 @@ export const crm: EntityDef[] = [
       R('user_id', 'Advisor', 'users', { required: true, list: true, section: 'Target' }),
       T('user_name', 'Advisor', { readonly: true, list: true }),
       T('period', 'Month (YYYY-MM)', { required: true, list: true }),
-      S('metric', 'Metric', ['Disbursed Volume (AED)', 'Case Logins', 'Pre-Approvals', 'Bank DSA Revenue (AED)', 'Calls Logged'], {
+      S('metric', 'Metric', ['Disbursed Volume (AED)', 'Mortgage Applications', 'Pre-Approvals', 'Bank DSA Revenue (AED)', 'Calls Logged'], {
         required: true,
         list: true,
       }),
@@ -527,7 +527,7 @@ export const crm: EntityDef[] = [
   },
   {
     key: 'message_drafts',
-    label: 'Message Draft',
+    label: 'Message draft',
     plural: 'Message Drafts',
     module: 'crm',
     icon: 'MessageCircle',
@@ -560,8 +560,8 @@ export const crm: EntityDef[] = [
   },
   {
     key: 'followup_sequences',
-    label: 'Follow-up Sequence',
-    plural: 'Follow-up Sequences',
+    label: 'Follow-up plan',
+    plural: 'Follow-up Plans',
     module: 'crm',
     icon: 'CalendarClock',
     title: ['name'],
@@ -581,8 +581,8 @@ export const crm: EntityDef[] = [
   },
   {
     key: 'sequence_enrolments',
-    label: 'Sequence Enrolment',
-    plural: 'Sequence Enrolments',
+    label: 'Client on a follow-up plan',
+    plural: 'Clients on Follow-up Plans',
     module: 'crm',
     icon: 'CalendarClock',
     title: ['lead_name'],
@@ -601,8 +601,8 @@ export const crm: EntityDef[] = [
   },
   {
     key: 'communications',
-    label: 'Company Chat Log',
-    plural: 'Company WhatsApp & Chat Logs',
+    label: 'Chat record',
+    plural: 'WhatsApp & Chat Records',
     module: 'crm',
     icon: 'MessageSquare',
     title: ['comm_no', 'customer_phone'],
@@ -618,7 +618,7 @@ export const crm: EntityDef[] = [
         default: 'WhatsApp Business',
         list: true,
       }),
-      T('business_account_ref', 'Approved company WABA / line ID', { default: 'BW-WABA-PRIMARY', list: true }),
+      T('business_account_ref', 'Company WhatsApp line', { default: 'BW-WABA-PRIMARY', list: true }),
       PH('customer_phone', 'Customer phone (normalised)', { required: true, list: true, search: true }),
       R('party_id', 'Linked client / party', 'parties', { list: true }),
       R('lead_id', 'Linked lead', 'leads', { list: true }),
@@ -629,9 +629,9 @@ export const crm: EntityDef[] = [
         default: 'Received',
         list: true,
       }),
-      DT('sla_due_at', 'Reply SLA deadline', { list: true }),
+      DT('sla_due_at', 'Reply due by', { list: true }),
       DT('first_response_at', 'First response at', { list: true }),
-      B('sla_breached', 'SLA breached', { default: false, list: true }),
+      B('sla_breached', 'Answered late', { default: false, list: true }),
       S('status', 'Conversation status', ['Open', 'Responded', 'Handed Over', 'Escalated to Supervisor', 'Closed'], {
         default: 'Open',
         list: true,
@@ -643,8 +643,8 @@ export const crm: EntityDef[] = [
   },
   {
     key: 'lead_assignment_logs',
-    label: 'Lead Assignment Log',
-    plural: 'Lead Assignment History',
+    label: 'Lead handover',
+    plural: 'Who Each Lead Was Given To',
     module: 'crm',
     icon: 'History',
     title: ['log_no', 'assignment_mode'],

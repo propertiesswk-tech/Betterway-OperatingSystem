@@ -313,7 +313,7 @@ try {
     assert.equal(mediaRes.headers['content-type'], 'application/pdf')
     assert.ok(mediaRes.rawPayload.subarray(0, 5).toString('ascii') === '%PDF-')
 
-    // 3g. STRICT RBAC: Unauthorized Advisor MUST get 403 across Company & Staff Vault endpoints!
+    // 3g. STRICT RBAC: Unauthorized Advisor MUST get 403 across Company & Staff Documents endpoints!
     for (const reqSpec of [
       { method: 'GET' as const, url: '/api/v1/company-vault/overview' },
       { method: 'POST' as const, url: '/api/v1/company-vault/docs', payload: { scope: 'company', title: 'Rogue' } },
@@ -374,7 +374,7 @@ try {
     await app.close()
   })
 
-  console.log('PASS: company-vault-and-uae-standards verified (Saturday 10:00-16:00 GST, UAE settings defaults, Company & Staff Vault lifecycle, Expiry Radar, strict RBAC 403).')
+  console.log('PASS: company-vault-and-uae-standards verified (Saturday 10:00-16:00 GST, UAE settings defaults, Company & Staff Documents lifecycle, Expiry Radar, strict RBAC 403).')
 } finally {
   if (isPg) {
     try {

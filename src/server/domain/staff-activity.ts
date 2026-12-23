@@ -150,9 +150,11 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
     for (const p of plan) {
       if (p.state === 'missed') add(dubaiInstant(date, '23:59'), 'plan', `Planned, not done: ${p.title}`, p.missReason ? `Reason: ${p.missReason}` : 'No reason given', true)
     }
+    // Counted or typed by the person; those reported on a lead are in the list already.
+    const typed = countByKind(work.filter(w => w.source !== 'follow-up'))
     days.push({
       date, working, attendance,
-      signIns: byDate('sign_in', date), calls: byDate('call', date), followUps: byDate('follow_up', date), enquiries: byDate('enquiry', date), cases: byDate('case', date), tasksDone: byDate('task', date),
+      signIns: byDate('sign_in', date), calls: byDate('call', date) + (typed.CALL ?? 0), followUps: byDate('follow_up', date) + (typed.FOLLOW_UP ?? 0), enquiries: byDate('enquiry', date), cases: byDate('case', date), tasksDone: byDate('task', date),
       work: workTotal(work), workByKind: countByKind(work), planTotal: plan.length, planDone: plan.filter(p => p.state === 'done').length, planItems: plan,
     })
   }
@@ -178,9 +180,9 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
     lateMinutes: days.reduce((n, d) => n + d.attendance.lateMinutes, 0),
     signIns: logins.filter(l => Number(l.success)).length,
     signInsFailed: logins.filter(l => !Number(l.success)).length,
-    calls: reports.length + lineCalls.length,
+    calls: days.reduce((n, d) => n + d.calls, 0),
     callsConnected: connected,
-    followUps: acts.length,
+    followUps: days.reduce((n, d) => n + d.followUps, 0),
     enquiries: leads.length,
     cases: cases.length,
     tasksDone: tasksDone.length,

@@ -769,9 +769,9 @@ export function DocumentPreviewStudio({
         visualStyle,
         studioDefaults: payload,
       });
-      onToast?.('Document Studio layout preset saved to workspace');
+      onToast?.('Letters & Templates layout preset saved to workspace');
     } catch {
-      onToast?.('Document Studio layout preset saved locally');
+      onToast?.('Letters & Templates layout preset saved locally');
     } finally {
       setSavingPreset(false);
     }
@@ -805,7 +805,7 @@ export function DocumentPreviewStudio({
       visualStyle: resetData.visualStyle,
       studioDefaults: null,
     }).catch(() => undefined);
-    onToast?.('Reset Document Studio layout & visibility to defaults');
+    onToast?.('Reset Letters & Templates layout & visibility to defaults');
   };
 
   const baseFileName = `${(title || 'Betterway-Report').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 48)}-${refCode}`;

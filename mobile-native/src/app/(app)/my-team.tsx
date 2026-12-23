@@ -61,7 +61,7 @@ type MyTeam = {
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * The team built from positions (Positions & Teams in the web OS): the leader sees each position's day in full;
+ * The team built from positions (Positions in the web OS): the leader sees each position's day in full;
  * members see the same team without teammates' client phone numbers or private notes.
  */
 export default function MyTeamScreen() {
@@ -118,7 +118,7 @@ export default function MyTeamScreen() {
         <EmptyState
           icon="team"
           title="You are not in a team yet"
-          body="Teams follow positions. Office Admin or HR sets who reports to whom in Positions & Teams in the web OS; your team shows here once your position is placed under a team leader."
+          body="Teams follow positions. Office Admin or HR sets who reports to whom in Positions in the web OS; your team shows here once your position is placed under a team leader."
         />
       ) : (
         <>

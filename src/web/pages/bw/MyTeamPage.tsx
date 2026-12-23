@@ -12,7 +12,7 @@ import { ReportsPanel } from './my-team/ReportsPanel';
 import { StaffReportPanel } from './my-team/StaffReportPanel';
 import { TeamsPanel } from './my-team/TeamsPanel';
 
-// A team is a position and every position that reports to it (Positions & Teams). Everyone in the team sees this
+// A team is a position and every position that reports to it (Positions). Everyone in the team sees this
 // board; the leader also sees client phone numbers and notes, and can open each person's full day. Owners and
 // managers who see staff by role also see every team, and everyone's day under "Everyone today".
 

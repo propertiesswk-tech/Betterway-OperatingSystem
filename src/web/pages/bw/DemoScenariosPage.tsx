@@ -85,11 +85,11 @@ export function DemoScenariosPage() {
       <PageHeader
         eyebrow="Advisor Simulation Pack · 16 Dubai Mortgage Blueprints"
         title="16 UAE Mortgage Demo Scenarios"
-        subtitle="Real Dubai & Abu Dhabi underwriting scenarios across salaried, SME, non-resident, buyout rescues & cancellation lessons — launch any scenario directly into the Live Mortgage Desk."
+        subtitle="Real Dubai & Abu Dhabi underwriting scenarios across salaried, SME, non-resident, buyout rescues & cancellation lessons — launch any scenario directly into the Live Eligibility & Bank Offers."
         actions={
           <Link to={buildMortgageDeskLaunchUrl(active)}>
             <ActionButton variant="primary" size="sm" icon={<ArrowRight className="w-3.5 h-3.5" />}>
-              Launch Selected in Mortgage Desk
+              Open the chosen one in Eligibility & Bank Offers
             </ActionButton>
           </Link>
         }
@@ -264,7 +264,7 @@ export function DemoScenariosPage() {
               </CorporateActionButton>
               <Link to={buildMortgageDeskLaunchUrl(active)} className="flex-1">
                 <CorporateActionButton variant="primary" size="sm" className="w-full" icon={<Play className="w-3.5 h-3.5" />}>
-                  Launch in Mortgage Desk
+                  Launch in Eligibility & Bank Offers
                 </CorporateActionButton>
               </Link>
             </div>
@@ -359,7 +359,7 @@ export function DemoScenariosPage() {
               </CorporateActionButton>
               <Link to={buildMortgageDeskLaunchUrl(modalScenario)}>
                 <CorporateActionButton variant="primary" size="sm" icon={<Play className="w-3.5 h-3.5" />}>
-                  Launch & Prefill in Mortgage Desk
+                  Launch & Prefill in Eligibility & Bank Offers
                 </CorporateActionButton>
               </Link>
             </div>

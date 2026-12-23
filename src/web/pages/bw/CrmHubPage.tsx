@@ -457,7 +457,7 @@ export function CrmHubPage() {
                 </Link>
                 <Link to={`/coordinator?ref=${encodeURIComponent(lastCreatedRef)}`}>
                   <ActionButton variant="gold" size="sm" icon={<ClipboardCheck className="w-3.5 h-3.5" />}>
-                    Open Case Login
+                    Open Mortgage Application
                   </ActionButton>
                 </Link>
               </div>
@@ -584,7 +584,7 @@ export function CrmHubPage() {
                         to={`/coordinator?ref=${encodeURIComponent(refCode)}`}
                         className="px-2.5 py-1 rounded-lg bg-[#D7B158]/25 text-[#6D5211] dark:text-[#ECD9A2] font-bold text-[11px]"
                       >
-                        Case Login
+                        Mortgage Application
                       </Link>
                     </div>
                   </div>

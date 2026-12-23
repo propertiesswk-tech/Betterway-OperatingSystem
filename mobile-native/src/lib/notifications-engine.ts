@@ -47,7 +47,7 @@ export const NOTIFICATION_CHANNELS: readonly {
   },
   {
     id: 'case-handoffs',
-    name: 'Case Logins & Bank Progress',
+    name: 'Mortgage Applications & Bank Progress',
     description: 'Team Manager handoffs, Operations bank submissions, valuations, FOLs',
     importance: AndroidImportance.HIGH,
     lightColor: '#0E6954',

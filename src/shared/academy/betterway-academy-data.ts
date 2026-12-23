@@ -82,29 +82,29 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
     title: 'How UAE Mortgages & Betterway OS Work (Day-1 Foundation)',
     durationMin: 8,
     level: 'Foundation',
-    summary: 'Understand the exact 3-stage borrower lifecycle (Lead → Enquiry → Client Case Login) and how Betterway earns commission from UAE banks.',
+    summary: 'Understand the exact 3-stage borrower lifecycle (Lead → Enquiry → Client Mortgage Application) and how Betterway earns commission from UAE banks.',
     keyTakeaways: [
-      'Every prospect starts as a Lead, upgrades to an Enquiry when we run DBR & bank proposals, and becomes a Client upon opening a Case Login (BW-LGN-YYYY-XXXX).',
-      'One permanent Case Reference Number follows the borrower from Lead → Case Login → Bank Email → Valuation → DLD Transfer.',
+      'Every prospect starts as a Lead, upgrades to an Enquiry when we run DBR & bank proposals, and becomes a Client upon opening a Mortgage Application (BW-LGN-YYYY-XXXX).',
+      'One permanent Case Reference Number follows the borrower from Lead → Mortgage Application → Bank Email → Valuation → Property Transfer (DLD).',
       'Betterway represents the borrower across 24 UAE banks (ENBD, ADIB, FAB, ADCB, Mashreq, DIB, CBD, HSBC, RAKBANK, etc.) and earns bank introducer fees upon disbursement.',
     ],
     plainEnglishGuide: [
       'Think of a mortgage broker as a medical specialist for property finance: instead of the buyer walking into 1 bank and hearing "no" (or taking an expensive rate), Betterway compares 24 UAE banks, structures the borrower’s liabilities cleanly, and negotiates the lowest rate and fastest approval.',
-      'Inside Betterway OS, our strict vocabulary prevents confusion: (1) Leads = raw incoming contacts; (2) Enquiry = qualified buyer reviewing calculator numbers & bank options; (3) Client = committed buyer who opens an official Case Login and uploads KYC/income documents.',
-      'The moment a Team Manager opens a Case Login, the Operations Manager is automatically alerted with the full Information Sheet so there is zero drop between sales and bank processing.',
+      'Inside Betterway OS, our strict vocabulary prevents confusion: (1) Leads = raw incoming contacts; (2) Enquiry = qualified buyer reviewing calculator numbers & bank options; (3) Client = committed buyer who opens an official Mortgage Application and uploads KYC/income documents.',
+      'The moment a Team Manager opens a Mortgage Application, the Operations Manager is automatically alerted with the full Information Sheet so there is zero drop between sales and bank processing.',
     ],
-    realExample: 'A buyer messages from Property Finder for a AED 3.5M villa → Logged as Lead (BW-REF-2026-1001) → DBR & 3-bank quote sent (Enquiry) → Client signs Information Sheet & uploads docs (Case Login) → Operations emails Emirates NBD → FOL issued → Disbursed at DLD Trustee Office.',
+    realExample: 'A buyer messages from Property Finder for a AED 3.5M villa → Logged as Lead (BW-REF-2026-1001) → DBR & 3-bank quote sent (Enquiry) → Client signs Information Sheet & uploads docs (Mortgage Application) → Operations emails Emirates NBD → FOL issued → Disbursed at DLD Trustee Office.',
     quiz: [
       {
         id: 'q1-1',
         question: 'In Betterway OS, when does an Enquiry officially become a "Client"?',
         options: [
           'As soon as they click a Facebook ad',
-          'When they commit to apply and an official Case Login (BW-LGN-YYYY-XXXX) is opened',
+          'When they commit to apply and an official Mortgage Application (BW-LGN-YYYY-XXXX) is opened',
           'Only after the Title Deed is printed',
         ],
         correctIndex: 1,
-        explanation: 'A prospect is a Lead on arrival, an Enquiry during DBR/proposal review, and a Client once they open a Case Login.',
+        explanation: 'A prospect is a Lead on arrival, an Enquiry during DBR/proposal review, and a Client once they open a Mortgage Application.',
       },
       {
         id: 'q1-2',
@@ -405,7 +405,7 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
     level: 'Mastery',
     summary: 'Follow Betterway’s exact corporate handoff discipline so ZERO emails, ZERO documents, and ZERO alerts ever fall through the cracks.',
     keyTakeaways: [
-      'Stage 1 (Team Manager / Advisor): Qualify Lead → Verify dual-applicant docs & mandatory Official Work Emails → Open Case Login → Alert Operations Manager.',
+      'Stage 1 (Team Manager / Advisor): Qualify Lead → Verify dual-applicant docs & mandatory Official Work Emails → Open Mortgage Application → Alert Operations Manager.',
       'Stage 2 (Operations Manager & Ops Team): Review Information Sheet + DBR + Checklist → Submit Bank Login via Platform Mail under the exact same Case Ref #.',
       'Stage 3 (Platform Mail Analyzer & Owners): Every bank revert asking for extra documents is logged inside Case Desk, automatically parsed, and briefed to Co-Owners.',
     ],
@@ -418,7 +418,7 @@ export const ACADEMY_MODULES: readonly AcademyModule[] = [
     quiz: [
       {
         id: 'q8-1',
-        question: 'What must be verified for BOTH Main Applicant and Co-Borrower on every Case Login?',
+        question: 'What must be verified for BOTH Main Applicant and Co-Borrower on every Mortgage Application?',
         options: [
           'Only the Main Applicant’s phone number',
           'Full 1:1 Co-Borrower details, matching document checklist, and mandatory Official Work Email',
@@ -551,7 +551,7 @@ export const ENCYCLOPEDIA_ARTICLES: readonly EncyclopediaArticle[] = [
     id: 'enc-09',
     category: 'DLD & Closing',
     title: 'Complete Dubai Land Department (DLD) Upfront Closing Costs',
-    tldr: 'Budget ~6.5%–7% on top of the down payment: 4% DLD Transfer + 2% Agency + 0.25% Mortgage Reg + Trustee (~AED 4,200) + Valuation (~AED 2,800).',
+    tldr: 'Budget ~6.5%–7% on top of the down payment: 4% DLD transfer fee + 2% Agency + 0.25% Mortgage Reg + Trustee (~AED 4,200) + Valuation (~AED 2,800).',
     body: [
       'DLD Transfer Fee: 4% of Purchase Price + AED 580 Title Deed (apartment/villa) or AED 430 (land).',
       'DLD Mortgage Registration Fee: 0.25% of Loan Amount + AED 290 admin fee.',
@@ -682,7 +682,7 @@ export const JARGONS_DICTIONARY: readonly JargonEntry[] = [
   { term: 'Processing Fee', fullName: 'Bank Arrangement Fee', category: 'Banking & Rates', plainMeaning: 'One-time bank setup fee (0%–1% of loan + VAT), often reduced or waived during bank promotions.', example: '0.50% arrangement fee or AED 0 promo.' },
   { term: 'Liability Letter', fullName: 'Exact Payoff Statement', category: 'Banking & Rates', plainMeaning: 'Official letter from a seller’s or refinancer’s current bank stating exact AED balance required to close the loan.', example: 'Valid ~14 days; required for buyouts & mortgaged resales.' },
   { term: 'Clearance Letter', fullName: 'Zero-Balance Proof', category: 'Banking & Rates', plainMeaning: 'Bank letter proving a credit card or personal loan has been permanently closed to rescue DBR.', example: 'Submitted to underwriter to drop DBR below 50%.' },
-  { term: 'Manager’s Cheque', fullName: 'Bank-Guaranteed Cheque', category: 'Banking & Rates', plainMeaning: 'Certified cashier’s cheque issued directly by a bank for DLD Transfer Day — cannot bounce.', example: 'Presented at DLD Trustee Office in exchange for Title Deed.' },
+  { term: 'Manager’s Cheque', fullName: 'Bank-Guaranteed Cheque', category: 'Banking & Rates', plainMeaning: 'Certified cashier’s cheque issued directly by a bank for the transfer day — cannot bounce.', example: 'Presented at DLD Trustee Office in exchange for Title Deed.' },
   { term: 'Bank Revert', fullName: 'Underwriter Query / Missing Docs', category: 'Banking & Rates', plainMeaning: 'When a bank replies to a Bank Login email requesting extra clarification or fresher documents before approval.', example: 'ENBD reverted asking for 30-day Salary Certificate.' },
   { term: 'Life Insurance', fullName: 'Mortgage Protection Life Cover', category: 'Banking & Rates', plainMeaning: 'Mandatory policy paying off the remaining mortgage if the borrower passes away (~0.015%–0.035%/mo).', example: 'Can often assign an external lower-cost policy.' },
   { term: 'Property Insurance', fullName: 'Building / Fire Cover', category: 'Banking & Rates', plainMeaning: 'Mandatory building structure insurance required by the lending bank (~0.05%–0.08% of rebuild value/yr).', example: 'Covers fire, flood, structural damage.' },
@@ -716,8 +716,8 @@ export const JARGONS_DICTIONARY: readonly JargonEntry[] = [
 
   // Betterway OS
   { term: 'Lead', fullName: 'Stage 1 Incoming Prospect', category: 'Betterway OS', plainMeaning: 'Fresh contact from Website, Property Finder, Bayut, Cold Call, or Partner — assigned a permanent BW-REF.', example: 'BW-REF-2026-1001.' },
-  { term: 'Enquiry', fullName: 'Stage 2 Active Mortgage Proposal', category: 'Betterway OS', plainMeaning: 'Interested Lead currently reviewing CBUAE DBR calculations, LTV numbers, and 3-bank comparisons.', example: 'Proposal sent via Document Studio.' },
-  { term: 'Case Login', fullName: 'Stage 3 Official Client Application', category: 'Betterway OS', plainMeaning: 'Committed Client with full Main + Co-Borrower KYC, work emails, Information Sheet, and auto-provisioned Client Portal.', example: 'BW-LGN-2026-4105 handed off to Operations Manager.' },
+  { term: 'Enquiry', fullName: 'Stage 2 Active Mortgage Proposal', category: 'Betterway OS', plainMeaning: 'Interested Lead currently reviewing CBUAE DBR calculations, LTV numbers, and 3-bank comparisons.', example: 'Proposal sent via Letters & Templates.' },
+  { term: 'Mortgage Application', fullName: 'Stage 3 Official Client Application', category: 'Betterway OS', plainMeaning: 'Committed Client with full Main + Co-Borrower KYC, work emails, Information Sheet, and auto-provisioned Client Portal.', example: 'BW-LGN-2026-4105 handed off to Operations Manager.' },
   { term: 'Information Sheet', fullName: 'Betterway Corporate Case Summary', category: 'Betterway OS', plainMeaning: 'Standardized signed summary of applicant income, liabilities, property, and bank choices attached to Bank Login mail.', example: 'Reviewed by Operations Manager before bank submission.' },
   { term: 'Client Portal', fullName: 'Isolated Borrower Upload Vault', category: 'Betterway OS', plainMeaning: 'Private borrower link (/portal) where a client securely uploads documents & tracks ONLY their own single application.', example: 'Auto-created with one-time Temp Password.' },
   { term: 'Daily Close', fullName: 'Mandatory EOD Report', category: 'Betterway OS', plainMeaning: '60-second end-of-shift log of calls, enquiries & cases progressed required before QR Shift Check-Out.', example: 'Submitted in Employees → Attendance Log.' },
@@ -824,7 +824,7 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
         'Sign off VIP rate exceptions, commission splits, and Trustee Transfer disbursements.',
       ],
       endOfDay: [
-        'Scan Day-by-Day Executive Tracker for daily Leads → Enquiries → Case Logins → Bank Submissions.',
+        'Scan Day-by-Day Executive Tracker for daily Leads → Enquiries → Mortgage Applications → Bank Submissions.',
         'Verify Petty Cash balance and approve same-day staff expense claims.',
       ],
       weekly: [
@@ -835,7 +835,7 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
   },
   {
     roleKey: 'TEAM_MANAGER',
-    roleTitle: 'Team Manager (Customer Handling & Case Login)',
+    roleTitle: 'Team Manager (Customer Handling & Mortgage Application)',
     owner: 'Sales Team Manager',
     cadence: {
       morning: [
@@ -846,14 +846,14 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
       perDeal: [
         'Run 2026 CBUAE DBR + LTV Calculator & verify ALL credit card limits before quoting.',
         'Collect complete Main + Co-Borrower 1:1 documents + mandatory Official Work Emails.',
-        'Open Case Login (permanent BW-REF), generate Client Portal credentials, and send formal Handoff Alert to Operations Manager.',
+        'Open Mortgage Application (permanent BW-REF), generate Client Portal credentials, and send formal Handoff Alert to Operations Manager.',
       ],
       endOfDay: [
         'Follow up on all pending client document uploads & bank reverts.',
         'Submit Mandatory Daily Close Report before QR Check-Out.',
       ],
       weekly: [
-        'Audit Advisor conversion ratios (Leads → Enquiries → Case Logins) & coach on DBR rescues.',
+        'Audit Advisor conversion ratios (Leads → Enquiries → Mortgage Applications) & coach on DBR rescues.',
         'Verify every cancelled/lost lead has an honest reason logged for Owner intelligence.',
       ],
     },
@@ -865,7 +865,7 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
     cadence: {
       morning: [
         'QR Check-In on Betterway_Mortgage Wi-Fi; open Case Desk → Operations Review Queue.',
-        'Inspect every new Case Login & Information Sheet alerted by Sales Team Manager / Advisors.',
+        'Inspect every new Mortgage Application & Information Sheet alerted by Sales Team Manager / Advisors.',
         'Check all open Bank Mail Threads for overnight underwriter replies.',
       ],
       perDeal: [
@@ -895,8 +895,8 @@ export const STAFF_ROLE_CHECKLISTS: readonly RoleChecklistSpec[] = [
       ],
       perDeal: [
         'Qualify Residency, Employment (Salaried/Self-Employed), Property Value, Credit Card Limits & AECB on Call #1.',
-        'Send branded 3-Bank Comparison Proposal from Betterway Calculator / Document Studio.',
-        'Upload verified KYC + 6M/12M statements + Official Work Emails and hand off cleanly via Case Login.',
+        'Send branded 3-Bank Comparison Proposal from Betterway Calculator / Letters & Templates.',
+        'Upload verified KYC + 6M/12M statements + Official Work Emails and hand off cleanly via Mortgage Application.',
       ],
       endOfDay: [
         'Update every lead status (Ongoing / Proposal Sent / Follow-Up Date) — zero stale leads.',
@@ -1025,7 +1025,7 @@ export const CORPORATE_WORKBOOK_SHEETS: readonly WorkbookSheet[] = [
   {
     id: 'wb-04',
     number: 'WS-04',
-    title: 'Case Login & Dual-Applicant Document Gate',
+    title: 'Mortgage Application & Dual-Applicant Document Gate',
     purpose: 'Zero-rejection checklist verified by Sales Team Manager BEFORE alerting Operations Manager.',
     fields: [
       'Passport + Residence Visa + Emirates ID (Front & Back) — Main & Co-Borrower',

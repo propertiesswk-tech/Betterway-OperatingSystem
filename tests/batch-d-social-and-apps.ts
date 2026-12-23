@@ -250,7 +250,7 @@ try {
 
     await app.close()
     console.log(
-      'PASS: Batch D Social Media Hub lifecycle (campaign, mark-posted, compliance matrix, video upload, promote-to-campaign) & Latest-Only 3D App Releases verified!',
+      'PASS: Batch D Social Media lifecycle (campaign, mark-posted, compliance matrix, video upload, promote-to-campaign) & Latest-Only 3D App Releases verified!',
     )
   })
 } finally {

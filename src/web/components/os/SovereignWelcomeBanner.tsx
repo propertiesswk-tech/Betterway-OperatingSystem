@@ -76,7 +76,7 @@ export function SovereignWelcomeBanner({
     },
     {
       id: 'welcome-kpi-logins',
-      label: 'Bank Case Logins',
+      label: 'Bank Applications',
       value: pulse.activeCaseLogins,
       hint: 'Coordinator tracker',
       to: '/coordinator',
@@ -96,7 +96,7 @@ export function SovereignWelcomeBanner({
     },
     {
       id: 'welcome-kpi-studio',
-      label: 'Document Studio',
+      label: 'Letters & Templates',
       value: pulse.templateCount,
       hint: 'Sovereign PDF/DOCX',
       to: '/studio',
@@ -148,7 +148,7 @@ export function SovereignWelcomeBanner({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0E6954] hover:bg-[#0b5645] text-white text-xs font-semibold border border-emerald-400/25 transition-colors"
                 >
                   <Landmark className="w-4 h-4" />
-                  Mortgage Desk
+                  Eligibility & Bank Offers
                 </Link>
               )}
               {hasPerm(['cases.login_create', 'cases.login_view_all']) && (
@@ -157,7 +157,7 @@ export function SovereignWelcomeBanner({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 text-white text-xs font-semibold border border-white/15 transition-colors"
                 >
                   <ClipboardCheck className="w-4 h-4 text-[#D7B158]" />
-                  Case Logins
+                  Mortgage Applications
                 </Link>
               )}
               {hasPerm('mortgage.calculators_access') && (

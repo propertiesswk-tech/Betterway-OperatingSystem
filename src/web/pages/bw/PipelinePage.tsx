@@ -296,7 +296,7 @@ export function PipelinePage() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {(['ALL', 'Advisory', 'Operations', 'Mortgage Desk', 'Accounts'] as const).map((desk) => (
+          {(['ALL', 'Advisory', 'Operations', 'Eligibility & Bank Offers', 'Accounts'] as const).map((desk) => (
             <button
               key={desk}
               type="button"

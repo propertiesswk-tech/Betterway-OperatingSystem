@@ -171,7 +171,7 @@ export function WebsiteStudioPage() {
       const next = { ...settingsDraft, ...(patch || {}) };
       const res = await apiPut<{ studioSettings?: StudioOverview['studioSettings'] }>('/api/website/studio-settings', next);
       if (res?.studioSettings) setSettingsDraft(res.studioSettings);
-      toast.success('Website Studio configuration saved & synced');
+      toast.success('Website configuration saved & synced');
       load();
     } catch (err) {
       toast.error(err);
@@ -197,7 +197,7 @@ export function WebsiteStudioPage() {
     <CorporatePageTransition className="space-y-5">
       <PageHeader
         eyebrow="betterwaymortgages.ae"
-        title="Website Studio"
+        title="Website"
         subtitle="Banners, featured rates, enquiries, search text and the team page of the company website."
       />
 

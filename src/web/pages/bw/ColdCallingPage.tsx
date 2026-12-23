@@ -565,7 +565,7 @@ export function ColdCallingPage() {
               </span>
             </div>
             <div className="text-xs text-slate-300">
-              Carry this exact permanent reference seamlessly into CRM, 3-Bank Proposal & Case Login:
+              Carry this exact permanent reference seamlessly into CRM, 3-Bank Proposal & Mortgage Application:
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -581,7 +581,7 @@ export function ColdCallingPage() {
             </Link>
             <Link to={`/coordinator?ref=${encodeURIComponent(convertedBanner.permanentRef)}`}>
               <CorporateActionButton variant="primary" size="sm" icon={<ClipboardCheck className="w-3.5 h-3.5" />}>
-                Case Login Workbench
+                Mortgage Application Workbench
               </CorporateActionButton>
             </Link>
             <button
@@ -693,7 +693,7 @@ export function ColdCallingPage() {
                               to={`/coordinator?ref=${encodeURIComponent(row.permanent_ref)}`}
                               className="text-[10px] font-bold underline text-[#0E6954] dark:text-[#8ADBC4]"
                             >
-                              Case Login
+                              Mortgage Application
                             </Link>
                           </div>
                         )}

@@ -118,7 +118,7 @@ export function buildPrintableHtml(title: string, bodyContent: string, customiza
 
 export const studioRoutes: FastifyPluginAsync = async app => {
   app.get('/api/studio', async req => {
-    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Document Studio requires active staff access')
+    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Letters & Templates requires active staff access')
     const dbTemplates = q.all<any>(
       `SELECT id, code, title, category, category_id, stage_tag, audience, kind, orientation, letterhead, active, is_system, content
        FROM doc_templates WHERE deleted_at IS NULL AND COALESCE(active, 1) = 1 ORDER BY code ASC`,
@@ -190,7 +190,7 @@ export const studioRoutes: FastifyPluginAsync = async app => {
   })
 
   app.put('/api/office/letterhead', async req => {
-    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Document Studio clearance required')
+    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Letters & Templates clearance required')
     const b = body<{
       defaultPreset?: string
       visualStyle?: string
@@ -319,7 +319,7 @@ export const studioRoutes: FastifyPluginAsync = async app => {
   })
 
   app.post('/api/studio/templates', async (req, reply) => {
-    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Document Studio clearance required')
+    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Letters & Templates clearance required')
     const b = body<{
       code?: string
       title?: string
@@ -434,7 +434,7 @@ export const studioRoutes: FastifyPluginAsync = async app => {
   })
 
   app.post('/api/studio/generate', async (req, reply) => {
-    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Document Studio requires active staff access')
+    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Letters & Templates requires active staff access')
     const b = body<{
       templateCode?: string
       title?: string
@@ -478,7 +478,7 @@ export const studioRoutes: FastifyPluginAsync = async app => {
   })
 
   app.post('/api/studio/render-pdf', async (req, reply) => {
-    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Document Studio requires active staff access')
+    if (!canAccessDocumentTemplates(req.user)) throw forbidden('Letters & Templates requires active staff access')
     const b = body<{
       title?: string
       referenceCode?: string

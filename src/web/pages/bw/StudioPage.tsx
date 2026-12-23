@@ -176,7 +176,7 @@ export function StudioPage() {
   const [showLetterheadDrawer, setShowLetterheadDrawer] = useState(false);
   const [savingLetterhead, setSavingLetterhead] = useState(false);
 
-  // 1-Click Auto-Fill from Case Login / Lead
+  // 1-Click Auto-Fill from Mortgage Application / Lead
   const [sources, setSources] = useState<AutofillSource[]>([]);
   const [selectedSourceKey, setSelectedSourceKey] = useState('');
 
@@ -319,7 +319,7 @@ export function StudioPage() {
       setCreatorOpen(false);
       setNewTplTitle('');
       setNewTplCode('');
-      toast.success('Custom reusable template saved to Document Studio');
+      toast.success('Custom reusable template saved to Letters & Templates');
     } catch (err) {
       toast.error(err);
     } finally {
@@ -458,9 +458,9 @@ export function StudioPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Sovereign Document Studio"
-        title="Document Studio"
-        subtitle="40+ official Betterway UAE mortgage templates with dynamic [Field_Name] extraction, 1-click Case Login BW-REF auto-fill & persisted letterhead presets."
+        eyebrow="Sovereign Letters & Templates"
+        title="Letters & Templates"
+        subtitle="40+ official Betterway UAE mortgage templates with dynamic [Field_Name] extraction, 1-click Mortgage Application BW-REF auto-fill & persisted letterhead presets."
         badge={
           <span
             data-testid="studio-template-count"
@@ -495,7 +495,7 @@ export function StudioPage() {
       {showLetterheadDrawer && (
         <SectionCard
           title="Corporate Letterhead Presets (4) & Visual Styles (3)"
-          subtitle="Used on every document in Document Studio and Word Studio"
+          subtitle="Used on every document in Letters & Templates and Write a Letter"
           actions={
             <ActionButton
               variant="primary"
@@ -680,11 +680,11 @@ export function StudioPage() {
           >
             {selected && (
               <div className="space-y-3 text-xs">
-                {/* 1-Click Auto-Fill from Live Case Login / Lead */}
+                {/* 1-Click Auto-Fill from Live Mortgage Application / Lead */}
                 <div className="p-3 rounded-xl bg-[#0E6954]/8 border border-[#0E6954]/25 space-y-1.5">
                   <label className="flex items-center gap-1.5 font-bold text-[#0E6954]">
                     <UserCheck className="w-3.5 h-3.5" />
-                    1-Click Auto-Fill from Case Login / Lead (BW-REF)
+                    1-Click Auto-Fill from Mortgage Application / Lead (BW-REF)
                   </label>
                   <select
                     value={selectedSourceKey}
@@ -694,8 +694,8 @@ export function StudioPage() {
                   >
                     <option value="">
                       {sources.length > 0
-                        ? `Select from ${sources.length} live Case Logins & Leads…`
-                        : 'No live Case Logins or Leads yet — enter fields below'}
+                        ? `Select from ${sources.length} live Mortgage Applications & Leads…`
+                        : 'No live Mortgage Applications or Leads yet — enter fields below'}
                     </option>
                     {sources.map((s) => (
                       <option key={`${s.kind}:${s.id}`} value={`${s.kind}:${s.id}`}>

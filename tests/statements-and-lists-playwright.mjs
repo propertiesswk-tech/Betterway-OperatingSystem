@@ -137,7 +137,7 @@ try {
   await adviser.waitForFunction(() => /called 0 times/.test(document.body.innerText))
   await adviser.goto(`${base}/calling-lists`)
   await adviser.waitForTimeout(800)
-  assert.equal(await adviser.locator('[data-testid="calling-lists-page"]').count(), 0, 'an adviser has no Calling Lists page')
+  assert.equal(await adviser.locator('[data-testid="calling-lists-page"]').count(), 0, 'an adviser has no Bulk Sheets page')
 
   // ---- the manager sees the report, on a phone too
   await owner.reload()

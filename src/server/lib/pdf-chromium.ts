@@ -391,7 +391,7 @@ export async function renderPrintPdf(
 }
 
 /**
- * Renders a self-contained Document Studio HTML document via Chromium (or pdf-lib fallback when Chromium is not installed)
+ * Renders a self-contained Letters & Templates HTML document via Chromium (or pdf-lib fallback when Chromium is not installed)
  * using Sovereign DIFC corporatePdfFooter and View/Hide/Edit DocumentCustomization controls.
  */
 export async function renderHtmlPdf(
@@ -407,7 +407,7 @@ export async function renderHtmlPdf(
 ): Promise<Buffer> {
   if (!pdfAvailable()) {
     return renderFallbackPdfLib({
-      title: opts.title || 'Betterway Document Studio',
+      title: opts.title || 'Betterway Letters & Templates',
       referenceCode: opts.referenceCode,
       bodyText: html,
       landscape: opts.landscape,

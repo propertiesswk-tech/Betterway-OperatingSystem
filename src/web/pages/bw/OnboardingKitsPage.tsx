@@ -183,13 +183,13 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     primaryKpi: 'Brokerage Disbursal Volume, Net Commission Margin, Zero Regulatory / PDPL Breach',
     day1: [
       'Sign in with your company email, turn on two-step sign-in, and set up both phone apps.',
-      'Look through Owner Home, Decisions and the Owner Suite.',
+      'Look through Owner Home, Decisions and Company Overview.',
       'Check the staff accounts and what each role may open.',
       'Check that company email sign-in and the AI helper are connected.',
     ],
     week1: [
-      'Review all 12 Corporate Licences (DET 1193921, DUL CC5804, FTA VAT TRN, MOHRE, GDRFA) in Company & Staff Vault Expiry Radar.',
-      'Verify live CBUAE EIBOR rate sync & 24-bank spread matrix in Mortgage Desk and Website Studio.',
+      'Review all 12 Corporate Licences (DET 1193921, DUL CC5804, FTA VAT TRN, MOHRE, GDRFA) in Company & Staff Documents Expiry Radar.',
+      'Verify live CBUAE EIBOR rate sync & 24-bank spread matrix in Eligibility & Bank Offers and Website.',
       'Try one approval that needs both Owners: a seal request, a partner payout or a Master Log change.',
       'Download the Excel backup and open it once.',
     ],
@@ -204,14 +204,14 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     slaTarget: 'Reception & Master Log Triage < 2 hrs · Daily Cashbook & Voucher Entry Same-Day',
     primaryKpi: '100% Reception Attendance Accuracy, Clean Tax Invoice / Expense Ledgers & Timely Master Log Proposals',
     day1: [
-      'Activate @betterwaymortgages.ae login, turn on two-step sign-in in your profile, and upload mandatory HR documents in Company & Staff Vault.',
+      'Activate @betterwaymortgages.ae login, turn on two-step sign-in in your profile, and upload mandatory HR documents in Company & Staff Documents.',
       'Check the reception poster and the reception check-in screen.',
       'Review UAE Office Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST · Sun Off) in Company Settings.',
       'Download personal NFC Metal card, Office ID Lanyard Badge, and paste Google Workspace HTML Email Signature.',
     ],
     week1: [
       'Practice logging VAT-recoverable office expenses & supplier tax receipts in Expenses.',
-      'Prepare a practice tax invoice in English and Arabic in the Invoice Studio.',
+      'Prepare a practice tax invoice in English and Arabic in the Invoice Design.',
       'Submit a Master Log change proposal for both Co-Owners to check.',
       'Issue & verify staff Digital Business Cards and 40 corporate letter templates.',
     ],
@@ -227,12 +227,12 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     primaryKpi: 'Team Pre-Approval-to-FOL Conversion %, Disbursal Target Achievement & Partner Broker Growth',
     day1: [
       'Sign in to Betterway OS Web, install the Betterway OS and Betterway Inside mobile apps, and turn on two-step sign-in.',
-      'Upload mandatory UAE HR & DET/brokerage credentials in Company & Staff Vault.',
-      'Review CRM Permanent BW-REF Ledger, lead routing rules, and Pipeline 12-Step Deals Board.',
+      'Upload mandatory UAE HR & DET/brokerage credentials in Company & Staff Documents.',
+      'Review CRM Permanent BW-REF Ledger, lead routing rules, and Pipeline All Mortgage Cases (12 steps).',
       'Install personal Google Workspace HTML Email Signature, LinkedIn Banner, and NFC Metal Digital Card.',
     ],
     week1: [
-      'Run stressed CBUAE 50% DBR & LTV structuring with custom underwriting overrides in Mortgage Desk.',
+      'Run stressed CBUAE 50% DBR & LTV structuring with custom underwriting overrides in Eligibility & Bank Offers.',
       'Coach advisors on Cold Calling conversion into permanent BW-REF borrower files.',
       'Audit 18-Document CBUAE Client Vault are complete, and check who private clients are assigned to.',
       'Onboard & review active real estate referral partners in Partner Agents.',
@@ -245,12 +245,12 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
   },
   OPERATIONS_MANAGER: {
     reportingTo: 'Co-Owners / Managing Partners',
-    slaTarget: 'Bank Case Login < 4 hrs of Complete Vault · Valuation / FOL / DLD Milestone Updates Same-Day',
+    slaTarget: 'Bank application < 4 hrs of Complete Vault · Valuation / FOL / DLD Milestone Updates Same-Day',
     primaryKpi: 'Bank Turnaround Days (Login -> Pre-Approval -> FOL -> Disbursal) & Zero Document Rejection Rework',
     day1: [
       'Activate @betterwaymortgages.ae workspace, turn on two-step sign-in, and sign in to Betterway Inside for team calls.',
-      'Upload mandatory HR documents to Company & Staff Vault and download Office ID Badge & Google Workspace signature.',
-      'Inspect Case Logins 5-Tab Case Login Workbench, Client Vault 18-Doc CBUAE checklist, and Pipeline.',
+      'Upload mandatory HR documents to Company & Staff Documents and download Office ID Badge & Google Workspace signature.',
+      'Inspect the five tabs of Mortgage Applications, Client Vault 18-Doc CBUAE checklist, and Pipeline.',
       'Review live 24-bank EIBOR rate matrices and bank submission templates.',
     ],
     week1: [
@@ -271,7 +271,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     primaryKpi: '100% MOHRE / GDRFA / DHA Compliance, Staff Vault Completion % & Academy Certification Rate',
     day1: [
       'Sign in via @betterwaymortgages.ae, turn on two-step sign-in, and review the staff files in Team.',
-      'Inspect Company & Staff Vault Staff HR Document Vault (11 statutory UAE slots per employee) & Unified Expiry Radar.',
+      'Inspect Company & Staff Documents Staff HR Document Vault (11 statutory UAE slots per employee) & Unified Expiry Radar.',
       'Check the reception check-in screen & UAE Duty Schedule (Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST).',
       'Export your personal Digital Asset Suite from Tab 5 and configure Gmail signature.',
     ],
@@ -279,7 +279,7 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
       'Verify Emirates ID, UAE Residence Visa, Passport, MOHRE Contract, Medical Card & WPS IBAN letters for every seat.',
       'Prepare the monthly salary file (WPS) and run UAE Art. 51 EOSB calculations in Team.',
       'Issue personalized Onboarding Kits & Printable Office ID Lanyard Badges from Onboarding kits for all active staff.',
-      'Generate official HR employment certificates & NOC letters using the 40-template Document Studio.',
+      'Generate official HR employment certificates & NOC letters using the 40-template Letters & Templates.',
     ],
     days306090: [
       'Day 30: Achieve 100% verified green status across all 11 mandatory HR document slots per employee.',
@@ -289,17 +289,17 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
   },
   IT_MARKETING: {
     reportingTo: 'Co-Owners / Managing Partners',
-    slaTarget: 'Website Rate & Campaign Publishing < 1 hr · Website enquiries and Social Media Hub checked daily',
+    slaTarget: 'Website Rate & Campaign Publishing < 1 hr · Website enquiries and Social Media checked daily',
     primaryKpi: 'Inbound Verified Borrower Leads, 7-Platform Team Social Compliance & Zero Brand Governance Drift',
     day1: [
-      'Activate @betterwaymortgages.ae account, turn on two-step sign-in, and upload HR onboarding documents in Company & Staff Vault.',
+      'Activate @betterwaymortgages.ae account, turn on two-step sign-in, and upload HR onboarding documents in Company & Staff Documents.',
       'Inspect 6-Tab Website CMS Studio managing betterwaymortgages.ae banners, rates, SEO & team directory.',
       'Review Integrations (Google Workspace, AI helper, WhatsApp and website enquiries).',
       'Download personal Digital Asset Suite (NFC Card, LinkedIn Banner, Video Backdrop & Gmail HTML Signature).',
     ],
     week1: [
       'Sync live CBUAE EIBOR & 24-bank featured mortgage products to betterwaymortgages.ae.',
-      'Publish a team post pack in Social Media Hub and review advisor video/reel submissions.',
+      'Publish a team post pack in Social Media and review advisor video/reel submissions.',
       'Test smart bulk CSV / WhatsApp lead imports into CRM (each new lead gets its BW-REF number).',
       'Check that the apps install from Mobile Apps, the Betterway OS page and the Betterway Inside page.',
     ],
@@ -316,17 +316,17 @@ const ROLE_BLUEPRINTS: Record<BwRole, RoleTrackBlueprint> = {
     day1: [
       'Sign in with @betterwaymortgages.ae on Web, the Betterway OS app and the Betterway Inside app.',
       'Turn off battery saving for Betterway Inside, so team calls and lead alerts ring when the phone is locked.',
-      'Upload your 11 UAE HR documents in Company & Staff Vault (Passport, Visa, Emirates ID, MOHRE Contract, Signed NDA, WPS IBAN).',
+      'Upload your 11 UAE HR documents in Company & Staff Documents (Passport, Visa, Emirates ID, MOHRE Contract, Signed NDA, WPS IBAN).',
       'Download your NFC Metal Card, LinkedIn Cover, Video Backdrop, Office ID Badge & paste your Gmail HTML Signature.',
     ],
     week1: [
       'Work assigned outbound queues in Cold Calling and convert qualified prospects into permanent BW-REF leads.',
-      'Run CBUAE 50% DBR & LTV stress checks and export 3-Bank Branded Proposals (with Blind Mode) in Mortgage Desk.',
+      'Run CBUAE 50% DBR & LTV stress checks and export 3-Bank Branded Proposals (with Blind Mode) in Eligibility & Bank Offers.',
       'Send clients their secure upload link to collect the 18-Document CBUAE borrower pack.',
       'Practice all 12 UAE Mortgage Calculators and walk through 16 Demo Scenarios.',
     ],
     days306090: [
-      'Day 30: Log 100% of daily borrower touches in Advisor Desk, GPS field meetings in Field Visits, and 7-app posts in Social Media Hub.',
+      'Day 30: Log 100% of daily borrower touches in Advisor Desk, GPS field meetings in Field Visits, and 7-app posts in Social Media.',
       'Day 60: Advance active BW-REF files cleanly from Pre-Approval through Valuation, FOL, NOC, and DLD Trustee Transfer.',
       'Day 90: Pass all Betterway Mortgage Academy modules, earn your Capstone Certificate, and hit monthly AED disbursal targets.',
     ],
@@ -886,11 +886,11 @@ export function OnboardingKitsPage() {
         linkLabel: 'Open All Apps Launcher →',
         steps: [
           'My Day: Home (or Owner Home), Advisor Desk and My Team.',
-          'Mortgage Pipeline, in working order with each 12-stage number shown: Deals Board, 01 Cold Calling, 01 Leads & Enquiries, 02 Consultations, 02–03 Mortgage Desk, 03 Mandate & KFS, 04 Client Documents, 04 Bank Forms, 05–06 Case Logins, 07 Valuations, 08 Final Offer (FOL), 09 Developer NOC, 10 Manager Cheques, 10 DLD Transfer, 11 Commissions, 12 Rate-Reset Watch, then Withdrawals & Refunds.',
-          'Company Operations: Decisions, Owner Suite, Dashboard, Reports & MIS, Calendar, Betterway Inside, Team Meetings, Automations, Partner Agents, Website Studio, Social Media Hub, Agreements, Company Records & Delete Requests.',
-          'HR & Team: Team & HR 360°, Positions & Teams, Attendance QR, Field Visits GPS, Warnings & Notices, Company & Staff Vault, Onboarding & Brand Kits, Digital Business Cards & Mortgage Academy.',
-          'Accounts & Compliance: Tax Invoices, Invoice Studio, Receipts, Payments, Bills, Expenses & Petty Cash, Bank Matching, P&L & VAT 201, Owner Withdrawals & KYC / AML Compliance.',
-          'Tools: Document Studio, Word Studio, PDF & OCR Tools, All Files & E-Signatures, Mortgage Calculators, In-House AI, Custom Lists & Mobile Apps. Settings: Company Settings, Staff Accounts, Roles & Access, Integrations, Customise UI, Backups & Change History.',
+          'Leads & Cases, in working order with each 12-stage number shown: All Mortgage Cases, 01 Cold Calling, 01 Leads, 02 Consultations, 02–03 Eligibility & Bank Offers, 03 Client Agreement & KFS, 04 Client Documents, 04 Bank Forms, 05–06 Mortgage Applications, 07 Valuations, 08 Final Offer (FOL), 09 Developer NOC, 10 Manager’s Cheques, 10 Property Transfer (DLD), 11 Commissions, 12 Fixed Rate Ending, then Cancelled Cases & Refunds.',
+          'Company Operations: Decisions, Company Overview, Dashboard, Reports, Calendar, Betterway Inside, Team Meetings, Automations, Partner Agents, Website, Social Media, Agreements, Company Records & Delete Requests.',
+          'HR & Team: Staff & Salaries, Positions, Attendance QR, Bank & Client Visits, Warnings & Notices, Company & Staff Documents, New Staff Guide & Brand Files, Digital Business Cards & Mortgage Academy.',
+          'Accounts & Compliance: Tax Invoices, Invoice Design, Receipts, Payments, Bills, Expenses & Petty Cash, Bank Statement Matching, Profit & Loss and VAT, Owner Withdrawals & Client Checks (KYC / AML).',
+          'Tools: Letters & Templates, Write a Letter, PDF & Scan Tools, All Files & E-Signatures, Mortgage Calculators, AI Assistant, My Lists & Mobile Apps. Settings: Company Settings, Staff Accounts, Roles & Access, Integrations, Change the Layout, Backups & Change History.',
           'Every desk appears once. You only see the desks your role can open.',
         ],
       },
@@ -903,8 +903,8 @@ export function OnboardingKitsPage() {
         steps: [
           'Stage 1 — Cold Calling & Intake: Every qualified prospect gets one BW-REF number that stays with the client until the end.',
           'Stage 2 — CBUAE Eligibility & 2–3 Bank Proposal: Stress-test 50% DBR & LTV across 24 UAE banks and export a branded 2–3 bank comparison (with optional Blind Bank Mode).',
-          'Stage 3 — Case Login & 18-Doc Client Vault: Send clients their secure upload link, verify KYC/Salary/AECB/Property files, and dispatch bank info sheets.',
-          'Stage 4 — 12-Step Pipeline to DLD Transfer: Advance seamlessly through Pre-Approval, Panel Valuation, Final Offer Letter (FOL), Developer NOC, Manager Cheques & DLD Trustee Transfer.',
+          'Stage 3 — Mortgage Application & 18-Doc Client Vault: Send clients their secure upload link, verify KYC/Salary/AECB/Property files, and dispatch bank info sheets.',
+          'Stage 4 — 12-Step Pipeline to Property Transfer (DLD): Advance seamlessly through Pre-Approval, Panel Valuation, Final Offer Letter (FOL), Developer NOC, Manager’s Cheques & DLD Trustee Transfer.',
           'Stage 5 — Commission, Bilingual VAT Invoice & Client Care: Settle 50/50 advisor commission splits, issue 5% UAE VAT TRN tax invoices to the bank DSA, and transition the borrower to rate-reset Client Care.',
         ],
       },
@@ -913,12 +913,12 @@ export function OnboardingKitsPage() {
         title: '4. Editing documents and the look of your screen',
         badge: 'Documents',
         link: '/customise-ui',
-        linkLabel: 'Open Customise UI →',
+        linkLabel: 'Open Change the Layout →',
         steps: [
           'Every proposal, calculator sheet and letter opens in a preview. Click any text to edit it, and hide or show logos, headers, notes and signatures.',
           'Blind Proposal Mode: Mask bank names as "Tier-1 UAE Bank A / B / C" when presenting initial rate structures before mandate sign-off.',
           'Save it as PDF or Word, print it, or copy a short summary for WhatsApp.',
-          'Customise UI: Switch between light and dark, toggle English LTR / Arabic RTL, and pin favorite desks.',
+          'Change the Layout: Switch between light and dark, toggle English LTR / Arabic RTL, and pin favorite desks.',
         ],
       },
       {
@@ -930,7 +930,7 @@ export function OnboardingKitsPage() {
         steps: [
           'EIBOR rates are updated every working day.',
           '12 Specialized Calculators: Standard EMI, CBUAE Max Loan by 50% DBR, Upfront DLD & Trustee Closing Costs, Buyout / Refinance Break-Even, Early Settlement Cap, Islamic Murabaha/Ijara, Equity Release, Overpayment, Offset, Rent-vs-Buy, Commercial & Multi-Currency FX.',
-          '16 Niche Demo Scenarios: Pre-built resident, non-resident, self-employed, golden-visa, and rescue case studies that launch directly into Mortgage Desk.',
+          '16 Niche Demo Scenarios: Pre-built resident, non-resident, self-employed, golden-visa, and rescue case studies that launch directly into Eligibility & Bank Offers.',
         ],
       },
       {
@@ -938,7 +938,7 @@ export function OnboardingKitsPage() {
         title: '6. 18-Doc CBUAE Client Vault vs Company & Staff Document Vault',
         badge: 'Documents',
         link: '/company-vault',
-        linkLabel: 'Open Company & Staff Vault →',
+        linkLabel: 'Open Company & Staff Documents →',
         steps: [
           '18-Doc CBUAE Client Vault: Manages borrower Passport, Visa, Emirates ID, Salary Certificate, 6-Month Bank Statements, Pay Slips, AECB Credit Report, Liability Letters, Title Deed & MOU.',
           'Company & Staff Document Vault: Houses the 12 statutory UAE corporate licences (DET 1193921, DUL CC5804, MOA, FTA VAT TRN, MOHRE, GDRFA, Commercial Lease, CBUAE/DSA, Chamber, Bank Mandate, Insurance, Stamp Pack) plus 11 HR files per employee.',
@@ -958,12 +958,12 @@ export function OnboardingKitsPage() {
       },
       {
         id: 'social-and-academy',
-        title: '8. Social Media Hub (7 Platforms) & Betterway Mortgage Academy Certification',
+        title: '8. Social Media (7 Platforms) & Betterway Mortgage Academy Certification',
         badge: 'Growth & Cert',
         link: '/social-media',
-        linkLabel: 'Open Social Media Hub →',
+        linkLabel: 'Open Social Media →',
         steps: [
-          'Social Media Hub: Copy approved campaign captions, publish across LinkedIn, Instagram, TikTok, YouTube, Facebook, X & Snapchat, mark each platform posted, and submit advisor video reels for compliance approval.',
+          'Social Media: Copy approved campaign captions, publish across LinkedIn, Instagram, TikTok, YouTube, Facebook, X & Snapchat, mark each platform posted, and submit advisor video reels for compliance approval.',
           'Betterway Mortgage Academy: Complete CBUAE regulatory video masterclasses, download presentation decks, pass the short tests, and earn your certificate.',
         ],
       },
@@ -1314,7 +1314,7 @@ export function OnboardingKitsPage() {
                       cta: 'Open →',
                     },
                     {
-                      title: '6. Company & Staff Vault Expiry Radar',
+                      title: '6. Company & Staff Documents Expiry Radar',
                       desc: '12 statutory UAE corporate licences (DET 1193921, DUL CC5804, VAT, MOHRE) + 11 staff HR files tracked at 30/60/90 days.',
                       to: '/company-vault',
                       cta: 'Open →',
@@ -1405,7 +1405,7 @@ export function OnboardingKitsPage() {
               <div className="xl:col-span-6 min-w-0">
                 <SectionCard
                   title={`Required UAE HR Vault Uploads (${std?.hrVaultChecklist.length || 11} Slots)`}
-                  subtitle="Upload clear PDF/JPG scans in Company & Staff Vault for MOHRE, GDRFA, DHA & CBUAE compliance"
+                  subtitle="Upload clear PDF/JPG scans in Company & Staff Documents for MOHRE, GDRFA, DHA & CBUAE compliance"
                   actions={
                     <Link to={`/company-vault?tab=staff&staffId=${selectedMember.id}`}>
                       <CorporateActionButton variant="primary" size="sm" icon={<FolderLock className="w-3.5 h-3.5" />}>
@@ -1485,7 +1485,7 @@ export function OnboardingKitsPage() {
           <div data-testid="onboarding-panel-web" className="space-y-5 min-w-0">
             <SectionCard
               title="Betterway OS (Web) — Complete Step-by-Step Operating Manual"
-              subtitle="End-to-end guide from @betterwaymortgages.ae Sign-In & Permanent BW-REF creation through DLD Transfer, Bilingual 5% VAT Invoicing, PDPL AI & Academy Certification"
+              subtitle="End-to-end guide from @betterwaymortgages.ae Sign-In & Permanent BW-REF creation through Property Transfer (DLD), Bilingual 5% VAT Invoicing, PDPL AI & Academy Certification"
               actions={
                 <div className="relative w-full sm:w-64">
                   <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
@@ -1510,11 +1510,11 @@ export function OnboardingKitsPage() {
                     '2. Lead (BW-REF)',
                     '3. CBUAE Eligibility',
                     '4. 2–3 Bank Proposal',
-                    '5. Case Login & 18-Doc Vault',
+                    '5. Mortgage Application & 18-Doc Vault',
                     '6. 12-Step Pipeline',
                     '7. Valuation',
                     '8. Final Offer Letter (FOL)',
-                    '9. Developer NOC & DLD Transfer',
+                    '9. Developer NOC & Property Transfer (DLD)',
                     '10. 50/50 Commission',
                     '11. Bilingual 5% VAT Tax Invoice',
                     '12. Client Portal & Rate-Reset Care',
@@ -1661,7 +1661,7 @@ export function OnboardingKitsPage() {
                   body: 'Log geo-verified developer briefings, bank branch signings, and DLD Trustee escorts with live GPS timestamps — plus a 1-tap SOS alert to leadership if assistance is required.',
                 },
                 {
-                  title: '9. Social Media Hub and updates',
+                  title: '9. Social Media and updates',
                   body: 'Copy approved 7-platform post packs, send in your videos for review, and update the app when it tells you a new version is ready.',
                 },
               ].map((card) => (
@@ -1780,7 +1780,7 @@ export function OnboardingKitsPage() {
                 },
                 {
                   title: '6. Quick replies, social media and Academy',
-                  body: 'Reply to internal team @mentions directly from the notification shade, mark daily 7-platform Social Media Hub campaigns posted, and stream Betterway Mortgage Academy lessons on the move.',
+                  body: 'Reply to internal team @mentions directly from the notification shade, mark daily 7-platform Social Media campaigns posted, and stream Betterway Mortgage Academy lessons on the move.',
                 },
               ].map((card) => (
                 <div

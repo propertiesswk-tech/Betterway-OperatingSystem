@@ -28,7 +28,7 @@ interface PanelData {
 export function RecordView({ entity, id }: { entity: string; id: string }) {
   const { entities, hasPerm } = useMeta();
   const navigate = useNavigate();
-  // The case's bank statements against its requirements (CTO Statement Check, step 04).
+  // The case's bank statements against its requirements (Bank Statement Check, step 04).
   const canCto = entity === 'mortgage_cases' && ['pipeline.stage_advance', 'cases.login_create', 'cases.login_view_all'].some((p) => hasPerm(p));
   const toast = useToast();
   const def = entities[entity];

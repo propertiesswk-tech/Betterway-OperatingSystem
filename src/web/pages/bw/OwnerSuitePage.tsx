@@ -109,7 +109,7 @@ const FIVE_TRACKS = [
   { id: 'pre_approval', label: '1. Active Pre-Approval', stages: ['01_ENQUIRY', '02_QUALIFIED', '03_PROPOSAL', '04_DOCS', '05_SUBMIT', '06_PRE_APPROVAL'] },
   { id: 'valuation', label: '2. Property Valuation', stages: ['07_VALUATION'] },
   { id: 'fol', label: '3. Final Offer Letter (FOL)', stages: ['08_FOL'] },
-  { id: 'dld_transfer', label: '4. DLD Transfer & NOC', stages: ['09_NOC_DLD'] },
+  { id: 'dld_transfer', label: '4. Property Transfer (DLD) & NOC', stages: ['09_NOC_DLD'] },
   { id: 'bank_payout', label: '5. Bank Payout & DSA', stages: ['10_DISBURSAL', '11_COMMISSION', '12_CLIENT_CARE'] },
 ] as const;
 
@@ -275,7 +275,7 @@ export function OwnerSuitePage() {
       metrics: [
         { label: '7-Day Cold Calls', value: String(totals7d.coldCalls) },
         { label: '7-Day New BW-REF Leads', value: String(totals7d.newLeads) },
-        { label: '7-Day Case Logins', value: String(totals7d.caseLogins) },
+        { label: '7-Day Mortgage Applications', value: String(totals7d.caseLogins) },
         { label: '7-Day Billed Revenue', value: fmtMoney(totals7d.revenueAed) },
       ],
       sections: [
@@ -283,7 +283,7 @@ export function OwnerSuitePage() {
           id: 'daily_matrix',
           title: 'Day-by-Day Executive Operations Matrix (Last 7 Days)',
           type: 'table',
-          headers: ['Date', 'Cold Calls', 'New Leads', 'Case Logins', 'Pre-Approvals', 'FOLs', 'Disbursals', 'Revenue (AED)'],
+          headers: ['Date', 'Cold Calls', 'New Leads', 'Mortgage Applications', 'Pre-Approvals', 'FOLs', 'Disbursals', 'Revenue (AED)'],
           rows: days.map((d) => [
             d.date,
             String(d.coldCalls),
@@ -585,7 +585,7 @@ export function OwnerSuitePage() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricTile label="7D Cold Calls" value={totals7d.coldCalls} hint="Outbound desk activity" tone="navy" />
-        <MetricTile label="7D New BW-REF Leads" value={totals7d.newLeads} hint={`${totals7d.caseLogins} Case Logins`} tone="emerald" />
+        <MetricTile label="7D New BW-REF Leads" value={totals7d.newLeads} hint={`${totals7d.caseLogins} Mortgage Applications`} tone="emerald" />
         <MetricTile label="7D Disbursals & FOLs" value={`${totals7d.disbursals} / ${totals7d.fols}`} hint={`${totals7d.preApprovals} Pre-Approvals`} tone="gold" />
         <MetricTile label="7D Billed Revenue" value={fmtMoney(totals7d.revenueAed)} hint={`${decisions.length} waiting`} tone="default" />
       </div>
@@ -628,7 +628,7 @@ export function OwnerSuitePage() {
                   <th className="py-2 pr-3">Date (Dubai)</th>
                   <th className="py-2 pr-3 text-right">Cold Calls</th>
                   <th className="py-2 pr-3 text-right">New BW-REF</th>
-                  <th className="py-2 pr-3 text-right">Case Logins</th>
+                  <th className="py-2 pr-3 text-right">Mortgage Applications</th>
                   <th className="py-2 pr-3 text-right">Pre-Approvals</th>
                   <th className="py-2 pr-3 text-right">FOLs</th>
                   <th className="py-2 pr-3 text-right">Disbursals</th>
@@ -894,7 +894,7 @@ export function OwnerSuitePage() {
                   required
                   value={dossierTitle}
                   onChange={(e) => setDossierTitle(e.target.value)}
-                  placeholder="Dossier Title (e.g. Palm Villa DLD Transfer)"
+                  placeholder="Dossier Title (e.g. Palm Villa Property Transfer (DLD))"
                   className="h-9 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
                 />
                 <input
@@ -971,7 +971,7 @@ export function OwnerSuitePage() {
         <div className="space-y-4">
           <SectionCard
             title="1-Click Fast-Track 5% UAE VAT Bank DSA Tax Invoice"
-            subtitle="Instantly generate a TRN-compliant 5% VAT invoice directly into the corporate ledger and preview in Document Studio"
+            subtitle="Instantly generate a TRN-compliant 5% VAT invoice directly into the corporate ledger and preview in Letters & Templates"
           >
             <form onSubmit={(e) => issueFastTrackVatInvoice(e)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
               <input
@@ -1025,7 +1025,7 @@ export function OwnerSuitePage() {
                   </div>
                 </div>
                 <CorporateActionButton variant="gold" size="sm" icon={<FileText className="w-3.5 h-3.5" />} onClick={() => openInvoicePreview(lastIssuedInv)}>
-                  Open in Document Studio
+                  Open in Letters & Templates
                 </CorporateActionButton>
               </div>
             )}

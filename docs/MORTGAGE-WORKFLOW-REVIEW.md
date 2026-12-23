@@ -55,7 +55,7 @@ Checked by `tests/mortgage-workflow-consistency.ts` (added to `npm test`) and th
 | 31 | Owner notes to a person or to all staff, and owner approve / reject decisions, told nobody | The person (or all staff, for an owner broadcast) gets a live alert; the requester hears the decision and the note |
 | 32 | The engine's leadership alert for edits made with a reason was never connected | Connected |
 | 33 | Bank emails were only logged | When the `SMTP_*` variables are set on the server, the email is sent with the matching case documents attached and marked Sent / Send failed with the reason; without SMTP it is logged and "Open in Mail" stays. The demo workspace never sends |
-| 34 | Calculators, partner tools and document tools used an older fee model (no agency fee, fixed fees) | They use the Mortgage Desk fee builder and list every line with its basis |
+| 34 | Calculators, partner tools and document tools used an older fee model (no agency fee, fixed fees) | They use Eligibility & Bank Offers fee builder and list every line with its basis |
 | 35 | Trustee fee at handover could only be changed by typing 0 | "Charge trustee fee" switch on the desk, with a note for handovers |
 | 36 | The case list read the newest 200 cases company-wide, then filtered by access | Access is applied while reading, so each person sees their own cases however old |
 | 37 | A case could move stage with no sign of the evidence | Soft check: moving ahead still works, but the coordinator is told what is missing (no bank submitted, AIP, valuation, FOL, developer NOC, disbursal, pending mandatory documents); it is saved on the stage history and included in the case alert |
@@ -83,7 +83,7 @@ list, note alerts, task links) take effect when the server is deployed; the live
    sender; there is no screen for them). Until then bank emails are logged only.
 3. **Trustee fee at handover** is charged by default. Confirm with operations whether the trustee office fee applies on
    Oqood-to-title handovers for your banks; switch it off per deal with "Charge trustee fee".
-4. **Stage evidence is a warning, not a block,** on the case file. The *Deals Board* does ask for a short evidence note
+4. **Stage evidence is a warning, not a block,** on the case file. The *All Mortgage Cases* does ask for a short evidence note
    before a case moves forward. Making the warning a hard stop is a policy decision.
 5. **Case stage is the furthest any bank has reached.** If the chosen bank later declines, the case stage does not move back
    on its own (rollback stays an Owner action); the bank's own status shows "Declined".

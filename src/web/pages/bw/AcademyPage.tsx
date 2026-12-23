@@ -1220,7 +1220,7 @@ export function AcademyPage() {
                     tone={sandboxCalc.ltvPct <= 80 ? 'gold' : 'red'}
                   />
                   <MetricTile
-                    label="DLD Transfer + Mortgage Reg"
+                    label="Property Transfer (DLD) + Mortgage Reg"
                     value={fmtAed(sandboxCalc.dldTransferFee + sandboxCalc.dldMortgageReg)}
                     hint={`Exit Cap: ${fmtAed(sandboxCalc.earlyExitCap)} · CTO: ${fmtAed(sandboxCalc.ctoMonthly)}/mo`}
                     tone="default"

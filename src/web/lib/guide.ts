@@ -57,7 +57,7 @@ const GUIDES: Array<{ match: (path: string) => boolean; guide: RouteGuide }> = [
   {
     match: (p) => p.startsWith('/mortgage-desk'),
     guide: {
-      heading: 'UAE Mortgage Desk Guide',
+      heading: 'Eligibility & Bank Offers Guide',
       subtitle: 'CBUAE Eligibility, 3-Bank Comparison Proposals & Credit Card DBR Reducer.',
       steps: [
         {
@@ -78,7 +78,7 @@ const GUIDES: Array<{ match: (path: string) => boolean; guide: RouteGuide }> = [
   {
     match: (p) => p.startsWith('/coordinator'),
     guide: {
-      heading: 'Case Logins Coordinator Guide',
+      heading: 'Mortgage Applications Guide',
       subtitle: 'Track live bank portal submissions, Valuation/FOL/DLD dates & SLA timers.',
       steps: [
         {
@@ -108,7 +108,7 @@ const GUIDES: Array<{ match: (path: string) => boolean; guide: RouteGuide }> = [
   {
     match: (p) => p.startsWith('/studio'),
     guide: {
-      heading: 'Document Studio Guide',
+      heading: 'Letters & Templates Guide',
       subtitle: '40 letter and form templates, saved as PDF or Word.',
       steps: [
         {
@@ -129,7 +129,7 @@ export function getGuideForPath(pathname: string): RouteGuide {
     steps: [
       {
         title: 'Quick Navigation (Ctrl+K)',
-        body: 'Press Ctrl+K (or tap Search in the top bar) to jump straight to any Mortgage Desk tool, borrower file, calculator, or Academy lesson.',
+        body: 'Press Ctrl+K (or tap Search in the top bar) to jump straight to any Eligibility & Bank Offers tool, borrower file, calculator, or Academy lesson.',
       },
       {
         title: 'Customise Your Workspace',

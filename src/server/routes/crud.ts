@@ -11,6 +11,7 @@ import {
   updateRecord,
   type Ctx,
 } from '../engine'
+import { FORMER_FIELD_LABELS } from '../../shared/entities/former-labels'
 import { canViewEmployeeRecords, isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { sanitizeSpreadsheetCell } from '../domain/excel-letterhead'
 import { bad, forbidden, HttpError, nowIso, parseCsv, toCsv } from '../util'
@@ -111,7 +112,9 @@ export const crudRoutes: FastifyPluginAsync = async app => {
     const fieldByHeader = new Map<number, string>()
     for (let i = 0; i < headerMap.length; i++) {
       const h = headerMap[i]!
-      const matched = def.fields.find(f => f.name.toLowerCase() === h || f.label.toLowerCase() === h)
+      const matched =
+        def.fields.find(f => f.name.toLowerCase() === h || f.label.toLowerCase() === h) ??
+        def.fields.find(f => FORMER_FIELD_LABELS[f.label]?.includes(h))
       if (matched && !matched.readonly && !matched.virtual) fieldByHeader.set(i, matched.name)
     }
     if (!fieldByHeader.size) throw bad('No matching entity columns found in CSV header')

@@ -1,5 +1,5 @@
 // CTO (credit turnover) and average balance from the client's bank statements, opened from the pipeline card, the
-// CTO Statement Check desk or the case page. Upload the statement in any format, size or language (or paste the text);
+// Bank Statement Check desk or the case page. Upload the statement in any format, size or language (or paste the text);
 // the original wording is shown with its English version; every
 // transaction is listed with debit / credit / balance and checked against the balance the bank printed.
 // Every line can be corrected, added, removed or given a type (salary, own transfer, loan, cash…), the statement

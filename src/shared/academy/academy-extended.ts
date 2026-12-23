@@ -317,7 +317,7 @@ export const EXTRA_MODULES: readonly AcademyModule[] = [
     plainEnglishGuide: [
       'Before submission, read the file as the credit officer will. Do the names match on every paper? Is the salary on the certificate the same as the salary on the statement? Are there returned cheques, new loans or large cash deposits? Explain them in the cover note before anyone asks.',
       'The cover note is half a page: who the client is, the property, the loan, the debt burden, and the two points that need explaining. A credit officer with 40 files likes the one that explains itself.',
-      'Bank queries: read the whole query, collect every item, answer once. If something will take longer, say when. Record the query and the answer in Case Logins so that anyone can continue.',
+      'Bank queries: read the whole query, collect every item, answer once. If something will take longer, say when. Record the query and the answer in Mortgage Applications so that anyone can continue.',
       'Four dates that cost money: pre-approval usually lasts about 60 days, a valuation and a final offer also expire, and Form F has its own end date. Put all four in the calendar on the day you get them, with a reminder two weeks before.',
       'If the bank declines: ask for the reason, thank them, and note it. Income, credit history, employer, property and policy reasons need different answers. Do not send the same file to the next bank unchanged, and do not send it to five banks at once. Each check can show on the credit report.',
       'Hand over in writing when you are on leave: where each case stands, the next step, the date, the person at the bank. A colleague should not have to call the client to find out.',

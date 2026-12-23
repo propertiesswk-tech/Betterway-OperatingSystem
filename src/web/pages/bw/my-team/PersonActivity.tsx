@@ -179,7 +179,11 @@ export function PersonActivity({ userId, onBack, onReported }: { userId: string;
                 <table className="w-full min-w-[620px] text-xs">
                   <thead><tr><th className={TH}>Day</th><th className={TH}>Attendance</th><th className={TH}>Work</th><th className={TH}>Plan</th></tr></thead>
                   <tbody>
-                    {data.days.map((d) => (
+                    {data.days.map((d) => {
+                      // Calls typed or counted are in the work line; these came from leads, lists and the office line.
+                      const moreCalls = d.calls - (d.workByKind.CALL ?? 0);
+                      const moreFollowUps = d.followUps - (d.workByKind.FOLLOW_UP ?? 0);
+                      return (
                       <tr key={d.date} className={TR}>
                         <td className="py-2 pr-3 font-semibold whitespace-nowrap">{dayLabel(d.date)}</td>
                         <td className="py-2 pr-3">
@@ -191,7 +195,7 @@ export function PersonActivity({ userId, onBack, onReported }: { userId: string;
                         <td className="py-2 pr-3">
                           {workSummary(d.workByKind)}
                           <div className={MUTED}>
-                            {[d.calls && count(d.calls, 'call'), d.followUps && count(d.followUps, 'follow-up'), d.enquiries && count(d.enquiries, 'new lead'), d.cases && count(d.cases, 'case'), d.tasksDone && `${count(d.tasksDone, 'task')} finished`, d.signIns && count(d.signIns, 'sign-in')].filter(Boolean).join(' · ')}
+                            {[moreCalls > 0 && `${moreCalls} more ${moreCalls === 1 ? 'call' : 'calls'} from leads and lists`, moreFollowUps > 0 && `${moreFollowUps} more ${moreFollowUps === 1 ? 'follow-up' : 'follow-ups'}`, d.enquiries && count(d.enquiries, 'new lead'), d.cases && count(d.cases, 'case'), d.tasksDone && `${count(d.tasksDone, 'task')} finished`, d.signIns && count(d.signIns, 'sign-in')].filter(Boolean).join(' · ')}
                           </div>
                         </td>
                         <td className="py-2">
@@ -201,7 +205,8 @@ export function PersonActivity({ userId, onBack, onReported }: { userId: string;
                           ))}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

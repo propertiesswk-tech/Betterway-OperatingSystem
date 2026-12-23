@@ -13,7 +13,7 @@ import { readLayout } from './layout'
 
 /**
  * The desk list for the phone app: exactly the OS sidebar for this person, from the same catalogue and the same
- * fixed access rules, minus the desks and folders hidden under Customise UI. The app never keeps a list of its own.
+ * fixed access rules, minus the desks and folders hidden under Change the Layout. The app never keeps a list of its own.
  */
 type User = NonNullable<FastifyRequest['user']>
 

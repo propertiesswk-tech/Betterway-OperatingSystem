@@ -66,7 +66,7 @@ const FORM_SCOPES: ReadonlyArray<{
 }> = [
   {
     scope: 'mortgage-desk-profile',
-    title: 'Mortgage Desk — Borrower & Property Profile',
+    title: 'Eligibility & Bank Offers — Borrower & Property Profile',
     description: 'Controls fields displayed across Eligibility, 2–3 Bank Proposal & Credit Desk.',
     builtIns: [
       { key: 'clientName', label: 'Client Full Name' },
@@ -253,7 +253,7 @@ export function CustomiseUiPage() {
     <div className="space-y-5" data-testid="customise-ui-page">
       <PageHeader
         eyebrow="Sovereign Workspace Customisation Studio"
-        title="Customise UI, Sidebar, Forms, Columns & PDFs"
+        title="Change the Layout, Sidebar, Forms, Columns & PDFs"
         subtitle="Full per-element Edit / Hide / Unhide control across Betterway OS navigation, KPIs, forms, tables, and A4 PDF letterheads."
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -548,7 +548,7 @@ export function CustomiseUiPage() {
       {tab === 'forms' && (
         <SectionCard
           title="Form Field Visibility, Label Renaming & Custom Fields"
-          subtitle="Configure which built-in fields appear, rename field labels, and add custom fields across Mortgage Desk & CRM forms."
+          subtitle="Configure which built-in fields appear, rename field labels, and add custom fields across Eligibility, Bank Offers & CRM forms."
         >
           <div className="space-y-3 text-xs">
             {FORM_SCOPES.map((fs) => (
@@ -600,8 +600,8 @@ export function CustomiseUiPage() {
           </SectionCard>
 
           <SectionCard
-            title="Custom Workspace Section Blocks (Owner Home & Mortgage Desk)"
-            subtitle="Build persistent notes, checklists, KPI strips, and editable data tables shown on Owner Home and Mortgage Desk."
+            title="Custom Workspace Section Blocks (Owner Home & Eligibility & Bank Offers)"
+            subtitle="Build persistent notes, checklists, KPI strips, and editable data tables shown on Owner Home and Eligibility & Bank Offers."
           >
             <div className="space-y-6">
               <div>
@@ -612,7 +612,7 @@ export function CustomiseUiPage() {
               </div>
               <div className="pt-4 border-t border-[var(--bwos-border,rgba(7,14,26,0.1))]">
                 <div className="text-xs font-bold uppercase tracking-wider text-[#0E6954] mb-2">
-                  Mortgage Desk Custom Blocks
+                  Eligibility & Bank Offers Custom Blocks
                 </div>
                 <CustomSectionBlocks scope="mortgage-desk" allowAllStaff />
               </div>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Bell, BellRing, CheckCheck, ClipboardList, Crown, Info, Siren, X } from 'lucide-react';
+import { AlarmClock, AlertTriangle, Bell, BellRing, CheckCheck, ClipboardList, Crown, Info, MessagesSquare, Siren, X } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
 import { fmtRelativeTime } from '../lib/format';
 import { announceLiveData } from '../lib/live';
@@ -49,6 +49,20 @@ const KIND_STYLE: Record<string, KindStyle> = {
   sos: {
     label: 'Urgent',
     icon: Siren,
+    band: 'bg-gradient-to-r from-red-700 to-red-500',
+    accent: 'text-red-700 dark:text-red-300',
+    button: 'bg-red-600 hover:bg-red-700',
+  },
+  enquiry: {
+    label: 'New enquiry',
+    icon: MessagesSquare,
+    band: 'bg-gradient-to-r from-[#0A4A3E] to-[#0E6954]',
+    accent: 'text-[#0E6954] dark:text-[#8ADBC4]',
+    button: 'bg-[#0E6954] hover:bg-[#0A4A3E]',
+  },
+  enquiry_late: {
+    label: 'Still waiting for an answer',
+    icon: AlarmClock,
     band: 'bg-gradient-to-r from-red-700 to-red-500',
     accent: 'text-red-700 dark:text-red-300',
     button: 'bg-red-600 hover:bg-red-700',
@@ -147,7 +161,7 @@ export function LiveNotifications() {
       const known = new Set(prev.map((r) => String(r.id)));
       return [...prev, ...loud.filter((r) => !known.has(String(r.id)))];
     });
-    playChime(loud.some((n) => ['sos', 'call'].includes(String(n.kind || '').toLowerCase())));
+    playChime(loud.some((n) => ['sos', 'call', 'enquiry_late'].includes(String(n.kind || '').toLowerCase())));
   }, []);
 
   const noteSeen = useCallback((items: NotifRow[]) => {

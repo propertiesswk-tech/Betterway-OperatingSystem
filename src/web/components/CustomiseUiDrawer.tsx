@@ -46,7 +46,7 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   },
   {
     id: 'welcome-kpi-logins',
-    defaultTitle: 'Bank Case Logins',
+    defaultTitle: 'Bank Applications',
     defaultSubtitle: 'Coordinator tracker',
     area: 'Welcome KPI Strip',
   },
@@ -58,7 +58,7 @@ export const GLOBAL_WIDGET_BLOCKS: ReadonlyArray<{
   },
   {
     id: 'welcome-kpi-studio',
-    defaultTitle: 'Document Studio',
+    defaultTitle: 'Letters & Templates',
     defaultSubtitle: 'Sovereign PDF/DOCX',
     area: 'Welcome KPI Strip',
   },

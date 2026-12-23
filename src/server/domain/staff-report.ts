@@ -45,6 +45,10 @@ export function staffReport(people: Array<{ id: number; name: string; designatio
   const cases = by('case_logins', 'created_by_user_id', 'created_at', alive)
   const tasks = by('tasks', 'assignee_id', 'updated_at', `${alive} AND status = 'Done'`)
   const work = count(`SELECT user_id AS u, SUM(qty) AS n FROM daily_work_entries WHERE user_id IN (${marks}) AND work_date >= ? AND work_date <= ? ${alive} GROUP BY user_id`, ...ids, from, to)
+  // Calls and follow-ups the person counted or typed themselves; those reported on a lead are counted above.
+  const typed = (kind: string) => count(`SELECT user_id AS u, SUM(qty) AS n FROM daily_work_entries WHERE user_id IN (${marks}) AND work_date >= ? AND work_date <= ? ${alive} AND kind = ? AND source <> 'follow-up' GROUP BY user_id`, ...ids, from, to, kind)
+  const typedCalls = typed('CALL')
+  const typedFollow = typed('FOLLOW_UP')
   const planned = by('daily_plan_items', 'user_id', 'plan_date', alive, from, to)
   const done = by('daily_plan_items', 'user_id', 'plan_date', `${alive} AND status = 'Done'`, from, to)
   const next = nextWorkDate(today)
@@ -82,7 +86,7 @@ export function staffReport(people: Array<{ id: number; name: string; designatio
     return {
       userId: id, name: p.name, designation: p.designation,
       daysIn: there.size, daysLate: late.get(id)?.days ?? 0, lateMinutes: late.get(id)?.minutes ?? 0, daysMissing: workDays.filter(d => !there.has(d) && !away.has(d)).length,
-      calls: (reports.get(id) ?? 0) + (line.get(id) ?? 0), followUps: follow.get(id) ?? 0, enquiries: leads.get(id) ?? 0, cases: cases.get(id) ?? 0, tasksDone: tasks.get(id) ?? 0,
+      calls: (reports.get(id) ?? 0) + (line.get(id) ?? 0) + (typedCalls.get(id) ?? 0), followUps: (follow.get(id) ?? 0) + (typedFollow.get(id) ?? 0), enquiries: leads.get(id) ?? 0, cases: cases.get(id) ?? 0, tasksDone: tasks.get(id) ?? 0,
       work: work.get(id) ?? 0, planned: planned.get(id) ?? 0, planDone: done.get(id) ?? 0,
       followUpsOverdue: overdue.get(id) ?? 0, numbersToCall: numbers.get(id) ?? 0, nextPlan: nextPlan.get(id) ?? 0,
     }

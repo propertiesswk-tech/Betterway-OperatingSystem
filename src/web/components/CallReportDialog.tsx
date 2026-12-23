@@ -1,5 +1,5 @@
 // One number: what the uploaded file says about it, every report made on it, and the form to report the call.
-// Used by the person calling (Cold Calling) and, without the form, by whoever assigned the number (Calling Lists).
+// Used by the person calling (Cold Calling) and, without the form, by whoever assigned the number (Bulk Sheets).
 import React, { useEffect, useState } from 'react';
 import { MessageCircle, Phone } from 'lucide-react';
 import { CALL_OUTCOMES, OUTCOME_LABEL } from '@shared/calling-lists';

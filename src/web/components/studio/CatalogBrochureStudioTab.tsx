@@ -123,7 +123,7 @@ export function CatalogBrochureStudioTab() {
         type: 'bullets',
         bullets: [
           '1. Eligibility & 3-Bank Comparison Proposal (24h turnaround)',
-          '2. Isolated Client Document Vault & Official Case Login (BW-REF)',
+          '2. Isolated Client Document Vault & Official Mortgage Application (BW-REF)',
           '3. Bank Pre-Approval (AIP) — typically 3 to 5 working days',
           '4. RERA-Accredited Property Valuation & Final Offer Letter (FOL)',
           '5. Developer SOA / e-NOC, Manager’s Cheques & DLD Trustee Transfer',

@@ -147,7 +147,7 @@ try {
       const live = (await app.inject({ method: 'GET', url: '/api/meta', headers })).json()
       assert.deepEqual([...resolveOpenEntities(role)].sort(), Object.keys(live.entities).sort(), `${role}: menu rule and server disagree`)
     }
-    // Customise UI: only Owners and Office Admin publish for all staff.
+    // Change the Layout: only Owners and Office Admin publish for all staff.
     for (const [headers, canEdit] of [[ownerH, true], [adminH, true], [managerH, false], [adv1H, false]] as const) {
       const ui = (await app.inject({ method: 'GET', url: '/api/office/ui-customisation', headers })).json()
       assert.equal(ui.canEdit, canEdit)

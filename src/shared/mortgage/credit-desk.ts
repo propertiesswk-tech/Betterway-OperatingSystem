@@ -1,4 +1,4 @@
-// Credit desk helpers used by the Mortgage Desk statements tab and the calculators.
+// Credit desk helpers used by Eligibility & Bank Offers statements tab and the calculators.
 import { calculateMaxPrincipalFromEmi } from './cbuae-math';
 
 /** Bank statement checks, from the Average Balance workbook ("Bank Statement Summary" check list). */

@@ -195,7 +195,7 @@ try {
     const made = await call(admin, 'POST', '/api/e/expenses', values)
     assert.ok(made.status < 300, made.body)
     assert.equal(Number((await ok(owner, 'GET', `/api/e/expenses/${made.json.id ?? made.json.row.id}`)).row?.amount ?? (await ok(owner, 'GET', `/api/e/expenses/${made.json.id ?? made.json.row.id}`)).amount), 12.5)
-    // A desk hidden under Customise UI leaves the app too.
+    // A desk hidden under Change the Layout leaves the app too.
     const pathToHide = dAdvisor.folders.flatMap((f: any) => f.desks).find((x: any) => x.path === '/pipeline')
     await ok(owner, 'PUT', '/api/office/ui-customisation', { config: { hiddenNavItems: [pathToHide.id] } })
     assert.equal((await desks(advisor)).paths.includes('/pipeline'), false)

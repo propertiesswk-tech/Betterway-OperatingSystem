@@ -3,7 +3,7 @@ import { T, TA, B, S, R, DT, D } from '../dsl'
 
 export const STUDIO_CATEGORIES = [
   'Lead & Enquiry Stage',
-  'Case Login & Bank Submission',
+  'Application & Bank Submission',
   'Pre-Approval, Valuation & FOL',
   'Developer NOC & DLD Closing',
   'Company Ops, DSA & Finance',
@@ -19,20 +19,20 @@ export const STUDIO_STATUS = ['Draft', 'Final', 'Issued', 'Cancelled']
 export const studio: EntityDef[] = [
   {
     key: 'doc_templates',
-    label: 'Document template',
-    plural: 'Document Studio Templates (40)',
+    label: 'Letter or form template',
+    plural: 'Letters & Templates (40)',
     module: 'documents',
     icon: 'FilePenLine',
     title: ['code', 'title'],
     titleSep: ' – ',
     description:
-      '40 official Betterway Mortgage Document Studio & KYC templates on Betterway letterhead. Supports View/Hide/Edit before PDF/DOCX export.',
+      '40 official Betterway Mortgage Letters, Templates & KYC templates on Betterway letterhead. Supports View/Hide/Edit before PDF/DOCX export.',
     fields: [
       T('code', 'Code', { required: true, unique: true, list: true, search: true, section: 'Template' }),
       T('title', 'Title', { required: true, list: true, search: true, span: 2 }),
       S('category', 'Category', STUDIO_CATEGORIES, { required: true, list: true }),
-      T('category_id', 'Category ID', { hidden: true }),
-      T('stage_tag', 'Stage Tag', { list: true }),
+      T('category_id', 'Category no.', { hidden: true }),
+      T('stage_tag', 'Step', { list: true }),
       T('audience', 'Audience', { list: true }),
       S('kind', 'Type', STUDIO_KINDS, { default: 'Document', list: true }),
       S('orientation', 'Page', ['Portrait', 'Landscape'], { default: 'Portrait' }),
@@ -47,8 +47,8 @@ export const studio: EntityDef[] = [
   },
   {
     key: 'generated_docs',
-    label: 'Generated Document',
-    plural: 'Generated Studio Documents',
+    label: 'Prepared document',
+    plural: 'Prepared Documents',
     module: 'documents',
     icon: 'FileText',
     title: ['doc_no', 'title'],

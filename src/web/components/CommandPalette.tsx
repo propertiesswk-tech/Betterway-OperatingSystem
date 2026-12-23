@@ -122,7 +122,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to any Mortgage Desk tool, borrower, deal, bank, or calculator…"
+            placeholder="Jump to any Eligibility & Bank Offers tool, borrower, deal, bank, or calculator…"
             className="flex-1 bg-transparent text-sm text-[var(--bwos-ink,#070E1A)] outline-none"
           />
           <button

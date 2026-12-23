@@ -86,7 +86,7 @@ function openingState(p: Record<string, string | string[] | undefined>): DeskSta
 }
 
 /**
- * The Mortgage Desk on the phone: Eligibility for all banks and the 1 to 3 bank Proposal Studio.
+ * Eligibility & Bank Offers on the phone: Eligibility for all banks and the 1 to 3 bank Proposal Studio.
  * One set of client figures feeds both, on the same shared engine as the OS page (src/lib/shared/desk.ts).
  */
 export default function MortgageDesk() {

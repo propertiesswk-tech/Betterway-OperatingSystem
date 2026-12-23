@@ -194,7 +194,7 @@ export default function TabsLayout() {
                   Sovereign Quick Actions
                 </Txt>
                 <Txt variant="h2" style={{ marginTop: 2 }}>
-                  Scanner &amp; Mortgage Desk
+                  Scanner &amp; Eligibility & Bank Offers
                 </Txt>
               </View>
               <Pressable

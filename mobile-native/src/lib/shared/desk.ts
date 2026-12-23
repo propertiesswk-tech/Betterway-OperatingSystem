@@ -1,5 +1,5 @@
 /**
- * The Mortgage Desk: eligibility for all 24 banks and the 1 to 3 bank Proposal Studio.
+ * Eligibility & Bank Offers: eligibility for all 24 banks and the 1 to 3 bank Proposal Studio.
  *
  * The web page (MortgageDeskPage) and the phone app (Mortgage desk screen) both run on this file, so a
  * figure typed in one gives the same loan, instalment, fees and total as in the other. Pure functions only:
@@ -657,7 +657,7 @@ export function computeLoanPlan(d: DeskState, summary: EligibilityDetailedSummar
 export function buildProposalPayload(d: DeskState, plan: LoanPlan, eibor?: DeskEibor) {
   const ref = d.permanentRef.trim().toUpperCase() || undefined;
   return {
-    clientName: d.clientName.trim() || 'Mortgage Desk Client',
+    clientName: d.clientName.trim() || 'Client',
     leadRef: ref,
     permanentRef: ref,
     leadId: d.linkedLeadId,
@@ -846,7 +846,7 @@ export function buildEligibilityDocument(d: DeskState, e: DeskEligibility, advis
   const ref = d.permanentRef || `BW-REF-${new Date().getFullYear()}-ELIG`;
   const h = s.handover;
   return {
-    title: `CBUAE Mortgage Eligibility & Lender Sizing — ${d.clientName.trim() || 'Mortgage Desk Client'}`,
+    title: `CBUAE Mortgage Eligibility & Lender Sizing — ${d.clientName.trim() || 'Client'}`,
     docCategory: 'ELIGIBILITY CHECK',
     referenceCode: ref,
     clientName: d.clientName,
@@ -941,7 +941,7 @@ export function buildProposalDocument(
   saved?: { proposalNo?: string; leadRef?: string | null; isCurrent: boolean },
 ): DeskDocument {
   const { plan, offers } = p;
-  const client = d.clientName.trim() || 'Mortgage Desk Client';
+  const client = d.clientName.trim() || 'Client';
   const ref = d.permanentRef || saved?.leadRef || (saved?.isCurrent ? saved.proposalNo : undefined) || `BW-REF-${new Date().getFullYear()}-PROP`;
   const count = `${p.activeSlots.length}-Bank`;
   const mandateFee = Math.max(0, numOr(d.mandateFeeAed, 0));

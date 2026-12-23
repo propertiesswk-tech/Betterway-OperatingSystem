@@ -135,7 +135,7 @@ export function OwnerHome() {
                 </ActionButton>
                 <Link to="/owner-suite">
                   <ActionButton variant="gold" size="sm" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-                    Owner Suite
+                    Company Overview
                   </ActionButton>
                 </Link>
                 <Link to="/home">
@@ -178,7 +178,7 @@ export function OwnerHome() {
                     />
                   )}
                 </EditableUiBlock>
-                <EditableUiBlock id="owner-kpi-logins" defaultTitle="Active Case Logins" defaultSubtitle="With 24 UAE lenders">
+                <EditableUiBlock id="owner-kpi-logins" defaultTitle="Active Mortgage Applications" defaultSubtitle="With 24 UAE lenders">
                   {({ title: t, subtitle: s }) => (
                     <StatTile
                       label={t}

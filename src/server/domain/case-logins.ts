@@ -482,7 +482,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
         stage,
         updatedAt: nowStr,
         updatedBy: params.actorName,
-        note: `Case Login ${refId} opened`,
+        note: `Mortgage Application ${refId} opened`,
       },
     ]
     const infoSheet = {
@@ -605,7 +605,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       )
     }
 
-    // Keep 12-Step Mortgage Pipeline (`mortgage_cases`) synced with exact permanent ref
+    // Keep 12-step Mortgage Cases (`mortgage_cases`) synced with exact permanent ref
     try {
       const existingMc = q.get<{ id: number }>(
         `SELECT id FROM mortgage_cases WHERE (upper(case_no) = ? OR upper(permanent_ref) = ?) AND deleted_at IS NULL LIMIT 1`,
@@ -651,7 +651,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
             tenor_years: propertyDetails.tenureYears,
             stage,
             bank_status: 'Prepared',
-            notes: `Synced with Case Login ${refId}`,
+            notes: `Synced with Mortgage Application ${refId}`,
           },
           SYSTEM_CTX,
         )
@@ -672,14 +672,14 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
   notifyCaseParticipants(
     result.row,
     params.systemCreated ? null : params.actorUserId,
-    `New Case Login · ${result.row.ref_id}`,
+    `New Mortgage Application · ${result.row.ref_id}`,
     `${params.mainApplicant.fullName ?? 'Client'} (${propertyDetails.community}, ${loanText}) logged by ${params.actorName}. Coordinator: review documents and start bank submissions.`,
     { kind: 'approval', dedupe: `case-login-opened:${result.row.id}` },
   )
   if (!result.row.operations_manager_id) {
     notifyByEmail(
       'operations@betterwaymortgages.ae',
-      `New Case Login · ${result.row.ref_id}`,
+      `New Mortgage Application · ${result.row.ref_id}`,
       `${params.mainApplicant.fullName ?? 'Client'} (${propertyDetails.community}, ${loanText}) has no coordinator assigned.`,
       caseLoginLink(result.row),
       'approval',
@@ -1022,7 +1022,7 @@ export function ingestBankMailWebhook(input: {
 
   return tx(() => {
     const row = getCaseLoginByIdOrRef(refFromText)
-    if (!row) throw notFound(`Case Login ${refFromText} not found.`)
+    if (!row) throw notFound(`Mortgage Application ${refFromText} not found.`)
 
     const now = nowIso()
     const thread = safeJson<Array<Record<string, any>>>(row.bank_mail_thread_json, [])
@@ -1223,7 +1223,7 @@ export function updateCaseLoginStaff(
   const events: Array<{ title: string; body: string; kind?: string; extraUserIds?: number[] }> = []
   const result = tx(() => {
     const row = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ? AND deleted_at IS NULL`, caseId)
-    if (!row) throw notFound('Case Login not found')
+    if (!row) throw notFound('Mortgage Application not found')
 
     const now = nowIso()
     let stage = row.pipeline_stage
@@ -1462,7 +1462,7 @@ export function updateCaseLoginStaff(
 
     audit(
       { user: actor },
-      { key: 'case_logins', label: 'Case Login' } as any,
+      { key: 'case_logins', label: 'Mortgage Application' } as any,
       caseId,
       'update',
       {
@@ -1519,7 +1519,7 @@ export function appendOutboundBankMail(
 ): { row: Record<string, any>; docs: Array<Record<string, any>>; notes: Array<Record<string, any>>; message: Record<string, any> } {
   return tx(() => {
     const row = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ? AND deleted_at IS NULL`, caseId)
-    if (!row) throw notFound('Case Login not found')
+    if (!row) throw notFound('Mortgage Application not found')
 
     const now = nowIso()
     const refTag = `[${String(row.ref_id).toUpperCase()}]`

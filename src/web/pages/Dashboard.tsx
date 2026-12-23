@@ -71,7 +71,7 @@ export function Dashboard() {
             </ActionButton>
             <Link to="/mortgage-desk">
               <ActionButton variant="primary" size="sm" icon={<Landmark className="w-3.5 h-3.5" />}>
-                Open Mortgage Desk
+                Open Eligibility & Bank Offers
               </ActionButton>
             </Link>
           </div>

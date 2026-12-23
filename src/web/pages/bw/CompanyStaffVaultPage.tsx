@@ -853,7 +853,7 @@ export function CompanyStaffVaultPage() {
         </div>
 
         {loading && !overview ? (
-          <SectionCard title="Loading Company & Staff Vault">
+          <SectionCard title="Loading Company & Staff Documents">
             <SkeletonRows rows={6} />
           </SectionCard>
         ) : (

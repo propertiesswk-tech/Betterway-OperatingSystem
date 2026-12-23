@@ -200,7 +200,7 @@ export function WordStudioPage() {
           rtl,
           include_letterhead: true,
         });
-        toast.success('Draft updated in Word Studio');
+        toast.success('Draft updated in Write a Letter');
       } else {
         const res = await apiPost<{ document?: { id?: number } }>('/api/utilities/word', {
           title: title.trim() || 'Untitled Document',
@@ -209,7 +209,7 @@ export function WordStudioPage() {
           include_letterhead: true,
         });
         if (res?.document?.id) setSelectedId(res.document.id);
-        toast.success('Draft saved to Word Studio');
+        toast.success('Draft saved to Write a Letter');
       }
       try {
         localStorage.setItem('bwos_word_studio_last_draft', JSON.stringify({ title, refCode, content, rtl }));
@@ -286,7 +286,7 @@ export function WordStudioPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Editorial & Bank Letters"
-        title="Betterway Word Studio"
+        title="Betterway Write a Letter"
         subtitle="Rich corporate document editor with 40 mortgage templates, .docx import (Mammoth), permanent BW-REF badge insertion & A4 PDF / Word export."
         actions={
           <div className="flex flex-wrap gap-2">

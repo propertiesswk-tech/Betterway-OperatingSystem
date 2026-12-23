@@ -1,4 +1,4 @@
-// The Mortgage Desk engine shared by the OS page and the phone app, and the app's editable client document.
+// Eligibility & Bank Offers engine shared by the OS page and the phone app, and the app's editable client document.
 import assert from 'node:assert/strict'
 import * as desk from '../src/shared/mortgage/desk'
 import {

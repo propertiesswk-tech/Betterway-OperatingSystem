@@ -181,6 +181,8 @@ export function resolveRequiredApiPermission(
     pathOnly === '/api/bw-ops/dashboard' ||
     (pathOnly === '/api/v1/office/commissions' && method === 'GET') ||
     (pathOnly === '/api/v1/office/warnings' && (method === 'GET' || method === 'PATCH')) ||
+    // Everyone reads their own warnings; the handler shows all of them only to HR, Office Admin and Owners.
+    (pathOnly === '/api/warnings' && method === 'GET') ||
     (pathOnly === '/api/v1/onboarding-kits' && method === 'GET') ||
     (pathOnly === '/api/team' && method === 'GET') ||
     (pathOnly === '/api/v1/rates/live' && method === 'GET') ||
@@ -202,7 +204,7 @@ export function resolveRequiredApiPermission(
     return 'crm.enquiries_desk'
   }
 
-  // 3. Social Media Hub & Campaign Management
+  // 3. Social Media & Campaign Management
   if (matchPrefix(pathOnly, '/api/v1/social-media')) {
     if (
       (matchPrefix(pathOnly, '/api/v1/social-media/campaigns') &&
@@ -225,7 +227,7 @@ export function resolveRequiredApiPermission(
     return 'mortgage.live_rates_edit'
   }
 
-  // 6. Mortgage Desk & 3-Bank Proposals
+  // 6. Eligibility, Bank Offers & 3-Bank Proposals
   if (matchPrefix(pathOnly, '/api/mortgage-desk/valuations')) {
     return ['pipeline.valuation_manage', 'pipeline.stage_advance']
   }
@@ -239,7 +241,7 @@ export function resolveRequiredApiPermission(
     return ['mortgage.eligibility_run', 'crm.cold_calling_desk']
   }
 
-  // 7. Case Logins & Permanent Ref Timeline
+  // 7. Mortgage Applications & Permanent Ref Timeline
   if (matchPrefix(pathOnly, '/api/v1/case-logins')) {
     return ['cases.login_create', 'cases.login_view_all']
   }
@@ -288,7 +290,7 @@ export function resolveRequiredApiPermission(
     return 'crm.routing_rules_manage'
   }
 
-  // 9. Owner Suite, Decisions, Fast-Track & Seals
+  // 9. Company Overview, Decisions, Fast-Track & Seals
   if (
     matchPrefix(pathOnly, '/api/owner') ||
     matchPrefix(pathOnly, '/api/owner-suite') ||
@@ -322,7 +324,7 @@ export function resolveRequiredApiPermission(
     return 'tools.website_cms_studio'
   }
 
-  // 12. Document Studio (40 Corporate Templates)
+  // 12. Letters & Templates (40 Corporate Templates)
   if (matchPrefix(pathOnly, '/api/studio')) {
     return 'tools.document_studio_templates'
   }
@@ -358,7 +360,7 @@ export function resolveRequiredApiPermission(
     return ['finance.statements_view', 'governance.admin_console']
   }
 
-  // 14. HR, Team Dossiers, Company & Staff Vault, WPS, Reception QR, Field GPS & Digital Cards
+  // 14. HR, Team Dossiers, Company & Staff Documents, WPS, Reception QR, Field GPS & Digital Cards
   if (matchPrefix(pathOnly, '/api/v1/company-vault')) {
     return ['governance.company_staff_vault', 'governance.hr_360_dossiers', 'governance.admin_console']
   }
@@ -434,7 +436,7 @@ export function resolveRequiredApiPermission(
     return 'tools.academy_access'
   }
 
-  // 18. Utilities (Excel, Word Studio, Translator, OCR)
+  // 18. Utilities (Excel, Write a Letter, Translator, OCR)
   if (
     pathOnly === '/api/utilities/master-backup-excel' ||
     pathOnly === '/api/utilities/backup-status' ||
@@ -463,7 +465,7 @@ export function resolveRequiredApiPermission(
     return 'tools.meetings_pbx_inside'
   }
 
-  // 20. Automations & Custom Lists
+  // 20. Automations & My Lists
   if (matchPrefix(pathOnly, '/api/automations')) {
     return 'governance.admin_console'
   }

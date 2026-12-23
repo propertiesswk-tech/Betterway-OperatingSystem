@@ -288,7 +288,7 @@ export function CoordinatorPage() {
   const [outToEmail, setOutToEmail] = useState('');
   const [outSubject, setOutSubject] = useState('New UAE Mortgage Application Submission');
   const [outBody, setOutBody] = useState(
-    'Dear Mortgage Desk,\n\nPlease find attached the complete CBUAE underwriting pack and corporate information sheet for pre-approval review.\n\nRegards,\nBetterway Mortgage Broker L.L.C',
+    'Dear Mortgage Team,\n\nPlease find attached the complete CBUAE underwriting pack and corporate information sheet for pre-approval review.\n\nRegards,\nBetterway Mortgage Broker L.L.C',
   );
   const [inBank, setInBank] = useState('Emirates NBD');
   const [inFromEmail, setInFromEmail] = useState('');
@@ -370,8 +370,8 @@ export function CoordinatorPage() {
     if (res.caseLogin?.id) setActiveCaseId(String(res.caseLogin.id));
     setRefLead(null);
     setNewCaseOpen(false);
-    setCreatedNotice(`Created ${res.caseLogin?.refId || 'Case Login'}${res.tempPassword ? ` · Client Portal Temp Password: ${res.tempPassword}` : ''}`);
-    toast.success(`Case Login ${res.caseLogin?.refId || ''} registered`);
+    setCreatedNotice(`Created ${res.caseLogin?.refId || 'Mortgage Application'}${res.tempPassword ? ` · Client Portal Temp Password: ${res.tempPassword}` : ''}`);
+    toast.success(`Mortgage Application ${res.caseLogin?.refId || ''} registered`);
     if (res.leadUpdated?.fields.length) {
       toast.success(
         `Enquiry ${res.leadUpdated.ref || `#${res.leadUpdated.id}`} now has the case details (${res.leadUpdated.fields.length} field${res.leadUpdated.fields.length === 1 ? '' : 's'} updated).`,
@@ -532,7 +532,7 @@ export function CoordinatorPage() {
       clientName: c.mainApplicant?.fullName,
       advisorName: c.createdByName || user?.name || 'Betterway Operations',
       advisorEmail: user?.email || 'info@betterwaymortgages.ae',
-      executiveSummary: `Official Case Login Information Sheet (${c.refId}) prepared under CBUAE & PDPL guidelines. Property in ${c.propertyDetails?.community || 'Dubai'} valued at ${fmtMoney(c.propertyDetails?.propertyValueAed || 0)} with requested facility ${fmtMoney(c.propertyDetails?.requestedLoanAed || 0)}.`,
+      executiveSummary: `Official Mortgage Application Information Sheet (${c.refId}) prepared under CBUAE & PDPL guidelines. Property in ${c.propertyDetails?.community || 'Dubai'} valued at ${fmtMoney(c.propertyDetails?.propertyValueAed || 0)} with requested facility ${fmtMoney(c.propertyDetails?.requestedLoanAed || 0)}.`,
       metrics: [
         { label: 'Property Value', value: fmtMoney(c.propertyDetails?.propertyValueAed || 0), hint: c.propertyDetails?.emirate || 'Dubai' },
         { label: 'Requested Loan', value: fmtMoney(c.propertyDetails?.requestedLoanAed || 0), hint: `LTV ${c.propertyDetails?.ltvPct ?? 80}%` },
@@ -627,7 +627,7 @@ export function CoordinatorPage() {
     <CorporatePageTransition className="space-y-5">
       <PageHeader
         eyebrow="Coordinator Operations Desk"
-        title="Case Logins & 5-Tab Bank Portal Coordinator"
+        title="Mortgage Applications & 5-Tab Bank Portal Coordinator"
         subtitle="Permanent BW-REF case logins, smart next-step guidance, 18-doc vault, multi-bank tracker, stamped bank mail & Client Portal invites."
         badge={<StatusBadge status="ACTIVE" label={`Scope: ${String(scope).toUpperCase()}`} />}
         actions={
@@ -638,7 +638,7 @@ export function CoordinatorPage() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile label="Active Case Logins" value={rows.length} hint={`Scope: ${String(scope)}`} tone="navy" />
+        <MetricTile label="Active Mortgage Applications" value={rows.length} hint={`Scope: ${String(scope)}`} tone="navy" />
         <MetricTile label="Docs Verified" value={verifiedDocsTotal} hint="Across active cases" tone="emerald" />
         <MetricTile label="Bank Revert Alerts" value={pendingRevertsTotal} hint="Pending additional docs" tone={pendingRevertsTotal > 0 ? 'red' : 'default'} />
         <MetricTile label="Active Ref Selected" value={activeCase?.refId || '—'} hint={activeCase?.mainApplicant?.fullName || 'Select a case'} tone="gold" />
@@ -656,7 +656,7 @@ export function CoordinatorPage() {
       {/* New case, step by step as in the phone app (keeps the enquiry's permanent BW-REF) */}
       <SectionCard
         testId="new-case-login"
-        title="Open New Case Login"
+        title="Open New Mortgage Application"
         subtitle="Step by step: client details, source, employment and income, liabilities, property, co-applicants, then the documents the case will ask for."
         actions={
           <CorporateActionButton
@@ -738,7 +738,7 @@ export function CoordinatorPage() {
         {/* Right 5-Tab Case Drawer */}
         <div className="lg:col-span-8 space-y-4">
           {!activeCase ? (
-            <SectionCard title="Select a Case Login">
+            <SectionCard title="Select a Mortgage Application">
               <div className="p-8 text-center text-xs opacity-70">Choose any active case on the left to inspect its 5-tab Coordinator Drawer.</div>
             </SectionCard>
           ) : (

@@ -373,7 +373,7 @@ export interface CbuaeClosingBreakdown {
   bankValuationFee: number;
   /** Bank processing fee incl. VAT (kept under its old name for existing callers). */
   bankArrangementFee: number;
-  /** Every fee line with its basis, as the Mortgage Desk shows it. */
+  /** Every fee line with its basis, as Eligibility & Bank Offers shows it. */
   lines: CostLine[];
   total: number;
 }
@@ -466,7 +466,7 @@ export function calculateMaxPrincipalFromEmi(maxEmiAed: number, annualRatePct: n
 }
 
 /**
- * Buying costs for the quick calculators, from the same fee model as the Mortgage Desk proposal
+ * Buying costs for the quick calculators, from the same fee model as Eligibility & Bank Offers proposal
  * (buildClosingCostLines), so every screen shows the same DLD, agency, registration, bank and trustee figures.
  * Defaults: resale purchase, standard Dubai fees, bank processing 0.5% + VAT, valuation AED 3,150.
  */

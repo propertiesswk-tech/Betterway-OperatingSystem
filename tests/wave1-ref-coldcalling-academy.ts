@@ -94,7 +94,7 @@ try {
   }
 
   // -------------------------------------------------------------------------
-  // 3. Full End-to-End Integration: Cold Calling -> Permanent Ref -> Case Login -> Webhook -> Portal -> Timeline
+  // 3. Full End-to-End Integration: Cold Calling -> Permanent Ref -> Mortgage Application -> Webhook -> Portal -> Timeline
   // -------------------------------------------------------------------------
   await runInDb(testDb, async () => {
     assert.deepEqual(validateMeta(), [], 'validateMeta() must pass with zero errors')
@@ -246,7 +246,7 @@ try {
     assert.equal(propRes.statusCode, 200, `Proposal failed: ${propRes.body}`)
     assert.equal(propRes.json().leadRef, permanentRef, 'Saved proposal must preserve permanentRef')
 
-    // 3g. Create Case Login with sourceLeadId -> MUST preserve EXACT permanentRef (NOT overwrite with BW-LGN-*)
+    // 3g. Create Mortgage Application with sourceLeadId -> MUST preserve EXACT permanentRef (NOT overwrite with BW-LGN-*)
     const clRes = await app.inject({
       method: 'POST',
       url: '/api/v1/case-logins',
@@ -272,12 +272,12 @@ try {
         },
       }),
     })
-    assert.equal(clRes.statusCode, 201, `Case Login failed: ${clRes.body}`)
+    assert.equal(clRes.statusCode, 201, `Mortgage Application failed: ${clRes.body}`)
     const clJson = clRes.json()
     assert.equal(
       clJson.caseLogin.refId,
       permanentRef,
-      `Case Login refId must preserve EXACT ${permanentRef}, got ${clJson.caseLogin.refId}`,
+      `Mortgage Application refId must preserve EXACT ${permanentRef}, got ${clJson.caseLogin.refId}`,
     )
     const tempPassword: string = clJson.tempPassword
     assert.ok(tempPassword, 'Must issue one-time temp password for Client Portal')

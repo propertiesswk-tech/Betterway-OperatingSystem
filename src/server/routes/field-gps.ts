@@ -243,7 +243,11 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/warnings', async req => {
     importLegacyOfficePapers()
-    return { ok: true, warnings: warningsFor(req.user!) }
+    const role = resolveBwRole(req.user!)
+    const manages = isOwnerBwUser(req.user) || role === 'HR_MANAGER' || role === 'OFFICE_ADMIN'
+    // The employee never receives management's own notes about them.
+    const warnings = warningsFor(req.user!).map(({ owner_notes, ...w }) => (manages ? { ...w, owner_notes } : w))
+    return { ok: true, manages, warnings }
   })
 
   app.post('/api/warnings', async (req, reply) => {

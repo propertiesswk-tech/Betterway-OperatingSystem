@@ -260,7 +260,7 @@ export function MortgageDeskPage() {
   const [busy, setBusy] = useState(false);
   const [studioDoc, setStudioDoc] = useState<StudioDocumentPayload | null>(null);
 
-  const displayClient = clientName.trim() || 'Mortgage Desk Client';
+  const displayClient = clientName.trim() || 'Client';
   const advisorName = user?.name || 'Betterway Advisory Desk';
   const advisorEmail = user?.email || 'info@betterwaymortgages.ae';
 
@@ -469,7 +469,7 @@ export function MortgageDeskPage() {
     <CorporatePageTransition className="space-y-5">
       <PageHeader
         eyebrow="Mortgage desk"
-        title="UAE Mortgage Desk"
+        title="Eligibility & Bank Offers"
         subtitle="Full 24-Bank CBUAE Eligibility with Policy Overrides, 3-Bank Proposal Studio, Credit & CTO Statement Desk, and 4-Tab Live Rates Admin."
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -484,7 +484,7 @@ export function MortgageDeskPage() {
             {permanentRef && (
               <Link to={`/coordinator?ref=${encodeURIComponent(permanentRef)}`}>
                 <CorporateActionButton variant="obsidian" size="sm" icon={<ArrowUpRight className="w-3.5 h-3.5" />}>
-                  Open Case Login ({permanentRef})
+                  Open Mortgage Application ({permanentRef})
                 </CorporateActionButton>
               </Link>
             )}
@@ -1215,7 +1215,7 @@ export function MortgageDeskPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <FormCustomiser
                   form="mortgage-desk-profile"
-                  title="Customise Mortgage Desk Fields"
+                  title="Customise Eligibility & Bank Offers Fields"
                   builtIns={PROFILE_BUILTIN_FIELDS}
                   allowAllStaff
                   buttonLabel="Customise Fields"
@@ -1551,7 +1551,7 @@ export function MortgageDeskPage() {
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
                 <div>
-                  <label className="block text-[10.5px] opacity-75">DLD Transfer %</label>
+                  <label className="block text-[10.5px] opacity-75">Property Transfer (DLD) %</label>
                   <input type="number" step="0.1" value={dldPct} onChange={(e) => setDldPct(e.target.value)} className="w-full h-8 px-2 rounded-lg font-mono border bg-[var(--bwos-surface-2,#F6F4EF)]" />
                 </div>
                 <div>

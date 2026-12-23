@@ -192,7 +192,7 @@ try {
     sidebar,
     { timeout: 5000 },
   )
-  assert.ok(await page.locator(`${sidebar} a[href="/team"]`).isVisible(), 'Expanding HR must reveal Team & HR 360°')
+  assert.ok(await page.locator(`${sidebar} a[href="/team"]`).isVisible(), 'Expanding HR must reveal Staff & Salaries')
   await hrFolderBtn.click()
   await page.waitForFunction(
     sel => document.querySelector(`${sel} button[data-folder-id="hr"]`)?.getAttribute('aria-expanded') === 'false',
@@ -209,7 +209,7 @@ try {
   // 3. Navigate to /home + verify Dark Mode (#070e1a) & Arabic RTL toggle
   await page.goto(`${baseUrl}/home`, { waitUntil: 'networkidle' })
   const homeText = await page.locator('body').innerText()
-  for (const folder of ['Mortgage Pipeline', 'Company Operations', 'HR & Team', 'Accounts & Compliance', 'Tools', 'Settings']) {
+  for (const folder of ['Leads & Cases', 'Company Operations', 'HR & Team', 'Accounts & Compliance', 'Tools', 'Settings']) {
     assert.ok(homeText.includes(folder), `/home launcher must show the sidebar folder "${folder}"`)
   }
   assertNoForbiddenText(homeText, '/home')
@@ -264,10 +264,10 @@ try {
   assert.ok(pipeText.includes('Enquiry') && pipeText.includes('Client Care'), '/pipeline must render all 12 mortgage stages')
   assertNoForbiddenText(pipeText, '/pipeline')
 
-  // 7. /coordinator (5-tab Case Login Coordinator + Smart Next-Step + Info Sheet)
+  // 7. /coordinator (5-tab Mortgage Application Coordinator + Smart Next-Step + Info Sheet)
   await page.goto(`${baseUrl}/coordinator`, { waitUntil: 'networkidle' })
   const coordText = await page.locator('body').innerText()
-  assert.ok(coordText.includes('Case Logins') || coordText.includes('Coordinator'), '/coordinator must render Case Logins workbench')
+  assert.ok(coordText.includes('Mortgage Applications') || coordText.includes('Coordinator'), '/coordinator must render Mortgage Applications workbench')
   assertNoForbiddenText(coordText, '/coordinator')
 
   // 7a. New case, step by step as in the phone app: a self-employed UAE national with two co-applicants
@@ -283,7 +283,7 @@ try {
     if (r.url().endsWith('/api/v1/case-logins') && r.method() === 'POST') earlyPost = true
   }
   page.on('request', onEarlyPost)
-  await caseForm.getByRole('button', { name: /Create Case Login \(\d+ required left\)/ }).click()
+  await caseForm.getByRole('button', { name: /Create Mortgage Application \(\d+ required left\)/ }).click()
   await caseForm.getByRole('alert').filter({ hasText: 'Still needed' }).waitFor({ timeout: 5000 })
   page.off('request', onEarlyPost)
   assert.equal(earlyPost, false, 'An incomplete case must not be sent')
@@ -312,9 +312,9 @@ try {
   assert.ok(previewText.includes('Family Book') && previewText.includes('Co-applicant 2 · Playwright Co Two'), 'Step 7 must preview each applicant\'s documents')
   const [createdRes] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/case-logins') && r.request().method() === 'POST'),
-    caseForm.getByRole('button', { name: 'Create Case Login', exact: true }).click(),
+    caseForm.getByRole('button', { name: 'Create Mortgage Application', exact: true }).click(),
   ])
-  assert.equal(createdRes.status(), 201, 'Case Login with co-applicants must be created')
+  assert.equal(createdRes.status(), 201, 'Mortgage Application with co-applicants must be created')
   const createdCase = (await createdRes.json()).caseLogin
   const docNames = (owner) => createdCase.documents.filter((d) => d.owner === owner).map((d) => d.name)
   assert.deepEqual(createdCase.coApplicants.map((c) => c.fullName), ['Playwright Co One', 'Playwright Co Two'])
@@ -410,7 +410,7 @@ try {
   assert.equal(await leadForm.getByLabel('Total credit card limits (AED)').count(), 0, 'An enquiry with no loans fills step 4 ("No loans or credit cards")')
   const [fromLeadRes] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/case-logins') && r.request().method() === 'POST'),
-    leadForm.getByRole('button', { name: 'Create Case Login', exact: true }).click(),
+    leadForm.getByRole('button', { name: 'Create Mortgage Application', exact: true }).click(),
   ])
   assert.equal(fromLeadRes.status(), 201, `Case from an enquiry must be created, got ${fromLeadRes.status()}`)
   const fromLeadBody = await fromLeadRes.json()
@@ -489,12 +489,12 @@ try {
 
   // 10b. Wave 3 Studios: /word-studio, /document-tools, /utilities, /digital-cards, /invoice-designer, /expenses, /reception-qr/poster
   const wave3Checks = [
-    { path: '/word-studio', expectText: 'Betterway Word Studio' },
+    { path: '/word-studio', expectText: 'Betterway Write a Letter' },
     { path: '/document-tools', expectText: 'Merge PDFs' },
     { path: '/utilities', expectText: '17-Sheet Master Workbook' },
     { path: '/utilities?tab=brochure', expectText: '24-Bank APL Catalog' },
     { path: '/digital-cards', expectText: 'Digital Business Cards' },
-    { path: '/invoice-designer', expectText: 'Bilingual Tax Invoice Studio' },
+    { path: '/invoice-designer', expectText: 'Bilingual Tax Invoice Design' },
     { path: '/expenses', expectText: 'Expenses & Petty Cash Cashbook' },
     { path: '/reception-qr/poster', expectText: '1193921' },
   ]
@@ -505,17 +505,17 @@ try {
     assertNoForbiddenText(txt, w.path)
   }
 
-  // 10c. Wave 4 Executive, HR, RBAC, Meetings, Partners, Website Studio, 9-Tab CRM & Demo Scenarios
+  // 10c. Wave 4 Executive, HR, RBAC, Meetings, Partners, Website, 9-Tab CRM & Demo Scenarios
   const wave4Checks = [
     { path: '/owner-suite', expectText: 'Day-by-Day Executive Operations Matrix' },
     { path: '/team', expectText: 'Team and staff files' },
     { path: '/admin/roles', expectText: 'Roles & Access by Department' },
     { path: '/meetings', expectText: 'Team meetings' },
     { path: '/partner-agents', expectText: 'Partner Real Estate Agencies' },
-    { path: '/website-studio', expectText: 'Website Studio' },
+    { path: '/website-studio', expectText: 'Website' },
     { path: '/crm', expectText: 'CRM Hub & Permanent BW-REF Ledger' },
     { path: '/demo-scenarios', expectText: '16 UAE Mortgage Demo Scenarios' },
-    { path: '/social-media', expectText: 'Social Media Hub' },
+    { path: '/social-media', expectText: 'Social Media' },
     { path: '/mobile-apps', expectText: 'Betterway OS and Betterway Inside' },
     { path: '/company-vault', expectText: 'Company & Staff Document Vault' },
     { path: '/admin/settings', expectText: 'Company details and UAE rules' },
@@ -701,15 +701,15 @@ try {
       `Restricted ADVISOR must NOT see Accounts & Compliance folder in sidebar, got: ${JSON.stringify(advFolderIds)}`,
     )
 
-    // Expand all folders: Cold Calling is there, Owner Suite is not
+    // Expand all folders: Cold Calling is there, Company Overview is not
     const expandBtn = advisorPage.locator('aside[aria-label="Primary Workspace Sidebar"] button:has-text("Expand all")')
     if (await expandBtn.isVisible()) await expandBtn.click()
     await advisorPage.waitForTimeout(250)
     const advSidebarText = await advisorPage.locator('aside[aria-label="Primary Workspace Sidebar"]').innerText()
     assert.equal(advSidebarText.includes('Cold Calling'), true, 'Cold Calling belongs to Sales & Advisory')
-    assert.equal(advSidebarText.includes('Owner Suite'), false, 'Owner Suite must NOT appear in ADVISOR sidebar')
+    assert.equal(advSidebarText.includes('Company Overview'), false, 'Company Overview must NOT appear in ADVISOR sidebar')
     assert.equal(advSidebarText.includes('Accounts & Compliance'), false, 'Accounts & Compliance must NOT appear in ADVISOR sidebar')
-    assert.equal(advSidebarText.includes('Onboarding & Brand Kits'), true, 'Onboarding & Brand Kits must remain accessible to every staff role')
+    assert.equal(advSidebarText.includes('New Staff Guide & Brand Files'), true, 'New Staff Guide & Brand Files must remain accessible to every staff role')
 
     // Restricted ADVISOR can open /onboarding-kits for their own seat ONLY (zero team switcher, zero Owner playbook)
     await advisorPage.goto(`${baseUrl}/onboarding-kits`, { waitUntil: 'networkidle' })

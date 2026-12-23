@@ -30,7 +30,7 @@ export function useFormCustomisation(form: string) {
 /**
  * Granular Form & Field Customiser:
  * Hide/unhide built-in fields, rename built-in field labels, and add custom fields/sections.
- * Owners/Admins publish to the workspace server; others with Customise UI access save on their own browser.
+ * Owners/Admins publish to the workspace server; others with Change the Layout access save on their own browser.
  */
 export function FormCustomiser({
   form,

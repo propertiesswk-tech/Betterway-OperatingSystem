@@ -634,9 +634,9 @@ export function assertCaseLoginAccess(
     | undefined,
   actor: SessionUser | BwAccessUser | null | undefined,
 ): void {
-  if (!row) throw notFound('Case Login not found')
+  if (!row) throw notFound('Mortgage Application not found')
   if (!canAccessCaseLoginRow(row, actor)) {
-    throw forbidden('CASE_LOGIN_ISOLATED: Only the Case Login creator, Team Manager desk, Operations desk, or Co-Owners may access this file')
+    throw forbidden('CASE_LOGIN_ISOLATED: Only the Mortgage Application creator, Team Manager desk, Operations desk, or Co-Owners may access this file')
   }
 }
 

@@ -2,8 +2,8 @@
  * Betterway Mortgages OS — Canonical Permanent Reference Number (`BW-REF-YYYY-XXXXXX`)
  *
  * A single permanent reference number is created once (at Cold Calling conversion or direct Lead creation)
- * and carried unbroken across Leads -> Eligibility & 3-Bank Proposals -> Case Logins & Client Portal ->
- * 12-Step Mortgage Cases -> Bank Submissions / Valuations / FOL / NOC / DLD / Manager Cheques ->
+ * and carried unbroken across Leads -> Eligibility & 3-Bank Proposals -> Mortgage Applications & Client Portal ->
+ * 12-Step Mortgage Cases -> Bank Submissions / Valuations / FOL / NOC / DLD / Manager’s Cheques ->
  * Commissions, Invoices & Receipts.
  *
  * Backwards-compatible with legacy `BW-LGN-YYYY-XXXXXX` case references.

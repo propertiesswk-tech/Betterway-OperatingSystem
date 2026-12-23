@@ -147,7 +147,7 @@ export function DocumentsPage() {
         }
       />
 
-      <SectionCard title={`Stored Files (${docs.length})`} subtitle="Any size. Files for a case go on the case itself (Case Logins → Document Vault).">
+      <SectionCard title={`Stored Files (${docs.length})`} subtitle="Any size. Files for a case go on the case itself (Mortgage Applications → Document Vault).">
         <div className="space-y-2 text-xs" data-testid="documents-library">
           {docs.length === 0 ? (
             <div className="py-8 text-center text-[var(--bwos-muted,#5E6B7B)]">No files yet.</div>

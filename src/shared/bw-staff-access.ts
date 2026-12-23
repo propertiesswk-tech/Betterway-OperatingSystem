@@ -447,7 +447,7 @@ export function canAccessMasterLog(user: BwAccessUser | null | undefined): boole
   return role === 'OWNER' || role === 'OFFICE_ADMIN'
 }
 
-/** Document Studio templates & corporate letterhead documents. */
+/** Letters, Templates & corporate letterhead documents. */
 export function canAccessDocumentTemplates(user: BwAccessUser | null | undefined): boolean {
   return DOCUMENT_TEMPLATE_ROLES.has(resolveBwRole(user) ?? '')
 }
@@ -473,7 +473,7 @@ export function canOpenEmployeeRecords(user: BwAccessUser | null | undefined): b
   return role === 'OWNER' || role === 'OFFICE_ADMIN'
 }
 
-/** Locked non-overridable row visibility scope for Case Logins. */
+/** Locked non-overridable row visibility scope for Mortgage Applications. */
 export function getCaseLoginScope(user: BwAccessUser | null | undefined): CaseLoginScope {
   const role = resolveBwRole(user)
   if (role === 'OWNER') return 'OWNER_ALL_COMPANY'

@@ -48,7 +48,7 @@ The list of all suites is in `tests/run-all.mjs`. CI (`.github/workflows/ci.yml`
 What each desk is for is in [docs/SIDEBAR-GUIDE.md](docs/SIDEBAR-GUIDE.md).
 
 - **My Day** (`/owner`, `/home`, `/advisor-desk`, `/my-work`, `/my-team`): the day's calls, tasks, handovers between colleagues and the team.
-- **Mortgage Pipeline** (`/pipeline`, `/crm`, `/calling-lists`, `/mortgage-desk`, `/statement-check`, `/bank-forms`, `/coordinator` and the record lists for valuations, final offers, NOCs, cheques and transfers): the 12 stages from `01` Enquiry to `12` Client Care, with the CBUAE eligibility check, 1 to 3 bank proposals, bank statement checks and case logins with co-applicants.
+- **Leads & Mortgage Cases** (`/pipeline`, `/crm`, `/calling-lists`, `/mortgage-desk`, `/statement-check`, `/bank-forms`, `/coordinator` and the record lists for valuations, final offers, NOCs, cheques and transfers): the 12 stages from `01` Enquiry to `12` Client Care, with the CBUAE eligibility check, 1 to 3 bank proposals, bank statement checks and case logins with co-applicants.
 - **Company Operations** (`/decisions`, `/owner-suite`, `/dashboard`, `/reports`, `/calendar`, `/meetings`, `/partners`, `/website-studio`, `/recycle-bin`): approvals by both Co-Owners, reports, partners, the public website and delete requests.
 - **HR & Team** (`/team`, `/hr-desk`, `/company-vault`, `/reception-qr`, `/field-duty`, `/academy`): staff files, leave, salary certificates, WPS `.SIF` payroll file, reception check-in, field visits and the Mortgage Academy.
 - **Accounts & Compliance** (`/expenses`, `/commissions`, `/invoice-designer`, `/finance/bank-import`, `/finance/year-end`, `/compliance`): VAT invoices, commission splits, bank matching, VAT 201 and KYC / AML / goAML records.

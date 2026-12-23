@@ -8,7 +8,7 @@ import { useToast } from '../../lib/toast';
 import { ActionButton, EmptyState, PageHeader, SectionCard, SkeletonRows } from '../../ui/kit';
 import { StatementCtoPanel } from '../../components/mortgage/StatementCtoPanel';
 
-// CTO Statement Check: every case with the result of its bank statements against the case's requirements
+// Bank Statement Check: every case with the result of its bank statements against the case's requirements
 // (salary, months covered, debts, DBR, returned cheques, cash turnover and the down payment), and the CTO window.
 // Open a case here with ?case=<id>.
 
@@ -143,7 +143,7 @@ export function StatementCheckPage() {
     <div className="space-y-5" data-testid="statement-check-page">
       <PageHeader
         eyebrow="Step 04 · Collect Papers"
-        title="CTO Statement Check"
+        title="Bank Statement Check"
         subtitle="Add the client's bank statements to a case and see whether they meet its requirements: salary each month and its amount, employer, months covered, existing debts, DBR, returned cheques, cash turnover and the down payment."
         actions={
           <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => void load()} loading={loading}>
@@ -193,7 +193,7 @@ export function StatementCheckPage() {
           <EmptyState
             icon={<FileSearch className="w-6 h-6" />}
             title={cases.length ? 'No cases in this view' : 'No cases yet'}
-            description={cases.length ? 'Try another filter or search.' : 'Cases appear here once they are on the Deals Board.'}
+            description={cases.length ? 'Try another filter or search.' : 'Cases appear here once they are on the All Mortgage Cases.'}
           />
         ) : (
           <div className="overflow-x-auto">

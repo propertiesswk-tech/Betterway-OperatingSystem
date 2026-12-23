@@ -8,7 +8,7 @@ import { ENTITIES } from '../../shared/entities'
 /**
  * Money is stored in fils (cents); records here are read straight from their tables, so turn money fields
  * back into dirhams, as every other API does. Without this a property of AED 3,000,000 reached the
- * Mortgage Desk as 300,000,000.
+ * Eligibility & Bank Offers as 300,000,000.
  */
 function inAed<T extends Record<string, any> | null>(table: string, row: T): T {
   const def = ENTITIES[table]
@@ -168,7 +168,7 @@ export const permanentRefRoutes: FastifyPluginAsync = async app => {
       events.push({
         at: String(caseLogin.createdAt || ''),
         module: 'case_logins',
-        title: `Case Login & Client Portal (${caseLogin.refId})`,
+        title: `Mortgage Application & Client Portal (${caseLogin.refId})`,
         status: String(caseLogin.pipelineStage || ''),
         detail: `${(caseLogin.mainApplicant as any)?.fullName || 'Client'} · ${caseLogin.documents.length} checklist docs`,
       })

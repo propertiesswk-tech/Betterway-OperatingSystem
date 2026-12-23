@@ -255,7 +255,7 @@ export function SocialMediaPage() {
       const res = await apiGet<SocialOverview>('/api/v1/social-media/overview');
       setOverview(res);
     } catch (err: any) {
-      push(err?.message || 'Unable to load Social Media Hub', 'error');
+      push(err?.message || 'Unable to load Social Media', 'error');
     } finally {
       setLoading(false);
     }
@@ -510,7 +510,7 @@ export function SocialMediaPage() {
     <div className="space-y-5 min-w-0">
       <PageHeader
         eyebrow="Betterway Brand & Growth Studio"
-        title="Social Media Hub"
+        title="Social Media"
         subtitle="Distribute official multi-platform post packs, track per-staff posting compliance across 7 social networks, and review staff videos & reels."
         badge={<StatusPill label="7 Platforms" tone="gold" />}
         actions={

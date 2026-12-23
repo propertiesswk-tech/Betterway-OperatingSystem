@@ -358,7 +358,7 @@ export function ClientVaultPage() {
           }
         >
           {!activeCase ? (
-            <div className="p-8 text-center text-xs opacity-70">No case login selected. Open a case in Case Logins Coordinator first.</div>
+            <div className="p-8 text-center text-xs opacity-70">No case login selected. Open a case in Mortgage Applications first.</div>
           ) : (
             <div className="space-y-4">
               <FormProgressStrip

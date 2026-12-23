@@ -95,7 +95,7 @@ export default function Me() {
             <Card style={{ marginHorizontal: 18, borderRadius: 24, padding: 0, overflow: 'hidden' }}>
               {showSocial ? (
                 <ListRow
-                  title="Social Media Hub"
+                  title="Social Media"
                   subtitle="Multi-platform post packs, submit videos & track compliance"
                   left={<Icon name="globe" size={24} color={Brand.gold} />}
                   onPress={() => router.push('/social-media')}
@@ -140,7 +140,7 @@ export default function Me() {
         <Card style={{ marginHorizontal: 18, borderRadius: 24, padding: 0, overflow: 'hidden' }}>
           <ListRow
             title="Open Betterway OS"
-            subtitle="Full web Mortgage Desk, Pipeline & Owner Suite"
+            subtitle="Full web Eligibility & Bank Offers, Pipeline & Company Overview"
             left={<Icon name="globe" size={22} color={t.brand} />}
             onPress={() => void Linking.openURL(getActiveApiBaseUrl())}
           />

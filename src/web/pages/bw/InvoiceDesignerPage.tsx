@@ -320,7 +320,7 @@ export function InvoiceDesignerPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="FTA Bilingual Tax Invoicing (فاتورة ضريبية)"
-        title="Bilingual Tax Invoice Studio"
+        title="Bilingual Tax Invoice Design"
         subtitle="Generate UAE FTA 5% VAT Tax Invoices, Proforma Invoices, Bank Commission Claims & Credit Notes with automatic AED words & permanent BW-REF."
         actions={
           <div className="flex flex-wrap gap-2">
