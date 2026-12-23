@@ -81,7 +81,7 @@ const ESSENTIALS: NewsItem[] = [
 ];
 
 const fieldClass =
-  'w-full h-10 pl-9 pr-3 rounded-xl text-sm bg-[#F6F4EF] border border-[rgba(7,14,26,0.14)] focus:outline-none focus:border-[#0E6954] transition-colors';
+  'w-full h-10 pl-9 pr-3 rounded-xl text-sm bg-[#F6F4EF] border border-[rgba(7,14,26,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6954]/35 focus:border-[#0E6954] transition-colors';
 
 function timeAgo(iso: string | null): string {
   if (!iso) return '';

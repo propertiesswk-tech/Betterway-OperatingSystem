@@ -248,7 +248,7 @@ export function QuietButton({ children, ...rest }: ButtonProps) {
 }
 
 export const inputClass =
-  'w-full min-h-10 rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-[var(--bwos-surface-2,#F6F4EF)] px-3 py-2 text-base sm:text-sm text-[var(--bwos-ink,#070E1A)] placeholder:text-[#7A8594] focus:border-[#0E6954] focus:outline-none';
+  'w-full min-h-10 rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-[var(--bwos-surface-2,#F6F4EF)] px-3 py-2 text-base sm:text-sm text-[var(--bwos-ink,#070E1A)] placeholder:text-[#7A8594] focus:border-[#0E6954] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6954]/35';
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (

@@ -232,7 +232,7 @@ try {
   await page.goto(`${baseUrl}/advisor-desk`, { waitUntil: 'networkidle' })
   const advText = await page.locator('body').innerText()
   assert.ok(advText.includes('Advisor Desk'), '/advisor-desk must render Advisor Desk')
-  await page.fill('input[placeholder="Borrower Full Name"]', 'Zayed Al Nahyan')
+  await page.fill('input[placeholder="Client full name"]', 'Zayed Al Nahyan')
   const [advPostRes] = await Promise.all([
     page.waitForResponse(r => r.url().includes('/api/advisor-desk/entries') && r.request().method() === 'POST'),
     page.click('button[type="submit"]'),
@@ -540,7 +540,7 @@ try {
   await page.goto(`${baseUrl}/company-vault`, { waitUntil: 'networkidle' })
   await page.waitForSelector('[data-testid="company-staff-vault-page"]', { timeout: 10000 })
   await page.click('[data-testid="vault-tab-staff"]')
-  await page.waitForFunction(() => document.body.innerText.includes('Live Staff Roster'), { timeout: 5000 })
+  await page.waitForFunction(() => document.body.innerText.includes('Staff list'), { timeout: 5000 })
   await page.click('[data-testid="vault-tab-radar"]')
   await page.waitForFunction(() => document.body.innerText.includes('Expiring soon ('), { timeout: 5000 })
   assertNoForbiddenText(await page.locator('body').innerText(), '/company-vault (tabs)')

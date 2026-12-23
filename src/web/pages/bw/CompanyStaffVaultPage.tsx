@@ -891,7 +891,7 @@ export function CompanyStaffVaultPage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <div className="lg:col-span-4 space-y-3">
                   <SectionCard
-                    title={`Live Staff list (${filteredStaff.length})`}
+                    title={`Staff list (${filteredStaff.length})`}
                     actions={<FolderLock className="w-4 h-4 text-[#0E6954]" />}
                   >
                     <div className="relative mb-3">

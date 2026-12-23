@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, type LucideIcon } from 'lucide-react';
 
@@ -50,6 +50,15 @@ export function PopupCard({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  // The keyboard goes to the pop-up and back again, but never away from someone who is typing.
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    if (before?.matches('input, textarea, select, [contenteditable="true"]')) return;
+    card.current?.focus({ preventScroll: true });
+    return () => before?.focus?.({ preventScroll: true });
+  }, []);
+
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div
@@ -61,11 +70,13 @@ export function PopupCard({
       }}
     >
       <div
+        ref={card}
+        tabIndex={-1}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="bw-notify-title"
         aria-describedby="bw-notify-body"
-        className="w-full max-w-md overflow-hidden rounded-3xl bg-[var(--bwos-surface,#FFFFFF)] shadow-[0_30px_80px_-20px_rgba(7,14,26,0.55)] ring-1 ring-black/10 animate-[rise_220ms_ease-out] motion-reduce:animate-none"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl outline-none bg-[var(--bwos-surface,#FFFFFF)] shadow-[0_30px_80px_-20px_rgba(7,14,26,0.55)] ring-1 ring-black/10 animate-[rise_220ms_ease-out] motion-reduce:animate-none"
       >
         <div className={`flex items-center justify-between gap-3 px-5 py-3 text-white ${POPUP_TONES[tone].band}`}>
           <div className="flex items-center gap-2.5">
@@ -77,7 +88,7 @@ export function PopupCard({
               {note && <div className="text-[11px] opacity-80">{note}</div>}
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 hover:bg-white/20 cursor-pointer">
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-1.5 rounded-full p-2.5 hover:bg-white/20 cursor-pointer">
             <X className="h-4 w-4" />
           </button>
         </div>

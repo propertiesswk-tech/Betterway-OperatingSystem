@@ -78,7 +78,7 @@ export function Conversation({
           }}
           aria-label="Your message"
           placeholder={placeholder}
-          className="w-full rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-[var(--bwos-surface-2,#F6F4EF)] p-3 text-base sm:text-sm focus:border-[#0E6954] focus:outline-none"
+          className="w-full rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-[var(--bwos-surface-2,#F6F4EF)] p-3 text-base sm:text-sm focus:border-[#0E6954] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E6954]/35"
         />
         {error && <p role="alert" className="text-xs font-semibold text-rose-700">{error}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2">
