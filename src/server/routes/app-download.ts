@@ -10,6 +10,7 @@ import { checkDbRateLimit } from '../lib/pg-pubsub'
 import { extractRawBody, isProdEnv, timingSafeStringEqual } from '../lib/website-security'
 import { extractProxyClientIp } from '../app'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
+import { releaseNotesFor } from '../../shared/app-release-notes'
 import { BW_COMPANY_NAME, BW_COMPANY_PRIMARY_WEBSITE } from '../../shared/corporate-footer'
 import { bad, nowIso, safeJson } from '../util'
 import { assertCookieCsrfIfBrowser, safePublicBaseUrl } from './helpers'
@@ -18,6 +19,7 @@ import { assertCookieCsrfIfBrowser, safePublicBaseUrl } from './helpers'
 interface StoredReleaseInfo {
   version: string
   build: number
+  /** Text sent with the release, if any. What people read comes from `releaseNotesFor`. */
   notes: string
   publishedAt: string
   apkSizeBytes?: number
@@ -66,19 +68,17 @@ const CHANNEL_DEFAULTS: Record<
     tag: string
     iconUrl: string
     fileName: string
-    defaultNotes: string
   }
 > = {
   mobile: {
     appName: 'Betterway OS',
     fileName: 'Betterway-OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.14.0',
-    defaultBuild: 67,
+    defaultVersion: '4.15.0',
+    defaultBuild: 68,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
-    defaultNotes: 'Your team’s full activity and reports, enquiries from the website and partners with instant alerts, the attendance sheet, expenses, business cards and a guide that explains every button.',
   },
   inside: {
     appName: 'Betterway Inside',
@@ -89,14 +89,13 @@ const CHANNEL_DEFAULTS: Record<
     settingKey: 'release:inside_latest',
     tag: 'inside-latest',
     iconUrl: '/brand/betterway-inside-ios-icon-3d.png',
-    defaultNotes: 'Clearer team calls and messages, and small fixes.',
   },
 }
 
-/** Release notes written for the people who use the app; build notes are replaced by the standard text. */
-function peopleNotes(raw: unknown, fallback: string): string {
+/** A text sent with a release, unless it is a build note, which is not for the people who use the app. */
+function peopleNotes(raw: unknown): string {
   const text = String(raw ?? '').replace(/\s+/g, ' ').trim()
-  if (!text || /https?:|github|commit|\bsha\b|merge|\bCI\b|webhook|react native|expo|kotlin|gradle|auto-published|\bmain\b|com\.betterway/i.test(text)) return fallback
+  if (!text || /https?:|github|commit|\bsha\b|merge|\bCI\b|webhook|react native|expo|kotlin|gradle|auto-published|\bmain\b|com\.betterway/i.test(text)) return ''
   return text.slice(0, 1200)
 }
 
@@ -110,7 +109,7 @@ function readStoredRelease(channel: AppChannel): StoredReleaseInfo | null {
     return {
       version: String(r.version),
       build: Number(r.build) || meta.defaultBuild,
-      notes: peopleNotes(r.notes, meta.defaultNotes),
+      notes: peopleNotes(r.notes),
       publishedAt: String(r.publishedAt || ''),
       apkSizeBytes: Number(r.apkSizeBytes) > 0 ? Number(r.apkSizeBytes) : undefined,
     }
@@ -155,7 +154,7 @@ async function latestSource(channel: AppChannel): Promise<ReleaseSource | null> 
           info: {
             version: /v?(\d+\.\d+\.\d+)/i.exec(text)?.[1] || meta.defaultVersion,
             build: Number(/build\s*#?\s*(\d+)/i.exec(text)?.[1]) || meta.defaultBuild,
-            notes: peopleNotes(data.body, meta.defaultNotes),
+            notes: peopleNotes(data.body),
             publishedAt: String(data.published_at || '').slice(0, 60),
             apkSizeBytes: Number(apk.size) > 0 ? Number(apk.size) : undefined,
           },
@@ -243,7 +242,7 @@ export async function latestMobileAppRelease(): Promise<{ version: string; build
   const version = (process.env.BW_APP_VERSION?.trim() || resolved?.version || meta.defaultVersion).trim()
   const parsed = Number(process.env.BW_APP_BUILD?.trim() || resolved?.build || meta.defaultBuild)
   const build = Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : meta.defaultBuild
-  return { version, build, notes: resolved?.notes || meta.defaultNotes }
+  return { version, build, notes: releaseNotesFor('mobile', version, resolved?.notes) }
 }
 
 export const appDownloadRoutes: FastifyPluginAsync = async app => {
@@ -275,7 +274,7 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
       downloadUrl: channel === 'inside' ? `${base}/get-inside` : `${base}/get-app`,
       insideManifestUrl: `${base}/inside-manifest.webmanifest`,
       androidApkUrl: channel === 'inside' ? `${base}/api/public/inside/apk` : `${base}/api/public/app/apk`,
-      release: { version, build, title: `${meta.appName} ${version}`, notes: resolved?.notes || meta.defaultNotes, publishedAt: publishedAt || '' },
+      release: { version, build, title: `${meta.appName} ${version}`, notes: releaseNotesFor(channel, version, resolved?.notes), publishedAt: publishedAt || '' },
     }
   }
 
@@ -302,12 +301,12 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
     const release: StoredReleaseInfo = {
       version: String(body.version ?? meta.defaultVersion).trim().slice(0, 40) || meta.defaultVersion,
       build: Number.isInteger(rawBuild) && rawBuild > 0 ? rawBuild : meta.defaultBuild,
-      notes: peopleNotes(body.notes, meta.defaultNotes),
+      notes: peopleNotes(body.notes),
       publishedAt: String(body.publishedAt ?? nowIso()).trim().slice(0, 60) || nowIso(),
       apkSizeBytes: Number.isFinite(size) && size > 0 ? Math.trunc(size) : undefined,
     }
     saveRelease(channel, release)
-    return { ok: true, currentLatestOnly: true, packageId: meta.packageId, iconUrl: meta.iconUrl, release }
+    return { ok: true, currentLatestOnly: true, packageId: meta.packageId, iconUrl: meta.iconUrl, release: { ...release, notes: releaseNotesFor(channel, release.version, release.notes) } }
   }
 
   // The build sends the app file itself. Signed: HMAC-SHA256 of "channel|version|build|sha256 of the file|unix time".
@@ -371,7 +370,7 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
       updateAvailable: false,
       forceReload: false,
       downloadUrl: `${base}/api/public/inside/apk`,
-      releaseNotes: resolved?.notes || meta.defaultNotes,
+      releaseNotes: releaseNotesFor('inside', latestVersion, resolved?.notes),
     }
   })
 

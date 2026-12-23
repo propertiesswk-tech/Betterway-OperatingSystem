@@ -12,9 +12,10 @@ import { pipeline } from 'node:stream/promises'
 import { dirs } from '../config'
 import { q } from '../db'
 import { openStored, removeStored, storage } from '../integrations/storage'
+import type { AppChannel } from '../../shared/app-release-notes'
 import { bad, nowIso, safeJson } from '../util'
 
-export type AppChannel = 'mobile' | 'inside'
+export type { AppChannel }
 
 export interface AppFile {
   stored: string

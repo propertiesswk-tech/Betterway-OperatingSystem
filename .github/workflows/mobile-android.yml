@@ -28,9 +28,9 @@ permissions:
   contents: read
 
 env:
-  APP_VERSION: '4.14.0'
+  APP_VERSION: '4.15.0'
   # Android versionCode matching mobile-native/app.json
-  APP_BUILD: '67'
+  APP_BUILD: '68'
 
 jobs:
   verify:
@@ -188,7 +188,7 @@ jobs:
           SHORT_SHA="${COMMIT_SHA:0:7}"
           PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
           TITLE="Betterway Mortgages OS app v${APP_VERSION} build ${APP_BUILD} (Android APK/AAB · ${SHORT_SHA})"
-          NOTES="Native React Native (Expo 58) app (com.betterwaymortgages.os) rebuilt on verified merge (${SHORT_SHA}) at ${PUBLISHED_AT}. Includes the full Mortgage Desk (eligibility for every bank with policy overrides, and the Proposal Studio: choose 1 to 3 banks, edit every rate and fee, save, PDF, Excel, WhatsApp), Eligibility and the Mortgage calculator on Home and on every case (bank-by-bank eligibility; the monthly instalment, cash to buy and a year-by-year repayment table, exact to the fils), My Team by position (the team's attendance, work, plan and updates), the calm Home (desk shortcuts with Betterway Inside first, then tasks, enquiry file, my cases, daily work vs next-day plan, my team, follow-ups and bank logins, updating live), Command dashboard, QR reception check-in, Dual-Owner biometric approvals, 12-stage mortgage pipeline, Advisor Desk, CBUAE calculators, Document Studio, Mortgage Academy, and Field Duty GPS."
+          NOTES="Betterway OS phone app (com.betterwaymortgages.os) v${APP_VERSION} build ${APP_BUILD}, built from the verified merge ${SHORT_SHA} at ${PUBLISHED_AT}. What is new: docs/HISTORY.md. The text people read in the app: src/shared/app-release-notes.ts."
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --repo "$REPO" --clobber
             gh release edit "$TAG" --repo "$REPO" --latest --title "$TITLE" --notes "$NOTES"

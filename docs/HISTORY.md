@@ -6,6 +6,11 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **A clean home screen and the right update message; phone app 4.15.0 (build 68):**
+  - **Home in the app** (`mobile-native/src/app/(app)/(tabs)/index.tsx`, `src/components/home-parts.tsx`): it had up to 23 shortcuts and ten full cards. Now it shows what to do next, three numbers of today, **eight shortcuts by role**, and one line for each area with what stands there now. A red mark appears only when something is late.
+  - **Nothing is lost:** the other shortcuts are at the top of *All pages*, which opens from Home beside the search field. Unread notifications are under the bell.
+  - **Update message** (`src/shared/app-release-notes.ts`): it still described version 4.12.0. Each version now has its own text, a text saved with an earlier release no longer shows up again, and a test stops a release that has no text. The line on Home is shorter: *New version*, the number and *Update*.
+  - **Tests:** more checks in `tests/mobile-siren-ui-redesign.ts` and `tests/batch-d-social-and-apps.ts`.
 - **Calling and leads for every department, and Assign Work; phone app 4.14.0 (build 67):**
   - **Everyone calls and takes leads forward:** Cold Calling, Leads, Enquiries, the eligibility check, bank offers and the mortgage application open for every role (`src/shared/rbac-matrix.ts`, `src/shared/bw-staff-access.ts`). Each person sees the numbers, leads, enquiries and cases that are theirs. HR sees all leads, numbers and enquiries, but only their own cases.
   - **Assign Work** (`/assign-work`, `src/server/domain/give-out.ts`, `src/server/routes/assign-work.ts`): numbers to call, leads and enquiries that nobody has yet, or that should move to someone else. Tick them and choose one person, or several to share them evenly. The Owners, HR and the Office Admin give to anyone in any department or to themselves; managers and operations to their own people. Each person gets one message for all of it.

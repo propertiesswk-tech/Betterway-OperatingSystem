@@ -5,61 +5,53 @@ import { Icon } from '@/components/icon';
 import { Txt } from '@/components/ui';
 import { resolveSafeUpdateUrl, UPDATE_STATUS_PATH, type MobileUpdateStatus } from '@/lib/update';
 import { useApi } from '@/lib/use-api';
-import { Brand, radius, space } from '@/theme';
+import { Brand, radius, space, useTheme } from '@/lib/theme';
 
 /** Ask again at most once an hour while the app stays open; the banner stays until the new build is installed. */
 const ALERT_EVERY_MS = 60 * 60 * 1000;
 let lastAlertAt = 0;
 
 /**
- * Home-screen update notice for Betterway OS Mobile: polls `/api/v1/mobile/update-status`,
- * pops an hourly alert when a newer Android build is live, and keeps a Sovereign DIFC banner
- * on Home directing straight to the Betterway OS release download.
+ * Home-screen update notice: asks `/api/v1/mobile/update-status`, shows a pop-up at most once an hour when a newer
+ * version is ready, and keeps one line on Home until it is installed. The words come from the server
+ * (`src/shared/app-release-notes.ts`), one text for each version.
  */
 export function AppUpdateBanner() {
+  const t = useTheme();
   const { data } = useApi<MobileUpdateStatus>(UPDATE_STATUS_PATH, { pollMs: 10 * 60_000 });
   const needsUpdate = Boolean(data?.needsUpdate || data?.updateRequired);
   const url = resolveSafeUpdateUrl(data);
+  const version = `New version${data?.latestVersion ? ` ${data.latestVersion}` : ''}`;
+  const title = data?.forceUpdate ? 'Please update the app' : version;
 
   useEffect(() => {
     if (!needsUpdate || !data?.latestBuild || !url) return;
     if (Date.now() - lastAlertAt < ALERT_EVERY_MS) return;
     lastAlertAt = Date.now();
-    Alert.alert(
-      data.forceUpdate ? 'Betterway OS Update Required' : 'Betterway OS Update Available',
-      `A new version of Betterway OS is ready${data.latestVersion ? ` (${data.latestVersion})` : ''}.${data.releaseNotes ? `\n\n${data.releaseNotes}` : ''}`,
-      [
-        ...(data.forceUpdate ? [] : [{ text: 'Later', style: 'cancel' as const }]),
-        { text: 'Update now', onPress: () => void Linking.openURL(url) },
-      ],
-    );
-  }, [data, needsUpdate, url]);
+    Alert.alert(title, data.releaseNotes || 'It is ready to install.', [
+      ...(data.forceUpdate ? [] : [{ text: 'Later', style: 'cancel' as const }]),
+      { text: 'Update now', onPress: () => void Linking.openURL(url) },
+    ]);
+  }, [data, needsUpdate, title, url]);
 
   if (!needsUpdate || !url || !data?.latestBuild) return null;
   return (
     <Pressable
       onPress={() => void Linking.openURL(url)}
       accessibilityRole="button"
-      accessibilityLabel={`Update Betterway OS app to build ${data.latestBuild}`}
-      style={({ pressed }) => [styles.banner, pressed && { opacity: 0.9 }]}>
-      <View style={styles.iconWrap}>
-        <Icon name="warning" size={18} color={Brand.navy} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Txt variant="label" style={{ color: Brand.gold, letterSpacing: 1 }}>
-          {data.forceUpdate ? 'REQUIRED UPDATE' : 'UPDATE AVAILABLE'} · BUILD {data.latestBuild}
+      accessibilityLabel={`${title}. Update now`}
+      style={({ pressed }) => [styles.banner, { backgroundColor: t.surface, borderColor: t.gold }, pressed && { opacity: 0.85 }]}>
+      <Icon name="download" size={20} color={t.accent} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt variant="bodyStrong" numberOfLines={1}>
+          {title}
         </Txt>
-        <Txt variant="bodyStrong" style={{ color: '#FFFFFF' }} numberOfLines={2}>
-          Install Betterway OS build {data.latestBuild}
-        </Txt>
-        <Txt variant="caption" style={{ color: '#D7ECE5' }} numberOfLines={2}>
-          {data.myBuild
-            ? `Running build ${data.myBuild}. Tap to install the latest Betterway OS release.`
-            : 'Tap to download the latest Betterway OS release.'}
+        <Txt variant="caption" tone="muted" numberOfLines={1}>
+          {data.forceUpdate ? `${version} is needed` : 'Press to install it'}
         </Txt>
       </View>
-      <View style={styles.ctaPill}>
-        <Txt variant="caption" style={{ color: Brand.navy, fontWeight: '800' }}>
+      <View style={[styles.pill, { backgroundColor: t.gold }]}>
+        <Txt variant="caption" style={{ color: Brand.navy, fontWeight: '700' }}>
           Update
         </Txt>
       </View>
@@ -72,26 +64,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    backgroundColor: Brand.teal,
-    borderColor: Brand.gold,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: radius.lg,
     paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    marginBottom: space.lg,
+    paddingVertical: 10,
+    marginBottom: space.md,
   },
-  iconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Brand.gold,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaPill: {
-    backgroundColor: Brand.gold,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.pill,
-  },
+  pill: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill },
 });
