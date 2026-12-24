@@ -19,6 +19,7 @@ import { friendlyValidation, publicErrorText } from './lib/friendly-errors'
 import { seesSystemDetails } from '../shared/bw-staff-access'
 import { isPrivateIp } from './lib/net-guard'
 import { assertRbacPermission, resolveRequiredApiPermission } from './lib/rbac-enforce'
+import { applySocialMetaToHtml, resolveSocialMeta } from './lib/social-meta'
 import {
   getCloudflareEdgeSecret,
   isProdEnv,
@@ -439,10 +440,20 @@ export async function buildApp(
       },
     },
     crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: false,
     hsts: config.isProd ? { maxAge: 31536000, includeSubDomains: true } : false,
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   })
   app.addHook('onSend', async (req, reply, payload) => {
+    // Public brand logos, OG link-preview cards, and app icons must be readable cross-origin (WhatsApp/email signatures);
+    // every other route retains strict same-origin CORP.
+    const pathOnly = (req.url.split('?')[0] ?? '/').toLowerCase()
+    const isPublicBrandAsset =
+      pathOnly.startsWith('/brand/') ||
+      pathOnly === '/favicon.ico' ||
+      pathOnly === '/favicon.svg' ||
+      pathOnly === '/apple-touch-icon.png'
+    reply.header('Cross-Origin-Resource-Policy', isPublicBrandAsset ? 'cross-origin' : 'same-origin')
     // Answers of the system differ per person: no browser or network in between may keep them.
     if (req.url.startsWith('/api/') && !reply.hasHeader('cache-control')) reply.header('cache-control', 'private, no-store')
     // The hosting refuses an answer of 32 MB or more that states its size, and sends one in pieces without a limit.
@@ -825,36 +836,61 @@ export async function buildApp(
       },
     })
 
-    const sendInsideHtml = (reply: FastifyReply) => {
-      const indexFile = path.join(staticRoot, 'index.html')
-      if (!fs.existsSync(indexFile)) {
+    const resolveRequestHost = (req: FastifyRequest): string | undefined => {
+      // The Cloudflare Worker in front rewrites Host to the Cloud Run hostname and passes the visitor's hostname in X-Forwarded-Host.
+      // resolveCanonicalSocialOrigin strictly allowlists *.betterwaymortgages.{ae,com} so untrusted hosts are ignored.
+      const fwd = req.headers['x-forwarded-host']
+      const raw = (Array.isArray(fwd) ? fwd[0] : fwd) || req.headers.host
+      return typeof raw === 'string' ? raw : undefined
+    }
+
+    const resolveIndexFile = (): string | null => {
+      const builtIndex = path.join(staticRoot, 'index.html')
+      if (fs.existsSync(builtIndex)) return builtIndex
+      const sourceIndex = path.resolve(process.cwd(), 'index.html')
+      if (fs.existsSync(sourceIndex)) return sourceIndex
+      return null
+    }
+
+    const sendSpaHtml = (req: FastifyRequest, reply: FastifyReply, opts?: { inside?: boolean }) => {
+      const indexFile = resolveIndexFile()
+      if (!indexFile) {
         return reply.code(404).send({ error: 'Frontend bundle not built' })
       }
       let html = fs.readFileSync(indexFile, 'utf8')
-      html = html
-        .replace(/href="\/manifest\.webmanifest"/gi, 'href="/inside-manifest.webmanifest"')
-        .replace(/<title>[^<]*<\/title>/i, '<title>Betterway Inside</title>')
-        .replace(
-          '</head>',
-          '<meta name="apple-mobile-web-app-title" content="Betterway Inside" /></head>',
-        )
+      const socialMeta = resolveSocialMeta({
+        host: resolveRequestHost(req),
+        rawUrl: req.url,
+        fallbackPublicUrl: config.publicUrl,
+      })
+      html = applySocialMetaToHtml(html, socialMeta)
+      if (opts?.inside) {
+        html = html
+          .replace(/href="\/manifest\.webmanifest(?:\?[^"]*)?"/gi, 'href="/inside-manifest.webmanifest"')
+          .replace(/<meta\s+name="apple-mobile-web-app-title"[^>]*>/i, '<meta name="apple-mobile-web-app-title" content="Betterway Inside" />')
+      }
+      reply.code(200)
       reply.header('content-type', 'text/html; charset=utf-8')
+      reply.header('cache-control', 'no-cache')
+      reply.header('vary', 'Host, X-Forwarded-Host')
       return html
     }
 
-    app.get('/inside', async (_req, reply) => sendInsideHtml(reply))
-    app.get('/inside/*', async (_req, reply) => sendInsideHtml(reply))
+    app.get('/', async (req, reply) => sendSpaHtml(req, reply))
+    app.get('/portal', async (req, reply) => sendSpaHtml(req, reply))
+    app.get('/portal/*', async (req, reply) => sendSpaHtml(req, reply))
+    app.get('/partner-portal', async (req, reply) => sendSpaHtml(req, reply))
+    app.get('/partner-portal/*', async (req, reply) => sendSpaHtml(req, reply))
+    app.get('/hub', async (req, reply) => sendSpaHtml(req, reply))
+    app.get('/hub/*', async (req, reply) => sendSpaHtml(req, reply))
+    app.get('/inside', async (req, reply) => sendSpaHtml(req, reply, { inside: true }))
+    app.get('/inside/*', async (req, reply) => sendSpaHtml(req, reply, { inside: true }))
 
     app.setNotFoundHandler(async (req, reply) => {
       if (req.url.startsWith('/api')) {
         return reply.code(404).send({ error: 'Not found' })
       }
-      const indexFile = path.join(staticRoot, 'index.html')
-      if (fs.existsSync(indexFile)) {
-        reply.header('content-type', 'text/html; charset=utf-8')
-        return fs.readFileSync(indexFile, 'utf8')
-      }
-      return reply.code(404).send({ error: 'Not found' })
+      return sendSpaHtml(req, reply)
     })
   }
 

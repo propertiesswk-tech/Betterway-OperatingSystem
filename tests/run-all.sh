@@ -8,6 +8,7 @@ cd "$ROOT_DIR"
 echo "=== Betterway OS v5 Verification Suite ==="
 
 npx tsx tests/brand-governance.ts
+npx tsx tests/social-meta-previews.ts
 npx tsx tests/cbuae-mortgage-math.ts
 npx tsx tests/amortization-sheet.ts
 npx tsx tests/dual-owner-isolation.ts
