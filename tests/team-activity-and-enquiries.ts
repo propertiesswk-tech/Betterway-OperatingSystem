@@ -211,6 +211,27 @@ try {
     assert.equal((await call(manager, 'GET', '/api/v1/team-leads?kind=numbers&state=overdue&q=0501')).status, 200)
     assert.equal((await call(a1, 'GET', '/api/v1/team-leads')).status, 403)
 
+    // A manager chooses only their own leads, only their team's, or all; the choice never shows more than they may see.
+    const managersLead = createRecord(getDef('leads'), { company: 'Lead Of Manager', phone: '+971501112255', owner_id: manager.id, status: 'New', source: 'Walk-in' }, SYSTEM_CTX)
+    const teamLeads = async (person: string | number, kind = 'leads') => {
+      const r = await call(manager, 'GET', `/api/v1/team-leads?kind=${kind}&person=${person}`)
+      assert.equal(r.status, 200, r.body)
+      return { names: r.json.rows.map((x: any) => x.name).sort(), people: r.json.summary.map((x: any) => x.id) }
+    }
+    assert.deepEqual((await teamLeads('')).names, ['Lead Of A1', 'Lead Of Manager'])
+    assert.deepEqual(await teamLeads(manager.id), { names: ['Lead Of Manager'], people: [manager.id] })
+    assert.deepEqual(await teamLeads('others'), { names: ['Lead Of A1'], people: [a1.id] })
+    assert.equal((await teamLeads('others', 'numbers')).names.length, 0)
+    // The Leads page asks the record list for the leads of these people.
+    const listed = async (who: typeof manager, ids: number[]) => {
+      const filters = encodeURIComponent(JSON.stringify([{ field: 'owner_id', op: 'in', value: ids.join(',') }]))
+      return (await call(who, 'GET', `/api/e/leads?pageSize=120&filters=${filters}`)).json.rows.map((x: any) => x.company).sort()
+    }
+    assert.deepEqual(await listed(manager, [manager.id]), ['Lead Of Manager'])
+    assert.deepEqual(await listed(manager, [a1.id]), ['Lead Of A1'])
+    assert.deepEqual(await listed(a1, [a1.id, a2.id, manager.id]), ['Lead Of A1'], 'an advisor sees only their own, whoever they ask for')
+    q.run(`UPDATE leads SET deleted_at = ? WHERE id = ?`, new Date().toISOString(), managersLead.id)
+
     // ---- 5. Website enquiry: kept, alerted at once, alerted again after an hour, answered ----
     const form = { contactName: 'Sara Client', contactPhone: '+971551234567', contactEmail: 'sara@example.com', topic: 'Buy a home', message: 'I want to buy in Dubai Hills', eventId: 'evt-1' }
     assert.equal((await signed('/api/v1/intake/leads', form)).status, 201)

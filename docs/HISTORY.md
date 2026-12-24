@@ -6,6 +6,11 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Managers can show only their own leads:**
+  - **Leads** (`/crm`): *All*, *My leads* and *My team’s leads* above the tabs, for the Owners, HR, the Office Admin and the managers. The choice applies to every list and number about leads on the page and stays when a lead is opened and closed again (`?show=mine`, `?show=team`). The leads come from the server for the chosen people, so older ones are found too.
+  - **Team Leads** (`/team-leads`): *Everyone*, *Only mine* and *My team’s*, for leads and for calling numbers (`GET /api/v1/team-leads?person=others`).
+  - Nobody sees more than before: the choice only narrows what the person may already see.
+  - **Tests:** `tests/team-activity-and-enquiries.ts`.
 - **The day fills itself: daily work, daily report and the next plan for everyone:**
   - **Today's work** (`src/server/domain/day-sync.ts`): calls from every Call button, reports on calling-list numbers, follow-ups, new leads, cases, finished tasks, visits, uploads and changes to business records become lines of the person's daily work and tick off what was planned. It runs when a day is opened and every ten minutes for all active staff.
   - **Nothing twice:** each line has the key of its record (migration `035_automatic_day_work_and_plan`). A click to call and the report after it are one call. If the person writes the same call themselves, their line stays and the automatic one goes. A line they remove does not come back.

@@ -4,6 +4,7 @@ import { ContactRound } from 'lucide-react';
 import { apiGet } from '../../lib/api';
 import { fmtRelativeTime } from '../../lib/format';
 import { extractErrorMessage } from '../../lib/http-messages';
+import { useMeta } from '../../lib/meta';
 import { isLiveReload, useLiveReload } from '../../lib/live';
 import { Chips, dayLabel, INPUT, MUTED, Pill, TH, TR } from '../../components/staff/bits';
 import { ActionButton, EmptyState, ErrorBox, PageHeader, SectionCard, SkeletonRows, TabsBar } from '../../ui/kit';
@@ -38,7 +39,9 @@ type State = 'all' | 'new' | 'contacted' | 'overdue';
 export function TeamLeadsPage() {
   const [kind, setKind] = useState<Kind>('leads');
   const [state, setState] = useState<State>('all');
+  // Empty for everyone, 'others' for everyone but the viewer, or one person's id.
   const [person, setPerson] = useState('');
+  const me = String(useMeta().user?.id ?? '');
   const [find, setFind] = useState('');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
@@ -82,11 +85,14 @@ export function TeamLeadsPage() {
         title={data ? `${data.total} ${kind === 'leads' ? (data.total === 1 ? 'lead' : 'leads') : data.total === 1 ? 'number' : 'numbers'}` : ' '}
         actions={<TabsBar<Kind> value={kind} onChange={choose(setKind)} tabs={[{ id: 'leads', label: 'Leads' }, { id: 'numbers', label: 'Calling numbers' }]} />}
       >
+        <div className="mb-2">
+          <Chips label="Whose" value={person} onChange={choose(setPerson)} options={[{ value: '', label: 'Everyone' }, { value: me, label: 'Only mine' }, { value: 'others', label: 'My team’s' }]} />
+        </div>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Chips<State> label="Show" value={state} onChange={choose(setState)} options={[{ value: 'all', label: 'All' }, { value: 'new', label: kind === 'leads' ? 'Not contacted' : 'Still to call' }, { value: 'contacted', label: 'Contacted' }, { value: 'overdue', label: 'Follow-up past the date' }]} />
-          <select value={person} onChange={(e) => choose(setPerson)(e.target.value)} aria-label="Person" className={`${INPUT} sm:w-48`}>
-            <option value="">Whole team</option>
-            {data?.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          <select value={person === me || person === 'others' ? '' : person} onChange={(e) => choose(setPerson)(e.target.value)} aria-label="Person" className={`${INPUT} sm:w-48`}>
+            <option value="">Choose a person</option>
+            {data?.people.filter((p) => String(p.id) !== me).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Client or phone" aria-label="Search" className={`${INPUT} sm:w-48`} />
         </div>

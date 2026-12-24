@@ -449,6 +449,9 @@ export const PAGE_GUIDES: PageGuide[] = [
     ],
     buttons: {
       'Assign Work': 'Opens the page where numbers, leads and enquiries are given to staff.',
+      All: 'Shows every lead you may see: yours, your team’s and those nobody has yet.',
+      'My leads': 'Shows only the leads given to you, on every tab of this page. | Owners, HR, the Office Admin, operations and team managers have this choice.',
+      'My team’s leads': 'Shows the leads given to your people, without your own and without those nobody has yet.',
       'Who takes it forward': 'Gives this lead to the person you choose. They are told at once and see it under their own leads. | Owners, HR and the Office Admin choose anyone, managers their own people.',
       'Phone numbers': 'The numbers of your leads. They are partly hidden until you press “Show number”.',
       'Private clients': 'Clients whose details are kept hidden. Owners give them to an advisor.',
@@ -552,13 +555,16 @@ export const PAGE_GUIDES: PageGuide[] = [
     title: 'Team Leads',
     what: 'All leads and calling numbers given to your people: who has them, what happened last and what comes next.',
     who: 'Everyone. Team managers for their own team. Owners, HR and the Office Admin for everyone.',
-    steps: ['Choose a person at the top, or see all.', 'Look first at leads that nobody has contacted.', 'Open a lead to read the history, or speak to the advisor.'],
+    steps: ['Choose a person at the top, only your own, or see all.', 'Look first at leads that nobody has contacted.', 'Open a lead to read the history, or speak to the advisor.'],
     cases: [
       ['A lead has been waiting too long', 'Call the advisor. If they are away, give the lead to someone else in your team under Assign Work, or ask HR or the Office Admin for a person from another department.'],
       ['I want to see the whole uploaded sheet', 'Only Owners, HR and the Office Admin see Bulk Sheets. You see every number given to you and to the teams you lead.'],
     ],
     buttons: {
       lead: 'Shows only this person’s leads and numbers.',
+      Everyone: 'Shows your own leads and numbers together with those of your people.',
+      'Only mine': 'Shows only the leads and numbers given to you.',
+      'My team’s': 'Shows those of your people, without your own.',
       'Leads': 'Shows the leads of your people.',
       'Calling numbers': 'Shows the numbers from uploaded sheets.',
       'Not contacted': 'Shows only those nobody has contacted yet.',
