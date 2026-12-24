@@ -3,6 +3,8 @@
 // is no exception: a number nobody has yet, or one given to another team, is not shown to them anywhere.
 // Leading comes from the chart of positions; being a member of a team shows nothing of the others in it.
 import type { SessionUser } from '../auth'
+import { phoneKey } from '../../shared/calling-lists'
+import { q } from '../db'
 import { userHasRbacPermission } from '../lib/rbac-enforce'
 import { roleSeesTeamDay, visibleStaff } from '../routes/staff-day'
 import { ledUserIds } from './teams'
@@ -56,4 +58,62 @@ export function callScope(user: SessionUser): CallScope {
     },
     seesPerson: userId => people.has(Number(userId)),
   }
+}
+
+/** For texts that many people read, such as the daily report: nobody's numbers are named. */
+export const NO_CALLS: CallScope = { all: false, where: () => ({ sql: '1=0', args: [] }), sees: () => false, seesPerson: () => false }
+
+/** The scope to read somebody's day with; none for the person themselves, who sees all of it. */
+export const dayScope = (viewer: SessionUser, userId: number, calls = callScope(viewer)): CallScope | undefined => (Number(viewer.id) === Number(userId) ? undefined : calls)
+
+type Row = Record<string, any>
+const inChunks = (list: Array<string | number>, read: (part: Array<string | number>, marks: string) => void) => {
+  for (let i = 0; i < list.length; i += 500) {
+    const part = list.slice(i, i + 500)
+    read(part, part.map(() => '?').join(','))
+  }
+}
+const COLUMNS = 'c.assigned_to, c.owner_id, c.created_by, c.list_id'
+
+/**
+ * Lines of daily work about numbers of the calling lists that this scope may not see: that a call was made and what came
+ * of it stays, whom they called does not. Decided when reading, because teams and numbers change after the line is written.
+ */
+export function hideCallWork(rows: Row[], calls?: CallScope): Row[] {
+  if (!calls || calls.all) return rows
+  const auto = rows.filter(r => r.source === 'call')
+  if (!auto.length) return rows
+  const reportOf = (r: Row) => Number(/^report:(\d+)$/.exec(String(r.source_key))?.[1] ?? 0)
+  const phoneOf = (r: Row) => phoneKey(String(r.contact_phone ?? ''))
+  const seen = new Set<number>()
+  inChunks([...new Set(auto.map(reportOf).filter(Boolean))], (part, marks) => {
+    for (const c of q.all<Row>(`SELECT r.id AS report_id, ${COLUMNS} FROM cold_call_reports r JOIN cold_calls c ON c.id = r.cold_call_id WHERE r.id IN (${marks})`, ...part)) if (calls.sees(c)) seen.add(Number(c.report_id))
+  })
+  const hiddenPhones = new Set<string>()
+  inChunks([...new Set(auto.map(phoneOf).filter(Boolean))], (part, marks) => {
+    for (const c of q.all<Row>(`SELECT c.phone_key, ${COLUMNS} FROM cold_calls c WHERE c.phone_key IN (${marks})`, ...part)) if (!calls.sees(c)) hiddenPhones.add(String(c.phone_key))
+  })
+  return rows.map(r => {
+    if (r.source !== 'call') return r
+    const report = reportOf(r)
+    if (report ? seen.has(report) : !hiddenPhones.has(phoneOf(r))) return r
+    return { ...r, title: /^Call from/.test(String(r.title)) ? 'Call from a number' : 'Called a number', contact_name: '', contact_phone: '', company: '', case_ref: '', notes: '' }
+  })
+}
+
+/** The same for what the system planned: call-backs, and the numbers of a list still to call. */
+export function hideCallPlans(rows: Row[], calls?: CallScope): Row[] {
+  if (!calls || calls.all) return rows
+  const numberOf = (r: Row) => Number(/^cold:(\d+):/.exec(String(r.source_key))?.[1] ?? 0)
+  const seen = new Set<number>()
+  inChunks([...new Set(rows.map(numberOf).filter(Boolean))], (part, marks) => {
+    for (const c of q.all<Row>(`SELECT c.id, ${COLUMNS} FROM cold_calls c WHERE c.id IN (${marks})`, ...part)) if (calls.sees(c)) seen.add(Number(c.id))
+  })
+  const blank = { contact_name: '', contact_phone: '', company: '', case_ref: '', notes: '' }
+  return rows.map(r => {
+    const number = numberOf(r)
+    if (number) return seen.has(number) ? r : { ...r, ...blank, title: 'Call back a number' }
+    if (String(r.source_key).startsWith('numbers:') && !calls.seesPerson(Number(r.user_id))) return { ...r, ...blank, title: 'Call the numbers waiting' }
+    return r
+  })
 }

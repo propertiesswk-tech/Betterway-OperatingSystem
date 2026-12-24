@@ -69,7 +69,7 @@ export default function DayPlanScreen() {
       const r = await api<{ added: number }>('/day-plan/fill', { body: { date: p.date } });
       success();
       await plan.reload();
-      if (!r.added) Alert.alert('Nothing to add', 'No follow-up is due by then and today’s plan is done.');
+      if (!r.added) Alert.alert('Nothing to add', 'Everything open is in the plan already.');
     } catch (err) {
       warn();
       Alert.alert('Could not fill the plan', (err as Error).message);

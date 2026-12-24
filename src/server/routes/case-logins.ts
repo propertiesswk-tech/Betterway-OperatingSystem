@@ -7,7 +7,7 @@ import { storage } from '../integrations/storage'
 import { mailConfigured, sendMail } from '../integrations/mailer'
 import { docMatchesRequest } from '../domain/case-workflow'
 import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
-import { assertCookieCsrfIfBrowser, reqCtx } from './helpers'
+import { assertCookieCsrfIfBrowser, logAudit, reqCtx } from './helpers'
 import { leadVisible } from './staff-day'
 import { MAX_RECORD_FILE_BYTES } from './record-files'
 import {
@@ -438,6 +438,7 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
     )
     q.run(`UPDATE case_logins SET updated_at = ? WHERE id = ?`, now, row.id)
     afterCaseDocumentUploaded(row.id, String(docRow.doc_name || cleanName), { userId: actor.id, name: actor.name, viaPortal: false })
+    logAudit(reqCtx(req), 'case_logins', Number(row.id), 'upload', { document: String(docRow.doc_name || cleanName) }, String(row.ref_id))
 
     const updated = q.get<Record<string, any>>(`SELECT * FROM case_logins WHERE id = ?`, row.id)!
     const { docs, notes } = loadCaseLoginChildren(row.id)
@@ -476,6 +477,7 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
         body: mailBody,
         attachments: b.attachments,
       })
+      logAudit(reqCtx(req), 'case_logins', Number(row.id), 'bank-mail', { bank: b.bankName || 'Partner Bank' }, String(row.ref_id))
       // Send it for real when SMTP is set up; otherwise it stays logged and the coordinator uses "Open in Mail".
       let delivery: { sent: boolean; error?: string } = { sent: false, error: 'SMTP is not set up: email logged only' }
       if (mailConfigured() && b.toEmail) {

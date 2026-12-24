@@ -1783,6 +1783,18 @@ export const MIGRATIONS: { id: string; sql: string; needs?: string }[] = [
     CREATE INDEX IF NOT EXISTS ix_amortization_sheets_user ON amortization_sheets(user_id, deleted_at, updated_at);
     `,
   },
+  {
+    // Work the system writes by itself, and what is left moved to the next plan. The key names the record a line
+    // comes from, so it is written once however often it is looked at, and not again after the person removed it.
+    id: '035_automatic_day_work_and_plan',
+    sql: `
+    ALTER TABLE daily_work_entries ADD COLUMN source_key TEXT NOT NULL DEFAULT '';
+    ALTER TABLE daily_plan_items ADD COLUMN source_key TEXT NOT NULL DEFAULT '';
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_dwe_source ON daily_work_entries(user_id, source_key) WHERE source_key <> '';
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_dpi_source ON daily_plan_items(user_id, source_key) WHERE source_key <> '';
+    CREATE INDEX IF NOT EXISTS ix_call_reports_user ON cold_call_reports(user_id, created_at);
+  `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */

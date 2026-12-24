@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, Field, Row, SectionHeader, Skeleton, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
+import { callNumber } from '@/lib/contact';
 import { aed, dayLabel, timeAgo, todayDubai } from '@/lib/format';
 import { UAE_BANKS } from '@/lib/shared/banks';
 import { BANK_STATUSES, bankStatusTone, CLOSED_BANK_STATUSES as CLOSED } from '@/lib/staff-day';
@@ -154,7 +155,7 @@ function LoginCard({ login: l, onSaved }: { login: BankLogin; onSaved: () => voi
       <Row style={{ gap: space.sm, marginTop: space.sm, flexWrap: 'wrap' }}>
         <Button small title={edit ? 'Close' : 'Update'} icon={edit ? 'close' : 'bank'} onPress={() => setEdit((v) => !v)} />
         <Button small kind="secondary" title="Case file" icon="doc" onPress={() => router.push({ pathname: '/case-file/[id]', params: { id: l.caseId } })} />
-        {l.rmPhone ? <Button small kind="secondary" icon="call" title="Call RM" onPress={() => void Linking.openURL(`tel:${l.rmPhone.replace(/[^\d+]/g, '')}`)} /> : null}
+        {l.rmPhone ? <Button small kind="secondary" icon="call" title="Call RM" onPress={() => void callNumber(l.rmPhone, l.rmName)} /> : null}
         {l.history.length ? (
           <Pressable onPress={() => setHistory((v) => !v)} hitSlop={8} style={{ justifyContent: 'center' }}>
             <Txt variant="caption" tone="primary" style={{ fontWeight: '700' }}>

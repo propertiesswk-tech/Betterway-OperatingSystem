@@ -6,7 +6,7 @@ import { PeopleList } from '@/components/give-to';
 import { Choice, Page, useJob } from '@/components/page';
 import { Badge, Button, Card, Field, Row, SectionHeader, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
-import { openWhatsApp, waDigits } from '@/lib/contact';
+import { callNumber, openWhatsApp, waDigits } from '@/lib/contact';
 import { type EnquiryConversation, type EnquiryDesk, waitTone } from '@/lib/enquiries';
 import { timeAgo } from '@/lib/format';
 import { ENQUIRY_ANSWER_WAYS, type EnquiryAnswerWay, waitingLabel } from '@/lib/shared/enquiries';
@@ -61,7 +61,7 @@ function Conversation({ d, reload }: { d: EnquiryConversation; reload: () => Pro
       </Row>
       {t.phone || t.email ? (
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-          {t.phone ? <Button small title="Call" icon="call" onPress={() => void Linking.openURL(`tel:${t.phone.replace(/[^\d+]/g, '')}`)} /> : null}
+          {t.phone ? <Button small title="Call" icon="call" onPress={() => void callNumber(t.phone, t.name)} /> : null}
           {waDigits(t.phone).length >= 9 ? <Button small title="WhatsApp" icon="chat" kind="secondary" onPress={() => void openWhatsApp(t.phone, '')} /> : null}
           {t.email ? <Button small title="E-mail" icon="mail" kind="secondary" onPress={() => void Linking.openURL(`mailto:${t.email}`)} /> : null}
         </Row>

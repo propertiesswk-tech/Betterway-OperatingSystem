@@ -17,6 +17,8 @@ import {
 import { caseGroupEvent } from '../domain/case-groups'
 import { alertStickyNote, alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
 import { assertCanAssignTask, assignableStaff } from '../domain/task-hierarchy'
+import { callScope, hideCallWork } from '../domain/call-scope'
+import { closeDay } from '../domain/day-sync'
 import { importLegacyDayLog, logDailyWork, visibleStaff } from './staff-day'
 import { endFieldVisit, pingFieldVisit, sosFieldVisit, startFieldVisit } from './field-gps'
 import { storage } from '../integrations/storage'
@@ -573,18 +575,22 @@ export async function recordAttendance(req: FastifyRequest, reply: FastifyReply,
 
   // Action A: Daily Close Summary
   if (b.action === 'daily_close') {
+    // What the system recorded today stands where the person left the number empty; what they typed is kept.
+    const known = closeDay(user, workDate)
     const payload = {
       userId: user.id,
       userName: user.name,
       workDate,
       submittedAt: now,
-      callsMade: Number(b.callsMade || 0),
-      enquiriesLogged: Number(b.enquiriesLogged || 0),
-      casesProgressed: Number(b.casesProgressed || 0),
+      callsMade: Number(b.callsMade || known?.calls || 0),
+      enquiriesLogged: Number(b.enquiriesLogged || known?.enquiries || 0),
+      casesProgressed: Number(b.casesProgressed || known?.casesProgressed || 0),
       summaryToday: String(b.summaryToday || '').trim().slice(0, 2000),
       planTomorrow: String(b.planTomorrow || '').trim().slice(0, 2000),
     }
     writeKvJson(`daily_close:${workDate}:${user.id}`, payload)
+    // Once more, so the report carries what was just written.
+    closeDay(user, workDate)
     q.run(
       `UPDATE attendance SET daily_report_verified = 1, updated_at = ? WHERE employee_id = ? AND att_date = ? AND deleted_at IS NULL`,
       now,
@@ -646,6 +652,7 @@ export async function recordAttendance(req: FastifyRequest, reply: FastifyReply,
       },
       SYSTEM_CTX,
     )
+    closeDay(user, workDate)
 
     return {
       ok: true,
@@ -1774,7 +1781,9 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
           `SELECT * FROM daily_work_entries WHERE deleted_at IS NULL AND user_id = ? ORDER BY id DESC LIMIT 100`,
           user.id,
         )
-    const entries = rows.map(r => ({
+    // Calls of others to numbers of the calling lists are shown without the client, as everywhere.
+    const others = new Map(hideCallWork(rows.filter(r => Number(r.user_id) !== Number(user.id)), callScope(user)).map(r => [Number(r.id), r]))
+    const entries = rows.map(r => others.get(Number(r.id)) ?? r).map(r => ({
       id: String(r.id),
       userId: String(r.user_id),
       userName: r.user_name || '',

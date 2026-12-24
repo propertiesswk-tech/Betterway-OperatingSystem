@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,6 +7,8 @@ import { Button, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
 import { space, useTheme } from '@/lib/theme';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
+
+type Report = { report: { calls: number; enquiries: number; casesProgressed: number; summary: string; plan: string } };
 
 export default function DayClose() {
   const t = useTheme();
@@ -17,6 +19,20 @@ export default function DayClose() {
   const [summary, setSummary] = useState('');
   const [plan, setPlan] = useState('');
   const [busy, setBusy] = useState<'save' | 'out' | null>(null);
+
+  // What was recorded today is filled in. Anything already typed stays; without a connection the form is empty as before.
+  useEffect(() => {
+    const keep = (v: string) => (old: string) => old || v;
+    api<Report>('/daily-report')
+      .then(({ report: r }) => {
+        setCalls(keep(r.calls ? String(r.calls) : ''));
+        setEnquiries(keep(r.enquiries ? String(r.enquiries) : ''));
+        setProgressed(keep(r.casesProgressed ? String(r.casesProgressed) : ''));
+        setSummary(keep(r.summary));
+        setPlan(keep(r.plan));
+      })
+      .catch(() => {});
+  }, []);
 
   const submit = async (checkout: boolean) => {
     if (!summary.trim()) {
@@ -59,7 +75,7 @@ export default function DayClose() {
       keyboardShouldPersistTaps="handled">
       <View>
         <Txt variant="title">Daily close</Txt>
-        <Txt tone="muted">The Owners see this on their Home screen.</Txt>
+        <Txt tone="muted">Filled in from what you did today. Check it and add what is missing.</Txt>
       </View>
       <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
         {n(calls, setCalls, 'Calls')}

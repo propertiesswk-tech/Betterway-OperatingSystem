@@ -26,6 +26,7 @@ interface Plan extends Omit<Entry, 'outcome' | 'source' | 'qty' | 'createdAt'> {
   date: string;
   state: PlanState;
   missReason: string;
+  auto?: boolean;
 }
 interface Work {
   today: string;
@@ -42,6 +43,8 @@ interface DayPlan {
   items: Plan[];
   needReason: Plan[];
 }
+/** Lines the system writes by itself from the records (server: domain/work-sources.ts). */
+const AUTO = new Set(['call', 'activity', 'lead', 'case', 'task', 'visit', 'record']);
 const COUNTED = ['CALL', 'FOLLOW_UP', 'MEETING', 'VISIT', 'DOCS', 'LOGIN'];
 type Tab = 'work' | 'plan';
 
@@ -68,7 +71,7 @@ export function DailyWorkPage() {
     }
   }, [date]);
   useEffect(() => void load(), [load]);
-  useLiveReload(load, ['day']);
+  useLiveReload(load, ['day', 'leads', 'enquiries', 'cases', 'tasks', 'field', 'files']);
 
   async function run(key: string, job: () => Promise<unknown>, done?: string | ((r: unknown) => string)) {
     setBusy(key);
@@ -90,7 +93,7 @@ export function DailyWorkPage() {
       <PageHeader
         eyebrow="My Day"
         title="Daily Work & Plan"
-        subtitle="Record what you did today and write the plan for the next working day. The phone app shows the same list, and your team leader sees it."
+        subtitle="Your calls, leads, cases, tasks and files are written here by themselves, and what is left goes into the next plan in the evening. Add only what you did outside the system."
         actions={
           <>
             <ActionButton icon={<ListPlus className="w-4 h-4" />} onClick={() => setLines(true)} data-testid="add-lines">Add many at once</ActionButton>
@@ -104,7 +107,7 @@ export function DailyWorkPage() {
 
       {work && tab === 'work' ? (
         <>
-          <SectionCard title="Quick count" subtitle="For work you do many times a day. Tap plus or minus; write an entry when the client matters.">
+          <SectionCard title="Quick count" subtitle="Only for work done outside the system. Calls and follow-ups made here are already in the list below.">
             <div className="grid gap-2 grid-cols-2 md:grid-cols-3 xl:grid-cols-6" data-testid="quick-count">
               {COUNTED.map((k) => (
                 <div key={k} className="rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] px-3 py-2">
@@ -137,14 +140,14 @@ export function DailyWorkPage() {
                   {work.entries.map((e) => (
                     <li key={e.id} className="flex items-start justify-between gap-3 py-2.5 text-xs">
                       <span className="min-w-0">
-                        <b>{KIND_LABEL[e.kind] ?? e.kind}:</b> {e.source === 'count' ? `${e.qty} counted` : lineFor(e)} <span className={MUTED}>{dubaiTime(e.createdAt)}</span>
+                        <b>{KIND_LABEL[e.kind] ?? e.kind}:</b> {e.source === 'count' ? `${e.qty} counted` : lineFor(e)} <span className={MUTED}>{dubaiTime(e.createdAt)}{AUTO.has(e.source) ? ' · added by itself' : ''}</span>
                         {e.outcome || e.notes ? <span className={`block ${MUTED}`}>{[e.outcome, e.notes].filter(Boolean).join(' · ')}</span> : null}
                       </span>
                       <button type="button" aria-label="Remove this entry" title="Remove" onClick={() => void run(e.id, () => apiDelete(`/api/v1/daily-work/${e.id}`), 'Removed')} className="rounded-lg p-1.5 text-[var(--bwos-muted,#516075)] hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
                     </li>
                   ))}
                 </ul>
-              ) : <EmptyState title="Nothing recorded yet" description="Calls and follow-ups you report on a lead or a number are added here for you." />}
+              ) : <EmptyState title="Nothing recorded yet" description="Calls, follow-ups, leads, cases, tasks and files are added here for you as you work." />}
             </SectionCard>
           </div>
         </>
@@ -159,7 +162,7 @@ export function DailyWorkPage() {
             actions={
               <>
                 <input type="date" aria-label="Day" value={plan.date} min={plan.minDate} max={plan.maxDate} onChange={(e) => setDate(e.target.value)} className={`${INPUT} h-9 w-40`} />
-                {plan.canEdit ? <ActionButton variant="gold" icon={<Wand2 className="w-4 h-4" />} loading={busy === 'fill'} onClick={() => void run('fill', () => apiPost('/api/v1/day-plan/fill', { date: plan.date }), (r) => { const n = (r as { added: number }).added; return n ? `${count(n, 'item')} added` : 'Nothing to add: no follow-up is due and today’s plan is done'; })} data-testid="fill-plan">Fill it for me</ActionButton> : null}
+                {plan.canEdit ? <ActionButton variant="gold" icon={<Wand2 className="w-4 h-4" />} loading={busy === 'fill'} onClick={() => void run('fill', () => apiPost('/api/v1/day-plan/fill', { date: plan.date }), (r) => { const n = (r as { added: number }).added; return n ? `${count(n, 'item')} added` : 'Nothing to add: everything open is in the plan already'; })} data-testid="fill-plan">Fill it for me</ActionButton> : null}
               </>
             }
           >
@@ -167,12 +170,12 @@ export function DailyWorkPage() {
               <ol className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]" data-testid="plan-items">
                 {plan.items.map((p) => (
                   <li key={p.id} className="flex items-start justify-between gap-3 py-2.5 text-xs">
-                    <span><b>{KIND_LABEL[p.kind] ?? p.kind}:</b> {lineFor(p)}{p.notes ? <span className={`block ${MUTED}`}>{p.notes}</span> : null}</span>
+                    <span><b>{KIND_LABEL[p.kind] ?? p.kind}:</b> {lineFor(p)}{p.auto ? <span className={MUTED}> · added by itself</span> : null}{p.notes ? <span className={`block ${MUTED}`}>{p.notes}</span> : null}</span>
                     <span className="flex items-center gap-2"><Pill tone={PLAN_LABEL[p.state].tone}>{PLAN_LABEL[p.state].label}</Pill>{plan.canEdit ? <button type="button" aria-label="Remove from the plan" title="Remove" onClick={() => void run(p.id, () => apiDelete(`/api/v1/day-plan/${p.id}`), 'Removed')} className="rounded-lg p-1.5 text-[var(--bwos-muted,#516075)] hover:text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button> : null}</span>
                   </li>
                 ))}
               </ol>
-            ) : <EmptyState title="No plan yet" description="“Fill it for me” adds the follow-ups and call-backs due by then, and what is left from today. Then add the rest." />}
+            ) : <EmptyState title="No plan yet" description="In the evening everything still open is added by itself. “Fill it for me” does it now." />}
           </SectionCard>
         </>
       ) : null}
