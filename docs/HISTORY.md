@@ -18,6 +18,11 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
   - The company's Excel file *Amortization Betterway.xls* as an editable page: buying costs, three banks side by side, and the monthly schedule of each bank with extra payments. The formulas are those of the workbook.
   - Sheets are saved per person (new table `amortization_sheets`), printed or saved as PDF or Word like the other documents, and downloaded as Excel with working formulas.
   - **Tests:** `tests/amortization-sheet.ts` compares the results with the figures of the workbook.
+- **Managers and team leaders see only their own calls and their teams':**
+  - **One rule on the server** (`src/server/domain/call-scope.ts`): the Owners, HR and the Office Admin see every number. Whoever leads sees the numbers given to them and to the teams they lead; a member of a team sees only their own. Leading comes from the teams in *My Team*, so a manager who leads no team sees only their own numbers.
+  - **Numbers nobody has yet** on an uploaded sheet are not shown to a manager any more, nor how many there are. The Owners, HR and the Office Admin give them out.
+  - **The same everywhere:** call sheet, Assign Work, Team Leads, record list, search, download, side panel, staff report, follow-up list, a person's activity, and every action on a number.
+  - **Tests:** `tests/team-calls-scope.ts`.
 - **A clean home screen and the right update message; phone app 4.15.0 (build 68):**
   - **Home in the app** (`mobile-native/src/app/(app)/(tabs)/index.tsx`, `src/components/home-parts.tsx`): it had up to 23 shortcuts and ten full cards. Now it shows what to do next, three numbers of today, **eight shortcuts by role**, and one line for each area with what stands there now. A red mark appears only when something is late.
   - **Nothing is lost:** the other shortcuts are at the top of *All pages*, which opens from Home beside the search field. Unread notifications are under the bell.

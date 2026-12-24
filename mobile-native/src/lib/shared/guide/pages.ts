@@ -369,7 +369,7 @@ export const PAGE_GUIDES: PageGuide[] = [
     paths: ['/cold-calling'],
     title: 'Cold Calling',
     what: 'Your call sheet. Call or message each number, write the result, plan the next call and turn an interested person into a lead.',
-    who: 'Everyone, in every department. You see the numbers given to you. Owners, HR, the Office Admin, operations and team managers also see the numbers of others.',
+    who: 'Everyone, in every department. You see the numbers given to you. A manager or team leader also sees those of the teams they lead. Owners, HR and the Office Admin see all.',
     steps: [
       'Press Call. On the phone app the number is dialled; on a computer it opens your calling app.',
       'After the call press Report and choose the result: interested, call back, no answer or not interested.',
@@ -406,7 +406,7 @@ export const PAGE_GUIDES: PageGuide[] = [
     paths: ['/calling-lists'],
     title: 'Bulk Sheets',
     what: 'Upload a file with many names and numbers, share them out for calling, and see the result of every number.',
-    who: 'Owners, the Office Admin and HR. A manager sees the numbers of their own team under Team Leads.',
+    who: 'Owners, the Office Admin and HR. A manager or team leader never sees the uploaded sheet, only the numbers given to them and to the teams they lead, under Team Leads.',
     steps: [
       'Press “Choose file” and pick an Excel or CSV file. Any size is fine.',
       'Check the columns: which one is the name, the number, the area. Press “Read the file with these columns”.',
@@ -519,7 +519,7 @@ export const PAGE_GUIDES: PageGuide[] = [
     paths: ['/assign-work'],
     title: 'Assign Work',
     what: 'Give numbers to call, leads and enquiries to the staff who take them forward: anyone in any department, or yourself.',
-    who: 'Owners, the Office Admin, HR, team managers and operations. Managers give work to their own people.',
+    who: 'Owners, the Office Admin, HR, team managers and operations. Managers give work to their own people, and see only the numbers to call of the teams they lead.',
     steps: [
       'Choose “Numbers to call”, “Leads” or “Enquiries”. You first see what nobody has yet.',
       'Tick the ones you want to give out, or tick the whole page.',
@@ -530,6 +530,7 @@ export const PAGE_GUIDES: PageGuide[] = [
       ['I want to call them myself', 'Choose your own name. It is at the top of the list.'],
       ['Someone is away or left the company', 'Choose “All open” and the person’s name, tick their work and give it to someone else. The history stays.'],
       ['The numbers come from an uploaded sheet', 'Confirm that they were checked against the Do Not Call Registry. Without that check the numbers are not given out.'],
+      ['I am a manager and see no numbers that nobody has', 'Numbers from uploaded sheets are given out by the Owners, HR and the Office Admin. Choose “All open” to see your own and those of the teams you lead.'],
       ['A number or lead is not in the list', 'It is finished: the person said no, asked not to be called, or already became a lead or a case.'],
       ['I am a manager and miss a colleague in the list', 'A manager gives work to their own people. Ask an Owner, HR or the Office Admin for a person from another department.'],
     ],
@@ -554,7 +555,7 @@ export const PAGE_GUIDES: PageGuide[] = [
     steps: ['Choose a person at the top, or see all.', 'Look first at leads that nobody has contacted.', 'Open a lead to read the history, or speak to the advisor.'],
     cases: [
       ['A lead has been waiting too long', 'Call the advisor. If they are away, give the lead to someone else in your team under Assign Work, or ask HR or the Office Admin for a person from another department.'],
-      ['I want to see the whole uploaded sheet', 'Only Owners, HR and the Office Admin see Bulk Sheets. You see every number given to your team.'],
+      ['I want to see the whole uploaded sheet', 'Only Owners, HR and the Office Admin see Bulk Sheets. You see every number given to you and to the teams you lead.'],
     ],
     buttons: {
       lead: 'Shows only this person’s leads and numbers.',

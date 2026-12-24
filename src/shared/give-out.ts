@@ -17,7 +17,8 @@ export interface GivePerson {
 }
 /** A person with what they already have. */
 export interface WorkPerson extends GivePerson {
-  numbers: number
+  /** Null: in no team the viewer leads, so their numbers to call are not shown. */
+  numbers: number | null
   leads: number
   late: number
   enquiries: number

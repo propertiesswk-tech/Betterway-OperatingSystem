@@ -26,7 +26,7 @@ type Line = {
 type TeamLeads = {
   rows: Line[];
   people: { id: number; name: string }[];
-  summary: { id: number; name: string; leads: number; leadsNew: number; overdue: number; numbers: number; numbersNew: number }[];
+  summary: { id: number; name: string; leads: number; leadsNew: number; overdue: number; numbers: number; numbersNew: number; callsShown?: boolean }[];
   total: number;
   page: number;
   pages: number;
@@ -76,7 +76,7 @@ export default function TeamLeadsScreen() {
       <Field label="Find a client or phone" value={find} onChangeText={setFind} autoCorrect={false} returnKeyType="search" />
       {one ? (
         <Txt variant="caption" tone={one.overdue ? 'danger' : 'muted'}>
-          {`${one.name}: ${one.leads} leads, ${one.leadsNew} not contacted. ${one.numbers} numbers, ${one.numbersNew} still to call.${one.overdue ? ` ${one.overdue} follow-ups past the date.` : ''}`}
+          {`${one.name}: ${one.leads} leads, ${one.leadsNew} not contacted.${one.callsShown === false ? '' : ` ${one.numbers} numbers, ${one.numbersNew} still to call.`}${one.overdue ? ` ${one.overdue} follow-ups past the date.` : ''}`}
         </Txt>
       ) : null}
       {d ? <Txt variant="bodyStrong">{`${d.total} ${kind === 'leads' ? (d.total === 1 ? 'lead' : 'leads') : d.total === 1 ? 'number' : 'numbers'}`}</Txt> : null}

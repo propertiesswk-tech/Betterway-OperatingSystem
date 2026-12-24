@@ -9,6 +9,7 @@ import { userHasRbacPermission } from '../lib/rbac-enforce'
 import { notify } from '../notify'
 import { CLOSED_LEAD_STATUSES, visibleStaff } from '../routes/staff-day'
 import { bad, forbidden, nowIso, todayStr } from '../util'
+import { callScope } from './call-scope'
 import { OUTCOME_LABEL } from '../../shared/calling-lists'
 import { ENQUIRY_SOURCES, waitingLabel, type EnquirySource } from '../../shared/enquiries'
 import { WORK_WORDS, type GivePerson, type GiveResult, type WorkKind, type WorkPerson, type WorkRow, type WorkShow } from '../../shared/give-out'
@@ -77,8 +78,13 @@ export function giveEnquiry(t: Row, to: { id: number; name: string } | null, by:
 
 // ---------------------------------------------------------------------------- the page
 
-/** Rows this person may give out: nobody's, and those of the people they give work to. */
-function reach(by: SessionUser, col: string, people: GivePerson[]): { sql: string; args: number[] } {
+/**
+ * Rows this person may give out: nobody's, and those of the people they give work to. Numbers to call are stricter:
+ * a manager reaches only their own and those of the teams they lead, never what still waits on an uploaded sheet.
+ */
+function reach(by: SessionUser, kind: WorkKind, people: GivePerson[]): { sql: string; args: number[] } {
+  if (kind === 'numbers') return callScope(by).where('c')
+  const col = FROM[kind].owner
   if (userHasRbacPermission(by, GIVE_TO_ALL)) return { sql: '1=1', args: [] }
   const ids = people.map(p => p.id)
   return { sql: `(${col} IS NULL OR ${col} IN (${marks(ids)}))`, args: ids }
@@ -96,7 +102,7 @@ export function workToGive(by: SessionUser, f: { kind: WorkKind; show: WorkShow;
   const people = peopleToGive(by)
   const names = new Map(people.map(p => [p.id, p.name]))
   const src = FROM[f.kind]
-  const mine = reach(by, src.owner, people)
+  const mine = reach(by, f.kind, people)
   const where = [src.open, mine.sql]
   const args: unknown[] = [...mine.args]
   if (f.show === 'none') where.push(NOBODY(src.owner))
@@ -142,20 +148,21 @@ export function workToGive(by: SessionUser, f: { kind: WorkKind; show: WorkShow;
       status: r.waiting_since ? waitingLabel(String(r.waiting_since)) : 'Answered', fresh: !!r.waiting_since, person: who(r.assigned_to), at: String(r.last_message_at || ''), dncr: false,
     }
   })
-  return { rows, total, page: f.page, pages: Math.max(1, Math.ceil(total / PAGE)), nobody: nobodyHas(by, people), people: withLoad(people), me: Number(by.id), all: userHasRbacPermission(by, GIVE_TO_ALL) }
+  return { rows, total, page: f.page, pages: Math.max(1, Math.ceil(total / PAGE)), nobody: nobodyHas(by, people), people: withLoad(people, by), me: Number(by.id), all: userHasRbacPermission(by, GIVE_TO_ALL) }
 }
 
 function nobodyHas(by: SessionUser, people: GivePerson[]): Record<WorkKind, number> {
   const count = (kind: WorkKind) => {
     const s = FROM[kind]
-    const mine = reach(by, s.owner, people)
+    const mine = reach(by, kind, people)
     return Number(q.val<number>(`SELECT COUNT(*) FROM ${s.table} ${s.as} WHERE ${s.open} AND ${mine.sql} AND ${NOBODY(s.owner)}`, ...mine.args) ?? 0)
   }
   return { numbers: count('numbers'), leads: count('leads'), enquiries: count('enquiries') }
 }
 
 /** What each person already has, so work goes to whoever has room. */
-function withLoad(people: GivePerson[]): WorkPerson[] {
+function withLoad(people: GivePerson[], viewer: SessionUser): WorkPerson[] {
+  const calls = callScope(viewer)
   const by = (sql: string, ...args: unknown[]) => new Map(q.all<{ uid: number; n: number }>(sql, ...args).map(r => [Number(r.uid), Number(r.n)]))
   const numbers = by(`SELECT c.assigned_to AS uid, COUNT(*) AS n FROM cold_calls c WHERE c.deleted_at IS NULL AND c.status = 'new' AND c.assigned_to IS NOT NULL GROUP BY c.assigned_to`)
   const leads = by(`SELECT l.owner_id AS uid, COUNT(*) AS n FROM leads l WHERE l.deleted_at IS NULL AND ${LEAD_OPEN} AND l.owner_id IS NOT NULL GROUP BY l.owner_id`)
@@ -164,7 +171,7 @@ function withLoad(people: GivePerson[]): WorkPerson[] {
     todayStr(),
   )
   const enquiries = by(`SELECT t.assigned_to AS uid, COUNT(*) AS n FROM enquiry_threads t WHERE t.status <> 'Closed' AND t.assigned_to IS NOT NULL GROUP BY t.assigned_to`)
-  return people.map(p => ({ ...p, numbers: numbers.get(p.id) ?? 0, leads: leads.get(p.id) ?? 0, late: late.get(p.id) ?? 0, enquiries: enquiries.get(p.id) ?? 0 }))
+  return people.map(p => ({ ...p, numbers: calls.seesPerson(p.id) ? (numbers.get(p.id) ?? 0) : null, leads: leads.get(p.id) ?? 0, late: late.get(p.id) ?? 0, enquiries: enquiries.get(p.id) ?? 0 }))
 }
 
 const LINK: Record<WorkKind, string> = { numbers: '/cold-calling', leads: '/crm', enquiries: '/enquiries' }
@@ -182,7 +189,7 @@ export function giveOut(b: { kind: WorkKind; ids: number[]; userIds: number[]; d
   if (!to.length) assertMayGive(by, null)
   const ids = [...new Set(b.ids)]
   const src = FROM[b.kind]
-  const mine = reach(by, src.owner, people)
+  const mine = reach(by, b.kind, people)
   const now = nowIso()
   const given = new Map<number, Row[]>()
   const changed = tx(() => {
