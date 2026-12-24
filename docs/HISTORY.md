@@ -6,6 +6,10 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **A picture when a Hub or OS link is shared:**
+  - **Complete picture address** (`index.html`, `public/privacy.html`, `public/legal.html`): the picture was named by a relative address, which WhatsApp, Facebook and LinkedIn ignore, so shared links showed no picture. The general title and text no longer say *Business Workspace*, because clients receive these links too.
+  - **A card for each kind of link** (`src/server/lib/share-card.ts`): the server puts the client, the partner or the general Hub card in the page, from `?for=`, `?invite=`, `?ref=`, the path and the `X-Forwarded-Host` header that the Cloudflare Worker sends. The pictures are `public/brand/share-*.jpg`.
+  - **Tests:** more checks in `tests/brand-governance.ts`.
 - **A clean home screen and the right update message; phone app 4.15.0 (build 68):**
   - **Home in the app** (`mobile-native/src/app/(app)/(tabs)/index.tsx`, `src/components/home-parts.tsx`): it had up to 23 shortcuts and ten full cards. Now it shows what to do next, three numbers of today, **eight shortcuts by role**, and one line for each area with what stands there now. A red mark appears only when something is late.
   - **Nothing is lost:** the other shortcuts are at the top of *All pages*, which opens from Home beside the search field. Unread notifications are under the bell.
