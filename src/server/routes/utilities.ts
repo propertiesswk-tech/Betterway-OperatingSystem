@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { q } from '../db'
 import { buildMasterBackupWorkbook } from '../domain/master-workbook'
 import { buildProposalWorkbook } from '../domain/proposal-workbook'
+import { buildAmortizationWorkbook } from '../domain/amortization-workbook'
+import { normalizeAmortSheet } from '../../shared/mortgage/amortization-sheet'
 import { calculateProposal } from '../../shared/mortgage/proposal-sheet'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { latestDbEiborSnapshot } from '../domain/live-rates-db'
@@ -13,7 +15,7 @@ import { renderHtmlPdf } from '../lib/pdf-chromium'
 import { can } from '../engine'
 import { isOwnerBwUser, ownCasesOnly, ownLeadsOnly, resolveBwRole } from '../../shared/bw-staff-access'
 import { cleanDocumentHtml } from './studio'
-import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
+import { bad, forbidden, HttpError, notFound, nowIso, safeJson } from '../util'
 import { body, idOf } from './helpers'
 
 // Same request shape as POST /api/mortgage-desk/proposal, so the workbook carries every edited fee,
@@ -197,6 +199,83 @@ export const utilitiesRoutes: FastifyPluginAsync = async app => {
       .header('content-type', 'application/pdf')
       .header('content-disposition', `attachment; filename="word-${doc.id}.pdf"`)
     return pdf
+  })
+
+  // Amortization Sheet: each person's own saved sheets
+  const sheetTitle = (raw: unknown) => String(raw ?? '').trim().slice(0, 200) || 'Amortization sheet'
+  const ownSheet = (id: number, userId: number) => {
+    const row = q.get<{ id: number; title: string; data: string; updated_at: string }>(
+      `SELECT id, title, data, updated_at FROM amortization_sheets WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      id,
+      userId,
+    )
+    if (!row) throw notFound('Amortization sheet not found')
+    return { id: row.id, title: row.title, updated_at: row.updated_at, sheet: normalizeAmortSheet(safeJson(row.data, {})) }
+  }
+
+  app.get('/api/utilities/amortization', async req => ({
+    ok: true,
+    sheets: q.all(
+      `SELECT id, title, updated_at FROM amortization_sheets WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT 100`,
+      req.user!.id,
+    ),
+  }))
+
+  app.get('/api/utilities/amortization/:id', async req => ({
+    ok: true,
+    document: ownSheet(idOf((req.params as { id: string }).id), req.user!.id),
+  }))
+
+  app.post('/api/utilities/amortization', async (req, reply) => {
+    const b = body<{ title?: string; sheet?: unknown }>(req)
+    const now = nowIso()
+    const id = q.insert(
+      `INSERT INTO amortization_sheets(user_id, title, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+      req.user!.id,
+      sheetTitle(b.title),
+      JSON.stringify(normalizeAmortSheet(b.sheet)),
+      now,
+      now,
+    )
+    reply.code(201)
+    return { ok: true, document: ownSheet(Number(id), req.user!.id) }
+  })
+
+  app.patch('/api/utilities/amortization/:id', async req => {
+    const id = idOf((req.params as { id: string }).id)
+    const b = body<{ title?: string; sheet?: unknown }>(req)
+    const res = q.run(
+      `UPDATE amortization_sheets SET title = ?, data = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      sheetTitle(b.title),
+      JSON.stringify(normalizeAmortSheet(b.sheet)),
+      nowIso(),
+      id,
+      req.user!.id,
+    )
+    if (!res.changes) throw notFound('Amortization sheet not found')
+    return { ok: true, document: ownSheet(id, req.user!.id) }
+  })
+
+  app.delete('/api/utilities/amortization/:id', async req => {
+    const id = idOf((req.params as { id: string }).id)
+    const res = q.run(
+      `UPDATE amortization_sheets SET deleted_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      nowIso(),
+      id,
+      req.user!.id,
+    )
+    if (!res.changes) throw notFound('Amortization sheet not found')
+    return { ok: true }
+  })
+
+  // Works on the sheet as it is on the screen, saved or not.
+  app.post('/api/utilities/amortization-excel', async (req, reply) => {
+    const b = body<{ title?: string; sheet?: unknown }>(req)
+    const buf = await buildAmortizationWorkbook(sheetTitle(b.title), normalizeAmortSheet(b.sheet))
+    reply
+      .header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .header('content-disposition', `attachment; filename="Betterway-Amortization.xlsx"`)
+    return buf
   })
 
   app.post('/api/utilities/translate', async req => {
