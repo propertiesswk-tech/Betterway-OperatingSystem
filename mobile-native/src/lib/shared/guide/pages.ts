@@ -1587,6 +1587,27 @@ export const PAGE_GUIDES: PageGuide[] = [
     },
   },
   {
+    paths: ['/amortization'],
+    title: 'Amortization Sheet',
+    what: 'The company’s Excel sheet for a home loan: the costs of buying, three banks side by side, and every monthly payment until the loan is paid.',
+    who: 'Everyone.',
+    steps: ['Type the property value and the bank’s share on the first tab.', 'Enter the rates and the months of each bank.', 'On a bank’s tab, add extra payments in the last column.', 'Press Save Sheet, or print it for the client.'],
+    cases: [
+      ['The client wants to pay extra', 'Open the bank’s tab and type the amount in the month. The next payments get smaller; the number of months stays.'],
+      ['The bank does not pay part of the DLD or agent fee', 'Set the bank’s share of that line to 0. The loan and all payments follow.'],
+      ['The bank gives a different figure', 'The bank’s own offer counts. The sheet is approximate.'],
+    ],
+    buttons: {
+      'New Sheet': 'Starts again with the standard figures. | | Save the open one first.',
+      'Save Sheet': 'Saves the sheet so you can go on later. Only you see it.',
+      'Update Saved Sheet': 'Saves your changes to this sheet.',
+      'Download Excel': 'Downloads the sheet as an Excel file with working formulas.',
+      'Print, PDF or Word': 'Opens the tab you are on as a Betterway page to print or save.',
+      'Delete sheet': 'Deletes this saved sheet.',
+      'Costs and Banks': 'Shows the costs of buying and compares the three banks.',
+    },
+  },
+  {
     paths: ['/ai'],
     title: 'AI Assistant',
     what: 'Ask a question about UAE mortgages or get help with a text.',
