@@ -42,7 +42,7 @@ export function QuickCount({ entries, onSaved }: { entries: WorkEntry[]; onSaved
       <View>
         <Txt variant="bodyStrong">Quick count</Txt>
         <Txt variant="caption" tone="muted">
-          For work you do many times a day. Write an entry below when the client matters.
+          Only for work done outside the app. Calls and follow-ups made here are added by themselves.
         </Txt>
       </View>
       {COUNTED.map((k) => (

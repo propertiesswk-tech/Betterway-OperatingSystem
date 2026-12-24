@@ -80,7 +80,7 @@ export function workSummary(byKind: Record<string, number>): string {
 }
 
 export function lineFor(x: { title: string; contactName: string; company: string; caseRef: string; contactPhone: string }): string {
-  const who = [x.contactName, x.company, x.caseRef].filter((v) => v && v !== x.title).join(' · ');
+  const who = [x.contactName, x.company, x.caseRef].filter((v) => v && !x.title.toLowerCase().includes(v.trim().toLowerCase())).join(' · ');
   return [x.title, who, x.contactPhone].filter(Boolean).join(' · ');
 }
 

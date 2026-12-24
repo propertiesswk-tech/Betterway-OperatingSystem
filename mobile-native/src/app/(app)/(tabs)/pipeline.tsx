@@ -6,6 +6,7 @@ import { Icon } from '@/components/icon';
 import { SirenActivityCard, SirenFilterPills } from '@/components/siren-ui';
 import { Button, EmptyState, ErrorBanner, Row, ScreenHeader, Segmented, Skeleton, success, warn } from '@/components/ui';
 import { api } from '@/lib/api';
+import { callNumber } from '@/lib/contact';
 import { aed, humanize, timeAgo } from '@/lib/format';
 import { STAGES, stageOf } from '@/lib/stages';
 import { fontFor, space, useTheme } from '@/lib/theme';
@@ -209,7 +210,7 @@ export default function Pipeline() {
                       },
                     },
                     ...(canCall
-                      ? [{ text: 'Call Lead', onPress: () => void Linking.openURL(`tel:${l.contact_phone}`) }]
+                      ? [{ text: 'Call Lead', onPress: () => void callNumber(l.contact_phone, l.contact_name) }]
                       : []),
                     { text: 'Close', style: 'cancel' as const },
                   ],

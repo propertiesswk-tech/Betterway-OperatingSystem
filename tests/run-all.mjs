@@ -26,6 +26,7 @@ const SUITES = auditOnly
       'tests/legacy-migration-auth.ts',
       'tests/api-smoke-mortgage.ts',
       'tests/staff-day-desk.ts',
+      'tests/day-sync.ts',
       'tests/team-positions.ts',
       'tests/team-activity-and-enquiries.ts',
       'tests/brand-kit.ts',

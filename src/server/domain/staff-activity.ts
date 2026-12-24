@@ -2,11 +2,11 @@
 // cases, tasks, visits, daily work, plans and changes to records. Who may open it is decided by the caller
 // (routes/staff-day.ts `targetUser`): the person themselves, their leaders, and managers by role.
 import { q } from '../db'
-import { ENTITIES } from '../../shared/entities'
 import { addDays, fromCents, safeJson, todayStr } from '../util'
 import { DAY_CODES, type MonthDay } from '../../shared/attendance-month'
 import { attendanceFor, countByKind, dubaiDayRange, dubaiInstant, listDailyWork, listPlan, nextWorkDate, workingDay, workTotal } from '../routes/staff-day'
 import { attendanceMonth } from './attendance-month'
+import { countedElsewhere, recordLine } from './work-sources'
 import { dubaiDateString } from '../lib/website-security'
 import { OUTCOME_LABEL } from '../../shared/calling-lists'
 
@@ -43,14 +43,6 @@ function device(ua: unknown): string {
 
 /** Records with a line of their own above; their change history would say the same thing twice. */
 const OWN_LINES = new Set(['activities', 'attendance', 'attendance_events', 'leads', 'field_sessions', 'leave_requests', 'expenses', 'users', 'daily_work_entries'])
-const ACTION_WORDS: Record<string, string> = { create: 'Added', update: 'Changed', patch: 'Changed', delete: 'Deleted', restore: 'Restored', export: 'Exported', print: 'Printed', upload: 'Uploaded', download: 'Downloaded', reveal: 'Opened hidden details of', approve: 'Approved', reject: 'Rejected' }
-
-function recordLine(r: Row): string {
-  const label = (ENTITIES as Row)[r.entity]?.label ?? String(r.entity).replace(/_/g, ' ')
-  const word = ACTION_WORDS[String(r.action)] ?? String(r.action).replace(/[_-]/g, ' ').replace(/^./, c => c.toUpperCase())
-  return `${word} ${String(label).toLowerCase()}`
-}
-
 export function activityOf(userId: number, from: string, to: string, opts: { showNetwork: boolean }) {
   const today = todayStr()
   const [start] = dubaiDayRange(from)
@@ -145,15 +137,15 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
     if (attendance.checkIn) add(dubaiInstant(date, attendance.checkIn), 'attendance', `Checked in at ${attendance.checkIn}`, attendance.lateMinutes ? `${attendance.lateMinutes} minutes late` : attendance.status, attendance.lateMinutes > 0)
     if (attendance.checkOut) add(dubaiInstant(date, attendance.checkOut), 'attendance', `Checked out at ${attendance.checkOut}`, attendance.dailyClose ? 'Daily report sent' : '')
     for (const w of work) {
-      // A follow-up is already listed with its outcome.
-      if (w.source === 'follow-up') continue
+      // Follow-ups and the lines the system wrote are already listed from their own record.
+      if (countedElsewhere(w.source)) continue
       add(w.createdAt, 'work', w.source === 'count' ? `Counted: ${w.qty} × ${WORK_KIND_LABEL[w.kind] ?? w.kind}` : w.title, [[w.contactName, w.company, w.caseRef].filter(v => v && v !== w.title).join(' · '), w.contactPhone, w.outcome, w.notes].filter(Boolean).join(' · '))
     }
     for (const p of plan) {
       if (p.state === 'missed') add(dubaiInstant(date, '23:59'), 'plan', `Planned, not done: ${p.title}`, p.missReason ? `Reason: ${p.missReason}` : 'No reason given', true)
     }
-    // Counted or typed by the person; those reported on a lead are in the list already.
-    const typed = countByKind(work.filter(w => w.source !== 'follow-up'))
+    // Counted or typed by the person; everything else is in the list already.
+    const typed = countByKind(work.filter(w => !countedElsewhere(w.source)))
     days.push({
       date, working, attendance, missed: working && date < today && !attendance.checkIn,
       signIns: byDate('sign_in', date), calls: byDate('call', date) + (typed.CALL ?? 0), followUps: byDate('follow_up', date) + (typed.FOLLOW_UP ?? 0), enquiries: byDate('enquiry', date), cases: byDate('case', date), tasksDone: byDate('task', date),
@@ -212,7 +204,7 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
   const s = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
   const quiet = past.filter(d => d.working && d.attendance.checkIn && !d.work && !d.calls && !d.followUps && !d.enquiries && !d.cases && !d.tasksDone)
   const away = [...sheet.values()].filter(d => d.code === 'A')
-  const noReason = past.flatMap(d => d.planItems).filter(p => p.state === 'missed' && !p.missReason).length
+  const noReason = past.flatMap(d => d.planItems).filter(p => p.state === 'missed' && !p.missReason && !p.auto).length
   const points: string[] = []
   if (away.length) points.push(`No check-in on ${s(away.length, 'working day')}`)
   if (totals.daysLate) points.push(`Late on ${s(totals.daysLate, 'day')} (${totals.lateMinutes} minutes in total)`)

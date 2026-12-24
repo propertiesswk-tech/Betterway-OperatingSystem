@@ -342,11 +342,11 @@ try {
     assert.equal((await call(a1, 'GET', '/api/v1/daily-work')).json.counts.byKind.CALL, 18, 'one logged, two lines, fifteen counted')
     q.run(`UPDATE leads SET next_follow_up = ? WHERE company = 'Lead Of A1'`, today)
     const fill = await call(a1, 'POST', '/api/v1/day-plan/fill', {})
-    assert.equal(fill.json.added, 2, `the open visit and the follow-up due: ${fill.body}`)
+    assert.equal(fill.json.added, 3, `the open visit, the follow-up due and the open task: ${fill.body}`)
     assert.equal((await call(a1, 'POST', '/api/v1/day-plan/fill', {})).json.added, 0, 'nothing twice')
     const report = await call(manager, 'GET', `/api/v1/staff-report?from=${addDays(today, -6)}&to=${today}`)
     const line = report.json.rows.find((r: any) => r.userId === a1.id)
-    assert.deepEqual([line.work, line.planned, line.nextPlan], [18, 1, 2], report.body)
+    assert.deepEqual([line.work, line.planned, line.nextPlan], [18, 1, 3], report.body)
     assert.ok(!report.json.rows.some((r: any) => r.userId === a2.id), 'only their own team')
     assert.equal((await call(a2, 'GET', '/api/v1/staff-report')).json.rows.length, 1, 'everyone else sees their own line')
     const day = '2026-03-09'

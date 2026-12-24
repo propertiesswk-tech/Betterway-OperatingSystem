@@ -20,6 +20,15 @@ export async function callClient(target: { to?: string; vaultId?: string | numbe
   await Linking.openURL(`tel:${r.dial.replace(/[^\d+*#]/g, '')}`);
 }
 
+/** For a plain "Call" button: the phone dials also when the call could not be recorded. */
+export async function callNumber(phone: string, contactName = ''): Promise<void> {
+  try {
+    await callClient({ to: phone, contactName: contactName || undefined });
+  } catch {
+    await Linking.openURL(`tel:${phone.replace(/[^\d+*#]/g, '')}`);
+  }
+}
+
 export async function openWhatsApp(phone: string, text: string): Promise<void> {
   await Linking.openURL(`https://wa.me/${waDigits(phone)}?text=${encodeURIComponent(text)}`);
 }

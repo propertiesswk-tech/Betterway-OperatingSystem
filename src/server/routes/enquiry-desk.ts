@@ -111,8 +111,9 @@ export const enquiryDeskRoutes: FastifyPluginAsync = async app => {
     answerEnquiry(Number(t.id), user, online ? b.message : `${b.way}${b.message ? `: ${b.message}` : ''}`, { source: online ? 'reply' : 'outside' })
     // Answering counts as a follow-up on the lead and in today's work, so nothing is typed twice.
     const lead = t.lead_id ? q.get<Row>(`SELECT * FROM leads WHERE id = ? AND deleted_at IS NULL`, t.lead_id) : undefined
+    let actId = 0
     if (lead && !online) {
-      createRecord(
+      const act = createRecord(
         getDef('activities'),
         {
           type: b.way === 'Phone call' ? 'Call' : b.way === 'Met in person' ? 'Meeting' : b.way, subject: `Answered: ${t.contact_name}`.slice(0, 200), contact_name: t.contact_name, phone: t.contact_phone || undefined,
@@ -120,11 +121,12 @@ export const enquiryDeskRoutes: FastifyPluginAsync = async app => {
         },
         { ...reqCtx(req), system: true },
       )
+      actId = Number(act.id)
       if (String(lead.status || 'New') === 'New') q.run(`UPDATE leads SET status = 'Contacted', updated_at = ? WHERE id = ?`, nowIso(), lead.id)
       pingEntityChange('leads', 'update')
     }
     if (!online || t.last_from === 'in') {
-      logDailyWork(user, { kind: 'ENQUIRY', title: `Answered enquiry · ${t.contact_name || 'Visitor'}`, contactName: t.contact_name, contactPhone: t.contact_phone, outcome: online ? 'Replied online' : b.way, notes: b.message.slice(0, 500) }, 'enquiry')
+      logDailyWork(user, { kind: 'ENQUIRY', title: `Answered enquiry · ${t.contact_name || 'Visitor'}`, contactName: t.contact_name, contactPhone: t.contact_phone, outcome: online ? 'Replied online' : b.way, notes: b.message.slice(0, 500) }, 'enquiry', actId ? `act:${actId}` : '')
     }
     return { ok: true, thread: threadDto(thread(req)), messages: threadMessages(Number(t.id)) }
   })
