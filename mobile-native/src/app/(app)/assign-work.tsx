@@ -122,7 +122,7 @@ export default function AssignWorkScreen() {
             })}
           </Card>
         ) : d ? (
-          <EmptyState icon="checkCircle" title={show === 'none' ? 'Everything is with somebody' : 'Nothing here'} body={show === 'none' ? `Choose “${words.fresh}” or “All open” to move work from one person to another.` : 'Try another filter or search.'} />
+          <EmptyState icon="checkCircle" title={officeOnly ? 'Nothing here for you to give out' : show === 'none' ? 'Everything is with somebody' : 'Nothing here'} body={officeOnly ? 'Numbers nobody has yet are given out by the Owners, HR and the office admin. Choose “All open” to see yours and those of your team.' : show === 'none' ? `Choose “${words.fresh}” or “All open” to move work from one person to another.` : 'Try another filter or search.'} />
         ) : null}
         {d && d.pages > 1 ? (
           <Row style={{ justifyContent: 'space-between' }}>
@@ -172,5 +172,5 @@ function Give({ kind, rows, people, me, onBack, onDone }: { kind: WorkKind; rows
 /** "12 to call, 3 leads (1 late)" so work goes to whoever has room. */
 function loadOf(p: WorkPerson): string {
   const parts = [p.numbers ? `${p.numbers} to call` : '', p.leads ? `${p.leads} ${p.leads === 1 ? 'lead' : 'leads'}${p.late ? ` (${p.late} late)` : ''}` : '', p.enquiries ? `${p.enquiries} ${p.enquiries === 1 ? 'enquiry' : 'enquiries'}` : ''];
-  return parts.filter(Boolean).join(', ') || 'Nothing yet';
+  return parts.filter(Boolean).join(', ') || (p.numbers === null ? '' : 'Nothing yet');
 }

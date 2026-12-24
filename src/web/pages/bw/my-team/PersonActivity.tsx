@@ -46,7 +46,7 @@ interface Activity {
   to: string;
   today: string;
   totals: Record<string, number>;
-  open: { followUpsOverdue: number; leadsOpen: number; numbersToCall: number; tasksOpen: number; tasksOverdue: number };
+  open: { followUpsOverdue: number; leadsOpen: number; numbersToCall: number | null; tasksOpen: number; tasksOverdue: number };
   points: string[];
   days: Day[];
   nextPlan: { date: string; items: Plan[] };
@@ -236,7 +236,7 @@ export function PersonActivity({ userId, onBack, onReported, onOpenQuestion }: {
               </SectionCard>
               <SectionCard title="In numbers">
                 <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-xs">
-                  {([['Follow-ups past the date', data.open.followUpsOverdue], ['Open leads', data.open.leadsOpen], ['Numbers still to call', data.open.numbersToCall], ['Open tasks', data.open.tasksOpen], ['Tasks past the date', data.open.tasksOverdue]] as const).map(([k, v]) => (
+                  {([['Follow-ups past the date', data.open.followUpsOverdue], ['Open leads', data.open.leadsOpen], ['Numbers still to call', data.open.numbersToCall ?? 'Not shown'], ['Open tasks', data.open.tasksOpen], ['Tasks past the date', data.open.tasksOverdue]] as const).map(([k, v]) => (
                     <React.Fragment key={k}><dt className={MUTED}>{k}</dt><dd className="font-semibold tabular-nums text-right">{v}</dd></React.Fragment>
                   ))}
                 </dl>

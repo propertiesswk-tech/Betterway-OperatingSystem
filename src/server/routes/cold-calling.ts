@@ -1,8 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
+import type { SessionUser } from '../auth'
 import { q, tx } from '../db'
 import { createRecord, getDef } from '../engine'
-import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { generatePermanentRef } from '../../shared/permanent-ref'
 import { clampString, dubaiDateString } from '../lib/website-security'
 import { existingCaseLoginRefsSet, existingLeadRefsSet, normalizePhoneDigits } from '../domain/case-logins'
@@ -12,7 +12,9 @@ import { marketingBlock } from '../../shared/calling-rules'
 import { logOutboundCall } from './pbx'
 import { fillPhoneKeys } from './calling-lists'
 import { idOf } from './helpers'
-import { assertMayGive, leadGiven } from '../domain/give-out'
+import { callScope } from '../domain/call-scope'
+import { assertMayGive, GIVE_TO_ALL, leadGiven } from '../domain/give-out'
+import { userHasRbacPermission } from '../lib/rbac-enforce'
 
 export const COLD_CALL_STATUS_VALUES = [
   'new',
@@ -66,21 +68,10 @@ export function formatUaePhone(raw: string): string {
   return digits ? `+${digits}` : trimmed
 }
 
-function canSeeAllColdCalls(user: any): boolean {
-  if (!user) return false
-  if (isOwnerBwUser(user)) return true
-  const role = resolveBwRole(user)
-  return role === 'OFFICE_ADMIN' || role === 'HR_MANAGER' || role === 'TEAM_MANAGER' || role === 'OPERATIONS_MANAGER'
-}
+/** Gives numbers out and removes them, always among the numbers they may see: the Owners, HR, the office admin and the managers. */
+const givesNumbers = (user: SessionUser) => userHasRbacPermission(user, [GIVE_TO_ALL, 'crm.leads_view_all'])
 
-/** Rows a staff member works: the ones given to them and the ones they added. Numbers nobody has are given out under Assign Work. */
-const MINE = `(c.assigned_to = ? OR c.owner_id = ? OR c.created_by = ?)`
-
-function mayWork(actor: any, r: Record<string, any>): boolean {
-  if (canSeeAllColdCalls(actor)) return true
-  const me = Number(actor.id)
-  return Number(r.assigned_to) === me || Number(r.owner_id) === me || Number(r.created_by) === me
-}
+const mayWork = (actor: SessionUser, r: Record<string, any>) => callScope(actor).sees(r)
 
 /** What was reported on a number, kept call by call. */
 function addReport(actor: any, r: Record<string, any>, outcome: string, remarks: string, callbackAt: string | null): void {
@@ -347,12 +338,9 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     const todayDubai = dubaiDateString()
     const nowDubai = nowLocal()
     const OPEN = `c.status NOT IN ('converted','dnc','not_interested')`
-    const base = [`c.deleted_at IS NULL`]
-    const baseArgs: unknown[] = []
-    if (!canSeeAllColdCalls(actor)) {
-      base.push(MINE)
-      baseArgs.push(actor.id, actor.id, actor.id)
-    }
+    const mine = callScope(actor).where('c')
+    const base = [`c.deleted_at IS NULL`, mine.sql]
+    const baseArgs: unknown[] = [...mine.args]
     const seen = base.join(' AND ')
     const sum = (cond: string) => `SUM(CASE WHEN ${cond} THEN 1 ELSE 0 END)`
     const FOLLOW = `${OPEN} AND (COALESCE(c.callback_at,'') <> '' OR c.status IN ('callback','follow_up'))`
@@ -446,15 +434,15 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
 
     if (!parsed.allowDuplicate) {
       await fillPhoneKeys()
-      const dup = q.get<{ id: number; full_name: string | null; contact_name: string | null }>(
-        `SELECT id, full_name, contact_name FROM cold_calls WHERE deleted_at IS NULL AND phone_key = ? ORDER BY id LIMIT 1`,
+      const dup = q.get<Record<string, any>>(
+        `SELECT id, full_name, contact_name, assigned_to, owner_id, created_by, list_id FROM cold_calls WHERE deleted_at IS NULL AND phone_key = ? ORDER BY id LIMIT 1`,
         dedupeKey,
       )
       if (dup) {
-        throw new HttpError(409, `Phone number ${formattedPhone} already exists in Cold Calling sheet`, {
+        throw new HttpError(409, `Phone number ${formattedPhone} already exists in Cold Calling sheet`, mayWork(actor, dup) ? {
           existingId: dup.id,
           existingName: dup.full_name || dup.contact_name || 'Prospect',
-        })
+        } : undefined)
       }
     }
 
@@ -678,7 +666,7 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
       push('follow_up_notes', parsed.callback_notes)
     }
     if (parsed.assigned_to !== undefined) {
-      if (existing.list_id != null && !canSeeAllColdCalls(actor)) throw forbidden('Numbers of a calling list are assigned by a manager')
+      if (existing.list_id != null && !givesNumbers(actor)) throw forbidden('Numbers of a calling list are assigned by a manager')
       if ((parsed.assigned_to ?? null) !== (existing.assigned_to == null ? null : Number(existing.assigned_to))) assertMayGive(actor, parsed.assigned_to ?? null)
       push('assigned_to', parsed.assigned_to ?? null)
       push('owner_id', parsed.assigned_to ?? null)
@@ -921,11 +909,10 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     const existing = q.get<Record<string, any>>(`SELECT * FROM cold_calls WHERE id = ? AND deleted_at IS NULL`, id)
     if (!existing) throw notFound('Cold call record not found')
 
-    if (existing.list_id != null && !canSeeAllColdCalls(actor)) throw forbidden('Numbers of a calling list are removed by a manager')
+    if (existing.list_id != null && !givesNumbers(actor)) throw forbidden('Numbers of a calling list are removed by a manager')
     const canDelete =
-      canSeeAllColdCalls(actor) ||
-      Number(existing.created_by) === Number(actor.id) ||
-      Number(existing.assigned_to) === Number(actor.id)
+      mayWork(actor, existing) &&
+      (givesNumbers(actor) || Number(existing.created_by) === Number(actor.id) || Number(existing.assigned_to) === Number(actor.id))
     if (!canDelete) {
       throw forbidden('Only the person who has this number, a manager, HR, the office admin or an Owner can delete it')
     }
