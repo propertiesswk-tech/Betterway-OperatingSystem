@@ -36,6 +36,8 @@ export default function AssignWorkScreen() {
   const res = useApi<WorkPage>(`/assign-work?kind=${kind}&show=${show}&q=${encodeURIComponent(q)}&page=${page}`, { areas: ['leads', 'enquiries', 'team'] });
   const d = res.data;
   const words = WORK_WORDS[kind];
+  /** Numbers still waiting on an uploaded sheet are not shown to a manager. */
+  const officeOnly = kind === 'numbers' && show === 'none' && !!d && !d.all;
   const clear = () => setTicked(new Map());
   const tick = (rows: WorkRow[], on: boolean) =>
     setTicked((m) => {
