@@ -43,7 +43,7 @@ export const homeBoardRoutes: FastifyPluginAsync = async app => {
   app.get('/api/home/tasks', async req => {
     const user = req.user!
     const rows = q.all(
-      `SELECT * FROM tasks WHERE deleted_at IS NULL AND (assignee_id = ? OR created_by = ?) ORDER BY id DESC LIMIT 200`,
+      `SELECT * FROM tasks WHERE deleted_at IS NULL AND (assignee_id = ? OR created_by = ?) ORDER BY id DESC LIMIT 1000`,
       user.id,
       user.id,
     )

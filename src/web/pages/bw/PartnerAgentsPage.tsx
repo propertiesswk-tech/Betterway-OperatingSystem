@@ -27,6 +27,7 @@ import { PageHeader, SectionCard } from '../../ui/kit';
 import { PartnerCustomiseDialog } from './PartnerCustomiseDialog';
 import { PartnerPlansPanel } from './PartnerPlansPanel';
 import { useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
 
 interface PartnerAgency {
   id: number;
@@ -211,6 +212,9 @@ export function PartnerAgentsPage() {
 
   const totalPayoutsAed = payouts.reduce((s, p) => s + Number(p.totalAed || 0), 0);
 
+  const visiblePartnersPage = usePaged(visiblePartners, { key: tab });
+  const payoutsPage = usePaged(payouts);
+
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
@@ -311,107 +315,110 @@ export function PartnerAgentsPage() {
               No {tab} agencies.
             </div>
           ) : (
-            <div className="space-y-3 text-xs">
-              {visiblePartners.map((p) => (
-                <SpotlightSurface
-                  key={p.id}
-                  className="p-4 rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Building2 className="w-4 h-4 text-[#0E6954]" />
-                      <span className="font-mono font-bold text-[#0E6954]">{p.partnerCode}</span>
-                      <span className="font-bold text-sm">{p.companyName}</span>
-                      <StatusPill label={p.partnerType === 'Affiliate' ? 'Affiliate' : 'RERA Agent'} tone="navy" />
-                      <StatusPill
-                        label={
-                          p.planName
-                            ? `Plan: ${p.planName}`
-                            : p.approvalPlanName
-                              ? `Gets ${p.approvalPlanName} on approval`
-                              : `${p.defaultSplitPct}% split · no plan`
-                        }
-                        tone="gold"
-                      />
-                      <StatusPill
-                        label={p.status}
-                        tone={
-                          p.status === 'Approved'
-                            ? 'emerald'
-                            : p.status === 'Rejected'
-                              ? 'red'
-                              : p.status === 'Suspended'
-                                ? 'slate'
-                                : 'gold'
-                        }
-                      />
+            <>
+              <div className="space-y-3 text-xs">
+                {visiblePartnersPage.rows.map((p) => (
+                  <SpotlightSurface
+                    key={p.id}
+                    className="p-4 rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Building2 className="w-4 h-4 text-[#0E6954]" />
+                        <span className="font-mono font-bold text-[#0E6954]">{p.partnerCode}</span>
+                        <span className="font-bold text-sm">{p.companyName}</span>
+                        <StatusPill label={p.partnerType === 'Affiliate' ? 'Affiliate' : 'RERA Agent'} tone="navy" />
+                        <StatusPill
+                          label={
+                            p.planName
+                              ? `Plan: ${p.planName}`
+                              : p.approvalPlanName
+                                ? `Gets ${p.approvalPlanName} on approval`
+                                : `${p.defaultSplitPct}% split · no plan`
+                          }
+                          tone="gold"
+                        />
+                        <StatusPill
+                          label={p.status}
+                          tone={
+                            p.status === 'Approved'
+                              ? 'emerald'
+                              : p.status === 'Rejected'
+                                ? 'red'
+                                : p.status === 'Suspended'
+                                  ? 'slate'
+                                  : 'gold'
+                          }
+                        />
+                      </div>
+                      <div className="text-[11px] opacity-80">
+                        Contact: <strong>{p.contactName}</strong> · {p.email} · {p.phone}
+                      </div>
+                      <div className="text-[11px] font-mono opacity-70">
+                        DED Licence: {p.tradeLicense || '—'} · ORN: {p.reraOrn || '—'} · IBAN: {p.corporateIban || 'Pending Verification'}
+                      </div>
                     </div>
-                    <div className="text-[11px] opacity-80">
-                      Contact: <strong>{p.contactName}</strong> · {p.email} · {p.phone}
-                    </div>
-                    <div className="text-[11px] font-mono opacity-70">
-                      DED Licence: {p.tradeLicense || '—'} · ORN: {p.reraOrn || '—'} · IBAN: {p.corporateIban || 'Pending Verification'}
-                    </div>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <CorporateActionButton
-                      variant="secondary"
-                      size="sm"
-                      icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
-                      onClick={() => setCustomiseTarget(p)}
-                    >
-                      Plan &amp; features
-                    </CorporateActionButton>
-                    {(p.status === 'Pending Approval' || p.status === 'Rejected') && (
-                      <CorporateActionButton
-                        variant="primary"
-                        size="sm"
-                        loading={busyId === p.id}
-                        icon={<CheckCircle2 className="w-3.5 h-3.5" />}
-                        onClick={() => decidePartner(p, 'approve', 'Verified ORN/DED & approved')}
-                      >
-                        Approve
-                      </CorporateActionButton>
-                    )}
-                    {p.status === 'Pending Approval' && (
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <CorporateActionButton
                         variant="secondary"
                         size="sm"
-                        className="border-rose-500/40 text-rose-700 dark:text-rose-300"
-                        loading={busyId === p.id}
-                        icon={<XCircle className="w-3.5 h-3.5" />}
-                        onClick={() => setRejectTarget(p)}
+                        icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+                        onClick={() => setCustomiseTarget(p)}
                       >
-                        Reject
+                        Plan &amp; features
                       </CorporateActionButton>
-                    )}
-                    {p.status === 'Approved' && (
-                      <CorporateActionButton
-                        variant="secondary"
-                        size="sm"
-                        loading={busyId === p.id}
-                        icon={<PauseCircle className="w-3.5 h-3.5" />}
-                        onClick={() => decidePartner(p, 'suspend', 'Portal temporarily suspended by governance')}
-                      >
-                        Suspend
-                      </CorporateActionButton>
-                    )}
-                    {p.status === 'Suspended' && (
-                      <CorporateActionButton
-                        variant="primary"
-                        size="sm"
-                        loading={busyId === p.id}
-                        icon={<PlayCircle className="w-3.5 h-3.5" />}
-                        onClick={() => decidePartner(p, 'reactivate', 'Partner agency reactivated')}
-                      >
-                        Reactivate
-                      </CorporateActionButton>
-                    )}
-                  </div>
-                </SpotlightSurface>
-              ))}
-            </div>
+                      {(p.status === 'Pending Approval' || p.status === 'Rejected') && (
+                        <CorporateActionButton
+                          variant="primary"
+                          size="sm"
+                          loading={busyId === p.id}
+                          icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                          onClick={() => decidePartner(p, 'approve', 'Verified ORN/DED & approved')}
+                        >
+                          Approve
+                        </CorporateActionButton>
+                      )}
+                      {p.status === 'Pending Approval' && (
+                        <CorporateActionButton
+                          variant="secondary"
+                          size="sm"
+                          className="border-rose-500/40 text-rose-700 dark:text-rose-300"
+                          loading={busyId === p.id}
+                          icon={<XCircle className="w-3.5 h-3.5" />}
+                          onClick={() => setRejectTarget(p)}
+                        >
+                          Reject
+                        </CorporateActionButton>
+                      )}
+                      {p.status === 'Approved' && (
+                        <CorporateActionButton
+                          variant="secondary"
+                          size="sm"
+                          loading={busyId === p.id}
+                          icon={<PauseCircle className="w-3.5 h-3.5" />}
+                          onClick={() => decidePartner(p, 'suspend', 'Portal temporarily suspended by governance')}
+                        >
+                          Suspend
+                        </CorporateActionButton>
+                      )}
+                      {p.status === 'Suspended' && (
+                        <CorporateActionButton
+                          variant="primary"
+                          size="sm"
+                          loading={busyId === p.id}
+                          icon={<PlayCircle className="w-3.5 h-3.5" />}
+                          onClick={() => decidePartner(p, 'reactivate', 'Partner agency reactivated')}
+                        >
+                          Reactivate
+                        </CorporateActionButton>
+                      )}
+                    </div>
+                  </SpotlightSurface>
+                ))}
+              </div>
+              {visiblePartnersPage.pager}
+            </>
           )}
         </SectionCard>
       ) : (
@@ -460,36 +467,39 @@ export function PartnerAgentsPage() {
             {payouts.length === 0 ? (
               <div className="py-5 text-xs text-[var(--bwos-muted,#516075)]">No partner payouts recorded yet.</div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-muted,#516075)]">
-                      <th className="py-2 pr-3">Payout No.</th>
-                      <th className="py-2 pr-3">Partner Brokerage</th>
-                      <th className="py-2 pr-3">Corporate IBAN</th>
-                      <th className="py-2 pr-3 text-right">Net (AED)</th>
-                      <th className="py-2 pr-3 text-right">Total (AED)</th>
-                      <th className="py-2 pr-3">Status</th>
-                      <th className="py-2">Created</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
-                    {payouts.map((pay) => (
-                      <tr key={pay.id}>
-                        <td className="py-2 pr-3 font-mono font-bold text-[#0E6954]">{pay.payoutNo}</td>
-                        <td className="py-2 pr-3 font-bold">{pay.partnerCompanyName}</td>
-                        <td className="py-2 pr-3 font-mono text-[11px]">{pay.destinationIban || '—'}</td>
-                        <td className="py-2 pr-3 text-right font-mono">{fmtMoney(pay.amountAed)}</td>
-                        <td className="py-2 pr-3 text-right font-mono font-bold">{fmtMoney(pay.totalAed)}</td>
-                        <td className="py-2 pr-3">
-                          <StatusPill label={pay.status} tone={pay.status === 'Paid' || pay.status === 'Approved' ? 'emerald' : 'gold'} />
-                        </td>
-                        <td className="py-2 text-[11px] opacity-70">{fmtDateTime(pay.createdAt)}</td>
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-muted,#516075)]">
+                        <th className="py-2 pr-3">Payout No.</th>
+                        <th className="py-2 pr-3">Partner Brokerage</th>
+                        <th className="py-2 pr-3">Corporate IBAN</th>
+                        <th className="py-2 pr-3 text-right">Net (AED)</th>
+                        <th className="py-2 pr-3 text-right">Total (AED)</th>
+                        <th className="py-2 pr-3">Status</th>
+                        <th className="py-2">Created</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
+                      {payoutsPage.rows.map((pay) => (
+                        <tr key={pay.id}>
+                          <td className="py-2 pr-3 font-mono font-bold text-[#0E6954]">{pay.payoutNo}</td>
+                          <td className="py-2 pr-3 font-bold">{pay.partnerCompanyName}</td>
+                          <td className="py-2 pr-3 font-mono text-[11px]">{pay.destinationIban || '—'}</td>
+                          <td className="py-2 pr-3 text-right font-mono">{fmtMoney(pay.amountAed)}</td>
+                          <td className="py-2 pr-3 text-right font-mono font-bold">{fmtMoney(pay.totalAed)}</td>
+                          <td className="py-2 pr-3">
+                            <StatusPill label={pay.status} tone={pay.status === 'Paid' || pay.status === 'Approved' ? 'emerald' : 'gold'} />
+                          </td>
+                          <td className="py-2 text-[11px] opacity-70">{fmtDateTime(pay.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {payoutsPage.pager}
+              </>
             )}
           </SectionCard>
         </div>

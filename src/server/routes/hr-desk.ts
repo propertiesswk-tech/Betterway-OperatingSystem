@@ -377,7 +377,7 @@ export const hrDeskRoutes: FastifyPluginAsync = async app => {
     const user = require(req, LEAVE_PERM, 'Only HR, Office Admin and Owners see everyone\'s leave')
     const owner = isOwnerBwUser(user)
     // Waiting requests first, then the latest dates.
-    const rows = q.all<LeaveRow>(`${LEAVE_SQL} ORDER BY CASE WHEN l.status = 'Pending' THEN 0 ELSE 1 END, l.from_date DESC, l.id DESC LIMIT 300`)
+    const rows = q.all<LeaveRow>(`${LEAVE_SQL} ORDER BY CASE WHEN l.status = 'Pending' THEN 0 ELSE 1 END, l.from_date DESC, l.id DESC LIMIT 1000`)
     const today = todayStr()
     return {
       ok: true,
@@ -493,7 +493,7 @@ export const hrDeskRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/hr-desk/documents', async req => {
     require(req, DOCS_PERM, DOCS_ONLY)
-    return { ok: true, documents: q.all(`${DOCUMENT_SQL} ORDER BY d.id DESC LIMIT 300`).map(documentRow) }
+    return { ok: true, documents: q.all(`${DOCUMENT_SQL} ORDER BY d.id DESC LIMIT 1000`).map(documentRow) }
   })
 
   app.get('/api/hr-desk/documents/:id', async req => {

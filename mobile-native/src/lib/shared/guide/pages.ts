@@ -384,6 +384,8 @@ export const PAGE_GUIDES: PageGuide[] = [
     buttons: {
       'Who takes it forward': 'Gives this number to the person you choose. They are told at once. | Owners, HR and the Office Admin choose anyone, managers their own people. | The reports so far stay with the number.',
       'Call sheet': 'All numbers given to you.',
+      'My numbers': 'Only the numbers given to you. | Managers and team leaders, who also see the numbers of their people.',
+      'My team’s numbers': 'Only the numbers given to your people. Yours are left out.',
       'Follow-ups': 'People to call again, sorted by day.',
       'Late': 'Call backs whose time has passed. Start with these.',
       'Became leads': 'Contacts who are now a lead with a BW-REF number.',
@@ -543,6 +545,7 @@ export const PAGE_GUIDES: PageGuide[] = [
       Enquiries: 'Questions from the website, live chat, the Partner Hub and the client portal.',
       'Nobody has it': 'Shows only what is not given to anyone yet.',
       'All open': 'Shows everything that is not finished. | To move work from one person to another.',
+      'Tick all pages': 'Ticks the lines of every page, up to 500. | After you tick everything on this page.',
       'Tick everything on this page': 'Ticks all lines on this page. Ticks stay when you search or go to the next page.',
       'Untick all': 'Takes all ticks away. Nothing is changed.',
       'Choose who takes': 'Opens the list of people for the lines you ticked.',

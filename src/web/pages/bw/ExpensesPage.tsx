@@ -25,6 +25,7 @@ import {
 } from '../../components/studio/DocumentPreviewStudio';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 import { isLiveReload, useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
 
 type ExpenseTab = 'ledger' | 'petty_cash' | 'receipts' | 'approvals' | 'reports';
 
@@ -381,6 +382,11 @@ export function ExpensesPage() {
     { id: 'reports', label: 'Reports by month', icon: <BarChart3 className="w-3.5 h-3.5" /> },
   ];
 
+  const expensesPage = usePaged(expenses);
+  const rowsPage = usePaged(pettyCashLedger.rows);
+  const receiptsPage = usePaged(receipts, { size: 24 });
+  const approvalQueuePage = usePaged(approvalQueue);
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -492,7 +498,7 @@ export function ExpensesPage() {
               {expenses.length === 0 && (
                 <div className="p-6 text-center text-[var(--bwos-muted,#516075)]">No expenses logged yet.</div>
               )}
-              {expenses.map((x) => (
+              {expensesPage.rows.map((x) => (
                 <div
                   key={x.id}
                   className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2"
@@ -528,6 +534,7 @@ export function ExpensesPage() {
                 </div>
               ))}
             </div>
+            {expensesPage.pager}
           </SectionCard>
         </div>
       )}
@@ -599,7 +606,7 @@ export function ExpensesPage() {
                     <td className="py-2 pr-3 text-right font-mono">—</td>
                     <td className="py-2 text-right font-mono font-bold">{fmtMoney(openingFloat)}</td>
                   </tr>
-                  {pettyCashLedger.rows.map((r) => (
+                  {rowsPage.rows.map((r) => (
                     <tr key={r.id} className="border-b border-[var(--bwos-border,rgba(7,14,26,0.08))]">
                       <td className="py-2 pr-3 font-mono">{r.expense_date || fmtDate(r.created_at)}</td>
                       <td className="py-2 pr-3">
@@ -618,6 +625,7 @@ export function ExpensesPage() {
                 </tbody>
               </table>
             </div>
+            {rowsPage.pager}
           </SectionCard>
         </div>
       )}
@@ -655,7 +663,7 @@ export function ExpensesPage() {
                   No receipt files uploaded yet. Upload a PDF or image above to store it in the proof vault.
                 </div>
               )}
-              {receipts.map((r) => (
+              {receiptsPage.rows.map((r) => (
                 <div key={r.id} className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))] flex flex-col justify-between gap-2">
                   <div>
                     <div className="font-bold truncate">{r.file_name}</div>
@@ -684,6 +692,7 @@ export function ExpensesPage() {
                 </div>
               ))}
             </div>
+            {receiptsPage.pager}
           </div>
         </SectionCard>
       )}
@@ -698,7 +707,7 @@ export function ExpensesPage() {
             {approvalQueue.length === 0 && (
               <div className="p-6 text-center text-[var(--bwos-muted,#516075)]">All expense claims are settled!</div>
             )}
-            {approvalQueue.map((x) => (
+            {approvalQueuePage.rows.map((x) => (
               <div
                 key={x.id}
                 className="p-4 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))] flex flex-col lg:flex-row lg:items-center justify-between gap-3"
@@ -752,6 +761,7 @@ export function ExpensesPage() {
               </div>
             ))}
           </div>
+          {approvalQueuePage.pager}
         </SectionCard>
       )}
 

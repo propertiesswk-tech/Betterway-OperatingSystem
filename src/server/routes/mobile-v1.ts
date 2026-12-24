@@ -831,7 +831,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
       role === 'OFFICE_ADMIN' ||
       role === 'TEAM_MANAGER' ||
       role === 'OPERATIONS_MANAGER'
-    const res = listRecords(getDef('mortgage_cases'), { pageSize: 200 }, reqCtx(req))
+    const res = listRecords(getDef('mortgage_cases'), { pageSize: 2000 }, reqCtx(req))
     const scoped = isLeadership
       ? res.rows
       : res.rows.filter(

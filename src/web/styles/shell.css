@@ -654,3 +654,28 @@
     }
   }
 }
+
+/* The arrow back to the top of a long page, above the tab bar on a phone. */
+.bwos-to-top {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 39;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid #d7b158;
+  background: #070e1a;
+  color: #d7b158;
+  box-shadow: 0 6px 18px rgba(7, 14, 26, 0.28);
+  cursor: pointer;
+}
+@media (min-width: 768px) {
+  .bwos-to-top {
+    right: 24px;
+    bottom: 24px;
+  }
+}

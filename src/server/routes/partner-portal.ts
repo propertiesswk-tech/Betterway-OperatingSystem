@@ -571,7 +571,7 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
        FROM partner_payouts p
        LEFT JOIN partner_agencies a ON a.id = p.partner_agency_id
        WHERE p.deleted_at IS NULL
-       ORDER BY p.id DESC LIMIT 200`,
+       ORDER BY p.id DESC LIMIT 1000`,
     )
     return {
       ok: true,

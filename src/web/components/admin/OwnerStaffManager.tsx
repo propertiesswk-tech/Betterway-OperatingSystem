@@ -27,6 +27,7 @@ import { useToast } from '../../lib/toast';
 import { StaffPhoto } from '../ui/staff-photo';
 import { ActionButton, SectionCard, SkeletonRows, StatusBadge } from '../../ui/kit';
 import { isLiveReload, useLiveReload } from '../../lib/live';
+import { usePaged } from '../paging';
 
 export interface StaffAccountRow {
   id: number;
@@ -271,6 +272,7 @@ export function OwnerStaffManager({
 
   const addStrength = evaluatePasswordStrength(addPassword);
   const resetStrength = evaluatePasswordStrength(newPassword);
+  const filteredPage = usePaged(filtered, { key: `${searchQ}|${showInactive}` });
 
   return (
     <div className="space-y-4" data-testid="owner-staff-manager">
@@ -331,105 +333,108 @@ export function OwnerStaffManager({
             No matching staff accounts found.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-muted,#516075)]">
-                  <th className="py-2 pr-3">Staff Member</th>
-                  <th className="py-2 pr-3">Work e-mail</th>
-                  <th className="py-2 pr-3">Role &amp; Title</th>
-                  {!compact && <th className="py-2 pr-3">Phone</th>}
-                  <th className="py-2 pr-3">Status</th>
-                  {isOwner && <th className="py-2 text-right">Owner Actions</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
-                {filtered.map((row) => (
-                  <tr key={row.id} className="hover:bg-[var(--bwos-surface-2,#F6F4EF)]/60" data-testid={`staff-row-${row.id}`}>
-                    <td className="py-2.5 pr-3">
-                      <div className="flex items-center gap-2.5">
-                        <StaffPhoto name={row.name} email={row.email} size={34} />
-                        <div className="min-w-0">
-                          <div className="font-bold flex items-center gap-1.5">
-                            <span className="truncate">{row.name}</span>
-                            {row.role === 'OWNER' && <Crown className="w-3.5 h-3.5 text-[#D7B158] shrink-0" />}
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--bwos-border,rgba(7,14,26,0.1))] text-[var(--bwos-muted,#516075)]">
+                    <th className="py-2 pr-3">Staff Member</th>
+                    <th className="py-2 pr-3">Work e-mail</th>
+                    <th className="py-2 pr-3">Role &amp; Title</th>
+                    {!compact && <th className="py-2 pr-3">Phone</th>}
+                    <th className="py-2 pr-3">Status</th>
+                    {isOwner && <th className="py-2 text-right">Owner Actions</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
+                  {filteredPage.rows.map((row) => (
+                    <tr key={row.id} className="hover:bg-[var(--bwos-surface-2,#F6F4EF)]/60" data-testid={`staff-row-${row.id}`}>
+                      <td className="py-2.5 pr-3">
+                        <div className="flex items-center gap-2.5">
+                          <StaffPhoto name={row.name} email={row.email} size={34} />
+                          <div className="min-w-0">
+                            <div className="font-bold flex items-center gap-1.5">
+                              <span className="truncate">{row.name}</span>
+                              {row.role === 'OWNER' && <Crown className="w-3.5 h-3.5 text-[#D7B158] shrink-0" />}
+                            </div>
+                            <div className="text-[10.5px] font-mono opacity-65">{row.emp_code || `ID-${row.id}`}</div>
                           </div>
-                          <div className="text-[10.5px] font-mono opacity-65">{row.emp_code || `ID-${row.id}`}</div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <div className="font-mono text-[11.5px] font-semibold">{row.email}</div>
-                      {row.google_workspace_synced && (
-                        <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] text-[#0E6954] font-semibold">
-                          <CheckCircle2 className="w-3 h-3" /> Google Workspace Synced
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${roleBadgeClass(row.role)}`}>
-                        {row.role}
-                      </span>
-                      <div className="text-[11px] opacity-75 mt-0.5 truncate max-w-[190px]">
-                        {row.title || ROLE_LABELS[row.role]}
-                      </div>
-                    </td>
-                    {!compact && (
-                      <td className="py-2.5 pr-3 font-mono text-[11px] opacity-80">
-                        {row.phone || '—'}
                       </td>
-                    )}
-                    <td className="py-2.5 pr-3">
-                      <StatusBadge status={row.active ? 'ACTIVE' : 'INACTIVE'} />
-                    </td>
-                    {isOwner && (
-                      <td className="py-2.5 text-right">
-                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                          <ActionButton
-                            variant="secondary"
-                            size="sm"
-                            icon={<Edit3 className="w-3 h-3" />}
-                            onClick={() => openEditModal(row)}
-                            data-testid={`edit-staff-${row.id}`}
-                          >
-                            Edit
-                          </ActionButton>
-                          <Link to={`/admin/roles?role=${row.role}`} data-testid={`access-staff-${row.id}`}>
-                            <ActionButton variant="secondary" size="sm" icon={<Sliders className="w-3 h-3" />}>
-                              See access
-                            </ActionButton>
-                          </Link>
-                          <ActionButton
-                            variant="gold"
-                            size="sm"
-                            icon={<KeyRound className="w-3 h-3" />}
-                            onClick={() => {
-                              setPwTarget(row);
-                              setNewPassword('');
-                              setShowResetPw(false);
-                            }}
-                            data-testid={`reset-pw-staff-${row.id}`}
-                          >
-                            Password
-                          </ActionButton>
-                          {String(row.id) !== String(user?.id) && (
+                      <td className="py-2.5 pr-3">
+                        <div className="font-mono text-[11.5px] font-semibold">{row.email}</div>
+                        {row.google_workspace_synced && (
+                          <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] text-[#0E6954] font-semibold">
+                            <CheckCircle2 className="w-3 h-3" /> Google Workspace Synced
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${roleBadgeClass(row.role)}`}>
+                          {row.role}
+                        </span>
+                        <div className="text-[11px] opacity-75 mt-0.5 truncate max-w-[190px]">
+                          {row.title || ROLE_LABELS[row.role]}
+                        </div>
+                      </td>
+                      {!compact && (
+                        <td className="py-2.5 pr-3 font-mono text-[11px] opacity-80">
+                          {row.phone || '—'}
+                        </td>
+                      )}
+                      <td className="py-2.5 pr-3">
+                        <StatusBadge status={row.active ? 'ACTIVE' : 'INACTIVE'} />
+                      </td>
+                      {isOwner && (
+                        <td className="py-2.5 text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                             <ActionButton
                               variant="secondary"
                               size="sm"
-                              icon={row.active ? <UserMinus className="w-3 h-3" /> : <UserCheck className="w-3 h-3" />}
-                              onClick={() => handleToggleActive(row)}
+                              icon={<Edit3 className="w-3 h-3" />}
+                              onClick={() => openEditModal(row)}
+                              data-testid={`edit-staff-${row.id}`}
                             >
-                              {row.active ? 'Deactivate' : 'Activate'}
+                              Edit
                             </ActionButton>
-                          )}
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                            <Link to={`/admin/roles?role=${row.role}`} data-testid={`access-staff-${row.id}`}>
+                              <ActionButton variant="secondary" size="sm" icon={<Sliders className="w-3 h-3" />}>
+                                See access
+                              </ActionButton>
+                            </Link>
+                            <ActionButton
+                              variant="gold"
+                              size="sm"
+                              icon={<KeyRound className="w-3 h-3" />}
+                              onClick={() => {
+                                setPwTarget(row);
+                                setNewPassword('');
+                                setShowResetPw(false);
+                              }}
+                              data-testid={`reset-pw-staff-${row.id}`}
+                            >
+                              Password
+                            </ActionButton>
+                            {String(row.id) !== String(user?.id) && (
+                              <ActionButton
+                                variant="secondary"
+                                size="sm"
+                                icon={row.active ? <UserMinus className="w-3 h-3" /> : <UserCheck className="w-3 h-3" />}
+                                onClick={() => handleToggleActive(row)}
+                              >
+                                {row.active ? 'Deactivate' : 'Activate'}
+                              </ActionButton>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {filteredPage.pager}
+          </>
         )}
       </SectionCard>
 

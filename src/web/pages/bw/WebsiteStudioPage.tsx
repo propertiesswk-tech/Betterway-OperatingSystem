@@ -25,6 +25,7 @@ import {
 } from '../../components/motion/CorporatePrimitives21';
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { usePaged } from '../../components/paging';
 
 type StudioTab = 'banners' | 'rates' | 'enquiries' | 'social_seo' | 'team_sync' | 'integration';
 
@@ -192,6 +193,7 @@ export function WebsiteStudioPage() {
   const intakeLeads = overview?.intakeLeads || [];
   const teamRoster = overview?.teamRoster || [];
   const publicTeamSet = new Set(settingsDraft.publicTeamSlugs || []);
+  const intakeLeadsPage = usePaged(intakeLeads);
 
   return (
     <CorporatePageTransition className="space-y-5">
@@ -403,7 +405,7 @@ export function WebsiteStudioPage() {
           }
         >
           <div className="space-y-2 text-xs">
-            {intakeLeads.slice(0, 15).map((l) => (
+            {intakeLeadsPage.rows.map((l) => (
               <div key={String(l.id)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="font-bold">
@@ -418,6 +420,7 @@ export function WebsiteStudioPage() {
               </div>
             ))}
           </div>
+          {intakeLeadsPage.pager}
         </SectionCard>
       )}
 

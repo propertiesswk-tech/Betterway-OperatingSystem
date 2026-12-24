@@ -7,6 +7,7 @@ import { RefSelect } from '../../components/RefSelect';
 import { KYC_CHECK_TYPES } from '../../../shared/entities/compliance';
 import { FinanceExtras } from '../FinanceExtras';
 import { useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
 
 export function CompliancePage() {
   const toast = useToast();
@@ -50,6 +51,9 @@ export function CompliancePage() {
     }
   }
 
+  const kycRowsPage = usePaged(kycRows);
+  const amlRowsPage = usePaged(amlRows);
+
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Accounts & Compliance" title="Client Checks (KYC / AML)" subtitle="Client identity checks, suspicious activity reports, VAT and e-invoicing. Never tell a client that a report was made or considered." />
@@ -84,7 +88,7 @@ export function CompliancePage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <SectionCard title={`Client checks (${kycRows.length})`}>
           <div className="space-y-2 text-xs">
-            {kycRows.map((k, i) => (
+            {kycRowsPage.rows.map((k, i) => (
               <div key={String(k.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between items-center">
                 <div>
                   <div className="font-bold">{String(k.party_name || 'Client')}</div>
@@ -94,11 +98,12 @@ export function CompliancePage() {
               </div>
             ))}
           </div>
+          {kycRowsPage.pager}
         </SectionCard>
 
         <SectionCard title={`Reports to the Financial Intelligence Unit (${amlRows.length})`}>
           <div className="space-y-2 text-xs">
-            {amlRows.map((a, i) => (
+            {amlRowsPage.rows.map((a, i) => (
               <div key={String(a.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between items-center">
                 <div>
                   <div className="font-bold">{[a.report_no, a.party_name].filter(Boolean).map(String).join(', ') || `Report ${i + 1}`}</div>
@@ -117,6 +122,7 @@ export function CompliancePage() {
               </div>
             ))}
           </div>
+          {amlRowsPage.pager}
         </SectionCard>
       </div>
 

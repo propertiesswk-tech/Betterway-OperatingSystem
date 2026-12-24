@@ -5,6 +5,7 @@ import { LogoAmbientBackground } from '../motion/LogoAmbientBackground';
 import { CorporateFooterBar } from '../../ui/kit';
 import { GuideButton, GuidePanel } from '../GuidePanel';
 import { useLightPage } from './live';
+import { BackToTop } from '../paging';
 
 export interface PortalNavItem {
   id: string;
@@ -125,6 +126,7 @@ export function PortalFrame({
             <div className="mx-auto w-full min-w-0 max-w-[1600px] flex-1">{children}</div>
             <CorporateFooterBar />
           </main>
+          <BackToTop />
         </div>
       </div>
       <GuidePanel path={`${guide}/${current}`} />

@@ -5,6 +5,7 @@ import { apiDelete, apiGet, apiPost, downloadAuthFile } from '../lib/api';
 import { useToast } from '../lib/toast';
 import { ActionButton, EmptyState, PageHeader, SectionCard } from '../ui/kit';
 import { useLiveReload } from '../lib/live';
+import { usePaged } from '../components/paging';
 
 interface CustomFieldDef {
   key: string;
@@ -131,6 +132,7 @@ export function CustomListsPage() {
           { key: 'item', label: 'Item', type: 'text' },
           { key: 'notes', label: 'Notes', type: 'text' },
         ];
+  const paged = usePaged(rows, { key: selectedKey });
 
   return (
     <div className="space-y-5">
@@ -223,7 +225,7 @@ export function CustomListsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.06))]">
-                    {rows.map((r) => (
+                    {paged.rows.map((r) => (
                       <tr key={r.id}>
                         {columns.map((col) => (
                           <td key={col.key} className="py-2.5 pr-3">
@@ -250,6 +252,7 @@ export function CustomListsPage() {
                   </tbody>
                 </table>
               </div>
+              {paged.pager}
             </div>
           )}
         </SectionCard>

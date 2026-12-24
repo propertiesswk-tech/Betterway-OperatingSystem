@@ -25,6 +25,9 @@ import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge } from '../../ui/kit';
 import { StatementCtoPanel } from '../../components/mortgage/StatementCtoPanel';
 import { useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
+import { useWhose, WhoseChips } from '../../components/staff/whose';
+import { useMeta } from '../../lib/meta';
 
 type CtoStatus = Record<
   string,
@@ -61,11 +64,15 @@ interface PipelineCaseRow {
   ltv_pct: number;
   dbr_pct: number;
   updated_at: string;
+  advisor_id: number | null;
   stage_evidence_log?: StageLogEntry[];
 }
 
 export function PipelinePage() {
   const toast = useToast();
+  const { hasPerm } = useMeta();
+  const whose = useWhose(hasPerm('cases.login_view_all'));
+  const { holders } = whose;
   const [deals, setDeals] = useState<PipelineCaseRow[]>([]);
   const [view, setView] = useState<'kanban' | 'daylog'>('kanban');
   const [search, setSearch] = useState('');
@@ -97,6 +104,7 @@ export function PipelinePage() {
           ltv_pct: Number(r.ltv_pct ?? 0) || 0,
           dbr_pct: Number(r.dbr_pct ?? 0) || 0,
           updated_at: String(r.updated_at || r.created_at || ''),
+          advisor_id: Number(r.advisor_id) || null,
           stage_evidence_log: Array.isArray(r.stage_evidence_log)
             ? (r.stage_evidence_log as StageLogEntry[])
             : [],
@@ -117,7 +125,9 @@ export function PipelinePage() {
 
   const filteredDeals = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const people = holders === null ? null : new Set(holders.split(','));
     return deals.filter((d) => {
+      if (people && !people.has(String(d.advisor_id))) return false;
       const stageDef = findPipelineStageDef(d.stage_code);
       if (deskFilter !== 'ALL' && !stageDef.ownerDesk.toLowerCase().includes(deskFilter.toLowerCase())) {
         return false;
@@ -127,7 +137,7 @@ export function PipelinePage() {
         .toLowerCase()
         .includes(q);
     });
-  }, [deals, search, deskFilter]);
+  }, [deals, search, deskFilter, holders]);
 
   const byStage = useMemo(() => {
     const map: Record<string, PipelineCaseRow[]> = {};
@@ -213,6 +223,9 @@ export function PipelinePage() {
     return flat.sort((a, b) => String(b.at).localeCompare(String(a.at)));
   }, [filteredDeals]);
 
+  const allStageLogsPage = usePaged(allStageLogs, { key: `${search}|${deskFilter}|${whose.whose}` });
+  const filteredDealsPage = usePaged(filteredDeals, { key: `${search}|${deskFilter}|${whose.whose}` });
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -282,6 +295,8 @@ export function PipelinePage() {
           icon={<Clock className="w-4 h-4" />}
         />
       </div>
+
+      <WhoseChips state={whose} what="cases" />
 
       {/* Filter & Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.1))]">
@@ -440,39 +455,42 @@ export function PipelinePage() {
                 Move any deal card across stages to record verified CBUAE exit evidence here.
               </div>
             ) : (
-              <div className="space-y-2.5 text-xs">
-                {allStageLogs.slice(0, 50).map((item, idx) => (
-                  <div
-                    key={`${item.case_id}-${item.at}-${idx}`}
-                    className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Link
-                        to={`/e/mortgage_cases/${item.case_id}`}
-                        className="font-bold text-[#0E6954] hover:underline"
-                      >
-                        {item.case_code} · {item.borrower_name}
-                      </Link>
-                      <span className="text-[10px] opacity-65">
-                        {item.actorName} · {fmtRelativeTime(item.at)}
-                      </span>
+              <>
+                <div className="space-y-2.5 text-xs">
+                  {allStageLogsPage.rows.map((item, idx) => (
+                    <div
+                      key={`${item.case_id}-${item.at}-${idx}`}
+                      className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] space-y-1"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Link
+                          to={`/e/mortgage_cases/${item.case_id}`}
+                          className="font-bold text-[#0E6954] hover:underline"
+                        >
+                          {item.case_code} · {item.borrower_name}
+                        </Link>
+                        <span className="text-[10px] opacity-65">
+                          {item.actorName} · {fmtRelativeTime(item.at)}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-semibold">
+                        {findPipelineStageDef(item.from).shortLabel} →{' '}
+                        <span className="text-[#0E6954]">
+                          {findPipelineStageDef(item.to).shortLabel}
+                        </span>
+                      </div>
+                      <p className="text-[11px] opacity-85">{item.evidence}</p>
                     </div>
-                    <div className="text-[11px] font-semibold">
-                      {findPipelineStageDef(item.from).shortLabel} →{' '}
-                      <span className="text-[#0E6954]">
-                        {findPipelineStageDef(item.to).shortLabel}
-                      </span>
-                    </div>
-                    <p className="text-[11px] opacity-85">{item.evidence}</p>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+                {allStageLogsPage.pager}
+              </>
             )}
           </SectionCard>
 
           <SectionCard title="All Active Files by Stage" subtitle="Snapshot of live mortgage cases">
             <div className="space-y-2 text-xs max-h-[540px] overflow-y-auto">
-              {filteredDeals.map((d) => (
+              {filteredDealsPage.rows.map((d) => (
                 <div
                   key={d.id}
                   className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between gap-3"
@@ -492,6 +510,7 @@ export function PipelinePage() {
                 </div>
               ))}
             </div>
+            {filteredDealsPage.pager}
           </SectionCard>
         </div>
       )}

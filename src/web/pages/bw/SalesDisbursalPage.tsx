@@ -6,6 +6,8 @@ import { useMeta } from '../../lib/meta';
 import { fmtCompactMoney, fmtDate, fmtMoney } from '../../lib/format';
 import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge, TabsBar } from '../../ui/kit';
 import { isLiveReload, useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
+import { personField, useMayChoose, useWhose, WhoseChips } from '../../components/staff/whose';
 
 type ClosingTabKey =
   | 'mandates'
@@ -33,7 +35,8 @@ const CLOSING_TABS: Array<{ id: ClosingTabKey; label: string; entity: string; ti
 ];
 
 export function SalesDisbursalPage() {
-  const { openEntities } = useMeta();
+  const { openEntities, entities } = useMeta();
+  const whose = useWhose(useMayChoose());
   const visibleTabs = CLOSING_TABS.filter((t) => !openEntities || openEntities.has(t.entity));
   const [tab, setTab] = useState<ClosingTabKey>('mandates');
   const [deals, setDeals] = useState<Array<Record<string, unknown>>>([]);
@@ -43,7 +46,7 @@ export function SalesDisbursalPage() {
   const activeMeta = CLOSING_TABS.find((t) => t.id === tab)!;
 
   useEffect(() => {
-    apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/e/mortgage_cases?limit=120')
+    apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/e/mortgage_cases?limit=2000')
       .then((res) => setDeals(res?.rows || []))
       .catch(() => undefined);
   }, []);
@@ -51,7 +54,7 @@ export function SalesDisbursalPage() {
   const loadTab = useCallback(async () => {
     if (!isLiveReload()) setLoading(true);
     try {
-      const res = await apiGet<{ rows?: Array<Record<string, unknown>> }>(`/api/e/${activeMeta.entity}?limit=80`);
+      const res = await apiGet<{ rows?: Array<Record<string, unknown>> }>(`/api/e/${activeMeta.entity}?limit=2000`);
       setRecords(Array.isArray(res?.rows) ? res.rows : []);
     } catch {
       setRecords([]);
@@ -67,6 +70,10 @@ export function SalesDisbursalPage() {
 
   const disbursed = deals.filter((d) => ['10_DISBURSAL', '11_COMMISSION', '12_CLIENT_CARE'].includes(String(d.stage || '')));
   const totalVol = disbursed.reduce((sum, d) => sum + Number(d.loan_amount_aed || 0), 0);
+
+  const person = personField(entities[activeMeta.entity]);
+  const shown = person ? records.filter((r) => whose.keeps(r[person])) : records;
+  const shownPage = usePaged(shown, { key: `${tab}|${whose.whose}` });
 
   return (
     <div className="space-y-5">
@@ -100,16 +107,17 @@ export function SalesDisbursalPage() {
         tabs={visibleTabs.map((t) => ({ id: t.id, label: t.label }))}
       />
 
-      <SectionCard title={`${activeMeta.label} (${records.length})`} subtitle={`Entity: ${activeMeta.entity}`}>
+      <SectionCard title={`${activeMeta.label} (${shown.length})`} subtitle={`Entity: ${activeMeta.entity}`}>
+        {person ? <div className="mb-3 empty:hidden"><WhoseChips state={whose} what="records" /></div> : null}
         <div className="space-y-2 text-xs">
           {loading ? (
             <div className="py-6 text-center text-[var(--bwos-muted,#516075)]">Loading {activeMeta.label}…</div>
-          ) : records.length === 0 ? (
+          ) : shown.length === 0 ? (
             <div className="py-6 text-center text-[var(--bwos-muted,#516075)]">
-              No {activeMeta.label} records logged yet. Use “New {activeMeta.label}” above to create one.
+              {records.length ? 'Nothing here. Choose “All” to see every record.' : `No ${activeMeta.label} records logged yet. Use “New ${activeMeta.label}” above to create one.`}
             </div>
           ) : (
-            records.map((r, i) => {
+            shownPage.rows.map((r, i) => {
               const rawAmt = activeMeta.amountField ? Number(r[activeMeta.amountField] || 0) : 0;
               const amtAed = rawAmt > 0 ? rawAmt : 0;
               return (
@@ -138,6 +146,7 @@ export function SalesDisbursalPage() {
             })
           )}
         </div>
+        {shownPage.pager}
       </SectionCard>
     </div>
   );

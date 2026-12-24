@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Download, Plus, RefreshCw, Search, Upload } from 'lucide-react';
 import { apiGet, apiPost, downloadAuthFile } from '../lib/api';
@@ -7,7 +7,13 @@ import { useMeta, type WebEntityDef } from '../lib/meta';
 import { isLiveReload, useLiveReload } from '../lib/live';
 import { areasForEntity } from '@shared/live-areas';
 import { useToast } from '../lib/toast';
+import { Pager } from './paging';
+import { INPUT } from './staff/bits';
+import { personField, useMayChoose, useWhose, WhoseChips } from './staff/whose';
 import { ActionButton, EmptyState, PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../ui/kit';
+
+/** Records on one page. */
+const PAGE = 50;
 
 export function EntityList({
   entity,
@@ -27,25 +33,50 @@ export function EntityList({
   const [total, setTotal] = useState(0);
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState('');
+  const statusField = def?.fields.find((f) => f.name === def.statusField && f.options?.length);
+  // Records that belong to a person: a manager can look at their own or those of the team.
+  const person = personField(def);
+  const whose = useWhose(useMayChoose() && Boolean(person));
+  const { holders } = whose;
+  const filters = [
+    ...(status && statusField ? [{ field: statusField.name, op: 'eq', value: status }] : []),
+    ...(person && holders !== null ? [{ field: person, op: 'in', value: holders }] : []),
+  ];
+  const wanted = new URLSearchParams({ ...(q.trim() ? { q: q.trim() } : {}), ...(filters.length ? { filters: JSON.stringify(filters) } : {}) }).toString();
+  // Another search or filter starts at page 1, another kind of record without a status.
+  useEffect(() => setPage(1), [entity, wanted]);
+  useEffect(() => setStatus(''), [entity]);
 
+  const lastLoad = useRef(0);
   const load = useCallback(async () => {
+    const turn = ++lastLoad.current;
+    // Nobody in the team, or their names are still loading. The server would take an empty list as no filter.
+    if (holders === '') {
+      setRows([]);
+      setTotal(0);
+      setLoading(false);
+      return;
+    }
     if (!isLiveReload()) setLoading(true);
     try {
-      const qs = new URLSearchParams();
-      if (q.trim()) qs.set('q', q.trim());
-      qs.set('limit', '100');
+      const qs = new URLSearchParams(wanted);
+      qs.set('page', String(page));
+      qs.set('pageSize', String(PAGE));
       const res = await apiGet<{ ok?: boolean; rows?: Array<Record<string, unknown>>; items?: Array<Record<string, unknown>>; total?: number }>(
         `/api/e/${encodeURIComponent(entity)}?${qs.toString()}`,
       );
+      if (turn !== lastLoad.current) return;
       const list = Array.isArray(res?.rows) ? res.rows : Array.isArray(res?.items) ? res.items : [];
       setRows(list);
       setTotal(typeof res?.total === 'number' ? res.total : list.length);
     } catch (err) {
       toast.error(err, `Failed to load ${entity}`);
     } finally {
-      setLoading(false);
+      if (turn === lastLoad.current) setLoading(false);
     }
-  }, [entity, q, toast]);
+  }, [entity, wanted, holders, page, toast]);
 
   useEffect(() => {
     load();
@@ -53,8 +84,10 @@ export function EntityList({
   useLiveReload(load, areasForEntity(entity));
 
   async function handleExportCsv() {
+    // An empty list of people would be read as no filter at all.
+    if (holders === '') return void toast.warn('There are no records to download');
     try {
-      await downloadAuthFile(`/api/e/${encodeURIComponent(entity)}/export.csv`, `${entity}.csv`);
+      await downloadAuthFile(`/api/e/${encodeURIComponent(entity)}/export.csv${wanted ? `?${wanted}` : ''}`, `${entity}.csv`);
       toast.success(`Exported ${entity}.csv`);
     } catch (err) {
       toast.error(err);
@@ -151,7 +184,14 @@ export function EntityList({
               className="w-full h-9 pl-9 pr-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.12))]"
             />
           </div>
-          <div className="text-xs text-[var(--bwos-muted,#5E6B7B)] font-mono">{rows.length} shown</div>
+          {statusField ? (
+            <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={statusField.label} className={`${INPUT} sm:w-48`}>
+              <option value="">{statusField.label}: all</option>
+              {statusField.options!.map((o) => (typeof o === 'string' ? { value: o, label: o } : o)).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          ) : null}
+          {person ? <WhoseChips state={whose} what="records" /> : null}
+          <div className="text-xs text-[var(--bwos-muted,#5E6B7B)] tabular-nums">{total.toLocaleString('en-US')} found</div>
         </div>
 
         <div className="overflow-x-auto">
@@ -162,7 +202,7 @@ export function EntityList({
           ) : rows.length === 0 ? (
             <EmptyState
               title="No matching records"
-              description={def?.rights?.create ? 'Clear the search, or add the first record.' : 'Clear the search to see everything.'}
+              description={def?.rights?.create ? 'Clear the search and the filters, or add the first record.' : 'Clear the search and the filters to see everything.'}
               action={
                 def?.rights?.create && (
                   <ActionButton
@@ -230,6 +270,7 @@ export function EntityList({
             </table>
           )}
         </div>
+        <Pager page={page} size={PAGE} total={total} onPage={setPage} className="px-4 pb-3" />
       </SectionCard>
     </div>
   );

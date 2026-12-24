@@ -5,6 +5,7 @@ import { getVisibleNavItems } from '../../bw/nav';
 import { apiPost } from '../../lib/api';
 import { useMeta } from '../../lib/meta';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { usePaged } from '../../components/paging';
 
 export function UnifiedSearchPage() {
   const { user, rbacPermissions, openEntities, hasPerm } = useMeta();
@@ -34,6 +35,9 @@ export function UnifiedSearchPage() {
     setLeads(canSeeLeads && Array.isArray(res?.leads) ? res.leads : []);
     setSearched(true);
   }
+
+  const casesPage = usePaged(cases);
+  const leadsPage = usePaged(leads);
 
   return (
     <div className="space-y-5">
@@ -77,40 +81,46 @@ export function UnifiedSearchPage() {
                   </div>
                 )}
                 {cases.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="font-bold uppercase tracking-wider text-[10px] text-[#0E6954]">Mortgage Cases ({cases.length})</div>
-                    {cases.map((c) => (
-                      <Link
-                        key={`c-${c.id}`}
-                        to={`/e/mortgage_cases/${c.id}`}
-                        className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between items-center hover:border-[#0E6954] border border-transparent"
-                      >
-                        <div>
-                          <div className="font-bold">{c.client_name || c.case_no || `Case ${c.id}`}</div>
-                          <div className="text-[11px] font-mono opacity-75">{c.case_no}</div>
-                        </div>
-                        <StatusBadge status={c.stage || '01_ENQUIRY'} />
-                      </Link>
-                    ))}
-                  </div>
+                  <>
+                    <div className="space-y-2">
+                      <div className="font-bold uppercase tracking-wider text-[10px] text-[#0E6954]">Mortgage Cases ({cases.length})</div>
+                      {casesPage.rows.map((c) => (
+                        <Link
+                          key={`c-${c.id}`}
+                          to={`/e/mortgage_cases/${c.id}`}
+                          className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between items-center hover:border-[#0E6954] border border-transparent"
+                        >
+                          <div>
+                            <div className="font-bold">{c.client_name || c.case_no || `Case ${c.id}`}</div>
+                            <div className="text-[11px] font-mono opacity-75">{c.case_no}</div>
+                          </div>
+                          <StatusBadge status={c.stage || '01_ENQUIRY'} />
+                        </Link>
+                      ))}
+                    </div>
+                    {casesPage.pager}
+                  </>
                 )}
                 {leads.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="font-bold uppercase tracking-wider text-[10px] text-[#0E6954]">CRM Leads ({leads.length})</div>
-                    {leads.map((l) => (
-                      <Link
-                        key={`l-${l.id}`}
-                        to={`/e/leads/${l.id}`}
-                        className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between items-center hover:border-[#0E6954] border border-transparent"
-                      >
-                        <div>
-                          <div className="font-bold">{l.company || l.lead_no || `Lead ${l.id}`}</div>
-                          <div className="text-[11px] font-mono opacity-75">{l.lead_no}</div>
-                        </div>
-                        <StatusBadge status={l.status || 'New'} />
-                      </Link>
-                    ))}
-                  </div>
+                  <>
+                    <div className="space-y-2">
+                      <div className="font-bold uppercase tracking-wider text-[10px] text-[#0E6954]">CRM Leads ({leads.length})</div>
+                      {leadsPage.rows.map((l) => (
+                        <Link
+                          key={`l-${l.id}`}
+                          to={`/e/leads/${l.id}`}
+                          className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between items-center hover:border-[#0E6954] border border-transparent"
+                        >
+                          <div>
+                            <div className="font-bold">{l.company || l.lead_no || `Lead ${l.id}`}</div>
+                            <div className="text-[11px] font-mono opacity-75">{l.lead_no}</div>
+                          </div>
+                          <StatusBadge status={l.status || 'New'} />
+                        </Link>
+                      ))}
+                    </div>
+                    {leadsPage.pager}
+                  </>
                 )}
               </>
             )}

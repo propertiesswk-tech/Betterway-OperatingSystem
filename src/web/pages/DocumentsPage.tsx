@@ -9,6 +9,7 @@ import { sizeLabel } from '../components/RecordFiles';
 import { CaseDocPreviewModal, type PreviewDocTarget } from '../components/vault/CaseDocPreviewModal';
 import { PageHeader, SectionCard } from '../ui/kit';
 import { useLiveReload } from '../lib/live';
+import { usePaged } from '../components/paging';
 
 // The library's categories (the attachments record in src/shared/entities/platform.ts).
 const CATEGORIES = [
@@ -63,7 +64,7 @@ export function DocumentsPage() {
 
   const load = useCallback(async () => {
     try {
-      const res = await apiGet<{ rows?: LibraryFile[] }>('/api/e/attachments?limit=200');
+      const res = await apiGet<{ rows?: LibraryFile[] }>('/api/e/attachments?limit=1000');
       setDocs(res?.rows || []);
     } catch (err) {
       toast.error(err, 'Could not load the files');
@@ -96,6 +97,7 @@ export function DocumentsPage() {
     if (failed.length) toast.error(failed.join('\n'), failed.length === 1 ? 'A file was not uploaded' : `${failed.length} files were not uploaded`);
     await load();
   }
+  const docsPage = usePaged(docs);
 
   return (
     <div className="space-y-5">
@@ -152,7 +154,7 @@ export function DocumentsPage() {
           {docs.length === 0 ? (
             <div className="py-8 text-center text-[var(--bwos-muted,#5E6B7B)]">No files yet.</div>
           ) : (
-            docs.map((d) => {
+            docsPage.rows.map((d) => {
               const url = `/api/files/${d.id}`;
               const where = LINK_LABELS[String(d.link_entity || 'attachments')] || String(d.link_entity || '').replace(/_/g, ' ');
               return (
@@ -192,6 +194,7 @@ export function DocumentsPage() {
             })
           )}
         </div>
+        {docsPage.pager}
       </SectionCard>
       <CaseDocPreviewModal target={preview} onClose={() => setPreview(null)} />
     </div>

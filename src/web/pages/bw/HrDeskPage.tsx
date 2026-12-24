@@ -13,6 +13,7 @@ import { CommissionSlipForm, SalaryCertificateForm } from '../../components/hr/I
 import type { HrDocumentRow, IssuedDocument, LeaveBalance, LeaveRequest, MyHrDesk, StaffPay } from '../../components/hr/hr-types';
 import { ActionButton, EmptyState, ErrorBox, ModalDialog, PageHeader, SectionCard, SkeletonRows, StatTile, StatusBadge, TabsBar } from '../../ui/kit';
 import { useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
 
 type Tab = 'mine' | 'requests' | 'certificate' | 'slip' | 'documents';
 
@@ -26,26 +27,31 @@ const range = (l: Pick<LeaveRequest, 'from' | 'to'>) => (l.from === l.to ? fmtDa
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 function LeaveList({ rows, showName, onOpen }: { rows: LeaveRequest[]; showName?: boolean; onOpen: (id: number) => void }) {
+  const paged = usePaged(rows);
+
   return (
-    <ul className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]">
-      {rows.map((l) => (
-        <li key={l.id}>
-          <button type="button" onClick={() => onOpen(l.id)} className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left cursor-pointer hover:opacity-80">
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold">
-                {showName ? `${l.employeeName} · ` : ''}
-                {l.type} · {days(l.days)}
+    <>
+      <ul className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]">
+        {paged.rows.map((l) => (
+          <li key={l.id}>
+            <button type="button" onClick={() => onOpen(l.id)} className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left cursor-pointer hover:opacity-80">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">
+                  {showName ? `${l.employeeName} · ` : ''}
+                  {l.type} · {days(l.days)}
+                </span>
+                <span className="block text-xs text-[var(--bwos-muted,#5E6B7B)]">
+                  {range(l)}
+                  {l.approverName ? ` · decided by ${l.approverName}` : ''}
+                </span>
               </span>
-              <span className="block text-xs text-[var(--bwos-muted,#5E6B7B)]">
-                {range(l)}
-                {l.approverName ? ` · decided by ${l.approverName}` : ''}
-              </span>
-            </span>
-            <StatusBadge status={l.status} />
-          </button>
-        </li>
-      ))}
-    </ul>
+              <StatusBadge status={l.status} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {paged.pager}
+    </>
   );
 }
 
@@ -132,33 +138,38 @@ function LeaveDialog({ id, onClose, onChanged }: { id: number; onClose: () => vo
 }
 
 function DocumentList({ rows, onOpen, onCancel }: { rows: HrDocumentRow[]; onOpen: (d: HrDocumentRow) => void; onCancel?: (d: HrDocumentRow) => void }) {
+  const paged = usePaged(rows);
+
   return (
-    <ul className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]">
-      {rows.map((d) => (
-        <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold">
-              {d.kind} · {d.employeeName}
-            </p>
-            <p className="text-xs text-[var(--bwos-muted,#5E6B7B)]">
-              {d.docNo} · {fmtDate(d.issueDate)} · {aed(d.amountAed)} · issued by {d.issuedByName || 'HR'}
-              {d.cancelReason ? ` · cancelled: ${d.cancelReason}` : ''}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {d.status === 'Cancelled' && <StatusBadge status="Cancelled" />}
-            <ActionButton size="sm" onClick={() => onOpen(d)}>
-              Open
-            </ActionButton>
-            {onCancel && d.status === 'Issued' && (
-              <ActionButton size="sm" variant="ghost" onClick={() => onCancel(d)}>
-                Cancel
+    <>
+      <ul className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]">
+        {paged.rows.map((d) => (
+          <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">
+                {d.kind} · {d.employeeName}
+              </p>
+              <p className="text-xs text-[var(--bwos-muted,#5E6B7B)]">
+                {d.docNo} · {fmtDate(d.issueDate)} · {aed(d.amountAed)} · issued by {d.issuedByName || 'HR'}
+                {d.cancelReason ? ` · cancelled: ${d.cancelReason}` : ''}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {d.status === 'Cancelled' && <StatusBadge status="Cancelled" />}
+              <ActionButton size="sm" onClick={() => onOpen(d)}>
+                Open
               </ActionButton>
-            )}
-          </div>
-        </li>
-      ))}
-    </ul>
+              {onCancel && d.status === 'Issued' && (
+                <ActionButton size="sm" variant="ghost" onClick={() => onCancel(d)}>
+                  Cancel
+                </ActionButton>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {paged.pager}
+    </>
   );
 }
 

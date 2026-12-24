@@ -59,8 +59,8 @@ export const commissionsRoutes: FastifyPluginAsync = async app => {
     else need(req, 'finance', 'view')
 
     const rows = isPrivileged
-      ? q.all(`SELECT * FROM agent_commissions WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 300`)
-      : q.all(`SELECT * FROM agent_commissions WHERE deleted_at IS NULL AND advisor_id = ? ORDER BY id DESC LIMIT 300`, user.id)
+      ? q.all(`SELECT * FROM agent_commissions WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 1000`)
+      : q.all(`SELECT * FROM agent_commissions WHERE deleted_at IS NULL AND advisor_id = ? ORDER BY id DESC LIMIT 1000`, user.id)
 
     return {
       ok: true,

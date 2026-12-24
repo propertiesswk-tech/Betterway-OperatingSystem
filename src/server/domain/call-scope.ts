@@ -12,6 +12,8 @@ import { ledUserIds } from './teams'
 export interface CallScope {
   /** Sees every number. */
   all: boolean
+  /** Sees numbers of other people too. */
+  others: boolean
   /** WHERE for cold_calls, with column names that work with and without an alias. */
   where(alias?: string): { sql: string; args: number[] }
   /** The same rule for one row that was already read. */
@@ -24,14 +26,15 @@ const id = (v: unknown): number | null => (v == null ? null : Number(v))
 
 export function callScope(user: SessionUser): CallScope {
   const me = Number(user.id)
-  if (user.party_id) return { all: false, where: () => ({ sql: '1=0', args: [] }), sees: () => false, seesPerson: () => false }
-  if (userHasRbacPermission(user, 'crm.calling_lists_manage')) return { all: true, where: () => ({ sql: '1=1', args: [] }), sees: () => true, seesPerson: () => true }
+  if (user.party_id) return { all: false, others: false, where: () => ({ sql: '1=0', args: [] }), sees: () => false, seesPerson: () => false }
+  if (userHasRbacPermission(user, 'crm.calling_lists_manage')) return { all: true, others: true, where: () => ({ sql: '1=1', args: [] }), sees: () => true, seesPerson: () => true }
 
   const led = ledUserIds(me)
   if (!led.size && !roleSeesTeamDay(user)) {
     // Works on their own numbers: the ones given to them and the ones they added.
     return {
       all: false,
+      others: false,
       where: (alias = '') => {
         const c = alias && `${alias}.`
         return { sql: `(${c}assigned_to = ? OR ${c}owner_id = ? OR ${c}created_by = ?)`, args: [me, me, me] }
@@ -46,6 +49,7 @@ export function callScope(user: SessionUser): CallScope {
   const ids = [...people]
   return {
     all: false,
+    others: ids.length > 1,
     where: (alias = '') => {
       const c = alias && `${alias}.`
       const holder = `COALESCE(${c}assigned_to, ${c}owner_id)`
@@ -61,7 +65,7 @@ export function callScope(user: SessionUser): CallScope {
 }
 
 /** For texts that many people read, such as the daily report: nobody's numbers are named. */
-export const NO_CALLS: CallScope = { all: false, where: () => ({ sql: '1=0', args: [] }), sees: () => false, seesPerson: () => false }
+export const NO_CALLS: CallScope = { all: false, others: false, where: () => ({ sql: '1=0', args: [] }), sees: () => false, seesPerson: () => false }
 
 /** The scope to read somebody's day with; none for the person themselves, who sees all of it. */
 export const dayScope = (viewer: SessionUser, userId: number, calls = callScope(viewer)): CallScope | undefined => (Number(viewer.id) === Number(userId) ? undefined : calls)

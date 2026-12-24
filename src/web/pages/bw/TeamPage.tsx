@@ -38,6 +38,7 @@ import { DocumentPreviewStudio, type StudioDocumentPayload } from '../../compone
 import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 import { roleWord } from '../../../shared/status-words';
 import { useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
 
 interface StaffCaseSummary {
   id: number;
@@ -255,6 +256,7 @@ export function TeamPage() {
 
   const totalActiveCases = dossiers.reduce((s, d) => s + d.activeCasesCount, 0);
   const totalDisbursed = dossiers.reduce((s, d) => s + d.disbursedVolumeAed, 0);
+  const filteredPage = usePaged(filtered, { key: searchQ });
 
   return (
     <CorporatePageTransition className="space-y-5">
@@ -338,7 +340,7 @@ export function TeamPage() {
               />
             </div>
             <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
-              {filtered.map((m) => {
+              {filteredPage.rows.map((m) => {
                 const isSelected = active?.id === m.id;
                 return (
                   <button
@@ -367,6 +369,7 @@ export function TeamPage() {
                 );
               })}
             </div>
+            {filteredPage.pager}
           </SectionCard>
         </div>
 

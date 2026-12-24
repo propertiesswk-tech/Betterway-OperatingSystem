@@ -8,6 +8,7 @@ import { useLiveReload } from '../../lib/live';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { usePaged } from '../../components/paging';
 
 interface WarningRow {
   id: number;
@@ -155,6 +156,8 @@ export function WarningsPage() {
     }
   }
 
+  const paged = usePaged(rows);
+
   if (!manages) {
     return (
       <div className="space-y-5">
@@ -163,8 +166,9 @@ export function WarningsPage() {
           <div className="space-y-3" data-testid="my-warnings">
             {manages === null && <p className="py-4 text-center text-sm text-[var(--bwos-muted,#516075)]">Loading…</p>}
             {manages === false && rows.length === 0 && <p className="py-4 text-center text-sm text-[var(--bwos-muted,#516075)]">You have no warnings or notices.</p>}
-            {rows.map((w) => <MyWarning key={w.id} w={w} onDone={load} />)}
+            {paged.rows.map((w) => <MyWarning key={w.id} w={w} onDone={load} />)}
           </div>
+          {paged.pager}
         </SectionCard>
       </div>
     );
@@ -216,7 +220,7 @@ export function WarningsPage() {
       <SectionCard title={`Warnings (${rows.length})`} actions={<ShieldAlert className="w-4 h-4 text-amber-600" />}>
         <div className="space-y-2 text-xs" data-testid="warning-list">
           {rows.length === 0 && <p className="py-4 text-center text-[var(--bwos-muted,#516075)]">No warnings issued.</p>}
-          {rows.map((w) => (
+          {paged.rows.map((w) => (
             <div key={w.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap justify-between items-center gap-2">
               <div className="min-w-0">
                 <div className="font-bold">
@@ -232,6 +236,7 @@ export function WarningsPage() {
             </div>
           ))}
         </div>
+        {paged.pager}
       </SectionCard>
     </div>
   );

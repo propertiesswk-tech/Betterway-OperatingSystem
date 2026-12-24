@@ -61,7 +61,8 @@ export function parseListParams(query: Record<string, any>): ListParams {
   return {
     q: query.q ? String(query.q) : undefined,
     page: query.page ? Number(query.page) : undefined,
-    pageSize: query.pageSize ? Number(query.pageSize) : undefined,
+    // Many pages ask for `limit`.
+    pageSize: Number(query.pageSize || query.limit) || undefined,
     sort: query.sort ? String(query.sort) : undefined,
     dir: query.dir ? String(query.dir) : undefined,
     filters,

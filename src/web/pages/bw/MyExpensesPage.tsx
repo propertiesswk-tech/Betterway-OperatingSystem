@@ -7,6 +7,7 @@ import { useLiveReload } from '../../lib/live';
 import { useToast } from '../../lib/toast';
 import { AREA, Chips, Field, INPUT, MUTED, Pill, type Tone } from '../../components/staff/bits';
 import { ActionButton, EmptyState, ErrorBox, ModalDialog, PageHeader, SectionCard, SkeletonRows, StatTile, TabsBar } from '../../ui/kit';
+import { usePaged } from '../../components/paging';
 
 type Action = 'approve' | 'reject' | 'claim' | 'pay' | 'cancel' | 'accept' | 'decline' | 'received';
 interface Item {
@@ -80,6 +81,7 @@ export function MyExpensesPage() {
   const rows = all.filter((i) => (who === 'mine' ? i.mine : who === 'todo' ? needsMe(i) : true));
   const mine = data?.company.filter((i) => i.mine) ?? [];
   const total = (status: string[]) => fmtMoney(mine.filter((i) => status.includes(i.status)).reduce((n, i) => n + i.amount, 0), 'AED', 2);
+  const paged = usePaged(rows, { key: `${tab}-${who}` });
 
   return (
     <div className="space-y-5">
@@ -108,24 +110,27 @@ export function MyExpensesPage() {
               <Chips label="Show" value={who} onChange={setWho} options={[{ value: 'all', label: 'All' }, { value: 'todo', label: 'For me to answer', count: all.filter(needsMe).length }, ...(data.seesOthers && tab === 'company' ? [{ value: 'mine' as const, label: 'Only mine' }] : [])]} />
             </div>
             {rows.length ? (
-              <ul className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]" data-testid="expense-list">
-                {rows.map((i) => (
-                  <li key={`${i.kind}-${i.id}`} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                    <div className="min-w-0 flex-1 basis-60">
-                      <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{fmtMoney(i.amount, 'AED', 2)} <span className="font-normal">{i.description}</span></div>
-                      <div className={`text-xs ${MUTED}`}>{[fmtDate(i.date), i.category, i.kind === 'staff' ? `${i.from} asks ${i.to}` : i.from, i.no].filter(Boolean).join(' · ')}</div>
-                      {i.reply ? <div className="mt-1 text-xs">Answer: {i.reply}</div> : null}
-                      {i.receipt ? <a href={`/api/v1/expenses/${i.kind}/${i.id}/receipt`} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0E6954] hover:underline"><Paperclip className="w-3.5 h-3.5" />Open receipt</a> : <span className={`mt-1 block text-xs ${MUTED}`}>No receipt added</span>}
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <Pill tone={TONE[i.status] ?? 'slate'}>{i.status}</Pill>
-                      {i.actions.map((a) => (
-                        <ActionButton key={a} size="sm" variant={ACTION[a].variant} onClick={() => (ACTION[a].ask ? setAsking({ item: i, action: a }) : void act(i, a))}>{ACTION[a].label}</ActionButton>
-                      ))}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]" data-testid="expense-list">
+                  {paged.rows.map((i) => (
+                    <li key={`${i.kind}-${i.id}`} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                      <div className="min-w-0 flex-1 basis-60">
+                        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{fmtMoney(i.amount, 'AED', 2)} <span className="font-normal">{i.description}</span></div>
+                        <div className={`text-xs ${MUTED}`}>{[fmtDate(i.date), i.category, i.kind === 'staff' ? `${i.from} asks ${i.to}` : i.from, i.no].filter(Boolean).join(' · ')}</div>
+                        {i.reply ? <div className="mt-1 text-xs">Answer: {i.reply}</div> : null}
+                        {i.receipt ? <a href={`/api/v1/expenses/${i.kind}/${i.id}/receipt`} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0E6954] hover:underline"><Paperclip className="w-3.5 h-3.5" />Open receipt</a> : <span className={`mt-1 block text-xs ${MUTED}`}>No receipt added</span>}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <Pill tone={TONE[i.status] ?? 'slate'}>{i.status}</Pill>
+                        {i.actions.map((a) => (
+                          <ActionButton key={a} size="sm" variant={ACTION[a].variant} onClick={() => (ACTION[a].ask ? setAsking({ item: i, action: a }) : void act(i, a))}>{ACTION[a].label}</ActionButton>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {paged.pager}
+              </>
             ) : <EmptyState icon={<Receipt className="w-5 h-5" />} title="Nothing here" description={tab === 'company' ? 'Add what you spent for the company and send it for approval.' : 'Ask a colleague for money they owe you, for example a shared taxi.'} />}
           </SectionCard>
         </>

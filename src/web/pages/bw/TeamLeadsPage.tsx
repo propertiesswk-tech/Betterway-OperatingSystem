@@ -8,6 +8,7 @@ import { useMeta } from '../../lib/meta';
 import { isLiveReload, useLiveReload } from '../../lib/live';
 import { Chips, dayLabel, INPUT, MUTED, Pill, TH, TR } from '../../components/staff/bits';
 import { ActionButton, EmptyState, ErrorBox, PageHeader, SectionCard, SkeletonRows, TabsBar } from '../../ui/kit';
+import { Pager } from '../../components/paging';
 
 interface Row {
   id: number;
@@ -121,13 +122,7 @@ export function TeamLeadsPage() {
             </table>
           </div>
         ) : null}
-        {data && data.pages > 1 ? (
-          <div className="mt-3 flex items-center justify-between gap-2 text-xs">
-            <ActionButton size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</ActionButton>
-            <span>Page {data.page} of {data.pages}</span>
-            <ActionButton size="sm" disabled={page >= data.pages} onClick={() => setPage((p) => p + 1)}>Next</ActionButton>
-          </div>
-        ) : null}
+        {data ? <Pager page={data.page} size={50} total={data.total} onPage={setPage} /> : null}
       </SectionCard>
     </div>
   );

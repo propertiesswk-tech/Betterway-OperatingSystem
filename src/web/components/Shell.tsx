@@ -48,6 +48,7 @@ import {
   type SidebarFolderSection,
 } from '../bw/nav';
 import { PENDING_DECISIONS_EVENT, fetchPendingDecisions } from '../lib/ownerDecisions';
+import { BackToTop } from './paging';
 
 /** v2: the folders were rebuilt around the pipeline, so earlier open/closed states no longer apply. */
 const SIDEBAR_FOLDERS_STORAGE_KEY = 'bwos:sidebar-folders:v2';
@@ -745,6 +746,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div className="flex-1 min-w-0 max-w-[1600px] w-full mx-auto">{children}</div>
             <CorporateFooterBar />
           </main>
+          <BackToTop />
         </div>
       </div>
 

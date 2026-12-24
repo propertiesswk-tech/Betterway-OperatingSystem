@@ -40,6 +40,7 @@ import { OwnerStaffManager } from '../../components/admin/OwnerStaffManager';
 import { fetchPendingDecisions, type OwnerDecisionItem } from '../../lib/ownerDecisions';
 import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 import { isLiveReload, useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
 
 type OwnerTab =
   | 'day_matrix'
@@ -567,6 +568,12 @@ export function OwnerSuitePage() {
   const inVat = Number(boxes.box9_recoverableInputVatAed || 0);
   const netVat = Number(boxes.box14_netVatPayableAed ?? outVat - inVat);
 
+  const fieldSessionsPage = usePaged(fieldSessions);
+  const dossiersPage = usePaged(dossiers, { size: 10 });
+  const privacyJobsPage = usePaged(privacyJobs);
+  const approvalsPage = usePaged(approvals, { size: 10 });
+  const invoiceableCasesPage = usePaged(invoiceableCases, { size: 10 });
+
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
@@ -820,7 +827,7 @@ export function OwnerSuitePage() {
               {fieldSessions.length === 0 ? (
                 <div className="py-4 text-[var(--bwos-muted,#516075)]">No field visits recorded yet. Log a branch or property visit above.</div>
               ) : (
-                fieldSessions.slice(0, 20).map((s) => (
+                fieldSessionsPage.rows.map((s) => (
                   <div key={String(s.id)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       {photoProofs[String(s.id)] ? (
@@ -843,6 +850,7 @@ export function OwnerSuitePage() {
                 ))
               )}
             </div>
+            {fieldSessionsPage.pager}
           </SectionCard>
         </div>
       )}
@@ -909,7 +917,7 @@ export function OwnerSuitePage() {
                 </CorporateActionButton>
               </form>
               <div className="space-y-2 text-xs">
-                {dossiers.slice(0, 6).map((d, i) => (
+                {dossiersPage.rows.map((d, i) => (
                   <div key={String(d.id || i)} className="p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between">
                     <div>
                       <div className="font-bold">{String(d.dossier_no || '')} — {String(d.title || 'Closing Dossier')}</div>
@@ -919,6 +927,7 @@ export function OwnerSuitePage() {
                   </div>
                 ))}
               </div>
+              {dossiersPage.pager}
             </SectionCard>
 
             <SectionCard title="Log Trustee Manager's Cheque">
@@ -1036,7 +1045,7 @@ export function OwnerSuitePage() {
               {invoiceableCases.length === 0 ? (
                 <div className="text-[var(--bwos-muted,#516075)] py-3">No active mortgage cases available yet. Use the direct generator above.</div>
               ) : (
-                invoiceableCases.slice(0, 10).map((c) => {
+                invoiceableCasesPage.rows.map((c) => {
                   const ref = String(c.permanent_ref || c.case_no || `CASE-${c.id}`);
                   const estFee = Math.round(((c.loanAmountAed || 0) * (Number(invDsaPct) || 0.85)) / 100);
                   return (
@@ -1063,6 +1072,7 @@ export function OwnerSuitePage() {
                 })
               )}
             </div>
+            {invoiceableCasesPage.pager}
           </SectionCard>
         </div>
       )}
@@ -1272,7 +1282,7 @@ export function OwnerSuitePage() {
               </label>
             </form>
             <div className="space-y-2 text-xs">
-              {privacyJobs.map((p, i) => (
+              {privacyJobsPage.rows.map((p, i) => (
                 <div key={String(p.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between">
                   <div>
                     <div className="font-bold">
@@ -1287,6 +1297,7 @@ export function OwnerSuitePage() {
                 </div>
               ))}
             </div>
+            {privacyJobsPage.pager}
           </SectionCard>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1311,7 +1322,7 @@ export function OwnerSuitePage() {
                 </CorporateActionButton>
               </form>
               <div className="space-y-2 text-xs">
-                {approvals.slice(0, 6).map((s, i) => (
+                {approvalsPage.rows.map((s, i) => (
                   <div key={String(s.id || i)} className="p-2.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between">
                     <div>
                       <div className="font-bold">{String(s.document_title || 'Seal Request')}</div>
@@ -1321,6 +1332,7 @@ export function OwnerSuitePage() {
                   </div>
                 ))}
               </div>
+              {approvalsPage.pager}
             </SectionCard>
 
             <SectionCard title="Waiting for both Owners">

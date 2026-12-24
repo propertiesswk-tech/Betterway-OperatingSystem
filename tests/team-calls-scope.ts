@@ -61,6 +61,7 @@ try {
     }
     const free = [number('Free One', null), number('Free Two', null)]
     const of = { manager: number('Mia', manager), ops: number('Ola', ops), a1: number('Ann', a1), a2: number('Bob', a2), it: number('Ivy', it), hr: number('Hal', hr) }
+    const people = { manager, ops, a1, a2, it, hr }
     const everything = [...free, ...Object.values(of)].sort((x, y) => x - y)
 
     /** Every screen and download that shows numbers must agree on the same rows, totals and search results. */
@@ -71,9 +72,21 @@ try {
         const r = (await call(who, 'GET', `/api/v1/cold-calling${query}`)).json
         assert.deepEqual([ids(r.rows), r.total, r.summary.total, r.summary.newCount], [expected, want.length, want.length, want.length], `${label}: call sheet ${query}`)
       }
-      for (const query of ['?pageSize=100', '?pageSize=100&q=sheetrow']) {
+      for (const query of ['?pageSize=100', '?limit=100', '?pageSize=100&q=sheetrow']) {
         const r = (await call(who, 'GET', `/api/e/cold_calls${query}`)).json
         assert.deepEqual([ids(r.rows), r.total], [expected, want.length], `${label}: records ${query}`)
+      }
+      // "My numbers" and "My team's numbers" split the same rows, on every page of the list, and never show another one.
+      const own = expected.filter(id => id === Object.entries(of).find(([k]) => people[k as keyof typeof of].id === who.id)?.[1])
+      const given = expected.filter(id => !own.includes(id) && !free.includes(id))
+      for (const [whose, rows] of [['mine', own], ['team', given]] as const) {
+        const seen: Row[] = []
+        for (let page = 1; page <= Math.max(1, rows.length); page++) {
+          const r = (await call(who, 'GET', `/api/v1/cold-calling?whose=${whose}&size=1&page=${page}`)).json
+          assert.deepEqual([r.total, r.summary.total, r.pages, r.size, r.seesOthers], [rows.length, rows.length, Math.max(1, rows.length), 1, want.length > 1], `${label}: ${whose}, page ${page}`)
+          seen.push(...r.rows)
+        }
+        assert.deepEqual(ids(seen), rows, `${label}: ${whose}`)
       }
       const looked = await call(who, 'GET', '/api/e/cold_calls/lookup?limit=100&q=sheetrow')
       assert.deepEqual(ids(looked.json.items), expected, `${label}: lookup`)

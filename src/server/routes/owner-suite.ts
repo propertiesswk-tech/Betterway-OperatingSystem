@@ -485,7 +485,7 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/owner-suite/closing-dossiers', async req => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Closing forensic dossiers are restricted to Co-Owners')
-    const rows = q.all(`SELECT * FROM closing_forensic_dossiers WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 200`)
+    const rows = q.all(`SELECT * FROM closing_forensic_dossiers WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 1000`)
     return { ok: true, dossiers: rows }
   })
 
