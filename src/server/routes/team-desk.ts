@@ -260,8 +260,9 @@ export const teamDeskRoutes: FastifyPluginAsync = async app => {
     const people = visibleStaff(viewer)
     const chosen = Number(qs.person) || 0
     if (chosen && !people.some(p => Number(p.id) === chosen)) throw forbidden('This person is not in your team')
-    const ids = chosen ? [chosen] : people.map(p => Number(p.id))
-    const marks = ids.map(() => '?').join(',')
+    // `others`: their people without the manager's own leads and numbers.
+    const ids = chosen ? [chosen] : people.map(p => Number(p.id)).filter(id => qs.person !== 'others' || id !== Number(viewer.id))
+    const marks = ids.map(() => '?').join(',') || 'NULL'
     const names = new Map(people.map(p => [Number(p.id), p.name]))
     const kind = qs.kind === 'numbers' ? 'numbers' : 'leads'
     const state = ['new', 'contacted', 'overdue'].includes(String(qs.state)) ? String(qs.state) : 'all'
