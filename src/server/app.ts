@@ -19,6 +19,7 @@ import { friendlyValidation, publicErrorText } from './lib/friendly-errors'
 import { seesSystemDetails } from '../shared/bw-staff-access'
 import { isPrivateIp } from './lib/net-guard'
 import { assertRbacPermission, resolveRequiredApiPermission } from './lib/rbac-enforce'
+import { withShareCard } from './lib/share-card'
 import {
   getCloudflareEdgeSecret,
   isProdEnv,
@@ -852,7 +853,9 @@ export async function buildApp(
       const indexFile = path.join(staticRoot, 'index.html')
       if (fs.existsSync(indexFile)) {
         reply.header('content-type', 'text/html; charset=utf-8')
-        return fs.readFileSync(indexFile, 'utf8')
+        // The Cloudflare Worker in front replaces Host and passes the address the visitor used in X-Forwarded-Host.
+        const host = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+        return withShareCard(fs.readFileSync(indexFile, 'utf8'), req.url, host)
       }
       return reply.code(404).send({ error: 'Not found' })
     })

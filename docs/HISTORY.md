@@ -6,6 +6,10 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **A picture when a Hub or OS link is shared:**
+  - **Complete picture address** (`index.html`, `public/privacy.html`, `public/legal.html`): the picture was named by a relative address, which WhatsApp, Facebook and LinkedIn ignore, so shared links showed no picture. The general title and text no longer say *Business Workspace*, because clients receive these links too.
+  - **A card for each kind of link** (`src/server/lib/share-card.ts`): the server puts the client, the partner or the general Hub card in the page, from `?for=`, `?invite=`, `?ref=`, the path and the `X-Forwarded-Host` header that the Cloudflare Worker sends. The pictures are `public/brand/share-*.jpg`.
+  - **Tests:** more checks in `tests/brand-governance.ts`.
 - **Managers can show only their own leads:**
   - **Leads** (`/crm`): *All*, *My leads* and *My team’s leads* above the tabs, for the Owners, HR, the Office Admin and the managers. The choice applies to every list and number about leads on the page and stays when a lead is opened and closed again (`?show=mine`, `?show=team`). The leads come from the server for the chosen people, so older ones are found too.
   - **Team Leads** (`/team-leads`): *Everyone*, *Only mine* and *My team’s*, for leads and for calling numbers (`GET /api/v1/team-leads?person=others`).

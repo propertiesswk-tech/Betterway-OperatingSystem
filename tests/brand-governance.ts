@@ -36,6 +36,7 @@ import { config } from '../src/server/config'
 import { pgConnectionOptions } from '../src/server/pgbridge'
 import { fromCents, parseCsv, r2, toCents, toCsv } from '../src/server/util'
 import { isBlockedHostname, isPrivateIp } from '../src/server/lib/net-guard'
+import { withShareCard } from '../src/server/lib/share-card'
 import { friendlyValidation } from '../src/server/lib/friendly-errors'
 import { BwEmblem, BwLogo } from '../src/web/components/BwBrand'
 import { BRAND, BRAND_VERSION } from '../src/web/lib/brand'
@@ -300,6 +301,27 @@ assert.equal(logoEl.props.alt, 'Betterway Mortgages')
 assert.ok(String(logoEl.props.src).startsWith('/brand/betterway-logo-horizontal-light-transparent.svg'))
 const emblemEl = BwEmblem({ tone: 'dark' })
 assert.ok(String(emblemEl.props.src).startsWith('/brand/betterway-icon.svg'))
+
+// Links shared on WhatsApp and social media: every page names a complete picture address, and the picture exists.
+{
+  const HUB = 'hub.betterwaymortgages.ae'
+  const cases: [string, string, string][] = [
+    ['/', HUB, 'share-hub'],
+    ['/?for=client&do=apply&ref=BW-1', HUB, 'share-client'],
+    ['/?for=partner&do=apply&invite=X', HUB, 'share-partner'],
+    ['/?invite=X', HUB, 'share-partner'],
+    ['/portal', 'os.betterwaymortgages.ae', 'share-client'],
+    ['/partner-portal', 'os.betterwaymortgages.ae', 'share-partner'],
+    ['/card/someone?for=client', 'os.betterwaymortgages.ae', 'share-os'],
+  ]
+  for (const [url, host, card] of cases) {
+    const html = withShareCard(readText('index.html'), url, host)
+    const image = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] ?? ''
+    assert.match(image, new RegExp(`^https://(hub|os)\\.betterwaymortgages\\.ae/brand/${card}\\.jpg$`), `${host}${url}`)
+    assert.ok(fs.statSync(path.join(ROOT, 'public', new URL(image).pathname)).size < 300_000, `${card} is too big for WhatsApp`)
+  }
+  for (const page of ['public/legal.html', 'public/privacy.html']) assert.match(readText(page), /og:image" content="https:\/\//, page)
+}
 
 // 7. Zero Forbidden Leakage Across All New/Transplanted Files
 const filesToScan = [
