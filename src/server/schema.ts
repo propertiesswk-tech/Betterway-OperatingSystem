@@ -1768,6 +1768,21 @@ export const MIGRATIONS: { id: string; sql: string; needs?: string }[] = [
     );
   `,
   },
+  {
+    id: '034_amortization_sheets',
+    sql: `
+    CREATE TABLE IF NOT EXISTS amortization_sheets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_amortization_sheets_user ON amortization_sheets(user_id, deleted_at, updated_at);
+    `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */

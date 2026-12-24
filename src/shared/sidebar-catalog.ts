@@ -154,6 +154,7 @@ export const SIDEBAR_CATALOG: readonly SidebarCatalogFolder[] = [
       { id: 'sb-ts-pdf-ocr', label: 'PDF & Scan Tools', path: '/document-tools', description: 'Merge, split and watermark PDFs; read IDs and IBANs from images.', keywords: ['merge', 'split', 'ocr', 'scan'] },
       { id: 'sb-ac-files-esign', label: 'All Files & E-Signatures', path: '/documents', description: 'Every uploaded file and e-signature in one place.' },
       { id: 'sb-ts-calculators', label: 'Mortgage Calculators', path: '/calculators', description: 'EMI, DLD fees, buy-out, equity release and more.', keywords: ['emi', 'dld', 'calculator'] },
+      { id: 'sb-ts-amortization', label: 'Amortization Sheet', path: '/amortization', description: 'Every monthly payment for three banks side by side, with buying costs. Change it, save it, print it or open it in Excel.', keywords: ['amortization', 'schedule', 'excel', 'emi', 'loan', 'bank'] },
       { id: 'sb-ts-ai', label: 'AI Assistant', path: '/ai', description: 'AI assistant with client details masked.', keywords: ['ai', 'copilot', 'translate'] },
       { id: 'sb-ts-lists', label: 'My Lists', path: '/lists', description: 'Your own trackers, such as bank RM contacts.' },
       { id: 'sb-ts-mobile', label: 'Mobile Apps', path: '/mobile-apps', description: 'Install the Betterway OS and Inside phone apps.' },

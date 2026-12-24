@@ -13,6 +13,7 @@ const SUITES = auditOnly
       'tests/brand-governance.ts',
       'tests/cbuae-mortgage-math.ts',
       'tests/studio-recalc.ts',
+      'tests/amortization-sheet.ts',
       'tests/statement-analysis.ts',
       'tests/statement-layouts.ts',
       'tests/cto-and-bank-forms-api.ts',

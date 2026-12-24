@@ -111,6 +111,7 @@ const MobileAppsPage = lazy(() => import('./pages/bw/MobileAppsPage').then((m) =
 const RecycleBinPage = lazy(() => import('./pages/bw/RecycleBinPage').then((m) => ({ default: m.RecycleBinPage })));
 const MarketPage = lazy(() => import('./pages/bw/MarketPage').then((m) => ({ default: m.MarketPage })));
 const WithdrawalsPage = lazy(() => import('./pages/bw/WithdrawalsPage').then((m) => ({ default: m.WithdrawalsPage })));
+const AmortizationSheetPage = lazy(() => import('./pages/bw/AmortizationSheetPage').then((m) => ({ default: m.AmortizationSheetPage })));
 const DocumentToolsPage = lazy(() => import('./pages/bw/DocumentToolsPage').then((m) => ({ default: m.DocumentToolsPage })));
 const BankFormsPage = lazy(() => import('./pages/bw/BankFormsPage').then((m) => ({ default: m.BankFormsPage })));
 const ReceptionQrPosterPage = lazy(() => import('./pages/bw/ReceptionQrPosterPage').then((m) => ({ default: m.ReceptionQrPosterPage })));
@@ -404,6 +405,7 @@ export function App() {
           <Route path="/social-media" element={<WrappedShellRoute><SocialMediaPage /></WrappedShellRoute>} />
           <Route path="/roles" element={<WrappedShellRoute><AdminRoute><AdminRolesPage /></AdminRoute></WrappedShellRoute>} />
           <Route path="/documents" element={<WrappedShellRoute><DocumentsPage /></WrappedShellRoute>} />
+          <Route path="/amortization" element={<WrappedShellRoute><AmortizationSheetPage /></WrappedShellRoute>} />
           <Route path="/documents-tools" element={<WrappedShellRoute><DocumentToolsPage /></WrappedShellRoute>} />
           <Route path="/document-tools" element={<WrappedShellRoute><DocumentToolsPage /></WrappedShellRoute>} />
           <Route path="/bank-forms" element={<WrappedShellRoute><BankFormsPage /></WrappedShellRoute>} />

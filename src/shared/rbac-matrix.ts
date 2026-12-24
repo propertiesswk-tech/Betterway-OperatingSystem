@@ -817,6 +817,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   // The whole library: Operations and managers open a case's files on the case itself.
   'sb-ac-files-esign': ['finance.statements_view', 'governance.hr_360_dossiers'],
   'sb-ts-calculators': 'mortgage.calculators_access',
+  'sb-ts-amortization': 'tools.document_word_pdf_studio',
   'sb-ts-ai': 'tools.ai_copilot',
   'sb-ts-lists': ['crm.leads_create_edit', 'tools.document_word_pdf_studio'],
   'sb-ts-mobile': 'tools.mobile_app_downloads',
@@ -913,6 +914,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<{ prefix: string; permission: Rbac
   { prefix: '/studio', permission: 'tools.document_studio_templates' },
   { prefix: '/documents-tools', permission: 'tools.document_word_pdf_studio' },
   { prefix: '/document-tools', permission: 'tools.document_word_pdf_studio' },
+  { prefix: '/amortization', permission: 'tools.document_word_pdf_studio' },
   { prefix: '/bank-forms', permission: 'tools.document_word_pdf_studio' },
   { prefix: '/documents', permission: ['finance.statements_view', 'governance.hr_360_dossiers'] },
   { prefix: '/utilities/word', permission: 'tools.document_word_pdf_studio' },

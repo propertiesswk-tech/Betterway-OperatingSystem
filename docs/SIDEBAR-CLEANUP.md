@@ -71,7 +71,7 @@ Items below were taken off the sidebar, the `/home` launcher, Ctrl+K and *New*. 
 3. **Company Operations:** Decisions (Owners), Company Overview (Owners), Dashboard, Reports, Calendar, Betterway Inside, Team Meetings, Automations, Partner Agents, Website, Social Media, Agreements, Company Records, Delete Requests
 4. **HR & Team:** Staff & Salaries, Leave & HR Documents, Positions, Attendance Sheet, Pay Salaries, Attendance QR, Bank & Client Visits, Warnings & Notices, Company & Staff Documents, New Staff Guide & Brand Files, Digital Business Cards, Mortgage Academy
 5. **Accounts & Compliance:** Tax Invoices, Invoice Design, Receipts, Payments, Bills, Expenses & Petty Cash, Bank Statement Matching, Profit & Loss and VAT, Owner Withdrawals (Owners), Client Checks (KYC / AML)
-6. **Tools:** Letters & Templates, Write a Letter, PDF & Scan Tools, All Files & E-Signatures, Mortgage Calculators, AI Assistant, My Lists, Mobile Apps
+6. **Tools:** Letters & Templates, Write a Letter, PDF & Scan Tools, All Files & E-Signatures, Mortgage Calculators, Amortization Sheet, AI Assistant, My Lists, Mobile Apps
 7. **Settings:** Company Settings, Staff Accounts, Roles & Access, Integrations, Change the Layout, Backups & Excel Export, Change History
 
 Each role sees only the desks its permissions open.

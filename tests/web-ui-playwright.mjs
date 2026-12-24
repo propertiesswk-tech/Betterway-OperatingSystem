@@ -491,6 +491,7 @@ try {
   const wave3Checks = [
     { path: '/word-studio', expectText: 'Write a Letter' },
     { path: '/document-tools', expectText: 'Merge PDFs' },
+    { path: '/amortization', expectText: 'Costs of buying' },
     { path: '/utilities', expectText: 'Excel Backup & Brochures' },
     { path: '/utilities?tab=brochure', expectText: '24-Bank APL Catalog' },
     { path: '/digital-cards', expectText: 'Digital Business Cards' },
@@ -627,6 +628,7 @@ try {
     '/studio',
     '/word-studio',
     '/document-tools',
+    '/amortization',
     '/utilities',
     '/digital-cards',
     '/invoice-designer',
