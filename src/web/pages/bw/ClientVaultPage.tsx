@@ -30,6 +30,9 @@ import { PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../../ui/kit
 import type { CaseLoginDoc, CaseLoginItem } from './CoordinatorPage';
 import { documentOwnerLabel, documentOwnerTabs } from '../../lib/applicants';
 import { isLiveReload, useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
+import { useWhose, WhoseChips } from '../../components/staff/whose';
+import { getCaseLoginScope } from '@shared/bw-staff-access';
 
 function getRecencyLabel(docName: string): string {
   const lower = docName.toLowerCase();
@@ -48,6 +51,8 @@ function getRecencyLabel(docName: string): string {
 
 export function ClientVaultPage() {
   const { user } = useMeta();
+  const whose = useWhose(getCaseLoginScope(user) !== 'CREATOR_ONLY');
+  const { holders } = whose;
   const toast = useToast();
   const [cases, setCases] = useState<CaseLoginItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,7 +72,7 @@ export function ClientVaultPage() {
   const loadCases = useCallback(async () => {
     if (!isLiveReload()) setLoading(true);
     try {
-      const res = await apiGet<{ ok?: boolean; caseLogins?: CaseLoginItem[] }>('/api/v1/case-logins');
+      const res = await apiGet<{ ok?: boolean; caseLogins?: CaseLoginItem[] }>('/api/v1/case-logins?limit=500');
       const list = Array.isArray(res?.caseLogins) ? res.caseLogins : [];
       setCases(list);
       setSelectedCaseId((prev) => (prev && list.some((c) => String(c.id) === String(prev)) ? prev : list[0]?.id ?? null));
@@ -105,7 +110,9 @@ export function ClientVaultPage() {
 
   const filteredCases = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const people = holders === null ? null : new Set(holders.split(','));
     return enrichedCases.filter((c) => {
+      if (people && !people.has(String(c.createdByUserId)) && !people.has(String(c.coordinatorUserId))) return false;
       if (completionFilter === 'incomplete' && c.completionPct >= 100) return false;
       if (completionFilter === 'ready' && c.completionPct < 100) return false;
       if (!q) return true;
@@ -116,7 +123,7 @@ export function ClientVaultPage() {
         (c.propertyDetails?.community || '').toLowerCase().includes(q)
       );
     });
-  }, [enrichedCases, search, completionFilter]);
+  }, [enrichedCases, search, completionFilter, holders]);
 
   const activeCase = useMemo(
     () => enrichedCases.find((c) => String(c.id) === String(selectedCaseId)) || filteredCases[0] || null,
@@ -226,6 +233,7 @@ export function ClientVaultPage() {
       },
     });
   }
+  const filteredCasesPage = usePaged(filteredCases, { size: 20, key: `${completionFilter}|${search}|${whose.whose}`, open: selectedCaseId });
 
   return (
     <CorporatePageTransition className="space-y-5">
@@ -264,6 +272,7 @@ export function ClientVaultPage() {
         {/* Left Searchable Case Selector */}
         <SectionCard title="Case Folders (BW-REF)" className="lg:col-span-4">
           <div className="space-y-2.5 mb-3 text-xs">
+            <WhoseChips state={whose} what="cases" />
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
               <input
@@ -300,40 +309,43 @@ export function ClientVaultPage() {
           ) : filteredCases.length === 0 ? (
             <div className="p-6 text-center text-xs opacity-70">No cases match your filter.</div>
           ) : (
-            <div className="space-y-2 max-h-[38rem] overflow-y-auto pr-1 text-xs">
-              {filteredCases.map((c) => {
-                const isSel = activeCase && String(c.id) === String(activeCase.id);
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setSelectedCaseId(String(c.id))}
-                    className={`w-full text-left p-3 rounded-xl border transition cursor-pointer space-y-1.5 ${
-                      isSel
-                        ? 'bg-[#070E1A] text-white border-[#D7B158]'
-                        : 'bg-[var(--bwos-surface-2,#F6F4EF)] border-[var(--bwos-border,rgba(7,14,26,0.08))] hover:border-[#0E6954]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#D7B158]/20 text-[#8A6518] dark:text-[#D7B158]">
-                        {c.refId}
-                      </span>
-                      <span className="font-mono font-bold text-[11px]">{c.completionPct}%</span>
-                    </div>
-                    <div className="font-bold text-sm truncate">{c.mainApplicant?.fullName || 'Borrower'}</div>
-                    <div className="text-[10.5px] opacity-75 truncate">
-                      {c.createdByName || 'Advisor'} · {c.propertyDetails?.community || 'Dubai'}
-                    </div>
-                    <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
-                      <div
-                        className="h-full bg-gradient-to-r from-[#0E6954] to-[#D7B158]"
-                        style={{ width: `${c.completionPct}%` }}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <>
+              <div className="space-y-2 max-h-[38rem] overflow-y-auto pr-1 text-xs">
+                {filteredCasesPage.rows.map((c) => {
+                  const isSel = activeCase && String(c.id) === String(activeCase.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedCaseId(String(c.id))}
+                      className={`w-full text-left p-3 rounded-xl border transition cursor-pointer space-y-1.5 ${
+                        isSel
+                          ? 'bg-[#070E1A] text-white border-[#D7B158]'
+                          : 'bg-[var(--bwos-surface-2,#F6F4EF)] border-[var(--bwos-border,rgba(7,14,26,0.08))] hover:border-[#0E6954]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#D7B158]/20 text-[#8A6518] dark:text-[#D7B158]">
+                          {c.refId}
+                        </span>
+                        <span className="font-mono font-bold text-[11px]">{c.completionPct}%</span>
+                      </div>
+                      <div className="font-bold text-sm truncate">{c.mainApplicant?.fullName || 'Borrower'}</div>
+                      <div className="text-[10.5px] opacity-75 truncate">
+                        {c.createdByName || 'Advisor'} · {c.propertyDetails?.community || 'Dubai'}
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-[#0E6954] to-[#D7B158]"
+                          style={{ width: `${c.completionPct}%` }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {filteredCasesPage.pager}
+            </>
           )}
         </SectionCard>
 

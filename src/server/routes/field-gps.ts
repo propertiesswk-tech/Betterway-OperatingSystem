@@ -107,8 +107,8 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
     const role = resolveBwRole(user)
     const canSeeAll = isOwnerBwUser(user) || role === 'OPERATIONS_MANAGER' || role === 'TEAM_MANAGER' || role === 'HR_MANAGER'
     const rows = canSeeAll
-      ? q.all(`SELECT * FROM field_sessions WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 200`)
-      : q.all(`SELECT * FROM field_sessions WHERE deleted_at IS NULL AND user_id = ? ORDER BY id DESC LIMIT 100`, user.id)
+      ? q.all(`SELECT * FROM field_sessions WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 1000`)
+      : q.all(`SELECT * FROM field_sessions WHERE deleted_at IS NULL AND user_id = ? ORDER BY id DESC LIMIT 1000`, user.id)
     return { ok: true, sessions: rows }
   })
 

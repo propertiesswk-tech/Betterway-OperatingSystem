@@ -8,6 +8,7 @@ import { useLiveReload } from '../../../lib/live';
 import { useToast } from '../../../lib/toast';
 import { AREA, Field, INPUT, MUTED, Pill, type Tone } from '../../../components/staff/bits';
 import { ActionButton, EmptyState, ErrorBox, ModalDialog, SectionCard, SkeletonRows } from '../../../ui/kit';
+import { usePaged } from '../../../components/paging';
 
 interface Report {
   id: number;
@@ -47,27 +48,32 @@ export function ReportsPanel({ openId, onOpen, onOpenPerson }: { openId: number 
   useLiveReload(load, ['team']);
   const open = data?.reports.find((r) => r.id === openId) ?? null;
 
+  const reportsPage = usePaged(data?.reports);
+
   if (error) return <ErrorBox message={error} onRetry={() => void load()} />;
   if (!data) return <SkeletonRows rows={5} />;
   return (
     <SectionCard title={data.owner ? 'Reports from managers' : 'Reports you sent'}>
       {data.reports.length ? (
-        <ul className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]" data-testid="staff-reports">
-          {data.reports.map((r) => (
-            <li key={r.id}>
-              <button type="button" onClick={() => onOpen(r.id)} className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left cursor-pointer hover:opacity-80">
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{r.name} · {r.concern}</span>
-                  <span className={`block text-xs ${MUTED}`}>{fmtDate(r.from)} to {fmtDate(r.to)} · from {r.reportedBy} on {fmtDateTime(r.at)}</span>
-                </span>
-                <span className="flex flex-wrap gap-1.5">
-                  {r.decision ? <Pill tone="navy">{r.decision}</Pill> : null}
-                  <Pill tone={STATUS_TONE[r.status] ?? 'slate'}>{data.owner && r.status === 'Sent to Owners' ? 'Waiting for you' : r.status}</Pill>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]" data-testid="staff-reports">
+            {reportsPage.rows.map((r) => (
+              <li key={r.id}>
+                <button type="button" onClick={() => onOpen(r.id)} className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left cursor-pointer hover:opacity-80">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{r.name} · {r.concern}</span>
+                    <span className={`block text-xs ${MUTED}`}>{fmtDate(r.from)} to {fmtDate(r.to)} · from {r.reportedBy} on {fmtDateTime(r.at)}</span>
+                  </span>
+                  <span className="flex flex-wrap gap-1.5">
+                    {r.decision ? <Pill tone="navy">{r.decision}</Pill> : null}
+                    <Pill tone={STATUS_TONE[r.status] ?? 'slate'}>{data.owner && r.status === 'Sent to Owners' ? 'Waiting for you' : r.status}</Pill>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {reportsPage.pager}
+        </>
       ) : (
         <EmptyState icon={<Flag className="w-5 h-5" />} title="No reports yet" description="Open a person in Team today and choose “Report to the Owners”. The report and its answer then show here." />
       )}

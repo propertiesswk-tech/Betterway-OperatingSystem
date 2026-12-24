@@ -9,6 +9,7 @@ import { useToast } from '../../../lib/toast';
 import { addDays, AREA, Chips, count, dayLabel, dubaiTime, Field, INPUT, KIND_LABEL, lineFor, MUTED, Pill, PLAN_LABEL, type PlanState, TH, TR, workSummary } from '../../../components/staff/bits';
 import { AskDialog, PipelineCard } from './FollowUp';
 import { ActionButton, ErrorBox, ModalDialog, PageHeader, SectionCard, SkeletonRows, StatTile } from '../../../ui/kit';
+import { usePaged } from '../../../components/paging';
 
 interface Plan {
   id: string;
@@ -84,7 +85,6 @@ export function PersonActivity({ userId, onBack, onReported, onOpenQuestion }: {
   const [data, setData] = useState<Activity | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [type, setType] = useState('all');
-  const [shown, setShown] = useState(60);
   const [reporting, setReporting] = useState(false);
   const [asking, setAsking] = useState(false);
   const today = data?.today ?? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
@@ -120,6 +120,7 @@ export function PersonActivity({ userId, onBack, onReported, onOpenQuestion }: {
     ];
   }, [data]);
   const t = data?.totals;
+  const eventsPage = usePaged(events, { size: 50, key: `${range}|${type}` });
 
   return (
     <div className="space-y-5" data-testid="person-activity">
@@ -146,7 +147,7 @@ export function PersonActivity({ userId, onBack, onReported, onOpenQuestion }: {
         }
       />
       <div className="flex flex-wrap items-end gap-3">
-        <Chips label="Days" value={range} options={RANGES} onChange={(v) => { setRange(v); setShown(60); }} />
+        <Chips label="Days" value={range} options={RANGES} onChange={setRange} />
         {range === 'own' ? (
           <div className="flex flex-wrap gap-2">
             <Field label="From"><input type="date" max={today} value={own.from} onChange={(e) => setOwn((o) => ({ ...o, from: e.target.value }))} className={INPUT} /></Field>
@@ -245,24 +246,26 @@ export function PersonActivity({ userId, onBack, onReported, onOpenQuestion }: {
           </div>
 
           <SectionCard title="Full activity" subtitle={data.eventsCut ? 'The latest 1,500 entries. Choose fewer days to see all of them.' : 'Newest first'}>
-            <div className="mb-3"><Chips label="Show" value={type} options={types} onChange={(v) => { setType(v); setShown(60); }} /></div>
+            <div className="mb-3"><Chips label="Show" value={type} options={types} onChange={setType} /></div>
             {events.length ? (
-              <ol className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]" data-testid="activity-events">
-                {events.slice(0, shown).map((e, i) => (
-                  <li key={`${e.at}-${i}`} className="grid grid-cols-[92px_1fr] gap-3 py-2 text-xs">
-                    <span className={`tabular-nums ${MUTED}`}>{dayLabel(e.date)}<br />{dubaiTime(e.at)}</span>
-                    <span className="min-w-0">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold break-words">{e.title}</span>
-                        {e.attention ? <Pill tone="amber">To check</Pill> : null}
+              <>
+                <ol className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]" data-testid="activity-events">
+                  {eventsPage.rows.map((e, i) => (
+                    <li key={`${e.at}-${i}`} className="grid grid-cols-[92px_1fr] gap-3 py-2 text-xs">
+                      <span className={`tabular-nums ${MUTED}`}>{dayLabel(e.date)}<br />{dubaiTime(e.at)}</span>
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold break-words">{e.title}</span>
+                          {e.attention ? <Pill tone="amber">To check</Pill> : null}
+                        </span>
+                        {e.detail ? <span className={`block break-words ${MUTED}`}>{e.detail}</span> : null}
                       </span>
-                      {e.detail ? <span className={`block break-words ${MUTED}`}>{e.detail}</span> : null}
-                    </span>
-                  </li>
-                ))}
-              </ol>
+                    </li>
+                  ))}
+                </ol>
+                {eventsPage.pager}
+              </>
             ) : <p className={`text-xs ${MUTED}`}>Nothing recorded for these days.</p>}
-            {events.length > shown ? <div className="mt-3 text-center"><ActionButton size="sm" onClick={() => setShown((n) => n + 100)}>Show more ({events.length - shown} left)</ActionButton></div> : null}
           </SectionCard>
         </>
       ) : null}

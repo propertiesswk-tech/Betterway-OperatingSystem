@@ -12,6 +12,7 @@ import { uploadAnySize } from '../../lib/upload';
 import { CallReportDialog } from '../../components/CallReportDialog';
 import { sizeLabel } from '../../components/RecordFiles';
 import { ActionButton, EmptyState, ErrorBox, PageHeader, SectionCard, SkeletonRows, StatTile } from '../../ui/kit';
+import { Pager, usePaged } from '../../components/paging';
 
 interface CallingList {
   id: number; name: string; notes: string; fileName: string; size: number; status: string; progress: string; error: string;
@@ -98,6 +99,7 @@ function AllLists({ onOpen }: { onOpen: (id: number) => void }) {
       else await load();
     }
   }
+  const listsPage = usePaged(lists);
 
   return (
     <div className="space-y-5" data-testid="calling-lists-page">
@@ -141,6 +143,7 @@ function AllLists({ onOpen }: { onOpen: (id: number) => void }) {
         ) : !lists.length ? (
           <EmptyState icon={<FileSpreadsheet className="w-5 h-5" />} title="No lists yet" description="Upload the first file above. Its numbers can be assigned as soon as it has been read." />
         ) : (
+          <>
           <div className="overflow-x-auto">
             <table className="w-full text-xs min-w-[720px]">
               <thead className="text-left opacity-70">
@@ -154,7 +157,7 @@ function AllLists({ onOpen }: { onOpen: (id: number) => void }) {
                 </tr>
               </thead>
               <tbody>
-                {lists.map((l) => (
+                {listsPage.rows.map((l) => (
                   <tr key={l.id} className="border-t border-black/5 hover:bg-black/[0.02]">
                     <td className="p-3">
                       <button type="button" onClick={() => onOpen(l.id)} className="font-bold text-[13px] text-left hover:underline cursor-pointer">
@@ -184,6 +187,8 @@ function AllLists({ onOpen }: { onOpen: (id: number) => void }) {
               </tbody>
             </table>
           </div>
+          {listsPage.pager}
+          </>
         )}
       </SectionCard>
     </div>
@@ -239,7 +244,7 @@ function OneList({ id, onBack }: { id: number; onBack: () => void }) {
   const [progress, setProgress] = useState<Progress[]>([]);
   const [outcomes, setOutcomes] = useState<Record<string, number>>({});
   const [people, setPeople] = useState<Person[]>([]);
-  const [rows, setRows] = useState<{ rows: Row[]; page: number; pages: number; total: number } | null>(null);
+  const [rows, setRows] = useState<{ rows: Row[]; page: number; pages: number; size: number; total: number } | null>(null);
   const [status, setStatus] = useState('all');
   const [assigned, setAssigned] = useState('');
   const [dncr, setDncr] = useState(false);
@@ -307,7 +312,8 @@ function OneList({ id, onBack }: { id: number; onBack: () => void }) {
     }, 350);
     return () => window.clearTimeout(t);
   }, [search]);
-  useEffect(() => setTicked(new Set()), [filter, page]);
+  // Ticks stay while turning pages.
+  useEffect(() => setTicked(new Set()), [filter]);
 
   async function act(fn: () => Promise<void>) {
     setBusy(true);
@@ -541,7 +547,7 @@ function OneList({ id, onBack }: { id: number; onBack: () => void }) {
                   <thead className="text-left opacity-70">
                     <tr>
                       <th className="p-3 w-8">
-                        <input type="checkbox" aria-label="Tick this page" checked={allTicked} onChange={(e) => setTicked(new Set(e.target.checked ? rows.rows.map((r) => r.id) : []))} />
+                        <input type="checkbox" aria-label="Tick this page" checked={allTicked} onChange={(e) => setTicked((t) => { const next = new Set(t); for (const r of rows.rows) if (e.target.checked) next.add(r.id); else next.delete(r.id); return next; })} />
                       </th>
                       <th className="p-3">Row</th>
                       <th className="p-3">Number</th>
@@ -585,13 +591,7 @@ function OneList({ id, onBack }: { id: number; onBack: () => void }) {
                 </table>
               </div>
             )}
-            {rows && rows.pages > 1 && (
-              <div className="p-3 flex items-center justify-end gap-3 text-xs">
-                <ActionButton size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</ActionButton>
-                <span>Page {n(rows.page)} of {n(rows.pages)}</span>
-                <ActionButton size="sm" disabled={page >= rows.pages} onClick={() => setPage(page + 1)}>Next</ActionButton>
-              </div>
-            )}
+            {rows ? <Pager page={rows.page} size={rows.size} total={rows.total} onPage={setPage} className="px-3 pb-3" /> : null}
           </SectionCard>
         </>
       )}

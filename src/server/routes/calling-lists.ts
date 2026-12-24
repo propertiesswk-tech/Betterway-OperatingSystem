@@ -370,7 +370,7 @@ export const callingListRoutes: FastifyPluginAsync = async (app) => {
       ...args,
     )
     return {
-      ok: true, page, pages: Math.max(1, Math.ceil(total / size)), total,
+      ok: true, page, size, pages: Math.max(1, Math.ceil(total / size)), total,
       rows: rows.map((r) => ({
         id: Number(r.id), row: Number(r.row_no), name: String(r.full_name || ''), phone: String(r.phone || ''), status: String(r.status || 'new'), assignedTo: r.assigned_to == null ? null : Number(r.assigned_to), assignedName: String(r.assigned_name || ''),
         attempts: Number(r.attempt_count || 0), remarks: String(r.particular_remarks || ''), callbackAt: r.callback_at ? String(r.callback_at) : null, reportedAt: r.last_report_at ? String(r.last_report_at) : null, ref: String(r.permanent_ref || ''), source: json<string[]>(r.source_json, []),

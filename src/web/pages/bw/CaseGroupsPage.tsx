@@ -11,6 +11,7 @@ import { useToast } from '../../lib/toast';
 import { AREA, Chips, count, dayLabel, dubaiTime, Field, INPUT, MUTED, Pill } from '../../components/staff/bits';
 import { PeopleTiles } from '../../components/staff/people-tiles';
 import { ActionButton, EmptyState, ErrorBox, ModalDialog, PageHeader, SectionCard, SkeletonRows } from '../../ui/kit';
+import { usePaged } from '../../components/paging';
 
 // A group for one case (or one topic): its people, their updates, and follow-ups with a name and a day.
 
@@ -67,6 +68,8 @@ export function CaseGroupsPage() {
   const groups = data?.groups ?? [];
   const lists = { open: groups.filter((g) => g.open), mine: groups.filter((g) => g.open && g.mine), closed: groups.filter((g) => !g.open) };
   const rows = lists[show];
+  const paged = usePaged(rows, { key: show, open: openId });
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -92,7 +95,7 @@ export function CaseGroupsPage() {
           />
           {!data && !error ? <SkeletonRows rows={4} /> : null}
           <ul className="space-y-2" data-testid="case-group-list">
-            {rows.map((g) => (
+            {paged.rows.map((g) => (
               <li key={g.id}>
                 <button type="button" aria-current={g.id === openId || undefined} onClick={() => go(g.id)} className={`w-full cursor-pointer space-y-1 rounded-2xl border p-3 text-left text-xs ${g.id === openId ? 'border-[#0E6954] bg-[#0E6954]/8 dark:border-[#4FC3A1]' : `${LINE} bg-[var(--bwos-surface,#FFFFFF)] hover:bg-[var(--bwos-surface-2,#F6F4EF)]`}`}>
                   <span className="flex items-start justify-between gap-2">
@@ -110,6 +113,7 @@ export function CaseGroupsPage() {
               </li>
             ))}
           </ul>
+          {paged.pager}
           {data && !rows.length && (show !== 'open' || openId) ? <p className={`text-xs ${MUTED}`}>{show === 'closed' ? 'No closed groups.' : 'No groups here yet.'}</p> : null}
         </div>
         {openId ? (

@@ -6,6 +6,14 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Only mine, numbered pages and an arrow back to the top, on every list:**
+  - **Cold Calling** (`/cold-calling`): *All*, *My numbers* and *My team’s numbers* for everyone who sees more than their own numbers. The counts, the names of the lists and the search follow the choice (`GET /api/v1/cold-calling?whose=mine|team&size=50`). It works within `src/server/domain/call-scope.ts`, so nobody sees more than before.
+  - **The same choice** (`src/web/components/staff/whose.tsx`) on Leads, All Mortgage Cases, Bank Statement Check, Mortgage Applications, Client Documents, Approval to Payout and all record lists whose records belong to a person. It stays in the address (`?show=mine`, `?show=team`). Record lists also have a filter for the status, and *Export CSV* downloads what is filtered.
+  - **Numbered pages** (`src/web/components/paging.tsx`): long lists show 25 or 50 lines and the numbers of the pages. Search, filters and counts work on the whole list. Lists that stopped at 25, 80 or 200 rows now go on. On *Assign Work* and *Bulk Sheets* the ticks stay while turning pages, and *Tick all pages* takes up to 500.
+  - **Back to top:** an arrow at the bottom right of every page after scrolling down, in the workspace, the Partner Hub and the client portal.
+  - **My Cases** (`/my-deals`) showed the cases of everyone to people who see all cases. It now shows those where the person is the advisor or the coordinator.
+  - `limit` on `/api/e/:entity` is read as the page size; it was ignored before, so pages that asked for more got 25 rows.
+  - **Tests:** `tests/team-calls-scope.ts`.
 - **A picture when a Hub or OS link is shared:**
   - **Complete picture address** (`index.html`, `public/privacy.html`, `public/legal.html`): the picture was named by a relative address, which WhatsApp, Facebook and LinkedIn ignore, so shared links showed no picture. The general title and text no longer say *Business Workspace*, because clients receive these links too.
   - **A card for each kind of link** (`src/server/lib/share-card.ts`): the server puts the client, the partner or the general Hub card in the page, from `?for=`, `?invite=`, `?ref=`, the path and the `X-Forwarded-Host` header that the Cloudflare Worker sends. The pictures are `public/brand/share-*.jpg`.

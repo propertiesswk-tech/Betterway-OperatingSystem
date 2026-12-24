@@ -333,14 +333,25 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     const view = String(qObj.view ?? 'all').trim().toLowerCase()
 
     const listId = Number(qObj.listId) || 0
+    const size = Math.min(PAGE_ROWS, Math.max(1, Math.floor(Number(qObj.size)) || PAGE_ROWS))
     const page = Math.max(1, Math.floor(Number(qObj.page)) || 1)
 
     const todayDubai = dubaiDateString()
     const nowDubai = nowLocal()
     const OPEN = `c.status NOT IN ('converted','dnc','not_interested')`
-    const mine = callScope(actor).where('c')
-    const base = [`c.deleted_at IS NULL`, mine.sql]
-    const baseArgs: unknown[] = [...mine.args]
+    const scope = callScope(actor)
+    const allowed = scope.where('c')
+    const base = [`c.deleted_at IS NULL`, allowed.sql]
+    const baseArgs: unknown[] = [...allowed.args]
+    // The person's own list or that of their team, always within what they may see.
+    const HOLDER = 'COALESCE(c.assigned_to, c.owner_id)'
+    if (qObj.whose === 'mine') {
+      base.push(`(${HOLDER} = ? OR (${HOLDER} IS NULL AND c.list_id IS NULL AND c.created_by = ?))`)
+      baseArgs.push(actor.id, actor.id)
+    } else if (qObj.whose === 'team') {
+      base.push(`${HOLDER} <> ?`)
+      baseArgs.push(actor.id)
+    }
     const seen = base.join(' AND ')
     const sum = (cond: string) => `SUM(CASE WHEN ${cond} THEN 1 ELSE 0 END)`
     const FOLLOW = `${OPEN} AND (COALESCE(c.callback_at,'') <> '' OR c.status IN ('callback','follow_up'))`
@@ -406,12 +417,12 @@ export const coldCallingRoutes: FastifyPluginAsync = async app => {
     const rows = q
       .all<Record<string, any>>(
         `SELECT c.*, u.name AS assigned_to_name FROM cold_calls c LEFT JOIN users u ON u.id = COALESCE(c.assigned_to, c.owner_id)
-         WHERE ${filter} ORDER BY ${order} LIMIT ${PAGE_ROWS} OFFSET ${(page - 1) * PAGE_ROWS}`,
+         WHERE ${filter} ORDER BY ${order} LIMIT ${size} OFFSET ${(page - 1) * size}`,
         ...args,
       )
       .map(r => rowToColdCallApi(r, todayDubai))
 
-    return { ok: true, todayDubai, summary, listNames, rows, total, page, pages: Math.max(1, Math.ceil(total / PAGE_ROWS)) }
+    return { ok: true, todayDubai, summary, listNames, rows, total, page, size, pages: Math.max(1, Math.ceil(total / size)), seesOthers: scope.others }
   })
 
   // Every report on one number, newest first, with the other columns of its row in the uploaded file.

@@ -51,6 +51,8 @@ import { CaseFacts } from '../../components/mortgage/CaseFacts';
 import { PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../../ui/kit';
 import { roleWord } from '../../../shared/status-words';
 import { isLiveReload, useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
+import { useWhose, WhoseChips } from '../../components/staff/whose';
 
 export interface CaseLoginDoc {
   id: string;
@@ -268,6 +270,10 @@ export function CoordinatorPage() {
   const toast = useToast();
   const [searchParams] = useSearchParams();
   const [rows, setRows] = useState<CaseLoginItem[]>([]);
+  const scope = getCaseLoginScope(user);
+  const whose = useWhose(scope !== 'CREATOR_ONLY');
+  // A case belongs to the person who opened it and to the coordinator who takes it to the bank.
+  const shownRows = rows.filter((c) => whose.keeps(c.createdByUserId, c.coordinatorUserId));
   const [loading, setLoading] = useState(true);
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'overview' | 'vault' | 'banks' | 'mail' | 'portal'>('overview');
@@ -315,12 +321,10 @@ export function CoordinatorPage() {
   const [studioDoc, setStudioDoc] = useState<StudioDocumentPayload | null>(null);
   const [previewTarget, setPreviewTarget] = useState<PreviewDocTarget | null>(null);
 
-  const scope = getCaseLoginScope(user);
-
   const load = useCallback(async () => {
     if (!isLiveReload()) setLoading(true);
     try {
-      const res = await apiGet<{ ok?: boolean; caseLogins?: CaseLoginItem[] }>('/api/v1/case-logins');
+      const res = await apiGet<{ ok?: boolean; caseLogins?: CaseLoginItem[] }>('/api/v1/case-logins?limit=500');
       const list = Array.isArray(res?.caseLogins) ? res.caseLogins : [];
       setRows(list);
       setActiveCaseId((prev) => (prev && list.some((c) => String(c.id) === String(prev)) ? prev : list[0]?.id ?? null));
@@ -630,6 +634,7 @@ export function CoordinatorPage() {
     (s, r) => s + (r.bankAdditionalDocRequests || []).filter((x) => x.status === 'PENDING').length,
     0,
   );
+  const shownRowsPage = usePaged(shownRows, { size: 20, key: whose.whose, open: activeCaseId });
 
   return (
     <CorporatePageTransition className="space-y-5">
@@ -696,50 +701,54 @@ export function CoordinatorPage() {
           className="lg:col-span-4"
           title={
             <span className="inline-flex items-center gap-2">
-              <ClipboardCheck className="w-4 h-4 text-[#0E6954]" /> Active Cases ({rows.length})
+              <ClipboardCheck className="w-4 h-4 text-[#0E6954]" /> Active Cases ({shownRows.length})
             </span>
           }
         >
+          <div className="mb-3 empty:hidden"><WhoseChips state={whose} what="cases" /></div>
           {loading ? (
             <SkeletonRows rows={5} />
-          ) : rows.length === 0 ? (
-            <div className="p-6 text-center text-xs opacity-70">No applications yet. Create one above.</div>
+          ) : shownRows.length === 0 ? (
+            <div className="p-6 text-center text-xs opacity-70">{rows.length ? 'No cases here. Choose “All” to see every case.' : 'No applications yet. Create one above.'}</div>
           ) : (
-            <div className="space-y-2 max-h-[42rem] overflow-y-auto pr-1 text-xs">
-              {rows.map((r) => {
-                const selected = String(r.id) === String(activeCaseId);
-                const docs = r.documents || [];
-                const ver = docs.filter((d) => d.status === 'verified').length;
-                const guide = computeNextStepGuidance(r);
-                return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => setActiveCaseId(String(r.id))}
-                    className={`w-full text-left p-3 rounded-xl border transition cursor-pointer space-y-1.5 ${
-                      selected
-                        ? 'bg-[#070E1A] text-white border-[#D7B158]'
-                        : 'bg-[var(--bwos-surface-2,#F6F4EF)] border-[var(--bwos-border,rgba(7,14,26,0.08))] hover:border-[#0E6954]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#D7B158]/20 text-[#D7B158]">
-                        {r.refId}
-                      </span>
-                      <span className="text-[10px] font-mono opacity-80">Docs {ver}/{docs.length}</span>
-                    </div>
-                    <div className="font-bold text-sm truncate">{r.mainApplicant?.fullName || 'Borrower'}</div>
-                    <div className="text-[11px] opacity-80 truncate">
-                      {r.propertyDetails?.community || 'Dubai'} · {fmtMoney(r.propertyDetails?.requestedLoanAed || 0)}
-                    </div>
-                    <div className="flex items-center justify-between gap-1 pt-1">
-                      <StatusPill label={r.pipelineStage.replace(/^\d+_/, '')} tone={guide.tone} />
-                      <span className="text-[10px] opacity-75 truncate">{(r.bankLogins || []).length} bank(s)</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <>
+              <div className="space-y-2 max-h-[42rem] overflow-y-auto pr-1 text-xs">
+                {shownRowsPage.rows.map((r) => {
+                  const selected = String(r.id) === String(activeCaseId);
+                  const docs = r.documents || [];
+                  const ver = docs.filter((d) => d.status === 'verified').length;
+                  const guide = computeNextStepGuidance(r);
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setActiveCaseId(String(r.id))}
+                      className={`w-full text-left p-3 rounded-xl border transition cursor-pointer space-y-1.5 ${
+                        selected
+                          ? 'bg-[#070E1A] text-white border-[#D7B158]'
+                          : 'bg-[var(--bwos-surface-2,#F6F4EF)] border-[var(--bwos-border,rgba(7,14,26,0.08))] hover:border-[#0E6954]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#D7B158]/20 text-[#D7B158]">
+                          {r.refId}
+                        </span>
+                        <span className="text-[10px] font-mono opacity-80">Docs {ver}/{docs.length}</span>
+                      </div>
+                      <div className="font-bold text-sm truncate">{r.mainApplicant?.fullName || 'Borrower'}</div>
+                      <div className="text-[11px] opacity-80 truncate">
+                        {r.propertyDetails?.community || 'Dubai'} · {fmtMoney(r.propertyDetails?.requestedLoanAed || 0)}
+                      </div>
+                      <div className="flex items-center justify-between gap-1 pt-1">
+                        <StatusPill label={r.pipelineStage.replace(/^\d+_/, '')} tone={guide.tone} />
+                        <span className="text-[10px] opacity-75 truncate">{(r.bankLogins || []).length} bank(s)</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {shownRowsPage.pager}
+            </>
           )}
         </SectionCard>
 

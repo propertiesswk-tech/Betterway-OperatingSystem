@@ -286,7 +286,7 @@ export const financeRoutes: FastifyPluginAsync = async app => {
        LEFT JOIN employees emp ON emp.id = e.employee_id
        LEFT JOIN users u ON u.id = e.created_by
        WHERE e.deleted_at IS NULL
-       ORDER BY e.id DESC LIMIT 300`,
+       ORDER BY e.id DESC LIMIT 1000`,
     )
     return { ok: true, expenses: rows.map(hydrateExpenseRow) }
   })
@@ -374,7 +374,7 @@ export const financeRoutes: FastifyPluginAsync = async app => {
       `SELECT id, file_name, category, link_entity, link_id, size, mime, created_at
        FROM attachments
        WHERE deleted_at IS NULL AND link_entity = 'expenses'
-       ORDER BY id DESC LIMIT 200`,
+       ORDER BY id DESC LIMIT 1000`,
     )
     return { ok: true, receipts }
   })
@@ -408,7 +408,7 @@ export const financeRoutes: FastifyPluginAsync = async app => {
        WHERE e.deleted_at IS NULL
          AND (lower(COALESCE(e.notes, '') || ' ' || COALESCE(e.description, '')) LIKE '%petty%'
               OR COALESCE(e.notes, '') LIKE '%"is_petty_cash":true%')
-       ORDER BY e.expense_date ASC, e.id ASC LIMIT 300`,
+       ORDER BY e.expense_date ASC, e.id ASC LIMIT 1000`,
     )
     const cfgRow = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, 'petty_cash_opening_float_aed')
     const openingFloatAed = Number(cfgRow?.value ?? 10000) || 10000

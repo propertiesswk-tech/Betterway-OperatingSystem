@@ -38,6 +38,7 @@ import { ActionButton, PageHeader, SectionCard, SkeletonRows } from '../ui/kit';
 import { NoticePanel } from '../components/NoticePanel';
 import { RbacMatrixPanel } from '../components/admin/RbacMatrixPanel';
 import { OwnerStaffManager } from '../components/admin/OwnerStaffManager';
+import { usePaged } from '../components/paging';
 
 export function AdminUsersPage() {
   return (
@@ -814,7 +815,7 @@ export function AdminAuditPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiGet<{ events?: Array<Record<string, unknown>> }>('/api/admin/audit');
+      const res = await apiGet<{ events?: Array<Record<string, unknown>> }>('/api/admin/audit?limit=1000');
       setRows(Array.isArray(res?.events) ? res.events : []);
     } catch {
       setRows([]);
@@ -826,6 +827,7 @@ export function AdminAuditPage() {
   useEffect(() => {
     load();
   }, [load]);
+  const paged = usePaged(rows);
 
   return (
     <div className="space-y-5">
@@ -842,19 +844,22 @@ export function AdminAuditPage() {
         {loading ? (
           <SkeletonRows rows={6} />
         ) : (
-          <div className="space-y-2 max-h-[65vh] overflow-y-auto text-xs">
-            {rows.slice(0, 80).map((r, i) => (
-              <div key={String(r.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap justify-between gap-2">
-                <div>
-                  <span className="font-bold text-[#0E6954] mr-2">{String(r.action || 'EVENT')}</span>
-                  <span className="font-mono text-[11px] opacity-75 mr-2">{String(r.entity || '')}</span>
-                  <span>{String(r.user_name || r.actor_email || 'System')}</span>
-                  {Boolean(r.summary || r.detail) && <span className="opacity-75 ml-2">— {String(r.summary || r.detail)}</span>}
+          <>
+            <div className="space-y-2 max-h-[65vh] overflow-y-auto text-xs">
+              {paged.rows.map((r, i) => (
+                <div key={String(r.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap justify-between gap-2">
+                  <div>
+                    <span className="font-bold text-[#0E6954] mr-2">{String(r.action || 'EVENT')}</span>
+                    <span className="font-mono text-[11px] opacity-75 mr-2">{String(r.entity || '')}</span>
+                    <span>{String(r.user_name || r.actor_email || 'System')}</span>
+                    {Boolean(r.summary || r.detail) && <span className="opacity-75 ml-2">— {String(r.summary || r.detail)}</span>}
+                  </div>
+                  <span className="font-mono text-[11px] opacity-70">{fmtDateTime(r.created_at)}</span>
                 </div>
-                <span className="font-mono text-[11px] opacity-70">{fmtDateTime(r.created_at)}</span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+            {paged.pager}
+          </>
         )}
       </SectionCard>
     </div>

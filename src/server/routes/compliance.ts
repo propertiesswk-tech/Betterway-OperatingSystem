@@ -36,7 +36,7 @@ export const complianceRoutes: FastifyPluginAsync = async app => {
     const checks = q.all(
       `SELECT k.*, p.name AS party_name, u.name AS checked_by_name FROM kyc_checks k
        LEFT JOIN parties p ON p.id = k.party_id LEFT JOIN users u ON u.id = k.checked_by
-       WHERE k.deleted_at IS NULL ORDER BY k.id DESC LIMIT 200`,
+       WHERE k.deleted_at IS NULL ORDER BY k.id DESC LIMIT 1000`,
     )
     return { ok: true, checks }
   })
@@ -52,7 +52,7 @@ export const complianceRoutes: FastifyPluginAsync = async app => {
     need(req, 'compliance', 'view')
     const reports = q.all(
       `SELECT a.*, p.name AS party_name FROM aml_reports a LEFT JOIN parties p ON p.id = a.party_id
-       WHERE a.deleted_at IS NULL ORDER BY a.id DESC LIMIT 200`,
+       WHERE a.deleted_at IS NULL ORDER BY a.id DESC LIMIT 1000`,
     )
     return { ok: true, reports }
   })

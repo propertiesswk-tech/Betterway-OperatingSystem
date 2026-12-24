@@ -4,6 +4,7 @@ import { apiGet, apiPatch } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 import { useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
 
 export function AutomationsPage() {
   const toast = useToast();
@@ -30,6 +31,7 @@ export function AutomationsPage() {
       toast.error(err);
     }
   }
+  const runsPage = usePaged(runs);
 
   return (
     <div className="space-y-5">
@@ -57,13 +59,14 @@ export function AutomationsPage() {
         </SectionCard>
         <SectionCard title={`Recent Runs (${runs.length})`}>
           <div className="space-y-2 text-xs">
-            {runs.map((run, i) => (
+            {runsPage.rows.map((run, i) => (
               <div key={String(run.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between">
                 <span>{String(run.rule_name || `Run #${run.id || i + 1}`)}</span>
                 <StatusBadge status={run.status || 'COMPLETED'} />
               </div>
             ))}
           </div>
+          {runsPage.pager}
         </SectionCard>
       </div>
     </div>

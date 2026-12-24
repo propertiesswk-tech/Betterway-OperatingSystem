@@ -6,6 +6,7 @@ import { useLiveReload } from '../../lib/live';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { usePaged } from '../../components/paging';
 
 interface Task {
   id: number;
@@ -71,6 +72,9 @@ export function MyWorkPage() {
     }, 'Handover sent');
   }
 
+  const tasksPage = usePaged(tasks);
+  const handoversPage = usePaged(handovers, { size: 10 });
+
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="My Day" title="My Work" subtitle="Your open tasks, and notes for the colleague who takes over from you." />
@@ -78,7 +82,7 @@ export function MyWorkPage() {
         <SectionCard title={`Open tasks (${tasks.length})`}>
           <div className="space-y-2 text-xs">
             {tasks.length === 0 && <div className={EMPTY}>No open tasks.</div>}
-            {tasks.map((t) => (
+            {tasksPage.rows.map((t) => (
               <div key={t.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap justify-between items-center gap-2">
                 <div>
                   <div className="font-semibold">{t.title}</div>
@@ -90,6 +94,7 @@ export function MyWorkPage() {
               </div>
             ))}
           </div>
+          {tasksPage.pager}
         </SectionCard>
 
         <SectionCard title="Handovers">
@@ -105,7 +110,7 @@ export function MyWorkPage() {
           </form>
           <div className="space-y-2 text-xs">
             {handovers.length === 0 && <div className={EMPTY}>No handovers yet.</div>}
-            {handovers.map((h) => (
+            {handoversPage.rows.map((h) => (
               <div key={h.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">{h.from_name} to {h.to_name}</span>
@@ -123,6 +128,7 @@ export function MyWorkPage() {
               </div>
             ))}
           </div>
+          {handoversPage.pager}
         </SectionCard>
       </div>
     </div>

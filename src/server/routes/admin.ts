@@ -136,7 +136,7 @@ export const adminRoutes: FastifyPluginAsync = async app => {
   app.get('/api/admin/audit', async req => {
     need(req, 'admin', 'view')
     const query = (req.query ?? {}) as { entity?: string; limit?: string }
-    const limit = Math.min(500, Math.max(20, Number(query.limit || 150)))
+    const limit = Math.min(1000, Math.max(20, Number(query.limit || 150)))
     const rows = query.entity
       ? q.all(
           `SELECT a.*, u.name AS user_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id

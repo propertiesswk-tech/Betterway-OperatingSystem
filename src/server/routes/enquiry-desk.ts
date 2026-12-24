@@ -62,8 +62,12 @@ export const enquiryDeskRoutes: FastifyPluginAsync = async app => {
       where.push(`(lower(contact_name) LIKE ? OR contact_phone LIKE ? OR lower(contact_email) LIKE ? OR lower(subject) LIKE ? OR lower(last_message) LIKE ?)`)
       args.push(...Array(5).fill(`%${text}%`))
     }
+    // The phone app asks for no page and gets the first 200.
+    const page = Math.max(0, Math.floor(Number(qs.page)) || 0)
+    const size = page ? 25 : 200
+    const filter = where.length ? `WHERE ${where.join(' AND ')}` : ''
     const rows = q.all<Row>(
-      `SELECT * FROM enquiry_threads ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY CASE WHEN waiting_since IS NULL THEN 1 ELSE 0 END, last_message_at DESC LIMIT 200`,
+      `SELECT * FROM enquiry_threads ${filter} ORDER BY CASE WHEN waiting_since IS NULL THEN 1 ELSE 0 END, last_message_at DESC, id DESC LIMIT ${size} OFFSET ${Math.max(0, page - 1) * size}`,
       ...args,
     )
     return {
@@ -72,6 +76,8 @@ export const enquiryDeskRoutes: FastifyPluginAsync = async app => {
       /** False: only the enquiries given to this person. */
       all,
       threads: rows.map(threadDto),
+      total: count(`SELECT COUNT(*) FROM enquiry_threads ${filter}`, ...args),
+      size,
       counts: {
         waiting: count(`SELECT COUNT(*) FROM enquiry_threads WHERE ${within} AND waiting_since IS NOT NULL AND status <> 'Closed'`),
         open: count(`SELECT COUNT(*) FROM enquiry_threads WHERE ${within} AND status <> 'Closed'`),

@@ -9,6 +9,7 @@ import { useLiveReload } from '../../../lib/live';
 import { useToast } from '../../../lib/toast';
 import { AREA, Chips, count, dayLabel, Field, INPUT, MUTED, Pill, TH, TR } from '../../../components/staff/bits';
 import { ActionButton, ErrorBox, ModalDialog, SectionCard, SkeletonRows } from '../../../ui/kit';
+import { usePaged } from '../../../components/paging';
 
 // Following up staff: everyone's open cases, leads and tasks with what is late, and questions that stay open until
 // the person answers. HR follows up everyone except the Owners and the office admin; managers follow up their team.
@@ -50,6 +51,7 @@ export function FollowUpPanel({ leads, onOpenPerson, onOpenQuestion }: { leads: 
   const late = people.filter((p) => p.late > 0);
   const out = people.filter((p) => !p.checkIn);
   const rows = only === 'late' ? late : only === 'out' ? out : people;
+  const boardPage = usePaged(rows, { key: only });
   const num = (n: number, bad = 0, word = 'late') => (
     <td className="py-2 pr-3 tabular-nums whitespace-nowrap">
       {n}
@@ -87,13 +89,14 @@ export function FollowUpPanel({ leads, onOpenPerson, onOpenQuestion }: { leads: 
           {!board.data && !board.error ? <SkeletonRows rows={6} /> : null}
           {board.data ? (
             rows.length ? (
+              <>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[940px] text-xs" data-testid="follow-up-board">
                   <thead>
                     <tr>{['Name', 'Today', 'Cases', 'Leads', 'Tasks', 'Still to call', 'Plan today', 'Last work', ''].map((h, i) => <th key={h || i} className={TH}>{h}</th>)}</tr>
                   </thead>
                   <tbody>
-                    {rows.map((p) => (
+                    {boardPage.rows.map((p) => (
                       <tr key={p.id} className={TR}>
                         <td className="py-2 pr-3">
                           <button type="button" onClick={() => onOpenPerson(p.id)} className="text-left font-semibold hover:text-[#0E6954] hover:underline cursor-pointer">{p.name}</button>
@@ -115,6 +118,8 @@ export function FollowUpPanel({ leads, onOpenPerson, onOpenQuestion }: { leads: 
                   </tbody>
                 </table>
               </div>
+              {boardPage.pager}
+              </>
             ) : (
               <p className={`text-xs ${MUTED}`}>{only === 'late' ? 'Nobody has late work.' : only === 'out' ? 'Everyone is in.' : 'Nobody to follow up yet.'}</p>
             )
@@ -136,24 +141,29 @@ const statusPill = (q: StaffQuestion) =>
   q.late ? <Pill tone="crimson">{`Late, was due ${dayLabel(q.due)}`}</Pill> : <Pill tone={q.status === 'Waiting' ? 'amber' : q.status === 'Answered' ? 'emerald' : 'slate'}>{q.status === 'Waiting' ? `Answer by ${dayLabel(q.due)}` : q.status}</Pill>;
 
 export function QuestionList({ rows, side, onOpen, empty }: { rows: StaffQuestion[]; side: 'to' | 'by'; onOpen: (id: number) => void; empty: string }) {
+  const paged = usePaged(rows);
+
   if (!rows.length) return <p className={`text-xs ${MUTED}`}>{empty}</p>;
   return (
-    <ul className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]" data-testid={`questions-${side}`}>
-      {rows.map((q) => {
-        const last = q.messages.at(-1);
-        return (
-          <li key={q.id}>
-            <button type="button" onClick={() => onOpen(q.id)} className="flex w-full flex-wrap items-start justify-between gap-2 py-3 text-left cursor-pointer hover:opacity-80">
-              <span className="min-w-0 max-w-2xl">
-                <span className="block text-sm font-semibold break-words">{[side === 'to' ? `${q.askedBy} asks` : q.userName, q.subject || q.about].join(' · ')}</span>
-                {last ? <span className={`block text-xs break-words line-clamp-2 ${MUTED}`}>{last.author}: {last.body}</span> : null}
-              </span>
-              {statusPill(q)}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className="divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]" data-testid={`questions-${side}`}>
+        {paged.rows.map((q) => {
+          const last = q.messages.at(-1);
+          return (
+            <li key={q.id}>
+              <button type="button" onClick={() => onOpen(q.id)} className="flex w-full flex-wrap items-start justify-between gap-2 py-3 text-left cursor-pointer hover:opacity-80">
+                <span className="min-w-0 max-w-2xl">
+                  <span className="block text-sm font-semibold break-words">{[side === 'to' ? `${q.askedBy} asks` : q.userName, q.subject || q.about].join(' · ')}</span>
+                  {last ? <span className={`block text-xs break-words line-clamp-2 ${MUTED}`}>{last.author}: {last.body}</span> : null}
+                </span>
+                {statusPill(q)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {paged.pager}
+    </>
   );
 }
 

@@ -6,6 +6,7 @@ import { useLiveReload } from '../../lib/live';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import { ActionButton, SectionCard, StatusBadge } from '../../ui/kit';
+import { usePaged } from '../paging';
 
 interface Payment {
   id: string;
@@ -132,6 +133,8 @@ export function AgentPayouts() {
     }
   };
 
+  const paged = usePaged(rows);
+
   if (!canEdit && !rows.length) return null;
   const input = (k: keyof typeof BLANK, label: string, type = 'text', required = false) => (
     <label className="space-y-1">
@@ -182,7 +185,7 @@ export function AgentPayouts() {
           </form>
         )}
         {rows.length === 0 && !form && <p className="py-4 text-center text-[var(--bwos-muted,#516075)]">No payouts to outside agents yet.</p>}
-        {rows.map((r) => {
+        {paged.rows.map((r) => {
           const f = figures(r);
           const last = r.payments[r.payments.length - 1];
           return (
@@ -218,6 +221,7 @@ export function AgentPayouts() {
           );
         })}
       </div>
+      {paged.pager}
     </SectionCard>
   );
 }

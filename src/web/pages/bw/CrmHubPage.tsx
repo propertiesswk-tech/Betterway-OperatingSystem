@@ -41,6 +41,8 @@ import { statusWord } from '../../../shared/status-words';
 import { useLiveReload } from '../../lib/live';
 import { Chips } from '../../components/staff/bits';
 import { GiveTo, PeopleOptions, useGiveChoice } from '../../components/staff/give-to';
+import { usePaged } from '../../components/paging';
+import { useWhose, WhoseChips } from '../../components/staff/whose';
 
 interface LeadRow {
   id: number;
@@ -96,7 +98,6 @@ interface TeamMember {
 }
 
 /** Whose leads a manager looks at. It only narrows what the server lets them see. */
-type Whose = 'all' | 'mine' | 'team';
 
 type CrmTab =
   | 'ledger'
@@ -154,7 +155,6 @@ export function CrmHubPage() {
   const { user, isOwner, hasPerm } = useMeta();
   const seesAll = hasPerm('crm.leads_view_all');
   const setsRouting = hasPerm('crm.routing_rules_manage');
-  const choice = useGiveChoice();
   // Who takes the new lead forward; empty means the person adding it.
   const [newOwner, setNewOwner] = useState('');
   const toast = useToast();
@@ -164,13 +164,14 @@ export function CrmHubPage() {
   const [tab, setTab] = useState<CrmTab>('ledger');
   // Everything this person may see, for finding a number that is already there, and the leads of the chosen people.
   const [allLeads, setAllLeads] = useState<LeadRow[]>([]);
-  const [leads, setLeads] = useState<LeadRow[]>([]);
-  const whoseParam = searchParams.get('show');
-  const whose: Whose = seesAll && (whoseParam === 'mine' || whoseParam === 'team') ? whoseParam : 'all';
-  const myId = Number(user?.id) || 0;
-  // Empty until the names are loaded.
-  const teamIds = choice ? choice.people.map((p) => p.id).filter((id) => id !== myId).join(',') : null;
-  const lastLoad = useRef(0);
+  /** How many there are; the page works on the newest 2,000. */
+  const [leadsTotal, setLeadsTotal] = useState(0);
+  const chosen = useWhose(seesAll);
+  const { whose, choice, holders } = chosen;
+  const leads = useMemo(() => {
+    const people = new Set((holders ?? '').split(','));
+    return holders === null ? allLeads : allLeads.filter((l) => people.has(String(l.owner_id)));
+  }, [allLeads, holders]);
   const [vaultLeads, setVaultLeads] = useState<VaultLeadRow[]>([]);
   const [routingRules, setRoutingRules] = useState<RoutingRule[]>([]);
   const [team, setTeam] = useState<TeamMember[]>([]);
@@ -215,29 +216,23 @@ export function CrmHubPage() {
   );
 
   const load = useCallback(async () => {
-    const turn = ++lastLoad.current;
-    const holders = whose === 'mine' ? String(myId) : whose === 'team' ? teamIds : null;
-    const holderFilter = encodeURIComponent(JSON.stringify([{ field: 'owner_id', op: 'in', value: holders }]));
-    const [leadRes, chosenRes, vaultRes, ruleRes, teamRes] = await Promise.all([
-      apiGet<{ rows?: LeadRow[] }>('/api/e/leads?pageSize=120').catch(() => null),
-      holders ? apiGet<{ rows?: LeadRow[] }>(`/api/e/leads?pageSize=120&filters=${holderFilter}`).catch(() => null) : null,
+    const [leadRes, vaultRes, ruleRes, teamRes] = await Promise.all([
+      apiGet<{ rows?: LeadRow[]; total?: number }>('/api/e/leads?pageSize=2000').catch(() => null),
       apiGet<{ leads?: VaultLeadRow[] }>('/api/crm-vault/leads').catch(() => null),
       setsRouting ? apiGet<{ rules?: RoutingRule[] }>('/api/crm/routing-rules').catch(() => null) : null,
       apiGet<{ members?: TeamMember[] }>('/api/team').catch(() => null),
     ]);
-    // Another choice was made while this one was loading.
-    if (turn !== lastLoad.current) return;
-    if (leadRes?.rows) setAllLeads(leadRes.rows);
-    if (whose === 'all') { if (leadRes?.rows) setLeads(leadRes.rows); }
-    else if (!holders) setLeads([]);
-    else if (chosenRes?.rows) setLeads(chosenRes.rows);
+    if (leadRes?.rows) {
+      setAllLeads(leadRes.rows);
+      setLeadsTotal(leadRes.total ?? leadRes.rows.length);
+    }
     if (vaultRes?.leads) setVaultLeads(vaultRes.leads);
     if (ruleRes?.rules) setRoutingRules(ruleRes.rules);
     if (teamRes?.members) {
       setTeam(teamRes.members);
       if (teamRes.members[0] && !ruleAdvisorId) setRuleAdvisorId(String(teamRes.members[0].id));
     }
-  }, [ruleAdvisorId, setsRouting, whose, myId, teamIds]);
+  }, [ruleAdvisorId, setsRouting]);
 
   useEffect(() => {
     load();
@@ -429,6 +424,11 @@ export function CrmHubPage() {
   const qualifiedCount = leads.filter((l) => ['Qualified', 'Eligibility Assessed', 'Proposal Sent'].includes(String(l.status || ''))).length;
   const loggedInCount = leads.filter((l) => ['Case Logged In', 'Converted'].includes(String(l.status || ''))).length;
 
+  const ledgerPage = usePaged(filteredLeads, { key: `${whose}|${searchQ}` });
+  const leadsPage = usePaged(leads, { key: whose });
+  const vaultLeadsPage = usePaged(vaultLeads);
+  const duplicatesPage = usePaged(hygieneAudit.duplicates, { key: whose });
+
   return (
     <CorporatePageTransition className="space-y-5">
       <PageHeader
@@ -452,13 +452,9 @@ export function CrmHubPage() {
         }
       />
 
-      {seesAll ? (
-        <Chips<Whose>
-          label="Whose leads"
-          value={whose}
-          onChange={(v) => changeParam('show', v === 'all' ? null : v)}
-          options={[{ value: 'all', label: 'All' }, { value: 'mine', label: 'My leads' }, { value: 'team', label: 'My team’s leads' }]}
-        />
+      <WhoseChips state={chosen} what="leads" />
+      {leadsTotal > allLeads.length ? (
+        <p className="text-xs text-[var(--bwos-muted,#516075)]">This page shows the newest {allLeads.length.toLocaleString('en-US')} of {leadsTotal.toLocaleString('en-US')} leads. Find older ones under “All leads”.</p>
       ) : null}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -614,7 +610,7 @@ export function CrmHubPage() {
               {whose !== 'all' && !filteredLeads.length ? (
                 <div className="py-5 text-[var(--bwos-muted,#516075)]">{whose === 'mine' ? 'No leads of your own here. Choose “All” to see the others.' : 'No leads with your team here. Choose “All” to see the others.'}</div>
               ) : null}
-              {filteredLeads.map((l) => {
+              {ledgerPage.rows.map((l) => {
                 const refCode = String(l.permanent_ref || l.lead_no || `LEAD-${l.id}`);
                 const isHighlighted = Boolean(refParam && refCode.toUpperCase() === refParam);
                 return (
@@ -668,6 +664,7 @@ export function CrmHubPage() {
                 );
               })}
             </div>
+            {ledgerPage.pager}
           </SectionCard>
         </div>
       )}
@@ -676,7 +673,7 @@ export function CrmHubPage() {
       {tab === 'contacts' && (
         <SectionCard title="PDPL Phone numbers Directory" subtitle="UAE Personal Data Protection Law (PDPL) masked view with audited reveal & copy">
           <div className="space-y-2 text-xs">
-            {leads.slice(0, 40).map((l) => {
+            {leadsPage.rows.map((l) => {
               const revealed = Boolean(revealedIds[l.id]);
               return (
                 <div key={l.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
@@ -710,6 +707,7 @@ export function CrmHubPage() {
               );
             })}
           </div>
+          {leadsPage.pager}
         </SectionCard>
       )}
 
@@ -719,50 +717,53 @@ export function CrmHubPage() {
           {vaultLeads.length === 0 ? (
             <div className="py-5 text-xs text-[var(--bwos-muted,#516075)]">No protected clients yet.</div>
           ) : (
-            <div className="space-y-2 text-xs">
-              {vaultLeads.map((v) => (
-                <div key={v.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="font-bold">
-                      <span className="font-mono text-[#0E6954] mr-2">{v.vaultRef}</span>
-                      {v.clientName}
+            <>
+              <div className="space-y-2 text-xs">
+                {vaultLeadsPage.rows.map((v) => (
+                  <div key={v.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="font-bold">
+                        <span className="font-mono text-[#0E6954] mr-2">{v.vaultRef}</span>
+                        {v.clientName}
+                      </div>
+                      <div className="text-[11px] opacity-75">
+                        {v.phone} • {v.communityArea || 'Dubai'} • {v.mortgagePurpose} • {v.loanBand || 'Standard'}
+                      </div>
                     </div>
-                    <div className="text-[11px] opacity-75">
-                      {v.phone} • {v.communityArea || 'Dubai'} • {v.mortgagePurpose} • {v.loanBand || 'Standard'}
+                    <div className="flex items-center gap-2">
+                      <StatusPill label={v.status} tone={v.assignedUserId ? 'emerald' : 'gold'} />
+                      {isOwner && (
+                        <>
+                          <select
+                            value={assignDraft[v.id] ?? String(v.assignedUserId || team[0]?.id || '')}
+                            onChange={(e) => setAssignDraft((d) => ({ ...d, [v.id]: e.target.value }))}
+                            className="h-8 px-2 rounded-lg bg-white dark:bg-white/10 border text-xs"
+                          >
+                            {team.map((m) => (
+                              <option key={m.id} value={String(m.id)}>
+                                {m.name}
+                              </option>
+                            ))}
+                          </select>
+                          <label className="inline-flex items-center gap-1.5 text-[11px]">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(shareDraft[v.id])}
+                              onChange={(e) => setShareDraft((d) => ({ ...d, [v.id]: e.target.checked }))}
+                            />
+                            Share name and number
+                          </label>
+                          <CorporateActionButton variant="primary" size="sm" icon={<UserCheck className="w-3.5 h-3.5" />} onClick={() => assignVaultLead(v.id)}>
+                            Assign
+                          </CorporateActionButton>
+                        </>
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <StatusPill label={v.status} tone={v.assignedUserId ? 'emerald' : 'gold'} />
-                    {isOwner && (
-                      <>
-                        <select
-                          value={assignDraft[v.id] ?? String(v.assignedUserId || team[0]?.id || '')}
-                          onChange={(e) => setAssignDraft((d) => ({ ...d, [v.id]: e.target.value }))}
-                          className="h-8 px-2 rounded-lg bg-white dark:bg-white/10 border text-xs"
-                        >
-                          {team.map((m) => (
-                            <option key={m.id} value={String(m.id)}>
-                              {m.name}
-                            </option>
-                          ))}
-                        </select>
-                        <label className="inline-flex items-center gap-1.5 text-[11px]">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(shareDraft[v.id])}
-                            onChange={(e) => setShareDraft((d) => ({ ...d, [v.id]: e.target.checked }))}
-                          />
-                          Share name and number
-                        </label>
-                        <CorporateActionButton variant="primary" size="sm" icon={<UserCheck className="w-3.5 h-3.5" />} onClick={() => assignVaultLead(v.id)}>
-                          Assign
-                        </CorporateActionButton>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+              {vaultLeadsPage.pager}
+            </>
           )}
         </SectionCard>
       )}
@@ -960,22 +961,25 @@ export function CrmHubPage() {
               Zero duplicate borrower phone numbers detected across {leads.length} active CRM records.
             </div>
           ) : (
-            <div className="space-y-2 text-xs">
-              {hygieneAudit.duplicates.map((dup) => (
-                <div key={dup.digits} className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20">
-                  <div className="font-bold text-rose-700 dark:text-rose-300">
-                    Duplicate Phone ({dup.rows.length} leads): +{dup.digits}
+            <>
+              <div className="space-y-2 text-xs">
+                {duplicatesPage.rows.map((dup) => (
+                  <div key={dup.digits} className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                    <div className="font-bold text-rose-700 dark:text-rose-300">
+                      Duplicate Phone ({dup.rows.length} leads): +{dup.digits}
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      {dup.rows.map((r) => (
+                        <span key={r.id} className="px-2 py-0.5 rounded bg-white dark:bg-black/30 font-mono text-[11px]">
+                          {r.permanent_ref || r.lead_no} ({r.company || r.contact_name})
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-2">
-                    {dup.rows.map((r) => (
-                      <span key={r.id} className="px-2 py-0.5 rounded bg-white dark:bg-black/30 font-mono text-[11px]">
-                        {r.permanent_ref || r.lead_no} ({r.company || r.contact_name})
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+              {duplicatesPage.pager}
+            </>
           )}
         </SectionCard>
       )}

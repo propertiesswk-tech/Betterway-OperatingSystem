@@ -11,6 +11,7 @@ import { useToast } from '../../lib/toast';
 import { Chips, count, INPUT, MUTED, Pill, TH, TR } from '../../components/staff/bits';
 import { PeopleOptions } from '../../components/staff/give-to';
 import { ActionButton, EmptyState, ErrorBox, ModalDialog, PageHeader, SectionCard, SkeletonRows, TabsBar } from '../../ui/kit';
+import { Pager } from '../../components/paging';
 
 const KINDS = Object.keys(WORK_WORDS) as WorkKind[];
 const OPEN: Record<WorkKind, string> = { numbers: '', leads: '/e/leads/', enquiries: '/enquiries?open=' };
@@ -18,6 +19,8 @@ const BOX = 'h-4 w-4 accent-[#0E6954] cursor-pointer';
 /** On a phone these columns are lines under the client. */
 const WIDE = 'hidden sm:table-cell';
 const NOBODY = <span className="font-semibold text-rose-700 dark:text-rose-300">Nobody</span>;
+/** The server takes this many in one go. */
+const MOST = 500;
 const n = (x: number) => x.toLocaleString('en-US');
 
 /** Owners, HR and the office admin give numbers, leads and enquiries to anyone; managers to their own people. */
@@ -33,20 +36,22 @@ export function AssignWorkPage() {
   const [error, setError] = useState<string | null>(null);
   // Ticks stay while turning pages and searching, so a long selection can be given in one go.
   const [ticked, setTicked] = useState<Map<number, WorkRow>>(new Map());
+  const [ticking, setTicking] = useState(false);
   const [giving, setGiving] = useState(false);
 
   useEffect(() => {
     const id = window.setTimeout(() => { setQ(find.trim()); setPage(1); }, 300);
     return () => window.clearTimeout(id);
   }, [find]);
+  const address = useCallback((p: number) => `/api/v1/assign-work?${new URLSearchParams({ kind, show, person: person || '0', q, page: String(p) })}`, [kind, show, person, q]);
   const load = useCallback(async () => {
     if (!isLiveReload()) setError(null);
     try {
-      setData(await apiGet<WorkPage>(`/api/v1/assign-work?${new URLSearchParams({ kind, show, person: person || '0', q, page: String(page) })}`));
+      setData(await apiGet<WorkPage>(address(page)));
     } catch (e) {
       setError(extractErrorMessage(e, 'Could not load the work to give out'));
     }
-  }, [kind, show, person, q, page]);
+  }, [address, page]);
   useEffect(() => void load(), [load]);
   useLiveReload(load, ['leads', 'enquiries', 'team']);
   useEffect(() => setTicked(new Map()), [kind, show, person]);
@@ -61,6 +66,20 @@ export function AssignWorkPage() {
     for (const r of list) if (on) next.set(r.id, r); else next.delete(r.id);
     return next;
   });
+  /** Ticks the lines of every page, as many as can be given in one go. */
+  async function tickAll() {
+    if (!data) return;
+    setTicking(true);
+    try {
+      const all: WorkRow[] = [];
+      for (let p = 1; p <= data.pages && all.length < MOST; p++) all.push(...(await apiGet<WorkPage>(address(p))).rows);
+      setTicked(new Map(all.slice(0, MOST).map((r) => [r.id, r])));
+    } catch (e) {
+      setError(extractErrorMessage(e, 'Could not load the work to give out'));
+    } finally {
+      setTicking(false);
+    }
+  }
   function choose(k: WorkKind) {
     setKind(k);
     // Every enquiry and lead arrives with somebody or soon has one; what matters there is what nobody worked on.
@@ -135,11 +154,11 @@ export function AssignWorkPage() {
             </table>
           </div>
         ) : null}
-        {data && data.pages > 1 ? (
-          <div className="mt-3 flex items-center justify-end gap-3 text-xs">
-            <ActionButton size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</ActionButton>
-            <span>Page {n(data.page)} of {n(data.pages)}</span>
-            <ActionButton size="sm" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Next</ActionButton>
+        {data ? <Pager page={data.page} size={50} total={data.total} onPage={setPage} /> : null}
+        {data && data.pages > 1 && allTicked && ticked.size < Math.min(data.total, MOST) ? (
+          <div className="mt-3 text-center text-xs">
+            This page is ticked.{' '}
+            <button type="button" disabled={ticking} onClick={() => void tickAll()} className="min-h-8 font-semibold underline cursor-pointer disabled:opacity-50">{data.total > MOST ? `Tick the first ${MOST}` : 'Tick all pages'}</button>
           </div>
         ) : null}
       </SectionCard>

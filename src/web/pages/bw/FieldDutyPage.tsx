@@ -5,6 +5,7 @@ import { fmtDateTime } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 import { useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
 
 interface FieldReport {
   id: string;
@@ -33,11 +34,13 @@ function FieldReports() {
     void load();
   }, []);
   useLiveReload(load, ['field']);
+  const reportsPage = usePaged(reports);
+
   if (!reports.length) return null;
   return (
     <SectionCard title={`Field reports (${reports.length})`}>
       <div className="space-y-2 text-xs" data-testid="field-reports">
-        {reports.map((r) => (
+        {reportsPage.rows.map((r) => (
           <div key={r.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)]">
             <div className="font-bold">
               {[r.reportType, r.buildingOrProject, r.unitNo, r.community].filter(Boolean).join(' · ')}
@@ -65,6 +68,7 @@ function FieldReports() {
           </div>
         ))}
       </div>
+      {reportsPage.pager}
     </SectionCard>
   );
 }
@@ -134,6 +138,7 @@ export function FieldDutyPage() {
     toast.warn('SOS alert dispatched to Operations');
     load();
   }
+  const sessionsPage = usePaged(sessions);
 
   return (
     <div className="space-y-5">
@@ -149,7 +154,7 @@ export function FieldDutyPage() {
       </SectionCard>
       <SectionCard title="Recent Field Sessions">
         <div className="space-y-2 text-xs">
-          {sessions.map((s, i) => {
+          {sessionsPage.rows.map((s, i) => {
             const isCompleted = String(s.status || '').toLowerCase().includes('completed');
             return (
               <div key={String(s.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
@@ -183,6 +188,7 @@ export function FieldDutyPage() {
             );
           })}
         </div>
+        {sessionsPage.pager}
       </SectionCard>
       <FieldReports />
     </div>

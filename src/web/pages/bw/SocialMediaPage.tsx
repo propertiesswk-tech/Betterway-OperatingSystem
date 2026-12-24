@@ -27,6 +27,7 @@ import {
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { EmptyState, PageHeader, SectionCard } from '../../ui/kit';
 import { isLiveReload, useLiveReload } from '../../lib/live';
+import { usePaged } from '../../components/paging';
 
 type SocialPlatform =
   | 'instagram'
@@ -505,6 +506,7 @@ export function SocialMediaPage() {
     if (matrixCampaignId === 'all') return activeCampaigns[0] || null;
     return activeCampaigns.find((c) => String(c.id) === matrixCampaignId) || activeCampaigns[0] || null;
   }, [activeCampaigns, matrixCampaignId]);
+  const submissionsPage = usePaged(overview?.submissions, { size: 15 });
 
   return (
     <div className="space-y-5 min-w-0">
@@ -874,40 +876,43 @@ export function SocialMediaPage() {
                 description="Upload a short reel, market walkthrough, or script idea to share with Marketing."
               />
             ) : (
-              <div className="space-y-3">
-                {overview.submissions.map((sub) => (
-                  <div
-                    key={sub.id}
-                    className="rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface-2,#F6F4EF)] p-3.5 space-y-2"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-[var(--bwos-ink,#070E1A)]">{sub.title}</div>
-                        <div className="text-[11px] text-[var(--bwos-muted,#5E6B7B)]">
-                          By {sub.userName} · {sub.contentType.toUpperCase()}
-                          {sub.mediaSizeBytes > 0 ? ` · ${formatBytes(sub.mediaSizeBytes)}` : ''}
+              <>
+                <div className="space-y-3">
+                  {submissionsPage.rows.map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface-2,#F6F4EF)] p-3.5 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-[var(--bwos-ink,#070E1A)]">{sub.title}</div>
+                          <div className="text-[11px] text-[var(--bwos-muted,#5E6B7B)]">
+                            By {sub.userName} · {sub.contentType.toUpperCase()}
+                            {sub.mediaSizeBytes > 0 ? ` · ${formatBytes(sub.mediaSizeBytes)}` : ''}
+                          </div>
                         </div>
+                        <StatusPill label={sub.status.replace('_', ' ')} tone={submissionTone(sub.status)} />
                       </div>
-                      <StatusPill label={sub.status.replace('_', ' ')} tone={submissionTone(sub.status)} />
-                    </div>
-                    {sub.captionIdea && <p className="text-xs text-[var(--bwos-ink,#070E1A)] whitespace-pre-wrap">{sub.captionIdea}</p>}
-                    <div className="flex flex-wrap gap-1">
-                      {sub.targetPlatforms.map((p) => (
-                        <span key={p} className="px-2 py-0.5 rounded-md bg-white border border-black/10 text-[10px] font-semibold">
-                          {platformLabel(p)}
-                        </span>
-                      ))}
-                    </div>
-                    {sub.mediaUrl && <MediaPreview url={sub.mediaUrl} mime={sub.mediaMime} name={sub.mediaName} />}
-                    {sub.reviewerNotes && (
-                      <div className="rounded-lg bg-white border border-[#D7B158]/40 px-3 py-2 text-xs">
-                        <span className="font-bold text-[#8a6518]">Marketing Note: </span>
-                        <span>{sub.reviewerNotes}</span>
+                      {sub.captionIdea && <p className="text-xs text-[var(--bwos-ink,#070E1A)] whitespace-pre-wrap">{sub.captionIdea}</p>}
+                      <div className="flex flex-wrap gap-1">
+                        {sub.targetPlatforms.map((p) => (
+                          <span key={p} className="px-2 py-0.5 rounded-md bg-white border border-black/10 text-[10px] font-semibold">
+                            {platformLabel(p)}
+                          </span>
+                        ))}
                       </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+                      {sub.mediaUrl && <MediaPreview url={sub.mediaUrl} mime={sub.mediaMime} name={sub.mediaName} />}
+                      {sub.reviewerNotes && (
+                        <div className="rounded-lg bg-white border border-[#D7B158]/40 px-3 py-2 text-xs">
+                          <span className="font-bold text-[#8a6518]">Marketing Note: </span>
+                          <span>{sub.reviewerNotes}</span>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {submissionsPage.pager}
+              </>
             )}
           </SectionCard>
         </div>
@@ -1063,61 +1068,64 @@ export function SocialMediaPage() {
                   description="When staff upload videos, reels, or testimonial ideas, they will appear here for Marketing review."
                 />
               ) : (
-                <div className="space-y-3.5">
-                  {overview.submissions.map((sub) => (
-                    <div
-                      key={sub.id}
-                      className="rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.12))] bg-[var(--bwos-surface-2,#F6F4EF)] p-3.5 space-y-2.5"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-sm font-bold">{sub.title}</div>
-                          <div className="text-[11px] text-[var(--bwos-muted,#5E6B7B)]">
-                            {sub.userName} · {sub.contentType.toUpperCase()}
-                            {sub.mediaSizeBytes > 0 ? ` · ${formatBytes(sub.mediaSizeBytes)}` : ''}
+                <>
+                  <div className="space-y-3.5">
+                    {submissionsPage.rows.map((sub) => (
+                      <div
+                        key={sub.id}
+                        className="rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.12))] bg-[var(--bwos-surface-2,#F6F4EF)] p-3.5 space-y-2.5"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold">{sub.title}</div>
+                            <div className="text-[11px] text-[var(--bwos-muted,#5E6B7B)]">
+                              {sub.userName} · {sub.contentType.toUpperCase()}
+                              {sub.mediaSizeBytes > 0 ? ` · ${formatBytes(sub.mediaSizeBytes)}` : ''}
+                            </div>
                           </div>
+                          <StatusPill label={sub.status.replace('_', ' ')} tone={submissionTone(sub.status)} />
                         </div>
-                        <StatusPill label={sub.status.replace('_', ' ')} tone={submissionTone(sub.status)} />
+                        {sub.captionIdea && <p className="text-xs whitespace-pre-wrap">{sub.captionIdea}</p>}
+                        {sub.mediaUrl && <MediaPreview url={sub.mediaUrl} mime={sub.mediaMime} name={sub.mediaName} />}
+                        <input
+                          type="text"
+                          value={reviewNotesMap[sub.id] ?? sub.reviewerNotes ?? ''}
+                          onChange={(e) => setReviewNotesMap((prev) => ({ ...prev, [sub.id]: e.target.value }))}
+                          placeholder="Reviewer feedback / revision notes..."
+                          className="w-full rounded-lg border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-white px-2.5 py-1.5 text-xs"
+                        />
+                        <div className="flex flex-wrap gap-2">
+                          <CorporateActionButton
+                            variant="secondary"
+                            size="sm"
+                            loading={busyKey === `review:${sub.id}:approved:n`}
+                            onClick={() => void handleReviewSubmission(sub.id, 'approved', false)}
+                          >
+                            Approve
+                          </CorporateActionButton>
+                          <CorporateActionButton
+                            variant="ghost"
+                            size="sm"
+                            loading={busyKey === `review:${sub.id}:revision_requested:n`}
+                            onClick={() => void handleReviewSubmission(sub.id, 'revision_requested', false)}
+                          >
+                            Ask for changes
+                          </CorporateActionButton>
+                          <CorporateActionButton
+                            variant="gold"
+                            size="sm"
+                            loading={busyKey === `review:${sub.id}:published:p`}
+                            onClick={() => void handleReviewSubmission(sub.id, 'published', true)}
+                            icon={<Sparkles className="w-3.5 h-3.5" />}
+                          >
+                            Make it a team post
+                          </CorporateActionButton>
+                        </div>
                       </div>
-                      {sub.captionIdea && <p className="text-xs whitespace-pre-wrap">{sub.captionIdea}</p>}
-                      {sub.mediaUrl && <MediaPreview url={sub.mediaUrl} mime={sub.mediaMime} name={sub.mediaName} />}
-                      <input
-                        type="text"
-                        value={reviewNotesMap[sub.id] ?? sub.reviewerNotes ?? ''}
-                        onChange={(e) => setReviewNotesMap((prev) => ({ ...prev, [sub.id]: e.target.value }))}
-                        placeholder="Reviewer feedback / revision notes..."
-                        className="w-full rounded-lg border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-white px-2.5 py-1.5 text-xs"
-                      />
-                      <div className="flex flex-wrap gap-2">
-                        <CorporateActionButton
-                          variant="secondary"
-                          size="sm"
-                          loading={busyKey === `review:${sub.id}:approved:n`}
-                          onClick={() => void handleReviewSubmission(sub.id, 'approved', false)}
-                        >
-                          Approve
-                        </CorporateActionButton>
-                        <CorporateActionButton
-                          variant="ghost"
-                          size="sm"
-                          loading={busyKey === `review:${sub.id}:revision_requested:n`}
-                          onClick={() => void handleReviewSubmission(sub.id, 'revision_requested', false)}
-                        >
-                          Ask for changes
-                        </CorporateActionButton>
-                        <CorporateActionButton
-                          variant="gold"
-                          size="sm"
-                          loading={busyKey === `review:${sub.id}:published:p`}
-                          onClick={() => void handleReviewSubmission(sub.id, 'published', true)}
-                          icon={<Sparkles className="w-3.5 h-3.5" />}
-                        >
-                          Make it a team post
-                        </CorporateActionButton>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                  {submissionsPage.pager}
+                </>
               )}
             </SectionCard>
           </div>

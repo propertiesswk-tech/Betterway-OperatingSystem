@@ -5,6 +5,7 @@ import { extractErrorMessage } from '../../../lib/http-messages';
 import { isLiveReload, useLiveReload } from '../../../lib/live';
 import { addDays, Chips, dayLabel, MUTED, TH, TR } from '../../../components/staff/bits';
 import { ErrorBox, SectionCard, SkeletonRows } from '../../../ui/kit';
+import { usePaged } from '../../../components/paging';
 
 interface Row {
   userId: number;
@@ -59,6 +60,7 @@ export function StaffReportPanel({ onOpenPerson }: { onOpenPerson: (id: number) 
   }, [from, to]);
   useEffect(() => void load(), [load]);
   useLiveReload(load, ['day', 'attendance', 'tasks', 'leads', 'calls']);
+  const paged = usePaged(data?.rows);
 
   return (
     <SectionCard
@@ -76,33 +78,36 @@ export function StaffReportPanel({ onOpenPerson }: { onOpenPerson: (id: number) 
       {error ? <ErrorBox message={error} onRetry={() => void load()} /> : null}
       {!data && !error ? <SkeletonRows rows={6} /> : null}
       {data ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] text-xs" data-testid="staff-report">
-            <thead>
-              <tr>
-                {['Name', 'Days in', 'Late', 'Not in', 'Calls', 'Follow-ups', 'New leads', 'Cases', 'Tasks', 'Work', 'Plan done', 'Overdue follow-ups', 'Still to call', 'Next plan'].map((h) => <th key={h} className={TH}>{h}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.map((r) => (
-                <tr key={r.userId} className={TR}>
-                  <td className="py-2 pr-3">
-                    <button type="button" onClick={() => onOpenPerson(r.userId)} className="text-left font-semibold hover:text-[#0E6954] hover:underline cursor-pointer">{r.name}</button>
-                    <div className={`text-[11px] ${MUTED}`}>{r.designation}</div>
-                  </td>
-                  <td className="py-2 pr-3 tabular-nums">{r.daysIn}</td>
-                  <td className={`py-2 pr-3 tabular-nums ${r.daysLate ? 'font-semibold text-amber-700 dark:text-amber-300' : ''}`}>{r.daysLate ? `${r.daysLate} (${r.lateMinutes} min)` : 0}</td>
-                  <td className={`py-2 pr-3 tabular-nums ${r.daysMissing ? 'font-semibold text-rose-700 dark:text-rose-300' : ''}`}>{r.daysMissing}</td>
-                  {[r.calls, r.followUps, r.enquiries, r.cases, r.tasksDone, r.work].map((v, i) => <td key={i} className="py-2 pr-3 tabular-nums">{v}</td>)}
-                  <td className="py-2 pr-3 tabular-nums">{r.planned ? `${r.planDone} of ${r.planned}` : 'No plan'}</td>
-                  <td className={`py-2 pr-3 tabular-nums ${r.followUpsOverdue ? 'font-semibold text-rose-700 dark:text-rose-300' : ''}`}>{r.followUpsOverdue}</td>
-                  <td className="py-2 pr-3 tabular-nums">{r.numbersToCall ?? 'Not shown'}</td>
-                  <td className="py-2 tabular-nums">{r.nextPlan || <span className="text-amber-700 dark:text-amber-300">Not written</span>}</td>
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[980px] text-xs" data-testid="staff-report">
+              <thead>
+                <tr>
+                  {['Name', 'Days in', 'Late', 'Not in', 'Calls', 'Follow-ups', 'New leads', 'Cases', 'Tasks', 'Work', 'Plan done', 'Overdue follow-ups', 'Still to call', 'Next plan'].map((h) => <th key={h} className={TH}>{h}</th>)}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {paged.rows.map((r) => (
+                  <tr key={r.userId} className={TR}>
+                    <td className="py-2 pr-3">
+                      <button type="button" onClick={() => onOpenPerson(r.userId)} className="text-left font-semibold hover:text-[#0E6954] hover:underline cursor-pointer">{r.name}</button>
+                      <div className={`text-[11px] ${MUTED}`}>{r.designation}</div>
+                    </td>
+                    <td className="py-2 pr-3 tabular-nums">{r.daysIn}</td>
+                    <td className={`py-2 pr-3 tabular-nums ${r.daysLate ? 'font-semibold text-amber-700 dark:text-amber-300' : ''}`}>{r.daysLate ? `${r.daysLate} (${r.lateMinutes} min)` : 0}</td>
+                    <td className={`py-2 pr-3 tabular-nums ${r.daysMissing ? 'font-semibold text-rose-700 dark:text-rose-300' : ''}`}>{r.daysMissing}</td>
+                    {[r.calls, r.followUps, r.enquiries, r.cases, r.tasksDone, r.work].map((v, i) => <td key={i} className="py-2 pr-3 tabular-nums">{v}</td>)}
+                    <td className="py-2 pr-3 tabular-nums">{r.planned ? `${r.planDone} of ${r.planned}` : 'No plan'}</td>
+                    <td className={`py-2 pr-3 tabular-nums ${r.followUpsOverdue ? 'font-semibold text-rose-700 dark:text-rose-300' : ''}`}>{r.followUpsOverdue}</td>
+                    <td className="py-2 pr-3 tabular-nums">{r.numbersToCall ?? 'Not shown'}</td>
+                    <td className="py-2 tabular-nums">{r.nextPlan || <span className="text-amber-700 dark:text-amber-300">Not written</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {paged.pager}
+        </>
       ) : null}
     </SectionCard>
   );

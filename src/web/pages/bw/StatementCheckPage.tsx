@@ -7,6 +7,9 @@ import { fmtMoney } from '../../lib/format';
 import { useToast } from '../../lib/toast';
 import { ActionButton, EmptyState, PageHeader, SectionCard, SkeletonRows } from '../../ui/kit';
 import { StatementCtoPanel } from '../../components/mortgage/StatementCtoPanel';
+import { usePaged } from '../../components/paging';
+import { useWhose, WhoseChips } from '../../components/staff/whose';
+import { useMeta } from '../../lib/meta';
 
 // Bank Statement Check: every case with the result of its bank statements against the case's requirements
 // (salary, months covered, debts, DBR, returned cheques, cash turnover and the down payment), and the CTO window.
@@ -31,6 +34,7 @@ interface CaseRow {
   stageOrder: number;
   loanAed: number;
   updatedAt: string;
+  advisorId: number | null;
 }
 
 type Result = 'none' | 'fail' | 'check' | 'pass';
@@ -60,7 +64,14 @@ function resultOf(c: CtoRow | undefined): Result {
 export function StatementCheckPage() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const [cases, setCases] = useState<CaseRow[] | null>(null);
+  const { hasPerm } = useMeta();
+  const whose = useWhose(hasPerm('cases.login_view_all'));
+  const { holders } = whose;
+  const [everyCase, setCases] = useState<CaseRow[] | null>(null);
+  const cases = useMemo(() => {
+    const people = holders === null ? null : new Set(holders.split(','));
+    return people && everyCase ? everyCase.filter((c) => people.has(String(c.advisorId))) : everyCase;
+  }, [everyCase, holders]);
   const [cto, setCto] = useState<Record<string, CtoRow>>({});
   const [filter, setFilter] = useState<Filter>('attention');
   const [search, setSearch] = useState('');
@@ -88,6 +99,7 @@ export function StatementCheckPage() {
             stageOrder: def?.order ?? 0,
             loanAed: Number(r.requested_loan_aed ?? r.loan_amount_aed ?? 0) || 0,
             updatedAt: String(r.updated_at || r.created_at || ''),
+            advisorId: Number(r.advisor_id) || null,
           };
         }),
       );
@@ -138,6 +150,7 @@ export function StatementCheckPage() {
     { id: 'pass', label: 'All met', n: counts.pass },
     { id: 'all', label: 'All cases', n: cases?.length ?? 0 },
   ];
+  const shownPage = usePaged(shown, { key: `${filter}|${search}|${whose.whose}` });
 
   return (
     <div className="space-y-5" data-testid="statement-check-page">
@@ -184,6 +197,8 @@ export function StatementCheckPage() {
         </div>
       </div>
 
+      <WhoseChips state={whose} what="cases" />
+
       <SectionCard noPad>
         {!cases ? (
           <div className="p-4">
@@ -196,58 +211,61 @@ export function StatementCheckPage() {
             description={cases.length ? 'Try another filter or search.' : 'Cases appear here once they are on the All Mortgage Cases.'}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wider text-[var(--bwos-muted,#516075)] border-b border-[var(--bwos-border,rgba(7,14,26,0.08))]">
-                  <th className="px-4 py-2.5 font-semibold">Case</th>
-                  <th className="px-3 py-2.5 font-semibold">Stage</th>
-                  <th className="px-3 py-2.5 font-semibold text-right">Loan</th>
-                  <th className="px-3 py-2.5 font-semibold text-right">Statements</th>
-                  <th className="px-3 py-2.5 font-semibold text-right">Received / month</th>
-                  <th className="px-3 py-2.5 font-semibold text-right">Avg balance</th>
-                  <th className="px-3 py-2.5 font-semibold">Requirements</th>
-                  <th className="px-4 py-2.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((c) => {
-                  const s = cto[c.id];
-                  const r = resultOf(s);
-                  return (
-                    <tr key={c.id} className="border-b border-[var(--bwos-border,rgba(7,14,26,0.06))] align-top" data-testid="statement-check-row">
-                      <td className="px-4 py-2.5">
-                        <Link to={`/e/mortgage_cases/${c.id}`} className="font-mono font-bold text-[#0E6954] hover:underline">
-                          {c.caseCode}
-                        </Link>
-                        <div className="font-semibold text-[var(--bwos-ink,#070E1A)]">{c.client}</div>
-                      </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap">{c.stageLabel}</td>
-                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">{c.loanAed ? fmtMoney(c.loanAed) : '—'}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">{s?.statements ?? 0}</td>
-                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">{s?.statements ? fmtMoney(s.avgMonthlyCreditsAed) : '—'}</td>
-                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">{s?.statements ? fmtMoney(s.avgBalanceAed) : '—'}</td>
-                      <td className="px-3 py-2.5">
-                        <span className={`inline-flex px-2 py-0.5 rounded-full border text-[11px] font-semibold whitespace-nowrap ${RESULT_TONE[r]}`}>
-                          {RESULT_LABEL[r]}
-                          {r === 'fail' ? ` · ${s!.requirementsFailed}` : ''}
-                          {r === 'check' && s?.requirementsToCheck ? ` · ${s.requirementsToCheck}` : ''}
-                        </span>
-                        {s?.requirementsFailedLabels?.length ? (
-                          <div className="mt-1 text-[11px] text-rose-700">{s.requirementsFailedLabels.join(', ')}</div>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        <ActionButton size="sm" variant={r === 'none' ? 'primary' : 'secondary'} onClick={() => openCase(c.id)}>
-                          {r === 'none' ? 'Add statements' : 'Open the statements'}
-                        </ActionButton>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-left text-[11px] uppercase tracking-wider text-[var(--bwos-muted,#516075)] border-b border-[var(--bwos-border,rgba(7,14,26,0.08))]">
+                    <th className="px-4 py-2.5 font-semibold">Case</th>
+                    <th className="px-3 py-2.5 font-semibold">Stage</th>
+                    <th className="px-3 py-2.5 font-semibold text-right">Loan</th>
+                    <th className="px-3 py-2.5 font-semibold text-right">Statements</th>
+                    <th className="px-3 py-2.5 font-semibold text-right">Received / month</th>
+                    <th className="px-3 py-2.5 font-semibold text-right">Avg balance</th>
+                    <th className="px-3 py-2.5 font-semibold">Requirements</th>
+                    <th className="px-4 py-2.5" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {shownPage.rows.map((c) => {
+                    const s = cto[c.id];
+                    const r = resultOf(s);
+                    return (
+                      <tr key={c.id} className="border-b border-[var(--bwos-border,rgba(7,14,26,0.06))] align-top" data-testid="statement-check-row">
+                        <td className="px-4 py-2.5">
+                          <Link to={`/e/mortgage_cases/${c.id}`} className="font-mono font-bold text-[#0E6954] hover:underline">
+                            {c.caseCode}
+                          </Link>
+                          <div className="font-semibold text-[var(--bwos-ink,#070E1A)]">{c.client}</div>
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">{c.stageLabel}</td>
+                        <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">{c.loanAed ? fmtMoney(c.loanAed) : '—'}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums">{s?.statements ?? 0}</td>
+                        <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">{s?.statements ? fmtMoney(s.avgMonthlyCreditsAed) : '—'}</td>
+                        <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">{s?.statements ? fmtMoney(s.avgBalanceAed) : '—'}</td>
+                        <td className="px-3 py-2.5">
+                          <span className={`inline-flex px-2 py-0.5 rounded-full border text-[11px] font-semibold whitespace-nowrap ${RESULT_TONE[r]}`}>
+                            {RESULT_LABEL[r]}
+                            {r === 'fail' ? ` · ${s!.requirementsFailed}` : ''}
+                            {r === 'check' && s?.requirementsToCheck ? ` · ${s.requirementsToCheck}` : ''}
+                          </span>
+                          {s?.requirementsFailedLabels?.length ? (
+                            <div className="mt-1 text-[11px] text-rose-700">{s.requirementsFailedLabels.join(', ')}</div>
+                          ) : null}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <ActionButton size="sm" variant={r === 'none' ? 'primary' : 'secondary'} onClick={() => openCase(c.id)}>
+                            {r === 'none' ? 'Add statements' : 'Open the statements'}
+                          </ActionButton>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {shownPage.pager}
+          </>
         )}
       </SectionCard>
 

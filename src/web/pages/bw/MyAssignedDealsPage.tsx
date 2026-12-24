@@ -5,29 +5,28 @@ import { apiGet } from '../../lib/api';
 import { fmtMoney } from '../../lib/format';
 import { useMeta } from '../../lib/meta';
 import { PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { usePaged } from '../../components/paging';
 
 export function MyAssignedDealsPage() {
   const { user } = useMeta();
   const [deals, setDeals] = useState<Array<Record<string, unknown>>>([]);
 
   useEffect(() => {
-    apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/e/mortgage_cases?limit=100')
+    apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/e/mortgage_cases?limit=2000')
       .then((res) => {
-        const list = res?.rows || [];
-        const mine = list.filter(
-          (d) => !d.assigned_to || d.assigned_to === user?.id || d.advisor_email === user?.email,
-        );
-        setDeals(mine.length > 0 ? mine : list);
+        // The advisor of a case and the coordinator who takes it to the bank.
+        setDeals((res?.rows || []).filter((d) => [d.advisor_id, d.ops_manager_id].some((id) => id != null && Number(id) === Number(user?.id))));
       })
       .catch(() => undefined);
   }, [user]);
+  const dealsPage = usePaged(deals);
 
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="My Day" title="My Cases" subtitle={`Active borrower files managed by ${user?.name || 'your desk'}.`} />
       <SectionCard title={`My Portfolio (${deals.length})`} actions={<Briefcase className="w-4 h-4 text-[#0E6954]" />}>
         <div className="space-y-2 text-xs">
-          {deals.map((d, i) => (
+          {dealsPage.rows.map((d, i) => (
             <Link
               key={String(d.id || i)}
               to={`/e/mortgage_cases/${d.id}`}
@@ -41,6 +40,7 @@ export function MyAssignedDealsPage() {
             </Link>
           ))}
         </div>
+        {dealsPage.pager}
       </SectionCard>
     </div>
   );

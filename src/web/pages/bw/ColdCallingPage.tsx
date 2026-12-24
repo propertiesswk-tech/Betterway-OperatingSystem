@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -26,8 +26,10 @@ import { PageHeader, SectionCard } from '../../ui/kit';
 import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { AnimatedTabRail, CorporateActionButton, SpotlightSurface } from '../../components/motion/CorporatePrimitives21';
 import { CallReportDialog } from '../../components/CallReportDialog';
-import { GiveTo, useGiveChoice } from '../../components/staff/give-to';
+import { GiveTo, } from '../../components/staff/give-to';
 import { isLiveReload, useLiveReload } from '../../lib/live';
+import { useWhose, WhoseChips } from '../../components/staff/whose';
+import { Pager } from '../../components/paging';
 
 type ColdCallStatus =
   | 'new'
@@ -83,6 +85,9 @@ interface ColdCallResponse {
   total: number;
   page: number;
   pages: number;
+  size: number;
+  /** Also sees the numbers of other people. */
+  seesOthers: boolean;
 }
 
 const STATUS_OPTIONS: Array<{ value: ColdCallStatus; label: string }> = [
@@ -157,8 +162,11 @@ export function ColdCallingPage() {
   const listId = params.get('listId') ?? '';
   const [page, setPage] = useState(1);
   const [reportId, setReportId] = useState<number | null>(null);
-  const choice = useGiveChoice();
-  useEffect(() => setPage(1), [viewMode, listFilter, statusFilter, searchQ, listId]);
+  // Until the server has said who sees more than their own numbers, the address is taken as it is.
+  const mayChoose = data?.seesOthers ?? true;
+  const whose = useWhose(mayChoose);
+  const choice = whose.choice;
+  useEffect(() => setPage(1), [viewMode, listFilter, statusFilter, searchQ, listId, whose.whose]);
 
   // Inline remarks cache
   const [remarkDrafts, setRemarkDrafts] = useState<Record<number, string>>({});
@@ -192,6 +200,7 @@ export function ColdCallingPage() {
     phone: string;
   } | null>(null);
 
+  const lastLoad = useRef(0);
   const load = useCallback(async () => {
     if (!isLiveReload()) setLoading(true);
     try {
@@ -201,15 +210,20 @@ export function ColdCallingPage() {
       if (statusFilter !== 'all') qs.set('status', statusFilter);
       if (searchQ.trim()) qs.set('q', searchQ.trim());
       if (listId) qs.set('listId', listId);
+      if (whose.whose !== 'all') qs.set('whose', whose.whose);
       qs.set('page', String(page));
+      qs.set('size', '50');
+      const turn = ++lastLoad.current;
       const res = await apiGet<ColdCallResponse>(`/api/v1/cold-calling?${qs.toString()}`);
+      // Another filter was chosen while this one was loading.
+      if (turn !== lastLoad.current) return;
       setData(res);
     } catch (err) {
       toast.error(err);
     } finally {
       setLoading(false);
     }
-  }, [viewMode, listFilter, statusFilter, searchQ, listId, page, toast]);
+  }, [viewMode, listFilter, statusFilter, searchQ, listId, page, whose.whose, toast]);
 
   useEffect(() => {
     void load();
@@ -227,10 +241,18 @@ export function ColdCallingPage() {
   function handleModeSwitch(next: 'all' | 'followups' | 'overdue' | 'converted') {
     setViewMode(next);
     if (next === 'followups' && !location.pathname.includes('/followups')) {
-      navigate('/cold-calling/followups', { replace: true });
+      navigate(`/cold-calling/followups${location.search}`, { replace: true });
     } else if (next !== 'followups' && location.pathname.includes('/followups')) {
-      navigate('/cold-calling', { replace: true });
+      navigate(`/cold-calling${location.search}`, { replace: true });
     }
+  }
+
+  function closeList() {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('listId');
+      return next;
+    }, { replace: true });
   }
 
   async function handleQuickAdd(e: React.FormEvent) {
@@ -423,6 +445,14 @@ export function ColdCallingPage() {
   const total = data?.total ?? rows.length;
   const reportAt = rows.findIndex((r) => r.id === reportId);
   const nextRow = reportAt >= 0 ? rows.slice(reportAt + 1).find((r) => r.status === 'new') : undefined;
+  const morePages = page < (data?.pages ?? 1);
+  // After the last number of a page the report goes on with the first open one of the next page.
+  const goOn = useRef(false);
+  useEffect(() => {
+    if (!goOn.current) return;
+    goOn.current = false;
+    setReportId(data?.rows.find((r) => r.status === 'new')?.id ?? null);
+  }, [data]);
 
   return (
     <div className="space-y-5">
@@ -481,6 +511,7 @@ export function ColdCallingPage() {
       </div>
 
       {/* Mode Switcher + Filters */}
+      {data ? <WhoseChips state={whose} what="numbers" /> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <AnimatedTabRail
           layoutIdPrefix="cold-call-mode"
@@ -499,7 +530,7 @@ export function ColdCallingPage() {
             value={listFilter}
             onChange={(e) => {
               setListFilter(e.target.value);
-              if (listId) setParams({}, { replace: true });
+              if (listId) closeList();
             }}
             aria-label="Filter by calling list batch"
             className="h-9 px-3 rounded-xl bg-[var(--bwos-surface,#FFFFFF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
@@ -544,7 +575,7 @@ export function ColdCallingPage() {
           <span>
             <b>{rows[0]?.list_name || 'Calling list'}</b>: the numbers assigned to you, not yet called first. Press Report after each call.
           </span>
-          <button type="button" className="font-bold underline cursor-pointer" onClick={() => setParams({}, { replace: true })}>
+          <button type="button" className="font-bold underline cursor-pointer" onClick={closeList}>
             Show my whole call sheet
           </button>
         </div>
@@ -838,30 +869,21 @@ export function ColdCallingPage() {
             </table>
           </div>
         )}
-        {(data?.pages ?? 1) > 1 && (
-          <div className="p-3 flex items-center justify-end gap-3 text-xs">
-            <CorporateActionButton variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              Previous
-            </CorporateActionButton>
-            <span>
-              Page {data?.page.toLocaleString('en-US')} of {data?.pages.toLocaleString('en-US')}
-            </span>
-            <CorporateActionButton variant="secondary" size="sm" disabled={page >= (data?.pages ?? 1)} onClick={() => setPage(page + 1)}>
-              Next
-            </CorporateActionButton>
-          </div>
-        )}
+        {data ? <Pager page={data.page} size={data.size} total={data.total} onPage={setPage} className="px-3 pb-3" /> : null}
       </SectionCard>
 
       {reportId != null && (
         <CallReportDialog
           id={reportId}
           source={`/api/v1/cold-calling/${reportId}/reports`}
-          hasNext={Boolean(nextRow)}
+          hasNext={Boolean(nextRow) || morePages}
           onClose={() => setReportId(null)}
           onSaved={(next) => {
             setReportId(next && nextRow ? nextRow.id : null);
-            void load();
+            if (next && !nextRow && morePages) {
+              goOn.current = true;
+              setPage(page + 1);
+            } else void load();
           }}
         />
       )}

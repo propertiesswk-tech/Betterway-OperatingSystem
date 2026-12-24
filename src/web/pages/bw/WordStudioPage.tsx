@@ -45,6 +45,7 @@ import {
   type StudioDocumentPayload,
 } from '../../components/studio/DocumentPreviewStudio';
 import { ActionButton, PageHeader, SectionCard } from '../../ui/kit';
+import { usePaged } from '../../components/paging';
 
 interface WordDocRecord {
   id: number;
@@ -281,6 +282,7 @@ export function WordStudioPage() {
     });
     setStudioOpen(true);
   }
+  const docsPage = usePaged(docs, { open: selectedId });
 
   return (
     <div className="space-y-5">
@@ -445,7 +447,7 @@ export function WordStudioPage() {
                   No saved drafts yet. Compose a letter or import a .docx file and click Save Draft.
                 </div>
               )}
-              {docs.map((d) => (
+              {docsPage.rows.map((d) => (
                 <div
                   key={d.id}
                   onClick={() => {
@@ -486,6 +488,7 @@ export function WordStudioPage() {
                 </div>
               ))}
             </div>
+            {docsPage.pager}
           </SectionCard>
         </div>
       </div>

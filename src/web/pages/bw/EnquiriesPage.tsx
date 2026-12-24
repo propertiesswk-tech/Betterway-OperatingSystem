@@ -12,11 +12,14 @@ import { useToast } from '../../lib/toast';
 import { PeopleOptions } from '../../components/staff/give-to';
 import { AREA, Chips, Field, INPUT, MUTED, Pill, type Tone } from '../../components/staff/bits';
 import { ActionButton, EmptyState, ErrorBox, ModalDialog, PageHeader, SkeletonRows } from '../../ui/kit';
+import { Pager } from '../../components/paging';
 
 interface Desk {
   me: number;
   all: boolean;
   threads: EnquiryThreadDto[];
+  total: number;
+  size: number;
   counts: { waiting: number; open: number; mine: number; closed: number };
   people: GivePerson[];
   sources: Array<{ value: string; label: string }>;
@@ -43,6 +46,7 @@ export function EnquiriesPage() {
   const [source, setSource] = useState('');
   const [find, setFind] = useState('');
   const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
   const [desk, setDesk] = useState<Desk | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The waiting times move on by themselves.
@@ -52,18 +56,18 @@ export function EnquiriesPage() {
     return () => window.clearInterval(id);
   }, []);
   useEffect(() => {
-    const id = window.setTimeout(() => setQ(find.trim()), 300);
+    const id = window.setTimeout(() => { setQ(find.trim()); setPage(1); }, 300);
     return () => window.clearTimeout(id);
   }, [find]);
 
   const load = useCallback(async () => {
     try {
-      setDesk(await apiGet<Desk>(`/api/v1/enquiry-desk?${new URLSearchParams({ show, source, q })}`));
+      setDesk(await apiGet<Desk>(`/api/v1/enquiry-desk?${new URLSearchParams({ show, source, q, page: String(page) })}`));
       setError(null);
     } catch (e) {
       setError(extractErrorMessage(e, 'Could not load the enquiries'));
     }
-  }, [show, source, q]);
+  }, [show, source, q, page]);
   useEffect(() => void load(), [load]);
   useLiveReload(load, ['enquiries']);
   const open = (id: number) => setParams(id ? { open: String(id) } : {}, { replace: !!openId && !!id });
@@ -79,7 +83,7 @@ export function EnquiriesPage() {
         <Chips<Show>
           label="Show"
           value={show}
-          onChange={setShow}
+          onChange={(v) => { setShow(v); setPage(1); }}
           options={[
             { value: 'waiting', label: 'Waiting for an answer', count: desk?.counts.waiting },
             { value: 'open', label: 'All open', count: desk?.counts.open },
@@ -88,7 +92,7 @@ export function EnquiriesPage() {
           ]}
         />
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          <select value={source} onChange={(e) => setSource(e.target.value)} aria-label="Where it came from" className={`${INPUT} sm:w-52`}>
+          <select value={source} onChange={(e) => { setSource(e.target.value); setPage(1); }} aria-label="Where it came from" className={`${INPUT} sm:w-52`}>
             <option value="">From everywhere</option>
             {desk?.sources.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
@@ -122,6 +126,7 @@ export function EnquiriesPage() {
               </li>
             ))}
           </ul>
+          {desk ? <Pager page={page} size={desk.size} total={desk.total} onPage={setPage} className="px-4 pb-3" /> : null}
         </section>
         <section aria-label="Conversation" className={`${PANEL} ${openId ? '' : 'hidden lg:block'} min-h-[320px]`}>
           {openId && desk ? <ConversationView key={openId} id={openId} desk={desk} onBack={() => open(0)} onChanged={load} /> : <EmptyState icon={<MessageCircle className="w-5 h-5" />} title="Choose an enquiry" description="Its messages, contact details and answers open here." />}
