@@ -53,6 +53,8 @@ export function AssignWorkPage() {
 
   const words = WORK_WORDS[kind];
   const rows = data?.rows ?? [];
+  /** Numbers still waiting on an uploaded sheet are not shown to a manager. */
+  const officeOnly = kind === 'numbers' && show === 'none' && !!data && !data.all;
   const allTicked = rows.length > 0 && rows.every((r) => ticked.has(r.id));
   const tick = (list: WorkRow[], on: boolean) => setTicked((t) => {
     const next = new Map(t);
@@ -72,7 +74,7 @@ export function AssignWorkPage() {
       <PageHeader
         eyebrow="Leads & Cases"
         title="Assign Work"
-        subtitle={data && !data.all ? 'Give numbers to call, leads and enquiries to your own people, or keep them for yourself.' : 'Give numbers to call, leads and enquiries to anyone in any department, or keep them for yourself.'}
+        subtitle={data && !data.all ? 'Give leads and enquiries to your own people, or keep them for yourself. Of the numbers to call you see your own and those of the teams you lead.' : 'Give numbers to call, leads and enquiries to anyone in any department, or keep them for yourself.'}
         actions={hasPerm('crm.calling_lists_manage') ? <Link to="/calling-lists"><ActionButton size="sm">Share out a whole Bulk Sheet</ActionButton></Link> : undefined}
       />
       <TabsBar<WorkKind> value={kind} onChange={choose} tabs={KINDS.map((k) => ({ id: k, label: WORK_WORDS[k].tab, count: data?.nobody[k] || undefined }))} />
@@ -97,8 +99,8 @@ export function AssignWorkPage() {
         {data && !rows.length ? (
           <EmptyState
             icon={<Check className="w-5 h-5" />}
-            title={show === 'none' ? 'Everything is with somebody' : 'Nothing here'}
-            description={show === 'none' ? `Choose “${words.fresh}” or “All open” to move work from one person to another.` : 'Try another filter or search.'}
+            title={officeOnly ? 'Nothing here for you to give out' : show === 'none' ? 'Everything is with somebody' : 'Nothing here'}
+            description={officeOnly ? 'Numbers nobody has yet are given out by the Owners, HR and the office admin. Choose “All open” to see yours and those of your team.' : show === 'none' ? `Choose “${words.fresh}” or “All open” to move work from one person to another.` : 'Try another filter or search.'}
           />
         ) : null}
         {rows.length ? (
@@ -247,5 +249,5 @@ function loadOf(p: WorkPerson): string {
     p.leads ? `${count(p.leads, 'lead')}${p.late ? ` (${p.late} late)` : ''}` : '',
     p.enquiries ? count(p.enquiries, 'enquiry', 'enquiries') : '',
   ].filter(Boolean);
-  return parts.length ? parts.join(', ') : 'Nothing yet';
+  return parts.length ? parts.join(', ') : p.numbers === null ? '' : 'Nothing yet';
 }

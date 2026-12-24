@@ -6,6 +6,11 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Managers and team leaders see only their own calls and their teams':**
+  - **One rule on the server** (`src/server/domain/call-scope.ts`): the Owners, HR and the Office Admin see every number. Whoever leads sees the numbers given to them and to the teams they lead; a member of a team sees only their own. Leading comes from the teams in *My Team*, so a manager who leads no team sees only their own numbers.
+  - **Numbers nobody has yet** on an uploaded sheet are not shown to a manager any more, nor how many there are. The Owners, HR and the Office Admin give them out.
+  - **The same everywhere:** call sheet, Assign Work, Team Leads, record list, search, download, side panel, staff report, follow-up list, a person's activity, and every action on a number.
+  - **Tests:** `tests/team-calls-scope.ts`.
 - **Amortization Sheet in Tools** (`/amortization`, `src/shared/mortgage/amortization-sheet.ts`, `src/web/pages/bw/AmortizationSheetPage.tsx`, `src/server/domain/amortization-workbook.ts`):
   - The company's Excel file *Amortization Betterway.xls* as an editable page: buying costs, three banks side by side, and the monthly schedule of each bank with extra payments. The formulas are those of the workbook.
   - Sheets are saved per person (new table `amortization_sheets`), printed or saved as PDF or Word like the other documents, and downloaded as Excel with working formulas.

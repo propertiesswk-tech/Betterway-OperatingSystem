@@ -156,9 +156,10 @@ try {
     const made = await call(it, 'POST', `/api/v1/cold-calling/${n2}/convert`, {})
     assert.equal(made.status, 201, made.body)
     assert.deepEqual([ownerOf(made.json.leadId), await seen(it, made.json.leadId)], [it.id, 200])
-    const forHr = await call(ops, 'POST', `/api/v1/cold-calling/${n1}/convert`, {})
+    assert.equal((await call(ops, 'POST', `/api/v1/cold-calling/${n1}/convert`, {})).status, 403, 'a manager does not work on a number outside the teams they lead')
+    const forHr = await call(admin, 'POST', `/api/v1/cold-calling/${n1}/convert`, {})
     assert.equal(forHr.status, 201, forHr.body)
-    assert.deepEqual([ownerOf(forHr.json.leadId), alerts(hr.id, `${ops.name} gave you a lead`)], [hr.id, 1])
+    assert.deepEqual([ownerOf(forHr.json.leadId), alerts(hr.id, `${admin.name} gave you a lead`)], [hr.id, 1])
     assert.equal((await call(it, 'POST', '/api/v1/cold-calling', { phone: '+971551119999', full_name: 'New Person', assigned_to: a1.id })).status, 403, 'nobody puts numbers on a colleague')
 
     // ---- Enquiries ----

@@ -2,11 +2,13 @@
 // cases, tasks, visits, daily work, plans and changes to records. Who may open it is decided by the caller
 // (routes/staff-day.ts `targetUser`): the person themselves, their leaders, and managers by role.
 import { q } from '../db'
+import type { SessionUser } from '../auth'
 import { ENTITIES } from '../../shared/entities'
 import { addDays, fromCents, safeJson, todayStr } from '../util'
 import { DAY_CODES, type MonthDay } from '../../shared/attendance-month'
 import { attendanceFor, countByKind, dubaiDayRange, dubaiInstant, listDailyWork, listPlan, nextWorkDate, workingDay, workTotal } from '../routes/staff-day'
 import { attendanceMonth } from './attendance-month'
+import { callScope } from './call-scope'
 import { dubaiDateString } from '../lib/website-security'
 import { OUTCOME_LABEL } from '../../shared/calling-lists'
 
@@ -51,11 +53,13 @@ function recordLine(r: Row): string {
   return `${word} ${String(label).toLowerCase()}`
 }
 
-export function activityOf(userId: number, from: string, to: string, opts: { showNetwork: boolean }) {
+export function activityOf(userId: number, from: string, to: string, opts: { showNetwork: boolean; viewer: SessionUser }) {
   const today = todayStr()
   const [start] = dubaiDayRange(from)
   const [, end] = dubaiDayRange(to)
   const events: ActivityEvent[] = []
+  const calls = callScope(opts.viewer)
+  const self = Number(opts.viewer.id) === Number(userId)
   const add = (at: unknown, type: ActivityType, title: string, detail: unknown = '', attention = false) => {
     const iso = String(at ?? '')
     const t = Date.parse(iso)
@@ -75,17 +79,32 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
 
   // Calls: reports on calling numbers, and calls through the office line
   const reports = q.all<Row>(
-    `SELECT r.*, c.full_name, c.phone, c.list_name FROM cold_call_reports r LEFT JOIN cold_calls c ON c.id = r.cold_call_id
+    `SELECT r.*, c.full_name, c.phone, c.list_name, c.assigned_to, c.owner_id, c.created_by, c.list_id AS call_list_id FROM cold_call_reports r LEFT JOIN cold_calls c ON c.id = r.cold_call_id
      WHERE r.user_id = ? AND r.created_at >= ? AND r.created_at <= ? ORDER BY r.id DESC LIMIT ${PER_SOURCE}`,
     userId, start, end,
   )
   for (const r of reports) {
     const outcome = (OUTCOME_LABEL as Record<string, string>)[r.outcome] ?? r.outcome
+    // That a call was made counts for the person; whom they called is shown only to those who may see the number.
+    if (!self && !calls.sees({ ...r, list_id: r.call_list_id })) {
+      add(r.created_at, 'call', `Called a number: ${outcome}`)
+      continue
+    }
     add(r.created_at, 'call', `Called ${r.full_name || 'a prospect'}: ${outcome}`, [r.phone, r.remarks, r.callback_at ? `Call back ${String(r.callback_at).replace('T', ' ').slice(0, 16)}` : '', r.list_name].filter(Boolean).join(' · '))
   }
   const lineCalls = between('pbx_calls', 'started_at', 'user_id')
+  const hiddenPhones = new Set<string>()
+  if (!self && !calls.all && lineCalls.length) {
+    const phones = [...new Set(lineCalls.map(c => String(c.direction === 'out' ? c.destination : c.caller_id)).filter(Boolean))]
+    if (phones.length)
+      for (const c of q.all<Row>(`SELECT phone, assigned_to, owner_id, created_by, list_id FROM cold_calls WHERE phone IN (${phones.map(() => '?').join(',')})`, ...phones)) if (!calls.sees(c)) hiddenPhones.add(String(c.phone))
+  }
   for (const c of lineCalls) {
     const sec = Number(c.duration_sec || 0)
+    if (hiddenPhones.has(String(c.direction === 'out' ? c.destination : c.caller_id))) {
+      add(c.started_at, 'call', `Office line: ${c.direction === 'out' ? 'called' : 'call from'} a number of a calling list`, c.answered_at ? `${Math.floor(sec / 60)} min ${sec % 60} sec` : 'Not answered')
+      continue
+    }
     const who = c.contact_name || (Number(c.is_vault_masked) ? c.vault_ref || 'Client (number hidden)' : c.direction === 'out' ? c.destination : c.caller_id) || 'Unknown number'
     add(c.started_at, 'call', `${c.direction === 'out' ? 'Office line: called' : 'Office line: call from'} ${who}`, `${c.answered_at ? `${Math.floor(sec / 60)} min ${sec % 60} sec` : 'Not answered'}${c.notes ? ` · ${c.notes}` : ''}`)
   }
@@ -132,7 +151,7 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
     `SELECT id, at, entity, record_label, action FROM audit_log WHERE user_id = ? AND at >= ? AND at <= ? ORDER BY id DESC LIMIT ${PER_SOURCE}`,
     userId, start, end,
   )
-  for (const c of changes) if (!OWN_LINES.has(c.entity) && !/^(login|logout|view|read|open)/i.test(String(c.action))) add(c.at, 'record', recordLine(c), c.record_label)
+  for (const c of changes) if (!OWN_LINES.has(c.entity) && !/^(login|logout|view|read|open)/i.test(String(c.action))) add(c.at, 'record', recordLine(c), c.entity === 'cold_calls' && !self && !calls.all ? '' : c.record_label)
 
   // Day by day: attendance, work and the plan it is checked against
   const days = []
@@ -168,7 +187,7 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
   const open = {
     followUpsOverdue: count(`SELECT COUNT(*) FROM leads WHERE deleted_at IS NULL AND owner_id = ? AND COALESCE(status,'New') NOT IN ${CLOSED_LEADS} AND next_follow_up IS NOT NULL AND next_follow_up <> '' AND next_follow_up < ?`, userId, today),
     leadsOpen: count(`SELECT COUNT(*) FROM leads WHERE deleted_at IS NULL AND owner_id = ? AND COALESCE(status,'New') NOT IN ${CLOSED_LEADS}`, userId),
-    numbersToCall: count(`SELECT COUNT(*) FROM cold_calls WHERE deleted_at IS NULL AND assigned_to = ? AND status = 'new'`, userId),
+    numbersToCall: self || calls.seesPerson(userId) ? count(`SELECT COUNT(*) FROM cold_calls WHERE deleted_at IS NULL AND assigned_to = ? AND status = 'new'`, userId) : null,
     tasksOpen: count(`SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND assignee_id = ? AND COALESCE(status,'') <> 'Done'`, userId),
     tasksOverdue: count(`SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND assignee_id = ? AND COALESCE(status,'') <> 'Done' AND due_date IS NOT NULL AND due_date <> '' AND due_date < ?`, userId, today),
   }

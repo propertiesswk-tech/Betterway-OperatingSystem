@@ -72,7 +72,7 @@ export default function StaffFollowUpScreen() {
                   ['Mortgage cases', n(p.cases, p.casesLate)],
                   ['Leads', n(p.leads, p.followUpsOverdue, 'to follow up')],
                   ['Tasks', n(p.tasks, p.tasksOverdue)],
-                  ['Numbers still to call', p.numbersToCall],
+                  ['Numbers still to call', p.numbersToCall ?? 'Not shown'],
                   ['Plan today', p.planToday ? `${p.planDone} of ${p.planToday} done` : 'No plan'],
                   ['Last work', p.lastWorkAt ? timeAgo(p.lastWorkAt) : 'Nothing yet'],
                 ]}

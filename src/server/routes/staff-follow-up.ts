@@ -1,6 +1,7 @@
 // Following up staff: the list of people, one person's pipeline, and questions with their answers (domain/staff-follow-up.ts).
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
+import { callScope } from '../domain/call-scope'
 import { askStaff, closeQuestion, followUpBoard, oneQuestion, personPipeline, questionLists, writeOnQuestion } from '../domain/staff-follow-up'
 import { ASK_ABOUT } from '../../shared/staff-follow-up'
 import { forbidden, todayStr } from '../util'
@@ -13,7 +14,7 @@ export const staffFollowUpRoutes: FastifyPluginAsync = async app => {
   app.get('/api/v1/team/follow-up', async req => {
     const viewer = staffOnly(req)
     if (!canSeeTeamDay(viewer)) throw forbidden('Only people who lead or look after staff see this')
-    return { ok: true, today: todayStr(), people: followUpBoard(visibleStaff(viewer).filter(p => Number(p.id) !== Number(viewer.id))) }
+    return { ok: true, today: todayStr(), people: followUpBoard(visibleStaff(viewer).filter(p => Number(p.id) !== Number(viewer.id)), callScope(viewer)) }
   })
 
   app.get('/api/v1/team/person/:id/pipeline', async req => {

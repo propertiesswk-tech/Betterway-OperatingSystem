@@ -26,7 +26,7 @@ type Line = {
   planned: number;
   planDone: number;
   followUpsOverdue: number;
-  numbersToCall: number;
+  numbersToCall: number | null;
   nextPlan: number;
 };
 const SPANS = [
@@ -72,7 +72,7 @@ export default function StaffReportScreen() {
               <Facts items={[['Days in', r.daysIn], ['Late', r.daysLate ? `${r.daysLate} (${r.lateMinutes} min)` : 0], ['Not in', r.daysMissing], ['Calls', r.calls], ['Follow-ups', r.followUps], ['New leads', r.enquiries]]} />
             </View>
             <View style={{ flex: 1 }}>
-              <Facts items={[['Cases', r.cases], ['Tasks', r.tasksDone], ['Work', r.work], ['Plan', r.planned ? `${r.planDone} of ${r.planned}` : 'None'], ['Still to call', r.numbersToCall], ['Next plan', r.nextPlan || 'None']]} />
+              <Facts items={[['Cases', r.cases], ['Tasks', r.tasksDone], ['Work', r.work], ['Plan', r.planned ? `${r.planDone} of ${r.planned}` : 'None'], ['Still to call', r.numbersToCall ?? 'Not shown'], ['Next plan', r.nextPlan || 'None']]} />
             </View>
           </Row>
           {r.followUpsOverdue ? (

@@ -92,6 +92,8 @@ interface EngineCallbacks {
   mayGiveLead?: (by: SessionUser, toUserId: number | null) => void
   /** A lead now belongs to another person. */
   leadGiven?: (rec: Rec, fromUserId: number | null, by: SessionUser, many: boolean) => void
+  /** Which calling numbers this user may reach (domain/call-scope.ts). */
+  callRows?: (user: SessionUser) => { sql: string; args: any[] } | null
   /** The step of a mortgage case was changed on its record. */
   caseMoved?: (rec: Rec, by: SessionUser | null) => void
 }
@@ -1036,7 +1038,10 @@ function refSearchSubquery(f: FieldDef, op: string, value: any): { sql: string; 
  * Used for lists, single records, edits and the side panel alike.
  */
 export function ownRowsClause(def: EntityDef, ctx: Ctx): { sql: string; args: any[] } | null {
-  if (ctx.system || !ctx.user || ctx.user.party_id || !ownCasesOnly(ctx.user)) return null
+  if (ctx.system || !ctx.user || ctx.user.party_id) return null
+  // As on the Cold Calling desk; managers too are limited here. Without the rule nothing is shown.
+  if (def.key === 'cold_calls') return engineCallbacks.callRows ? engineCallbacks.callRows(ctx.user) : { sql: '1=0', args: [] }
+  if (!ownCasesOnly(ctx.user)) return null
   if (!ownLeadsOnly(ctx.user) && !['mortgage', 'proposals', 'cases', 'disbursal'].includes(def.module)) return null
   const uid = ctx.user.id ?? 0
   const has = (name: string) => def.fields.some(f => f.name === name)
@@ -1051,9 +1056,6 @@ export function ownRowsClause(def: EntityDef, ctx: Ctx): { sql: string; args: an
       return { sql: `(owner_id = ? OR created_by = ?)`, args: [uid, uid] }
     case 'mortgage_cases':
       return { sql: `(advisor_id = ? OR created_by = ?)`, args: [uid, uid] }
-    case 'cold_calls':
-      // As on the Cold Calling desk: the numbers given to this person and the ones they added.
-      return { sql: `(assigned_to = ? OR owner_id = ? OR created_by = ?)`, args: [uid, uid, uid] }
     case 'agent_commissions':
       return { sql: `(advisor_id = ? OR employee_id IN (SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL))`, args: [uid, uid] }
     case 'parties':

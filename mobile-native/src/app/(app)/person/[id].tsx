@@ -37,7 +37,7 @@ type Activity = {
   to: string;
   today: string;
   totals: Record<string, number>;
-  open: { followUpsOverdue: number; leadsOpen: number; numbersToCall: number; tasksOpen: number; tasksOverdue: number };
+  open: { followUpsOverdue: number; leadsOpen: number; numbersToCall: number | null; tasksOpen: number; tasksOverdue: number };
   points: string[];
   days: Day[];
   nextPlan: { date: string; items: PlanItem[] };
@@ -163,7 +163,7 @@ export default function PersonScreen() {
               items={[
                 ['Follow-ups past the date', d.open.followUpsOverdue],
                 ['Open leads', d.open.leadsOpen],
-                ['Numbers still to call', d.open.numbersToCall],
+                ['Numbers still to call', d.open.numbersToCall ?? 'Not shown'],
                 ['Open tasks', d.open.tasksOpen],
                 ['Tasks past the date', d.open.tasksOverdue],
               ]}
