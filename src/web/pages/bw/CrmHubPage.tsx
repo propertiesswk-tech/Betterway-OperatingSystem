@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -39,6 +39,7 @@ import { MetricTile, StatusPill } from '../../components/os/UiKit';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 import { statusWord } from '../../../shared/status-words';
 import { useLiveReload } from '../../lib/live';
+import { Chips } from '../../components/staff/bits';
 import { GiveTo, PeopleOptions, useGiveChoice } from '../../components/staff/give-to';
 
 interface LeadRow {
@@ -93,6 +94,9 @@ interface TeamMember {
   name: string;
   designation?: string;
 }
+
+/** Whose leads a manager looks at. It only narrows what the server lets them see. */
+type Whose = 'all' | 'mine' | 'team';
 
 type CrmTab =
   | 'ledger'
@@ -158,7 +162,15 @@ export function CrmHubPage() {
   const refParam = (searchParams.get('ref') || '').trim().toUpperCase();
 
   const [tab, setTab] = useState<CrmTab>('ledger');
+  // Everything this person may see, for finding a number that is already there, and the leads of the chosen people.
+  const [allLeads, setAllLeads] = useState<LeadRow[]>([]);
   const [leads, setLeads] = useState<LeadRow[]>([]);
+  const whoseParam = searchParams.get('show');
+  const whose: Whose = seesAll && (whoseParam === 'mine' || whoseParam === 'team') ? whoseParam : 'all';
+  const myId = Number(user?.id) || 0;
+  // Empty until the names are loaded.
+  const teamIds = choice ? choice.people.map((p) => p.id).filter((id) => id !== myId).join(',') : null;
+  const lastLoad = useRef(0);
   const [vaultLeads, setVaultLeads] = useState<VaultLeadRow[]>([]);
   const [routingRules, setRoutingRules] = useState<RoutingRule[]>([]);
   const [team, setTeam] = useState<TeamMember[]>([]);
@@ -197,26 +209,35 @@ export function CrmHubPage() {
     () =>
       parseBulkLeadText(
         bulkRaw,
-        leads.map((l) => String(l.phone || '')).filter(Boolean),
+        allLeads.map((l) => String(l.phone || '')).filter(Boolean),
       ),
-    [bulkRaw, leads],
+    [bulkRaw, allLeads],
   );
 
   const load = useCallback(async () => {
-    const [leadRes, vaultRes, ruleRes, teamRes] = await Promise.all([
+    const turn = ++lastLoad.current;
+    const holders = whose === 'mine' ? String(myId) : whose === 'team' ? teamIds : null;
+    const holderFilter = encodeURIComponent(JSON.stringify([{ field: 'owner_id', op: 'in', value: holders }]));
+    const [leadRes, chosenRes, vaultRes, ruleRes, teamRes] = await Promise.all([
       apiGet<{ rows?: LeadRow[] }>('/api/e/leads?pageSize=120').catch(() => null),
+      holders ? apiGet<{ rows?: LeadRow[] }>(`/api/e/leads?pageSize=120&filters=${holderFilter}`).catch(() => null) : null,
       apiGet<{ leads?: VaultLeadRow[] }>('/api/crm-vault/leads').catch(() => null),
       setsRouting ? apiGet<{ rules?: RoutingRule[] }>('/api/crm/routing-rules').catch(() => null) : null,
       apiGet<{ members?: TeamMember[] }>('/api/team').catch(() => null),
     ]);
-    if (leadRes?.rows) setLeads(leadRes.rows);
+    // Another choice was made while this one was loading.
+    if (turn !== lastLoad.current) return;
+    if (leadRes?.rows) setAllLeads(leadRes.rows);
+    if (whose === 'all') { if (leadRes?.rows) setLeads(leadRes.rows); }
+    else if (!holders) setLeads([]);
+    else if (chosenRes?.rows) setLeads(chosenRes.rows);
     if (vaultRes?.leads) setVaultLeads(vaultRes.leads);
     if (ruleRes?.rules) setRoutingRules(ruleRes.rules);
     if (teamRes?.members) {
       setTeam(teamRes.members);
       if (teamRes.members[0] && !ruleAdvisorId) setRuleAdvisorId(String(teamRes.members[0].id));
     }
-  }, [ruleAdvisorId, setsRouting]);
+  }, [ruleAdvisorId, setsRouting, whose, myId, teamIds]);
 
   useEffect(() => {
     load();
@@ -226,6 +247,16 @@ export function CrmHubPage() {
   useEffect(() => {
     if (refParam) setSearchQ(refParam);
   }, [refParam]);
+
+  /** Kept in the address, so the choice is still there after opening a lead and going back. */
+  function changeParam(key: 'show' | 'ref', value: string | null) {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
+  }
 
   async function addLead(e: React.FormEvent) {
     e.preventDefault();
@@ -359,27 +390,27 @@ export function CrmHubPage() {
   // Tab 7: Duplicate & Missing details
   const hygieneAudit = useMemo(() => {
     const phoneMap = new Map<string, LeadRow[]>();
+    const shown = new Set(leads.map((l) => l.id));
     let missingPhone = 0;
     let missingCommunity = 0;
     let missingIncome = 0;
     for (const l of leads) {
-      const digits = String(l.phone || '').replace(/\D/g, '');
-      if (digits.length < 7) missingPhone++;
-      else {
-        const arr = phoneMap.get(digits) || [];
-        arr.push(l);
-        phoneMap.set(digits, arr);
-      }
+      if (String(l.phone || '').replace(/\D/g, '').length < 7) missingPhone++;
       if (!l.target_community) missingCommunity++;
       if (!l.monthly_income_aed || Number(l.monthly_income_aed) <= 0) missingIncome++;
     }
+    // The second lead with the same number may be with somebody else.
+    for (const l of [...leads, ...allLeads.filter((x) => !shown.has(x.id))]) {
+      const digits = String(l.phone || '').replace(/\D/g, '');
+      if (digits.length >= 7) phoneMap.set(digits, [...(phoneMap.get(digits) || []), l]);
+    }
     const duplicates = Array.from(phoneMap.entries())
-      .filter(([, rows]) => rows.length > 1)
+      .filter(([, rows]) => rows.length > 1 && rows.some((r) => shown.has(r.id)))
       .map(([digits, rows]) => ({ digits, rows }));
     const totalFields = Math.max(1, leads.length * 3);
     const completeScore = Math.max(0, Math.round(((totalFields - missingPhone - missingCommunity - missingIncome) / totalFields) * 100));
     return { duplicates, missingPhone, missingCommunity, missingIncome, completeScore };
-  }, [leads]);
+  }, [leads, allLeads]);
 
   // Tab 8: Lead Source Attribution KPIs
   const sourceStats = useMemo(() => {
@@ -421,6 +452,15 @@ export function CrmHubPage() {
         }
       />
 
+      {seesAll ? (
+        <Chips<Whose>
+          label="Whose leads"
+          value={whose}
+          onChange={(v) => changeParam('show', v === 'all' ? null : v)}
+          options={[{ value: 'all', label: 'All' }, { value: 'mine', label: 'My leads' }, { value: 'team', label: 'My team’s leads' }]}
+        />
+      ) : null}
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricTile label="Open leads" value={leads.length} hint="Each with its BW-REF number" tone="navy" />
         <MetricTile label="Qualified or offer sent" value={qualifiedCount} hint={`${loggedInCount} with a case opened`} tone="gold" />
@@ -438,7 +478,7 @@ export function CrmHubPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'ledger', label: 'All leads', icon: <Inbox className="w-3.5 h-3.5" />, count: leads.length },
+          { id: 'ledger', label: whose === 'mine' ? 'My leads' : whose === 'team' ? 'My team’s leads' : 'All leads', icon: <Inbox className="w-3.5 h-3.5" />, count: leads.length },
           { id: 'contacts', label: 'Phone numbers', icon: <Eye className="w-3.5 h-3.5" /> },
           { id: 'vault_assign', label: 'Private clients', icon: <FolderLock className="w-3.5 h-3.5" />, count: vaultLeads.length },
           { id: 'stages', label: 'Opportunities', icon: <Kanban className="w-3.5 h-3.5" /> },
@@ -562,7 +602,7 @@ export function CrmHubPage() {
                   value={searchQ}
                   onChange={(e) => {
                     setSearchQ(e.target.value);
-                    if (refParam && !e.target.value) setSearchParams({});
+                    if (refParam && !e.target.value) changeParam('ref', null);
                   }}
                   placeholder="Search BW-REF, name, phone…"
                   className="h-8 pl-8 pr-3 rounded-lg text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
@@ -570,7 +610,10 @@ export function CrmHubPage() {
               </div>
             }
           >
-            <div className="space-y-2 text-xs">
+            <div className="space-y-2 text-xs" data-testid="crm-leads">
+              {whose !== 'all' && !filteredLeads.length ? (
+                <div className="py-5 text-[var(--bwos-muted,#516075)]">{whose === 'mine' ? 'No leads of your own here. Choose “All” to see the others.' : 'No leads with your team here. Choose “All” to see the others.'}</div>
+              ) : null}
               {filteredLeads.map((l) => {
                 const refCode = String(l.permanent_ref || l.lead_no || `LEAD-${l.id}`);
                 const isHighlighted = Boolean(refParam && refCode.toUpperCase() === refParam);
