@@ -112,6 +112,7 @@ Running the company after the pipeline: approvals, reports, calendar, communicat
 | **PDF & Scan Tools** | Merge, split and watermark PDFs; read IDs and IBANs from images. The reading runs in our own system; no picture leaves it. | Bank packs often need merged or split PDFs, and reading IDs saves typing. |
 | **All Files & E-Signatures** | For the roles that keep the accounts or the staff files: every uploaded file they may open, with uploads to the file library (several at once, by category). Everyone else opens files on the record itself. | Find any file without knowing which case or desk it belongs to. |
 | **Mortgage Calculators** | EMI, DLD fees, buy-out, equity release and more. | Quick figures for client questions on calls and at meetings. |
+| **Amortization Sheet** | The company's Excel loan sheet: buying costs, three banks side by side and every monthly payment, with extra payments. Save it, print it or open it in Excel. | Shows a client exactly how a loan is paid back, and which bank costs less. |
 | **AI Assistant** | An AI assistant. Client names, phone numbers, emails, Emirates IDs, passports and IBANs are hidden before a question leaves the system. | Helps draft and summarise without sending client personal data out. |
 | **My Lists** | Your own trackers, such as bank RM contacts. | Small lists that do not need a desk of their own. |
 | **Mobile Apps** | Install the Betterway OS and Inside phone apps. | Staff work from their phones on the road and at banks. |

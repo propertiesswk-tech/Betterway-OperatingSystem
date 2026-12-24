@@ -1769,9 +1769,24 @@ export const MIGRATIONS: { id: string; sql: string; needs?: string }[] = [
   `,
   },
   {
+    id: '034_amortization_sheets',
+    sql: `
+    CREATE TABLE IF NOT EXISTS amortization_sheets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ix_amortization_sheets_user ON amortization_sheets(user_id, deleted_at, updated_at);
+    `,
+  },
+  {
     // Work the system writes by itself, and what is left moved to the next plan. The key names the record a line
     // comes from, so it is written once however often it is looked at, and not again after the person removed it.
-    id: '034_automatic_day_work_and_plan',
+    id: '035_automatic_day_work_and_plan',
     sql: `
     ALTER TABLE daily_work_entries ADD COLUMN source_key TEXT NOT NULL DEFAULT '';
     ALTER TABLE daily_plan_items ADD COLUMN source_key TEXT NOT NULL DEFAULT '';
