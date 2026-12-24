@@ -18,6 +18,7 @@ import { BW_ROLE_SENIORITY, isOwnerBwUser, resolveBwRole, type BwRole } from '..
 import { getDutyScheduleForDate } from '../../shared/uae-company-standards'
 import { answeredElsewhere } from '../domain/enquiries'
 import { lateArrivals } from '../domain/late-arrivals'
+import { callScope, dayScope, hideCallPlans, hideCallWork, type CallScope } from '../domain/call-scope'
 import { fillPlan, reportOfDay, syncDayWork } from '../domain/day-sync'
 import { countedApart, isAuto } from '../domain/work-sources'
 import { allTeams, ledUserIds, positionLineManagerUserIds, teamsForUser, type TeamInfo, type TeamMember } from '../domain/teams'
@@ -361,24 +362,27 @@ export function logDailyWork(user: { id: number; name: string }, input: WorkInpu
   })
 }
 
-export function listDailyWork(userId: number, date: string) {
-  return q
-    .all<Record<string, any>>(
+/** `calls` is the scope of a viewer who is not the person (domain/call-scope.ts `dayScope`). */
+export function listDailyWork(userId: number, date: string, calls?: CallScope) {
+  return hideCallWork(
+    q.all<Record<string, any>>(
       `SELECT * FROM daily_work_entries WHERE deleted_at IS NULL AND user_id = ? AND work_date = ? ORDER BY created_at DESC, id DESC LIMIT 600`,
       userId,
       date,
-    )
-    .map(entryDto)
+    ),
+    calls,
+  ).map(entryDto)
 }
 
-export function listPlan(userId: number, date: string, today = todayStr()) {
-  return q
-    .all<Record<string, any>>(
+export function listPlan(userId: number, date: string, today = todayStr(), calls?: CallScope) {
+  return hideCallPlans(
+    q.all<Record<string, any>>(
       `SELECT * FROM daily_plan_items WHERE deleted_at IS NULL AND user_id = ? AND plan_date = ? ORDER BY id ASC LIMIT 200`,
       userId,
       date,
-    )
-    .map(r => planDto(r, today))
+    ),
+    calls,
+  ).map(r => planDto(r, today))
 }
 
 /** Work recorded elsewhere in the system on that day: enquiries filed, case logins opened, tasks finished. */
@@ -615,9 +619,11 @@ function teamDay(viewer: SessionUser, date: string) {
   const today = todayStr()
   const staff = visibleStaff(viewer).filter(s => s.id !== viewer.id || roleOf(viewer) !== 'OWNER')
   syncDayWork(staff.map(s => s.id), date)
+  const scope = callScope(viewer)
   const rows = staff.map(s => {
-    const entries = listDailyWork(s.id, date)
-    const plan = listPlan(s.id, date, today)
+    const calls = dayScope(viewer, s.id, scope)
+    const entries = listDailyWork(s.id, date, calls)
+    const plan = listPlan(s.id, date, today, calls)
     const open = plan.filter(p => p.state !== 'done')
     return {
       userId: String(s.id),
@@ -756,6 +762,7 @@ function teamBoard(viewer: SessionUser, team: TeamInfo, date: string) {
   const positions: TeamMember[] = [team.leader, ...team.members]
   const people: Parameters<typeof teamUpdates>[0] = []
   syncDayWork(positions.map(m => Number(m.userId)).filter(Boolean), date)
+  const scope = callScope(viewer)
   const rows = positions.map(m => {
     const base = {
       positionId: m.positionId,
@@ -772,8 +779,9 @@ function teamBoard(viewer: SessionUser, team: TeamInfo, date: string) {
     if (!m.userId) return { ...base, canOpenDay: false, attendance: null, work: null, plan: null, entries: [], planItems: [] }
     const uid = Number(m.userId)
     const full = fullFor.has(uid)
-    const entries = listDailyWork(uid, date)
-    const plan = listPlan(uid, date, today)
+    const calls = dayScope(viewer, uid, scope)
+    const entries = listDailyWork(uid, date, calls)
+    const plan = listPlan(uid, date, today, calls)
     const attendance = attendanceFor(uid, date)
     const open = plan.filter(p => p.state !== 'done')
     people.push({ userId: uid, name: m.name, positionTitle: m.positionTitle, full, entries, plan, attendance })
@@ -1014,8 +1022,9 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
     const date = cleanDate(qs.date, today)
     const who = targetUser(viewer, qs.userId)
     syncDayWork([who.id], date)
-    const entries = listDailyWork(who.id, date)
-    const plan = listPlan(who.id, date, today)
+    const calls = dayScope(viewer, who.id)
+    const entries = listDailyWork(who.id, date, calls)
+    const plan = listPlan(who.id, date, today, calls)
     return {
       ok: true,
       today,
@@ -1142,7 +1151,7 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
       user: { id: String(who.id), name: who.name },
       self,
       canEdit: self && date > today && date <= horizon,
-      items: listPlan(who.id, date, today),
+      items: listPlan(who.id, date, today, dayScope(viewer, who.id)),
       upcoming: upcoming.map(u => ({ date: u.plan_date, count: Number(u.n) })),
       // Earlier planned items that were not done and still have no reason (last 14 days).
       needReason: q

@@ -17,6 +17,7 @@ import {
 import { caseGroupEvent } from '../domain/case-groups'
 import { alertStickyNote, alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
 import { assertCanAssignTask, assignableStaff } from '../domain/task-hierarchy'
+import { callScope, hideCallWork } from '../domain/call-scope'
 import { closeDay } from '../domain/day-sync'
 import { importLegacyDayLog, logDailyWork, visibleStaff } from './staff-day'
 import { endFieldVisit, pingFieldVisit, sosFieldVisit, startFieldVisit } from './field-gps'
@@ -1780,7 +1781,9 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
           `SELECT * FROM daily_work_entries WHERE deleted_at IS NULL AND user_id = ? ORDER BY id DESC LIMIT 100`,
           user.id,
         )
-    const entries = rows.map(r => ({
+    // Calls of others to numbers of the calling lists are shown without the client, as everywhere.
+    const others = new Map(hideCallWork(rows.filter(r => Number(r.user_id) !== Number(user.id)), callScope(user)).map(r => [Number(r.id), r]))
+    const entries = rows.map(r => others.get(Number(r.id)) ?? r).map(r => ({
       id: String(r.id),
       userId: String(r.user_id),
       userName: r.user_name || '',

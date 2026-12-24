@@ -13,6 +13,7 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
   - **The daily report:** the Daily Work Report gets its numbers and text each evening. Text the person wrote, and reports that were sent or reviewed, are left alone. `GET /api/v1/daily-report` fills in *Close the day* in the phone app.
   - **Calls that were not recorded:** the Call buttons on Leads, Enquiries, follow-ups, cases and bank contacts now go through the call log. The phone part comes with the next app version.
   - **Teammates** without the right to open a person's day see only the kind of work on automatic lines, not the client.
+  - **Numbers of the calling lists** follow the rule of `src/server/domain/call-scope.ts` here too: a manager who may not see the number reads *Called a number* and the result, without name, phone, remarks or list. The report the system writes never names them.
   - **Tests:** `tests/day-sync.ts`.
 - **Amortization Sheet in Tools** (`/amortization`, `src/shared/mortgage/amortization-sheet.ts`, `src/web/pages/bw/AmortizationSheetPage.tsx`, `src/server/domain/amortization-workbook.ts`):
   - The company's Excel file *Amortization Betterway.xls* as an editable page: buying costs, three banks side by side, and the monthly schedule of each bank with extra payments. The formulas are those of the workbook.

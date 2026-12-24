@@ -174,7 +174,9 @@ try {
     assert.equal(filled.calls, 6)
     assert.equal(filled.casesProgressed, 1)
     assert.equal(filled.enquiries, 1)
-    assert.match(rep.outcomes_narrative, /Calls: 5 .*Sara Client/)
+    // Managers who may not see the calling lists read the report too, so it names none of their numbers.
+    assert.match(rep.outcomes_narrative, /Calls: 5 .*Called a number: Interested/)
+    assert.doesNotMatch(rep.outcomes_narrative, /Sara Client/)
     assert.match(rep.next_day_priorities, /Follow up Lina Lead/)
     assert.ok(reportRow(ops), 'everyone who worked has a report')
     assert.equal(Number(q.val(`SELECT COUNT(*) FROM daily_reports WHERE user_id = ?`, adv.id)), 1)

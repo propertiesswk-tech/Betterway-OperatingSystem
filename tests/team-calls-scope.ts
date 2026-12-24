@@ -168,6 +168,46 @@ try {
     const follow = (await call(ops, 'GET', '/api/v1/team/follow-up')).json.people.find((p: Row) => p.id === a1.id)
     assert.equal(follow.numbersToCall, null)
 
+    // ---- The day that fills itself: the same rule in daily work, plans, team day, team boards, old phones and the report ----
+    const { fillPlan, syncEveryonesDay } = await import('../src/server/domain/day-sync')
+    const { nextWorkDate } = await import('../src/server/routes/staff-day')
+    const planned = nextWorkDate(today)
+    const waiting = number('Zed', a2, { status: 'callback', callback_at: `${today}T10:00`, callback_notes: 'Secret remark', list_name: 'Creek owners' })
+    {
+      const at = new Date().toISOString()
+      q.insert(`INSERT INTO pbx_calls(pbx_call_id, user_id, direction, destination, contact_name, started_at, answered_at, duration_sec, created_at, updated_at) VALUES ('scope-1', ?, 'out', ?, 'Zed Sheetrow', ?, ?, 61, ?, ?)`, a2.id, phoneOf(waiting), at, at, at, at)
+    }
+    fillPlan([{ id: a2.id, name: 'Advisor' }], planned)
+    q.run(`INSERT INTO daily_plan_items(user_id, user_name, plan_date, kind, title, contact_name, contact_phone, notes, status, source_key, created_at, updated_at) SELECT user_id, user_name, ?, kind, title, contact_name, contact_phone, notes, status, source_key || ':today', created_at, updated_at FROM daily_plan_items WHERE user_id = ? AND plan_date = ? AND source_key LIKE 'cold:%'`, today, a2.id, planned)
+    const pages = [`/api/v1/daily-work?userId=${a2.id}`, `/api/v1/day-plan?userId=${a2.id}&date=${planned}`, '/api/v1/team-day', `/api/v1/team/person/${a2.id}?from=${today}&to=${today}`]
+    const secrets = ['Sheetrow', 'Secret remark', 'Creek owners', phoneOf(of.a2), phoneOf(waiting)]
+    for (const url of [...pages, '/api/v1/day-log']) {
+      const r = await call(ops, 'GET', url)
+      assert.equal(r.status, 200, r.body)
+      for (const s of secrets) assert.ok(!r.body.includes(s), `operations reads "${s}" on ${url}`)
+    }
+    const opsWork = (await call(ops, 'GET', pages[0]!)).json
+    assert.equal(opsWork.entries.filter((e: Row) => e.title === 'Called a number').length, 2, 'that they called stays, with the result')
+    assert.ok(opsWork.entries.some((e: Row) => e.outcome === 'No answer'))
+    const opsPlan = (await call(ops, 'GET', pages[1]!)).json.items.map((p: Row) => p.title)
+    assert.ok(opsPlan.includes('Call back a number') && opsPlan.includes('Call the numbers waiting'), opsPlan.join())
+    for (const who of [a2, it, owner, hr]) {
+      const work = await call(who, 'GET', who === a2 ? '/api/v1/daily-work' : pages[0]!)
+      assert.ok(work.body.includes('Bob Sheetrow') && work.body.includes('Secret remark') && work.body.includes('Zed Sheetrow'), 'the person, their leader and the office see whom')
+      const plan = await call(who, 'GET', `/api/v1/day-plan?date=${planned}${who === a2 ? '' : `&userId=${a2.id}`}`)
+      assert.ok(plan.body.includes('Call back Zed Sheetrow') && plan.body.includes('Creek owners'))
+    }
+    // A number that goes to somebody else is hidden from the old leader from then on, though the line was written before.
+    q.run(`UPDATE cold_calls SET assigned_to = ?, owner_id = ? WHERE id = ?`, hr.id, hr.id, of.a2)
+    assert.ok(!(await call(it, 'GET', pages[0]!)).body.includes('Bob Sheetrow'))
+    q.run(`UPDATE cold_calls SET assigned_to = ?, owner_id = ? WHERE id = ?`, a2.id, a2.id, of.a2)
+    // The written report is one text for everyone who may read it.
+    const own2 = (await call(a2, 'GET', '/api/v1/daily-report')).json.report
+    assert.ok(own2.calls === 2 && /Called a number/.test(own2.summary) && !secrets.some(s => JSON.stringify(own2).includes(s)), JSON.stringify(own2))
+    syncEveryonesDay(new Date(`${today}T19:30:00+04:00`), true)
+    const reports = q.all<Row>(`SELECT outcomes_narrative, next_day_priorities FROM daily_reports`)
+    assert.ok(reports.length > 0 && !secrets.some(s => JSON.stringify(reports).includes(s)), 'nor in the saved reports')
+
     // ---- Leaving the team, or the lead, ends it at once ----
     assert.equal((await call(hr, 'PATCH', `/api/v1/teams/${second}`, { remove: [a2.id] })).status, 200)
     await check(it, [of.it, of.a1], 'one person left the team')

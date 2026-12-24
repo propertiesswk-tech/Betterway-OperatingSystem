@@ -13,6 +13,7 @@ import { CLOSED_LEAD_STATUSES, dubaiDayRange, fulfils, insertPlanItem, listDaily
 import { claimDailyJob, releaseDailyJob } from '../scheduler'
 import { loadSettings } from '../settings'
 import { addDays, nowIso, safeJson, todayStr } from '../util'
+import { NO_CALLS } from './call-scope'
 import { isAuto, recordLine, waiting, type AutoSource } from './work-sources'
 
 type Row = Record<string, any>
@@ -379,9 +380,12 @@ export interface DayReport {
 
 const GROUPS: Array<[WorkKind, string]> = [['CALL', 'Calls'], ['FOLLOW_UP', 'Follow-ups'], ['ENQUIRY', 'Leads and enquiries'], ['LOGIN', 'Cases and bank submissions'], ['BANK', 'Bank work'], ['DOCS', 'Documents'], ['MEETING', 'Meetings'], ['VISIT', 'Visits'], ['B2B', 'Partner work'], ['OTHER', 'Other work']]
 
-/** The day in numbers and words, from the lines of daily work: the automatic ones and the ones the person wrote. */
+/**
+ * The day in numbers and words, from the lines of daily work: the automatic ones and the ones the person wrote. Managers
+ * who may not see the calling lists read it too, so it never names a number of a list.
+ */
 export function reportOfDay(userId: number, date: string): DayReport {
-  const work = listDailyWork(userId, date).reverse()
+  const work = listDailyWork(userId, date, NO_CALLS).reverse()
   const sum = (list: typeof work) => list.reduce((n, e) => n + e.qty, 0)
   const counts = systemCounts(userId, date)
   const parts: string[] = []
@@ -392,7 +396,7 @@ export function reportOfDay(userId: number, date: string): DayReport {
     const shown = lines.slice(0, 5).join('; ')
     parts.push(`${label}: ${sum(list)}${shown ? ` (${shown}${lines.length > 5 ? `; and ${lines.length - 5} more` : ''})` : ''}`)
   }
-  const plan = listPlan(userId, nextWorkDate(date)).filter(p => p.state !== 'done')
+  const plan = listPlan(userId, nextWorkDate(date), undefined, NO_CALLS).filter(p => p.state !== 'done')
   const byPhone = work.filter(e => e.kind !== 'CALL' && (/^Call follow-up/.test(e.title) || e.outcome === 'Phone call'))
   return {
     calls: sum(work.filter(e => e.kind === 'CALL')) + byPhone.length,
@@ -401,7 +405,7 @@ export function reportOfDay(userId: number, date: string): DayReport {
     casesProgressed: new Set(work.filter(e => e.source === 'case' || (e.source === 'record' && e.caseRef)).map(e => norm(e.caseRef))).size,
     tasksDone: counts.tasksDone,
     summary: parts.join('\n').slice(0, 2000),
-    plan: plan.slice(0, 25).map(p => cut(p.title, 120)).join('\n').slice(0, 2000),
+    plan: [...new Set(plan.map(p => cut(p.title, 120)))].slice(0, 25).join('\n').slice(0, 2000),
   }
 }
 

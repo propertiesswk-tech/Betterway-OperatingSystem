@@ -150,8 +150,8 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
   const byDate = (type: ActivityType, date: string) => events.filter(e => e.type === type && e.date === date).length
   for (let date = to; date >= from; date = addDays(date, -1)) {
     const attendance = attendanceFor(userId, date)
-    const work = listDailyWork(userId, date)
-    const plan = listPlan(userId, date, today)
+    const work = listDailyWork(userId, date, self ? undefined : calls)
+    const plan = listPlan(userId, date, today, self ? undefined : calls)
     const working = workingDay(date)
     if (attendance.checkIn) add(dubaiInstant(date, attendance.checkIn), 'attendance', `Checked in at ${attendance.checkIn}`, attendance.lateMinutes ? `${attendance.lateMinutes} minutes late` : attendance.status, attendance.lateMinutes > 0)
     if (attendance.checkOut) add(dubaiInstant(date, attendance.checkOut), 'attendance', `Checked out at ${attendance.checkOut}`, attendance.dailyClose ? 'Daily report sent' : '')
@@ -174,7 +174,7 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
 
   // What is planned next
   const next = nextWorkDate(today)
-  const nextPlan = { date: next, items: listPlan(userId, next, today) }
+  const nextPlan = { date: next, items: listPlan(userId, next, today, self ? undefined : calls) }
   const count = (sql: string, ...args: unknown[]) => Number(q.val<number>(sql, ...args) ?? 0)
   const open = {
     followUpsOverdue: count(`SELECT COUNT(*) FROM leads WHERE deleted_at IS NULL AND owner_id = ? AND COALESCE(status,'New') NOT IN ${CLOSED_LEADS} AND next_follow_up IS NOT NULL AND next_follow_up <> '' AND next_follow_up < ?`, userId, today),
