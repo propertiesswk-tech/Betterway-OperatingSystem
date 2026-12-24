@@ -151,13 +151,13 @@ export const PAGE_GUIDES: PageGuide[] = [
     what: 'Two lists: what you did today, and what you will do on the next working day. Your team leader and the Owners read both.',
     who: 'Everyone.',
     steps: [
-      'During the day, press “One more” next to Calls, WhatsApp, Meetings and so on, each time you do one.',
-      'For something important, press “Record work” and write who it was and what happened.',
-      'Before you go home, fill in the plan for the next working day. “Fill it for me” adds your open tasks and follow-ups.',
+      'Work as usual. Calls, call reports, follow-ups, leads, cases, finished tasks, visits and files are added to today by themselves.',
+      'For work done outside the system, press “One more”, or “Record work” to write who it was and what happened.',
+      'In the evening everything still open goes into the plan for the next working day by itself. Check it, remove what does not fit and add the rest.',
       'Next day, mark each line of the plan as done, or write why it was not done.',
     ],
     cases: [
-      ['I made 30 calls and do not want to write 30 lines', 'Use the counter, or “Add many at once” and paste one person per line.'],
+      ['I made 30 calls and do not want to write 30 lines', 'Calls made with the Call button or reported on a number are counted by themselves. For other calls use the counter, or “Add many at once”.'],
       ['I forgot to write yesterday’s work', 'Choose yesterday at the top and add it. The entry shows when it was written.'],
       ['I cannot do something I planned', 'Do not delete it. Mark it “not done” and write the reason, so your leader understands.'],
       ['I have no internet', 'In the phone app the entry is kept and sent when you are online again.'],
@@ -169,7 +169,7 @@ export const PAGE_GUIDES: PageGuide[] = [
       'Record it': 'Saves what you wrote to today’s work. Your leader sees it at once.',
       'Add many at once': 'Paste or type many lines, one person per line, for example “Ahmed 050 123 4567 interested”. The name, number and result are read by themselves. | After a calling session, or when you copy from a sheet.',
       'Add to plan': 'Adds one line to the plan of the next working day.',
-      'Fill it for me': 'Adds your open tasks, follow-ups and visits of that day to the plan. | At the end of the day, to save typing. | Nothing is added twice, so you can press it again.',
+      'Fill it for me': 'Adds everything still open to the plan now: what is left from today, follow-ups, call-backs, tasks, numbers to call, enquiries and late cases. | When you do not want to wait for the evening. | Nothing is added twice, so you can press it again.',
       'One more': 'Adds one to the count of today, for example one more call.',
       'One fewer': 'Takes one off, if you pressed too often.',
       'Remove this entry': 'Deletes this line of your work.',
@@ -369,7 +369,7 @@ export const PAGE_GUIDES: PageGuide[] = [
     paths: ['/cold-calling'],
     title: 'Cold Calling',
     what: 'Your call sheet. Call or message each number, write the result, plan the next call and turn an interested person into a lead.',
-    who: 'Everyone, in every department. You see the numbers given to you. Owners, HR, the Office Admin, operations and team managers also see the numbers of others.',
+    who: 'Everyone, in every department. You see the numbers given to you. A manager or team leader also sees those of the teams they lead. Owners, HR and the Office Admin see all.',
     steps: [
       'Press Call. On the phone app the number is dialled; on a computer it opens your calling app.',
       'After the call press Report and choose the result: interested, call back, no answer or not interested.',
@@ -406,7 +406,7 @@ export const PAGE_GUIDES: PageGuide[] = [
     paths: ['/calling-lists'],
     title: 'Bulk Sheets',
     what: 'Upload a file with many names and numbers, share them out for calling, and see the result of every number.',
-    who: 'Owners, the Office Admin and HR. A manager sees the numbers of their own team under Team Leads.',
+    who: 'Owners, the Office Admin and HR. A manager or team leader never sees the uploaded sheet, only the numbers given to them and to the teams they lead, under Team Leads.',
     steps: [
       'Press “Choose file” and pick an Excel or CSV file. Any size is fine.',
       'Check the columns: which one is the name, the number, the area. Press “Read the file with these columns”.',
@@ -519,7 +519,7 @@ export const PAGE_GUIDES: PageGuide[] = [
     paths: ['/assign-work'],
     title: 'Assign Work',
     what: 'Give numbers to call, leads and enquiries to the staff who take them forward: anyone in any department, or yourself.',
-    who: 'Owners, the Office Admin, HR, team managers and operations. Managers give work to their own people.',
+    who: 'Owners, the Office Admin, HR, team managers and operations. Managers give work to their own people, and see only the numbers to call of the teams they lead.',
     steps: [
       'Choose “Numbers to call”, “Leads” or “Enquiries”. You first see what nobody has yet.',
       'Tick the ones you want to give out, or tick the whole page.',
@@ -530,6 +530,7 @@ export const PAGE_GUIDES: PageGuide[] = [
       ['I want to call them myself', 'Choose your own name. It is at the top of the list.'],
       ['Someone is away or left the company', 'Choose “All open” and the person’s name, tick their work and give it to someone else. The history stays.'],
       ['The numbers come from an uploaded sheet', 'Confirm that they were checked against the Do Not Call Registry. Without that check the numbers are not given out.'],
+      ['I am a manager and see no numbers that nobody has', 'Numbers from uploaded sheets are given out by the Owners, HR and the Office Admin. Choose “All open” to see your own and those of the teams you lead.'],
       ['A number or lead is not in the list', 'It is finished: the person said no, asked not to be called, or already became a lead or a case.'],
       ['I am a manager and miss a colleague in the list', 'A manager gives work to their own people. Ask an Owner, HR or the Office Admin for a person from another department.'],
     ],
@@ -554,7 +555,7 @@ export const PAGE_GUIDES: PageGuide[] = [
     steps: ['Choose a person at the top, or see all.', 'Look first at leads that nobody has contacted.', 'Open a lead to read the history, or speak to the advisor.'],
     cases: [
       ['A lead has been waiting too long', 'Call the advisor. If they are away, give the lead to someone else in your team under Assign Work, or ask HR or the Office Admin for a person from another department.'],
-      ['I want to see the whole uploaded sheet', 'Only Owners, HR and the Office Admin see Bulk Sheets. You see every number given to your team.'],
+      ['I want to see the whole uploaded sheet', 'Only Owners, HR and the Office Admin see Bulk Sheets. You see every number given to you and to the teams you lead.'],
     ],
     buttons: {
       lead: 'Shows only this person’s leads and numbers.',
@@ -1584,6 +1585,27 @@ export const PAGE_GUIDES: PageGuide[] = [
       'Print, PDF or Word': 'Opens the result as a Betterway page to print or save.',
       'Get the latest rates': 'Reads the newest EIBOR and currency rates.',
       'CSV': 'Downloads the payment table for Excel.',
+    },
+  },
+  {
+    paths: ['/amortization'],
+    title: 'Amortization Sheet',
+    what: 'The company’s Excel sheet for a home loan: the costs of buying, three banks side by side, and every monthly payment until the loan is paid.',
+    who: 'Everyone.',
+    steps: ['Type the property value and the bank’s share on the first tab.', 'Enter the rates and the months of each bank.', 'On a bank’s tab, add extra payments in the last column.', 'Press Save Sheet, or print it for the client.'],
+    cases: [
+      ['The client wants to pay extra', 'Open the bank’s tab and type the amount in the month. The next payments get smaller; the number of months stays.'],
+      ['The bank does not pay part of the DLD or agent fee', 'Set the bank’s share of that line to 0. The loan and all payments follow.'],
+      ['The bank gives a different figure', 'The bank’s own offer counts. The sheet is approximate.'],
+    ],
+    buttons: {
+      'New Sheet': 'Starts again with the standard figures. | | Save the open one first.',
+      'Save Sheet': 'Saves the sheet so you can go on later. Only you see it.',
+      'Update Saved Sheet': 'Saves your changes to this sheet.',
+      'Download Excel': 'Downloads the sheet as an Excel file with working formulas.',
+      'Print, PDF or Word': 'Opens the tab you are on as a Betterway page to print or save.',
+      'Delete sheet': 'Deletes this saved sheet.',
+      'Costs and Banks': 'Shows the costs of buying and compares the three banks.',
     },
   },
   {

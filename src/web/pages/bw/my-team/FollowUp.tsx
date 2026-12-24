@@ -103,7 +103,7 @@ export function FollowUpPanel({ leads, onOpenPerson, onOpenQuestion }: { leads: 
                         {num(p.cases, p.casesLate)}
                         {num(p.leads, p.followUpsOverdue, 'to follow up')}
                         {num(p.tasks, p.tasksOverdue)}
-                        {num(p.numbersToCall)}
+                        {p.numbersToCall === null ? <td className={`py-2 pr-3 ${MUTED}`}>Not shown</td> : num(p.numbersToCall)}
                         <td className="py-2 pr-3 tabular-nums whitespace-nowrap">{p.planToday ? `${p.planDone} of ${p.planToday} done` : <span className={MUTED}>No plan</span>}</td>
                         <td className="py-2 pr-3 whitespace-nowrap">{p.lastWorkAt ? fmtDateTime(p.lastWorkAt) : <span className={MUTED}>Nothing yet</span>}</td>
                         <td className="py-2 text-right whitespace-nowrap">

@@ -9,6 +9,10 @@ import { notify } from '../notify'
 import { bad, forbidden, notFound, nowIso, safeJson, todayStr } from '../util'
 import { attendanceFor, CLOSED_LEAD_STATUSES, leadVisible, roleOf, type StaffLite } from '../routes/staff-day'
 import { attendancePolicy } from './attendance-month'
+import { waiting } from './work-sources'
+// Case groups read it from here too.
+export { waiting }
+import type { CallScope } from './call-scope'
 import { getDubaiTimeParts, getDutyScheduleForDate } from '../../shared/uae-company-standards'
 import { loadSettings } from '../settings'
 import { findPipelineStageDef } from '../../shared/mortgage/workflow'
@@ -21,15 +25,7 @@ const OPEN_CASES = `deleted_at IS NULL AND COALESCE(pipeline_stage,'') NOT IN ('
 const LIST = 100
 const hoursSince = (iso: unknown) => Math.max(0, (Date.now() - Date.parse(String(iso ?? ''))) / 3_600_000) || 0
 
-/** How long a case has been in its stage, and whether that is longer than the stage allows. */
-export function waiting(c: Row): { since: string; hours: number; late: boolean } {
-  const since = String([...safeJson<Row[]>(c.stage_history_json, [])].reverse().find(h => h.stage === c.pipeline_stage)?.updatedAt || c.created_at || c.updated_at || '')
-  const hours = hoursSince(since)
-  const allowed = findPipelineStageDef(c.pipeline_stage).slaHours
-  return { since, hours, late: allowed > 0 && hours > allowed }
-}
-
-export function followUpBoard(people: StaffLite[]): FollowUpPerson[] {
+export function followUpBoard(people: StaffLite[], calls: CallScope): FollowUpPerson[] {
   const ids = people.map(p => Number(p.id))
   if (!ids.length) return []
   const today = todayStr()
@@ -67,7 +63,7 @@ export function followUpBoard(people: StaffLite[]): FollowUpPerson[] {
       const lastAt = [last.get(id), lastWork.get(id)].filter((x): x is string => !!x).sort().at(-1) ?? null
       return {
         id, name: p.name, designation: p.designation, checkIn: day.checkIn ?? '', dayStatus: day.status,
-        cases: c.all, casesLate: c.late, leads: n(leads), followUpsOverdue: n(overdue), tasks: n(tasks), tasksOverdue: n(tasksLate), numbersToCall: n(numbers), planToday: n(plan), planDone: n(planDone),
+        cases: c.all, casesLate: c.late, leads: n(leads), followUpsOverdue: n(overdue), tasks: n(tasks), tasksOverdue: n(tasksLate), numbersToCall: calls.seesPerson(id) ? n(numbers) : null, planToday: n(plan), planDone: n(planDone),
         lastWorkAt: lastAt, waitingAnswers: n(asked), late: c.late + n(overdue) + n(tasksLate),
       }
     })

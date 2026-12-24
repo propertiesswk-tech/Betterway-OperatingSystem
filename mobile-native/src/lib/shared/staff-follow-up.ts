@@ -31,7 +31,8 @@ export interface FollowUpPerson {
   followUpsOverdue: number
   tasks: number
   tasksOverdue: number
-  numbersToCall: number
+  /** Null: in no team the viewer leads, so their numbers to call are not shown. */
+  numbersToCall: number | null
   planToday: number
   planDone: number
   /** The last thing recorded by this person, any kind. */

@@ -26,7 +26,7 @@ interface Row {
 interface Data {
   rows: Row[];
   people: Array<{ id: number; name: string }>;
-  summary: Array<{ id: number; name: string; leads: number; leadsNew: number; overdue: number; numbers: number; numbersNew: number }>;
+  summary: Array<{ id: number; name: string; leads: number; leadsNew: number; overdue: number; numbers: number; numbersNew: number; /** In a team the viewer leads, so their calling numbers are shown. */ callsShown: boolean }>;
   total: number;
   page: number;
   pages: number;
@@ -62,7 +62,7 @@ export function TeamLeadsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Leads" title="Team Leads" subtitle="Every lead and calling number given to your people: who has it, what happened last and what comes next." />
+      <PageHeader eyebrow="Leads" title="Team Leads" subtitle="The leads of your people, and the calling numbers given to you and the teams you lead: who has each one, what happened last and what comes next." />
       {error ? <ErrorBox message={error} onRetry={() => void load()} /> : null}
       {data?.summary.length ? (
         <SectionCard title="By person" subtitle="Choose a name to see only theirs">
@@ -71,7 +71,7 @@ export function TeamLeadsPage() {
               <button key={p.id} type="button" aria-pressed={person === String(p.id)} onClick={() => choose(setPerson)(person === String(p.id) ? '' : String(p.id))} className={`rounded-xl border px-3 py-2.5 text-left cursor-pointer ${person === String(p.id) ? 'border-[#0E6954] bg-[#0E6954]/6' : 'border-[var(--bwos-border,rgba(7,14,26,0.1))] hover:bg-[var(--bwos-surface-2,#F6F4EF)]'}`}>
                 <span className="block text-sm font-bold">{p.name}</span>
                 <span className={`block text-xs ${MUTED}`}>{p.leads} {p.leads === 1 ? 'lead' : 'leads'}, {p.leadsNew} not contacted</span>
-                <span className={`block text-xs ${MUTED}`}>{p.numbers} numbers, {p.numbersNew} still to call</span>
+                {p.callsShown ? <span className={`block text-xs ${MUTED}`}>{p.numbers} numbers, {p.numbersNew} still to call</span> : null}
                 {p.overdue ? <span className="mt-1 block text-xs font-semibold text-rose-700 dark:text-rose-300">{p.overdue} follow-ups past the date</span> : null}
               </button>
             ))}

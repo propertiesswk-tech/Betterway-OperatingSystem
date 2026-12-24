@@ -9,6 +9,7 @@ echo "=== Betterway OS v5 Verification Suite ==="
 
 npx tsx tests/brand-governance.ts
 npx tsx tests/cbuae-mortgage-math.ts
+npx tsx tests/amortization-sheet.ts
 npx tsx tests/dual-owner-isolation.ts
 npx tsx tests/ecs-multitask-state.ts
 npx tsx tests/website-compat.ts
@@ -17,6 +18,7 @@ npx tsx tests/api-smoke-mortgage.ts
 npx tsx tests/statement-layouts.ts
 npx tsx tests/uploads-and-statement-files.ts
 npx tsx tests/calling-lists.ts
+npx tsx tests/team-calls-scope.ts
 npx tsx tests/mobile-native-parity.ts
 npx tsx tests/mobile-inside-parity.ts
 npx tsx tests/infra-and-docs-hygiene.ts

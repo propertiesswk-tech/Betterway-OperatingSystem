@@ -13,6 +13,7 @@ import {
   SirenMedallionSheet,
 } from '@/components/siren-ui';
 import { Badge, Button, Card, Divider, EmptyState, ErrorBanner, ListRow, Row, SectionHeader, Txt, tap } from '@/components/ui';
+import { callNumber } from '@/lib/contact';
 import { useAuth } from '@/lib/auth';
 import { aed, humanize, timeAgo } from '@/lib/format';
 import { nextStageOf, STAGES, stageOf } from '@/lib/stages';
@@ -85,7 +86,7 @@ export default function CaseDetail() {
           rightIcon={phoneUsable ? 'call' : 'plus'}
           rightAccessibilityLabel={phoneUsable ? 'Call borrower' : 'Add task'}
           onPressRight={() => {
-            if (phoneUsable) void Linking.openURL(`tel:${c.borrower_phone}`);
+            if (phoneUsable) void callNumber(c.borrower_phone, c.borrower_name);
             else openNewTask();
           }}
         />
@@ -229,7 +230,7 @@ export default function CaseDetail() {
                         icon="call"
                         title="Call"
                         style={{ flexGrow: 1, minWidth: 96 }}
-                        onPress={() => void Linking.openURL(`tel:${c.borrower_phone}`)}
+                        onPress={() => void callNumber(c.borrower_phone, c.borrower_name)}
                       />
                       <Button
                         small

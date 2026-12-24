@@ -5,6 +5,7 @@ import { Alert, Linking, Pressable, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Badge, Button, Card, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
+import { callNumber } from '@/lib/contact';
 import { aed, dayLabel, dueLabel, shiftDate, timeAgo, todayDubai } from '@/lib/format';
 import { statusWord } from '@/lib/shared/status-words';
 import { space, useTheme } from '@/lib/theme';
@@ -85,7 +86,7 @@ export function FollowUpCard({
       ) : null}
 
       <Row style={{ gap: space.sm, marginTop: space.sm, flexWrap: 'wrap' }}>
-        {phone && !phone.includes('•') ? <Button small kind="secondary" icon="call" title="Call" onPress={() => void Linking.openURL(`tel:${phone}`)} /> : null}
+        {phone && !phone.includes('•') ? <Button small kind="secondary" icon="call" title="Call" onPress={() => void callNumber(phone, item.name)} /> : null}
         {wa.length >= 7 ? <Button small kind="secondary" icon="chat" title="WhatsApp" onPress={() => void Linking.openURL(`https://wa.me/${wa}`)} /> : null}
         <Button small title={open ? 'Close' : 'Log follow-up'} icon={open ? 'close' : 'plus'} onPress={() => setOpen((v) => !v)} />
         {item.history.length ? (

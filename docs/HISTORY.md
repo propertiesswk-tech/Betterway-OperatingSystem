@@ -10,6 +10,24 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
   - **Complete picture address** (`index.html`, `public/privacy.html`, `public/legal.html`): the picture was named by a relative address, which WhatsApp, Facebook and LinkedIn ignore, so shared links showed no picture. The general title and text no longer say *Business Workspace*, because clients receive these links too.
   - **A card for each kind of link** (`src/server/lib/share-card.ts`): the server puts the client, the partner or the general Hub card in the page, from `?for=`, `?invite=`, `?ref=`, the path and the `X-Forwarded-Host` header that the Cloudflare Worker sends. The pictures are `public/brand/share-*.jpg`.
   - **Tests:** more checks in `tests/brand-governance.ts`.
+- **The day fills itself: daily work, daily report and the next plan for everyone:**
+  - **Today's work** (`src/server/domain/day-sync.ts`): calls from every Call button, reports on calling-list numbers, follow-ups, new leads, cases, finished tasks, visits, uploads and changes to business records become lines of the person's daily work and tick off what was planned. It runs when a day is opened and every ten minutes for all active staff.
+  - **Nothing twice:** each line has the key of its record (migration `035_automatic_day_work_and_plan`). A click to call and the report after it are one call. If the person writes the same call themselves, their line stays and the automatic one goes. A line they remove does not come back.
+  - **The next plan:** from an hour before the office closes, and at check-out, what is still open goes into the plan of the next working day: undone plan items, follow-ups, call-backs, open tasks, numbers to call, enquiries waiting for an answer and late cases. What is done afterwards goes out again. No reason is asked for an item the system added.
+  - **The daily report:** the Daily Work Report gets its numbers and text each evening. Text the person wrote, and reports that were sent or reviewed, are left alone. `GET /api/v1/daily-report` fills in *Close the day* in the phone app.
+  - **Calls that were not recorded:** the Call buttons on Leads, Enquiries, follow-ups, cases and bank contacts now go through the call log. The phone part comes with the next app version.
+  - **Teammates** without the right to open a person's day see only the kind of work on automatic lines, not the client.
+  - **Numbers of the calling lists** follow the rule of `src/server/domain/call-scope.ts` here too: a manager who may not see the number reads *Called a number* and the result, without name, phone, remarks or list. The report the system writes never names them.
+  - **Tests:** `tests/day-sync.ts`.
+- **Amortization Sheet in Tools** (`/amortization`, `src/shared/mortgage/amortization-sheet.ts`, `src/web/pages/bw/AmortizationSheetPage.tsx`, `src/server/domain/amortization-workbook.ts`):
+  - The company's Excel file *Amortization Betterway.xls* as an editable page: buying costs, three banks side by side, and the monthly schedule of each bank with extra payments. The formulas are those of the workbook.
+  - Sheets are saved per person (new table `amortization_sheets`), printed or saved as PDF or Word like the other documents, and downloaded as Excel with working formulas.
+  - **Tests:** `tests/amortization-sheet.ts` compares the results with the figures of the workbook.
+- **Managers and team leaders see only their own calls and their teams':**
+  - **One rule on the server** (`src/server/domain/call-scope.ts`): the Owners, HR and the Office Admin see every number. Whoever leads sees the numbers given to them and to the teams they lead; a member of a team sees only their own. Leading comes from the teams in *My Team*, so a manager who leads no team sees only their own numbers.
+  - **Numbers nobody has yet** on an uploaded sheet are not shown to a manager any more, nor how many there are. The Owners, HR and the Office Admin give them out.
+  - **The same everywhere:** call sheet, Assign Work, Team Leads, record list, search, download, side panel, staff report, follow-up list, a person's activity, and every action on a number.
+  - **Tests:** `tests/team-calls-scope.ts`.
 - **A clean home screen and the right update message; phone app 4.15.0 (build 68):**
   - **Home in the app** (`mobile-native/src/app/(app)/(tabs)/index.tsx`, `src/components/home-parts.tsx`): it had up to 23 shortcuts and ten full cards. Now it shows what to do next, three numbers of today, **eight shortcuts by role**, and one line for each area with what stands there now. A red mark appears only when something is late.
   - **Nothing is lost:** the other shortcuts are at the top of *All pages*, which opens from Home beside the search field. Unread notifications are under the bell.

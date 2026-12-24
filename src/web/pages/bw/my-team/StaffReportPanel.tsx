@@ -23,7 +23,7 @@ interface Row {
   planned: number;
   planDone: number;
   followUpsOverdue: number;
-  numbersToCall: number;
+  numbersToCall: number | null;
   nextPlan: number;
 }
 type Span = 'today' | 'yesterday' | 'week' | 'month';
@@ -96,7 +96,7 @@ export function StaffReportPanel({ onOpenPerson }: { onOpenPerson: (id: number) 
                   {[r.calls, r.followUps, r.enquiries, r.cases, r.tasksDone, r.work].map((v, i) => <td key={i} className="py-2 pr-3 tabular-nums">{v}</td>)}
                   <td className="py-2 pr-3 tabular-nums">{r.planned ? `${r.planDone} of ${r.planned}` : 'No plan'}</td>
                   <td className={`py-2 pr-3 tabular-nums ${r.followUpsOverdue ? 'font-semibold text-rose-700 dark:text-rose-300' : ''}`}>{r.followUpsOverdue}</td>
-                  <td className="py-2 pr-3 tabular-nums">{r.numbersToCall}</td>
+                  <td className="py-2 pr-3 tabular-nums">{r.numbersToCall ?? 'Not shown'}</td>
                   <td className="py-2 tabular-nums">{r.nextPlan || <span className="text-amber-700 dark:text-amber-300">Not written</span>}</td>
                 </tr>
               ))}

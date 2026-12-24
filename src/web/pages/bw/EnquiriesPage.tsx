@@ -4,6 +4,7 @@ import { ArrowLeft, Inbox, Mail, MessageCircle, Phone, Send } from 'lucide-react
 import { ENQUIRY_ANSWER_WAYS, type EnquiryMessageDto, type EnquiryThreadDto, waitingLabel } from '@shared/enquiries';
 import type { GivePerson } from '@shared/give-out';
 import { apiGet, apiPost } from '../../lib/api';
+import { startOutboundCall } from '../../lib/pbxLive';
 import { fmtDateTime, fmtRelativeTime } from '../../lib/format';
 import { extractErrorMessage } from '../../lib/http-messages';
 import { useLiveReload } from '../../lib/live';
@@ -195,7 +196,7 @@ function ConversationView({ id, desk, onBack, onChanged }: { id: number; desk: D
             <p className={`text-xs ${MUTED}`}>{t.sourceLabel}{t.page ? ` · from ${t.page}` : ''} · {fmtDateTime(t.createdAt)}</p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
               {t.waitingSince ? <Pill tone={waitTone(t.waitingSince)}>{waitingLabel(t.waitingSince)}</Pill> : <Pill tone={t.status === 'Closed' ? 'slate' : 'emerald'}>{t.status === 'Closed' ? 'Closed' : 'Answered'}</Pill>}
-              {t.phone ? <a href={`tel:${t.phone}`} className="inline-flex items-center gap-1 font-semibold text-[#0E6954] hover:underline"><Phone className="w-3.5 h-3.5" />{t.phone}</a> : null}
+              {t.phone ? <a href={`tel:${t.phone}`} onClick={(e) => { e.preventDefault(); void startOutboundCall({ phone: t.phone, contactName: t.name }); }} className="inline-flex items-center gap-1 font-semibold text-[#0E6954] hover:underline"><Phone className="w-3.5 h-3.5" />{t.phone}</a> : null}
               {digits.length >= 9 ? <a href={`https://wa.me/${digits}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#0E6954] hover:underline"><MessageCircle className="w-3.5 h-3.5" />WhatsApp</a> : null}
               {t.email ? <a href={`mailto:${t.email}`} className="inline-flex items-center gap-1 font-semibold text-[#0E6954] hover:underline"><Mail className="w-3.5 h-3.5" />{t.email}</a> : null}
             </div>

@@ -8,6 +8,7 @@ import { createRecord, getDef, maskRecs } from '../engine'
 import { notify, notifyOwners, ownerUserIds } from '../notify'
 import { addDays, bad, forbidden, fromCents, notFound, nowIso, safeJson, toCsv, todayStr } from '../util'
 import { pingEntityChange } from '../lib/live-data'
+import { callScope } from '../domain/call-scope'
 import { activityOf, MAX_ACTIVITY_DAYS } from '../domain/staff-activity'
 import { alertTaskAssigned } from '../domain/task-alerts'
 import { staffReport } from '../domain/staff-report'
@@ -77,7 +78,7 @@ export const teamDeskRoutes: FastifyPluginAsync = async app => {
       self,
       canReport: !self,
       concerns: REPORT_CONCERNS,
-      ...activityOf(Number(person.id), from, to, { showNetwork }),
+      ...activityOf(Number(person.id), from, to, { showNetwork, viewer }),
     }
   })
 
@@ -87,7 +88,7 @@ export const teamDeskRoutes: FastifyPluginAsync = async app => {
     const qs = (req.query ?? {}) as Row
     const { from, to, today } = range({ from: qs.from, to: qs.to })
     const people = visibleStaff(viewer)
-    const rows = staffReport(people, from, to)
+    const rows = staffReport(people, from, to, callScope(viewer))
     if (qs.format === 'csv') {
       reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', `attachment; filename="staff-report-${from}-to-${to}.csv"`)
       return toCsv(
@@ -121,7 +122,7 @@ export const teamDeskRoutes: FastifyPluginAsync = async app => {
     if (b.userId === Number(user.id)) throw bad('You cannot report yourself')
     const person = targetUser(user, b.userId)
     const { from, to } = range({ from: b.from, to: b.to })
-    const a = activityOf(b.userId, from, to, { showNetwork: false })
+    const a = activityOf(b.userId, from, to, { showNetwork: false, viewer: user })
     const now = nowIso()
     const id = q.insert(
       `INSERT INTO staff_activity_reports(user_id, user_name, reported_by, reported_by_name, from_date, to_date, concern, details, snapshot_json, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
@@ -272,14 +273,19 @@ export const teamDeskRoutes: FastifyPluginAsync = async app => {
     const today = todayStr()
     const closed = CLOSED_LEAD_STATUSES.map(s => `'${s}'`).join(',')
 
-    const byPerson = new Map(ids.map(id => [id, { id, name: names.get(id) ?? '', leads: 0, leadsNew: 0, overdue: 0, numbers: 0, numbersNew: 0 }]))
+    // Numbers to call only of the viewer and the teams they lead; a manager without a team in the chart has none here.
+    const calls = callScope(viewer)
+    const callIds = ids.filter(id => calls.seesPerson(id))
+    const callMarks = callIds.map(() => '?').join(',') || 'NULL'
+
+    const byPerson = new Map(ids.map(id => [id, { id, name: names.get(id) ?? '', leads: 0, leadsNew: 0, overdue: 0, numbers: 0, numbersNew: 0, callsShown: calls.seesPerson(id) }]))
     for (const r of q.all<Row>(
       `SELECT owner_id, COUNT(*) AS n, SUM(CASE WHEN COALESCE(status,'New') = 'New' THEN 1 ELSE 0 END) AS fresh,
               SUM(CASE WHEN COALESCE(status,'New') NOT IN (${closed}) AND next_follow_up IS NOT NULL AND next_follow_up <> '' AND next_follow_up < ? THEN 1 ELSE 0 END) AS late
        FROM leads WHERE deleted_at IS NULL AND owner_id IN (${marks}) GROUP BY owner_id`, today, ...ids)) {
       Object.assign(byPerson.get(Number(r.owner_id))!, { leads: Number(r.n), leadsNew: Number(r.fresh), overdue: Number(r.late) })
     }
-    for (const r of q.all<Row>(`SELECT assigned_to, COUNT(*) AS n, SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END) AS fresh FROM cold_calls WHERE deleted_at IS NULL AND assigned_to IN (${marks}) GROUP BY assigned_to`, ...ids)) {
+    for (const r of q.all<Row>(`SELECT assigned_to, COUNT(*) AS n, SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END) AS fresh FROM cold_calls WHERE deleted_at IS NULL AND assigned_to IN (${callMarks}) GROUP BY assigned_to`, ...callIds)) {
       Object.assign(byPerson.get(Number(r.assigned_to))!, { numbers: Number(r.n), numbersNew: Number(r.fresh) })
     }
 
@@ -304,8 +310,8 @@ export const teamDeskRoutes: FastifyPluginAsync = async app => {
         }
       })
     } else {
-      const where = [`deleted_at IS NULL`, `assigned_to IN (${marks})`]
-      const args: unknown[] = [...ids]
+      const where = [`deleted_at IS NULL`, `assigned_to IN (${callMarks})`]
+      const args: unknown[] = [...callIds]
       if (state === 'new') where.push(`status = 'new'`)
       if (state === 'contacted') where.push(`status <> 'new'`)
       if (state === 'overdue') { where.push(`callback_at IS NOT NULL AND callback_at <> '' AND callback_at < ? AND status IN ('callback','follow_up','interested')`); args.push(today) }

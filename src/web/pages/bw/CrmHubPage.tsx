@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { parseBulkLeadText } from '@shared/bulk-parser';
 import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/api';
+import { startOutboundCall } from '../../lib/pbxLive';
 import { fmtMoney } from '../../lib/format';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
@@ -597,7 +598,7 @@ export function CrmHubPage() {
                         <GiveTo kind="leads" id={l.id} name={l.company || l.contact_name || 'This lead'} holder={l.owner_id ?? null} holderName={l._labels?.owner_id ?? ''} choice={choice} onGiven={load} />
                       ) : null}
                       {l.phone ? (
-                        <a href={`tel:${l.phone}`} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#070E1A] text-[#D7B158] font-bold text-[11px]">
+                        <a href={`tel:${l.phone}`} onClick={(e) => { e.preventDefault(); void startOutboundCall({ phone: l.phone!, contactName: l.company || l.contact_name || undefined, leadId: l.id }); }} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#070E1A] text-[#D7B158] font-bold text-[11px]">
                           <Phone className="w-3 h-3" /> Call
                         </a>
                       ) : null}

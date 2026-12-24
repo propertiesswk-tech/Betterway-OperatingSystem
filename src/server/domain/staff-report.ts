@@ -4,6 +4,8 @@ import { addDays, todayStr } from '../util'
 import type { MonthDay } from '../../shared/attendance-month'
 import { CLOSED_LEAD_STATUSES, dubaiDayRange, nextWorkDate } from '../routes/staff-day'
 import { attendanceMonth } from './attendance-month'
+import { COUNTED_APART_SQL, COUNTED_ELSEWHERE_SQL } from './work-sources'
+import type { CallScope } from './call-scope'
 
 export interface StaffReportRow {
   userId: number
@@ -22,13 +24,14 @@ export interface StaffReportRow {
   planned: number
   planDone: number
   followUpsOverdue: number
-  numbersToCall: number
+  /** Null: in no team the viewer leads, so their numbers to call are not shown. */
+  numbersToCall: number | null
   nextPlan: number
 }
 
 const CLOSED = CLOSED_LEAD_STATUSES.map(s => `'${s}'`).join(',')
 
-export function staffReport(people: Array<{ id: number; name: string; designation: string }>, from: string, to: string): StaffReportRow[] {
+export function staffReport(people: Array<{ id: number; name: string; designation: string }>, from: string, to: string, calls: CallScope): StaffReportRow[] {
   const ids = people.map(p => Number(p.id))
   if (!ids.length) return []
   const today = todayStr()
@@ -46,9 +49,9 @@ export function staffReport(people: Array<{ id: number; name: string; designatio
   const leads = by('leads', 'created_by', 'created_at', alive)
   const cases = by('case_logins', 'created_by_user_id', 'created_at', alive)
   const tasks = by('tasks', 'assignee_id', 'updated_at', `${alive} AND status = 'Done'`)
-  const work = count(`SELECT user_id AS u, SUM(qty) AS n FROM daily_work_entries WHERE user_id IN (${marks}) AND work_date >= ? AND work_date <= ? ${alive} GROUP BY user_id`, ...ids, from, to)
-  // Calls and follow-ups the person counted or typed themselves; those reported on a lead are counted above.
-  const typed = (kind: string) => count(`SELECT user_id AS u, SUM(qty) AS n FROM daily_work_entries WHERE user_id IN (${marks}) AND work_date >= ? AND work_date <= ? ${alive} AND kind = ? AND source <> 'follow-up' GROUP BY user_id`, ...ids, from, to, kind)
+  const work = count(`SELECT user_id AS u, SUM(qty) AS n FROM daily_work_entries WHERE user_id IN (${marks}) AND work_date >= ? AND work_date <= ? ${alive} AND source NOT IN (${COUNTED_APART_SQL}) GROUP BY user_id`, ...ids, from, to)
+  // Calls and follow-ups the person counted or typed themselves; the rest is counted above from its own record.
+  const typed = (kind: string) => count(`SELECT user_id AS u, SUM(qty) AS n FROM daily_work_entries WHERE user_id IN (${marks}) AND work_date >= ? AND work_date <= ? ${alive} AND kind = ? AND source NOT IN (${COUNTED_ELSEWHERE_SQL}) GROUP BY user_id`, ...ids, from, to, kind)
   const typedCalls = typed('CALL')
   const typedFollow = typed('FOLLOW_UP')
   const planned = by('daily_plan_items', 'user_id', 'plan_date', alive, from, to)
@@ -72,7 +75,7 @@ export function staffReport(people: Array<{ id: number; name: string; designatio
       daysIn: sheet.filter(d => ['P', 'L', 'F', 'R', 'H'].includes(d.code)).length, daysLate: sheet.filter(d => d.code === 'L').length, lateMinutes: sheet.reduce((n, d) => n + d.lateMinutes, 0), daysMissing: sheet.filter(d => d.code === 'A').length,
       calls: (reports.get(id) ?? 0) + (line.get(id) ?? 0) + (typedCalls.get(id) ?? 0), followUps: (follow.get(id) ?? 0) + (typedFollow.get(id) ?? 0), enquiries: leads.get(id) ?? 0, cases: cases.get(id) ?? 0, tasksDone: tasks.get(id) ?? 0,
       work: work.get(id) ?? 0, planned: planned.get(id) ?? 0, planDone: done.get(id) ?? 0,
-      followUpsOverdue: overdue.get(id) ?? 0, numbersToCall: numbers.get(id) ?? 0, nextPlan: nextPlan.get(id) ?? 0,
+      followUpsOverdue: overdue.get(id) ?? 0, numbersToCall: calls.seesPerson(id) ? (numbers.get(id) ?? 0) : null, nextPlan: nextPlan.get(id) ?? 0,
     }
   })
 }
