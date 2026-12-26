@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 
 import { BwLive } from '../../../modules/bw-live';
+import { DemoFrame } from '@/components/demo-bar';
 import { Button, Sheet, Txt } from '@/components/ui';
 import { UpdatePrompt } from '@/components/update-notice';
 import { useAuth } from '@/lib/auth';
@@ -91,9 +92,11 @@ export default function AppLayout() {
 
   return (
     <>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
-        <Stack.Screen name="call/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
-      </Stack>
+      <DemoFrame>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
+          <Stack.Screen name="call/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
+        </Stack>
+      </DemoFrame>
       <InstantAlertsSheet />
       <UpdatePrompt />
     </>

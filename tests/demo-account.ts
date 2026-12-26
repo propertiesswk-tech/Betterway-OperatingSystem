@@ -90,6 +90,10 @@ try {
       tokens[p.seat] = token
       const me = (await call('GET', '/api/v1/auth/me')).json()
       assert.equal(me.user?.name ?? me.name, p.name)
+      assert.equal(me.demo, true, 'the OS app shows its demo line')
+      const inside = (await call('GET', '/api/inside/bootstrap')).json()
+      assert.deepEqual([inside.demo, inside.user.name], [true, p.name], 'and so does Betterway Inside')
+      assert.ok(inside.user.designation, 'with the title of the person, not the code of the role')
     }
     const realToken = createSession(advisor.id, '127.0.0.1', 'test').token
     assert.equal((await app.inject({ method: 'GET', url: '/api/demo/guide', headers: { cookie: `${COOKIE}=${realToken}` } })).statusCode, 403, 'the guide is only for the demo')
@@ -138,6 +142,7 @@ try {
       [/^\/my-team\?question=(\d+)$|^\/staff-question\/(\d+)$/, m => `/api/v1/staff-questions/${m[1] ?? m[2]}`],
       [/^\/call-sheet\/(\d+)$/, m => `/api/v1/cold-calling/${m[1]}/reports`],
       [/^\/person\/(\d+)$/, m => `/api/v1/team/person/${m[1]}`],
+      [/^\/my-team\?tab=teams$|^\/team-builder$/, () => '/api/v1/teams'],
       [/^\/chat\/(\d+)$/, m => `/api/chat/threads/${m[1]}/messages`],
     ]
     const LISTS: [RegExp, string, string][] = [

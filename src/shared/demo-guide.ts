@@ -55,7 +55,7 @@ const BOOK: Record<string, Entry[]> = {
   ],
   'sb-pin-home': [
     [ADVISOR, 'What an advisor sees first', 'Yousef has calls to make today, one late task and an announcement from the Owners.',
-      ['Read the announcement and react to it.', 'Open a follow-up that is due today.', 'Look at the notes on the right: one is only his, one is for everybody.'],
+      ['Read the announcement and react to it.', 'Open a follow-up that is due today.', 'Look at the notes: one is only his, one is for everybody.'],
       { web: '/home', os: '/', inside: '/' }],
   ],
   'sb-mw-advisor-desk': [
@@ -89,8 +89,8 @@ const BOOK: Record<string, Entry[]> = {
     [OWNER, 'Read a report about a colleague', 'Daniel wrote two reports to the Owners: one good, one with a concern.',
       ['Open the report with the concern.', 'Read what the system counted next to what the manager wrote.', 'Decide: talk, help, or a written notice.'],
       { web: '/my-team?report={staffreport.open}', os: '/staff-reports/{staffreport.open}' }],
-    [MANAGER, 'Build a team', 'The sales team has a manager and two advisors.',
-      ['Open the tab “Teams”.', 'Add a person to the sales team, or move somebody.', 'What people see changes with the team.'],
+    [ADMIN, 'Build a team', 'Besides the sales team there is a team for one campaign: an advisor and the marketing lead, led by Daniel.',
+      ['Look at the teams and who leads them.', 'Add a person to one, or move somebody.', 'The leader sees that person’s attendance, plan and work at once.'],
       { web: '/my-team?tab=teams', os: '/team-builder' }],
   ],
   'sb-pin-my-expenses': [
@@ -281,7 +281,7 @@ const BOOK: Record<string, Entry[]> = {
   'sb-op-inside': [
     [ADVISOR, 'Chat with the team', 'The sales team writes about a bank that answers late today.',
       ['Read the thread and answer.', 'React to a message, or answer one message only.', 'Call the group from the same place.'],
-      { web: '/chat', os: '/inbox', inside: '/chat/{chat.sales}' }],
+      { web: '/chat', inside: '/chat/{chat.sales}' }],
     [ADVISOR, 'WhatsApp with a client', 'Elena asked about the insurance on WhatsApp.',
       ['Open her conversation.', 'Try to send an answer. In the demo nothing leaves the system, and the app says so.'],
       { web: '/whatsapp', os: '/whatsapp', inside: '/' }],

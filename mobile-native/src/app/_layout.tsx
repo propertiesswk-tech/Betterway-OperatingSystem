@@ -49,7 +49,7 @@ if (Platform.OS !== 'web') {
 }
 
 function Gate() {
-  const { status, locked, user } = useAuth();
+  const { status, locked, user, session } = useAuth();
   const t = useTheme();
   useAutoUpdate();
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
@@ -158,7 +158,7 @@ function Gate() {
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack key={session} screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={status === 'signedIn'}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>

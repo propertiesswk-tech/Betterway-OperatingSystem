@@ -193,7 +193,7 @@ export default function SignIn() {
                 <View>
                   <Txt variant="title">Welcome back</Txt>
                   <Txt variant="caption" tone="muted" style={{ marginTop: 2 }}>
-                    Sign in with your `@betterwaymortgages.ae` work account.
+                    Sign in with your @betterwaymortgages.ae work account.
                   </Txt>
                 </View>
 

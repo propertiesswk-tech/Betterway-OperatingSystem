@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify'
-import { q } from '../db'
+import { isDemoWorkspace, q } from '../db'
 import { liveScope } from '../notify'
 import { pgPubSub, recordLiveAck } from '../lib/pg-pubsub'
 import { liveDataChannel } from '../lib/live-data'
@@ -39,9 +39,10 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
       appName: 'Betterway Inside',
       companyName: BW_COMPANY_NAME,
       website: BW_COMPANY_PRIMARY_WEBSITE,
-      user,
+      user: { ...user, designation: q.val<string>(`SELECT designation FROM users WHERE id = ?`, user.id) ?? '' },
       isOwner: !isExternal && isOwnerBwUser(user),
       isExternal,
+      demo: isDemoWorkspace(),
       rbacPermissions: getUserEffectiveRbac(user),
       unreadNotifications,
       openTasks,

@@ -57,7 +57,7 @@ export async function fillPeople(m: Maker): Promise<void> {
   })
 
   await m.step('teams', async () => {
-    await m.api('BW-001', 'POST', '/api/v1/teams', { name: 'Sales team', leaderId: users['BW-003']!.id, memberIds: [users['BW-007']!.id, users['BW-008']!.id] })
+    await m.api('BW-001', 'POST', '/api/v1/teams', { name: 'Handover campaign', leaderId: users['BW-003']!.id, memberIds: [users['BW-006']!.id, users['BW-008']!.id] })
   })
 
   // Two months of attendance: mostly normal days, with a late one, a half day, a visit, remote work and one absence.

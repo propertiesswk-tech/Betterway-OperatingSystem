@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 
 import { BwLive } from '../../modules/bw-live';
-import { api, ApiError, setAuthToken, setMustChangePasswordHandler, setUnauthorizedHandler } from './api';
+import { api, ApiError, getAuthToken, setAuthToken, setMustChangePasswordHandler, setUnauthorizedHandler } from './api';
 import { startLive, stopLive } from './live';
 import { unregisterPush } from './push';
 import { secure } from './secure';
@@ -29,6 +29,7 @@ interface RawBootstrap {
     isOwner?: boolean;
   };
   isOwner?: boolean;
+  demo?: boolean;
   rbacPermissions?: Record<string, boolean>;
   unreadNotifications?: number;
   openTasks?: number;
@@ -60,6 +61,10 @@ interface AuthState {
   refreshBoot: () => Promise<void>;
   setBiometricEnabled: (on: boolean) => Promise<void>;
   changePassword: (current: string, next: string) => Promise<void>;
+  /** In the demo account: carry on as another person of the invented company. */
+  becomeDemo: (seat: string) => Promise<void>;
+  /** Changes when the pages must start again, because somebody else is using them. */
+  session: number;
 }
 
 const Ctx = createContext<AuthState | null>(null);
@@ -104,6 +109,7 @@ function normalizeBootstrap(raw: RawBootstrap, pbx: RawPbxWebrtc | null): Bootst
       designation: u?.designation,
     },
     isOwner,
+    demo: raw.demo === true,
     rbacPermissions: rbac,
     permissions: {
       can_assign_leads: isOwner || Boolean(rbac?.['cases.crm_vault_assign']),
@@ -136,6 +142,7 @@ function normalizeBootstrap(raw: RawBootstrap, pbx: RawPbxWebrtc | null): Bootst
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
+  const [session, setSession] = useState(0);
   const [boot, setBoot] = useState<Bootstrap | null>(null);
   const [locked, setLocked] = useState(false);
   const [mustChangePassword, setMustChange] = useState(false);
@@ -277,6 +284,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadBoot],
   );
 
+  const becomeDemo = useCallback(
+    async (seat: string) => {
+      const before = getAuthToken();
+      const res = await api<{ token?: string }>('/api/demo/become', { body: { seat } });
+      if (!res.token) throw new ApiError('Please update the app and try again.', 500);
+      setAuthToken(res.token);
+      clearApiCache();
+      try {
+        await loadBoot();
+      } catch (e) {
+        setAuthToken(before);
+        throw e;
+      }
+      await secure.set(K_TOKEN, res.token).catch(() => {});
+      stopLive(); // the live line belongs to the person before
+      startLive();
+      setSession((n) => n + 1);
+    },
+    [loadBoot],
+  );
+
   const hasPerm = useCallback(
     (permKey: string | string[]): boolean => {
       if (!boot) return false;
@@ -306,8 +334,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshBoot: loadBoot,
       setBiometricEnabled,
       changePassword,
+      becomeDemo,
+      session,
     }),
-    [status, boot, hasPerm, locked, mustChangePassword, bioLabel, bioEnabled, signIn, signOut, unlock, loadBoot, setBiometricEnabled, changePassword],
+    [status, boot, hasPerm, locked, mustChangePassword, bioLabel, bioEnabled, signIn, signOut, unlock, loadBoot, setBiometricEnabled, changePassword, becomeDemo, session],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

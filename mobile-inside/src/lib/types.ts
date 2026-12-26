@@ -10,6 +10,8 @@ export interface Bootstrap {
   };
   isOwner: boolean;
   isExternal?: boolean;
+  /** Signed in to the demo account: invented people and records only. */
+  demo?: boolean;
   rbacPermissions?: Record<string, boolean>;
   permissions: {
     can_assign_leads: boolean;

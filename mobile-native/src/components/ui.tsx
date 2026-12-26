@@ -436,8 +436,8 @@ export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: (
       style={[styles.errorBanner, { backgroundColor: `${t.danger}14`, borderColor: `${t.danger}40` }]}>
       <Icon name="warning" size={16} color={t.danger} />
       <Txt variant="caption" style={{ flex: 1, color: t.danger }}>
-        {message}
-        {onRetry ? '  Tap to retry.' : ''}
+        {onRetry && !/[.!?…]$/.test(message) ? `${message}.` : message}
+        {onRetry ? ' Tap to retry.' : ''}
       </Txt>
     </Pressable>
   );

@@ -329,7 +329,7 @@ export function IntegrationsPage() {
           {/* Core OAuth & Domain Fields */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Workspace Domain (strict `hd` enforcement)</label>
+              <label className="block font-semibold mb-1">Google Workspace domain (only these accounts may sign in)</label>
               <input
                 value={gws.domain}
                 onChange={(e) => setGws((p) => ({ ...p, domain: e.target.value }))}

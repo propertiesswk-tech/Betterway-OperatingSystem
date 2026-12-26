@@ -121,7 +121,7 @@ function ChangePasswordScreen() {
 
 function Gate() {
   const t = useTheme();
-  const { status, locked, mustChangePassword } = useAuth();
+  const { status, locked, mustChangePassword, session } = useAuth();
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const segments = useSegments();
   useAutoUpdate();
@@ -138,7 +138,7 @@ function Gate() {
   if (status === 'signedIn' && onSignIn) return <Redirect href="/" />;
   if (status === 'signedIn' && locked) return <LockScreen />;
   if (status === 'signedIn' && mustChangePassword) return <ChangePasswordScreen />;
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }} />;
+  return <Stack key={session} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }} />;
 }
 
 export default function RootLayout() {
