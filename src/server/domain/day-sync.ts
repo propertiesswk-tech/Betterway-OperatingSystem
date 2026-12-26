@@ -7,7 +7,7 @@
 import { OUTCOME_LABEL, phoneKey } from '../../shared/calling-lists'
 import { NEXT_STEP } from '../../shared/staff-follow-up'
 import { getDubaiTimeParts, getDutyScheduleForDate } from '../../shared/uae-company-standards'
-import { q, tx } from '../db'
+import { currentDb, q, tx } from '../db'
 import { createRecord, getDef, SYSTEM_CTX } from '../engine'
 import { CLOSED_LEAD_STATUSES, dubaiDayRange, fulfils, insertPlanItem, listDailyWork, listPlan, nextWorkDate, norm, systemCounts, digits, type WorkInput, type WorkKind } from '../routes/staff-day'
 import { claimDailyJob, releaseDailyJob } from '../scheduler'
@@ -459,15 +459,15 @@ export function closeDay(person: Person, date: string): DayReport | null {
 // ----------------------------------------------------------------------------- everyone, by itself
 
 const EVERY = 10 * 60_000
-let last = 0
+const last = new WeakMap<object, number>()
 
 /**
  * For every active member of staff, every ten minutes: the work so far. From an hour before the office closes until
  * midnight the open work also goes into the next plan and the report is kept, whether or not anyone checks out.
  */
 export function syncEveryonesDay(now = new Date(), force = false): void {
-  if (!force && now.getTime() - last < EVERY) return
-  last = now.getTime()
+  if (!force && now.getTime() - (last.get(currentDb()) ?? 0) < EVERY) return
+  last.set(currentDb(), now.getTime())
   const people = activeStaff()
   const ids = people.map(p => Number(p.id))
   const { dateStr: date, minutesOfDay } = getDubaiTimeParts(now)

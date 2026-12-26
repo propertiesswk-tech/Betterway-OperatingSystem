@@ -1,5 +1,6 @@
+import crypto from 'node:crypto'
 import { config } from './config'
-import { q, tx } from './db'
+import { isDemoWorkspace, q, tx } from './db'
 import { createRecord, getDef, SYSTEM_CTX } from './engine'
 import { registerStaffRosterSync } from './auth'
 import { nowIso, todayStr } from './util'
@@ -161,6 +162,8 @@ function departmentCodeForStaff(department: string): string {
 }
 
 function initialPasswordForStaff(email: string): { password: string; mustChange: boolean; generated: boolean } {
+  // Nobody signs in to the demo account by password: one signs in once and picks a person.
+  if (isDemoWorkspace()) return { password: crypto.randomBytes(24).toString('base64url') + 'aA1', mustChange: false, generated: false }
   const e = email.trim().toLowerCase()
   const a = config.accounts
   if (e === a.ownerEmail) return { password: a.ownerPassword, mustChange: a.ownerPasswordGenerated, generated: a.ownerPasswordGenerated }

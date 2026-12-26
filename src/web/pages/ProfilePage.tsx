@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { useNavigate } from 'react-router-dom';
 import { KeyRound, PencilLine, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../lib/api';
+import { deviceName } from '../lib/device';
 import { fmtDateTime } from '../lib/format';
 import { useMeta } from '../lib/meta';
 import { useToast } from '../lib/toast';
@@ -229,7 +230,7 @@ export function ProfilePage() {
                 <Smartphone className="w-4 h-4 text-[#0E6954] shrink-0" />
                 <div className="min-w-0">
                   <div className="font-semibold truncate">
-                    {s.userAgent || 'Browser Session'}{' '}
+                    {deviceName(s.userAgent)}{' '}
                     {s.current && (
                       <span className="ml-1.5 px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px]">
                         Current

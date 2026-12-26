@@ -11,6 +11,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3'
 import { config, dirs } from '../config'
+import { isDemoWorkspace } from '../db'
 import { getSetting, SETTING_DEFAULTS } from '../settings'
 import { bad } from '../util'
 
@@ -23,8 +24,23 @@ export function setLocalStorageRootForTests(dir: string | null): void {
   testLocalRootOverride = dir ? path.resolve(dir) : null
 }
 
+/** Files of the demo account: a folder of their own, emptied when the demo starts again. */
+export const demoUploadsRoot = (): string => path.resolve(dirs.demo, 'uploads')
+/** The demo account may keep this much; the folder is on the server's own small disk. */
+const DEMO_FILES_MAX_BYTES = 150 * 1024 * 1024
+
 function localRoot(): string {
+  if (isDemoWorkspace()) return demoUploadsRoot()
   return testLocalRootOverride ?? path.resolve(dirs.uploads)
+}
+
+function folderBytes(dir: string): number {
+  if (!fs.existsSync(dir)) return 0
+  let total = 0
+  for (const e of fs.readdirSync(dir, { withFileTypes: true, recursive: true })) {
+    if (e.isFile()) total += fs.statSync(path.join(e.parentPath, e.name)).size
+  }
+  return total
 }
 
 function safeSetting(key: string): string {
@@ -41,6 +57,8 @@ export const isR2Name = (n: string) => n.startsWith('r2:') || n.startsWith('s3:'
 export const isSupabaseName = (n: string) => n.startsWith('sb:') || n.startsWith('supabase:')
 
 function stripKnownPrefix(raw: string): { hint: 'r2' | 'supabase' | 'auto'; key: string } {
+  // The demo account has no cloud storage: a name that points to it can only mean a file of the demo itself.
+  if (isDemoWorkspace()) return { hint: 'auto', key: raw.replace(/^(r2|s3|sb|supabase):/, '') }
   if (raw.startsWith('r2:')) return { hint: 'r2', key: raw.slice(3) }
   if (raw.startsWith('s3:')) return { hint: 'r2', key: raw.slice(3) }
   if (raw.startsWith('sb:')) return { hint: 'supabase', key: raw.slice(3) }
@@ -59,6 +77,7 @@ function r2Settings() {
 }
 
 export const r2Configured = (): boolean => {
+  if (isDemoWorkspace()) return false
   const c = r2Settings()
   return Boolean((c.endpoint || c.accountId) && c.accessKeyId && c.secretAccessKey && c.bucket)
 }
@@ -73,6 +92,7 @@ function supabaseSettings() {
 }
 
 export const supabaseConfigured = (): boolean => {
+  if (isDemoWorkspace()) return false
   const s = supabaseSettings()
   return Boolean(s.url && s.serviceKey)
 }
@@ -80,6 +100,7 @@ export const supabaseConfigured = (): boolean => {
 let s3Client: S3Client | null = null
 let s3Sig = ''
 function s3(): S3Client {
+  if (isDemoWorkspace()) throw bad('The demo account has no cloud storage')
   const c = r2Settings()
   if (!c.endpoint && !R2_ACCOUNT_ID_RE.test(c.accountId)) {
     throw bad('Invalid Cloudflare R2 Account ID format (expected 16–64 hex characters)')
@@ -150,6 +171,7 @@ function buildS3PresignedGetUrl(
 let sbClient: SupabaseClient | null = null
 let sbSig = ''
 function supabaseAdmin(): SupabaseClient {
+  if (isDemoWorkspace()) throw bad('The demo account has no cloud storage')
   const s = supabaseSettings()
   if (!s.url || !s.serviceKey) throw bad('Supabase Storage is not configured')
   const sig = `${s.url}|${s.serviceKey}`
@@ -362,6 +384,9 @@ export const storage = {
     if (drv === 'r2') {
       await r2Put(cleanKey, buf, contentType)
       return { key: `r2:${cleanKey}`, driver: 'r2' }
+    }
+    if (isDemoWorkspace() && folderBytes(demoUploadsRoot()) + buf.byteLength > DEMO_FILES_MAX_BYTES) {
+      throw bad('The demo account is full. Start the demo again to empty it.')
     }
     const target = resolveLocalTarget(cleanKey, false)
     fs.writeFileSync(target, buf)

@@ -37,8 +37,10 @@ import { StatusPill } from '../components/os/UiKit';
 import { ActionButton, PageHeader, SectionCard, SkeletonRows } from '../ui/kit';
 import { NoticePanel } from '../components/NoticePanel';
 import { RbacMatrixPanel } from '../components/admin/RbacMatrixPanel';
+import { DemoAccountCard } from '../components/admin/DemoAccountCard';
 import { OwnerStaffManager } from '../components/admin/OwnerStaffManager';
 import { usePaged } from '../components/paging';
+import { useMeta } from '../lib/meta';
 
 export function AdminUsersPage() {
   return (
@@ -49,6 +51,7 @@ export function AdminUsersPage() {
         subtitle="Add a person, change a name, e-mail, role or password. A new password signs the person out everywhere."
       />
       <OwnerStaffManager />
+      <DemoAccountCard />
     </div>
   );
 }
@@ -809,6 +812,7 @@ export function AdminSettingsPage() {
 export const SettingsPage = AdminSettingsPage;
 
 export function AdminAuditPage() {
+  const { entities } = useMeta();
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(true);
 
@@ -840,7 +844,7 @@ export function AdminAuditPage() {
           </ActionButton>
         }
       />
-      <SectionCard title={`Recent Security & Decision Events (${rows.length})`}>
+      <SectionCard title={`Latest changes (${rows.length})`} subtitle="Who changed what, and when. Nobody can edit or delete this list.">
         {loading ? (
           <SkeletonRows rows={6} />
         ) : (
@@ -850,11 +854,11 @@ export function AdminAuditPage() {
                 <div key={String(r.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap justify-between gap-2">
                   <div>
                     <span className="font-bold text-[#0E6954] mr-2">{String(r.action || 'EVENT')}</span>
-                    <span className="font-mono text-[11px] opacity-75 mr-2">{String(r.entity || '')}</span>
+                    <span className="font-mono text-[11px] opacity-75 mr-2">{entities[String(r.entity)]?.label || String(r.entity || '').replace(/_/g, ' ')}</span>
                     <span>{String(r.user_name || r.actor_email || 'System')}</span>
-                    {Boolean(r.summary || r.detail) && <span className="opacity-75 ml-2">— {String(r.summary || r.detail)}</span>}
+                    {r.record_label ? <span className="opacity-75 ml-2">— {String(r.record_label)}</span> : null}
                   </div>
-                  <span className="font-mono text-[11px] opacity-70">{fmtDateTime(r.created_at)}</span>
+                  <span className="font-mono text-[11px] opacity-70">{fmtDateTime(r.at)}</span>
                 </div>
               ))}
             </div>

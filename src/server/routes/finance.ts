@@ -3,6 +3,7 @@ import { q } from '../db'
 import { audit, createRecord, getDef } from '../engine'
 import { generatePintAeXml } from '../../shared/mortgage/statutory'
 import { getSetting, setSettings } from '../settings'
+import { INVOICE_SIGN } from '../domain/money-records'
 import { bad, forbidden, fromCents, nowIso, parseCsv, r2, safeJson, todayStr, toCents } from '../util'
 import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { extractProxyClientIp } from '../app'
@@ -15,7 +16,7 @@ export const financeRoutes: FastifyPluginAsync = async app => {
   app.get('/api/finance/statements', async req => {
     need(req, 'finance', 'view')
     const invoiceTotals = q.get<{ sub: number; vat: number; tot: number }>(
-      `SELECT COALESCE(SUM(subtotal),0) AS sub, COALESCE(SUM(vat_total),0) AS vat, COALESCE(SUM(total),0) AS tot
+      `SELECT COALESCE(SUM(subtotal * ${INVOICE_SIGN}),0) AS sub, COALESCE(SUM(vat_total * ${INVOICE_SIGN}),0) AS vat, COALESCE(SUM(total * ${INVOICE_SIGN}),0) AS tot
        FROM invoices WHERE deleted_at IS NULL AND COALESCE(status,'') <> 'Void'`,
     )
     const billTotals = q.get<{ sub: number; vat: number; tot: number }>(
@@ -60,7 +61,7 @@ export const financeRoutes: FastifyPluginAsync = async app => {
     const to = query.to || todayStr()
 
     const out = q.get<{ sub: number; vat: number }>(
-      `SELECT COALESCE(SUM(subtotal),0) AS sub, COALESCE(SUM(vat_total),0) AS vat
+      `SELECT COALESCE(SUM(subtotal * ${INVOICE_SIGN}),0) AS sub, COALESCE(SUM(vat_total * ${INVOICE_SIGN}),0) AS vat
        FROM invoices WHERE deleted_at IS NULL AND COALESCE(status,'') <> 'Void' AND invoice_date >= ? AND invoice_date <= ?`,
       from,
       to,

@@ -2,6 +2,7 @@
 // The state is on the record itself (status, progress, heartbeat), so any server can pick the work up again when the
 // one doing it stops: a record whose heartbeat went quiet is taken over by the next server that looks.
 import { currentDb, q, runInDb } from '../db'
+import { liveScope } from '../notify'
 import { nowIso } from '../util'
 
 /** No sign of life for this long means the server doing the work is gone. */
@@ -29,7 +30,7 @@ const running = new Map<string, Promise<void>>()
 /** Takes the record and does its work, unless another server has it. Resolves when the work is done here. */
 export function startJob(table: BackgroundJob['table'], id: number): Promise<void> {
   const db = currentDb()
-  const key = `${table}:${id}`
+  const key = `${liveScope()}:${table}:${id}`
   const live = running.get(key)
   if (live) return live
   const job = jobs.get(table)

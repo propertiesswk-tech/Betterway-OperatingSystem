@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, MapPin, Navigation } from 'lucide-react';
 import { apiGet, apiPost, downloadAuthFile } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
+import { currentPlace, placeText, startVisit } from '../../lib/place';
 import { useToast } from '../../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 import { useLiveReload } from '../../lib/live';
@@ -93,61 +94,59 @@ export function FieldDutyPage() {
   }, []);
   useLiveReload(load, ['field']);
 
-  function startVisit(e: React.FormEvent) {
-    e.preventDefault();
-    const submitWithCoords = async (lat: number, lng: number) => {
-      try {
-        await apiPost('/api/field-gps/start', {
-          assigned_location: assignedLocation.trim(),
-          purpose: purpose.trim(),
-          lat,
-          lng,
-        });
-        toast.success('GPS Field Duty session started');
-        load();
-      } catch (err) {
-        toast.error(err);
-      }
-    };
-
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => submitWithCoords(pos.coords.latitude, pos.coords.longitude),
-        () => submitWithCoords(25.2397, 55.3119),
-        { timeout: 3000 },
-      );
-    } else {
-      submitWithCoords(25.2397, 55.3119);
+  const [busy, setBusy] = useState('');
+  async function run(what: string, work: () => Promise<string>) {
+    setBusy(what);
+    try {
+      toast.success(await work());
+      void load();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusy('');
     }
   }
 
-  async function pingSession(id: string) {
-    await apiPost(`/api/field-gps/${encodeURIComponent(id)}/ping`, { lat: 25.2048, lng: 55.2708 }).catch(() => undefined);
-    toast.info('GPS coordinates pinged');
-    load();
+  function checkIn(e: React.FormEvent) {
+    e.preventDefault();
+    void run('start', async () => {
+      const { without } = await startVisit({ assigned_location: assignedLocation.trim(), purpose: purpose.trim() });
+      return without ? `Your visit has started without a location. ${without}` : 'Your visit has started, with your location';
+    });
   }
 
-  async function completeSession(id: string) {
-    await apiPost(`/api/field-gps/${encodeURIComponent(id)}/complete`, {}).catch(() => undefined);
-    toast.success('Field visit completed');
-    load();
-  }
+  const pingSession = (id: string) =>
+    run(`ping-${id}`, async () => {
+      await apiPost(`/api/field-gps/${encodeURIComponent(id)}/ping`, await currentPlace());
+      return 'Your location was sent';
+    });
 
-  async function triggerSos(id: string) {
-    await apiPost(`/api/field-gps/${encodeURIComponent(id)}/sos`, { reason: 'Immediate operations assistance needed' }).catch(() => undefined);
-    toast.warn('SOS alert dispatched to Operations');
-    load();
-  }
+  const completeSession = (id: string) =>
+    run(`end-${id}`, async () => {
+      await apiPost(`/api/field-gps/${encodeURIComponent(id)}/complete`, {});
+      return 'Visit finished';
+    });
+
+  const triggerSos = (id: string) =>
+    run(`sos-${id}`, async () => {
+      // The call for help goes first. The place follows when it is found.
+      await apiPost(`/api/field-gps/${encodeURIComponent(id)}/sos`, { reason: 'Help is needed at once' });
+      void currentPlace()
+        .then((p) => apiPost(`/api/field-gps/${encodeURIComponent(id)}/ping`, p))
+        .catch(() => undefined);
+      return 'The Owners and managers have been alerted';
+    });
+
   const sessionsPage = usePaged(sessions);
 
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="HR & Team" title="Bank & Client Visits" subtitle="Check in with your location when you visit a bank, a property valuation or a trustee office." />
       <SectionCard title="Start Field Check-In">
-        <form onSubmit={startVisit} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <form onSubmit={checkIn} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <input required value={assignedLocation} onChange={(e) => setAssignedLocation(e.target.value)} placeholder="Location" className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
           <input required value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Meeting Purpose" className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
-          <ActionButton type="submit" variant="primary" icon={<Navigation className="w-3.5 h-3.5" />}>
+          <ActionButton type="submit" variant="primary" loading={busy === 'start'} icon={<Navigation className="w-3.5 h-3.5" />}>
             Check in here
           </ActionButton>
         </form>
@@ -163,22 +162,21 @@ export function FieldDutyPage() {
                   <div>
                     <div className="font-bold">{String(s.assigned_location || 'Field Visit')}</div>
                     <div className="text-[11px] opacity-75">
-                      {s.last_lat && s.last_lng ? `${Number(s.last_lat).toFixed(4)}, ${Number(s.last_lng).toFixed(4)} • ` : ''}
-                      {String(s.notes || '')} • {fmtDateTime(s.created_at)}
+                      {[placeText(s.last_lat, s.last_lng) ?? 'Location not known', String(s.notes || ''), fmtDateTime(s.created_at)].filter(Boolean).join(' • ')}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={s.status || 'Active'} />
                   {!isCompleted && Boolean(s.id) && (
                     <>
-                      <ActionButton variant="secondary" size="sm" onClick={() => pingSession(String(s.id))}>
+                      <ActionButton variant="secondary" size="sm" loading={busy === `ping-${s.id}`} onClick={() => pingSession(String(s.id))}>
                         Send my location
                       </ActionButton>
-                      <ActionButton variant="secondary" size="sm" icon={<CheckCircle2 className="w-3 h-3" />} onClick={() => completeSession(String(s.id))}>
+                      <ActionButton variant="secondary" size="sm" loading={busy === `end-${s.id}`} icon={<CheckCircle2 className="w-3 h-3" />} onClick={() => completeSession(String(s.id))}>
                         Finish visit
                       </ActionButton>
-                      <ActionButton variant="danger" size="sm" icon={<AlertTriangle className="w-3 h-3" />} onClick={() => triggerSos(String(s.id))}>
+                      <ActionButton variant="danger" size="sm" loading={busy === `sos-${s.id}`} icon={<AlertTriangle className="w-3 h-3" />} onClick={() => triggerSos(String(s.id))}>
                         SOS
                       </ActionButton>
                     </>

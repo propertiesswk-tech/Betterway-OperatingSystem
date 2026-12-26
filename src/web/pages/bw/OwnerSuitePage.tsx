@@ -25,6 +25,8 @@ import { parseBulkLeadText, type ParsedBulkLead } from '@shared/bulk-parser';
 import { BW_DET_LICENCE, BW_DUL_NUMBER } from '@shared/corporate-footer';
 import { apiGet, apiPost, apiPut } from '../../lib/api';
 import { fmtDateTime, fmtMoney } from '../../lib/format';
+import { importLeads } from '../../lib/importLeads';
+import { placeText, startVisit } from '../../lib/place';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import {
@@ -137,11 +139,9 @@ export function OwnerSuitePage() {
   const [fieldSessions, setFieldSessions] = useState<Array<Record<string, unknown>>>([]);
   const [visitLocation, setVisitLocation] = useState('');
   const [visitPurpose, setVisitPurpose] = useState('FOL Sign-Off & Manager Cheque Verification');
-  const [visitLat, setVisitLat] = useState('25.2121');
-  const [visitLng, setVisitLng] = useState('55.2806');
+  const [savingVisit, setSavingVisit] = useState(false);
   const [visitPhotoPreview, setVisitPhotoPreview] = useState<string | null>(null);
   const [visitPhotoName, setVisitPhotoName] = useState('');
-  const [photoProofs, setPhotoProofs] = useState<Record<string, string>>({});
 
   // 5-Track closing dossiers & cheques
   const [trackCases, setTrackCases] = useState<TrackCase[]>([]);
@@ -326,23 +326,27 @@ export function OwnerSuitePage() {
   async function logGpsFieldVisit(e: React.FormEvent) {
     e.preventDefault();
     if (!visitLocation.trim()) return;
+    setSavingVisit(true);
     try {
-      const res = await apiPost<{ id?: number }>('/api/field-gps/start', {
-        assigned_location: visitLocation.trim(),
-        purpose: `${visitPurpose.trim()}${visitPhotoName ? ` [Photo Proof: ${visitPhotoName}]` : ''}`,
-        lat: Number(visitLat) || 25.2397,
-        lng: Number(visitLng) || 55.3119,
-        accuracy_m: 14,
-      });
-      if (res?.id && visitPhotoPreview) {
-        setPhotoProofs((prev) => ({ ...prev, [String(res.id)]: visitPhotoPreview }));
+      const { without } = await startVisit({ assigned_location: visitLocation.trim(), purpose: visitPurpose.trim() });
+      if (visitPhotoPreview) {
+        const { report } = await apiPost<{ report: { photosCount: number } }>('/api/v1/field-reports', {
+          reportType: 'Visit',
+          outcome: visitPurpose.trim(),
+          buildingOrProject: visitLocation.trim(),
+          photos: [{ name: visitPhotoName, dataUrl: visitPhotoPreview }],
+        });
+        if (!report.photosCount) toast.warn('The visit is saved, but not the photo. Use a JPG, PNG or WebP picture.');
       }
       setVisitPhotoPreview(null);
       setVisitPhotoName('');
-      toast.success('Visit saved with its location');
+      setVisitLocation('');
+      toast.success(without ? `Visit saved without a location. ${without}` : 'Visit saved with your location');
       loadAll();
     } catch (err) {
       toast.error(err);
+    } finally {
+      setSavingVisit(false);
     }
   }
 
@@ -419,28 +423,11 @@ export function OwnerSuitePage() {
   async function importParsedBulkLeads() {
     if (parsedBulk.items.length === 0) return;
     setImportingBulk(true);
-    const minted: string[] = [];
     try {
-      for (const item of parsedBulk.items) {
-        const res = await apiPost<{ lead_no?: string; permanent_ref?: string }>('/api/e/leads', {
-          company: item.contactName,
-          contact_name: item.contactName,
-          phone: item.normalizedPhone || '+971500000000',
-          email: item.contactEmail || undefined,
-          target_community: item.community || 'Dubai',
-          property_value_aed: item.propertyPriceAed,
-          est_value: item.loanAmountAed,
-          monthly_income_aed: item.monthlySalaryAed,
-          remarks: item.remarks,
-          source: 'WhatsApp',
-          status: 'New',
-        }).catch(() => null);
-        if (res?.permanent_ref || res?.lead_no) {
-          minted.push(String(res.permanent_ref || res.lead_no));
-        }
-      }
-      setImportedRefs(minted);
-      toast.success(`Batch imported ${minted.length} lead(s) with permanent BW-REF numbers`);
+      const { refs, failed } = await importLeads(parsedBulk.items);
+      setImportedRefs(refs);
+      if (refs.length) toast.success(`${refs.length} lead${refs.length === 1 ? '' : 's'} added, each with its BW-REF number`);
+      if (failed) toast.error(failed);
       loadAll();
     } finally {
       setImportingBulk(false);
@@ -592,7 +579,7 @@ export function OwnerSuitePage() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricTile label="7D Cold Calls" value={totals7d.coldCalls} hint="Calls to new clients" tone="navy" />
-        <MetricTile label="7D New leads Leads" value={totals7d.newLeads} hint={`${totals7d.caseLogins} Mortgage Applications`} tone="emerald" />
+        <MetricTile label="7D New Leads" value={totals7d.newLeads} hint={`${totals7d.caseLogins} Mortgage Applications`} tone="emerald" />
         <MetricTile label="7D Disbursals & FOLs" value={`${totals7d.disbursals} / ${totals7d.fols}`} hint={`${totals7d.preApprovals} Pre-Approvals`} tone="gold" />
         <MetricTile label="7D Invoiced" value={fmtMoney(totals7d.revenueAed)} hint={`${decisions.length} waiting`} tone="default" />
       </div>
@@ -776,7 +763,7 @@ export function OwnerSuitePage() {
       {/* 3. GPS Forensic Field Visits */}
       {tab === 'field_gps' && (
         <div className="space-y-4">
-          <SectionCard title="Add a visit with its location" subtitle="Capture advisor property / bank branch attendance with GPS lat/lng coordinates & photo proof">
+          <SectionCard title="Add a visit" subtitle="Your visit to a property or a bank, with the place where you are now and a photo if you like.">
             <form onSubmit={logGpsFieldVisit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
               <input
                 required
@@ -791,38 +778,24 @@ export function OwnerSuitePage() {
                 placeholder="Visit Purpose / Client Handover Note"
                 className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
               />
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  value={visitLat}
-                  onChange={(e) => setVisitLat(e.target.value)}
-                  placeholder="Lat (e.g. 25.2121)"
-                  className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-                />
-                <input
-                  value={visitLng}
-                  onChange={(e) => setVisitLng(e.target.value)}
-                  placeholder="Lng (e.g. 55.2806)"
-                  className="h-10 px-3 rounded-xl font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-                />
-              </div>
               <label className="flex items-center gap-2 px-3 h-10 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-dashed border-[var(--bwos-border,rgba(7,14,26,0.22))] cursor-pointer">
                 <Camera className="w-4 h-4 text-[#0E6954] shrink-0" />
-                <span className="truncate">{visitPhotoName || 'Attach Geo-Tagged Photo Proof (optional)'}</span>
+                <span className="truncate">{visitPhotoName || 'Add a photo (optional)'}</span>
                 <input type="file" accept="image/*" onChange={handleVisitPhotoChange} className="hidden" />
               </label>
               <CorporateActionButton type="submit" variant="primary" icon={<MapPin className="w-3.5 h-3.5" />}>
-                Verify & Log Field Visit
+                Save this visit
               </CorporateActionButton>
               {visitPhotoPreview && (
                 <div className="flex items-center gap-2">
                   <img src={visitPhotoPreview} alt="Visit proof preview" className="h-10 w-16 object-cover rounded-lg border" />
-                  <span className="text-[11px] text-[#0E6954] font-semibold">Photo proof attached</span>
+                  <span className="text-[11px] text-[#0E6954] font-semibold">Photo added</span>
                 </div>
               )}
             </form>
           </SectionCard>
 
-          <SectionCard title={`Forensic Field Visit Ledger (${fieldSessions.length})`}>
+          <SectionCard title={`Visits (${fieldSessions.length})`}>
             <div className="space-y-2 text-xs">
               {fieldSessions.length === 0 ? (
                 <div className="py-4 text-[var(--bwos-muted,#516075)]">No field visits recorded yet. Log a branch or property visit above.</div>
@@ -830,22 +803,18 @@ export function OwnerSuitePage() {
                 fieldSessionsPage.rows.map((s) => (
                   <div key={String(s.id)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      {photoProofs[String(s.id)] ? (
-                        <img src={photoProofs[String(s.id)]} alt="Site proof" className="w-12 h-10 rounded-lg object-cover border shrink-0" />
-                      ) : (
-                        <div className="w-10 h-10 rounded-xl bg-[#0E6954]/12 text-[#0E6954] flex items-center justify-center shrink-0">
-                          <MapPin className="w-4 h-4" />
-                        </div>
-                      )}
+                      <div className="w-10 h-10 rounded-xl bg-[#0E6954]/12 text-[#0E6954] flex items-center justify-center shrink-0">
+                        <MapPin className="w-4 h-4" />
+                      </div>
                       <div className="min-w-0">
                         <div className="font-bold truncate">{String(s.assigned_location || 'Field Visit')}</div>
                         <div className="text-[11px] opacity-75 truncate">{String(s.notes || 'Client / Bank Visit')}</div>
                         <div className="text-[10.5px] font-mono opacity-70">
-                          GPS: {String(s.last_lat || '25.2397')}, {String(s.last_lng || '55.3119')} • ±{String(s.gps_accuracy_m || 20)}m • {fmtDateTime(s.started_at || s.created_at)}
+                          {placeText(s.last_lat, s.last_lng) ?? 'Location not known'}{s.gps_accuracy_m ? ` • within ${String(s.gps_accuracy_m)} m` : ''} • {fmtDateTime(s.started_at || s.created_at)}
                         </div>
                       </div>
                     </div>
-                    <StatusPill label={String(s.status || 'Verified')} tone="emerald" />
+                    <StatusPill label={String(s.status || 'Active')} tone="emerald" />
                   </div>
                 ))
               )}

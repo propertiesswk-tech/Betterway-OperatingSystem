@@ -27,6 +27,7 @@ import { parseBulkLeadText } from '@shared/bulk-parser';
 import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/api';
 import { startOutboundCall } from '../../lib/pbxLive';
 import { fmtMoney } from '../../lib/format';
+import { importLeads } from '../../lib/importLeads';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import {
@@ -345,27 +346,13 @@ export function CrmHubPage() {
   async function importBulkLeads() {
     if (parsedBulk.items.length === 0) return;
     setImportingBulk(true);
-    let count = 0;
     try {
-      for (const item of parsedBulk.items) {
-        await apiPost('/api/e/leads', {
-          company: item.contactName,
-          contact_name: item.contactName,
-          phone: item.normalizedPhone || '+971500000000',
-          email: item.contactEmail || undefined,
-          target_community: item.community || 'Dubai',
-          property_value_aed: item.propertyPriceAed,
-          est_value: item.loanAmountAed,
-          monthly_income_aed: item.monthlySalaryAed,
-          remarks: item.remarks,
-          source: 'WhatsApp',
-          status: 'New',
-        }).catch(() => undefined);
-        count++;
-      }
-      toast.success(`Imported ${count} lead(s) with permanent BW-REF numbers`);
+      const { refs, failed } = await importLeads(parsedBulk.items);
+      if (refs.length) toast.success(`${refs.length} lead${refs.length === 1 ? '' : 's'} added, each with its BW-REF number`);
       load();
-      setTab('ledger');
+      // With some left over, stay here so that they can be corrected.
+      if (failed) toast.error(failed);
+      else setTab('ledger');
     } finally {
       setImportingBulk(false);
     }

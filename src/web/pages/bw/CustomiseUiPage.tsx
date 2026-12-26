@@ -24,6 +24,7 @@ import {
   BW_FEE_POLICY,
 } from '@shared/corporate-footer';
 import { apiGet, apiPut } from '../../lib/api';
+import { extractErrorMessage } from '../../lib/http-messages';
 import { useUiCustomization } from '../../lib/uiCustomization';
 import { useT } from '../../lib/i18n';
 import { useToast } from '../../lib/toast';
@@ -190,8 +191,8 @@ export function CustomiseUiPage() {
         studioDefaults: payload,
       });
       toast.success('PDF & Letterhead defaults published across Betterway OS');
-    } catch {
-      toast.success('PDF & Letterhead defaults saved locally');
+    } catch (err) {
+      toast.error(`Saved on this device only, not for the company. ${extractErrorMessage(err, 'Please try again')}`);
     } finally {
       setSavingPdf(false);
     }

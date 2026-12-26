@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 
 import { areasForEntity, areasForPath } from '../../shared/live-areas'
-import { inDemo } from '../db'
+import { isDemoWorkspace } from '../db'
 import { nowIso } from '../util'
 import { pgPubSub } from './pg-pubsub'
 
@@ -18,7 +18,7 @@ export function liveDataArea(path: string): string | null {
   return areasForPath(path).join(',') || null
 }
 
-export const liveDataChannel = (): string => `data:${inDemo() ? 'demo' : 'prod'}`
+export const liveDataChannel = (): string => `data:${isDemoWorkspace() ? 'demo' : 'prod'}`
 
 /** Batches pings for a moment so a burst of writes (a form saving several records) is one refresh. */
 const BATCH_MS = 700

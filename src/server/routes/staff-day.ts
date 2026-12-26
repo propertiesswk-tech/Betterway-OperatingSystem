@@ -7,7 +7,7 @@ import crypto from 'node:crypto'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { loadUser, type SessionUser } from '../auth'
-import { q, tx } from '../db'
+import { currentDb, q, tx } from '../db'
 import { createRecord, filterCaseLoginsForActor, getDef, maskRecs, rowToApi } from '../engine'
 import { dubaiDateString } from '../lib/website-security'
 import { userHasRbacPermission } from '../lib/rbac-enforce'
@@ -434,10 +434,10 @@ export function parseWorkLine(line: string): { contactName: string; contactPhone
 }
 
 // Entries from the old phone day log (kept in settings) move into daily_work_entries once.
-let legacyChecked = false
+const legacyChecked = new WeakSet<object>()
 export function importLegacyDayLog(): void {
-  if (legacyChecked) return
-  legacyChecked = true
+  if (legacyChecked.has(currentDb())) return
+  legacyChecked.add(currentDb())
   const raw = q.val<string>(`SELECT value FROM settings WHERE key = 'mobile_day_log_v1'`)
   const rows = safeJson<Array<Record<string, any>>>(raw ?? '[]', [])
   if (!Array.isArray(rows) || !rows.length) return

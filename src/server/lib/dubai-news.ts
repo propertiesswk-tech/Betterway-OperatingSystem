@@ -1,6 +1,9 @@
 // Live Dubai property & UAE mortgage headlines for the partner hub sign-in page.
 // Pulled from public Google News RSS searches, cached in memory, never blocks a request for long.
 
+import { isDemoWorkspace } from '../db'
+import { outsideFetch } from './net-guard'
+
 export interface NewsItem {
   title: string
   url: string
@@ -99,7 +102,7 @@ export function mergeNews(lists: NewsItem[][], limit = 24): NewsItem[] {
 
 async function fetchFeed(topic: string, q: string): Promise<NewsItem[]> {
   const url = `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:14d`)}&hl=en-AE&gl=AE&ceid=AE:en`
-  const res = await fetch(url, {
+  const res = await outsideFetch(url, {
     headers: { Accept: 'application/rss+xml, application/xml', 'User-Agent': 'BetterwayHub/1.0 (+news bulletin)' },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
@@ -118,6 +121,8 @@ async function refresh(): Promise<NewsFeed> {
 
 /** Cached bulletin; refreshes in the background once stale. */
 export async function getDubaiNews(): Promise<NewsFeed> {
+  // The demo account reads what is already here and never fetches, so it cannot empty the bulletin of the real system.
+  if (isDemoWorkspace()) return cache ?? { items: [], fetchedAt: new Date().toISOString(), live: false }
   const fresh = cache && Date.now() - Date.parse(cache.fetchedAt) < (cache.live ? TTL_MS : EMPTY_RETRY_MS)
   if (fresh && cache) return cache
   if (!inflight) inflight = refresh().finally(() => (inflight = null))

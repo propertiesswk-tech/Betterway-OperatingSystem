@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
-import { inDemo, q } from '../db'
+import { isDemoWorkspace, q } from '../db'
 import { audit, createRecord, getDef } from '../engine'
 import { BW_STAFF_ACCOUNTS, isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { calculateUaeEosbGratuity } from '../../shared/mortgage/statutory'
@@ -11,7 +11,8 @@ import { hmacWithAppSecret, loadSettings } from '../settings'
 import { BW_COMPANY_PHONE } from '../../shared/corporate-footer'
 import { bad, forbidden, fromCents, notFound, nowIso, todayStr } from '../util'
 import { extractProxyClientIp } from '../app'
-import { assertRbacPermission } from '../lib/rbac-enforce'
+import type { SessionUser } from '../auth'
+import { assertRbacPermission, userHasRbacPermission } from '../lib/rbac-enforce'
 import { recordAttendance } from './mobile-v1'
 import { importLegacyOfficePapers, warningsFor } from './office-records'
 import { bankFile } from '../domain/salaries'
@@ -33,7 +34,12 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
   return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
 }
 
-const fieldScope = () => `field-gps:${inDemo() ? 'demo' : 'prod'}`
+const fieldScope = () => `field-gps:${isDemoWorkspace() ? 'demo' : 'prod'}`
+
+/** The same people the "Visits on the Map" page is open to, on the web and in the app. */
+export function seesAllVisits(user: SessionUser): boolean {
+  return isOwnerBwUser(user) || ['OPERATIONS_MANAGER', 'TEAM_MANAGER', 'HR_MANAGER'].includes(resolveBwRole(user) ?? '') || userHasRbacPermission(user, 'governance.field_gps_monitor')
+}
 
 type VisitUser = { id: number; name: string }
 type VisitPoint = { lat?: number; lng?: number; accuracy_m?: number }
@@ -45,9 +51,11 @@ export function startFieldVisit(
   ctx: Parameters<typeof createRecord>[2],
 ) {
   const location = String(b.assigned_location || b.destination || b.purpose || 'Bank / Client Meeting').trim()
-  const lat = Number(b.lat ?? OUD_METHA_LAT)
-  const lng = Number(b.lng ?? OUD_METHA_LNG)
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw bad('Valid GPS coordinates are required')
+  // Without a location the visit is kept as "not known": writing the office here would be a false record.
+  const known = b.lat != null && b.lng != null
+  const lat = known ? Number(b.lat) : null
+  const lng = known ? Number(b.lng) : null
+  if (known && (!Number.isFinite(lat) || !Number.isFinite(lng))) throw bad('Valid GPS coordinates are required')
   const now = nowIso()
   const rec = createRecord(
     getDef('field_sessions'),
@@ -60,10 +68,10 @@ export function startFieldVisit(
       started_at: now,
       status: 'Active (On Duty)',
       assigned_location: location,
-      last_location_at: now,
-      last_lat: String(lat),
-      last_lng: String(lng),
-      gps_accuracy_m: Number(b.accuracy_m ?? 20),
+      last_location_at: known ? now : null,
+      last_lat: known ? String(lat) : null,
+      last_lng: known ? String(lng) : null,
+      gps_accuracy_m: known ? Number(b.accuracy_m ?? 20) : null,
       notes: b.purpose || '',
     },
     // Every member of staff may record their own visit, whatever their HR rights.
@@ -98,17 +106,16 @@ export function sosFieldVisit(user: VisitUser, id: number, reason?: string): voi
   changeVisit(user, id, `status = 'SOS Emergency Active', sos_triggered = 1, sos_reason = ?`, String(reason || 'Emergency SOS activated'))
   void pgPubSub.publish(fieldScope(), { type: 'sos', sessionId: id, userId: user.id, userName: user.name, at: nowIso() })
   // The Owners and managers are alerted on their screens and phones, whether or not they have the map open.
-  notifyLeadership(`SOS: ${user.name} needs help`, String(reason || 'Call them now, then open the map to see where they are.'), '/field-live-map', 'sos', `sos:${id}`)
+  notifyLeadership(`SOS: ${user.name} needs help`, String(reason || 'Call them now, then open the map to see where they are.'), '/field-live', 'sos', `sos:${id}`)
 }
 
 export const fieldGpsRoutes: FastifyPluginAsync = async app => {
   app.get('/api/field-gps/sessions', async req => {
     const user = req.user!
-    const role = resolveBwRole(user)
-    const canSeeAll = isOwnerBwUser(user) || role === 'OPERATIONS_MANAGER' || role === 'TEAM_MANAGER' || role === 'HR_MANAGER'
+    const canSeeAll = seesAllVisits(user)
     const rows = canSeeAll
-      ? q.all(`SELECT * FROM field_sessions WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 1000`)
-      : q.all(`SELECT * FROM field_sessions WHERE deleted_at IS NULL AND user_id = ? ORDER BY id DESC LIMIT 1000`, user.id)
+      ? q.all(`SELECT f.*, u.name AS user_name FROM field_sessions f LEFT JOIN users u ON u.id = f.user_id WHERE f.deleted_at IS NULL ORDER BY f.id DESC LIMIT 1000`)
+      : q.all(`SELECT f.*, u.name AS user_name FROM field_sessions f LEFT JOIN users u ON u.id = f.user_id WHERE f.deleted_at IS NULL AND f.user_id = ? ORDER BY f.id DESC LIMIT 1000`, user.id)
     return { ok: true, sessions: rows }
   })
 
@@ -135,8 +142,7 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
 
   app.get('/api/field-gps/stream', async (req, reply) => {
     const user = req.user!
-    const role = resolveBwRole(user)
-    if (!isOwnerBwUser(user) && role !== 'OPERATIONS_MANAGER' && role !== 'TEAM_MANAGER' && role !== 'HR_MANAGER') {
+    if (!seesAllVisits(user)) {
       throw forbidden('Live GPS dispatch monitor is restricted to Management')
     }
     reply.hijack()

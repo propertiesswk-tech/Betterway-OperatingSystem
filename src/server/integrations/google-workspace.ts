@@ -5,6 +5,7 @@ import { hashPassword, loadUser, type SessionUser } from '../auth'
 import { MASK } from '../engine'
 import { getSetting, hmacWithAppSecret, setSettings } from '../settings'
 import { BW_CORPORATE_DOMAIN } from '../../shared/bw-staff-access'
+import { outsideFetch } from '../lib/net-guard'
 import { bad, nowIso } from '../util'
 
 export interface GoogleWorkspaceConfig {
@@ -254,7 +255,7 @@ export async function exchangeGoogleCodeForProfile(code: string, redirectUri: st
   if (!cfg.clientId || !cfg.clientSecret) {
     throw bad('Google Workspace OAuth is not configured')
   }
-  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+  const tokenRes = await outsideFetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -273,7 +274,7 @@ export async function exchangeGoogleCodeForProfile(code: string, redirectUri: st
   if (!tokenJson.access_token) {
     throw bad('Google OAuth response did not include an access token')
   }
-  const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+  const infoRes = await outsideFetch('https://openidconnect.googleapis.com/v1/userinfo', {
     headers: { authorization: `Bearer ${tokenJson.access_token}` },
     signal: AbortSignal.timeout(10_000),
   })
@@ -374,7 +375,7 @@ export async function mintGoogleServiceAccountAccessToken(
   const signature = signer.sign(sa.private_key).toString('base64url')
   const assertion = `${header}.${claim}.${signature}`
 
-  const res = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
+  const res = await outsideFetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -445,7 +446,7 @@ export async function testGoogleWorkspaceConnection() {
   let discoveryReachable = false
   let discoveryNote = 'Skipped'
   try {
-    const res = await fetch('https://accounts.google.com/.well-known/openid-configuration', {
+    const res = await outsideFetch('https://accounts.google.com/.well-known/openid-configuration', {
       method: 'GET',
       signal: AbortSignal.timeout(5000),
     })
@@ -497,7 +498,7 @@ export async function syncGoogleWorkspaceDirectory(actorUserId: number) {
   ])
 
   const url = `https://admin.googleapis.com/admin/directory/v1/users?domain=${encodeURIComponent(cfg.domain)}&maxResults=100`
-  const res = await fetch(url, {
+  const res = await outsideFetch(url, {
     headers: { authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(15_000),
   })
@@ -606,7 +607,7 @@ export async function syncGoogleWorkspaceCalendarEvent(opts: {
   const token = await mintGoogleServiceAccountAccessToken(sa, subject, [
     'https://www.googleapis.com/auth/calendar.events',
   ])
-  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(subject)}/events`, {
+  const res = await outsideFetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(subject)}/events`, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${token}`,
@@ -662,7 +663,7 @@ export async function sendGoogleWorkspaceGmailTest(opts: { to: string; subject?:
   ].join('\r\n')
 
   const rawEncoded = Buffer.from(rawMime, 'utf8').toString('base64url')
-  const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/${encodeURIComponent(from)}/messages/send`, {
+  const res = await outsideFetch(`https://gmail.googleapis.com/gmail/v1/users/${encodeURIComponent(from)}/messages/send`, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${token}`,

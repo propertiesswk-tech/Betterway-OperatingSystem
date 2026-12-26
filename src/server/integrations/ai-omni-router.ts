@@ -3,6 +3,7 @@ import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { safeFetch, type SafeFetchOptions } from '../lib/net-guard'
 import { hideClientNames } from '../lib/client-names'
 import { redactPiiForExternalLlm } from '../lib/pii-shield'
+import { isDemoWorkspace } from '../db'
 import { decryptSecret, getSetting, setSettings } from '../settings'
 import { bad } from '../util'
 
@@ -335,7 +336,8 @@ function resolveProviderCreds(id: AiProviderId): ResolvedProviderCreds {
     legacyDbKey = legacyRaw ? decryptSecret(legacyRaw).trim() : ''
   }
 
-  const envKey = String(process.env[def.envKey] || '').trim()
+  // The company's own keys are not for the demo account.
+  const envKey = isDemoWorkspace() ? '' : String(process.env[def.envKey] || '').trim()
   const apiKey = dbKey || legacyDbKey || envKey
   const keySource: 'db' | 'env' | 'none' = dbKey || legacyDbKey ? 'db' : envKey ? 'env' : 'none'
 

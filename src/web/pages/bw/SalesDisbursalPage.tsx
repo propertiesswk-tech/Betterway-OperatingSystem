@@ -107,7 +107,7 @@ export function SalesDisbursalPage() {
         tabs={visibleTabs.map((t) => ({ id: t.id, label: t.label }))}
       />
 
-      <SectionCard title={`${activeMeta.label} (${shown.length})`} subtitle={`Entity: ${activeMeta.entity}`}>
+      <SectionCard title={`${activeMeta.label} (${shown.length})`}>
         {person ? <div className="mb-3 empty:hidden"><WhoseChips state={whose} what="records" /></div> : null}
         <div className="space-y-2 text-xs">
           {loading ? (

@@ -145,7 +145,8 @@ function AmountHint({ value }: { value: string }) {
 
 export function MortgageDeskPage() {
   const toast = useToast();
-  const { user } = useMeta();
+  const { user, hasPerm } = useMeta();
+  const mayValuations = hasPerm('pipeline.valuation_manage') || hasPerm('pipeline.stage_advance');
   const { prefs } = useUiCustomization();
   const profileFormCustom = useFormCustomisation('mortgage-desk-profile');
   const eligColumns = useCustomColumns('mortgage-desk-eligibility');
@@ -321,7 +322,7 @@ export function MortgageDeskPage() {
 
   useEffect(() => {
     Promise.all([
-      apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/mortgage-desk/valuations').catch(() => null),
+      mayValuations ? apiGet<{ rows?: Array<Record<string, unknown>> }>('/api/mortgage-desk/valuations').catch(() => null) : null,
       apiGet<{ rows?: Array<{ id: number; case_number?: string; client_name?: string }> }>('/api/e/mortgage_cases?limit=40').catch(() => null),
       apiGet<{ rows?: Array<{ id: number; name: string }> }>('/api/e/banks?limit=30').catch(() => null),
       apiGet<{ rows?: typeof leadsCatalog }>('/api/e/leads?limit=60').catch(() => null),

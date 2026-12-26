@@ -5,11 +5,13 @@ import { Compass, MapPin, RefreshCw } from 'lucide-react';
 import { apiGet } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { placeText } from '../../lib/place';
 import { useLiveReload } from '../../lib/live';
 
 interface FieldSessionRow {
   id: number;
   user_id?: number;
+  user_name?: string | null;
   assigned_location?: string;
   last_lat?: string | number;
   last_lng?: string | number;
@@ -74,9 +76,10 @@ export function FieldLiveMapPage() {
     if (!layer) return;
     layer.clearLayers();
     sessions.forEach((s) => {
+      const place = placeText(s.last_lat, s.last_lng);
+      if (!place) return;
       const lat = Number(s.last_lat);
       const lng = Number(s.last_lng);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
       const circle = L.circleMarker([lat, lng], {
         radius: 8,
         color: '#0E6954',
@@ -84,7 +87,10 @@ export function FieldLiveMapPage() {
         fillOpacity: 0.9,
         weight: 2,
       });
-      circle.bindPopup(`<strong>${s.assigned_location || 'Field Visit'}</strong><br/>${s.status || 'Active'}<br/>${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+      // Built as text, not as HTML: the place name is typed by staff.
+      const card = document.createElement('div');
+      for (const line of [s.user_name || 'Colleague', s.assigned_location || 'Visit', s.status || 'Active', place]) card.appendChild(document.createElement('div')).textContent = line;
+      circle.bindPopup(card);
       circle.addTo(layer);
     });
   }, [sessions]);
@@ -102,12 +108,12 @@ export function FieldLiveMapPage() {
         }
       />
 
-      <SectionCard title="Dubai & UAE Field Operations Map" actions={<Compass className="w-4 h-4 text-[#0E6954]" />}>
+      <SectionCard title="Dubai and the UAE" actions={<Compass className="w-4 h-4 text-[#0E6954]" />}>
         <div ref={mapContainerRef} className="w-full h-80 rounded-2xl overflow-hidden border border-[var(--bwos-border,rgba(7,14,26,0.12))] mb-4 z-0" />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           {sessions.length === 0 ? (
-            <div className="col-span-2 py-6 text-center text-[var(--bwos-muted,#516075)]">No active field sessions logged.</div>
+            <div className="col-span-2 py-6 text-center text-[var(--bwos-muted,#516075)]">Nobody is on a visit.</div>
           ) : (
             sessions.map((s) => (
               <div key={s.id} className="p-3.5 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex items-center justify-between">
@@ -115,10 +121,10 @@ export function FieldLiveMapPage() {
                   <MapPin className="w-4 h-4 text-[#0E6954]" />
                   <div>
                     <div className="font-bold">
-                      Staff #{s.user_id ?? s.id} — {s.assigned_location || 'Dubai'}
+                      {s.user_name || 'Colleague'} — {s.assigned_location || 'Visit'}
                     </div>
                     <div className="text-[11px] font-mono opacity-75">
-                      {s.last_lat && s.last_lng ? `${Number(s.last_lat).toFixed(4)}, ${Number(s.last_lng).toFixed(4)}` : 'Oud Metha HQ Corridor'} • {fmtDateTime(s.created_at)}
+                      {placeText(s.last_lat, s.last_lng) ?? 'Location not known'} • {fmtDateTime(s.created_at)}
                     </div>
                   </div>
                 </div>

@@ -346,12 +346,13 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
     const propertyLabel = String(b.property_label ?? '').trim()
     if (!clientName || !propertyLabel) throw bad('client_name and property_label are required')
     const now = nowIso()
-    const refCode = `FT-26-${String(nextSeq('privacy_fast_track_jobs')).padStart(4, '0')}`
+    const refCode = `FT-${todayStr().slice(2, 4)}-${String(nextSeq('privacy_fast_track_jobs')).padStart(4, '0')}`
     const privateToOwnerId = b.private === true ? req.user!.id : b.private_to_owner_id ? Number(b.private_to_owner_id) : null
     const id = q.insert(
-      `INSERT INTO privacy_fast_track_jobs(ref_code, created_by_owner_id, private_to_owner_id, client_name, client_phone, client_email, property_label, community, developer_name, deal_type, deal_value_aed, loan_amount_aed, expected_cash_aed, urgency, stage_12, target_cash_date, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO privacy_fast_track_jobs(ref_code, created_by_owner_id, created_by, private_to_owner_id, client_name, client_phone, client_email, property_label, community, developer_name, deal_type, deal_value_aed, loan_amount_aed, expected_cash_aed, urgency, stage_12, target_cash_date, notes, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       refCode,
+      req.user!.id,
       req.user!.id,
       privateToOwnerId,
       clientName,
@@ -495,7 +496,7 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
     const title = String(b.title ?? '').trim()
     const clientName = String(b.client_name ?? '').trim()
     if (!title || !clientName) throw bad('title and client_name are required')
-    const dossierNo = `CFD-26-${String(nextSeq('closing_forensic_dossiers')).padStart(4, '0')}`
+    const dossierNo = `CFD-${todayStr().slice(2, 4)}-${String(nextSeq('closing_forensic_dossiers')).padStart(4, '0')}`
     const now = nowIso()
     const id = q.insert(
       `INSERT INTO closing_forensic_dossiers(dossier_no, track, title, mortgage_case_id, bank_id, advisor_id, community, building_or_project, client_name, property_price_aed, loan_amount_aed, dsa_commission_aed, created_by, created_at, updated_at)
@@ -674,8 +675,8 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
     const id = q.insert(
       `INSERT INTO invoices(
          invoice_no, invoice_type, doc_type, invoice_date, due_date, reference, permanent_ref, mortgage_case_id,
-         subtotal, vat_total, total, status, notes, created_by, created_at, updated_at
-       ) VALUES (?, 'BANK_DSA', 'Tax Invoice', ?, ?, ?, ?, ?, ?, ?, ?, 'Issued', ?, ?, ?, ?)`,
+         subtotal, vat_total, total, base_total, balance, paid_amount, status, notes, created_by, created_at, updated_at
+       ) VALUES (?, 'BANK_DSA', 'Tax Invoice', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'Posted', ?, ?, ?, ?)`,
       invoiceNo,
       today,
       due,
@@ -684,6 +685,8 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
       b.mortgageCaseId ? Number(b.mortgageCaseId) : null,
       toCents(subtotalAed),
       toCents(vatAed),
+      toCents(totalAed),
+      toCents(totalAed),
       toCents(totalAed),
       String(b.notes || `Fast-Track 5% UAE VAT Bank DSA Tax Invoice · Loan AED ${loanAed.toLocaleString('en-US')} @ ${dsaPct}%`),
       req.user!.id,
@@ -705,7 +708,7 @@ export const ownerSuiteRoutes: FastifyPluginAsync = async app => {
         subtotalAed,
         vatAed,
         totalAed,
-        status: 'Issued',
+        status: 'Posted',
       },
     }
   })

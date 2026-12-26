@@ -6,7 +6,6 @@ import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, Field, Row, success
 import { askPermission } from '@/lib/ask-permission';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { distanceMeters } from '@/lib/geofence';
 import { timeAgo } from '@/lib/format';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -22,10 +21,10 @@ interface Visit {
   purpose: string;
   destination_label: string;
   status: 'ACTIVE' | 'SOS' | 'COMPLETED' | string;
-  start_lat: number;
+  start_lat: number | null;
   start_lng: number;
-  last_lat: number;
-  last_lng: number;
+  last_lat: number | null;
+  last_lng: number | null;
   outcome_notes: string;
   started_at: string;
   ended_at: string | null;
@@ -114,8 +113,7 @@ export default function FieldDuty() {
                 <Badge label={mine.status === 'SOS' ? 'SOS sent' : 'On visit'} tone={mine.status === 'SOS' ? 'danger' : 'success'} />
               </Row>
               <Txt tone="muted">
-                {mine.destination_label} · started {timeAgo(mine.started_at)} ·{' '}
-                {distanceMeters({ latitude: mine.start_lat, longitude: mine.start_lng }, { latitude: mine.last_lat, longitude: mine.last_lng })} m from start
+                {mine.destination_label} · started {timeAgo(mine.started_at)} · {mine.last_lat == null ? 'location not known' : 'location sent'}
               </Txt>
               <Field label="Outcome notes" value={notes} onChangeText={setNotes} multiline maxLength={2000} placeholder="e.g. FOL signed, valuer met, NOC collected" />
               <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
@@ -147,7 +145,7 @@ export default function FieldDuty() {
       renderItem={({ item: v }) => (
         <Card
           onPress={() => {
-            if (Number.isFinite(v.last_lat) && Number.isFinite(v.last_lng)) {
+            if (v.last_lat != null && v.last_lng != null) {
               void Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(`${v.last_lat},${v.last_lng}`)}`);
             }
           }}>

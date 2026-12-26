@@ -38,6 +38,8 @@ export interface WebEntityField {
   /** Value a new record starts with (e.g. Active ticked). */
   default?: unknown;
   listColumn?: boolean;
+  /** Marked by the server as worth a column in the list. */
+  list?: boolean;
   searchable?: boolean;
   readonly?: boolean;
   placeholder?: string;
@@ -55,6 +57,8 @@ export interface WebEntityDef {
   secondaryField?: string;
   statusField?: string;
   fields: WebEntityField[];
+  /** Lines that belong to a record, such as the lines of an invoice. */
+  children?: Array<{ key: string; label: string; entity: string; fk: string; columns: string[] }>;
   /** What this person may do here, as the server will decide it. */
   rights?: { create: boolean; edit: boolean; delete: boolean; export: boolean };
 }

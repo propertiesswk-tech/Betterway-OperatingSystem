@@ -24,7 +24,7 @@ export const COMMON_BUTTONS: Record<string, string> = {
   Undo: 'Takes back your last change.',
   'Got it': 'Closes this message.',
   Dismiss: 'Hides this message. It does not change any record.',
-  Later: 'Closes the message for now. It stays in your notifications.',
+  Later: 'Closes the message for two hours. It stays in your notifications.',
   // Seeing more
   Refresh: 'Loads the newest figures again. | If you think something is missing. | Pages also update by themselves.',
   Reload: 'Loads the newest figures again.',
@@ -55,6 +55,16 @@ export const COMMON_BUTTONS: Record<string, string> = {
   'Collapse all': 'Closes all groups of the menu.',
   Search: 'Finds clients, leads, cases and pages. | Type a name, phone number or BW-REF number.',
   'Close Search': 'Closes the search.',
+  'Show empty fields': 'Also shows the fields nobody filled in yet.',
+  'Hide empty fields': 'Shows only the fields that are filled in.',
+  'Ask to delete': 'Sends the question to the Owners. Until they decide, the record stays where it is. | Write why, for example “entered twice”.',
+  'Keep it': 'Closes the question. Nothing is deleted.',
+  // The demo
+  'Be somebody else Switch': 'Continues the demo as a colleague with another role, so you see what they see.',
+  Scenarios: 'Opens the list of everything you can try in the demo.',
+  'Start again': 'Puts the demo back to its first state. | | Only the invented data of the demo is replaced. The real system is not touched.',
+  'Start the demo again': 'Puts the demo back to its first state. | | Only the invented data of the demo is replaced. The real system is not touched.',
+  'Starting…': 'The demo is being filled again. Please wait a moment.',
   // Adding and changing
   New: 'Opens an empty form to add something: a lead, a case, a task and more.',
   'New Record': 'Opens an empty form. Fields with a red star are needed.',
@@ -189,7 +199,8 @@ export const COMMON_BUTTONS: Record<string, string> = {
   'Add a number card': 'Adds a card with one figure and its name.',
   'Add Section': 'Adds a new part to the page.',
   // Others
-  'Reload Page': 'Loads the page again. | After an error.',
+  'Load again': 'Loads the page again. | After an error.',
+  'Go to my home page': 'Leaves this page and opens your start page.',
   'Go to My Home': 'Opens your start page.',
   'Return to Owner Home': 'Opens the Owners’ start page.',
   'Return to Advisor Home': 'Opens your start page.',

@@ -1,8 +1,8 @@
 import crypto from 'node:crypto'
-import { q, inDemo } from './db'
+import { q, isDemoWorkspace } from './db'
 import { config } from './config'
 import { nowIso, safeJson, bad, HttpError } from './util'
-import { decryptSecret, getSetting, hmacWithAppSecret } from './settings'
+import { decryptSecret, getSetting, hmacAnyWorkspace, hmacWithAppSecret } from './settings'
 import { pgPubSub, recordLiveAck } from './lib/pg-pubsub'
 import {
   BW_ROLE_PERMISSIONS,
@@ -39,7 +39,7 @@ export function registerStaffRosterSync(fn: () => void): void {
   onMissingStaffSync = fn
 }
 
-const liveScope = (): 'demo' | 'prod' => (inDemo() ? 'demo' : 'prod')
+const liveScope = (): 'demo' | 'prod' => (isDemoWorkspace() ? 'demo' : 'prod')
 
 // ---------------------------------------------------------------- passwords (native scrypt$ + legacy Next.js v3 salt:hex64)
 const N = 16384
@@ -197,7 +197,7 @@ function parseStreamTicket(ticket: string | undefined): StreamTicketPayload | nu
   if (parts.length !== 2) return null
   const [b64, sig] = parts
   if (!b64 || !sig) return null
-  const expected = hmacWithAppSecret('sse:' + b64)
+  const expected = hmacAnyWorkspace('sse:' + b64)
   const a = Buffer.from(sig, 'utf8')
   const b = Buffer.from(expected, 'utf8')
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null
@@ -263,11 +263,11 @@ export function issueStreamTicket(
     uid: userId,
     did: deviceId ? String(deviceId).trim().slice(0, 80) : null,
     sh: sessHash ? String(sessHash).trim() : null,
-    demo: inDemo(),
+    demo: isDemoWorkspace(),
     exp: Date.now() + STREAM_TICKET_TTL_MS,
   }
   const b64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
-  const ticket = `${b64}.${hmacWithAppSecret('sse:' + b64)}`
+  const ticket = `${b64}.${hmacAnyWorkspace('sse:' + b64)}`
   return { ticket, expires_in_s: Math.floor(STREAM_TICKET_TTL_MS / 1000) }
 }
 
@@ -295,7 +295,7 @@ export function consumeStreamTicketWithMeta(ticket: string | undefined): {
   const entry = parseStreamTicket(ticket)
   if (!entry) return null
   if (Date.now() > entry.exp) return null
-  if (entry.demo !== inDemo()) return null
+  if (entry.demo !== isDemoWorkspace()) return null
   if (entry.sh) {
     const sess = q.get<{ expires_at: string; pw_fingerprint: string | null }>(
       `SELECT expires_at, pw_fingerprint FROM sessions WHERE id = ? AND user_id = ?`,
@@ -363,7 +363,6 @@ export function loadUser(userId: number): SessionUser | null {
   if (!u) return null
   const perms = safeJson<Perms>(u.permissions, {})
   const email = String(u.email || '').trim().toLowerCase()
-  const demoMode = inDemo()
 
   const base: SessionUser = {
     id: u.id,
@@ -398,11 +397,6 @@ export function loadUser(userId: number): SessionUser | null {
       }
       base.permissions = clamped
     }
-    return base
-  }
-
-  // Isolated demo presenter exception inside demo DB only.
-  if (demoMode && normalizeBwEmail(email) === normalizeBwEmail(config.demo.email)) {
     return base
   }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConnectionState, Room, RoomEvent, Track, type LocalTrack, type Participant, type RemoteTrack } from 'livekit-client';
+import { holdUpdatesWhile } from './autoUpdate';
 import { apiPost } from './api';
 
 export interface RoomTile {
@@ -108,6 +109,7 @@ export function useTeamRoom() {
             setMessage('You are no longer in the room.');
           });
         await room.connect(res.url, res.token);
+        holdUpdatesWhile(() => room.state !== ConnectionState.Disconnected);
         await room.startAudio().catch(() => undefined);
         await room.localParticipant.setMicrophoneEnabled(true).catch(() => setMessage('Allow the microphone in your browser so others can hear you.'));
         refresh(room);

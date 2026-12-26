@@ -43,6 +43,8 @@ import { apiGet, apiPost } from '../../lib/api';
 import { fmtDateTime, fmtMoney, fmtRelativeTime } from '../../lib/format';
 import { useMeta } from '../../lib/meta';
 import { startOutboundCall, waLink } from '../../lib/pbxLive';
+import { DemoBar } from '../../components/demo/DemoBar';
+import { holdUpdatesWhile } from '../../lib/autoUpdate';
 import { useToast } from '../../lib/toast';
 import { StatusPill } from '../../components/os/UiKit';
 import { ActionButton, CorporateFooterBar, SectionCard, StatTile, StatusBadge, TabsBar } from '../../ui/kit';
@@ -135,7 +137,7 @@ const DIALPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'
 const TERMINAL_CALL_STATES = new Set(['declined', 'missed', 'cancelled', 'ended']);
 
 export function InsideApp() {
-  const { user, bwRole, isOwner } = useMeta();
+  const { user, demo, bwRole, isOwner } = useMeta();
   const toast = useToast();
 
   const [tab, setTab] = useState<InsideTab>('vault');
@@ -353,6 +355,7 @@ export function InsideApp() {
 
       try {
         await room.connect(tokRes.url, tokRes.token);
+        holdUpdatesWhile(() => room.state !== ConnectionState.Disconnected);
         await room.startAudio().catch(() => {});
         await room.localParticipant.setMicrophoneEnabled(true).catch((micErr) => {
           toast.warn(`Microphone permission required: ${micErr instanceof Error ? micErr.message : 'check browser permissions'}`);
@@ -713,6 +716,7 @@ export function InsideApp() {
       {/* Hidden DOM container for subscribed WebRTC remote audio tracks */}
       <div ref={audioSinkRef} className="hidden" aria-hidden="true" />
 
+      {demo && <DemoBar />}
       <header className="h-16 px-4 sm:px-6 border-b border-white/10 bg-[#070E1A]/95 backdrop-blur-md flex items-center justify-between gap-3 sticky top-0 z-30">
         <div className="flex items-center gap-3 min-w-0">
           <BwLogo variant="nav" style={{ height: 26 }} tone="dark" />

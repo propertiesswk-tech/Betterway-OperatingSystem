@@ -431,7 +431,7 @@ export function resolveRequiredApiPermission(
   ) {
     return 'governance.rbac_audit_manage'
   }
-  if (matchPrefix(pathOnly, '/api/admin') || pathOnly === '/api/settings') {
+  if (matchPrefix(pathOnly, '/api/admin') || matchPrefix(pathOnly, '/api/demo-account') || pathOnly === '/api/settings') {
     return 'governance.admin_console'
   }
 

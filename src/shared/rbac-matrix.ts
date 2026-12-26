@@ -952,6 +952,7 @@ const ALWAYS_ALLOWED_PREFIXES = [
   '/onboarding-kits',
   '/profile',
   '/my-work',
+  '/demo-guide',
   '/search',
   '/login',
   '/forgot-password',

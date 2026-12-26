@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { q, inDemo } from './db'
+import { q, isDemoWorkspace } from './db'
 import { nowIso } from './util'
 import { loadUser } from './auth'
 import { can } from './engine'
@@ -8,7 +8,7 @@ import { isOwnerBwUser } from '../shared/bw-staff-access'
 
 export const liveBus = new EventEmitter()
 liveBus.setMaxListeners(0)
-export const liveScope = (): 'demo' | 'prod' => (inDemo() ? 'demo' : 'prod')
+export const liveScope = (): 'demo' | 'prod' => (isDemoWorkspace() ? 'demo' : 'prod')
 
 export interface NotifyOptions {
   skipPush?: boolean

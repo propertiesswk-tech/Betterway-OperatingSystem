@@ -160,7 +160,10 @@ function ConversationView({ id, desk, onBack, onChanged }: { id: number; desk: D
   useEffect(() => void load(), [load]);
   useLiveReload(load, ['enquiries']);
   const messages = data?.messages.length ?? 0;
-  useEffect(() => end.current?.scrollIntoView({ block: 'nearest' }), [messages]);
+  useEffect(() => {
+    const list = end.current?.parentElement;
+    list?.scrollTo({ top: list.scrollHeight });
+  }, [messages]);
 
   async function run(job: () => Promise<unknown>, done?: string): Promise<boolean> {
     setBusy(true);

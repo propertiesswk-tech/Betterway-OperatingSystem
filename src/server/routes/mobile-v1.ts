@@ -20,7 +20,7 @@ import { assertCanAssignTask, assignableStaff } from '../domain/task-hierarchy'
 import { callScope, hideCallWork } from '../domain/call-scope'
 import { closeDay } from '../domain/day-sync'
 import { importLegacyDayLog, logDailyWork, visibleStaff } from './staff-day'
-import { endFieldVisit, pingFieldVisit, sosFieldVisit, startFieldVisit } from './field-gps'
+import { endFieldVisit, pingFieldVisit, seesAllVisits, sosFieldVisit, startFieldVisit } from './field-gps'
 import { storage } from '../integrations/storage'
 import { pgPubSub } from '../lib/pg-pubsub'
 import { staffPhotosById } from '../lib/staff-identity'
@@ -1537,7 +1537,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const peerReadAt = rows.find(r => Number(r.id) === maxReadMsgId)?.created_at ?? null
     const peerDeliveredAt = rows.find(r => Number(r.id) === maxDelivMsgId)?.created_at ?? null
 
-    const chTyping = typingMemory.get(channel)
+    const chTyping = typingMemory.get(`${liveScope()}:${channel}`)
     const nowMs = Date.now()
     const typing: string[] = []
     if (chTyping) {
@@ -1673,10 +1673,10 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
       q.run(`UPDATE chat_members SET muted = ? WHERE thread_id = ? AND user_id = ?`, b.muted ? 1 : 0, tid, user.id)
     }
     if (b.typing !== undefined) {
-      let chMap = typingMemory.get(channel)
+      let chMap = typingMemory.get(`${liveScope()}:${channel}`)
       if (!chMap) {
         chMap = new Map()
-        typingMemory.set(channel, chMap)
+        typingMemory.set(`${liveScope()}:${channel}`, chMap)
       }
       if (b.typing) chMap.set(user.id, { name: user.name, expiresAt: Date.now() + 7_000 })
       else chMap.delete(user.id)
@@ -1818,8 +1818,7 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
   })
 
   // Field visits and field reports in the app: the same visits the OS Field Visits page shows.
-  const fieldAll = (user: NonNullable<FastifyRequest['user']>) =>
-    isOwnerBwUser(user) || ['TEAM_MANAGER', 'OPERATIONS_MANAGER', 'HR_MANAGER'].includes(resolveBwRole(user) ?? '')
+  const fieldAll = seesAllVisits
 
   app.get('/api/v1/field-gps', async req => {
     const user = req.user!
@@ -1829,6 +1828,8 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
        WHERE f.deleted_at IS NULL${fieldAll(user) ? '' : ' AND f.user_id = ?'} ORDER BY f.id DESC LIMIT 60`,
       ...(fieldAll(user) ? [] : [user.id]),
     )
+    // null when the visit has no location; the apps then offer no map for it.
+    const point = (v: unknown) => (v == null || v === '' ? null : Number(v))
     const visits = rows.map(r => {
       const status = String(r.status || '')
       return {
@@ -1838,10 +1839,10 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
         purpose: r.notes || 'Field Visit',
         destination_label: r.assigned_location || 'Dubai',
         status: status.startsWith('SOS') ? 'SOS' : status.startsWith('Active') || status === 'ACTIVE' ? 'ACTIVE' : 'COMPLETED',
-        start_lat: Number(r.last_lat || DEFAULT_HQ_LAT),
-        start_lng: Number(r.last_lng || DEFAULT_HQ_LNG),
-        last_lat: Number(r.last_lat || DEFAULT_HQ_LAT),
-        last_lng: Number(r.last_lng || DEFAULT_HQ_LNG),
+        start_lat: point(r.last_lat),
+        start_lng: point(r.last_lng),
+        last_lat: point(r.last_lat),
+        last_lng: point(r.last_lng),
         outcome_notes: r.notes || '',
         started_at: r.started_at || r.created_at || nowIso(),
         ended_at: r.ended_at || null,

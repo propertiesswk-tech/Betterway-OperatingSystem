@@ -97,8 +97,8 @@ export function IntegrationsPage() {
       setSections(Array.isArray(intRes?.sections) ? intRes.sections : []);
       if (setRes?.settings) setSettings(setRes.settings);
       if (gwsRes?.config) setGws(gwsRes.config);
-    } catch {
-      // ignore
+    } catch (err) {
+      toast.error(err);
     }
   }
 
