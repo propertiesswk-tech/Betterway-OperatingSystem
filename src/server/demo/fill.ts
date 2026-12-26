@@ -9,9 +9,11 @@ import { q, runInDb, tx, type Row } from '../db'
 import { addDays, nowIso } from '../util'
 import { hashPassword } from '../auth'
 import { setSettings } from '../settings'
+import { newPhoneKey } from '../domain/check-in'
 import { fillCases } from './fill-cases'
 import { fillOffice } from './fill-office'
 import { fillPeople } from './fill-people'
+import { demoPortrait } from './portrait'
 import { fillSales } from './fill-sales'
 import { DEMO_PEOPLE } from './people'
 
@@ -38,7 +40,9 @@ export interface Maker {
   at(days: number, hhmm?: string): string
   /** The working day (Monday to Saturday) so many working days back. */
   workday(back: number): string
-  api(seat: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown): Promise<any>
+  api(seat: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown, headers?: Record<string, string>): Promise<any>
+  /** The same from the phone app: with this person's phone, an exact place, and a drawn live photo when `photo` is set. */
+  phone(seat: string, url: string, body: Row, place: { lat: number; lng: number }, photo?: boolean): Promise<any>
   rec(entity: string, payload: Row): Row
   /** Changes one that the system made by itself. */
   change(entity: string, id: number, payload: Row): Row
@@ -113,6 +117,8 @@ export async function fillDemo(input: FillInput): Promise<void> {
       q.all<Row>(`SELECT u.id, u.emp_code, u.name, u.email, e.id AS emp FROM users u LEFT JOIN employees e ON e.user_id = u.id`).map(u => [String(u.emp_code), { id: Number(u.id), emp: Number(u.emp), name: String(u.name), email: String(u.email) }]),
     ),
   )
+  // In the demo each person has a phone of their own, even with one key.
+  const phoneKey = newPhoneKey()
   const isSunday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() === 0
 
   const m: Maker = {
@@ -129,18 +135,24 @@ export async function fillDemo(input: FillInput): Promise<void> {
       }
       return d
     },
-    async api(seat, method, url, body) {
+    async api(seat, method, url, body, headers = {}) {
       // inject() only starts when it is waited for, so that has to happen inside as().
       const res = await input.as(users[seat]!.id, async () =>
         await app.inject({
           method, url,
-          headers: { 'x-bw-client': 'web', ...(Buffer.isBuffer(body) ? { 'content-type': 'application/octet-stream' } : {}) },
+          headers: { 'x-bw-client': 'web', ...headers, ...(Buffer.isBuffer(body) ? { 'content-type': 'application/octet-stream' } : {}) },
           ...(body === undefined ? {} : { payload: body as Record<string, unknown> }),
         }),
       )
       const data = String(res.headers['content-type'] ?? '').includes('json') ? JSON.parse(res.body) : res.body
       if (res.statusCode >= 400) throw new Error(`${seat} ${method} ${url}: ${res.statusCode} ${String(data?.error ?? res.body).slice(0, 300)}`)
       return data
+    },
+    async phone(seat, url, body, place, photo) {
+      const app = { 'x-bw-client': 'native', 'x-bw-phone': phoneKey }
+      const { task } = photo ? await m.api(seat, 'GET', '/api/v1/attendance/photo-task', undefined, app) : { task: null }
+      const live = task ? { photo: await demoPortrait(seat, task.sign), photoToken: task.token } : {}
+      return m.api(seat, 'POST', url, { ...body, ...live, ...place, accuracyM: 11, mocked: false, phoneName: 'Demo phone' }, app)
     },
     rec: (entity, payload) => createRecord(getDef(entity), payload, SYSTEM_CTX) as Row,
     change: (entity, id, payload) => updateRecord(getDef(entity), id, payload, SYSTEM_CTX) as Row,

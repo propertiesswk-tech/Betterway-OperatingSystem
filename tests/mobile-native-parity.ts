@@ -188,7 +188,7 @@ assert.ok(
   'mobile-native/src/lib/shared/studio-recalc.ts must match src/shared/studio-recalc.ts, so previews recompute totals the same way',
 )
 
-for (const file of ['give-out.ts', 'staff-reports.ts', 'attendance-month.ts', 'salary.ts', 'staff-follow-up.ts', 'case-groups.ts', 'enquiries.ts', 'expenses.ts', 'status-words.ts']) {
+for (const file of ['give-out.ts', 'staff-reports.ts', 'attendance-month.ts', 'check-in.ts', 'salary.ts', 'staff-follow-up.ts', 'case-groups.ts', 'enquiries.ts', 'expenses.ts', 'status-words.ts']) {
   assert.ok(
     fs.readFileSync(path.join(ROOT, 'src/shared', file)).equals(fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/shared', file))),
     `mobile-native/src/lib/shared/${file} must match src/shared/${file}, so the app and the OS use the same words and rules`,
@@ -237,6 +237,7 @@ const REQUIRED_FILES = [
   'src/app/(app)/academy/course/[id].tsx',
   'src/app/(app)/academy/lesson/[id].tsx',
   'src/app/(app)/check-in.tsx',
+  'src/app/(app)/check-ins.tsx',
   'src/app/(app)/qr.tsx',
   'src/app/(app)/day-close.tsx',
   'src/app/(app)/field-duty.tsx',
@@ -395,12 +396,11 @@ for (const filePath of tsFiles) {
   }
 }
 
-// 12. Run mobile-native unit tests (geo, mortgage, server-trust) via node --test
+// 12. Run mobile-native unit tests (mortgage, server-trust) via node --test
 execFileSync(
   process.execPath,
   [
     '--test',
-    path.join(MOBILE_DIR, 'src/lib/geo.test.ts'),
     path.join(MOBILE_DIR, 'src/lib/mortgage.test.ts'),
     path.join(MOBILE_DIR, 'src/lib/server-trust.test.ts'),
   ],

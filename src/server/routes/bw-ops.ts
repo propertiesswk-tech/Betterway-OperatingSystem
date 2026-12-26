@@ -47,7 +47,7 @@ export const bwOpsRoutes: FastifyPluginAsync = async app => {
     const snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
     const activeCases = q.val<number>(`SELECT COUNT(*) FROM mortgage_cases WHERE deleted_at IS NULL`) ?? 0
     const activeLeads = q.val<number>(`SELECT COUNT(*) FROM leads WHERE deleted_at IS NULL AND status IN ('New', 'Contacted', 'Qualified')`) ?? 0
-    const staffCheckedIn = q.val<number>(`SELECT COUNT(DISTINCT employee_id) FROM attendance WHERE att_date = ? AND deleted_at IS NULL`, today) ?? 0
+    const staffCheckedIn = q.val<number>(`SELECT COUNT(DISTINCT employee_id) FROM attendance WHERE att_date = ? AND check_in IS NOT NULL AND deleted_at IS NULL`, today) ?? 0
     const openTasks = q.val<number>(`SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND COALESCE(status, '') <> 'Done'`) ?? 0
     const overdueTasks = q.val<number>(`SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND COALESCE(status, '') <> 'Done' AND due_date < ?`, today) ?? 0
     const activeFieldVisits = q.val<number>(`SELECT COUNT(*) FROM field_sessions WHERE deleted_at IS NULL AND (status LIKE 'Active%' OR status LIKE 'SOS%')`) ?? 0

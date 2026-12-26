@@ -38,6 +38,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** What the app has to do about it, when the server says so: 'photo' = take a new one. */
+    readonly reason?: string,
   ) {
     super(message);
   }
@@ -144,7 +146,7 @@ export async function pingServerUrl(
 
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; signal?: AbortSignal; skipUnauthorizedHandler?: boolean } = {},
+  init: { method?: string; body?: unknown; headers?: Record<string, string>; signal?: AbortSignal; skipUnauthorizedHandler?: boolean } = {},
 ): Promise<T> {
   const candidates = getApiBaseUrlCandidates();
   const reqInit: RequestInit = {
@@ -152,6 +154,7 @@ export async function api<T>(
     headers: {
       Accept: 'application/json',
       ...nativeClientHeaders(),
+      ...init.headers,
       ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
     },
@@ -193,10 +196,10 @@ export async function api<T>(
     throw new ApiError(`No connection to ${hostLabel}. Check your internet and try again.`, 0);
   }
 
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; reason?: string };
   if (!res.ok) {
     if (res.status === 401 && authToken && !init.skipUnauthorizedHandler) onUnauthorized?.();
-    throw new ApiError(httpErrorText(res.status, data?.error), res.status);
+    throw new ApiError(httpErrorText(res.status, data?.error), res.status, data?.reason);
   }
   return data;
 }

@@ -1,143 +1,69 @@
-import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
-import { isDemoWorkspace, q } from '../db'
+import { q } from '../db'
 import { audit, createRecord, getDef } from '../engine'
 import { BW_STAFF_ACCOUNTS, isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { calculateUaeEosbGratuity } from '../../shared/mortgage/statutory'
-import { evaluateDubaiArrival, getDutyScheduleForDate, isWithinDubaiDutyHours } from '../../shared/uae-company-standards'
 import { pgPubSub } from '../lib/pg-pubsub'
-import { notifyLeadership } from '../notify'
-import { hmacWithAppSecret, loadSettings } from '../settings'
 import { BW_COMPANY_PHONE } from '../../shared/corporate-footer'
 import { bad, forbidden, fromCents, notFound, nowIso, todayStr } from '../util'
-import { extractProxyClientIp } from '../app'
 import type { SessionUser } from '../auth'
 import { assertRbacPermission, userHasRbacPermission } from '../lib/rbac-enforce'
-import { recordAttendance } from './mobile-v1'
+import { canScanBadges, decidesAbout, newReceptionCode } from '../domain/check-in'
+import { arriveAtVisit, decideVisit, endVisit, listVisits, pingVisit, sosVisit, startVisit, visitDetail, visitRow, visitScope } from '../domain/field-visits'
 import { importLegacyOfficePapers, warningsFor } from './office-records'
 import { bankFile } from '../domain/salaries'
 import { body, idOf, logAudit, need, reqCtx } from './helpers'
 import { monthOf, payerOf } from './salaries'
-
-const OUD_METHA_LAT = 25.2397
-const OUD_METHA_LNG = 55.3119
-const OFFICE_RADIUS_M = 250
-
-function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371e3
-  const toRad = (d: number) => (d * Math.PI) / 180
-  const dLat = toRad(lat2 - lat1)
-  const dLon = toRad(lon2 - lon1)
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2)
-  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
-}
-
-const fieldScope = () => `field-gps:${isDemoWorkspace() ? 'demo' : 'prod'}`
 
 /** The same people the "Visits on the Map" page is open to, on the web and in the app. */
 export function seesAllVisits(user: SessionUser): boolean {
   return isOwnerBwUser(user) || ['OPERATIONS_MANAGER', 'TEAM_MANAGER', 'HR_MANAGER'].includes(resolveBwRole(user) ?? '') || userHasRbacPermission(user, 'governance.field_gps_monitor')
 }
 
-type VisitUser = { id: number; name: string }
-type VisitPoint = { lat?: number; lng?: number; accuracy_m?: number }
-
-/** A field visit, started from the OS or the phone app. */
-export function startFieldVisit(
-  user: VisitUser,
-  b: VisitPoint & { assigned_location?: string; purpose?: string; destination?: string },
-  ctx: Parameters<typeof createRecord>[2],
-) {
-  const location = String(b.assigned_location || b.destination || b.purpose || 'Bank / Client Meeting').trim()
-  // Without a location the visit is kept as "not known": writing the office here would be a false record.
-  const known = b.lat != null && b.lng != null
-  const lat = known ? Number(b.lat) : null
-  const lng = known ? Number(b.lng) : null
-  if (known && (!Number.isFinite(lat) || !Number.isFinite(lng))) throw bad('Valid GPS coordinates are required')
-  const now = nowIso()
-  const rec = createRecord(
-    getDef('field_sessions'),
-    {
-      employee_id: q.val<number>(`SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL`, user.id) ?? null,
-      user_id: user.id,
-      duty_date: todayStr(),
-      scheduled_start: now,
-      scheduled_end: new Date(Date.now() + 8 * 3600_000).toISOString(),
-      started_at: now,
-      status: 'Active (On Duty)',
-      assigned_location: location,
-      last_location_at: known ? now : null,
-      last_lat: known ? String(lat) : null,
-      last_lng: known ? String(lng) : null,
-      gps_accuracy_m: known ? Number(b.accuracy_m ?? 20) : null,
-      notes: b.purpose || '',
-    },
-    // Every member of staff may record their own visit, whatever their HR rights.
-    { ...ctx, system: true },
-  )
-  void pgPubSub.publish(fieldScope(), { type: 'start', sessionId: rec.id, userId: user.id, userName: user.name, lat, lng, location })
-  return rec
-}
-
-/** Changes one of the person's own open visits. */
-function changeVisit(user: VisitUser, id: number, set: string, ...values: unknown[]): void {
-  const res = q.run(`UPDATE field_sessions SET ${set}, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`, ...values, nowIso(), id, user.id)
-  if (!res.changes) throw notFound('Visit not found')
-}
-
-export function pingFieldVisit(user: VisitUser, id: number, b: VisitPoint): void {
-  const lat = Number(b.lat)
-  const lng = Number(b.lng)
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw bad('Valid lat and lng required')
-  const now = nowIso()
-  changeVisit(user, id, 'last_lat = ?, last_lng = ?, gps_accuracy_m = ?, last_location_at = ?', String(lat), String(lng), Number(b.accuracy_m ?? 20), now)
-  void pgPubSub.publish(fieldScope(), { type: 'ping', sessionId: id, userId: user.id, lat, lng, at: now })
-}
-
-export function endFieldVisit(user: VisitUser, id: number, outcome?: string): void {
-  const now = nowIso()
-  changeVisit(user, id, `status = 'Completed (Off Duty)', notes = COALESCE(?, notes), ended_at = ?`, outcome ? String(outcome) : null, now)
-  void pgPubSub.publish(fieldScope(), { type: 'complete', sessionId: id, userId: user.id, at: now })
-}
-
-export function sosFieldVisit(user: VisitUser, id: number, reason?: string): void {
-  changeVisit(user, id, `status = 'SOS Emergency Active', sos_triggered = 1, sos_reason = ?`, String(reason || 'Emergency SOS activated'))
-  void pgPubSub.publish(fieldScope(), { type: 'sos', sessionId: id, userId: user.id, userName: user.name, at: nowIso() })
-  // The Owners and managers are alerted on their screens and phones, whether or not they have the map open.
-  notifyLeadership(`SOS: ${user.name} needs help`, String(reason || 'Call them now, then open the map to see where they are.'), '/field-live', 'sos', `sos:${id}`)
-}
-
 export const fieldGpsRoutes: FastifyPluginAsync = async app => {
   app.get('/api/field-gps/sessions', async req => {
     const user = req.user!
-    const canSeeAll = seesAllVisits(user)
-    const rows = canSeeAll
-      ? q.all(`SELECT f.*, u.name AS user_name FROM field_sessions f LEFT JOIN users u ON u.id = f.user_id WHERE f.deleted_at IS NULL ORDER BY f.id DESC LIMIT 1000`)
-      : q.all(`SELECT f.*, u.name AS user_name FROM field_sessions f LEFT JOIN users u ON u.id = f.user_id WHERE f.deleted_at IS NULL AND f.user_id = ? ORDER BY f.id DESC LIMIT 1000`, user.id)
-    return { ok: true, sessions: rows }
+    if (user.party_id) throw forbidden('Staff only')
+    const can = decidesAbout(user)
+    const rows = listVisits(user, seesAllVisits(user), 1000)
+    return { ok: true, sessions: rows.map(f => ({ ...f, user_name: f.person, visit: visitRow(f, user, can) })) }
   })
 
   app.post('/api/field-gps/start', async (req, reply) => {
-    const rec = startFieldVisit(req.user!, body(req), reqCtx(req))
+    const session = startVisit(req, body(req))
     reply.code(201)
-    return { ok: true, id: rec.id, session: rec }
+    return { ok: true, id: session.id, session }
   })
 
+  const visitId = (req: { params: unknown }) => idOf((req.params as { id: string }).id)
+
   app.post('/api/field-gps/:id/ping', async req => {
-    pingFieldVisit(req.user!, idOf((req.params as { id: string }).id), body(req))
+    pingVisit(req, visitId(req), body(req))
+    return { ok: true }
+  })
+
+  app.post('/api/field-gps/:id/arrive', async req => {
+    await arriveAtVisit(req, visitId(req), body(req))
     return { ok: true }
   })
 
   app.post('/api/field-gps/:id/complete', async req => {
-    endFieldVisit(req.user!, idOf((req.params as { id: string }).id), body<{ outcome_notes?: string }>(req).outcome_notes)
+    const b = body<{ outcome_notes?: string }>(req)
+    endVisit(req, visitId(req), { ...b, outcome: b.outcome_notes })
     return { ok: true, status: 'Completed (Off Duty)' }
   })
 
-  app.post('/api/field-gps/:id/sos', async req => {
-    sosFieldVisit(req.user!, idOf((req.params as { id: string }).id), body<{ reason?: string }>(req).reason)
-    return { ok: true, status: 'SOS Emergency Active' }
+  // A call for help also works without an open visit.
+  app.post('/api/field-gps/sos', async req => ({ ok: true, id: sosVisit(req, 0, body<{ reason?: string }>(req).reason, body(req)), status: 'SOS Emergency Active' }))
+  app.post('/api/field-gps/:id/sos', async req => ({ ok: true, id: sosVisit(req, visitId(req), body<{ reason?: string }>(req).reason, body(req)), status: 'SOS Emergency Active' }))
+
+  app.get('/api/field-gps/:id', async req => ({ ok: true, ...visitDetail(req.user!, visitId(req), seesAllVisits(req.user!)) }))
+
+  app.post('/api/field-gps/:id/review', async req => {
+    const b = body<{ answer?: string; note?: string }>(req)
+    const answer = (['Verified', 'Excused', 'Not accepted'] as const).find(a => a === b.answer)
+    if (!answer) throw bad('Choose an answer')
+    return { ok: true, visit: decideVisit(req, visitId(req), { answer, note: String(b.note ?? '').slice(0, 500) }) }
   })
 
   app.get('/api/field-gps/stream', async (req, reply) => {
@@ -152,7 +78,7 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
       Connection: 'keep-alive',
     })
     reply.raw.write(`event: ready\ndata: ${JSON.stringify({ ok: true, at: nowIso() })}\n\n`)
-    const unsub = pgPubSub.subscribe(fieldScope(), ev => {
+    const unsub = pgPubSub.subscribe(visitScope(), ev => {
       reply.raw.write(`event: gps\ndata: ${JSON.stringify(ev)}\n\n`)
     })
     const hb = setInterval(() => {
@@ -165,28 +91,10 @@ export const fieldGpsRoutes: FastifyPluginAsync = async app => {
     })
   })
 
+  // The code on the reception screen. Whoever may show it can also accept badges.
   app.get('/api/reception-qr/token', async req => {
-    const role = resolveBwRole(req.user!)
-    if (!isOwnerBwUser(req.user) && role !== 'OFFICE_ADMIN' && role !== 'HR_MANAGER' && role !== 'OPERATIONS_MANAGER') {
-      throw forbidden('Reception kiosk QR display is restricted to Office Admin / HR / Owners')
-    }
-    const bucket = Math.floor(Date.now() / 20_000)
-    const nonce = crypto.randomBytes(8).toString('hex')
-    const sig = hmacWithAppSecret(`rec_qr:${bucket}:${nonce}`).slice(0, 24)
-    return { ok: true, token: `${bucket}.${nonce}.${sig}`, ttlSeconds: 20 }
-  })
-
-  // The reception screen's own Check In button: the same attendance record as a scan from the phone app.
-  app.post('/api/reception-qr/punch', async (req, reply) => {
-    const b = body<{ token?: string; lat?: number; lng?: number; kind?: 'IN' | 'OUT' }>(req)
-    const token = String(b.token ?? '').trim()
-    if (!token) throw bad('Scan or enter the reception code first')
-    const res = await recordAttendance(
-      req,
-      reply,
-      b.kind === 'OUT' ? { action: 'checkout' } : { qrToken: token, latitude: b.lat, longitude: b.lng },
-    )
-    return { ...res, kind: b.kind === 'OUT' ? 'OUT' : 'IN' }
+    if (!canScanBadges(req.user!)) throw forbidden('The reception screen is for the Owners, the Office Admin, HR and the Operations Manager')
+    return { ok: true, ...newReceptionCode() }
   })
 
   app.get('/api/hr/wps', async req => {

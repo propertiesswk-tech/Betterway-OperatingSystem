@@ -14,7 +14,7 @@ import { fromCents, r2, safeJson, todayStr } from '../util'
 import { workingDay } from '../routes/staff-day'
 import { isExemptFromOperationalTracking } from '../../shared/bw-staff-access'
 import { loadUser } from '../auth'
-import { lateArrivals } from './late-arrivals'
+import { lateArrivals, waitingCheckIns } from './late-arrivals'
 import type { AttendancePolicy, DayCode, MonthDay, MonthRow } from '../../shared/attendance-month'
 import { salaryOf, type SalaryLine, type SalaryParts } from '../../shared/salary'
 
@@ -82,6 +82,7 @@ export function attendanceMonth(period: string, opts: { today?: string; employee
     .filter(e => isFixed(e) || ((String(e.join_date || '') <= `${last}~` || worked.has(Number(e.id))) && (e.last_day ? String(e.last_day) >= first : ON_PAY.includes(String(e.status || 'Active')))))
     .filter(e => (!opts.employeeIds || opts.employeeIds.has(Number(e.id))) && (!opts.userIds || opts.userIds.has(Number(e.user_id))))
   const lates = lateArrivals(first, last)
+  const waits = waitingCheckIns(first, last)
   const leave = q.all<Row>(`SELECT employee_id, type, from_date, to_date FROM leave_requests WHERE status = 'Approved' AND deleted_at IS NULL AND from_date <= ? AND to_date >= ?`, last, first)
 
   return staff
@@ -110,6 +111,9 @@ export function attendanceMonth(period: string, opts: { today?: string; employee
           const late = isOff || status === 'Remote' || status === 'Field Bank Visit' || Number(a.client_variable_hours) ? 0 : (lates.get(key) ?? 0)
           day.lateMinutes = late
           day.code = status === 'Remote' ? 'R' : status === 'Field Bank Visit' ? 'F' : late > 0 || status === 'Late' ? 'L' : 'P'
+        } else if (!a && waits.has(key)) {
+          day.code = 'W'
+          day.in = waits.get(key)!
         } else if (isOff) day.code = 'O'
         else if (holidays.has(date)) day.code = 'PH'
         else if (away) day.code = away.type === 'Unpaid' ? 'U' : 'V'

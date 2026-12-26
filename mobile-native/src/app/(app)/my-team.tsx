@@ -258,10 +258,10 @@ function PositionCard({ p, working, past }: { p: Position; working: boolean; pas
         {p.self ? <Badge label="You" tone="info" /> : null}
         {a?.checkIn ? (
           <Badge label={`In ${a.checkIn}${a.checkOut ? ` · Out ${a.checkOut}` : ''}`} tone="success" />
-        ) : !working ? (
+        ) : !working && a?.status !== 'Waiting for approval' ? (
           <Badge label="Day off" tone="neutral" />
         ) : (
-          <Badge label={a?.status || 'Not checked in'} tone="danger" />
+          <Badge label={a?.status || 'Not checked in'} tone={a?.status === 'Waiting for approval' ? 'warning' : 'danger'} />
         )}
         {a && a.lateMinutes > 0 ? <Badge label={`Late ${a.lateMinutes} min`} tone="warning" /> : null}
       </Row>

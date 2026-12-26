@@ -124,6 +124,13 @@ export function resolveRequiredApiPermission(
     pathOnly === '/api/v1/attendance/hikvision' ||
     pathOnly === '/api/v1/attendance/checkin' ||
     pathOnly === '/api/v1/attendance/qr-terminal' ||
+    // The photo of a check-in, its approval and the office internet: each checks who is asking.
+    pathOnly === '/api/v1/attendance/photo-task' ||
+    matchPrefix(pathOnly, '/api/v1/attendance/photo') ||
+    matchPrefix(pathOnly, '/api/v1/attendance/approvals') ||
+    pathOnly === '/api/v1/attendance/office-network' ||
+    // One visit and its check, and a call for help, which nobody is ever refused.
+    /^\/api\/field-gps\/(\d+(\/(review|sos))?|sos)$/.test(pathOnly) ||
     pathOnly === '/api/v1/rates/cron-sync' ||
     pathOnly === '/api/v1/case-logins/bank-mail-webhook' ||
     matchPrefix(pathOnly, '/api/push') ||
@@ -171,7 +178,6 @@ export function resolveRequiredApiPermission(
     pathOnly === '/api/v1/dashboard' ||
     matchPrefix(pathOnly, '/api/v1/tasks') ||
     pathOnly === '/api/v1/offline-sync' ||
-    pathOnly === '/api/reception-qr/punch' ||
     pathOnly === '/api/inside/bootstrap' ||
     pathOnly === '/api/inside/live-ack' ||
     pathOnly === '/api/inside/stream' ||

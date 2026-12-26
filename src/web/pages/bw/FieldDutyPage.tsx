@@ -1,12 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, MapPin, Navigation } from 'lucide-react';
+import { AlertTriangle, Camera, CheckCircle2, MapPin, Navigation } from 'lucide-react';
+import { VISIT_PURPOSES, type VisitRow } from '@shared/check-in';
 import { apiGet, apiPost, downloadAuthFile } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
-import { currentPlace, placeText, startVisit } from '../../lib/place';
+import { ApiHttpError } from '../../lib/http-messages';
+import { currentPlace } from '../../lib/place';
 import { useToast } from '../../lib/toast';
-import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { ActionButton, ModalDialog, PageHeader, SectionCard } from '../../ui/kit';
 import { useLiveReload } from '../../lib/live';
 import { usePaged } from '../../components/paging';
+import { LivePhotoStep, type LivePhoto } from '../../components/staff/LiveCamera';
+import { REVIEW_LABEL, VISIT_TONE, VisitDetails } from '../../components/staff/VisitDetails';
+import { AREA, dubaiTime, Field, INPUT, MUTED, Pill } from '../../components/staff/bits';
 
 interface FieldReport {
   id: string;
@@ -74,121 +79,224 @@ function FieldReports() {
   );
 }
 
+const PING_MS = 5 * 60_000;
+
 export function FieldDutyPage() {
   const toast = useToast();
-  const [sessions, setSessions] = useState<Array<Record<string, unknown>>>([]);
-  const [assignedLocation, setAssignedLocation] = useState('DLD Trustee Center — Barsha Mall');
-  const [purpose, setPurpose] = useState('Bank Signing & Title Transfer Escort');
+  const [visits, setVisits] = useState<VisitRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [place, setPlace] = useState('');
+  const [purpose, setPurpose] = useState<string>(VISIT_PURPOSES[0]);
+  const [dialog, setDialog] = useState<'' | 'arrive' | 'finish'>('');
+  const [photo, setPhoto] = useState<LivePhoto | null>(null);
+  const [outcome, setOutcome] = useState('');
+  const [open, setOpen] = useState<number | null>(null);
+  const [busy, setBusy] = useState('');
 
-  async function load() {
-    try {
-      const res = await apiGet<{ sessions?: Array<Record<string, unknown>> }>('/api/field-gps/sessions');
-      setSessions(Array.isArray(res?.sessions) ? res.sessions : []);
-    } catch {
-      // ignore
-    }
-  }
-
+  const load = () =>
+    apiGet<{ sessions?: Array<{ visit: VisitRow }> }>('/api/field-gps/sessions')
+      .then((r) => setVisits((r?.sessions ?? []).map((s) => s.visit)))
+      .catch(() => undefined)
+      .finally(() => setLoaded(true));
   useEffect(() => {
-    load();
+    void load();
   }, []);
   useLiveReload(load, ['field']);
+  const mine = visits.find((v) => v.mine && !v.endedAt);
 
-  const [busy, setBusy] = useState('');
+  // While the visit is open and this page is on the screen, the place is sent every few minutes.
+  useEffect(() => {
+    if (!mine) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void currentPlace().then((p) => apiPost(`/api/field-gps/${mine.id}/ping`, p)).catch(() => undefined);
+    }, PING_MS);
+    return () => window.clearInterval(id);
+  }, [mine?.id]);
+
   async function run(what: string, work: () => Promise<string>) {
     setBusy(what);
     try {
       toast.success(await work());
-      void load();
+      setDialog('');
+      setPhoto(null);
+      setOutcome('');
+      await load();
     } catch (err) {
+      if (err instanceof ApiHttpError && (err.payload as { reason?: string } | undefined)?.reason === 'photo') setPhoto(null);
       toast.error(err);
     } finally {
       setBusy('');
     }
   }
 
-  function checkIn(e: React.FormEvent) {
-    e.preventDefault();
-    void run('start', async () => {
-      const { without } = await startVisit({ assigned_location: assignedLocation.trim(), purpose: purpose.trim() });
-      return without ? `Your visit has started without a location. ${without}` : 'Your visit has started, with your location';
-    });
-  }
-
-  const pingSession = (id: string) =>
-    run(`ping-${id}`, async () => {
-      await apiPost(`/api/field-gps/${encodeURIComponent(id)}/ping`, await currentPlace());
-      return 'Your location was sent';
-    });
-
-  const completeSession = (id: string) =>
-    run(`end-${id}`, async () => {
-      await apiPost(`/api/field-gps/${encodeURIComponent(id)}/complete`, {});
-      return 'Visit finished';
-    });
-
-  const triggerSos = (id: string) =>
-    run(`sos-${id}`, async () => {
+  const sos = () =>
+    run('sos', async () => {
       // The call for help goes first. The place follows when it is found.
-      await apiPost(`/api/field-gps/${encodeURIComponent(id)}/sos`, { reason: 'Help is needed at once' });
+      const { id } = await apiPost<{ id: number }>('/api/field-gps/sos', { reason: 'Help is needed at once' });
       void currentPlace()
-        .then((p) => apiPost(`/api/field-gps/${encodeURIComponent(id)}/ping`, p))
+        .then((p) => apiPost(`/api/field-gps/${id}/ping`, p))
         .catch(() => undefined);
       return 'The Owners and managers have been alerted';
     });
 
-  const sessionsPage = usePaged(sessions);
+  const page = usePaged(visits);
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="HR & Team" title="Bank & Client Visits" subtitle="Check in with your location when you visit a bank, a property valuation or a trustee office." />
-      <SectionCard title="Start Field Check-In">
-        <form onSubmit={checkIn} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <input required value={assignedLocation} onChange={(e) => setAssignedLocation(e.target.value)} placeholder="Location" className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
-          <input required value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Meeting Purpose" className="h-10 px-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]" />
-          <ActionButton type="submit" variant="primary" loading={busy === 'start'} icon={<Navigation className="w-3.5 h-3.5" />}>
-            Check in here
+      <PageHeader
+        eyebrow="HR & Team"
+        title="Bank & Client Visits"
+        subtitle="Start when you leave, take a live photo when you arrive, and finish with the result."
+        actions={
+          <ActionButton variant="danger" icon={<AlertTriangle className="h-4 w-4" />} loading={busy === 'sos'} onClick={() => void sos()}>
+            SOS
           </ActionButton>
-        </form>
-      </SectionCard>
-      <SectionCard title="Recent Field Sessions">
-        <div className="space-y-2 text-xs">
-          {sessionsPage.rows.map((s, i) => {
-            const isCompleted = String(s.status || '').toLowerCase().includes('completed');
+        }
+      />
+      {mine ? (
+        <SectionCard title={mine.place} subtitle={`${mine.purpose || 'Visit'} · started ${dubaiTime(mine.startedAt)}${mine.arrivedAt ? ` · arrived ${dubaiTime(mine.arrivedAt)}` : ''}`} actions={<Pill tone={VISIT_TONE[mine.state]}>{mine.state}</Pill>}>
+          <div className="space-y-3" data-testid="open-visit">
+            {mine.arrivedAt ? (
+              <ActionButton variant="primary" size="lg" className="w-full" icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => setDialog('finish')}>
+                Finish visit
+              </ActionButton>
+            ) : (
+              <>
+                <ActionButton variant="primary" size="lg" className="w-full" icon={<Camera className="h-4 w-4" />} onClick={() => setDialog('arrive')}>
+                  I have arrived
+                </ActionButton>
+                <ActionButton size="lg" className="w-full" onClick={() => setDialog('finish')}>
+                  Finish without arriving
+                </ActionButton>
+              </>
+            )}
+            <ActionButton
+              className="w-full"
+              icon={<MapPin className="h-4 w-4" />}
+              loading={busy === 'ping'}
+              onClick={() =>
+                void run('ping', async () => {
+                  await apiPost(`/api/field-gps/${mine.id}/ping`, await currentPlace());
+                  return 'Your location was sent';
+                })
+              }
+            >
+              Send my location
+            </ActionButton>
+            <p className={`text-xs ${MUTED}`}>Your location is kept only while the visit is open. Keep this page open so the way is complete.</p>
+          </div>
+        </SectionCard>
+      ) : (
+        <SectionCard title="Start a visit">
+          <form
+            className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run('start', async () => {
+                await apiPost('/api/field-gps/start', { assigned_location: place.trim(), purpose, ...(await currentPlace()) });
+                setPlace('');
+                return 'Your visit has started, with your location';
+              });
+            }}
+          >
+            <Field label="Where are you going?">
+              <input required minLength={3} maxLength={160} value={place} onChange={(e) => setPlace(e.target.value)} placeholder="For example: Trustee office, Al Barsha" className={INPUT} />
+            </Field>
+            <Field label="What for">
+              <select value={purpose} onChange={(e) => setPurpose(e.target.value)} className={INPUT}>
+                {VISIT_PURPOSES.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </Field>
+            <ActionButton type="submit" variant="primary" size="lg" loading={busy === 'start'} icon={<Navigation className="h-4 w-4" />}>
+              Start the visit
+            </ActionButton>
+          </form>
+        </SectionCard>
+      )}
+      <SectionCard title="Recent visits">
+        <div className="space-y-2">
+          {page.rows.map((v) => {
+            const r = REVIEW_LABEL[v.review];
             return (
-              <div key={String(s.id || i)} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <MapPin className="w-4 h-4 text-[#0E6954]" />
-                  <div>
-                    <div className="font-bold">{String(s.assigned_location || 'Field Visit')}</div>
-                    <div className="text-[11px] opacity-75">
-                      {[placeText(s.last_lat, s.last_lng) ?? 'Location not known', String(s.notes || ''), fmtDateTime(s.created_at)].filter(Boolean).join(' • ')}
-                    </div>
+              <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] p-3 text-sm">
+                <div className="min-w-0">
+                  <div className="font-bold">{v.mine ? v.place : `${v.name}: ${v.place}`}</div>
+                  <div className={`text-xs ${MUTED}`}>
+                    {[v.purpose || v.outcome, fmtDateTime(v.startedAt), v.minutesAtPlace !== null && `${v.minutesAtPlace} min at the place`].filter(Boolean).join(' · ')}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge status={s.status || 'Active'} />
-                  {!isCompleted && Boolean(s.id) && (
-                    <>
-                      <ActionButton variant="secondary" size="sm" loading={busy === `ping-${s.id}`} onClick={() => pingSession(String(s.id))}>
-                        Send my location
-                      </ActionButton>
-                      <ActionButton variant="secondary" size="sm" loading={busy === `end-${s.id}`} icon={<CheckCircle2 className="w-3 h-3" />} onClick={() => completeSession(String(s.id))}>
-                        Finish visit
-                      </ActionButton>
-                      <ActionButton variant="danger" size="sm" loading={busy === `sos-${s.id}`} icon={<AlertTriangle className="w-3 h-3" />} onClick={() => triggerSos(String(s.id))}>
-                        SOS
-                      </ActionButton>
-                    </>
-                  )}
+                <div className="flex items-center gap-2">
+                  <Pill tone={r?.tone ?? VISIT_TONE[v.state]}>{r?.label ?? v.state}</Pill>
+                  <ActionButton size="sm" onClick={() => setOpen(v.id)}>
+                    Open the visit
+                  </ActionButton>
                 </div>
               </div>
             );
           })}
+          {loaded && !visits.length && <p className={`text-sm ${MUTED}`}>No visits yet. The first one you start appears here.</p>}
         </div>
-        {sessionsPage.pager}
+        {page.pager}
       </SectionCard>
       <FieldReports />
+
+      <ModalDialog
+        open={dialog === 'arrive'}
+        onClose={() => {
+          setDialog('');
+          setPhoto(null);
+        }}
+        title="You have arrived"
+        subtitle="Take a photo of yourself at the place. It is kept with your location and the time."
+        maxWidth="max-w-lg"
+        footer={
+          <ActionButton
+            variant="primary"
+            disabled={!photo}
+            loading={busy === 'arrive'}
+            onClick={() =>
+              void run('arrive', async () => {
+                await apiPost(`/api/field-gps/${mine!.id}/arrive`, { ...photo, ...(await currentPlace()) });
+                return 'Your arrival is recorded';
+              })
+            }
+          >
+            Record my arrival
+          </ActionButton>
+        }
+      >
+        <LivePhotoStep value={photo} onChange={setPhoto} onError={(m) => toast.error(m)} />
+      </ModalDialog>
+      <ModalDialog
+        open={dialog === 'finish'}
+        onClose={() => setDialog('')}
+        title="Finish the visit"
+        subtitle={mine?.arrivedAt ? undefined : 'You did not record your arrival, so a manager looks at this visit.'}
+        maxWidth="max-w-lg"
+        footer={
+          <ActionButton
+            variant="primary"
+            disabled={outcome.trim().length < 3}
+            loading={busy === 'end'}
+            onClick={() =>
+              void run('end', async () => {
+                // Without a location the visit can still be finished; a manager then looks at it.
+                await apiPost(`/api/field-gps/${mine!.id}/complete`, { outcome_notes: outcome.trim(), ...(await currentPlace().catch(() => ({}))) });
+                return 'Visit finished';
+              })
+            }
+          >
+            Finish and save
+          </ActionButton>
+        }
+      >
+        <Field label="What came out of it?">
+          <textarea rows={3} maxLength={1000} value={outcome} onChange={(e) => setOutcome(e.target.value)} className={AREA} placeholder="For example: offer letter signed, valuation next week" />
+        </Field>
+      </ModalDialog>
+      {open !== null && <VisitDetails id={open} onClose={() => setOpen(null)} onDone={load} />}
     </div>
   );
 }

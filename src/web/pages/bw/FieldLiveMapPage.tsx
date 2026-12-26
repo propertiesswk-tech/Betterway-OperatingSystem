@@ -7,6 +7,7 @@ import { fmtDateTime } from '../../lib/format';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 import { placeText } from '../../lib/place';
 import { useLiveReload } from '../../lib/live';
+import { VisitDetails } from '../../components/staff/VisitDetails';
 
 interface FieldSessionRow {
   id: number;
@@ -22,6 +23,7 @@ interface FieldSessionRow {
 
 export function FieldLiveMapPage() {
   const [sessions, setSessions] = useState<FieldSessionRow[]>([]);
+  const [open, setOpen] = useState<number | null>(null);
   const [liveStatus, setLiveStatus] = useState<'connecting' | 'live' | 'offline'>('connecting');
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -128,12 +130,18 @@ export function FieldLiveMapPage() {
                     </div>
                   </div>
                 </div>
-                <StatusBadge status={s.status || 'Active'} />
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <StatusBadge status={s.status || 'Active'} />
+                  <ActionButton size="sm" onClick={() => setOpen(s.id)}>
+                    Open the visit
+                  </ActionButton>
+                </div>
               </div>
             ))
           )}
         </div>
       </SectionCard>
+      {open !== null && <VisitDetails id={open} onClose={() => setOpen(null)} onDone={load} />}
     </div>
   );
 }

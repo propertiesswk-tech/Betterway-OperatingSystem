@@ -75,6 +75,8 @@ const DemoScenariosPage = lazy(() => import('./pages/bw/DemoScenariosPage').then
 const AcademyPage = lazy(() => import('./pages/bw/AcademyPage').then((m) => ({ default: m.AcademyPage })));
 const PartnerAgentsPage = lazy(() => import('./pages/bw/PartnerAgentsPage').then((m) => ({ default: m.PartnerAgentsPage })));
 const DigitalCardsPage = lazy(() => import('./pages/bw/DigitalCardsPage').then((m) => ({ default: m.DigitalCardsPage })));
+const CheckInPage = lazy(() => import('./pages/bw/CheckInPage').then((m) => ({ default: m.CheckInPage })));
+const CheckInsPage = lazy(() => import('./pages/bw/CheckInsPage').then((m) => ({ default: m.CheckInsPage })));
 const FieldDutyPage = lazy(() => import('./pages/bw/FieldDutyPage').then((m) => ({ default: m.FieldDutyPage })));
 const FieldLiveMapPage = lazy(() => import('./pages/bw/FieldLiveMapPage').then((m) => ({ default: m.FieldLiveMapPage })));
 const CallingListsPage = lazy(() => import('./pages/bw/CallingListsPage').then((m) => ({ default: m.CallingListsPage })));
@@ -356,6 +358,8 @@ export function App() {
           <Route path="/partners" element={<WrappedShellRoute><PartnerAgentsPage /></WrappedShellRoute>} />
           <Route path="/partner-agents" element={<WrappedShellRoute><PartnerAgentsPage /></WrappedShellRoute>} />
           <Route path="/digital-cards" element={<WrappedShellRoute><DigitalCardsPage /></WrappedShellRoute>} />
+          <Route path="/check-in" element={<WrappedShellRoute><CheckInPage /></WrappedShellRoute>} />
+          <Route path="/check-ins" element={<WrappedShellRoute><CheckInsPage /></WrappedShellRoute>} />
           <Route path="/field-duty" element={<WrappedShellRoute><FieldDutyPage /></WrappedShellRoute>} />
           {/* Addresses that notices and older bookmarks use. */}
           <Route path="/field-live-map" element={<Navigate to="/field-live" replace />} />

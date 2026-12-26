@@ -75,6 +75,16 @@ For showing the system or practising. It is an invented company with its own dat
 
 ---
 
+### Check-in and visits
+
+- **First step after the update:** an Owner or the Office Admin opens *Check-ins to Approve* > *Office internet* in the office, on the office Wi-Fi, and presses *This is the office internet*. Until then only the reception code from the phone app counts at once; every other check-in waits for a manager.
+- **The office gets a new internet line or router:** do the same again and remove the old address. The page also suggests the address from which several colleagues scanned the reception code.
+- **Somebody has a new phone:** their first check-in waits. Tick *This is their own new phone* when you approve it.
+- **The camera or the location of a phone does not work:** the person opens *My badge*, and the Office Admin or HR scans it on the reception screen or with the app.
+- **An older version of the phone app** sends no photo, so its check-ins wait. Install the new version.
+- **Forgotten visits** are closed by the system in the evening (setting `field_duty_auto_stop_hour`) and wait for the manager.
+- **Photos and places** are deleted after 90 days (setting `gps_retention_days`; change `public/privacy.html` with it).
+
 ### Where outside services are connected
 
 | Service | Where |
@@ -99,7 +109,8 @@ There is no company phone line (PBX) or WhatsApp Business service connected. Cal
 | People who are not checked in one hour after the office opens: their manager is told | Checked every minute | Inside the server |
 | Open questions to staff and follow-ups in case groups: the person is reminded; whoever asked, or the leader of the group, is told once when it is late | Working days, 09:00 to 18:00 | Inside the server |
 | Late stages and bank document requests open for more than 48 hours | Every hour | Inside the server |
-| Expired sessions, codes and GPS points (90 days), unfinished uploads | Every hour | Inside the server |
+| Visits nobody finished: closed in the evening and shown to the manager | Checked every minute | Inside the server |
+| Expired sessions and codes, GPS points, check-in photos and places (90 days), unfinished uploads | Every hour | Inside the server |
 | Check for new versions of bank forms | Once a day | Inside the server |
 
 The jobs inside the server run only while `SCHEDULER_ENABLED=true` and the server is awake: on Cloud Run, minimum instances 1 with CPU always allocated.

@@ -42,6 +42,7 @@ export default function AppLayout() {
         <Stack.Screen name="staff-question/[id]" options={{ title: '' }} />
         <Stack.Screen name="team-leads" options={{ title: '' }} />
         <Stack.Screen name="assign-work" options={{ title: '' }} />
+        <Stack.Screen name="check-ins" options={{ title: '' }} />
         <Stack.Screen name="attendance-sheet" options={{ title: '' }} />
         <Stack.Screen name="case-groups" options={{ title: '' }} />
         <Stack.Screen name="case-group/[id]" options={{ title: '' }} />
@@ -95,7 +96,7 @@ export default function AppLayout() {
         <Stack.Screen name="translator" options={{ title: 'Mortgage glossary' }} />
         <Stack.Screen name="letters" options={{ title: 'Write a letter' }} />
         <Stack.Screen name="scan" options={{ title: 'Scan a document' }} />
-        <Stack.Screen name="field-duty" options={{ title: 'Bank & client visits' }} />
+        <Stack.Screen name="field-duty" options={{ title: '' }} />
         <Stack.Screen name="field-report" options={{ title: 'Visit report' }} />
         <Stack.Screen name="reports" options={{ title: 'Excel reports' }} />
         <Stack.Screen name="hr/leave" options={{ title: 'Leave' }} />

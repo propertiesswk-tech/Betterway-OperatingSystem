@@ -65,6 +65,7 @@ export function useShortcuts(): { items: Shortcut[]; day: MyDay | undefined; rel
     { key: 'reports', icon: 'flag', label: 'Reports', onPress: go('/staff-reports'), allowed: owner },
     { key: 'expenses', icon: 'money', label: 'Expenses', onPress: go('/expenses') },
     { key: 'month', icon: 'calendar', label: 'Attendance', onPress: go('/attendance-sheet') },
+    { key: 'approve-in', icon: 'shield', label: 'Check-ins', onPress: go('/check-ins'), allowed: may(['governance.hr_360_dossiers', 'governance.field_gps_monitor']) },
     { key: 'salaries', icon: 'bank', label: 'Pay salaries', onPress: go('/pay-salaries'), allowed: may('governance.wps_payroll_eosb') },
     { key: 'cards', icon: 'card', label: 'My card', onPress: go('/digital-card') },
     { key: 'social', icon: 'globe', label: 'Social media', onPress: go('/social-media'), allowed: may('tools.social_media_hub') },

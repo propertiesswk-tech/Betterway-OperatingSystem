@@ -63,6 +63,7 @@ import { crmVaultRoutes } from './routes/crm-vault'
 import { financeRoutes } from './routes/finance'
 import { commissionsRoutes } from './routes/commissions'
 import { complianceRoutes } from './routes/compliance'
+import { checkInRoutes } from './routes/check-in'
 import { fieldGpsRoutes } from './routes/field-gps'
 import { hrDeskRoutes } from './routes/hr-desk'
 import { chatRoutes } from './routes/chat'
@@ -793,6 +794,7 @@ export async function buildApp(
   await app.register(commissionsRoutes)
   await app.register(hrDeskRoutes)
   await app.register(complianceRoutes)
+  await app.register(checkInRoutes)
   await app.register(fieldGpsRoutes)
   await app.register(chatRoutes)
   await app.register(insideAppRoutes)

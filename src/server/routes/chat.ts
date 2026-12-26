@@ -472,7 +472,7 @@ export function enrichChatThreadsForUser(viewerUserId: number): Array<Record<str
         `SELECT DISTINCT e.user_id
          FROM attendance a
          INNER JOIN employees e ON e.id = a.employee_id
-         WHERE a.att_date = ? AND a.deleted_at IS NULL AND e.user_id IS NOT NULL`,
+         WHERE a.att_date = ? AND a.check_in IS NOT NULL AND a.deleted_at IS NULL AND e.user_id IS NOT NULL`,
         today,
       )
       .map(r => Number(r.user_id)),
@@ -769,7 +769,7 @@ export const chatRoutes: FastifyPluginAsync = async app => {
           `SELECT DISTINCT e.user_id
            FROM attendance a
            INNER JOIN employees e ON e.id = a.employee_id
-           WHERE a.att_date = ? AND a.deleted_at IS NULL AND e.user_id IS NOT NULL`,
+           WHERE a.att_date = ? AND a.check_in IS NOT NULL AND a.deleted_at IS NULL AND e.user_id IS NOT NULL`,
           today,
         )
         .map(r => Number(r.user_id)),

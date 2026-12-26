@@ -110,6 +110,8 @@ export const people: EntityDef[] = [
     plural: 'Attendance',
     module: 'hr',
     icon: 'Clock',
+    // Written by a real check-in, or corrected on the attendance sheet with a name and a reason.
+    readonlyApi: true,
     title: ['id'],
     fields: [
       R('employee_id', 'Employee', 'employees', { required: true, list: true, section: 'Attendance' }),
@@ -121,7 +123,7 @@ export const people: EntityDef[] = [
         default: 'Present',
         list: true,
       }),
-      S('checkin_mode', 'Check-in Mode', ['Office Reception QR', 'Hikvision Biometric', 'Field Visit Live GPS', 'Manager Override'], {
+      S('checkin_mode', 'Check-in Mode', ['Office Reception QR', 'Office Wi-Fi', 'Hikvision Biometric', 'Field Visit Live GPS', 'Manager Override'], {
         default: 'Office Reception QR',
         list: true,
       }),
@@ -143,6 +145,8 @@ export const people: EntityDef[] = [
     numbering: { field: 'event_no', pattern: 'ATT-{YY}{seq:6}' },
     panel: true,
     statusField: 'duty_status',
+    // Evidence: only the check-in itself and the approval write here.
+    readonlyApi: true,
     noDelete: true,
     fields: [
       T('event_no', 'Event No.', { readonly: true, list: true, search: true, section: 'Check-In & Shift' }),
@@ -159,7 +163,7 @@ export const people: EntityDef[] = [
         },
       ),
       I('grace_minutes', 'Grace period (min)', { default: 15 }),
-      S('terminal_type', 'Check-in terminal', ['Office Reception QR', 'Hikvision Biometric', 'Live GPS Field Check-In', 'Manager Correction'], {
+      S('terminal_type', 'Check-in terminal', ['Office Reception QR', 'Office Wi-Fi', 'Hikvision Biometric', 'Live GPS Field Check-In', 'Manager Correction'], {
         default: 'Office Reception QR',
         list: true,
       }),
@@ -178,6 +182,13 @@ export const people: EntityDef[] = [
       N('gps_accuracy_m', 'GPS accuracy (m)'),
       T('device_id', 'Device'),
       T('client_ip', 'Connection IP', { list: true }),
+      T('proof', 'What shows the place', { section: 'Approval' }),
+      N('distance_m', 'Distance to the office (m)'),
+      S('review_status', 'Approval', ['Counted', 'Waiting for approval', 'Approved', 'Not accepted'], { default: 'Counted', list: true }),
+      TA('review_reasons', 'Why it needs a look', { span: 2 }),
+      R('reviewed_by', 'Decided by', 'users'),
+      DT('reviewed_at', 'Decided at'),
+      T('review_note', 'Answer', { span: 2 }),
       TA('notes', 'Notes', { span: 3 }),
     ],
     defaultSort: { field: 'work_date', dir: 'desc' },
@@ -374,6 +385,8 @@ export const people: EntityDef[] = [
     numbering: { field: 'session_no', pattern: 'FLD-{YY}{seq:5}' },
     panel: true,
     statusField: 'status',
+    // Evidence: only the visit itself and its review write here.
+    readonlyApi: true,
     noDelete: true,
     fields: [
       T('session_no', 'Session No.', { readonly: true, list: true, search: true, section: 'Field Assignment' }),
@@ -397,7 +410,18 @@ export const people: EntityDef[] = [
       N('gps_accuracy_m', 'GPS accuracy (meters)', { list: true }),
       B('sos_triggered', 'SOS emergency triggered', { default: false, list: true }),
       T('sos_reason', 'SOS emergency details', { span: 2 }),
-      S('review_status', 'Manager review status', ['Normal', 'Pending Human Review', 'Verified', 'Excused'], { default: 'Normal', list: true }),
+      DT('arrived_at', 'Arrived at', { list: true, section: 'Proof of the visit' }),
+      T('start_lat', 'Start latitude'),
+      T('start_lng', 'Start longitude'),
+      T('arrive_lat', 'Arrival latitude'),
+      T('arrive_lng', 'Arrival longitude'),
+      T('end_lat', 'End latitude'),
+      T('end_lng', 'End longitude'),
+      S('review_status', 'Manager review status', ['Normal', 'Pending Human Review', 'Verified', 'Excused', 'Not accepted'], { default: 'Normal', list: true }),
+      TA('review_reasons', 'Why it needs a look', { span: 2 }),
+      R('reviewed_by', 'Checked by', 'users'),
+      DT('reviewed_at', 'Checked at'),
+      T('review_note', 'Answer', { span: 2 }),
       D('retention_until', 'Delete location data on', { list: true }),
       TA('notes', 'Notes', { span: 3 }),
     ],

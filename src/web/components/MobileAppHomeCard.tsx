@@ -36,13 +36,13 @@ export function MobileAppHomeCard() {
           </div>
         </Link>
         <Link
-          to="/reception-qr"
+          to="/check-in"
           className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F7F5F0)] hover:border-[#0E6954]/40 border border-[var(--bwos-border,rgba(7,14,26,0.08))] flex items-center gap-2.5 transition-colors"
         >
           <QrCode className="w-5 h-5 text-[#0E6954] shrink-0" />
           <div className="min-w-0">
-            <div className="text-xs font-bold truncate">Reception QR</div>
-            <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)] truncate">Office check-in</div>
+            <div className="text-xs font-bold truncate">Check In</div>
+            <div className="text-[10px] text-[var(--bwos-muted,#5E6B7B)] truncate">Office or outside</div>
           </div>
         </Link>
       </div>

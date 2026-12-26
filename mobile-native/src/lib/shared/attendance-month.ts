@@ -1,7 +1,7 @@
 /** The monthly attendance sheet, as the OS and the app read it. */
 import type { SalaryStatus } from './salary'
 
-export type DayCode = 'P' | 'L' | 'F' | 'R' | 'H' | 'A' | 'V' | 'U' | 'O' | 'PH' | ''
+export type DayCode = 'P' | 'L' | 'F' | 'R' | 'H' | 'A' | 'V' | 'U' | 'O' | 'PH' | 'W' | ''
 
 export const DAY_CODES: Record<Exclude<DayCode, ''>, { label: string; costs: string }> = {
   P: { label: 'Present', costs: 'Full pay' },
@@ -14,6 +14,7 @@ export const DAY_CODES: Record<Exclude<DayCode, ''>, { label: string; costs: str
   U: { label: 'Unpaid leave', costs: 'One day of pay' },
   O: { label: 'Weekly day off', costs: 'Full pay' },
   PH: { label: 'Public holiday', costs: 'Full pay' },
+  W: { label: 'Check-in waits for approval', costs: 'Full pay until somebody decides' },
 }
 
 /** What a day can be corrected to, as stored on the attendance record. */

@@ -235,6 +235,10 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null, current
   if (clean.startsWith('/pay-salaries')) return /month=\d{4}-\d{2}/.test(clean) ? `/pay-salaries?${/month=\d{4}-\d{2}/.exec(clean)![0]}` : '/pay-salaries';
   if (clean.startsWith('/daily-work')) return clean.includes('tab=plan') ? '/day-plan' : '/day-log';
   if (clean.startsWith('/os/qr-scanner') || clean.startsWith('/check-in?mode=scan')) return '/check-in?mode=scan';
+  if (clean.startsWith('/check-ins')) {
+    const tab = /[?&]tab=(visits|network|day)/.exec(clean);
+    return tab ? `/check-ins?tab=${tab[1]}` : '/check-ins';
+  }
   if (clean.startsWith('/check-in')) return '/check-in';
   if (clean.startsWith('/day-close') || clean.startsWith('/os/attendance')) return '/day-close';
   if (

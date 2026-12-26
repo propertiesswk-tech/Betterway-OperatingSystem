@@ -26,7 +26,7 @@ import { BW_DET_LICENCE, BW_DUL_NUMBER } from '@shared/corporate-footer';
 import { apiGet, apiPost, apiPut } from '../../lib/api';
 import { fmtDateTime, fmtMoney } from '../../lib/format';
 import { importLeads } from '../../lib/importLeads';
-import { placeText, startVisit } from '../../lib/place';
+import { currentPlace, placeText } from '../../lib/place';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
 import {
@@ -328,7 +328,7 @@ export function OwnerSuitePage() {
     if (!visitLocation.trim()) return;
     setSavingVisit(true);
     try {
-      const { without } = await startVisit({ assigned_location: visitLocation.trim(), purpose: visitPurpose.trim() });
+      await apiPost('/api/field-gps/start', { assigned_location: visitLocation.trim(), purpose: visitPurpose.trim(), ...(await currentPlace()) });
       if (visitPhotoPreview) {
         const { report } = await apiPost<{ report: { photosCount: number } }>('/api/v1/field-reports', {
           reportType: 'Visit',
@@ -341,7 +341,7 @@ export function OwnerSuitePage() {
       setVisitPhotoPreview(null);
       setVisitPhotoName('');
       setVisitLocation('');
-      toast.success(without ? `Visit saved without a location. ${without}` : 'Visit saved with your location');
+      toast.success('Visit started with your location. Record your arrival under Bank & Client Visits.');
       loadAll();
     } catch (err) {
       toast.error(err);

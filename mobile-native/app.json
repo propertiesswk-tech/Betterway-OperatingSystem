@@ -59,15 +59,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Scan the reception QR code to check in at the Betterway office.",
+          "cameraPermission": "Take a live photo and scan the reception code when you check in, and take a photo when you arrive on a visit.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Confirm you are at the Betterway office when you check in, and pin field visits.",
-          "locationAlwaysAndWhenInUsePermission": "Confirm you are at the Betterway office when you check in, and pin field visits.",
+          "locationWhenInUsePermission": "Confirm where you are when you check in or out, and record the visits you start.",
+          "locationAlwaysAndWhenInUsePermission": "Confirm where you are when you check in or out, and record the visits you start.",
           "isAndroidBackgroundLocationEnabled": false
         }
       ],

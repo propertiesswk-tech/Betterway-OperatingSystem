@@ -30,7 +30,7 @@ npm start                         # runs the built version on http://0.0.0.0:808
 Tests:
 
 ```bash
-npm test                          # all 55 test suites (same as npm run test:all)
+npm test                          # all 56 test suites (same as npm run test:all)
 npm run test:audit                # only the check for other companies' names and dead paths
 npm run test:e2e                  # browser test of the web app
 RUN_PLAYWRIGHT=1 npm test         # all suites, then both browser tests
@@ -51,7 +51,7 @@ What each desk is for is in [docs/SIDEBAR-GUIDE.md](docs/SIDEBAR-GUIDE.md).
 - **Leads & Mortgage Cases** (`/pipeline`, `/case-groups`, `/crm`, `/enquiries`, `/assign-work`, `/team-leads`, `/calling-lists`, `/mortgage-desk`, `/statement-check`, `/bank-forms`, `/coordinator` and the record lists for valuations, final offers, NOCs, cheques and transfers): the 12 stages from `01` Enquiry to `12` Client Care, with the CBUAE eligibility check, 1 to 3 bank proposals, bank statement checks and case logins with co-applicants. A *Case Group* brings together the people of one case, with updates and follow-ups.
 - **Enquiries** (`/enquiries`): everything people send from the website, live chat, the Hub, partners and the client portal, answered from one list. The team is alerted at once and again after one hour without an answer.
 - **Company Operations** (`/decisions`, `/owner-suite`, `/dashboard`, `/reports`, `/calendar`, `/meetings`, `/partners`, `/website-studio`, `/recycle-bin`): approvals by both Co-Owners, reports, partners, the public website and delete requests.
-- **HR & Team** (`/team`, `/hr-desk`, `/company-vault`, `/attendance-sheet`, `/pay-salaries`, `/reception-qr`, `/digital-cards`, `/warnings`, `/field-duty`, `/academy`): staff files, leave, salary certificates, the monthly attendance sheet, salaries paid from it with payslips and the WPS `.SIF` bank file, reception check-in, field visits, business cards and the Mortgage Academy.
+- **HR & Team** (`/team`, `/hr-desk`, `/company-vault`, `/attendance-sheet`, `/pay-salaries`, `/check-ins`, `/reception-qr`, `/digital-cards`, `/warnings`, `/field-duty`, `/academy`): staff files, leave, salary certificates, the monthly attendance sheet, salaries paid from it with payslips and the WPS `.SIF` bank file, check-ins and visits with a live photo that a manager can approve (`/check-in`, `/check-ins`), the reception code, business cards and the Mortgage Academy.
 - **Accounts & Compliance** (`/expenses`, `/commissions`, `/invoice-designer`, `/finance/bank-import`, `/finance/year-end`, `/compliance`): VAT invoices, commission splits, bank matching, VAT 201 and KYC / AML / goAML records.
 - **Tools** (`/studio`, `/word-studio`, `/document-tools`, `/calculators`, `/translator`, `/ai`): 40 built-in document templates, PDF and picture-to-text tools that run on our own server, 12 calculators and an AI assistant that hides client details.
 - **Betterway Inside** (`/inside` and `mobile-inside/`): team chat, voice and video calls between colleagues, a record of client calls and WhatsApp messages (sent from the person's own phone), and the masked Client Vault.

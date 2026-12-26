@@ -9,6 +9,7 @@ import { remindUnansweredEnquiries } from './domain/enquiries'
 import { remindGroupFollowUps } from './domain/case-groups'
 import { remindStaffQuestions } from './domain/staff-follow-up'
 import { syncEveryonesDay } from './domain/day-sync'
+import { closeForgottenVisits } from './domain/field-visits'
 import { fillMissingTotals } from './domain/money-records'
 import { sendAttendanceAlerts } from './domain/attendance-alerts'
 import { runBankFormsCheck } from './routes/bank-forms'
@@ -69,7 +70,7 @@ async function main() {
     // evening what is left goes into the next plan.
     if (schedStarted) {
       minuteTimer = setInterval(() => {
-        for (const job of [remindUnansweredEnquiries, sendAttendanceAlerts, remindStaffQuestions, remindGroupFollowUps, syncEveryonesDay]) {
+        for (const job of [remindUnansweredEnquiries, sendAttendanceAlerts, remindStaffQuestions, remindGroupFollowUps, syncEveryonesDay, closeForgottenVisits]) {
           try {
             job()
           } catch (err) {

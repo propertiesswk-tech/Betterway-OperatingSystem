@@ -734,6 +734,7 @@ export const MODULE_TO_RBAC_PERMS: Readonly<Record<string, readonly string[]>> =
 export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>> = {
   // My Day
   'sb-pin-owner': 'governance.owner_suite',
+  'sb-pin-check-in': [],
   'sb-pin-my-work': [],
   'sb-pin-daily-work': [],
   'sb-pin-my-expenses': [],
@@ -788,6 +789,8 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
   'sb-op-positions': 'governance.hr_360_dossiers',
   // Everyone sees their own month; leaders see their people (the server decides).
   'sb-hr-attendance-sheet': [],
+  // A leader by position reaches the page from the notification; the server decides about whom.
+  'sb-hr-check-ins': ['governance.hr_360_dossiers', 'governance.field_gps_monitor'],
   'sb-hr-pay-salaries': 'governance.wps_payroll_eosb',
   'sb-op-reception-qr': ['governance.hr_360_dossiers', 'governance.admin_console'],
   'sb-op-field-visits': ['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'],
@@ -945,6 +948,8 @@ const ALWAYS_ALLOWED_PREFIXES = [
   '/team-leads',
   '/case-groups',
   '/daily-work',
+  '/check-in',
+  '/check-ins',
   '/my-expenses',
   '/attendance-sheet',
   '/warnings',

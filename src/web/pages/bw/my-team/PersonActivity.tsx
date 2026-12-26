@@ -199,7 +199,7 @@ export function PersonActivity({ userId, onBack, onReported, onOpenQuestion }: {
                         <td className="py-2 pr-3 font-semibold whitespace-nowrap">{dayLabel(d.date)}</td>
                         <td className="py-2 pr-3">
                           <div className="flex flex-wrap gap-1">
-                            {d.attendance.checkIn ? <Pill tone="emerald">{`In ${d.attendance.checkIn}${d.attendance.checkOut ? ` · Out ${d.attendance.checkOut}` : ''}`}</Pill> : d.working ? <Pill tone={d.missed ? 'crimson' : d.date === data.today ? 'amber' : 'slate'}>{d.attendance.status || 'Not checked in'}</Pill> : <Pill tone="slate">Day off</Pill>}
+                            {d.attendance.checkIn ? <Pill tone="emerald">{`In ${d.attendance.checkIn}${d.attendance.checkOut ? ` · Out ${d.attendance.checkOut}` : ''}`}</Pill> : d.attendance.status === 'Waiting for approval' ? <Pill tone="amber">{d.attendance.status}</Pill> : d.working ? <Pill tone={d.missed ? 'crimson' : d.date === data.today ? 'amber' : 'slate'}>{d.attendance.status || 'Not checked in'}</Pill> : <Pill tone="slate">Day off</Pill>}
                             {d.attendance.lateMinutes ? <Pill tone="amber">{`Late ${d.attendance.lateMinutes} min`}</Pill> : null}
                           </div>
                         </td>

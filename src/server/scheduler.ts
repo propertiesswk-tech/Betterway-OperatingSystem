@@ -1,3 +1,4 @@
+import { forgetOldEvidence } from './domain/check-in'
 import { config } from './config'
 import { q } from './db'
 import { getSetting } from './settings'
@@ -90,6 +91,8 @@ export function purgeExpiredOperationalState(): void {
     const before = new Date(Date.now() - days * 86_400_000).toISOString()
     q.run(`DELETE FROM duty_location_batches WHERE received_at < ?`, before)
     q.run(`DELETE FROM staff_live_locations WHERE updated_at < ?`, before)
+    // The same for the photos and places of check-ins and visits.
+    void forgetOldEvidence(days).catch(err => console.error('[check-in photos]', err instanceof Error ? err.message : err))
   } catch {
     /* ignore */
   }

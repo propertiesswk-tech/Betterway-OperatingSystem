@@ -1795,6 +1795,27 @@ export const MIGRATIONS: { id: string; sql: string; needs?: string }[] = [
     CREATE INDEX IF NOT EXISTS ix_call_reports_user ON cold_call_reports(user_id, created_at);
   `,
   },
+  {
+    // The live photo of a check-in or of an arrival at a visit. A photo counts once: its fingerprint is unique.
+    id: '036_check_in_photos',
+    sql: `
+    CREATE TABLE IF NOT EXISTS checkin_photos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      event_id INTEGER,
+      visit_id INTEGER,
+      stored_name TEXT NOT NULL,
+      sha256 TEXT NOT NULL UNIQUE,
+      look TEXT NOT NULL DEFAULT '',
+      sign TEXT NOT NULL DEFAULT '',
+      taken_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_checkin_photos_event ON checkin_photos(event_id);
+    CREATE INDEX IF NOT EXISTS ix_checkin_photos_visit ON checkin_photos(visit_id);
+    CREATE INDEX IF NOT EXISTS ix_checkin_photos_user ON checkin_photos(user_id, id);
+    CREATE INDEX IF NOT EXISTS ix_staff_devices_device ON staff_devices(device_id);
+  `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */

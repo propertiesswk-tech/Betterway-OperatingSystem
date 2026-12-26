@@ -6,13 +6,23 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Check-in and visits that cannot be faked easily:**
+  - **Check In** (`/check-in`, the app's *Check in*): a live photo with a hand sign the server asks for, the place and the person's own phone. It counts at once with the changing reception code from the app, or on the office internet. Everything else is *Waiting for approval* and does not count for attendance or salary until somebody approves it. The time stays the time it was sent.
+  - **Bank & Client Visits** (`/field-duty`): start with the place, *I have arrived* with a live photo, finish with the result. A visit without a photo, with impossible travel or with less than two minutes at the place goes to the manager. Forgotten visits are closed in the evening. SOS works without a visit and without a location.
+  - **Check-ins to Approve** (`/check-ins`, new): photo, place and reasons for leaders, HR, the Office Admin and the Owners. Nobody decides about themselves. Owner Home shows how many wait.
+  - **Office internet:** saved by an Owner or the Office Admin from inside the office (same page). **Do this once after the update**, see `docs/OPERATIONS-RUNBOOK.md`. The local Wi-Fi address a phone claims no longer counts.
+  - **Closed ways around it:** check-in from the reception screen for the person signed in there (`POST /api/reception-qr/punch`, removed), a check-in without any proof, a badge picture that was good all day (now two minutes), one reception code used many times, and writing attendance or visits through the general record pages (`attendance`, `attendance_events`, `field_sessions` are read-only there).
+  - **New routes:** `GET /api/v1/attendance/photo-task`, `GET /api/v1/attendance/photo/:id`, `GET /api/v1/attendance/approvals`, `POST /api/v1/attendance/approvals/:id`, `POST /api/v1/attendance/office-network`, `GET /api/field-gps/:id`, `POST /api/field-gps/:id/arrive`, `POST /api/field-gps/:id/review`, `POST /api/field-gps/sos`.
+  - **Database:** table `checkin_photos` and new columns on `attendance_events` and `field_sessions` (migration `036_check_in_photos`). Older records stay as they are and count as before. Photos and places are deleted after 90 days.
+  - **Attendance sheet:** new code *W*, waiting for approval.
+  - **Tests:** `tests/secure-check-in.ts`.
 - **Small changes reach everyone by themselves:**
   - **Web and iPhone** (`src/web/lib/autoUpdate.ts`): every answer of the server names its version (`X-BW-Build`). When it changes, the page loads the new version when another page is opened, when the app was in the background or after a pause. Never while something typed is not saved, during a call or while something is being sent. Nobody is asked. A page file that no longer exists after a release reloads once by itself.
   - **Android** (`src/server/lib/app-updates.ts`, `src/server/routes/app-updates.ts`, `scripts/publish-app-update.mjs`): both apps fetch small updates from Betterway OS (`GET /api/v1/public/app-updates/:channel`) and use them at the next start, or after ten minutes away. A new app file is built and asked for only when the native parts changed, and the message comes once for each version.
   - **Betterway OS 4.16.0 (build 69)** and **Betterway Inside 1.4.0 (build 16)** are the first versions that can do this. They must be installed once by hand.
   - **New setting, optional:** `BW_APP_UPDATE_SECRET` signs the small updates with a value of their own. Without it the release secret is used.
 - **A demo account with every feature:**
-  - One sign-in opens an invented company with nine people and data on every desk. *Try everything* (`/demo-guide`, `src/shared/demo-guide.ts`) has 116 situations: each opens the right page as the right person, with the steps on top. It works in the web app and in both phone apps.
+  - One sign-in opens an invented company with nine people and data on every desk. *Try everything* (`/demo-guide`, `src/shared/demo-guide.ts`) has 121 situations: each opens the right page as the right person, with the steps on top. It works in the web app and in both phone apps.
   - It has its own database in the server's memory (`src/server/demo/`). It never reads or writes the company's data and sends nothing out: no e-mail, message, call, notification, AI request or file. It starts again once a day while nobody uses it, and with *Start again*.
   - **Off by default.** An Owner switches it on under *Staff Accounts* with a password of 12 or more characters, or the server does with `DEMO_ENABLED=true` and `DEMO_PASSWORD`.
 - **Faults corrected:**

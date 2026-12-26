@@ -23,7 +23,7 @@ import {
 } from '../../shared/hr-documents'
 import { addDays, bad, conflict, forbidden, fromCents, notFound, nowIso, safeJson, todayStr } from '../util'
 import { idOf, logAudit, reqCtx } from './helpers'
-import { resolveOrEnsureEmployeeForUser } from './mobile-v1'
+import { resolveOrEnsureEmployeeForUser } from '../domain/own-employee'
 
 const LEAVE_PERM = 'governance.hr_360_dossiers'
 const DOCS_PERM = 'governance.wps_payroll_eosb'

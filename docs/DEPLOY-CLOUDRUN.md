@@ -21,7 +21,7 @@ PostgreSQL (schema "betterway") + private file storage
 
 ## 1. How a Change Goes Live
 
-1. Work on a branch and open a pull request. `CI` runs type checks, the build, the main test suites, the browser test and the PostgreSQL tests. Run `npm test` yourself first: it runs all 55.
+1. Work on a branch and open a pull request. `CI` runs type checks, the build, the main test suites, the browser test and the PostgreSQL tests. Run `npm test` yourself first: it runs all 56.
 2. Merge to `main`. `CI` runs again on `main`.
 3. When it passes, **Deploy to Google Cloud Run** (`.github/workflows/deploy-cloudrun.yml`) starts by itself. Google Cloud Build builds the `Dockerfile` and the new version replaces the old one.
 4. The workflow then opens `https://os.betterwaymortgages.ae/api/health`. If there is no answer after about a minute, the run is marked as failed.

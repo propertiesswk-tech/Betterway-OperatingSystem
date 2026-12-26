@@ -58,6 +58,14 @@ const BOOK: Record<string, Entry[]> = {
       ['Read the announcement and react to it.', 'Open a follow-up that is due today.', 'Look at the notes: one is only his, one is for everybody.'],
       { web: '/home', os: '/', inside: '/' }],
   ],
+  'sb-pin-check-in': [
+    [ADVISOR_2, 'Start the day outside the office', 'Grace has not checked in today. She goes to a bank first.',
+      ['Take the photo with the hand sign the page asks for.', 'Choose “Outside the office”, the reason and the building.', 'It says that it waits. Now become Daniel or an Owner and approve it.'],
+      { web: '/check-in', os: '/check-in' }],
+    [ADVISOR, 'What does not work', 'Yousef is in already. Try to trick the check-in.',
+      ['Check out, then try to check in without a photo.', 'Scan an old picture of the reception code: it has expired.', 'An invented location is refused and the managers get a message.'],
+      { web: '/check-in', os: '/check-in' }],
+  ],
   'sb-mw-advisor-desk': [
     [ADVISOR, 'Work through today’s calls', 'The desk puts clients, bank follow-ups and valuations of one advisor on one page.',
       ['Start with the client whose call is late.', 'Save what was said and the next date. The line moves to that day.', 'Add a new line for a bank login or an NOC.'],
@@ -366,6 +374,17 @@ const BOOK: Record<string, Entry[]> = {
       ['Find Grace’s late days.', 'Correct one day and write why. Your name stays with the change.', 'Save the month as Excel.'],
       { web: '/attendance-sheet', os: '/attendance-sheet' }],
   ],
+  'sb-hr-check-ins': [
+    [HR, 'A check-in from home', 'The marketing lead started the day at home. It does not count until somebody looks at it.',
+      ['Compare the face and the hand sign with what was asked.', 'Open the map: is this the place that was written?', 'Approve it, or do not accept it and write why.'],
+      { web: '/check-ins', os: '/check-ins' }],
+    [MANAGER, 'A visit that looks odd', 'Grace was at the bank for one minute only.',
+      ['Open the visit: way, photo and times.', 'Ask Grace, then accept it with a note or do not accept it.'],
+      { web: '/check-ins?tab=visits', os: '/check-ins?tab=visits' }],
+    [ADMIN, 'Which internet is the office?', 'A check-in from the office internet counts at once.',
+      ['Read which address is saved.', 'Try to add your own: the server compares your location first.'],
+      { web: '/check-ins?tab=network', os: '/check-ins?tab=network' }],
+  ],
   'sb-hr-pay-salaries': [
     [HR, 'Prepare the salaries', 'Last month is approved. This month is open.',
       ['Look at one person: days, deductions, commission.', 'Send the month to the Owners.', 'After the yes, save the bank file (WPS).'],
@@ -376,15 +395,15 @@ const BOOK: Record<string, Entry[]> = {
   ],
   'sb-op-reception-qr': [
     [ADMIN, 'Check in at reception', 'The screen at the door shows a new code every few seconds.',
-      ['Open the screen.', 'Look at who has checked in today.', 'Print the poster with the fixed code.'],
+      ['Open the screen. The code changes every 20 seconds.', 'Scan the badge of a colleague whose camera does not work.', 'Print the poster. It opens the check-in page, but does not count by itself.'],
       { web: '/reception-qr', os: '/check-in' }],
   ],
   'sb-op-field-visits': [
-    [ADVISOR, 'A visit at a bank', 'One visit is running now and one ended yesterday with a report.',
-      ['See how long the visit takes and where it started.', 'End it and write what was agreed.', 'The case gets the report by itself.'],
+    [ADVISOR, 'A visit at a bank', 'One visit ended yesterday with a report. Start a new one.',
+      ['Start it: the place is saved.', 'Press “I have arrived” and take the photo.', 'Finish it with the result. A manager sees the way, the photo and the times.'],
       { web: '/field-duty', os: '/field-duty' }],
     [MANAGER, 'Who is outside now?', 'The map shows people on a visit, and only during the visit.',
-      ['Find Yousef on the map.', 'Open his visit.'],
+      ['Find Grace on the map.', 'Open her visit.'],
       { web: '/field-live', os: '/team-day' }],
   ],
   'sb-hr-warnings': [
@@ -554,8 +573,8 @@ const BOOK: Record<string, Entry[]> = {
 
   // ------------------------------------------------------------------ Phone apps
   [PHONE_AREA]: [
-    [ADVISOR, 'Check in with the phone', 'At the office, scan the code at reception.',
-      ['Press “Check in”.', 'The app asks for the camera and the place.', 'In the demo the place is not the office, so it says why it refuses.'],
+    [ADVISOR_2, 'Check in with the phone', 'A live photo first, then the place.',
+      ['Press “Check in” and take the photo with the hand sign.', 'Press “I am at the office”. You are somewhere else, so it says why it does not count.', 'Try “Outside the office”: a manager gets it to approve.'],
       { os: '/check-in' }],
     [ADVISOR, 'Scan papers with the camera', 'A client hands over an Emirates ID and a salary letter.',
       ['Take two photos. The edges are cut by itself.', 'Save one PDF into the case.'],

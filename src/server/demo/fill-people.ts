@@ -103,14 +103,24 @@ export async function fillPeople(m: Maker): Promise<void> {
         else insert(seat, date, 'Present', sat ? early('09', i + 4) : early('09', i), sat ? `16:0${i % 9}` : `18:${30 + (i % 25)}`)
       }
     }
-    // Today everyone is in except one advisor, who has not checked in yet.
+    // Today everyone is in except one advisor, who has not checked in yet, and one who waits for an approval.
     if (new Date(`${day}T12:00:00Z`).getUTCDay() !== 0) {
       const nowDubai = new Date(Date.now() + 4 * 3_600_000).toISOString().slice(11, 16)
-      for (const [n, seat] of STAFF.filter(s => s !== 'BW-008').entries()) {
+      for (const [n, seat] of STAFF.filter(s => s !== 'BW-008' && s !== 'BW-006').entries()) {
         const planned = early('09', n * 3 + 1)
         insert(seat, day, 'Present', planned < nowDubai ? planned : nowDubai, '')
       }
     }
+  })
+
+  await m.step('a check-in that waits', async () => {
+    const { dubaiTimeStr } = await m.phone('BW-006', '/api/v1/attendance/checkin', { action: 'field_checkin', reason: 'Working from home', place: 'Al Furjan, building 12' }, { lat: 25.02914, lng: 55.14862 }, true)
+    // The demo is built at any hour; this check-in belongs to the morning.
+    const at = new Date(Math.min(Date.now(), Date.parse(m.at(0, '09:12'))))
+    const id = Number(q.val(`SELECT MAX(id) FROM attendance_events WHERE user_id = ?`, users['BW-006']!.id))
+    q.run(`UPDATE attendance_events SET check_in_at = ?, created_at = ?, late_minutes = 0, duty_status = 'On Duty' WHERE id = ?`, at.toISOString(), at.toISOString(), id)
+    const hhmm = new Date(at.getTime() + 4 * 3_600_000).toISOString().slice(11, 16)
+    q.run(`UPDATE notifications SET body = replace(body, ?, ?) WHERE link = '/check-ins'`, String(dubaiTimeStr).slice(0, 5), hhmm)
   })
 
   await m.step('leave', async () => {
@@ -278,7 +288,7 @@ export async function fillPeople(m: Maker): Promise<void> {
 
   await m.step('notices', () => {
     const post = (title: string, category: string, body: string, days: number, pinned = false) => m.old('announcements', Number(m.rec('announcements', { title, category, body, publish_date: m.d(-days), pinned }).id), days)
-    post('Check in at the reception QR code', 'Policy', 'Scan the code on the reception screen when you arrive and when you leave. On a visit, start "Field duty" in the app instead.', 20, true)
+    post('Check in with a live photo', 'Policy', 'Open "Check In" when you arrive, take the photo with the hand sign and scan the code on the reception screen. If you start the day outside, a manager looks at it first. Going to a bank or a client later? Start it under "Bank & Client Visits".', 20, true)
     post('Emirates NBD: new five-year fixed rate', 'Bank Rate Alert', 'The five-year fixed rate for salaried residents changes on the first of the month. Send files you want at the old rate this week.', 3)
     post('Team lunch on Thursday', 'Announcement', 'At 13:30 in the meeting room. Tell Priya if you eat vegetarian.', 1)
   })

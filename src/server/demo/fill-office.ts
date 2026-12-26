@@ -184,14 +184,34 @@ export async function fillOffice(m: Maker): Promise<void> {
   })
 
   await m.step('visits', async () => {
-    const s = await m.api('BW-007', 'POST', '/api/field-gps/start', { assigned_location: 'Trustee office, Al Barsha', purpose: 'Papers for the transfer', lat: 25.1132, lng: 55.1967, accuracy_m: 12 })
-    const sid = Number(s.session?.id ?? s.id ?? id('field_sessions'))
-    await m.api('BW-007', 'POST', `/api/field-gps/${sid}/ping`, { lat: 25.1139, lng: 55.1971, accuracy_m: 9 })
-    await m.api('BW-007', 'POST', `/api/field-gps/${sid}/complete`, { outcome_notes: 'Appointment confirmed for 10:30.' })
-    q.run(`UPDATE field_sessions SET duty_date = ?, started_at = ?, ended_at = ?, created_at = ?, last_location_at = ? WHERE id = ?`, m.workday(1), m.at(-1, '14:00'), m.at(-1, '15:20'), m.at(-1, '14:00'), m.at(-1, '15:18'), sid)
-    m.ref('visit', sid)
-    const live = await m.api('BW-008', 'POST', '/api/field-gps/start', { assigned_location: 'Sales centre, Town Square', purpose: 'Meet two buyers', lat: 25.0083, lng: 55.2939, accuracy_m: 15 })
-    m.ref('visit.live', Number(live.session?.id ?? live.id ?? id('field_sessions')))
+    // A visit from start to end, moved to the day and the hours it is meant to have.
+    const visit = async (seat: string, place: string, purpose: string, outcome: string, from: { lat: number; lng: number }, to: { lat: number; lng: number }, back: number, hours: [string, string, string, string]) => {
+      const { session } = await m.phone(seat, '/api/field-gps/start', { assigned_location: place, purpose }, from)
+      const sid = Number(session.id)
+      await m.phone(seat, `/api/field-gps/${sid}/ping`, {}, { lat: (from.lat + to.lat) / 2, lng: (from.lng + to.lng) / 2 })
+      await m.phone(seat, `/api/field-gps/${sid}/arrive`, {}, to, true)
+      await m.phone(seat, `/api/field-gps/${sid}/complete`, { outcome_notes: outcome }, { lat: to.lat + 0.00021, lng: to.lng + 0.00013 })
+      const date = m.workday(back)
+      const at = hours.map(h => new Date(`${date}T${h}:00+04:00`).toISOString())
+      q.all<Row>(`SELECT id, points_json FROM duty_location_batches WHERE field_session_id = ? ORDER BY id`, sid).forEach((p, n) => {
+        const points = JSON.parse(String(p.points_json)) as Row[]
+        q.run(`UPDATE duty_location_batches SET points_json = ?, recorded_at = ?, received_at = ? WHERE id = ?`, JSON.stringify(points.map(x => ({ ...x, at: at[n] }))), at[n], at[n], p.id)
+      })
+      q.run(
+        `UPDATE field_sessions SET duty_date = ?, scheduled_start = ?, started_at = ?, arrived_at = ?, ended_at = ?, created_at = ?, updated_at = ?, last_location_at = ?, review_reasons = '' WHERE id = ?`,
+        date, at[0], at[0], at[2], at[3], at[0], at[3], at[3], sid,
+      )
+      return sid
+    }
+    const good = await visit('BW-007', 'Trustee office, Al Barsha', 'Trustee office or Land Department', 'Appointment confirmed for 10:30.', { lat: 25.23571, lng: 55.31182 }, { lat: 25.11391, lng: 55.19713 }, 1, ['14:00', '14:15', '14:35', '15:20'])
+    q.run(`UPDATE field_sessions SET review_status = 'Verified', reviewed_by = ?, reviewed_at = ? WHERE id = ?`, users['BW-003']!.id, m.at(-1, '16:05'), good)
+    m.ref('visit', good)
+    // One that the manager has to look at: in and out within a minute.
+    const odd = await visit('BW-008', 'Bank branch, Business Bay', 'Bank meeting', 'Papers handed over.', { lat: 25.23566, lng: 55.31177 }, { lat: 25.18622, lng: 55.27841 }, 2, ['11:05', '11:20', '11:34', '11:35'])
+    q.run(`UPDATE field_sessions SET review_status = 'Pending Human Review', review_reasons = 'Less than two minutes at the place' WHERE id = ?`, odd)
+    m.ref('visit.odd', odd)
+    const live = await m.phone('BW-008', '/api/field-gps/start', { assigned_location: 'Sales centre, Town Square', purpose: 'Client meeting' }, { lat: 25.00834, lng: 55.29392 })
+    m.ref('visit.live', Number(live.session.id))
     await m.api('BW-007', 'POST', '/api/v1/field-reports', { reportType: 'Bank / Client Meeting', visitDate: m.workday(1), community: 'Al Barsha', buildingOrProject: 'Trustee office', metPersonName: 'Desk officer', metPersonRole: 'Trustee', mortgageCaseId: m.refs['case.transfer'], loanAmountAed: 5_100_000, outcome: 'Follow-Up Pending', nextActionDate: m.d(2), forensicNotes: 'Room and time are booked. All parties bring the original Emirates ID.', gpsLat: '25.1139', gpsLng: '55.1971', gpsAccuracyM: 9, photos: [] })
   })
 

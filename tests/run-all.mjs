@@ -57,6 +57,7 @@ const SUITES = auditOnly
       'tests/wave1-ref-coldcalling-academy.ts',
       'tests/company-vault-and-uae-standards.ts',
       'tests/inside-calling-e2e.ts',
+      'tests/secure-check-in.ts',
       'tests/checkin-whatsapp-and-pipeline-e2e.ts',
       'tests/mortgage-desk-app.ts',
       'tests/mobile-native-parity.ts',

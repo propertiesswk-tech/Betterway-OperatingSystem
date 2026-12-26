@@ -154,6 +154,7 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
     const plan = listPlan(userId, date, today, self ? undefined : calls)
     const working = workingDay(date)
     if (attendance.checkIn) add(dubaiInstant(date, attendance.checkIn), 'attendance', `Checked in at ${attendance.checkIn}`, attendance.lateMinutes ? `${attendance.lateMinutes} minutes late` : attendance.status, attendance.lateMinutes > 0)
+    if (attendance.waitingSince) add(dubaiInstant(date, attendance.waitingSince), 'attendance', `Checked in at ${attendance.waitingSince}`, 'Waits for approval')
     if (attendance.checkOut) add(dubaiInstant(date, attendance.checkOut), 'attendance', `Checked out at ${attendance.checkOut}`, attendance.dailyClose ? 'Daily report sent' : '')
     for (const w of work) {
       // Follow-ups and the lines the system wrote are already listed from their own record.
@@ -166,7 +167,7 @@ export function activityOf(userId: number, from: string, to: string, opts: { sho
     // Counted or typed by the person; everything else is in the list already.
     const typed = countByKind(work.filter(w => !countedElsewhere(w.source)))
     days.push({
-      date, working, attendance, missed: working && date < today && !attendance.checkIn,
+      date, working, attendance, missed: working && date < today && !attendance.checkIn && !attendance.waitingSince,
       signIns: byDate('sign_in', date), calls: byDate('call', date) + (typed.CALL ?? 0), followUps: byDate('follow_up', date) + (typed.FOLLOW_UP ?? 0), enquiries: byDate('enquiry', date), cases: byDate('case', date), tasksDone: byDate('task', date),
       work: workTotal(work), workByKind: countByKind(work), planTotal: plan.length, planDone: plan.filter(p => p.state === 'done').length, planItems: plan,
     })

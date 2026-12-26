@@ -24,7 +24,7 @@ export default function Utilities() {
     ...(hasPerm(['crm.leads_create_edit', 'crm.leads_view_all', 'cases.crm_vault_assign']) ? [{ icon: 'team' as IconName, title: 'My leads', subtitle: 'Leads your manager gave you', href: '/leads' as Href, color: t.info }] : []),
   ];
   const field: Item[] = [
-    { icon: 'qr', title: 'Office check-in', subtitle: 'Scan the QR at reception', href: '/check-in' },
+    { icon: 'qr', title: 'Check in', subtitle: 'At the office or outside, with a live photo', href: '/check-in' },
     ...(hasPerm(['governance.field_gps_monitor', 'pipeline.stage_advance', 'crm.cold_calling_desk'])
       ? [
           { icon: 'pin' as IconName, title: 'Bank & client visits, SOS', subtitle: 'Visits to a bank, valuation or trustee office', href: '/field-duty' as Href, color: t.info },

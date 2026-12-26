@@ -1,168 +1,150 @@
-import * as Location from 'expo-location';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, AppState, FlatList, Linking, View } from 'react-native';
+import { Alert, AppState, View } from 'react-native';
 
-import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
-import { askPermission } from '@/lib/ask-permission';
-import { api } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
-import { timeAgo } from '@/lib/format';
-import { space, useTheme } from '@/lib/theme';
+import { LivePhotoStep } from '@/components/live-photo';
+import { Choice, Page } from '@/components/page';
+import { Badge, Button, Card, EmptyState, Field, Row, success, Txt, warn } from '@/components/ui';
+import { clock, VISIT_TONE, VisitCard, VisitDetails } from '@/components/visit-parts';
+import { ApiError } from '@/lib/api';
+import { type LivePhoto, livePlace, sendWithPhone } from '@/lib/check-in';
+import { VISIT_PURPOSES, type VisitRow } from '@/lib/shared/check-in';
+import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
-// Same purposes as the web Field GPS page (src/app/os/field-gps/page.tsx).
-const PURPOSES = ['DLD Trustee Transfer', 'Bank Valuation Inspection', 'Bank RM / FOL Signing', 'Developer NOC / SOA Office', 'VIP Client Home Visit'];
-const WAYPOINT_EVERY_MS = 2 * 60 * 1000;
+const POINT_EVERY_MS = 2 * 60 * 1000;
+const PURPOSES = VISIT_PURPOSES.map((p) => ({ value: p, label: p }));
 
-interface Visit {
-  id: string;
-  user_id: string;
-  user_name: string;
-  purpose: string;
-  destination_label: string;
-  status: 'ACTIVE' | 'SOS' | 'COMPLETED' | string;
-  start_lat: number | null;
-  start_lng: number;
-  last_lat: number | null;
-  last_lng: number | null;
-  outcome_notes: string;
-  started_at: string;
-  ended_at: string | null;
-}
-
-async function here(balanced = false) {
-  const perm = await askPermission(() => Location.requestForegroundPermissionsAsync());
-  if (!perm.granted) throw new Error('Location permission is needed for field duty.');
-  const p = await Location.getCurrentPositionAsync({
-    accuracy: balanced ? Location.Accuracy.Balanced : Location.Accuracy.High,
-  });
-  return { lat: p.coords.latitude, lng: p.coords.longitude, accuracyM: Math.round(p.coords.accuracy ?? 15) };
-}
-
+/** Going to a bank or a client: start, arrive with a live photo, finish with the result. SOS works at any time. */
 export default function FieldDuty() {
-  const t = useTheme();
-  const { user } = useAuth();
-  const { data, error, reload, refreshing, refresh } = useApi<{ visits: Visit[] }>('/field-gps', { areas: ['field'], pollMs: 30_000 });
-  const visits = data?.visits ?? [];
-  const mine = visits.find((v) => v.user_id === user?.id && (v.status === 'ACTIVE' || v.status === 'SOS'));
-  const [purpose, setPurpose] = useState(PURPOSES[0]);
-  const [destination, setDestination] = useState('');
-  const [notes, setNotes] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
+  const feed = useApi<{ visits: VisitRow[] }>('/field-gps', { areas: ['field'], pollMs: 30_000 });
+  const visits = feed.data?.visits ?? [];
+  const mine = visits.find((v) => v.mine && !v.endedAt);
+  const visitId = mine ? Number(mine.id) : null;
+  const [purpose, setPurpose] = useState<(typeof VISIT_PURPOSES)[number]>(VISIT_PURPOSES[0]);
+  const [place, setPlace] = useState('');
+  const [step, setStep] = useState<'' | 'arrive' | 'finish'>('');
+  const [photo, setPhoto] = useState<LivePhoto | null>(null);
+  const [outcome, setOutcome] = useState('');
+  const [open, setOpen] = useState<number | null>(null);
+  const [busy, setBusy] = useState('');
 
-  // While a visit is open and this screen is visible, drop a GPS waypoint every 2 minutes.
-  // Keyed on activeVisitId (not the polled `mine` object reference) so 30s polls never reset the 2m timer.
-  const activeVisitId = mine?.id ?? null;
+  // While the visit is open and the app is on the screen, the way is sent every two minutes.
   useEffect(() => {
-    if (!activeVisitId) return;
+    if (!visitId) return;
     const timer = setInterval(() => {
       if (AppState.currentState !== 'active') return;
-      here(true)
-        .then((g) => api('/field-gps', { body: { action: 'waypoint', visitId: activeVisitId, lat: g.lat, lng: g.lng, note: 'Auto waypoint' } }))
+      livePlace(false)
+        .then((at) => sendWithPhone('/field-gps', { action: 'waypoint', visitId, ...at }))
         .catch(() => {});
-    }, WAYPOINT_EVERY_MS);
+    }, POINT_EVERY_MS);
     return () => clearInterval(timer);
-  }, [activeVisitId]);
+  }, [visitId]);
 
-  const run = async (label: string, fn: () => Promise<unknown>) => {
-    setBusy(label);
+  const run = async (what: string, job: () => Promise<unknown>) => {
+    setBusy(what);
     try {
-      await fn();
+      await job();
       success();
-      reload();
+      setStep('');
+      setPhoto(null);
+      setOutcome('');
     } catch (e) {
+      if (e instanceof ApiError && e.reason === 'photo') setPhoto(null);
       warn();
-      Alert.alert('Field duty', (e as Error).message);
+      Alert.alert('Not saved', (e as Error).message);
     } finally {
-      setBusy(null);
+      setBusy('');
+      await feed.reload();
     }
   };
 
   const start = () =>
-    run('start', async () => {
-      const g = await here();
-      await api('/field-gps', { body: { purpose, destinationLabel: destination.trim() || purpose, ...g } });
-      setDestination('');
+    void run('start', async () => {
+      await sendWithPhone('/field-gps', { purpose, destinationLabel: place.trim(), ...(await livePlace()) });
+      setPlace('');
     });
-  const pin = () => mine && run('pin', async () => api('/field-gps', { body: { action: 'waypoint', visitId: mine.id, ...(await here()), note: 'Manual check-in' } }));
-  const end = () => mine && run('end', () => api('/field-gps', { body: { action: 'end', visitId: mine.id, outcomeNotes: notes.trim() || 'Visit completed' } }).then(() => setNotes('')));
+  const pin = () => void run('pin', async () => sendWithPhone('/field-gps', { action: 'waypoint', visitId, ...(await livePlace()) }));
+  const arrive = () => void run('arrive', async () => sendWithPhone('/field-gps', { action: 'arrive', visitId, ...photo, ...(await livePlace()) }));
+  // Without a location the visit can still be finished; a manager then looks at it.
+  const finish = () => void run('end', async () => sendWithPhone('/field-gps', { action: 'end', visitId, outcomeNotes: outcome.trim(), ...(await livePlace().catch(() => ({}))) }));
   const sos = () =>
-    mine &&
-    Alert.alert('Send SOS?', 'Owners and admin are alerted with your live location.', [
+    Alert.alert('Send SOS?', 'The Owners and managers are alerted at once, with your location.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Send SOS', style: 'destructive', onPress: () => void run('sos', () => api('/field-gps', { body: { action: 'sos', visitId: mine.id, reason: 'Field emergency SOS from mobile app' } })) },
+      {
+        text: 'Send SOS',
+        style: 'destructive',
+        onPress: () =>
+          void run('sos', async () => {
+            // The call for help goes first. The place follows when it is found.
+            const { visitId: id } = await sendWithPhone<{ visitId: string }>('/field-gps', { action: 'sos', visitId: visitId ?? undefined, reason: 'Help is needed at once' });
+            void livePlace()
+              .then((at) => sendWithPhone('/field-gps', { action: 'waypoint', visitId: id, ...at }))
+              .catch(() => {});
+          }),
+      },
     ]);
 
-  const others = visits.filter((v) => v.id !== mine?.id);
-
+  const others = visits.filter((v) => v !== mine);
   return (
-    <FlatList
-      style={{ flex: 1, backgroundColor: t.bg }}
-      data={others}
-      keyExtractor={(v) => v.id}
-      refreshing={refreshing}
-      onRefresh={refresh}
-      contentContainerStyle={{ padding: space.xl, gap: space.sm, paddingBottom: 60 }}
-      ListHeaderComponent={
-        <View style={{ gap: space.lg, marginBottom: space.md }}>
-          {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
-          {mine ? (
-            <Card style={{ gap: space.md, borderColor: mine.status === 'SOS' ? t.danger : t.primary }}>
-              <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.xs }}>
-                <Txt variant="h2" style={{ flex: 1, minWidth: 160 }}>{mine.purpose}</Txt>
-                <Badge label={mine.status === 'SOS' ? 'SOS sent' : 'On visit'} tone={mine.status === 'SOS' ? 'danger' : 'success'} />
-              </Row>
-              <Txt tone="muted">
-                {mine.destination_label} · started {timeAgo(mine.started_at)} · {mine.last_lat == null ? 'location not known' : 'location sent'}
-              </Txt>
-              <Field label="Outcome notes" value={notes} onChangeText={setNotes} multiline maxLength={2000} placeholder="e.g. FOL signed, valuer met, NOC collected" />
-              <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
-                <Button small kind="secondary" icon="pin" title="Pin location" style={{ flex: 1, minWidth: 130 }} loading={busy === 'pin'} onPress={pin} />
-                <Button small icon="checkCircle" title="End visit" style={{ flex: 1, minWidth: 130 }} loading={busy === 'end'} onPress={end} />
-              </Row>
-              <Button kind="danger" icon="warning" title="SOS" loading={busy === 'sos'} onPress={sos} />
-            </Card>
-          ) : (
-            <Card style={{ gap: space.md }}>
-              <Txt variant="h2">Start a field visit</Txt>
-              <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
-                {PURPOSES.map((p) => (
-                  <Chip key={p} label={p} selected={purpose === p} onPress={() => setPurpose(p)} />
-                ))}
-              </Row>
-              <Field label="Where" value={destination} onChangeText={setDestination} placeholder="e.g. ENBD Deira branch, DLD Trustee Al Barsha" maxLength={200} />
-              <Button title="Start visit (GPS pinned)" icon="pin" loading={busy === 'start'} onPress={start} />
-            </Card>
-          )}
-          {others.length ? (
-            <Txt variant="label" tone="muted">
-              {user?.isOwner ? 'Team visits' : 'My recent visits'}
-            </Txt>
-          ) : null}
-        </View>
-      }
-      ListEmptyComponent={data ? <EmptyState icon="pin" title="No field visits yet" /> : undefined}
-      renderItem={({ item: v }) => (
-        <Card
-          onPress={() => {
-            if (v.last_lat != null && v.last_lng != null) {
-              void Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(`${v.last_lat},${v.last_lng}`)}`);
-            }
-          }}>
-          <Row style={{ alignItems: 'flex-start' }}>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Txt variant="bodyStrong">
-                {v.user_name} · {v.purpose}
-              </Txt>
-              <Txt variant="caption" tone="muted" numberOfLines={2}>
-                {v.destination_label} · {timeAgo(v.started_at)}
-                {v.outcome_notes ? ` · ${v.outcome_notes}` : ''}
+    <Page title="Bank & client visits" subtitle="Start when you leave, take a live photo when you arrive, and finish with the result." feed={feed}>
+      {mine ? (
+        <Card style={{ gap: space.md }}>
+          <Row style={{ alignItems: 'flex-start', gap: space.sm }}>
+            <View style={{ flex: 1 }}>
+              <Txt variant="h2">{mine.place}</Txt>
+              <Txt variant="caption" tone="muted">
+                {[mine.purpose, `started ${clock(mine.startedAt)}`, mine.arrivedAt && `arrived ${clock(mine.arrivedAt)}`].filter(Boolean).join(' · ')}
               </Txt>
             </View>
-            <Badge label={v.status} tone={v.status === 'SOS' ? 'danger' : v.status === 'ACTIVE' ? 'success' : 'neutral'} />
+            <Badge label={mine.state} tone={VISIT_TONE[mine.state]} />
           </Row>
+          {step === 'arrive' ? (
+            <>
+              <Txt>Take a photo of yourself at the place. It is kept with your location and the time.</Txt>
+              <LivePhotoStep value={photo} onChange={setPhoto} onError={(m) => Alert.alert('Your photo', m)} />
+              <Button title="Record my arrival" icon="checkCircle" loading={busy === 'arrive'} disabled={!photo || !!busy} onPress={arrive} />
+              <Button title="Back" kind="secondary" disabled={!!busy} onPress={() => setStep('')} />
+            </>
+          ) : step === 'finish' ? (
+            <>
+              {mine.arrivedAt ? null : <Txt>You did not record your arrival, so a manager looks at this visit.</Txt>}
+              <Field label="What came out of it?" value={outcome} onChangeText={setOutcome} multiline maxLength={1000} placeholder="For example: offer letter signed, valuation next week" />
+              <Button title="Finish and save" icon="checkCircle" loading={busy === 'end'} disabled={!!busy || outcome.trim().length < 3} onPress={finish} />
+              <Button title="Back" kind="secondary" disabled={!!busy} onPress={() => setStep('')} />
+            </>
+          ) : (
+            <>
+              {mine.arrivedAt ? (
+                <Button title="Finish visit" icon="checkCircle" onPress={() => setStep('finish')} />
+              ) : (
+                <>
+                  <Button title="I have arrived" icon="camera" onPress={() => setStep('arrive')} />
+                  <Button title="Finish without arriving" kind="secondary" onPress={() => setStep('finish')} />
+                </>
+              )}
+              <Button title="Send my location" icon="pin" kind="secondary" loading={busy === 'pin'} disabled={!!busy} onPress={pin} />
+              <Txt variant="caption" tone="muted">
+                Your location is kept only while the visit is open. Keep the app open so the way is complete.
+              </Txt>
+            </>
+          )}
         </Card>
-      )}
-    />
+      ) : feed.data ? (
+        <Card style={{ gap: space.md }}>
+          <Txt variant="h2">Start a visit</Txt>
+          <Field label="Where are you going?" value={place} onChangeText={setPlace} maxLength={160} placeholder="For example: Trustee office, Al Barsha" />
+          <Choice label="What for" options={PURPOSES} value={purpose} onChange={setPurpose} />
+          <Button title="Start the visit" icon="pin" loading={busy === 'start'} disabled={!!busy || place.trim().length < 3} onPress={start} />
+        </Card>
+      ) : null}
+      <Button kind="danger" icon="warning" title="SOS" loading={busy === 'sos'} onPress={sos} />
+      <Button small kind="ghost" title="Write a visit report" onPress={() => router.push('/field-report')} />
+      {others.length ? <Txt variant="h2">Recent visits</Txt> : feed.data && !mine ? <EmptyState icon="pin" title="No visits yet" body="The first one you start appears here." /> : null}
+      {others.map((v) => (
+        <VisitCard key={v.id} v={v} onPress={() => setOpen(Number(v.id))} />
+      ))}
+      {open !== null ? <VisitDetails id={open} onClose={() => setOpen(null)} onDone={() => void feed.reload()} /> : null}
+    </Page>
   );
 }
