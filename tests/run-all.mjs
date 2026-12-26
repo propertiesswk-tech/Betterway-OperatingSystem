@@ -38,6 +38,7 @@ const SUITES = auditOnly
       'tests/demo-account.ts',
       'tests/page-links.ts',
       'tests/web-updates.ts',
+      'tests/app-updates.ts',
       'tests/staff-follow-up.ts',
       'tests/case-groups.ts',
       'tests/assign-work.ts',

@@ -4,6 +4,7 @@ import { Alert, Linking, Pressable, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Txt } from '@/components/ui';
 import { getActiveApiBaseUrl, isTrustedApiBaseUrl, normalizeApiBaseUrl } from '@/lib/config';
+import { secure } from '@/lib/secure';
 import { radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
@@ -19,8 +20,7 @@ export interface UpdateStatus {
 }
 
 const PATH = '/api/inside/update-status';
-const ASK_EVERY_MS = 6 * 60 * 60 * 1000;
-let lastAskedAt = 0;
+const K_ASKED = 'bwi.askedForVersion';
 
 export function useUpdateStatus() {
   return useApi<UpdateStatus>(PATH, { pollMs: 60 * 60_000 }).data;
@@ -36,15 +36,19 @@ function safeDownloadUrl(raw?: string): string {
 
 const openDownload = (raw?: string) => void Linking.openURL(safeDownloadUrl(raw)).catch(() => {});
 
-/** Prompts once every 6 hours when Betterway OS signals a newer Betterway Inside build. */
+/**
+ * A new app file is needed: rare, because small changes arrive by themselves (`lib/auto-update.ts`). One question for
+ * each version; after that only the line on the You tab.
+ */
 export function UpdatePrompt() {
   const status = useUpdateStatus();
   const hasUpdate = Boolean(status?.updateAvailable || status?.needsUpdate);
   useEffect(() => {
     if (!hasUpdate) return;
-    if (Date.now() - lastAskedAt < ASK_EVERY_MS) return;
-    lastAskedAt = Date.now();
-    const timer = setTimeout(() => {
+    const version = status?.latestVersion ?? '';
+    const timer = setTimeout(async () => {
+      if ((await secure.get(K_ASKED).catch(() => null)) === version) return;
+      await secure.set(K_ASKED, version).catch(() => {});
       Alert.alert(
         'Update Betterway Inside',
         status?.releaseNotes || 'A new version of Betterway Inside is ready. Your chats, vault access, and settings remain intact.',

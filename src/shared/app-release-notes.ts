@@ -7,12 +7,16 @@ export type AppChannel = 'mobile' | 'inside'
 
 export const APP_RELEASE_NOTES: Record<AppChannel, Record<string, string>> = {
   mobile: {
+    '4.16.0':
+      'The last update you install by hand for a long time: from now on small changes arrive by themselves. Also new: a demo account with every situation to try, and visits that show the real place.',
     '4.15.0':
       'A clean home screen: what to do next, three numbers of the day and eight shortcuts. Your day opens line by line, and everything else is under All pages. Also new: calls and leads for every department, and Assign work.',
     '4.14.0':
       'Calls, leads and enquiries for every department. Owners, HR, the Office Admin and managers give work to people under Assign work, and a number you call becomes a lead in one tap.',
   },
   inside: {
+    '1.4.0':
+      'The last update you install by hand for a long time: from now on small changes arrive by themselves. The demo account works here too.',
     '1.3.6': 'Clearer team calls and messages, and small fixes.',
   },
 }

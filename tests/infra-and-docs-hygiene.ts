@@ -252,17 +252,24 @@ assert.match(ciYml, /image:\s*(?:public\.ecr\.aws\/docker\/library\/)?postgres:1
 
 const mobileAndroidYml = readRel('.github/workflows/mobile-android.yml')
 assert.match(mobileAndroidYml, /mobile-native/, 'mobile-android.yml must build mobile-native/')
-assert.match(mobileAndroidYml, /APP_VERSION:\s*['"]4\.15\.0['"]/, 'mobile-android.yml must match v4.15.0')
-assert.match(mobileAndroidYml, /APP_BUILD:\s*['"]68['"]/, 'mobile-android.yml must match build 68')
+assert.match(mobileAndroidYml, /APP_VERSION:\s*['"]4\.16\.0['"]/, 'mobile-android.yml must match v4.16.0')
+assert.match(mobileAndroidYml, /APP_BUILD:\s*['"]69['"]/, 'mobile-android.yml must match build 69')
 assert.match(mobileAndroidYml, /mobile-latest/, 'mobile-android.yml must publish mobile-latest GitHub Release')
 assert.match(mobileAndroidYml, /\/api\/v1\/public\/mobile-release/, 'mobile-android.yml must notify /api/v1/public/mobile-release')
 assert.match(mobileAndroidYml, /IS_MAIN=/, 'mobile-android.yml must gate BW_REQUIRE_RELEASE_SIGNING to main branch')
+for (const [file, yml, channel] of [['mobile-android.yml', mobileAndroidYml, 'mobile'], ['inside-native-build.yml', readRel('.github/workflows/inside-native-build.yml'), 'inside']] as const) {
+  assert.match(yml, /grep -qF "native parts \$RUNTIME"/, `${file} must build a new app file only when the native parts changed`)
+  assert.match(yml, /needs\.verify\.outputs\.apk == 'true'/, `${file} must skip the app file otherwise`)
+  assert.match(yml, /Made for the native parts \$\{RUNTIME\}/, `${file} must write the native parts into the release, or every merge builds an app file`)
+  assert.match(yml, /runtimeVersion: process\.env\.RUNTIME/, `${file} must tell the server which native parts the app file has`)
+  assert.match(yml, new RegExp(`publish-app-update\\.mjs ${channel} update`), `${file} must send the small update to the phones`)
+}
 assert.ok(fs.existsSync(path.join(ROOT, 'mobile-native/package-lock.json')), 'mobile-native/package-lock.json must exist for CI npm ci & Gradle/node cache')
 
 const insideNativeYml = readRel('.github/workflows/inside-native-build.yml')
 assert.match(insideNativeYml, /mobile-inside/, 'inside-native-build.yml must build mobile-inside/')
-assert.match(insideNativeYml, /APP_VERSION:\s*['"]1\.3\.6['"]/, 'inside-native-build.yml must match v1.3.6')
-assert.match(insideNativeYml, /APP_BUILD:\s*['"]15['"]/, 'inside-native-build.yml must match build 15')
+assert.match(insideNativeYml, /APP_VERSION:\s*['"]1\.4\.0['"]/, 'inside-native-build.yml must match v1.4.0')
+assert.match(insideNativeYml, /APP_BUILD:\s*['"]16['"]/, 'inside-native-build.yml must match build 16')
 assert.match(insideNativeYml, /inside-latest/, 'inside-native-build.yml must publish inside-latest GitHub Release')
 assert.match(insideNativeYml, /\/api\/v1\/public\/inside-release/, 'inside-native-build.yml must notify /api/v1/public/inside-release')
 assert.match(insideNativeYml, /IS_MAIN=/, 'inside-native-build.yml must gate BW_REQUIRE_RELEASE_SIGNING to main branch')
@@ -291,8 +298,8 @@ assert.doesNotMatch(dailyBackupYml, /upload-artifact/i, 'daily-backup.yml must N
 const appDownloadSrc = readRel('src/server/routes/app-download.ts')
 assert.match(appDownloadSrc, /com\.betterwaymortgages\.os/, 'app-download.ts must advertise com.betterwaymortgages.os')
 assert.match(appDownloadSrc, /com\.betterwaymortgages\.inside/, 'app-download.ts must advertise com.betterwaymortgages.inside')
-assert.match(appDownloadSrc, /4\.15\.0/, 'app-download.ts must advertise OS version 4.15.0')
-assert.match(appDownloadSrc, /1\.3\.6/, 'app-download.ts must advertise Inside version 1.3.6')
+assert.match(appDownloadSrc, /4\.16\.0/, 'app-download.ts must advertise OS version 4.16.0')
+assert.match(appDownloadSrc, /1\.4\.0/, 'app-download.ts must advertise Inside version 1.4.0')
 assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts must not advertise retired ae.betterwaymortgages.* IDs')
 
 // Live Fastify inject check for /api/public/app/info, /api/v1/public/*-release, /api/inside/update-status
@@ -379,19 +386,19 @@ assert.doesNotMatch(appDownloadSrc, /ae\.betterwaymortgages\./, 'app-download.ts
         const infoRes = await app.inject({ method: 'GET', url: '/api/public/app/info' })
         assert.equal(infoRes.statusCode, 200)
         assert.equal(infoRes.json().packageId, 'com.betterwaymortgages.os')
-        assert.equal(infoRes.json().version, '4.15.0')
-        assert.equal(infoRes.json().build, 68)
+        assert.equal(infoRes.json().version, '4.16.0')
+        assert.equal(infoRes.json().build, 69)
 
         const mobRes = await app.inject({ method: 'GET', url: '/api/v1/public/mobile-release' })
         assert.equal(mobRes.statusCode, 200)
         assert.equal(mobRes.json().packageId, 'com.betterwaymortgages.os')
-        assert.equal(mobRes.json().build, 68)
+        assert.equal(mobRes.json().build, 69)
 
         const insideRes = await app.inject({ method: 'GET', url: '/api/v1/public/inside-release' })
         assert.equal(insideRes.statusCode, 200)
         assert.equal(insideRes.json().packageId, 'com.betterwaymortgages.inside')
-        assert.equal(insideRes.json().version, '1.3.6')
-        assert.equal(insideRes.json().build, 15)
+        assert.equal(insideRes.json().version, '1.4.0')
+        assert.equal(insideRes.json().build, 16)
 
         // Unsigned POST to mobile-release must be rejected
         const badPost = await app.inject({

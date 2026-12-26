@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { Platform } from 'react-native';
 
 import { getActiveApiBaseUrl, getApiBaseUrlCandidates, setActiveApiBaseUrl } from './config';
@@ -13,6 +14,8 @@ export function clientHeaders(): Record<string, string> {
     'X-BW-App-Version': String(cfg?.version ?? ''),
     ...(build ? { 'X-BW-App-Build': String(build) } : {}),
     'X-BW-App-Platform': Platform.OS,
+    // Which native parts this app has: with the same ones as the newest app file, no install is needed.
+    ...(Updates.isEnabled && Updates.runtimeVersion ? { 'X-BW-App-Runtime': Updates.runtimeVersion } : {}),
   };
 }
 

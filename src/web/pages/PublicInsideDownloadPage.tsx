@@ -56,7 +56,7 @@ export function PublicInsideDownloadPage() {
           manifest={release}
           subtitle="Team chat and calls, client alerts, social media posts and the protected client list, on your phone."
           fallbackIcon="/brand/betterway-inside-ios-icon-3d.png"
-          fallbackVersion="1.3.6"
+          fallbackVersion="1.4.0"
           fallbackBuild={15}
           fallbackApkPath="/api/public/inside/apk"
           secondaryAction={

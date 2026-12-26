@@ -8,7 +8,7 @@ import { cardPhoto } from '../lib/staff-portraits'
 import { bad, notFound, nowIso, safeJson } from '../util'
 import { extractProxyClientIp } from '../app'
 import { safePublicBaseUrl } from './helpers'
-import { latestMobileAppRelease } from './app-download'
+import { latestMobileAppRelease, needsNewAppFile } from './app-download'
 import {
   BW_COMPANY_ADDRESS,
   BW_COMPANY_EMAIL,
@@ -327,8 +327,8 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
     const minSupportedBuild = Number(process.env.BW_MOBILE_MIN_BUILD || 49)
     const latestVersion = String((envWins && process.env.BW_MOBILE_LATEST_VERSION) || latest.version)
     const currentVersion = clampString(req.headers['x-bw-app-version'] ?? qObj.version ?? '', 40)
-    const updateRequired = normalizedBuild > 0 ? normalizedBuild < latestBuild : true
     const forceUpdate = normalizedBuild > 0 && normalizedBuild < minSupportedBuild
+    const updateRequired = forceUpdate || normalizedBuild <= 0 || needsNewAppFile(req, normalizedBuild, latestBuild, envWins ? undefined : latest.runtimeVersion)
 
     if (req.user?.id && normalizedBuild > 0) {
       try {

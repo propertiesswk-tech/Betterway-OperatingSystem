@@ -268,7 +268,7 @@ export async function fillPeople(m: Maker): Promise<void> {
     for (const [seat, model, os, status] of [['BW-007', 'Galaxy S24', 'Android 16', 'Trusted'], ['BW-003', 'Pixel 9', 'Android 16', 'Trusted'], ['BW-008', 'Redmi Note 13', 'Android 15', 'Trusted'], ['BW-004', 'iPhone 16', 'iOS 20', 'Trusted']] as const) {
       q.run(
         `INSERT INTO mobile_devices(user_id, employee_id, device_id, device_name, platform, model, manufacturer, os_version, app_version, status, last_seen_at, registered_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-        users[seat]!.id, users[seat]!.emp, `demo-${seat}`, `${users[seat]!.name.split(' ')[0]}'s ${model}`, os.split(' ')[0]!.toLowerCase(), model, model.split(' ')[0], os, '4.15.0', status, at, m.at(-60),
+        users[seat]!.id, users[seat]!.emp, `demo-${seat}`, `${users[seat]!.name.split(' ')[0]}'s ${model}`, os.split(' ')[0]!.toLowerCase(), model, model.split(' ')[0], os, '4.16.0', status, at, m.at(-60),
       )
     }
     for (const [seat, ok, days] of [['BW-007', 1, 0], ['BW-003', 1, 0], ['BW-008', 0, 0], ['BW-008', 1, 0], ['BW-005', 1, -1]] as const) {

@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { Platform } from 'react-native';
 
 import {
@@ -11,15 +12,13 @@ import {
 import { secure } from './secure';
 
 const K_API_BASE_URL = 'bw.apiBaseUrl';
-const DEFAULT_APP_BUILD = 63;
-const DEFAULT_APP_VERSION = '4.12.0';
 
 /** The build this install runs (Android versionCode). The server compares it with the latest release. */
 export function getAppBuildNumber(): number {
   const cfg = Constants.expoConfig;
   const raw = cfg?.android?.versionCode;
   const n = Number(raw);
-  return Number.isInteger(n) && n > 0 ? n : DEFAULT_APP_BUILD;
+  return Number.isInteger(n) && n > 0 ? n : 0;
 }
 
 /** Headers every request to the Betterway OS server carries: native client, app build and version. */
@@ -28,8 +27,10 @@ export function nativeClientHeaders(): Record<string, string> {
   return {
     'X-BW-Client': 'native',
     'X-BW-App-Build': String(build),
-    'X-BW-App-Version': String(Constants.expoConfig?.version ?? DEFAULT_APP_VERSION),
+    'X-BW-App-Version': String(Constants.expoConfig?.version ?? ''),
     'X-BW-App-Platform': 'android',
+    // Which native parts this app has: with the same ones as the newest app file, no install is needed.
+    ...(Updates.isEnabled && Updates.runtimeVersion ? { 'X-BW-App-Runtime': Updates.runtimeVersion } : {}),
   };
 }
 

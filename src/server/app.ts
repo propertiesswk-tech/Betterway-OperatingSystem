@@ -53,6 +53,7 @@ import { syncRoutes } from './routes/sync'
 import { layoutRoutes } from './routes/layout'
 import { adminRoutes } from './routes/admin'
 import { appDownloadRoutes } from './routes/app-download'
+import { appUpdateRoutes } from './routes/app-updates'
 import { ownerHomeRoutes } from './routes/owner-home'
 import { ownerSuiteRoutes } from './routes/owner-suite'
 import { bwOpsRoutes } from './routes/bw-ops'
@@ -565,7 +566,7 @@ export async function buildApp(
         reply.header('Access-Control-Allow-Methods', 'GET, HEAD, POST, PATCH, PUT, DELETE, OPTIONS')
         reply.header(
           'Access-Control-Allow-Headers',
-          'Content-Type, Authorization, X-BW-Client, X-BW-App, X-BW-App-Platform, X-BW-Session, X-BW-App-Build, X-BW-App-Version, X-BW-Live-Service, X-BW-Live-Push-Token, X-Betterway-Signature, X-Betterway-Timestamp, X-Betterway-Edge-Secret, X-Betterway-Origin-Secret, X-Betterway-Client-IP, X-Betterway-Relay-TS, X-Betterway-Relay-Sig, X-Hikvision-Signature, X-Webhook-Secret, X-Cron-Secret',
+          'Content-Type, Authorization, X-BW-Client, X-BW-App, X-BW-App-Platform, X-BW-Session, X-BW-App-Build, X-BW-App-Version, X-BW-App-Runtime, X-BW-Live-Service, X-BW-Live-Push-Token, X-Betterway-Signature, X-Betterway-Timestamp, X-Betterway-Edge-Secret, X-Betterway-Origin-Secret, X-Betterway-Client-IP, X-Betterway-Relay-TS, X-Betterway-Relay-Sig, X-Hikvision-Signature, X-Webhook-Secret, X-Cron-Secret',
         )
         reply.header('Access-Control-Expose-Headers', 'Content-Disposition')
         if (req.method === 'OPTIONS') {
@@ -781,6 +782,7 @@ export async function buildApp(
   await app.register(layoutRoutes)
   await app.register(adminRoutes)
   await app.register(appDownloadRoutes)
+  await app.register(appUpdateRoutes)
   await app.register(ownerHomeRoutes)
   await app.register(ownerSuiteRoutes)
   await app.register(bwOpsRoutes)

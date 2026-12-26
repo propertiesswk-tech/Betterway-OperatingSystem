@@ -13,6 +13,7 @@ import { Icon } from '@/components/icon';
 import { Button, Field, Txt } from '@/components/ui';
 import { errorText } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { useAutoUpdate } from '@/lib/auto-update';
 import { FONT_FILES, space, useTheme } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -123,6 +124,7 @@ function Gate() {
   const { status, locked, mustChangePassword } = useAuth();
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const segments = useSegments();
+  useAutoUpdate();
   const ready = (fontsLoaded || Boolean(fontError)) && status !== 'loading';
   useNotificationRouting(status === 'signedIn' && !locked);
 

@@ -15,11 +15,11 @@ import { useLiveConnected } from '@/lib/live';
 import { deliveryHealth, registerForPush, type DeliveryHealth } from '@/lib/push';
 import { Brand, space, useTheme } from '@/lib/theme';
 
-/** Displays "Version 1.3.6 (build 15)" so staff and IT can verify the installed Betterway Inside build. */
+/** Displays "Version 1.4.0 (build 16)" so staff and IT can verify the installed Betterway Inside build. */
 function appVersionText(): string {
   const cfg = Constants.expoConfig;
-  const version = cfg?.version ?? '1.3.6';
-  const build = Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 9;
+  const version = cfg?.version ?? '';
+  const build = Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode;
   return `Version ${version}${build ? ` (build ${build})` : ''}`;
 }
 
