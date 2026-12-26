@@ -105,6 +105,10 @@ assert.equal((await post({ 'x-betterway-timestamp': now, 'x-betterway-signature'
 assert.equal((await post({ 'x-betterway-timestamp': '1700000000', 'x-betterway-signature': sign(SECRET, '1700000000') })).statusCode, 401, 'with an old signature')
 assert.equal((await post({ 'x-betterway-timestamp': now, 'x-betterway-signature': sign(SECRET, now, '{}') })).statusCode, 401, 'with the signature of something else')
 await assert.rejects(publish({ ...quiet, secret: 'guess', dir: first }), /401/)
+process.env.BW_APP_UPDATE_SECRET = 'a-secret-only-the-build-knows'
+await assert.rejects(publish({ ...quiet, dir: first }), /401/, 'the secret the website also knows no longer counts')
+await publish({ ...quiet, secret: 'a-secret-only-the-build-knows', dir: first })
+delete process.env.BW_APP_UPDATE_SECRET
 const damaged = 'c'.repeat(64)
 const put = await app.inject({ method: 'PUT', url: `/api/v1/public/app-updates/mobile/files/${damaged}`, headers: { 'content-type': 'application/vnd.betterway.update-file', 'x-betterway-timestamp': now, 'x-betterway-signature': `sha256=${crypto.createHmac('sha256', SECRET).update(['file', 'mobile', damaged, now].join('|')).digest('hex')}` }, payload: 'x' })
 assert.equal(put.statusCode, 400, 'a file damaged on the way is refused')

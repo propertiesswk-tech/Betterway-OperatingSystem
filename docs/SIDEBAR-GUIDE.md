@@ -122,7 +122,7 @@ Running the company after the pipeline: approvals, reports, calendar, communicat
 | Desk | What you do there | Why it is needed |
 |---|---|---|
 | **Company Settings** | Company details, work hours, HR and VAT policies. | The values every other desk uses, such as office hours and VAT details. |
-| **Staff Accounts** | Staff logins, roles and passwords. Only Owners can change them; Office Admin can look. | Creates and removes staff access. |
+| **Staff Accounts** | Staff logins, roles and passwords. Only Owners can change them; Office Admin can look. Owners also switch the demo account on and off here. | Creates and removes staff access. |
 | **Roles & Access** | What each department and role can open. Read only: access is fixed in the code. | Shows who sees which desk. To change a person's access, change their role in Staff Accounts. |
 | **Integrations** | The AI assistant, Google Workspace, Meta lead forms, e-signature and bank rate feeds. Outgoing email and video calls are set on the server by IT. | Connects the outside services the desks rely on. |
 | **Change the Layout** | Rename or hide desks, sections, form fields and columns. Not for advisors; only Owners and Office Admin publish for all staff. | Lets the company adjust the screens without code changes. |

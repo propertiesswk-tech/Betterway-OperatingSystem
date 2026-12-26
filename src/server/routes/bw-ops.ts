@@ -140,6 +140,8 @@ export const bwOpsRoutes: FastifyPluginAsync = async app => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners can finalize withdrawal & clawback requests')
     const id = idOf((req.params as { id: string }).id)
     const b = body<{ decision?: 'APPROVED' | 'REJECTED'; note?: string }>(req)
+    if (b.decision !== 'APPROVED' && b.decision !== 'REJECTED') throw bad('decision must be APPROVED or REJECTED')
+    if (!q.get(`SELECT id FROM deal_withdrawals WHERE id = ? AND deleted_at IS NULL`, id)) throw bad('Withdrawal request not found')
     const nextStatus = b.decision === 'REJECTED' ? 'Rejected' : 'Approved by Owner'
     q.run(
       `UPDATE deal_withdrawals SET status = ?, owner_approved_by = ?, owner_approved_at = ?, notes = COALESCE(?, notes), updated_at = ? WHERE id = ?`,
@@ -166,7 +168,8 @@ export const bwOpsRoutes: FastifyPluginAsync = async app => {
     const row = q.get<any>(`SELECT * FROM master_change_requests WHERE id = ? AND deleted_at IS NULL`, id)
     if (!row) throw bad('Master Log request not found')
     const b = body<{ decision?: 'APPROVED' | 'REJECTED'; note?: string }>(req)
-    const approved = b.decision !== 'REJECTED'
+    if (b.decision !== 'APPROVED' && b.decision !== 'REJECTED') throw bad('decision must be APPROVED or REJECTED')
+    const approved = b.decision === 'APPROVED'
 
     if (approved) {
       const def = getDef(row.entity)

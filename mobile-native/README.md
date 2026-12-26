@@ -40,7 +40,7 @@ The full description of every screen is in [docs/MOBILE-APP.md](../docs/MOBILE-A
 - **12 UAE CBUAE Calculators + Quick Quote:** Byte-locked math engine in `src/lib/shared/` (`types.ts`, `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, `workflow.ts`, `desk.ts`) kept byte-for-byte identical to `src/shared/mortgage/`.
 - **Dual-Owner Biometric Approvals (`/approval/[id]`):** Biometric confirmation with 1-of-2 and 2-of-2 Dual-Owner status tracking.
 - **Field Operations & Governance:** Geofenced reception QR & office Wi-Fi check-in, field duty GPS & SOS, field reports, daily close, letter studio, multi-page scan to PDF, mortgage glossary, unified search, and Office suite (Home Board, Notes, Invoices, Commissions, Warnings).
-- **Live Update Banner (`src/lib/update.ts`):** Polls `/api/v1/mobile/update-status` with `X-BW-Client: native` and `X-BW-App-Build: 68`. Downloads come only from `https://os.betterwaymortgages.ae`. The words of the update message are in `src/shared/app-release-notes.ts` in the OS, one text for each version.
+- **Live Update Banner (`src/lib/update.ts`):** Polls `/api/v1/mobile/update-status` with `X-BW-Client: native` and `X-BW-App-Build: 69`. Downloads come only from `https://os.betterwaymortgages.ae`. The words of the update message are in `src/shared/app-release-notes.ts` in the OS, one text for each version.
 
 ## Local Development & Verification
 

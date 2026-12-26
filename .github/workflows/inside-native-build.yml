@@ -292,7 +292,7 @@ jobs:
       - name: Send the update to Betterway OS
         env:
           BW_OS_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
-          WEBHOOK_SECRET: ${{ secrets.BW_CMS_REVALIDATE_SECRET || secrets.BW_INTAKE_HMAC_SECRET }}
+          WEBHOOK_SECRET: ${{ secrets.BW_APP_UPDATE_SECRET || secrets.BW_CMS_REVALIDATE_SECRET || secrets.BW_INTAKE_HMAC_SECRET }}
         run: |
           if [ "$EXPO_PUBLIC_API_URL" != "$BW_OS_URL" ]; then
             echo "::notice::This build talks to another server, so it is not sent to the phones."

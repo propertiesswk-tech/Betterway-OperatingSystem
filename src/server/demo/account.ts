@@ -3,7 +3,7 @@
 // It is a database of its own, in this server's memory, never the company's PostgreSQL. What a visitor does in it is
 // gone when the demo starts again: once a day when nobody uses it, on "Start again", and with every new server.
 // Nothing leaves it: no e-mail, message, call, push, AI provider, cloud storage or bank website (isDemoWorkspace()).
-// It is off until an Owner switches it on in Settings › Demo Account, or DEMO_ENABLED=true and DEMO_PASSWORD are set.
+// It is off until an Owner switches it on under Staff Accounts, or DEMO_ENABLED=true and DEMO_PASSWORD are set.
 import { AsyncLocalStorage } from 'node:async_hooks'
 import crypto from 'node:crypto'
 import fs from 'node:fs'

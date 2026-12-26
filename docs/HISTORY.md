@@ -6,6 +6,24 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Small changes reach everyone by themselves:**
+  - **Web and iPhone** (`src/web/lib/autoUpdate.ts`): every answer of the server names its version (`X-BW-Build`). When it changes, the page loads the new version when another page is opened, when the app was in the background or after a pause. Never while something typed is not saved, during a call or while something is being sent. Nobody is asked. A page file that no longer exists after a release reloads once by itself.
+  - **Android** (`src/server/lib/app-updates.ts`, `src/server/routes/app-updates.ts`, `scripts/publish-app-update.mjs`): both apps fetch small updates from Betterway OS (`GET /api/v1/public/app-updates/:channel`) and use them at the next start, or after ten minutes away. A new app file is built and asked for only when the native parts changed, and the message comes once for each version.
+  - **Betterway OS 4.16.0 (build 69)** and **Betterway Inside 1.4.0 (build 16)** are the first versions that can do this. They must be installed once by hand.
+  - **New setting, optional:** `BW_APP_UPDATE_SECRET` signs the small updates with a value of their own. Without it the release secret is used.
+- **A demo account with every feature:**
+  - One sign-in opens an invented company with nine people and data on every desk. *Try everything* (`/demo-guide`, `src/shared/demo-guide.ts`) has 116 situations: each opens the right page as the right person, with the steps on top. It works in the web app and in both phone apps.
+  - It has its own database in the server's memory (`src/server/demo/`). It never reads or writes the company's data and sends nothing out: no e-mail, message, call, notification, AI request or file. It starts again once a day while nobody uses it, and with *Start again*.
+  - **Off by default.** An Owner switches it on under *Staff Accounts* with a password of 12 or more characters, or the server does with `DEMO_ENABLED=true` and `DEMO_PASSWORD`.
+- **Faults corrected:**
+  - **Totals:** invoices, bills, quotes, receipts and payments saved from the record pages kept the total 0. The totals are now worked out on the server (`src/server/domain/money-records.ts`). Older records are corrected once when the server starts, so figures in Finance change.
+  - **Field visits on the web** (`src/web/lib/place.ts`): the page saved an invented place when the browser gave none, and said that an SOS was sent when it was not. It now uses the real place or says that there is none, and shows when an SOS failed. Web visits saved before this may show a wrong place.
+  - **Names on the map** were put into the page as code. They are now shown as text.
+  - **Record pages and lists** show names, choices, groups and amounts in place of codes and numbers. Deleting asks first.
+  - **Notices** that led to a page that does not exist now open one.
+  - A fault on one page no longer closes the whole app.
+  - A request without a clear *Approve* or *Reject* no longer counts as approved (`/api/bw-ops/withdrawals/:id/decide`, `/api/bw-ops/master-log/:id/decide`).
+  - **Tests:** `tests/web-updates.ts`, `tests/app-updates.ts`, `tests/demo-account.ts`, `tests/money-records.ts`, `tests/page-links.ts`.
 - **Only mine, numbered pages and an arrow back to the top, on every list:**
   - **Cold Calling** (`/cold-calling`): *All*, *My numbers* and *My team’s numbers* for everyone who sees more than their own numbers. The counts, the names of the lists and the search follow the choice (`GET /api/v1/cold-calling?whose=mine|team&size=50`). It works within `src/server/domain/call-scope.ts`, so nobody sees more than before.
   - **The same choice** (`src/web/components/staff/whose.tsx`) on Leads, All Mortgage Cases, Bank Statement Check, Mortgage Applications, Client Documents, Approval to Payout and all record lists whose records belong to a person. It stays in the address (`?show=mine`, `?show=team`). Record lists also have a filter for the status, and *Export CSV* downloads what is filtered.

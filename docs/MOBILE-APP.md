@@ -63,6 +63,8 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
 - **App icons:** Both apps use the Betterway brand kit marks: the "b with house" for OS and the calling mark for Inside. `scripts/build-app-icons.mjs` renders every launcher, adaptive, splash, notification and web icon from `mobile-native/assets/brand/kit/`.
 - **Byte-Identical Mortgage Math (`src/lib/shared/`):** `types.ts`, `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, `workflow.ts`, and `desk.ts` remain byte-for-byte identical to `src/shared/mortgage/` (enforced in CI by `tests/mobile-native-parity.ts`).
 - **Update Detection:** Sends `X-BW-Client: native` and `X-BW-App-Build` (the Android `versionCode`, 69 in 4.16.0), and asks `GET /api/v1/mobile/update-status` (Home banner) and `/api/v1/public/mobile-release` (Apps screen). Both give the same latest version, and the download link is always `https://os.betterwaymortgages.ae/api/public/app/apk` (section 3). The text of the update message is in `src/shared/app-release-notes.ts`, one for each version: **write it when you change the version number.** `tests/batch-d-social-and-apps.ts` fails if it is missing.
+- **Small updates** arrive without any message (section 3). The message about a new version comes once for each version, and only when the phone needs a new app file.
+- **Demo account (`demo.tsx`, `src/components/demo-bar.tsx`, `src/lib/demo.ts`):** signed in with the demo e-mail, the app shows a line under every page with the person one is, the scenarios and the steps. The same in Betterway Inside.
 - **Legal pages:** *Privacy policy* and *Terms and copyright* open from the *Me* screen.
 - **Store Checklist:** See [`mobile-native/LAUNCH.md`](../mobile-native/LAUNCH.md).
 
@@ -86,7 +88,13 @@ Betterway Mortgages distributes two dedicated native Android apps built on **Exp
 1. **Betterway OS (`mobile-android.yml`):** Runs on `CI` completion on `main`, matching branch pushes, or `workflow_dispatch`. Uses `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, and optional `GOOGLE_SERVICES_JSON_BASE64`. Publishes the `mobile-latest` release, sends the app file to `PUT /api/v1/public/mobile-release/file` and announces it with `POST /api/v1/public/mobile-release`.
 2. **Betterway Inside (`inside-native-build.yml`):** Builds `mobile-inside/` APK + Play Store AAB with Gradle, publishes the `inside-latest` release, and sends the file and the announcement to `/api/v1/public/inside-release` in the same way.
 3. **Handing the app out:** The server checks the signature (`BW_CMS_REVALIDATE_SECRET`, or `BW_INTAKE_HMAC_SECRET`) and the file's checksum, keeps the file in the company's private storage and serves it from `/get-app` and `/get-inside`. If a build could not send its file, the server fetches it from the release store once; when the repository is private this needs `BW_GITHUB_TOKEN`. Phones never see the release store.
-4. **New version:** raise `version` and `android.versionCode` in the app's `app.json`, and `APP_VERSION` and `APP_BUILD` in its workflow, together.
+4. **Small updates (`publish-update` job, `scripts/publish-app-update.mjs`):** after a change on `main` the build sends the app to the server as a small update. If nothing in the app changed, the server ignores it. The phones ask `GET /api/v1/public/app-updates/mobile` (or `/inside`) when they open and every 15 minutes, download only changed files and use them at the next start, or when the person comes back after ten minutes. Never with text half written, in a call or while a page opens from a notification.
+   - **Native parts:** the build makes a fingerprint of everything in the app that is not JavaScript (`fingerprint.config.js`) and stores it as `BW_RUNTIME_VERSION`. A phone gets only updates made for its own native parts.
+   - **A new app file** is built only when that fingerprint changed, and only then are people asked to install one. A new permission, native package, icon or Expo version changes it. Text, screens and calculations do not.
+   - **Only Firebase or signing changed:** the fingerprint does not see secrets. Run the workflow by hand (*Run workflow*), and raise `BW_MOBILE_MIN_BUILD` on the server if everyone must install the new Betterway OS file.
+   - **Signature:** `BW_APP_UPDATE_SECRET`, or the release secret when it is not set. The server keeps the last two updates for each of the last four sets of native parts.
+   - **Undo a bad update:** undo the change on `main`. The next build sends the earlier code as a new update.
+5. **New version:** raise `version` and `android.versionCode` in the app's `app.json`, and `APP_VERSION` and `APP_BUILD` in its workflow, together.
 
 Local verification from repository root:
 

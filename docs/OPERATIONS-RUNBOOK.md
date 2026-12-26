@@ -12,6 +12,8 @@ For the **IT & Marketing**, **Office Admin** and **Co-Owner** roles. The live sy
 
 Database changes run by themselves when the new version starts (`src/server/schema.ts`). They only add; going back to an older version does not undo them.
 
+**Nobody has to do anything for small changes.** The web app, iPhone included, loads the new version by itself. The Android apps fetch it at the next start. People are asked to install a new app file only when its native parts changed ([MOBILE-APP.md](MOBILE-APP.md), section 3).
+
 **Phone apps** are built after `CI` passes on `main` (Betterway OS) and when `mobile-inside/` changes (Betterway Inside). See section 7.
 
 ---
@@ -42,6 +44,7 @@ curl -fsS https://os.betterwaymortgages.ae/api/health
 | `BW_CLOUDFLARE_EDGE_SECRET` | Cloudflare Worker `betterway-os-edge` (the system is closed until both match) |
 | `BW_INTAKE_HMAC_SECRET` | The public website |
 | `BW_CMS_REVALIDATE_SECRET` | GitHub repository secrets (app builds) |
+| `BW_APP_UPDATE_SECRET` (optional) | GitHub repository secrets. Set both sides, or neither: small app updates stop while they differ |
 | `BW_HIKVISION_HMAC_SECRET` | The door relay on the reception PC |
 | `BW_BANK_MAIL_WEBHOOK_SECRET` | The mail rule that forwards bank replies |
 | `BW_SESSION_SECRET`, `BW_CLIENT_PORTAL_SECRET`, `BW_PARTNER_PORTAL_SECRET` | Nowhere. Clients and partners must sign in again |
@@ -60,6 +63,15 @@ Only an **Owner** can create a staff account, change a role, switch an account o
 - **An Owner forgot their password:** the other Owner sets a new one, or use *Forgot password*.
 
 The password variables (`OWNER_PASSWORD`, `ADMIN_PASSWORD` and so on) work only when an account is first created. Changing them later does **not** reset an existing account.
+
+### The demo account
+
+For showing the system or practising. It is an invented company with its own data; nothing in it touches real clients, and nothing is sent.
+
+1. *Settings › Staff Accounts* → **Demo account** (Owners only) → type a password of 12 or more characters → *Switch the demo on*.
+2. Sign in with `demo@betterwaymortgages.ae` and that password, on the web or in either phone app. *Try everything* lists all situations.
+3. *Start again* brings the first data back, for everyone who is in the demo at that moment. It also starts again once a day while nobody uses it, and with every new version of the server.
+4. Switch it off when it is no longer needed. Everyone in the demo is signed out at once.
 
 ---
 
@@ -124,6 +136,8 @@ The workbook is a readable copy of the data, not a full database copy. For a ful
 
 - Staff download from `https://os.betterwaymortgages.ae/get-app` (Betterway OS) and `/get-inside` (Betterway Inside). The old address `download.betterwaymortgages.ae` leads to the same page.
 - Each build sends its file to the server (signed with `BW_CMS_REVALIDATE_SECRET`, or `BW_INTAKE_HMAC_SECRET` when that is not set). The server keeps it in the company's private storage. As a second way, the server fetches the file from the code repository.
+- Small updates go the same way, without a new file. If phones do not get them: open *Actions* and look at the job **publish-update**. An answer `401` means that the secret on GitHub and on the server differ.
+- Versions before Betterway OS 4.16.0 and Betterway Inside 1.4.0 cannot update by themselves. They need one last download.
 - **Before the code repository becomes private:**
   1. Set `BW_GITHUB_TOKEN` on the server: a fine-grained token with *Contents: read* for this repository only.
   2. Put the current version live.

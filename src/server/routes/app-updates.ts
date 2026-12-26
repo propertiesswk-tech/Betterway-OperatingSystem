@@ -17,9 +17,15 @@ function channelOf(req: FastifyRequest): AppChannel {
   return c
 }
 
-/** Only the build may send updates: HMAC-SHA256 of "what|channel|check|unix time" with the release secret, for ten minutes. */
+/**
+ * What is sent here runs on every phone, and the website knows the release secret too. So once BW_APP_UPDATE_SECRET is
+ * set, only that one counts.
+ */
+const updateSecret = () => (process.env.BW_APP_UPDATE_SECRET ?? '').trim() || webhookSecret()
+
+/** Only the build may send updates: HMAC-SHA256 of "what|channel|check|unix time" with that secret, for ten minutes. */
 function assertFromBuild(req: FastifyRequest, what: string, check: string): void {
-  const secret = webhookSecret()
+  const secret = updateSecret()
   const ts = String(req.headers['x-betterway-timestamp'] ?? '')
   const expected = `sha256=${crypto.createHmac('sha256', secret || crypto.randomBytes(32)).update([what, channelOf(req), check, ts].join('|')).digest('hex')}`
   const fresh = /^\d{10}$/.test(ts) && Math.abs(Date.now() / 1000 - Number(ts)) < 600

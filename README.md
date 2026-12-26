@@ -30,14 +30,14 @@ npm start                         # runs the built version on http://0.0.0.0:808
 Tests:
 
 ```bash
-npm test                          # all 43 test suites (same as npm run test:all)
+npm test                          # all 55 test suites (same as npm run test:all)
 npm run test:audit                # only the check for other companies' names and dead paths
 npm run test:e2e                  # browser test of the web app
 RUN_PLAYWRIGHT=1 npm test         # all suites, then both browser tests
 npx tsx tests/hr-desk.ts          # one suite on its own
 ```
 
-The list of all suites is in `tests/run-all.mjs`. CI (`.github/workflows/ci.yml`) runs a shorter list: the 17 suites in `tests/run-all.sh`, the browser test, and the database suites on PostgreSQL 16. Run `npm test` before you merge, because CI does not cover the other suites.
+The list of all suites is in `tests/run-all.mjs`. CI (`.github/workflows/ci.yml`) runs a shorter list: the 19 suites in `tests/run-all.sh`, the browser test, and the database suites on PostgreSQL 16. Run `npm test` before you merge, because CI does not cover the other suites.
 
 > **First passwords in production:** `src/server/seed.ts` never sets a shared default password when `NODE_ENV=production`. Set `BW_DEFAULT_STAFF_PASSWORD` (12 or more characters) or one password per role (`OWNER_PASSWORD`, `OWNER2_PASSWORD`, `ADMIN_PASSWORD` and so on), or let the first start create a one-time password for each new account. One-time passwords are printed once in the server log and must be changed at first sign-in. These variables are read only when an account is first created.
 

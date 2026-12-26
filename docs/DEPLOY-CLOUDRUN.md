@@ -21,7 +21,7 @@ PostgreSQL (schema "betterway") + private file storage
 
 ## 1. How a Change Goes Live
 
-1. Work on a branch and open a pull request. `CI` runs type checks, the build, the 14 main test suites, the browser test and the PostgreSQL tests. Run `npm test` yourself first: it runs all 40.
+1. Work on a branch and open a pull request. `CI` runs type checks, the build, the main test suites, the browser test and the PostgreSQL tests. Run `npm test` yourself first: it runs all 55.
 2. Merge to `main`. `CI` runs again on `main`.
 3. When it passes, **Deploy to Google Cloud Run** (`.github/workflows/deploy-cloudrun.yml`) starts by itself. Google Cloud Build builds the `Dockerfile` and the new version replaces the old one.
 4. The workflow then opens `https://os.betterwaymortgages.ae/api/health`. If there is no answer after about a minute, the run is marked as failed.
@@ -64,6 +64,7 @@ The deploy service account needs *Cloud Run Admin*, *Service Account User* (on t
 | Memory 2 GB or more | PDF files are made with a built-in browser |
 | `BW_GITHUB_TOKEN` | Read-only token (Contents: read, this repository only). Needed to fetch the phone app files once the repository is private |
 | `BW_CMS_REVALIDATE_SECRET` | Lets the app builds announce a new version. The same value must be a GitHub secret. Cloud Run refuses requests over 32 MB, so the app files themselves are fetched by the server on the first download |
+| `BW_APP_UPDATE_SECRET` (optional, recommended) | Signs the small app updates with a value of their own. The same value must be a GitHub secret |
 
 ---
 
