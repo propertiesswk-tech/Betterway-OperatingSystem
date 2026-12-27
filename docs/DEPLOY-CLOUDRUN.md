@@ -65,6 +65,7 @@ The deploy service account needs *Cloud Run Admin*, *Service Account User* (on t
 | `BW_GITHUB_TOKEN` | Read-only token (Contents: read, this repository only). Needed to fetch the phone app files once the repository is private |
 | `BW_CMS_REVALIDATE_SECRET` | Lets the app builds announce a new version. The same value must be a GitHub secret. Cloud Run refuses requests over 32 MB, so the app files themselves are fetched by the server on the first download |
 | `BW_APP_UPDATE_SECRET` (optional, recommended) | Signs the small app updates with a value of their own. The same value must be a GitHub secret |
+| `DEMO_ENABLED`, `DEMO_PASSWORD` (optional) | Switch the demo account on from the server, with a password of 12 or more characters. Not needed when an Owner switches it on under *Staff Accounts* |
 
 ---
 
