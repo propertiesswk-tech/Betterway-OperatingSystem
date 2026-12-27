@@ -6,6 +6,16 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Everybody changes their own photo, and every card and post can be edited:**
+  - **Photo:** press the camera on your photo in the menu, on Home, in *My Profile*, in Betterway Inside, or under *Me* and *You* in the phone apps. Move and zoom until the face is in the middle, then save. HR, the Office Admin and the Owners do the same for others in *Staff* and *Staff Accounts*; the person gets a message. The photo of an Owner is changed by the Owners. It is new at once in the menu, the lists, the badge, the cards, the page behind the code and both apps. The replaced photo is deleted.
+  - **Cards, badge, banners, posts, flyer and signature** (`/digital-cards`, *Cards and pictures* in the app): *Edit* changes the words, an extra line, the picture and what is shown, with the result next to it. Before, changed words were gone after a reload. Now they are saved once (`src/server/domain/card-designs.ts`), so the web, the app, the ZIP file and the files for the printer are the same. *Back to the Betterway design* undoes it. The logo, the company name, the licence line and, on the badge, photo and staff number always stay.
+  - **Partners** in the Betterway Hub (*Cards & social posts*) keep their words, picture and contact line too.
+  - **Betterway Inside** shows the photo next to every name, in chats, calls and lists. Partners who are invited there see the first letters only.
+  - **New routes:** `GET|POST|DELETE /api/v1/staff-photo/:user` (`me` or the account number), `PUT|DELETE /api/v1/brand-kit/:slug/designs/:design`, `POST /api/v1/brand-kit/:slug/designs/:design/picture`, `GET /api/v1/public/signature-photo/:slug.png`, `PUT|DELETE /api/v1/partner-portal/designs/:design`, `POST /api/v1/partner-portal/designs/:design/picture`, `PUT /api/v1/partner-portal/designs/contact`.
+  - **Database:** table `card_designs` (migration `037_card_designs`). A picture that was sent and never saved is deleted after a day.
+  - **Fault corrected:** a photo that came with the system was also shown for somebody else with the same first name in the e-mail address, also for the invented people of the demo account. Now the family name has to fit (`src/shared/portrait-match.ts`), and the demo account has drawn photos only.
+  - **Native parts:** Betterway Inside 1.4.0 now contains the photo picker (`expo-image-picker`), so it needs the app file of this version.
+  - **Tests:** `tests/brand-kit.ts`, `tests/demo-account.ts`.
 - **Check-in and visits that cannot be faked easily:**
   - **Check In** (`/check-in`, the app's *Check in*): a live photo with a hand sign the server asks for, the place and the person's own phone. It counts at once with the changing reception code from the app, or on the office internet. Everything else is *Waiting for approval* and does not count for attendance or salary until somebody approves it. The time stays the time it was sent.
   - **Bank & Client Visits** (`/field-duty`): start with the place, *I have arrived* with a live photo, finish with the result. A visit without a photo, with impossible travel or with less than two minutes at the place goes to the manager. Forgotten visits are closed in the evening. SOS works without a visit and without a location.
@@ -22,7 +32,7 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
   - **Betterway OS 4.16.0 (build 69)** and **Betterway Inside 1.4.0 (build 16)** are the first versions that can do this. They must be installed once by hand.
   - **New setting, optional:** `BW_APP_UPDATE_SECRET` signs the small updates with a value of their own. Without it the release secret is used.
 - **A demo account with every feature:**
-  - One sign-in opens an invented company with nine people and data on every desk. *Try everything* (`/demo-guide`, `src/shared/demo-guide.ts`) has 121 situations: each opens the right page as the right person, with the steps on top. It works in the web app and in both phone apps.
+  - One sign-in opens an invented company with nine people and data on every desk. *Try everything* (`/demo-guide`, `src/shared/demo-guide.ts`) has 123 situations: each opens the right page as the right person, with the steps on top. It works in the web app and in both phone apps.
   - It has its own database in the server's memory (`src/server/demo/`). It never reads or writes the company's data and sends nothing out: no e-mail, message, call, notification, AI request or file. It starts again once a day while nobody uses it, and with *Start again*.
   - **Off by default.** An Owner switches it on under *Staff Accounts* with a password of 12 or more characters, or the server does with `DEMO_ENABLED=true` and `DEMO_PASSWORD`.
 - **Faults corrected:**

@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EditableAvatar } from '@/components/editable-avatar';
 import {
   SirenActionCapsule,
   SirenAttributeStrip,
@@ -10,7 +11,7 @@ import {
   SirenMedallionSheet,
 } from '@/components/siren-ui';
 import { TaskRow } from '@/components/task-row';
-import { Avatar, Button, Card, Divider, EmptyState, SectionHeader } from '@/components/ui';
+import { Button, Card, Divider, EmptyState, SectionHeader } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { dmChannel } from '@/lib/channels';
 import { space, useTheme } from '@/lib/theme';
@@ -64,7 +65,7 @@ export default function StaffDetail() {
 
         <View style={{ paddingHorizontal: space.md }}>
           <SirenMedallionSheet
-            medallion={<Avatar name={m.name} initials={m.initials} url={m.avatarUrl} size={66} online={m.checkedInToday} />}
+            medallion={<EditableAvatar userId={m.userId} name={m.name} initials={m.initials} url={m.avatarUrl} size={66} online={m.checkedInToday} />}
             title={m.name}
             subtitle={m.designation}
             tags={[

@@ -79,7 +79,7 @@ try {
 
     // 3. One can be every person, and tokens do not cross over.
     let token = first.json().token as string
-    const call = (method: 'GET' | 'POST' | 'PUT', url: string, t = token, payload?: object) => app.inject({ method, url, headers: { authorization: `Bearer ${t}`, 'x-bw-client': 'native' }, payload })
+    const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, t = token, payload?: object) => app.inject({ method, url, headers: { authorization: `Bearer ${t}`, 'x-bw-client': 'native' }, payload })
     const guide = (await call('GET', '/api/demo/guide')).json()
     assert.equal(guide.people.length, 9)
     const tokens: Record<string, string> = {}
@@ -183,9 +183,23 @@ try {
     }
     assert.deepEqual(problems, [], 'scenarios that do not work')
 
+    // Photos: drawn ones only, open without a sign-in as the phone apps need it, and never the photo of a real colleague.
+    const photos = (await call('GET', '/api/inside/bootstrap')).json().photos as Record<string, string>
+    assert.equal(Object.keys(photos).length, 8, 'everybody but the person of the scenario has a photo')
+    for (const p of Object.values(photos)) {
+      assert.match(p, /^\/api\/v1\/public\/staff-photo\/[a-f0-9]{32}\.jpg$/, 'no photo that came with the system')
+      assert.equal((await app.inject({ method: 'GET', url: p })).statusCode, 200, 'the apps load a picture without the sign-in')
+    }
+    const meta = (await call('GET', '/api/meta')).json()
+    assert.deepEqual(meta.staffPortraitSlugs, [])
+    const mine = (await call('GET', '/api/v1/staff-photo/me', tokens['BW-008'])).json().photo
+    assert.equal((await call('DELETE', '/api/v1/staff-photo/me', tokens['BW-008'])).statusCode, 200)
+
     // 6. Start again brings everything back.
     assert.equal((await call('POST', '/api/demo/start-again', tokens['BW-007'])).statusCode, 200)
     const again = app.demo.current()!
+    assert.equal((await call('GET', '/api/v1/staff-photo/me', tokens['BW-008'])).json().photo, mine)
+    assert.equal((await app.inject({ method: 'GET', url: mine })).statusCode, 200, 'a removed photo is there again')
     assert.equal(runInDb(again, () => q.val(`SELECT COUNT(*) FROM leads WHERE company = 'Only In The Demo'`)), 0)
 
     // 7. Nothing of this touched the real system, and switching off ends every demo session.

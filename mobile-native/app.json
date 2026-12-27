@@ -106,8 +106,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Attach photos to cases, tasks and enquiries.",
-          "cameraPermission": "Photograph documents to attach to cases, tasks and enquiries."
+          "photosPermission": "Attach photos to cases, tasks and enquiries, and choose your profile photo.",
+          "cameraPermission": "Photograph documents for cases, tasks and enquiries, and take your profile photo."
         }
       ],
       [

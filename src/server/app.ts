@@ -857,7 +857,7 @@ export async function buildApp(
         // A file in assets/ has its content in its name, so it never changes; every other file is asked for again.
         if (file.startsWith(path.join(staticRoot, 'assets') + path.sep)) res.header('Cache-Control', 'public, max-age=31536000, immutable')
         else if (file.endsWith('.html') || file.endsWith(`${path.sep}sw.js`)) res.header('Cache-Control', 'no-cache')
-        if (file.startsWith(path.join(staticRoot, 'brand') + path.sep)) res.header('Cross-Origin-Resource-Policy', 'cross-origin')
+        if (['brand', 'staff'].some(d => file.startsWith(path.join(staticRoot, d) + path.sep))) res.header('Cross-Origin-Resource-Policy', 'cross-origin')
       },
     })
 

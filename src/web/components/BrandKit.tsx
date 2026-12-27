@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { Archive, Check, Copy, Download, ExternalLink, PencilLine, Printer, Send } from 'lucide-react';
-import { apiGet } from '../lib/api';
+import { type DesignEdits, type EditableDesign, editQuery, isEdited } from '@shared/card-edits';
+import { apiDelete, apiGet, apiPut } from '../lib/api';
 import { useLiveReload } from '../lib/live';
 import { useToast } from '../lib/toast';
-import { ActionButton, ErrorBox, ModalDialog, SectionCard, SkeletonRows } from '../ui/kit';
+import { ActionButton, ErrorBox, SectionCard, SkeletonRows } from '../ui/kit';
+import { DesignEditor } from './DesignEditor';
 
 export interface KitPerson {
   slug: string; name: string; nameAr: string; title: string; phone: string; email: string; linkedin: string; staffNo: string; link: string; mine: boolean;
@@ -15,11 +17,13 @@ export interface KitPerson {
   photoWithout: string;
   /** What you may change: everything, only the personal part of your own card, or nothing. */
   right: 'all' | 'own' | '';
-  /** Changes with every detail and photo: part of each picture's address, so a new number shows at once. */
+  /** The person's own changes, by design. */
+  edits: Record<string, DesignEdits>;
+  /** Changes with every detail, photo and edited design: part of each picture's address, so a new number shows at once. */
   version: string;
 }
-export interface KitDesign { id: string; name: string; use: string; w: number; h: number; group: 'card' | 'profile' | 'post'; print: boolean; headline: string | null; subline: string | null }
-export interface KitData { mine: string | null; people: KitPerson[]; designs: KitDesign[]; canAdd: boolean }
+export interface KitDesign extends EditableDesign { use: string; w: number; h: number; group: 'card' | 'profile' | 'post'; print: boolean }
+export interface KitData { mine: string | null; people: KitPerson[]; designs: KitDesign[]; signature: EditableDesign; canAdd: boolean }
 type Look = 'light' | 'dark';
 
 export const boxClass = 'w-full rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.14))] bg-[var(--bwos-surface,#FFFFFF)] px-3 text-sm';
@@ -65,17 +69,15 @@ export function DesignPicture({ src, d, alt, className = '' }: { src: string; d:
 }
 
 /** Cards, badge, banners, posts and e-mail signature of one person. */
-export function BrandKit({ person, designs }: { person: KitPerson; designs: KitDesign[] }) {
+export function BrandKit({ person, designs, signatureDesign, onChanged }: { person: KitPerson; designs: KitDesign[]; signatureDesign: EditableDesign; onChanged: () => void }) {
   const toast = useToast();
   const [look, setLook] = useState<Look>('light');
-  const [words, setWords] = useState<Record<string, { headline: string; subline: string }>>({});
-  const [editing, setEditing] = useState<KitDesign | null>(null);
-  const [draft, setDraft] = useState({ headline: '', subline: '' });
+  const [editing, setEditing] = useState<EditableDesign | null>(null);
   const [signature, setSignature] = useState('');
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const base = `/api/v1/brand-kit/${encodeURIComponent(person.slug)}`;
-  const { version } = person;
+  const { version, edits } = person;
 
   useEffect(() => {
     let alive = true;
@@ -84,17 +86,18 @@ export function BrandKit({ person, designs }: { person: KitPerson; designs: KitD
     return () => { alive = false; };
   }, [base, version]);
 
-  const address = (id: string, file: string, own = words[id]) => {
-    const p = new URLSearchParams({ look, v: version });
-    if (own) { p.set('headline', own.headline); p.set('subline', own.subline); }
-    return `${base}/${file}?${p}`;
-  };
-  const preview = (id: string, own?: { headline: string; subline: string }) => `${address(id, `${id}.png`, own ?? words[id])}&small=1`;
+  const address = (file: string) => `${base}/${file}?look=${look}&v=${version}`;
+  const preview = (id: string, typed: DesignEdits | null = null) => `${address(`${id}.png`)}&small=1${editQuery(typed)}`;
+  async function saveDesign(id: string, e: DesignEdits | null) {
+    const at = `${base}/designs/${id}`;
+    await (e && isEdited(e) ? apiPut(at, { edits: e }) : apiDelete(at));
+    onChanged();
+  }
 
   async function send() {
     setBusy(true);
     try {
-      const blob = await (await fetch(address('share', 'share.png'), { credentials: 'same-origin' })).blob();
+      const blob = await (await fetch(address('share.png'), { credentials: 'same-origin' })).blob();
       const file = new File([blob], `${person.slug}.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: person.name, text: person.link });
       else {
@@ -131,16 +134,12 @@ export function BrandKit({ person, designs }: { person: KitPerson; designs: KitD
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-bold">{d.name}</p>
-          <p className="text-xs text-[var(--bwos-muted,#516075)]">{d.use}</p>
+          <p className="text-xs text-[var(--bwos-muted,#516075)]">{d.use}{isEdited(edits[d.id]) && <span className="font-semibold text-[#0E6954] dark:text-[#5FAE95]"> · edited</span>}</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {d.headline && (
-            <ActionButton size="sm" variant="ghost" icon={<PencilLine className="h-3.5 w-3.5" />} onClick={() => { setEditing(d); setDraft(words[d.id] ?? { headline: d.headline ?? '', subline: d.subline ?? '' }); }}>
-              Change the words
-            </ActionButton>
-          )}
-          {d.print && <ActionButton size="sm" icon={<Printer className="h-3.5 w-3.5" />} onClick={() => saveFile(address(d.id, `print/${d.id}.pdf`))}>Save PDF</ActionButton>}
-          <ActionButton size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={() => saveFile(address(d.id, `${d.id}.png`))}>Save picture</ActionButton>
+          {person.right && <ActionButton size="sm" variant="ghost" aria-label={`Edit: ${d.name}`} data-guide="Edit this design" icon={<PencilLine className="h-3.5 w-3.5" />} onClick={() => setEditing(d)}>Edit</ActionButton>}
+          {d.print && <ActionButton size="sm" icon={<Printer className="h-3.5 w-3.5" />} onClick={() => saveFile(address(`print/${d.id}.pdf`))}>Save PDF</ActionButton>}
+          <ActionButton size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={() => saveFile(address(`${d.id}.png`))}>Save picture</ActionButton>
         </div>
       </div>
     </li>
@@ -160,8 +159,9 @@ export function BrandKit({ person, designs }: { person: KitPerson; designs: KitD
         <div className="mt-4 flex flex-wrap gap-2">
           <ActionButton variant="primary" loading={busy} icon={<Send className="h-4 w-4" />} onClick={() => void send()}>Send to a client</ActionButton>
           <ActionButton icon={<Copy className="h-4 w-4" />} onClick={() => void copyLink()}>Copy link</ActionButton>
-          <ActionButton icon={<Printer className="h-4 w-4" />} onClick={() => saveFile(address('card-back', 'print/card.pdf'))}>Save for printing</ActionButton>
-          {sides.map((d) => <ActionButton key={d.id} icon={<Download className="h-4 w-4" />} onClick={() => saveFile(address(d.id, `${d.id}.png`))}>{d.id === 'card-front' ? 'Save the front' : 'Save the back'}</ActionButton>)}
+          <ActionButton icon={<Printer className="h-4 w-4" />} onClick={() => saveFile(address('print/card.pdf'))}>Save for printing</ActionButton>
+          {person.right && sides.map((d) => <ActionButton key={`edit-${d.id}`} icon={<PencilLine className="h-4 w-4" />} onClick={() => setEditing(d)}>{d.id === 'card-front' ? 'Edit the front' : 'Edit the back'}</ActionButton>)}
+          {sides.map((d) => <ActionButton key={d.id} icon={<Download className="h-4 w-4" />} onClick={() => saveFile(address(`${d.id}.png`))}>{d.id === 'card-front' ? 'Save the front' : 'Save the back'}</ActionButton>)}
           <ActionButton variant="ghost" icon={<ExternalLink className="h-4 w-4" />} onClick={() => window.open(`/card/${encodeURIComponent(person.slug)}`, '_blank', 'noopener')}>Open my page</ActionButton>
         </div>
       </SectionCard>
@@ -172,10 +172,14 @@ export function BrandKit({ person, designs }: { person: KitPerson; designs: KitD
       <SectionCard
         title="E-mail signature"
         subtitle="Gmail: Settings, See all settings, Signature. Paste it and save."
-        actions={<ActionButton variant="primary" size="sm" disabled={!signature} icon={copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} onClick={() => void copySignature()}>{copied ? 'Copied' : 'Copy signature'}</ActionButton>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {person.right && <ActionButton size="sm" icon={<PencilLine className="h-3.5 w-3.5" />} onClick={() => setEditing(signatureDesign)}>Edit signature</ActionButton>}
+            <ActionButton variant="primary" size="sm" disabled={!signature} icon={copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} onClick={() => void copySignature()}>{copied ? 'Copied' : 'Copy signature'}</ActionButton>
+          </div>
+        }
       >
-        {/* Shown with the logo of this server; the copied one keeps the full address, as mail programs need it. */}
-        {signature ? <div data-keep-white className="overflow-x-auto rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.12))] bg-white p-5" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(signature.replace(/src="https?:\/\/[^"/]+\/brand\//g, 'src="/brand/')) }} /> : <SkeletonRows rows={3} />}
+        {signature ? <Signature html={signature} /> : <SkeletonRows rows={3} />}
       </SectionCard>
 
       <SectionCard title="Everything in one file" subtitle="All pictures in light and dark, the files for the print shop and the signature.">
@@ -184,45 +188,52 @@ export function BrandKit({ person, designs }: { person: KitPerson; designs: KitD
         </ActionButton>
       </SectionCard>
 
-      <ModalDialog
-        open={Boolean(editing)}
-        onClose={() => setEditing(null)}
-        title={editing ? `Words on “${editing.name}”` : ''}
-        maxWidth="max-w-3xl"
-        footer={
-          editing && (
-            <>
-              <ActionButton onClick={() => { setWords(({ [editing.id]: _, ...rest }) => rest); setEditing(null); }}>Use our words</ActionButton>
-              <ActionButton variant="primary" disabled={!draft.headline.trim()} onClick={() => { setWords((w) => ({ ...w, [editing.id]: draft })); setEditing(null); }}>Use these words</ActionButton>
-            </>
-          )
-        }
-      >
-        {editing && (
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-3">
-              <label className="block text-xs font-semibold">Headline
-                <textarea rows={3} maxLength={90} value={draft.headline} onChange={(e) => setDraft({ ...draft, headline: e.target.value })} className={`${boxClass} mt-1 py-2`} />
-              </label>
-              <label className="block text-xs font-semibold">Line below
-                <textarea rows={4} maxLength={180} value={draft.subline} onChange={(e) => setDraft({ ...draft, subline: e.target.value })} className={`${boxClass} mt-1 py-2`} />
-              </label>
-            </div>
-            <LatePicture src={preview(editing.id, draft)} d={editing} />
-          </div>
-        )}
-      </ModalDialog>
+      {editing && (
+        <DesignEditor
+          key={editing.id}
+          d={editing}
+          edits={edits[editing.id]}
+          missing={(['photo', 'nameAr', 'linkedin'] as const).filter((k) => !person[k])}
+          pictureAddress={`${base}/designs/${editing.id}/picture`}
+          tools={editing.id === signatureDesign.id ? null : <LookChoice value={look} onChange={setLook} />}
+          preview={(e) => {
+            const picture = designs.find((d) => d.id === editing.id);
+            return picture ? <LatePicture src={preview(picture.id, e)} d={picture} /> : <LateSignature address={`${base}/signature?v=${version}${editQuery(e)}`} />;
+          }}
+          onSave={(e) => saveDesign(editing.id, e)}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }
 
-/** Draws again half a second after the last key, not on every key. */
-export function LatePicture({ src, d }: { src: string; d: { w: number; h: number; name: string } }) {
-  const [shown, setShown] = useState(src);
+/** The signature with the pictures of this server; the copied one keeps the full address, as mail programs need it. */
+function Signature({ html }: { html: string }) {
+  return <div data-keep-white className="overflow-x-auto rounded-xl border border-[var(--bwos-border,rgba(7,14,26,0.12))] bg-white p-5" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html.replace(/src="https?:\/\/[^"/]+\/(brand|api\/v1\/public)\//g, 'src="/$1/')) }} />;
+}
+function LateSignature({ address }: { address: string }) {
+  const shown = useLate(address);
+  const [html, setHtml] = useState('');
   useEffect(() => {
-    const id = window.setTimeout(() => setShown(src), 500);
+    let alive = true;
+    apiGet<{ html: string }>(shown).then((r) => alive && setHtml(r.html)).catch(() => undefined);
+    return () => { alive = false; };
+  }, [shown]);
+  return html ? <Signature html={html} /> : <SkeletonRows rows={3} />;
+}
+
+/** The value half a second after the last key, so nothing is drawn on every key. */
+function useLate(value: string): string {
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    const id = window.setTimeout(() => setShown(value), 500);
     return () => window.clearTimeout(id);
-  }, [src]);
+  }, [value]);
+  return shown;
+}
+export function LatePicture({ src, d }: { src: string; d: { w: number; h: number; name: string } }) {
+  const shown = useLate(src);
   return <DesignPicture src={shown} d={d} alt={`${d.name}, preview`} className="rounded-xl" />;
 }
 

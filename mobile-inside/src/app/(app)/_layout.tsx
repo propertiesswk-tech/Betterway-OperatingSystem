@@ -85,7 +85,8 @@ export default function AppLayout() {
   }, [boot?.counts.unread_notifications]);
 
   useLive((e) => {
-    if (e.event === 'chat' || e.event === 'notification' || e.event === 'notify') {
+    const people = e.event === 'data' && /(^|,)(users|digital_cards|\*)(,|$)/.test(String(e.data?.areas ?? '')); // for example a new photo
+    if (people || e.event === 'chat' || e.event === 'notification' || e.event === 'notify') {
       void refreshBoot().catch(() => {});
     }
   });

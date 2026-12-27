@@ -60,25 +60,27 @@ async function fetchWithTimeout(url: string, init: RequestInit, signal?: AbortSi
 
 /**
  * Calls the Betterway OS v5 Fastify backend. `path` is the full API path (e.g. `/api/inside/bootstrap`).
+ * A `FormData` body is sent as an upload, everything else as JSON.
  */
 export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   const candidates = getApiBaseUrlCandidates();
+  const upload = init.body instanceof FormData;
   const reqInit: RequestInit = {
     method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
     headers: {
       Accept: 'application/json',
       ...clientHeaders(),
-      ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(init.body !== undefined && !upload ? { 'Content-Type': 'application/json' } : {}),
       ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
     },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    body: init.body === undefined ? undefined : upload ? (init.body as FormData) : JSON.stringify(init.body),
   };
   let res: Response | null = null;
   let timedOut = false;
   for (let i = 0; i < candidates.length; i += 1) {
     const base = candidates[i]!;
     try {
-      const attempt = await fetchWithTimeout(`${base}${path}`, reqInit, init.signal, i === 0 ? TIMEOUT_MS : 10_000);
+      const attempt = await fetchWithTimeout(`${base}${path}`, reqInit, init.signal, upload ? 60_000 : i === 0 ? TIMEOUT_MS : 10_000);
       if (attempt.status >= 502 && attempt.status <= 526 && i < candidates.length - 1) continue;
       res = attempt;
       if (base !== getActiveApiBaseUrl()) setActiveApiBaseUrl(base);

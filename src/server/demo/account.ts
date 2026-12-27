@@ -150,6 +150,11 @@ export class DemoAccount {
     return this.db
   }
 
+  /** The demo as it is, without starting it: for a public picture, where nobody is signed in. */
+  peek(): Db | null {
+    return this.on ? this.db : null
+  }
+
   async ready(): Promise<Db> {
     if (this.db) return this.db
     return this.rebuild()

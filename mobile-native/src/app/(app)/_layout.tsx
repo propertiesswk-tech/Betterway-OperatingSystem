@@ -69,6 +69,7 @@ export default function AppLayout() {
         <Stack.Screen name="call-people" options={{ presentation: 'modal', title: 'New call' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="digital-card" options={{ title: '' }} />
+        <Stack.Screen name="photo" options={{ title: '' }} />
         <Stack.Screen name="calculator" options={{ title: 'Eligibility & bank offers' }} />
         <Stack.Screen name="mortgage-calculator" options={{ title: 'Mortgage calculator' }} />
         <Stack.Screen name="profile" options={{ title: 'Profile' }} />

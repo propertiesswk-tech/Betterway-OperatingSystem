@@ -87,7 +87,7 @@ Running the company after the pipeline: approvals, reports, calendar, communicat
 | **Warnings & Notices** | Confidential staff warnings and HR notices. Each person reads and accepts their own; a written warning decided in *My Team* is issued here. | HR actions need a dated, private record. |
 | **Company & Staff Documents** | Company licences and staff documents (visas, IDs) with expiry alerts. | Expired visas or licences cause fines. The vault warns before they expire. |
 | **New Staff Guide & Brand Files** | Each role's onboarding kit, manuals and personal brand assets. | New staff learn the procedure and the brand rules from one kit. |
-| **Digital Business Cards** | Your business card, badge, e-mail banner, social posts and e-mail signature, in light and dark, with files for the printer. *Edit details* changes number, photo and the rest in all of them at once. Also in the phone app. | Every staff member presents the same company details with the correct logo. |
+| **Digital Business Cards** | Your business card, badge, e-mail banner, social posts and e-mail signature, in light and dark, with files for the printer. *Edit details and photo* changes number, photo and the rest in all of them at once. *Edit* under a design changes its words, its picture and what is shown. Also in the phone app. | Every staff member presents the same company details with the correct logo. |
 | **Mortgage Academy** | Course modules with tests, client scenarios, call scripts, how-to guides, videos and the final exam. | Advisors must know the CBUAE rules and the procedure. New and existing staff train here. |
 
 ## 5. Accounts & Compliance

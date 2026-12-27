@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Calculator, ClipboardCheck, FileText, Landmark, Sparkles, Workflow } from 'lucide-react';
 import { useMeta } from '../../lib/meta';
 import { fmtDubaiClock } from '../../lib/format';
-import { StaffPhoto } from '../ui/staff-photo';
+import { EditablePhoto } from '../PhotoEditor';
 import { getOwnerSuiteTitle } from '@shared/bw-staff-access';
 import { apiGet } from '../../lib/api';
 import { EditableUiBlock, useUiCustomiser } from '../../context/UiCustomiserContext';
@@ -126,7 +126,7 @@ export function SovereignWelcomeBanner({
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-start sm:items-center gap-4 min-w-0">
-              <StaffPhoto name={user?.name} email={user?.email} photo={user?.avatar_url ?? undefined} size={56} />
+              <EditablePhoto name={user?.name} email={user?.email} photo={user?.avatar_url ?? undefined} size={56} />
               <div className="min-w-0">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D7B158]/15 border border-[#D7B158]/35 text-[#D7B158] text-[10px] font-semibold uppercase tracking-[0.14em] mb-1.5">
                   <Sparkles className="w-3 h-3 shrink-0" />

@@ -1816,6 +1816,22 @@ export const MIGRATIONS: { id: string; sql: string; needs?: string }[] = [
     CREATE INDEX IF NOT EXISTS ix_staff_devices_device ON staff_devices(device_id);
   `,
   },
+  {
+    // A person's own changes to a card, badge, banner, post or signature. The owner is 'card:5' or 'partner:3'.
+    // `draft` is a picture that was uploaded in the editor and not saved yet.
+    id: '037_card_designs',
+    sql: `
+    CREATE TABLE IF NOT EXISTS card_designs (
+      owner TEXT NOT NULL,
+      design TEXT NOT NULL,
+      edits TEXT NOT NULL DEFAULT '{}',
+      draft TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL,
+      updated_by INTEGER,
+      PRIMARY KEY (owner, design)
+    );
+  `,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */

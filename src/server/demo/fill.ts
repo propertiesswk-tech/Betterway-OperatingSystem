@@ -140,7 +140,7 @@ export async function fillDemo(input: FillInput): Promise<void> {
       const res = await input.as(users[seat]!.id, async () =>
         await app.inject({
           method, url,
-          headers: { 'x-bw-client': 'web', ...headers, ...(Buffer.isBuffer(body) ? { 'content-type': 'application/octet-stream' } : {}) },
+          headers: { 'x-bw-client': 'web', ...(Buffer.isBuffer(body) ? { 'content-type': 'application/octet-stream' } : {}), ...headers },
           ...(body === undefined ? {} : { payload: body as Record<string, unknown> }),
         }),
       )

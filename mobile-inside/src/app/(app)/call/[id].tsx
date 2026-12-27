@@ -420,7 +420,7 @@ export default function CallScreen() {
         style={[styles.head, isVideo && inCall && localUrl && !videoOff && !showVideo && { marginTop: 156 }]}
         accessibilityLiveRegion="polite"
       >
-        {showVideo ? null : <Avatar name={peerName} size={112} tone={Brand.midnight} />}
+        {showVideo ? null : <Avatar name={peerName} userId={isGroup ? null : isOutgoing ? serverCall?.calleeId : serverCall?.callerId} size={112} tone={Brand.midnight} />}
         <Txt variant="title" style={[styles.name, { color: fg }]} numberOfLines={2}>
           {peerName}
         </Txt>
@@ -429,7 +429,7 @@ export default function CallScreen() {
           <ScrollView style={styles.peopleScroll} contentContainerStyle={styles.people} showsVerticalScrollIndicator={false}>
             {peers.map((p) => (
               <View key={p.peerId} style={{ alignItems: 'center', gap: 4, width: 64 }}>
-                <Avatar name={p.name} size={52} />
+                <Avatar name={p.name} userId={p.userId.replace(/^bw-user-/, '')} size={52} />
                 <Txt variant="small" style={{ color: fgMuted }} numberOfLines={1}>
                   {p.name.split(' ')[0]}
                 </Txt>

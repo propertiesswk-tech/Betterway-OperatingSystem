@@ -1,4 +1,5 @@
 import { forgetOldEvidence } from './domain/check-in'
+import { forgetUnsavedPictures } from './domain/card-designs'
 import { config } from './config'
 import { q } from './db'
 import { getSetting } from './settings'
@@ -93,6 +94,7 @@ export function purgeExpiredOperationalState(): void {
     q.run(`DELETE FROM staff_live_locations WHERE updated_at < ?`, before)
     // The same for the photos and places of check-ins and visits.
     void forgetOldEvidence(days).catch(err => console.error('[check-in photos]', err instanceof Error ? err.message : err))
+    void forgetUnsavedPictures().catch(err => console.error('[card pictures]', err instanceof Error ? err.message : err))
   } catch {
     /* ignore */
   }

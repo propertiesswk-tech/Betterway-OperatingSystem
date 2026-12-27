@@ -111,6 +111,7 @@ export function SirenSectionHeader({
 /** 1. Top context bar: 46px ring-framed Avatar + 2-line context block + 44px elevated circular action button. */
 export function SirenTopBar({
   avatarName,
+  avatarUser,
   avatarTone,
   online = true,
   onPressAvatar,
@@ -125,6 +126,7 @@ export function SirenTopBar({
   onPressRight,
 }: {
   avatarName: string;
+  avatarUser?: number;
   avatarTone?: string;
   online?: boolean;
   onPressAvatar?: () => void;
@@ -176,7 +178,7 @@ export function SirenTopBar({
           elevation: 3,
         })}
       >
-        <Avatar name={avatarName} size={38} online={online} tone={avatarTone} />
+        <Avatar name={avatarName} userId={avatarUser} size={38} online={online} tone={avatarTone} />
       </Pressable>
 
       <Pressable

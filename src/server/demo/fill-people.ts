@@ -2,6 +2,8 @@
 import { nowIso } from '../util'
 import { q, type Row } from '../db'
 import type { Maker } from './fill'
+import { DEMO_PEOPLE } from './people'
+import { demoFace } from './portrait'
 
 const PAY: Record<string, { basic: number; housing: number; transport: number; joined: number; nationality: string; model: string; visa: number }> = {
   'BW-000': { basic: 6500, housing: 2500, transport: 800, joined: 620, nationality: 'India', model: 'Salaried Management / Operations', visa: 210 },
@@ -14,8 +16,23 @@ const PAY: Record<string, { basic: number; housing: number; transport: number; j
 }
 export const STAFF = Object.keys(PAY)
 
+/** Everybody has a photo, except the person of the scenario where one is added. */
+const WITHOUT_PHOTO = 'BW-007'
+
 export async function fillPeople(m: Maker): Promise<void> {
   const { users, day } = m
+
+  await m.step('photos and own designs', async () => {
+    for (const { empCode } of DEMO_PEOPLE) {
+      if (empCode === WITHOUT_PHOTO) continue
+      const form = Buffer.concat([Buffer.from('--demo\r\nContent-Disposition: form-data; name="file"; filename="me.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'), await demoFace(empCode), Buffer.from('\r\n--demo--\r\n')])
+      await m.api(empCode, 'POST', '/api/v1/staff-photo/me', form, { 'content-type': 'multipart/form-data; boundary=demo' })
+    }
+    const own = (seat: string, design: string, edits: Row) => m.api(seat, 'PUT', `/api/v1/brand-kit/${users[seat]!.name.toLowerCase().replace(/\s+/g, '-')}/designs/${design}`, { edits })
+    await own('BW-008', 'post', { headline: 'First home in Dubai? Start with three questions.', subline: 'Your salary, your savings and the area you like. I tell you what fits.', show: { photo: true } })
+    await own('BW-008', 'card-front', { line: 'I speak English and Filipino' })
+    await own('BW-008', 'signature', { line: 'I speak English and Filipino', show: { photo: true } })
+  })
 
   await m.step('staff files', () => {
     let n = 0

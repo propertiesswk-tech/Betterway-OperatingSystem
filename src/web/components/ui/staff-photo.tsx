@@ -1,56 +1,17 @@
 import React, { useEffect, useState } from 'react';
+import { matchPortrait, portraitKey } from '@shared/portrait-match';
 import { initials } from '../../lib/format';
-
-const GENERIC_ROLE_EMAIL_PREFIXES = new Set([
-  'admin',
-  'administrator',
-  'office',
-  'manager',
-  'sales',
-  'operations',
-  'ops',
-  'hr',
-  'marketing',
-  'it',
-  'advisor',
-  'advisor1',
-  'advisor2',
-  'advisor3',
-  'owner',
-  'coowner',
-  'founder',
-  'partner',
-  'info',
-  'support',
-  'hello',
-  'contact',
-  'careers',
-  'compliance',
-  'finance',
-  'accounts',
-  'team',
-  'desk',
-]);
 
 let hydratedSlugs: Set<string> | null = null;
 /** The photos people uploaded themselves, by e-mail address and by name. They go before the ones that came with the system. */
 let uploaded: Readonly<Record<string, string>> = {};
 const listeners = new Set<() => void>();
 
-export function slugifyStaffPortraitKey(raw?: string | null): string {
-  return String(raw || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 export function registerAvailableStaffPortraitSlugs(slugs?: readonly string[] | null): void {
   if (!Array.isArray(slugs)) return;
   const clean = new Set(
     slugs
-      .map((s) => slugifyStaffPortraitKey(s))
+      .map((s) => portraitKey(s))
       .filter(Boolean),
   );
   hydratedSlugs = clean;
@@ -61,40 +22,6 @@ export function registerUploadedStaffPhotos(photos?: Readonly<Record<string, str
   if (!photos || JSON.stringify(photos) === JSON.stringify(uploaded)) return;
   uploaded = photos;
   for (const fn of listeners) fn();
-}
-
-export function matchStaffPortraitSlug(
-  name?: string | null,
-  email?: string | null,
-  slugSet: ReadonlySet<string> | null = hydratedSlugs,
-): string | null {
-  if (!slugSet || slugSet.size === 0) return null;
-
-  const nameSlug = slugifyStaffPortraitKey(name);
-  if (nameSlug && slugSet.has(nameSlug)) {
-    return nameSlug;
-  }
-
-  const emailLocal = String(email || '').split('@')[0] || '';
-  const emailSlug = slugifyStaffPortraitKey(emailLocal);
-  if (!emailSlug) return null;
-  if (slugSet.has(emailSlug)) {
-    return emailSlug;
-  }
-
-  if (emailSlug.length >= 4 && !GENERIC_ROLE_EMAIL_PREFIXES.has(emailSlug)) {
-    const matches: string[] = [];
-    for (const candidate of slugSet) {
-      if (candidate.startsWith(`${emailSlug}-`)) {
-        matches.push(candidate);
-      }
-    }
-    if (matches.length === 1) {
-      return matches[0]!;
-    }
-  }
-
-  return null;
 }
 
 export function resolveStaffPhoto(
@@ -114,10 +41,10 @@ export function resolveStaffPhoto(
     return cleanExplicit;
   }
 
-  const own = uploaded[String(email || '').trim().toLowerCase()] || uploaded[slugifyStaffPortraitKey(name)];
+  const own = uploaded[String(email || '').trim().toLowerCase()] || uploaded[portraitKey(name)];
   if (own) return own;
 
-  const matchedSlug = matchStaffPortraitSlug(name, email, slugSet);
+  const matchedSlug = matchPortrait(name, email, slugSet);
   if (matchedSlug) {
     return `/staff/${matchedSlug}.jpg`;
   }

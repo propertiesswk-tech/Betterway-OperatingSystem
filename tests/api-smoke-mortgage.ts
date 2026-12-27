@@ -159,6 +159,7 @@ try {
     // 6. /api/inside/bootstrap
     const insideBoot = await app.inject({ method: 'GET', url: '/api/inside/bootstrap', headers: ownerHeaders })
     assert.equal(insideBoot.statusCode, 200, `/api/inside/bootstrap failed: ${insideBoot.body}`)
+    assert.ok(insideBoot.json().photos && typeof insideBoot.json().photos === 'object', 'Inside shows the photos next to the names')
 
     // 7. /api/studio (40 templates)
     const studioRes = await app.inject({ method: 'GET', url: '/api/studio', headers: ownerHeaders })

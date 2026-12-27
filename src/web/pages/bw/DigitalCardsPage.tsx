@@ -59,12 +59,12 @@ export function DigitalCardsPage() {
                 ))}
               </select>
             )}
-            {person?.right && <ActionButton variant="primary" icon={<PencilLine className="h-4 w-4" />} onClick={() => setEditing(true)}>Edit details</ActionButton>}
+            {person?.right && <ActionButton variant="primary" icon={<PencilLine className="h-4 w-4" />} onClick={() => setEditing(true)}>Edit details and photo</ActionButton>}
             {data?.canAdd && <ActionButton icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add a card</ActionButton>}
           </div>
         }
       />
-      {!data ? <KitProblem error={error} retry={reload} /> : person ? <BrandKit key={person.slug} person={person} designs={data.designs} /> : <EmptyState title="No card yet" description="Your card was switched off. Ask HR to switch it on again." />}
+      {!data ? <KitProblem error={error} retry={reload} /> : person ? <BrandKit key={person.slug} person={person} designs={data.designs} signatureDesign={data.signature} onChanged={reload} /> : <EmptyState title="No card yet" description="Your card was switched off. Ask HR to switch it on again." />}
 
       {editing && person?.right && <EditCard key={person.slug} person={person} onClose={() => setEditing(false)} onSaved={reload} />}
 

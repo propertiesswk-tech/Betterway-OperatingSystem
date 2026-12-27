@@ -194,6 +194,8 @@ export function resolveRequiredApiPermission(
     // Everyone sees and saves the business cards and posts and changes their own; the handler refuses clients,
     // partners and changes to somebody else's card.
     matchPrefix(pathOnly, '/api/v1/brand-kit') ||
+    // Everyone changes their own photo; HR, the Office Admin and the Owners also others. The handler decides.
+    matchPrefix(pathOnly, '/api/v1/staff-photo') ||
     (pathOnly === '/api/team' && method === 'GET') ||
     (pathOnly === '/api/v1/rates/live' && method === 'GET') ||
     (pathOnly === '/api/integrations/ai-omni' && method === 'GET')

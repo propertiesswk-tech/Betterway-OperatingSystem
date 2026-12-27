@@ -1,11 +1,11 @@
-import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 
 import { useJob } from '@/components/page';
 import { Avatar, Button, Card, Field, Row, Txt } from '@/components/ui';
-import { api, type PickedMobileFile, uploadCardPhoto } from '@/lib/api';
-import { askPermission } from '@/lib/ask-permission';
+import { api, type PickedMobileFile, uploadPhoto } from '@/lib/api';
+import { pickPhoto } from '@/lib/pick-photo';
+import type { DesignEdits } from '@/lib/shared/card-edits';
 import { space } from '@/lib/theme';
 
 export type CardPerson = {
@@ -17,24 +17,11 @@ export type CardPerson = {
   photoWithout: string;
   /** What you may change: everything, only the personal part of your own card, or nothing. */
   right: 'all' | 'own' | '';
-  /** Changes with every detail and photo: part of each picture's address, so a new number shows at once. */
+  /** The person's own changes, by design. */
+  edits?: Record<string, DesignEdits>;
+  /** Changes with every detail, photo and edited design: part of each picture's address, so a new number shows at once. */
   version: string;
 };
-
-const SQUARE = { mediaTypes: ['images' as const], allowsEditing: true, aspect: [1, 1] as [number, number], quality: 0.9 };
-
-async function photoFrom(source: 'camera' | 'photos'): Promise<PickedMobileFile | null> {
-  if (source === 'camera') {
-    const perm = await askPermission(() => ImagePicker.requestCameraPermissionsAsync());
-    if (!perm.granted) {
-      Alert.alert('Camera is off', 'Allow the camera for Betterway OS in your phone settings to take a photo.');
-      return null;
-    }
-  }
-  const res = source === 'camera' ? await ImagePicker.launchCameraAsync({ ...SQUARE, cameraType: ImagePicker.CameraType.front }) : await ImagePicker.launchImageLibraryAsync(SQUARE);
-  const a = res.canceled ? undefined : res.assets[0];
-  return a ? { uri: a.uri, name: 'photo.jpg', mimeType: a.mimeType || 'image/jpeg', size: a.fileSize, file: a.file } : null;
-}
 
 /** Changes name, title, number, e-mail and photo of a card. Every design, the page behind the code and the OS follow. */
 export function EditCard({ person, onClose, onSaved }: { person: CardPerson; onClose: () => void; onSaved: () => Promise<void> }) {
@@ -46,7 +33,7 @@ export function EditCard({ person, onClose, onSaved }: { person: CardPerson; onC
   const text = (k: keyof typeof form) => ({ value: form[k], onChangeText: (v: string) => setForm((f) => ({ ...f, [k]: v })), autoCorrect: false });
 
   const pick = (source: 'camera' | 'photos') =>
-    void photoFrom(source)
+    void pickPhoto(source, true)
       .then((p) => {
         if (!p) return;
         setPhoto(p);
@@ -59,7 +46,7 @@ export function EditCard({ person, onClose, onSaved }: { person: CardPerson; onC
     const { name, title, email, ...own } = form;
     const ok = await run(async () => {
       await api(address, { method: 'PUT', body: all ? form : own });
-      if (photo) await uploadCardPhoto(person.slug, photo);
+      if (photo) await uploadPhoto(`${address}/photo?square=1`, photo);
       else if (removed) await api(`${address}/photo`, { method: 'DELETE' });
       await onSaved();
     });

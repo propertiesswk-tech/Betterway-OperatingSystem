@@ -184,6 +184,11 @@ assert.ok(
 )
 
 assert.ok(
+  fs.readFileSync(path.join(ROOT, 'src/shared/card-edits.ts')).equals(fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/shared/card-edits.ts'))),
+  'mobile-native/src/lib/shared/card-edits.ts must match src/shared/card-edits.ts, so a design edited in the app is the same on the web',
+)
+
+assert.ok(
   fs.readFileSync(path.join(ROOT, 'src/shared/studio-recalc.ts')).equals(fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/shared/studio-recalc.ts'))),
   'mobile-native/src/lib/shared/studio-recalc.ts must match src/shared/studio-recalc.ts, so previews recompute totals the same way',
 )

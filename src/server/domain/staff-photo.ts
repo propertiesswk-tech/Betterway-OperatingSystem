@@ -3,6 +3,7 @@
  * The same address goes to the business card, the badge, the public page, the menu and the phone app.
  */
 import crypto from 'node:crypto'
+import { isDemoWorkspace } from '../db'
 import { removeStored, storage } from '../integrations/storage'
 import { bad } from '../util'
 
@@ -32,23 +33,32 @@ export function pictureSize(b: Buffer): { w: number; h: number } | null {
   return null
 }
 
-/** Keeps a photo and gives back its address. Place and time stored inside the photo are left out. */
-export async function keepStaffPhoto(file: Buffer): Promise<string> {
+/** The photo as a clean JPEG of a sensible size. Place and time stored inside the photo are left out. */
+export async function cleanJpeg(file: Buffer, { longest, smallest, square }: { longest: number; smallest: number; square?: boolean }): Promise<Buffer> {
   const size = pictureSize(file)
   if (!size) throw bad('Choose a photo as JPG, PNG or WebP')
-  if (Math.min(size.w, size.h) < 200) throw bad('This photo is too small. Choose one of at least 200 by 200 dots.')
+  if (Math.min(size.w, size.h) < smallest) throw bad(`This photo is too small. Choose one of at least ${smallest} by ${smallest} dots.`)
   if (size.w * size.h > MOST_DOTS) throw bad('This photo is too large. Choose one below 50 megapixels.')
   const { createCanvas, loadImage } = await import('@napi-rs/canvas')
   const img = await loadImage(file).catch(() => null)
   if (!img) throw bad('This photo could not be opened. Choose another one.')
-  const k = Math.min(1, LONGEST / Math.max(img.width, img.height))
-  const c = createCanvas(Math.round(img.width * k), Math.round(img.height * k))
+  // The square around the face: on a tall photo it is above the middle.
+  const side = Math.min(img.width, img.height)
+  const from = square ? { w: side, h: side, x: (img.width - side) / 2, y: (img.height - side) * 0.3 } : { w: img.width, h: img.height, x: 0, y: 0 }
+  const k = Math.min(1, longest / Math.max(from.w, from.h))
+  const c = createCanvas(Math.round(from.w * k), Math.round(from.h * k))
   const x = c.getContext('2d')
   x.fillStyle = '#FFFFFF'
   x.fillRect(0, 0, c.width, c.height)
-  x.drawImage(img, 0, 0, c.width, c.height)
+  x.drawImage(img, from.x, from.y, from.w, from.h, 0, 0, c.width, c.height)
+  return c.toBuffer('image/jpeg', 90)
+}
+
+/** Keeps a photo of a person and gives back its address. */
+export async function keepStaffPhoto(file: Buffer, square = false): Promise<string> {
+  const jpeg = await cleanJpeg(file, { longest: LONGEST, smallest: 200, square })
   const name = `${crypto.randomBytes(16).toString('hex')}.jpg`
-  await storage.putObject(`staff-photos/${name}`, c.toBuffer('image/jpeg', 90), 'image/jpeg')
+  await storage.putObject(`staff-photos/${name}`, jpeg, 'image/jpeg')
   return FOLDER + name
 }
 
@@ -60,8 +70,8 @@ export async function staffPhotoBytes(address: string | null | undefined): Promi
   const name = nameIn(address)
   return name ? storage.getObject(`staff-photos/${name}`).catch(() => null) : null
 }
-/** Deletes a photo that was replaced. Pictures that came with the system are left alone. */
+/** Deletes a photo that was replaced. Pictures that came with the system are left alone, and so is the demo account: it can start again with the photos of this morning. */
 export async function dropStaffPhoto(address: string | null | undefined): Promise<void> {
   const name = nameIn(address)
-  if (name) await removeStored(`staff-photos/${name}`)
+  if (name && !isDemoWorkspace()) await removeStored(`staff-photos/${name}`)
 }

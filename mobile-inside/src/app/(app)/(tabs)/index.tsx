@@ -263,6 +263,7 @@ export default function Chats() {
     <Screen>
       <SirenTopBar
         avatarName={boot?.user.name || 'Betterway'}
+        avatarUser={boot?.user.id}
         avatarTone={Brand.midnight}
         online={live}
         onPressAvatar={() => router.navigate('/me')}
@@ -346,6 +347,7 @@ export default function Chats() {
                 <View>
                   <Avatar
                     name={title}
+                    userId={isGroup ? null : (item.peer?.userId ?? item.peer?.id)}
                     size={52}
                     online={online}
                     tone={isExt ? '#8A6B1F' : isGroup ? Brand.midnight : '#0E6954'}

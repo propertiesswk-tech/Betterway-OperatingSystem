@@ -3,19 +3,20 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Share, useWindowDimensions, View } from 'react-native';
 
+import { DesignEditor } from '@/components/design-editor';
 import { type CardPerson as Person, EditCard } from '@/components/edit-card';
 import { Choice, Page, useJob } from '@/components/page';
 import { Avatar, Button, Card, EmptyState, Field, Row, SectionHeader, Segmented, success, Txt } from '@/components/ui';
 import { api, getAuthToken, nativeClientHeaders } from '@/lib/api';
 import { getActiveApiBaseUrl } from '@/lib/config';
 import { downloadAndShare } from '@/lib/files';
+import { type DesignEdits, type EditableDesign, editQuery, isEdited } from '@/lib/shared/card-edits';
 import { radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
-type Design = { id: string; name: string; use: string; w: number; h: number; group: 'card' | 'profile' | 'post'; print: boolean; headline: string | null; subline: string | null };
-type Kit = { mine: string | null; people: Person[]; designs: Design[] };
+type Design = EditableDesign & { use: string; w: number; h: number; group: 'card' | 'profile' | 'post'; print: boolean };
+type Kit = { mine: string | null; people: Person[]; designs: Design[]; signature: EditableDesign };
 type Look = 'light' | 'dark';
-type Words = { headline: string; subline: string };
 
 const GROUPS = [
   { value: 'card', label: 'Cards' },
@@ -34,6 +35,7 @@ export default function BusinessCards() {
   const [group, setGroup] = useState<Design['group']>('card');
   const [copied, setCopied] = useState('');
   const [editing, setEditing] = useState('');
+  const [signing, setSigning] = useState(false);
   const [busy, run] = useJob();
   const d = kit.data;
   const person = d?.people.find((p) => p.slug === (slug || d.mine)) ?? d?.people[0];
@@ -75,7 +77,7 @@ export default function BusinessCards() {
               <Button small title="Send my card" icon="send" loading={busy} onPress={() => void run(() => downloadAndShare(`/brand-kit/${encodeURIComponent(person.slug)}/share.png?look=${look}`, `${person.name}.png`, 'image/png'), 'Not sent')} />
               <Button small title="Send the link" icon="globe" kind="secondary" onPress={() => void Share.share({ message: `${person.name}, ${person.title}\n${person.link}` }).catch(() => {})} />
               <Button small title={copied === 'link' ? 'Copied' : 'Copy the link'} icon="copy" kind="secondary" onPress={() => void copy('link', person.link)} />
-              {person.right ? <Button small title="Edit details" icon="note" kind="secondary" onPress={() => setEditing(person.slug)} /> : null}
+              {person.right ? <Button small title="Edit details and photo" icon="note" kind="secondary" onPress={() => setEditing(person.slug)} /> : null}
             </Row>
           </Card>
           ) : null}
@@ -101,11 +103,24 @@ export default function BusinessCards() {
           {d.designs
             .filter((x) => x.group === group)
             .map((x) => (
-              <DesignCard key={`${person.slug}-${x.id}`} d={x} person={person} look={look} />
+              <DesignCard key={`${person.slug}-${x.id}`} d={x} person={person} look={look} onSaved={kit.reload} />
             ))}
 
           <SectionHeader title="Everything else" />
           <Button title={copied === 'signature' ? 'Copied. Paste it in your e-mail settings' : 'Copy the e-mail signature'} icon="mail" kind="secondary" onPress={() => void copySignature()} />
+          {person.right && signing ? (
+            <DesignEditor
+              key={person.slug}
+              d={d.signature}
+              edits={person.edits?.[d.signature.id]}
+              address={designAt(person, d.signature.id)}
+              missing={missingOf(person)}
+              onSave={(e) => saveDesign(person, d.signature.id, e, kit.reload)}
+              onClose={() => setSigning(false)}
+            />
+          ) : person.right ? (
+            <Button title="Edit the e-mail signature" icon="note" kind="ghost" onPress={() => setSigning(true)} />
+          ) : null}
           <Button
             title="All designs in one file (ZIP)"
             icon="download"
@@ -122,43 +137,37 @@ export default function BusinessCards() {
   );
 }
 
-function DesignCard({ d, person, look }: { d: Design; person: Person; look: Look }) {
-  const own = { headline: d.headline ?? '', subline: d.subline ?? '' };
-  const [words, setWords] = useState<Words | null>(null);
-  const [draft, setDraft] = useState<Words | null>(null);
+const designAt = (person: Person, id: string) => `/brand-kit/${encodeURIComponent(person.slug)}/designs/${id}`;
+const missingOf = (person: Person) => (['photo', 'nameAr', 'linkedin'] as const).filter((k) => !person[k]);
+async function saveDesign(person: Person, id: string, e: DesignEdits | null, reload: () => Promise<void>) {
+  await (e && isEdited(e) ? api(designAt(person, id), { method: 'PUT', body: { edits: e } }) : api(designAt(person, id), { method: 'DELETE' }));
+  await reload();
+}
+
+function DesignCard({ d, person, look, onSaved }: { d: Design; person: Person; look: Look; onSaved: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
   const [busy, run] = useJob();
-  const query = (extra: Record<string, string> = {}) =>
-    Object.entries({ look, ...(words ? { headline: words.headline, subline: words.subline } : {}), ...extra })
-      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-      .join('&');
   const base = `/brand-kit/${encodeURIComponent(person.slug)}`;
   const print = d.id === 'card-front' || d.id === 'card-back' ? 'card' : d.id;
   const file = `${person.name} ${d.name}`;
+  const edits = person.edits?.[d.id];
+  const picture = (typed: DesignEdits | null) => <Picture path={`${base}/${d.id}.png?look=${look}&small=1&v=${person.version}${editQuery(typed)}`} w={d.w} h={d.h} label={`${d.name} of ${person.name}`} />;
+  if (editing) return <DesignEditor d={d} edits={edits} address={designAt(person, d.id)} missing={missingOf(person)} preview={picture} onSave={(e) => saveDesign(person, d.id, e, onSaved)} onClose={() => setEditing(false)} />;
   return (
     <Card style={{ gap: space.md }}>
       <View>
         <Txt variant="bodyStrong">{d.name}</Txt>
         <Txt variant="caption" tone="muted">
           {d.use}
+          {isEdited(edits) ? ' · edited' : ''}
         </Txt>
       </View>
-      <Picture path={`${base}/${d.id}.png?${query({ small: '1', v: person.version })}`} w={d.w} h={d.h} label={`${d.name} of ${person.name}`} />
-      {draft ? (
-        <View style={{ gap: space.md }}>
-          <Field label="Big line" value={draft.headline} maxLength={90} onChangeText={(v) => setDraft({ ...draft, headline: v })} />
-          <Field label="Small line" value={draft.subline} maxLength={180} multiline onChangeText={(v) => setDraft({ ...draft, subline: v })} />
-          <Row>
-            <Button small title="Original words" kind="secondary" onPress={() => { setWords(null); setDraft(null); }} style={{ flex: 1 }} />
-            <Button small title="Show it" onPress={() => { setWords(draft); setDraft(null); }} style={{ flex: 1 }} />
-          </Row>
-        </View>
-      ) : (
-        <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-          <Button small title="Send or save" icon="send" loading={busy} onPress={() => void run(() => downloadAndShare(`${base}/${d.id}.png?${query()}`, `${file}.png`, 'image/png'), 'Not sent')} />
-          {d.print ? <Button small title="PDF for printing" icon="doc" kind="secondary" loading={busy} onPress={() => void run(() => downloadAndShare(`${base}/print/${print}.pdf?${query()}`, `${file}.pdf`, 'application/pdf'), 'Not sent')} /> : null}
-          {d.headline !== null ? <Button small title="Change the words" icon="note" kind="ghost" onPress={() => setDraft(words ?? own)} /> : null}
-        </Row>
-      )}
+      {picture(null)}
+      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+        <Button small title="Send or save" icon="send" loading={busy} onPress={() => void run(() => downloadAndShare(`${base}/${d.id}.png?look=${look}`, `${file}.png`, 'image/png'), 'Not sent')} />
+        {d.print ? <Button small title="PDF for printing" icon="doc" kind="secondary" loading={busy} onPress={() => void run(() => downloadAndShare(`${base}/print/${print}.pdf?look=${look}`, `${file}.pdf`, 'application/pdf'), 'Not sent')} /> : null}
+        {person.right ? <Button small title="Edit" icon="note" kind="ghost" onPress={() => setEditing(true)} /> : null}
+      </Row>
     </Card>
   );
 }

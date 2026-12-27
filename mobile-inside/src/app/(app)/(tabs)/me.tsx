@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BwLive } from '../../../../modules/bw-live';
 import { Icon } from '@/components/icon';
+import { PhotoSheet } from '@/components/photo-sheet';
 import { Avatar, Card, ListRow, Pill, Screen, SectionTitle, Txt } from '@/components/ui';
 import { UpdateBanner } from '@/components/update-notice';
 import { useAuth } from '@/lib/auth';
@@ -28,6 +29,7 @@ export default function Me() {
   const insets = useSafeAreaInsets();
   const { boot, hasPerm, signOut, biometricLabel, biometricEnabled, setBiometricEnabled } = useAuth();
   const live = useLiveConnected();
+  const [photo, setPhoto] = useState(false);
   if (!boot) return null;
   const { user, line, eibor } = boot;
   const showSocial = hasPerm('tools.social_media_hub');
@@ -49,7 +51,11 @@ export default function Me() {
             gap: 10,
           }}
         >
-          <View
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change my photo"
+            disabled={boot.isExternal}
+            onPress={() => setPhoto(true)}
             style={{
               width: 92,
               height: 92,
@@ -66,8 +72,13 @@ export default function Me() {
               elevation: 4,
             }}
           >
-            <Avatar name={user.name} size={80} online={live} tone={Brand.midnight} />
-          </View>
+            <Avatar name={user.name} userId={user.id} size={80} tone={Brand.midnight} />
+            {boot.isExternal ? null : (
+              <View style={{ position: 'absolute', right: -4, bottom: -4, width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: '#FFFFFF', backgroundColor: '#0E6954', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="camera" size={17} color="#FFFFFF" />
+              </View>
+            )}
+          </Pressable>
           <Txt variant="title" style={{ textAlign: 'center' }}>
             {user.name}
           </Txt>
@@ -77,6 +88,7 @@ export default function Me() {
           </View>
         </LinearGradient>
 
+        {photo ? <PhotoSheet onClose={() => setPhoto(false)} /> : null}
         <UpdateBanner />
 
         <SectionTitle>Connection</SectionTitle>

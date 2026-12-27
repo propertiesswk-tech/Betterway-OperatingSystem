@@ -31,10 +31,10 @@ import {
   UAE_STANDARD_SETTINGS,
 } from '../../shared/uae-company-standards'
 import { userHasRbacPermission } from '../lib/rbac-enforce'
+import { portraitKey } from '../../shared/portrait-match'
 import {
   listAvailableStaffPortraitSlugs,
   resolveServerStaffPortrait,
-  slugifyPortraitKey,
 } from '../lib/staff-portraits'
 import { loadSettings } from '../settings'
 import { forbidden, safeJson } from '../util'
@@ -171,10 +171,10 @@ export const onboardingKitsRoutes: FastifyPluginAsync = async app => {
       })
 
       const fallbackSlug =
-        slugifyPortraitKey(card?.slug) ||
+        portraitKey(card?.slug) ||
         portrait?.slug ||
-        slugifyPortraitKey(name) ||
-        slugifyPortraitKey(empCode) ||
+        portraitKey(name) ||
+        portraitKey(empCode) ||
         `staff-${uid}`
 
       return {

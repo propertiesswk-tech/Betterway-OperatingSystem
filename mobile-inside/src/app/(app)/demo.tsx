@@ -63,7 +63,7 @@ export default function DemoScreen() {
                       <ListRow
                         title={p.name}
                         subtitle={busy === p.seat ? 'One moment…' : p.title}
-                        left={<Avatar name={p.name} size={40} />}
+                        left={<Avatar name={p.name} userId={p.id} size={40} />}
                         right={p.seat === data.me ? <Pill label="You" tone={t.success} /> : undefined}
                         onPress={p.seat === data.me || busy ? undefined : () => void be(p.seat, p.seat, '/')}
                       />

@@ -38,6 +38,7 @@ import {
   X,
 } from 'lucide-react';
 import { BwLogo } from '../../components/BwBrand';
+import { EditablePhoto } from '../../components/PhotoEditor';
 import { StaffPhoto } from '../../components/ui/staff-photo';
 import { apiGet, apiPost } from '../../lib/api';
 import { fmtDateTime, fmtMoney, fmtRelativeTime } from '../../lib/format';
@@ -738,7 +739,7 @@ export function InsideApp() {
               OS Desktop
             </ActionButton>
           </Link>
-          <StaffPhoto name={user?.name} email={user?.email} photo={user?.avatar_url ?? undefined} size={32} />
+          <EditablePhoto name={user?.name} email={user?.email} photo={user?.avatar_url ?? undefined} size={36} />
         </div>
       </header>
 

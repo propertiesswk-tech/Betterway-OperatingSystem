@@ -169,7 +169,7 @@ export default function AssignLeadScreen() {
               title={p.name}
               subtitle={p.designation || 'Betterway Mortgages'}
               bold={userId === p.id}
-              left={<Avatar name={p.name} size={40} tone={userId === p.id ? t.success : undefined} />}
+              left={<Avatar name={p.name} userId={p.id} size={40} tone={userId === p.id ? t.success : undefined} />}
               right={userId === p.id ? <Txt color={t.success}>Selected</Txt> : null}
               onPress={() => setUserId(userId === p.id ? null : p.id)}
             />

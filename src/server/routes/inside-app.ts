@@ -8,6 +8,7 @@ import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { BW_COMPANY_NAME, BW_COMPANY_PRIMARY_WEBSITE } from '../../shared/corporate-footer'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
 import { getUserEffectiveRbac, isExternalInsideCollaborator } from '../lib/rbac-enforce'
+import { staffPhotosById } from '../lib/staff-identity'
 import { bad, forbidden, nowIso, todayStr } from '../util'
 import { body } from './helpers'
 import { applyCallLifecycleAction } from './pbx'
@@ -48,6 +49,8 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
       openTasks,
       threads,
       eibor: snap.eibor,
+      // Next to every name in the app. Partners see the first letters.
+      photos: isExternal ? {} : staffPhotosById(),
       serverTime: nowIso(),
     }
   })

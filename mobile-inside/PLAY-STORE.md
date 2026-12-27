@@ -93,6 +93,7 @@ or shared for advertising.
 | User IDs & role permissions | Yes | Required | Account management, Security |
 | Client contact logs & vault refs | Yes | Required | App functionality (masked by default) |
 | Internal chat messages | Yes | Required | App functionality |
+| Photos (own profile photo) | Yes | Optional | App functionality: shown next to the name |
 | Audio/video streams (LiveKit) | Transient only | Optional | Live calling (not stored) |
 | Device contacts | No | — | Not accessed |
 | Location | No | — | Never requested by Betterway Inside |
@@ -106,7 +107,7 @@ or shared for advertising.
 | `FOREGROUND_SERVICE_MICROPHONE` | Maintains microphone capture during active LiveKit voice/video calls if the advisor switches apps. Active only while a call is connected. |
 | `USE_FULL_SCREEN_INTENT` | Calling app behavior: renders incoming team calls full screen over the lock screen (`IncomingCallActivity`) with Answer and Decline actions. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Real-time enterprise messenger requiring uninterrupted SSE delivery on aggressive battery-saving Android devices. Requested once with plain explanation; falls back cleanly to system battery settings if declined. |
-| `RECORD_AUDIO`, `CAMERA` | LiveKit voice and video calls between staff members. Requested at runtime when joining a call. |
+| `RECORD_AUDIO`, `CAMERA` | LiveKit voice and video calls between staff members. Requested at runtime when joining a call. `CAMERA` also takes the person's own profile photo, when they choose *Take a photo*. |
 | `BLUETOOTH_CONNECT`, `MODIFY_AUDIO_SETTINGS` | Lets a call use the speaker or a Bluetooth headset. |
 | `RECEIVE_BOOT_COMPLETED` | Automatically restores the live messenger service after device reboot if an authenticated staff session exists. |
 

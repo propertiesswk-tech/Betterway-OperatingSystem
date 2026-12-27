@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { BwLive } from '../../modules/bw-live';
 import { api, ApiError, getAuthToken, setAuthToken, setMustChangePasswordHandler, setUnauthorizedHandler } from './api';
+import { getActiveApiBaseUrl } from './config';
 import { startLive, stopLive } from './live';
 import { unregisterPush } from './push';
 import { secure } from './secure';
@@ -29,11 +30,13 @@ interface RawBootstrap {
     isOwner?: boolean;
   };
   isOwner?: boolean;
+  isExternal?: boolean;
   demo?: boolean;
   rbacPermissions?: Record<string, boolean>;
   unreadNotifications?: number;
   openTasks?: number;
   threads?: unknown[];
+  photos?: Record<string, string>;
   eibor?: { threeMonth?: number; sixMonth?: number; oneMonth?: number };
 }
 
@@ -59,6 +62,8 @@ interface AuthState {
   signOut: () => Promise<void>;
   unlock: () => Promise<void>;
   refreshBoot: () => Promise<void>;
+  /** The photo of a colleague by account number, or nothing when there is none. */
+  photoOf: (userId: number | string | null | undefined) => string | null;
   setBiometricEnabled: (on: boolean) => Promise<void>;
   changePassword: (current: string, next: string) => Promise<void>;
   /** In the demo account: carry on as another person of the invented company. */
@@ -109,6 +114,7 @@ function normalizeBootstrap(raw: RawBootstrap, pbx: RawPbxWebrtc | null): Bootst
       designation: u?.designation,
     },
     isOwner,
+    isExternal: raw.isExternal === true,
     demo: raw.demo === true,
     rbacPermissions: rbac,
     permissions: {
@@ -134,6 +140,7 @@ function normalizeBootstrap(raw: RawBootstrap, pbx: RawPbxWebrtc | null): Bootst
       threads_count: Array.isArray(raw.threads) ? raw.threads.length : 0,
     },
     eibor: raw.eibor,
+    photos: raw.photos ?? {},
     lead_statuses: ['In Vault', 'Assigned', 'Contacted', 'Qualified', 'Pre-Approval', 'Disbursed', 'Not Interested'],
     mortgage_purposes: ['Residential Purchase', 'Buyout / Refinance', 'Equity Release', 'Off-Plan Handover', 'Commercial Mortgage', 'Non-Resident Mortgage'],
     remark_outcomes: ['Called', 'Connected', 'No Answer', 'Callback Requested', 'Pre-Approval Qualified', 'Follow-Up', 'Note'],
@@ -305,6 +312,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadBoot],
   );
 
+  const photos = boot?.photos;
+  const photoOf = useCallback<AuthState['photoOf']>(
+    (userId) => {
+      const address = userId ? photos?.[String(userId)] : undefined;
+      return address ? (address.startsWith('/') ? `${getActiveApiBaseUrl()}${address}` : address) : null;
+    },
+    [photos],
+  );
+
   const hasPerm = useCallback(
     (permKey: string | string[]): boolean => {
       if (!boot) return false;
@@ -332,12 +348,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       unlock,
       refreshBoot: loadBoot,
+      photoOf,
       setBiometricEnabled,
       changePassword,
       becomeDemo,
       session,
     }),
-    [status, boot, hasPerm, locked, mustChangePassword, bioLabel, bioEnabled, signIn, signOut, unlock, loadBoot, setBiometricEnabled, changePassword, becomeDemo, session],
+    [status, boot, hasPerm, photoOf, locked, mustChangePassword, bioLabel, bioEnabled, signIn, signOut, unlock, loadBoot, setBiometricEnabled, changePassword, becomeDemo, session],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

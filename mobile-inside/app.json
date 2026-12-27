@@ -56,6 +56,13 @@
       "expo-secure-store",
       "expo-local-authentication",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose your profile photo.",
+          "cameraPermission": "Take your profile photo and make video calls on Betterway Inside."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#F1EFE9",

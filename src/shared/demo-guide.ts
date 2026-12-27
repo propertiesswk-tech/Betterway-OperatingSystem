@@ -425,9 +425,15 @@ const BOOK: Record<string, Entry[]> = {
       { web: '/onboarding-kits' }],
   ],
   'sb-op-digital-cards': [
-    [ADVISOR, 'A business card with a QR code', 'Yousef shows his card on the phone.',
-      ['Open the card and let somebody scan it.', 'Change the text below the name.', 'Copy the e-mail signature.'],
+    [ADVISOR, 'A business card with a QR code', 'Yousef has a card with a code, but no photo yet.',
+      ['Let somebody scan the code: his page opens and saves his number.', 'Press “Edit details and photo”, choose a photo and press “Save”.', 'Look at the badge and the other cards: the photo is on them too.'],
       { web: '/digital-cards', os: '/digital-card' }],
+    [ADVISOR_2, 'A post in your own words', 'Grace wrote her own headline and put her photo on the post.',
+      ['Go to “Post” and press “Edit”.', 'Change the words, use your own picture, or choose what is shown. The preview follows.', 'Press “Save”. The web and the phone app now show the same.', 'Want ours again? Press “Back to the Betterway design”.'],
+      { web: '/digital-cards', os: '/digital-card' }],
+    [ADVISOR_2, 'A new profile photo', 'Changed once, new everywhere: menu, team list, badge, cards and both apps.',
+      ['On the web press your name, then “Change my photo”. In the apps press your photo under “Me” or “You”.', 'Choose a photo and press “Save”.', 'Switch to another person: they see the new photo too.'],
+      { web: '/profile', os: '/profile', inside: '/me' }],
   ],
   'sb-ts-academy': [
     [ADVISOR_2, 'Learn and take the quiz', 'Grace finished two lessons and is in the middle of the third.',

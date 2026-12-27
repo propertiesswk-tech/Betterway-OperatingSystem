@@ -19,12 +19,13 @@ const { isPg, openDatabase, openPg, q, runInDb } = await import('../src/server/d
 const { pgPubSub } = await import('../src/server/lib/pg-pubsub')
 const { syncSchema } = await import('../src/server/schema')
 const { seedReference } = await import('../src/server/seed')
-const { setLocalStorageRootForTests } = await import('../src/server/integrations/storage')
+const { setLocalStorageRootForTests, storage } = await import('../src/server/integrations/storage')
 const { buildApp, COOKIE } = await import('../src/server/app')
 const { hashPassword } = await import('../src/server/auth')
 const { createRecord, getDef, SYSTEM_CTX } = await import('../src/server/engine')
 const { DESIGNS, drawDesign } = await import('../src/server/brand/studio')
 const { emailSignature } = await import('../src/server/routes/brand-kit')
+const { forgetUnsavedPictures } = await import('../src/server/domain/card-designs')
 
 setLocalStorageRootForTests(path.join(tmpDir, 'uploads'))
 const testDb = isPg ? openPg(`bw_test_brand_${Date.now().toString(36)}`) : openDatabase(path.join(tmpDir, 'brand.db'))
@@ -184,6 +185,103 @@ try {
     assert.equal((await send('DELETE', advisor, `${at}/photo`)).statusCode, 200)
     assert.deepEqual([(await cardOf(advisor)).ownPhoto, (await get({}, second)).statusCode], [false, 404])
 
+    // A photo that came with the system belongs to one person, not to everybody with the same first name.
+    const { matchPortrait } = await import('../src/shared/portrait-match')
+    const came = new Set(['sam-stone', 'maria-del-rio', 'ivan-petrov', 'ivan-ross'])
+    const match = (name: string, email: string) => matchPortrait(name, `${email}@example.com`, came)
+    assert.deepEqual(
+      [match('Sam Stone', 'office'), match('Sam', 'sam'), match('Maria Rio', 'maria'), match('Maria R', 'maria'), match('María del Río', 'hr')],
+      ['sam-stone', null, 'maria-del-rio', 'maria-del-rio', 'maria-del-rio'],
+      'by name, or by the first name in the address (at least four letters)',
+    )
+    assert.deepEqual([match('Maria Hill', 'maria'), match('Ivan Hill', 'ivan'), match('Admin', 'admin')], [null, null, null], 'another family name is another person')
+
+    // The same photo from any screen that shows a person: my own by `me`, others by HR and the Owners.
+    const form = (file: Buffer) => Buffer.concat([Buffer.from('--x\r\nContent-Disposition: form-data; name="file"; filename="me.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'), file, Buffer.from('\r\n--x--\r\n')])
+    const uploadTo = (h: Record<string, string>, url: string, file: Buffer) => send('POST', h, url, form(file), { 'content-type': 'multipart/form-data; boundary=x' })
+    const face = (h: Record<string, string>, who: string | number) => get(h, `/api/v1/staff-photo/${who}`).then(r => r.json())
+    const ownerId = q.val<number>(`SELECT id FROM users WHERE email = 'warda@betterwaymortgages.ae'`)!
+    assert.deepEqual([(await face(advisor, 'me')).canChange, (await face(advisor, myId)).canChange, (await face(manager, myId)).canChange, (await face(hr, myId)).canChange, (await face(hr, ownerId)).canChange], [true, true, false, true, false])
+    const square = await uploadTo(advisor, '/api/v1/staff-photo/me?square=1', photo(900, 1600, '#20A060'))
+    assert.equal(square.statusCode, 200, square.body)
+    const squared = await loadImage((await get({}, square.json().photo)).rawPayload)
+    assert.deepEqual([squared.width, squared.height], [900, 900], 'the app sends the whole photo, the square is cut here')
+    assert.equal((await cardOf(advisor)).photo, square.json().photo, 'the card has the same photo')
+    assert.equal(q.val<string>(`SELECT photo_stored FROM users WHERE id = ?`, myId), square.json().photo)
+    assert.equal((await uploadTo(manager, `/api/v1/staff-photo/${myId}`, photo(600, 600, '#000000'))).statusCode, 403)
+    assert.equal((await uploadTo(hr, `/api/v1/staff-photo/${ownerId}`, photo(600, 600, '#000000'))).statusCode, 403)
+    assert.ok((await uploadTo({}, '/api/v1/staff-photo/me', photo(600, 600, '#000000'))).statusCode >= 401)
+    assert.equal((await get(hr, '/api/v1/staff-photo/999999')).statusCode, 404)
+    assert.equal((await send('DELETE', hr, `/api/v1/staff-photo/${myId}`)).statusCode, 200)
+    assert.equal((await face(advisor, 'me')).ownPhoto, false)
+
+    // ---- 5c. Changes to a design are kept, and every place that shows it follows ----
+    const design = async (h: Record<string, string>, id: string, edits: object | null, card = at) => send(edits ? 'PUT' : 'DELETE', h, `${card}/designs/${id}`, edits ? { edits } : undefined)
+    const png = async (id: string, more = '', h = advisor) => (await get(h, `${at}/${id}.png?small=1${more}`)).rawPayload
+    const edit = (e: object) => `&edit=${encodeURIComponent(JSON.stringify(e))}`
+    const standard = await png('post')
+    const oldVersion = (await cardOf(advisor)).version
+    const mine = { headline: 'My own headline', subline: 'And my own line', show: { photo: true, email: false } }
+    assert.ok(!(await png('post', edit(mine))).equals(standard), 'the editor shows the words while they are typed')
+    assert.ok((await png('post')).equals(standard), 'nothing is kept until it is saved')
+    const kept1 = await design(advisor, 'post', { ...mine, show: { ...mine.show, code: true } })
+    assert.equal(kept1.statusCode, 200, kept1.body)
+    assert.deepEqual(kept1.json().edits, mine, 'only what differs from the standard is kept')
+    assert.deepEqual((await cardOf(manager)).edits, { post: mine }, 'everybody sees the same card')
+    assert.notEqual((await cardOf(advisor)).version, oldVersion)
+    assert.ok((await png('post')).equals(await png('post', edit(mine))))
+    assert.ok(!(await png('post', '&headline=Typed%20in%20the%20older%20app')).equals(await png('post')), 'the older app still sends its words in the address')
+    const read = async (more = '') => (await codeOf((await get(advisor, `${at}/post.png?look=light${more}`)).rawPayload)).text
+    assert.ok((await read()).endsWith(`/card/${me.slug}`))
+    assert.equal(await read(edit({ show: { code: false } })), '', 'the code can be taken off')
+    const zipped = await JSZip.loadAsync((await get(advisor, `${at}/all.zip`)).rawPayload)
+    assert.ok((await zipped.file('Light/Post.png')!.async('nodebuffer')).equals((await get(advisor, `${at}/post.png`)).rawPayload), 'the ZIP has the same picture')
+
+    // The licence, the staff number and the photo of a badge are not up for change, and wrong input is refused.
+    for (const [id, e] of [['badge', { show: { photo: false, staffNo: false } }], ['card-front', { headline: 'x' }], ['avatar', { line: 'x' }]] as const) assert.deepEqual((await design(advisor, id, e)).json().edits ?? {}, {}, id)
+    for (const [id, e] of [['post', { headline: 'x'.repeat(91) }], ['card-front', { line: 'x'.repeat(51) }], ['flyer', { points: [['One', 'Two']] }], ['post', { picture: '../../secret.jpg' }], ['post', { picture: `${'a'.repeat(32)}.jpg` }], ['post', { at: 3 }]] as const) assert.equal((await design(advisor, id, e)).statusCode, 400, `${id} ${JSON.stringify(e).slice(0, 60)}`)
+    assert.equal((await design(advisor, 'nothing', {})).statusCode, 404)
+    assert.equal((await design(manager, 'post', { headline: 'Not mine' })).statusCode, 403)
+    assert.equal((await design(hr, 'post', { headline: 'Not for HR' }, `/api/v1/brand-kit/${boss}`)).statusCode, 403)
+    assert.ok((await design({}, 'post', { headline: 'x' })).statusCode >= 401)
+    assert.equal((await get(advisor, `${at}/post.png?edit=broken`)).statusCode, 400)
+
+    // HR writes a line for somebody: that person is told what changed.
+    assert.equal((await design(hr, 'linkedin', { headline: 'Home loans, explained simply.' })).statusCode, 200)
+    assert.match(q.val<string>(`SELECT body FROM notifications WHERE user_id = ? AND title = 'Your business card was changed' ORDER BY id DESC LIMIT 1`, myId) ?? '', /changed your LinkedIn banner\./)
+
+    // An own picture belongs to one design of one card, and goes when it is replaced.
+    const own1 = await uploadTo(advisor, `${at}/designs/post/picture`, photo(1600, 1200, '#A03050'))
+    assert.equal(own1.statusCode, 200, own1.body)
+    const picture1 = own1.json().picture as string
+    const stored = (name: string) => storage.getObject(`card-pictures/${name}`).then(Boolean, () => false)
+    assert.equal((await design(advisor, 'story', { picture: picture1 })).statusCode, 400, 'not for another design')
+    assert.equal((await design(owner, 'post', { picture: picture1 }, `/api/v1/brand-kit/${boss}`)).statusCode, 400, 'nor another card')
+    assert.deepEqual((await design(advisor, 'post', { picture: picture1, at: 0.2 })).json().edits, { picture: picture1, at: 0.2 })
+    assert.ok(!(await png('post')).equals(standard))
+    const picture2 = (await uploadTo(advisor, `${at}/designs/post/picture`, photo(1600, 1200, '#30A050'))).json().picture as string
+    assert.deepEqual([await stored(picture1), await stored(picture2)], [true, true], 'the saved one stays while another is tried')
+    q.run(`UPDATE card_designs SET updated_at = '2020-01-01T00:00:00.000Z' WHERE draft = ?`, picture2)
+    await forgetUnsavedPictures()
+    assert.deepEqual([await stored(picture1), await stored(picture2)], [true, false], 'one that was never saved goes after a day')
+    assert.equal((await uploadTo(advisor, `${at}/designs/rates/picture`, photo(1600, 1200, '#30A050'))).statusCode, 400, 'the rates have no picture')
+    assert.equal((await uploadTo(advisor, `${at}/designs/post/picture`, photo(300, 300, '#30A050'))).statusCode, 400, 'too small for a post')
+    assert.equal((await uploadTo(manager, `${at}/designs/post/picture`, photo(1600, 1200, '#30A050'))).statusCode, 403)
+    assert.deepEqual((await design(advisor, 'post', null)).json().edits, {})
+    assert.equal(await stored(picture1), false)
+    assert.ok((await png('post')).equals(standard), 'Betterway’s own design is back')
+
+    // The signature: a line, the Arabic name, LinkedIn and the photo.
+    const signature = async (more = '') => (await get(advisor, `${at}/signature${more}`)).json().html as string
+    assert.ok(!/LinkedIn|signature-photo|عمر/.test(await signature()))
+    await uploadTo(advisor, `${at}/photo`, photo(600, 600, '#2040C0'))
+    assert.equal((await design(advisor, 'signature', { line: 'Speaks <b>Arabic</b>', show: { photo: true, nameAr: true, linkedin: true, address: false } })).statusCode, 200)
+    const signed = await signature()
+    assert.ok(signed.includes('Speaks &lt;b&gt;Arabic&lt;/b&gt;') && signed.includes('عمر') && signed.includes('https://linkedin.com/in/omar') && signed.includes('1193921') && !signed.includes('Office 603'))
+    const round = await get({}, new URL(/src="([^"]*signature-photo[^"]*)"/.exec(signed)![1]!).pathname)
+    assert.deepEqual([round.statusCode, round.headers['content-type'], round.headers['cross-origin-resource-policy']], [200, 'image/png', 'cross-origin'])
+    assert.equal((await get({}, '/api/v1/public/signature-photo/no-such-person.png')).statusCode, 404)
+
     // A card for somebody without an account belongs to nobody else, also not to the person who added it.
     const added = await app.inject({ method: 'POST', url: '/api/digital-cards', headers: hr, payload: { full_name: 'Visiting Consultant', designation: 'Consultant', email: 'visiting@example.com', phone: '+971501239999' } })
     assert.ok(added.statusCode < 300, added.body)
@@ -201,6 +299,22 @@ try {
     assert.equal((await get(pa, '/api/v1/partner-portal/designs/badge.png')).statusCode, 404)
     assert.equal((await get({}, '/api/v1/partner-portal/designs')).statusCode, 401)
     assert.ok((await get(pa, '/api/v1/brand-kit')).statusCode >= 401, 'a partner cannot open the staff cards')
+    // Their words, picture and details stay too, and only for them.
+    const hub = '/api/v1/partner-portal/designs'
+    const hubPost = () => get(pa, `${hub}/post.png?small=1`).then(r => r.rawPayload)
+    const fresh = await hubPost()
+    assert.ok(!(await get(pa, hub)).json().designs.find((d: any) => d.id === 'post').parts.some((x: any) => x.id === 'photo'), 'a partner has no staff photo to show')
+    assert.equal((await send('PUT', pa, `${hub}/contact`, { name: 'Lina of Test Realty', company: 'Test Realty', phone: '+971501230009', email: 'lina@example.com' })).statusCode, 200)
+    const hubPicture = (await uploadTo(pa, `${hub}/post/picture`, photo(1200, 900, '#6040A0'))).json().picture
+    assert.deepEqual((await send('PUT', pa, `${hub}/post`, { edits: { headline: 'Ask Lina', picture: hubPicture } })).json().edits, { headline: 'Ask Lina', picture: hubPicture })
+    const after6 = (await get(pa, hub)).json()
+    assert.deepEqual([after6.contact.name, after6.edits], ['Lina of Test Realty', { post: { headline: 'Ask Lina', picture: hubPicture } }])
+    assert.ok(!(await hubPost()).equals(fresh))
+    assert.equal((await send('PUT', pa, `${hub}/badge`, { edits: {} })).statusCode, 404)
+    assert.equal((await send('PUT', pa, `${hub}/contact`, { name: '', company: '', phone: '', email: '' })).statusCode, 400)
+    assert.equal((await send('PUT', {}, `${hub}/post`, { edits: {} })).statusCode, 401)
+    assert.equal((await send('PUT', pa, `${at}/designs/post`, { edits: { headline: 'x' } })).statusCode >= 401, true, 'nor change a staff card')
+    assert.deepEqual((await send('DELETE', pa, `${hub}/post`)).json().edits, {})
 
     // ---- 7. SOS on a visit: the managers and Owners are told at once ----
     const start = await app.inject({ method: 'POST', url: '/api/field-gps/start', headers: advisor, payload: { purpose: 'Client meeting', destinationLabel: 'Business Bay', lat: 25.18, lng: 55.27, accuracyM: 12 } })

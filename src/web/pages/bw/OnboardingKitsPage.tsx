@@ -305,7 +305,7 @@ function OnboardingBrandKit({ slug, email }: { slug: string; email: string }) {
   const { data, error, reload } = useBrandKit();
   if (!data) return <KitProblem error={error} retry={reload} />;
   const person = data.people.find((p) => p.slug === slug || p.email.toLowerCase() === email.toLowerCase());
-  return person ? <BrandKit key={person.slug} person={person} designs={data.designs} /> : <EmptyState title="No card yet" description="This person’s card is switched off." />;
+  return person ? <BrandKit key={person.slug} person={person} designs={data.designs} signatureDesign={data.signature} onChanged={reload} /> : <EmptyState title="No card yet" description="This person’s card is switched off." />;
 }
 
 export function OnboardingKitsPage() {

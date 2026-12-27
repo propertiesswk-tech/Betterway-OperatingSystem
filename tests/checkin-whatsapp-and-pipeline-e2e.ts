@@ -263,6 +263,7 @@ try {
         headers: extAuth.headers,
       })
       assert.equal(extBoot.statusCode, 200, `External user must be allowed in /api/inside/bootstrap: ${extBoot.body}`)
+      assert.deepEqual(extBoot.json().photos, {}, 'a partner gets no photos of the staff')
       assert.equal(extBoot.json().isExternal, true)
 
       // 1:1 DM between Internal Advisor & External Partner (with deduplication!)

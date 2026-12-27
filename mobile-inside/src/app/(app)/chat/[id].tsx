@@ -368,6 +368,7 @@ export default function ChatThreadScreen() {
         <Pressable onPress={() => void openInfoModal()} style={styles.headerProfile}>
           <Avatar
             name={title}
+            userId={thread?.kind === 'dm' ? (thread.peer?.userId ?? thread.peer?.id) : null}
             size={40}
             online={thread?.kind === 'dm' ? Boolean(thread.peer?.online) : false}
             tone={isExtThread ? '#8A6B1F' : thread?.kind === 'group' ? Brand.midnight : '#0E6954'}
@@ -804,7 +805,7 @@ export default function ChatThreadScreen() {
                       )
                     }
                     style={styles.actionRow}>
-                    <Avatar name={label} size={36} tone={ft.is_external_thread ? '#8A6B1F' : '#0E6954'} />
+                    <Avatar name={label} userId={ft.kind === 'dm' ? (ft.peer?.userId ?? ft.peer?.id) : null} size={36} tone={ft.is_external_thread ? '#8A6B1F' : '#0E6954'} />
                     <Text style={[styles.actionRowText, { flex: 1 }]} numberOfLines={1}>
                       {label}
                     </Text>
@@ -869,7 +870,7 @@ export default function ChatThreadScreen() {
                 const ext = Boolean(m.is_external || m.isExternal);
                 return (
                   <View key={m.id} style={styles.memberRow}>
-                    <Avatar name={m.name} size={36} online={m.online} tone={ext ? '#8A6B1F' : '#0E6954'} />
+                    <Avatar name={m.name} userId={ext ? null : (m.userId ?? m.user_id ?? m.id)} size={36} online={m.online} tone={ext ? '#8A6B1F' : '#0E6954'} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontFamily: font.bold, fontSize: 14, color: '#070E1A' }}>
                         {m.name}
@@ -898,7 +899,7 @@ export default function ChatThreadScreen() {
                         key={`add-${c.id}`}
                         onPress={() => c.userId && void addMemberToGroup(c.userId)}
                         style={styles.memberRow}>
-                        <Avatar name={c.name} size={32} tone={c.isExternal ? '#8A6B1F' : '#0E6954'} />
+                        <Avatar name={c.name} userId={c.isExternal ? null : c.userId} size={32} tone={c.isExternal ? '#8A6B1F' : '#0E6954'} />
                         <Text style={{ flex: 1, fontFamily: font.medium, fontSize: 13.5, color: '#070E1A' }}>
                           {c.name} ({c.isExternal ? 'External' : 'Internal'})
                         </Text>

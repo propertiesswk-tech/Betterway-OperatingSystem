@@ -8,7 +8,7 @@ export type AppChannel = 'mobile' | 'inside'
 export const APP_RELEASE_NOTES: Record<AppChannel, Record<string, string>> = {
   mobile: {
     '4.16.0':
-      'The last update you install by hand for a long time: from now on small changes arrive by themselves. Check-in and visits now take a live photo and your place, and what is unclear waits for your manager. Also new: a demo account with every situation to try.',
+      'The last update you install by hand for a long time: small changes now arrive by themselves. Check-in and visits take a live photo and your place. Change your photo under Me, and edit your cards and posts. Also new: a demo account with every situation to try.',
     '4.15.0':
       'A clean home screen: what to do next, three numbers of the day and eight shortcuts. Your day opens line by line, and everything else is under All pages. Also new: calls and leads for every department, and Assign work.',
     '4.14.0':
@@ -16,7 +16,7 @@ export const APP_RELEASE_NOTES: Record<AppChannel, Record<string, string>> = {
   },
   inside: {
     '1.4.0':
-      'The last update you install by hand for a long time: from now on small changes arrive by themselves. The demo account works here too.',
+      'The last update you install by hand for a long time: from now on small changes arrive by themselves. You see the photo next to each name, and change your own under You. The demo account works here too.',
     '1.3.6': 'Clearer team calls and messages, and small fixes.',
   },
 }

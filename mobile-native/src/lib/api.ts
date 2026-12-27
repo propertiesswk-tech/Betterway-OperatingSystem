@@ -359,9 +359,9 @@ export async function uploadReceipt(kind: 'company' | 'staff', id: number, file:
   await postMultipart(`/api/v1/expenses/${kind}/${id}/receipt`, form);
 }
 
-/** The photo on a business card. The server turns it the right way up and makes it smaller. */
-export async function uploadCardPhoto(slug: string, file: PickedMobileFile): Promise<void> {
+/** A photo of a person, or a picture for a card. The server turns it the right way up and makes it smaller. */
+export async function uploadPhoto<T = unknown>(path: string, file: PickedMobileFile): Promise<T> {
   const form = new FormData();
   appendPickedFile(form, file);
-  await postMultipart(`/api/v1/brand-kit/${encodeURIComponent(slug)}/photo`, form);
+  return postMultipart<T>(`/api/v1${path}`, form);
 }

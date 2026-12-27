@@ -107,7 +107,7 @@ function TeamCalls() {
           renderItem={({ item }) => (
             <Card style={{ borderRadius: 24, padding: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Avatar name={item.name} size={46} online />
+                <Avatar name={item.name} userId={item.id} size={46} online />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 16, color: t.text }}>
                     {item.name}
@@ -197,6 +197,7 @@ export default function Calls() {
     <Screen>
       <SirenTopBar
         avatarName={boot?.user.name || 'Betterway'}
+        avatarUser={boot?.user.id}
         avatarTone={Brand.midnight}
         online={live}
         onPressAvatar={() => router.navigate('/me')}
