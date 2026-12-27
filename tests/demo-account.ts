@@ -121,6 +121,11 @@ try {
     assert.equal(new Set(DEMO_SCENARIOS.map(s => s.id)).size, DEMO_SCENARIOS.length)
     assert.equal(DEMO_AREAS.flatMap(a => a.desks).length, desks.size + 1)
 
+    // An Owner finds the switch: by searching for "demo", and before the long list of people.
+    assert.ok(SIDEBAR_CATALOG_ITEMS.some(i => i.path === '/admin/users' && (i.keywords as readonly string[] | undefined)?.includes('demo')))
+    const page = fs.readFileSync(path.join(ROOT, 'src/web/pages/AdminPages.tsx'), 'utf8')
+    assert.ok(page.indexOf('<DemoAccountCard />') > 0 && page.indexOf('<DemoAccountCard />') < page.indexOf('<OwnerStaffManager />'), 'the demo account is under the whole staff list')
+
     const webRoutes = [...fs.readFileSync(path.join(ROOT, 'src/web/App.tsx'), 'utf8').matchAll(/path="(\/[^"]*)"/g)].map(m => new RegExp(`^${m[1]!.replace(/:\w+/g, '[^/]+').replace(/\*$/, '.*')}$`))
     const osScreens = screens('mobile-native')
     const insideScreens = screens('mobile-inside')

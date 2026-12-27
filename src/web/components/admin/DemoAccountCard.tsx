@@ -78,7 +78,7 @@ export function DemoAccountCard() {
               void save(true, data.on ? 'The new password is saved. Everybody in the demo has to sign in again.' : 'The demo account is on');
             }}
           >
-            <Field label={data.hasPassword ? 'New password' : 'Password'} hint={tooShort ? 'At least 12 characters' : 'At least 12 characters. Not one that is used anywhere else.'} className="flex-1 min-w-60 max-w-md">
+            <Field label={data.hasPassword ? 'New password' : 'Password'} hint={tooShort ? 'At least 12 characters' : 'At least 12 characters, with a capital letter, a small letter and a number. Not one that is used anywhere else.'} className="flex-1 min-w-60 max-w-md">
               <input className={INPUT} type="text" autoComplete="off" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             <ActionButton type="submit" variant="primary" disabled={busy || tooShort || (!password && (data.on || !data.hasPassword))}>

@@ -68,7 +68,7 @@ The password variables (`OWNER_PASSWORD`, `ADMIN_PASSWORD` and so on) work only 
 
 For showing the system or practising. It is an invented company with its own data; nothing in it touches real clients, and nothing is sent.
 
-1. *Settings › Staff Accounts* → **Demo account** (Owners only) → type a password of 12 or more characters → *Switch the demo on*.
+1. *Settings › Staff Accounts* → **Demo account**, the first box on the page (only Owners see it) → type a password of 12 or more characters, with a capital letter, a small letter and a number → *Switch the demo on*. The button *Demo account* above the staff list in *Staff & Salaries* and on the Owner pages opens the same page, and so does a search for "demo".
 2. Sign in with `demo@betterwaymortgages.ae` and that password, on the web or in either phone app. *Try everything* lists all situations.
 3. *Start again* brings the first data back, for everyone who is in the demo at that moment. It also starts again once a day while nobody uses it, and with every new version of the server.
 4. Switch it off when it is no longer needed. Everyone in the demo is signed out at once.

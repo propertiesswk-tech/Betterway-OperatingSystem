@@ -50,8 +50,9 @@ export function AdminUsersPage() {
         title="Staff Accounts"
         subtitle="Add a person, change a name, e-mail, role or password. A new password signs the person out everywhere."
       />
-      <OwnerStaffManager />
+      {/* First, so that it is not lost under a long list of people. Only Owners see it. */}
       <DemoAccountCard />
+      <OwnerStaffManager />
     </div>
   );
 }
