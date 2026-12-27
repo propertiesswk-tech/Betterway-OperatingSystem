@@ -168,7 +168,7 @@ export const SIDEBAR_CATALOG: readonly SidebarCatalogFolder[] = [
     subtitle: 'Company settings, staff access and system',
     items: [
       { id: 'sb-ts-company-settings', label: 'Company Settings', path: '/admin/settings', description: 'Company details, work hours, HR and VAT policies.' },
-      { id: 'sb-ts-staff-accounts', label: 'Staff Accounts', path: '/admin/users', description: 'Staff logins, roles and passwords.', keywords: ['users', 'password', 'accounts'] },
+      { id: 'sb-ts-staff-accounts', label: 'Staff Accounts', path: '/admin/users', description: 'Staff logins, roles and passwords. Owners also switch the demo account on here.', keywords: ['users', 'password', 'accounts', 'demo', 'practise', 'training'] },
       { id: 'sb-ts-roles', label: 'Roles & Access', path: '/admin/roles', description: 'What each role and person can open.', keywords: ['permissions', 'rbac'] },
       { id: 'sb-ts-integrations', label: 'Integrations', path: '/integrations', description: 'AI helper, Google, lead sources, e-signature, calendars and bank rate feeds.' },
       { id: 'sb-ts-customise', label: 'Change the Layout', path: '/customise-ui', description: 'Rename or hide desks, sections, form fields and columns.' },

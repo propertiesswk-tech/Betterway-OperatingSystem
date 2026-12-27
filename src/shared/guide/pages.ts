@@ -1803,7 +1803,7 @@ export const PAGE_GUIDES: PageGuide[] = [
       ['Somebody forgot the password', 'Press Password and set a new one. They are signed out on every device.'],
       ['Somebody needs to see more', 'Change the role. Do not share accounts, because every action is saved under a name.'],
       ['A colleague comes back', 'Press Activate. The old history is still there.'],
-      ['Somebody new should practise first', 'Switch the demo account on and give them its e-mail and password. It has invented data only and sends nothing out.'],
+      ['Somebody new should practise first', 'Switch the demo account on at the top of this page (only Owners see it) and give them its e-mail and password. It has invented data only and sends nothing out.'],
     ],
     buttons: {
       'Add Staff Member': 'Opens the form for a new account.',

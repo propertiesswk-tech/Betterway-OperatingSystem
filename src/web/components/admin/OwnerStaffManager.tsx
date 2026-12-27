@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   Crown,
@@ -9,6 +9,7 @@ import {
   KeyRound,
   Mail,
   Phone,
+  PlayCircle,
   Plus,
   RefreshCw,
   Save,
@@ -96,7 +97,9 @@ export function OwnerStaffManager({
   compact?: boolean;
   onChanged?: () => void;
 }) {
-  const { user, isOwner, refreshMeta } = useMeta();
+  const { user, isOwner, demo, refreshMeta } = useMeta();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const toast = useToast();
 
   const [staff, setStaff] = useState<StaffAccountRow[]>([]);
@@ -289,6 +292,12 @@ export function OwnerStaffManager({
             <ActionButton variant="secondary" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>
               Refresh
             </ActionButton>
+            {/* The switch itself is on the Staff Accounts page. This list is shown on other pages too. */}
+            {isOwner && !demo && pathname !== '/admin/users' && (
+              <ActionButton variant="secondary" size="sm" icon={<PlayCircle className="w-3.5 h-3.5" />} onClick={() => navigate('/admin/users')} data-testid="to-demo-account">
+                Demo account
+              </ActionButton>
+            )}
             {isOwner && (
               <ActionButton
                 variant="primary"

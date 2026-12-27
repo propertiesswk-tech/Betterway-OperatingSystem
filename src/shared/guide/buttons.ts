@@ -28,6 +28,7 @@ export const COMMON_BUTTONS: Record<string, string> = {
   // Seeing more
   Refresh: 'Loads the newest figures again. | If you think something is missing. | Pages also update by themselves.',
   Reload: 'Loads the newest figures again.',
+  'Demo account': 'Opens Staff Accounts, where an Owner switches the demo account on or off. It is the first box on the page. | To let somebody practise, or to show the system. | Only Owners see this button.',
   Retry: 'Tries once more. | After an error, for example when the internet was away.',
   'Try again': 'Tries once more. | After an error, for example when the internet was away.',
   Reconnect: 'Connects the live updates again after the internet was away.',
