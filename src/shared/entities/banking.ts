@@ -56,7 +56,7 @@ export const banking: EntityDef[] = [
       T('bank_code', 'Bank Code', { required: true, list: true, search: true }),
       T('product_code', 'Product Code', { required: true, unique: true, list: true, search: true }),
       T('product_name', 'Product Name', { required: true, list: true, search: true, span: 2 }),
-      S('loan_profile', 'Borrower Profile', ['STL', 'NSTL', 'SE_FULL', 'SE_LOW', 'NR'], { required: true, default: 'STL', list: true }),
+      S('loan_profile', 'Borrower Profile', [{ value: 'STL', label: 'Salaried, salary to the bank' }, { value: 'NSTL', label: 'Salaried, salary elsewhere' }, { value: 'SE_FULL', label: 'Self-employed, full papers' }, { value: 'SE_LOW', label: 'Self-employed, few papers' }, { value: 'NR', label: 'Lives abroad' }], { required: true, default: 'STL', list: true }),
       S('rate_type', 'Rate Structure', ['Fixed-to-Revert', 'Variable (EIBOR)', 'Islamic Profit Rate'], { default: 'Fixed-to-Revert', list: true }),
       I('fixed_years', 'Fixed Period (Years)', { default: 3, min: 0, max: 10, list: true }),
       P('fixed_rate_pct', 'Fixed Rate %', { list: true }),

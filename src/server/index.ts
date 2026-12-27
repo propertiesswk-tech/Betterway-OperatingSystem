@@ -9,6 +9,8 @@ import { remindUnansweredEnquiries } from './domain/enquiries'
 import { remindGroupFollowUps } from './domain/case-groups'
 import { remindStaffQuestions } from './domain/staff-follow-up'
 import { syncEveryonesDay } from './domain/day-sync'
+import { closeForgottenVisits } from './domain/field-visits'
+import { fillMissingTotals } from './domain/money-records'
 import { sendAttendanceAlerts } from './domain/attendance-alerts'
 import { runBankFormsCheck } from './routes/bank-forms'
 import { runRatesUpdateIfDue } from './routes/rates'
@@ -37,6 +39,8 @@ async function main() {
     syncSchema()
     await seedReference()
     app = await buildApp(mainDb)
+    const filled = fillMissingTotals()
+    if (filled) console.log(`[money] worked out the totals of ${filled} older invoices, bills and quotes`)
     await app.listen({ port: config.port, host: config.host })
     // Hourly: stage SLA breaches and bank document requests left open > 48h, sent to each case's team.
     registerScheduledJob('case-login-sla-sweep', () => {
@@ -66,7 +70,7 @@ async function main() {
     // evening what is left goes into the next plan.
     if (schedStarted) {
       minuteTimer = setInterval(() => {
-        for (const job of [remindUnansweredEnquiries, sendAttendanceAlerts, remindStaffQuestions, remindGroupFollowUps, syncEveryonesDay]) {
+        for (const job of [remindUnansweredEnquiries, sendAttendanceAlerts, remindStaffQuestions, remindGroupFollowUps, syncEveryonesDay, closeForgottenVisits]) {
           try {
             job()
           } catch (err) {
@@ -76,6 +80,8 @@ async function main() {
       }, 60_000)
     }
     triggerBackgroundCbuaeSync(mainDb, 6, 'Server Boot Live CBUAE Sync')
+    // Only when an Owner has switched the demo account on: prepare it, and give it a new day every morning.
+    app.demo.start()
     console.log(
       `[Betterway OS v5] Listening on http://${config.host}:${config.port} (scheduler=${schedStarted ? 'enabled' : 'disabled'})`,
     )

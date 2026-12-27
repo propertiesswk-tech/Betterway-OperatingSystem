@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify'
-import { q } from '../db'
+import { isDemoWorkspace, q } from '../db'
 import { liveScope } from '../notify'
 import { pgPubSub, recordLiveAck } from '../lib/pg-pubsub'
 import { liveDataChannel } from '../lib/live-data'
@@ -8,6 +8,7 @@ import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { BW_COMPANY_NAME, BW_COMPANY_PRIMARY_WEBSITE } from '../../shared/corporate-footer'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
 import { getUserEffectiveRbac, isExternalInsideCollaborator } from '../lib/rbac-enforce'
+import { staffPhotosById } from '../lib/staff-identity'
 import { bad, forbidden, nowIso, todayStr } from '../util'
 import { body } from './helpers'
 import { applyCallLifecycleAction } from './pbx'
@@ -39,14 +40,17 @@ export const insideAppRoutes: FastifyPluginAsync = async app => {
       appName: 'Betterway Inside',
       companyName: BW_COMPANY_NAME,
       website: BW_COMPANY_PRIMARY_WEBSITE,
-      user,
+      user: { ...user, designation: q.val<string>(`SELECT designation FROM users WHERE id = ?`, user.id) ?? '' },
       isOwner: !isExternal && isOwnerBwUser(user),
       isExternal,
+      demo: isDemoWorkspace(),
       rbacPermissions: getUserEffectiveRbac(user),
       unreadNotifications,
       openTasks,
       threads,
       eibor: snap.eibor,
+      // Next to every name in the app. Partners see the first letters.
+      photos: isExternal ? {} : staffPhotosById(),
       serverTime: nowIso(),
     }
   })

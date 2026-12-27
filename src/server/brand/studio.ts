@@ -9,6 +9,7 @@
 import type { Image, SKRSContext2D } from '@napi-rs/canvas'
 import fs from 'node:fs'
 import path from 'node:path'
+import type { DesignEdits as SharedEdits } from '../../shared/card-edits'
 import {
   BW_COMPANY_ADDRESS_LINE1,
   BW_COMPANY_ADDRESS_LINE2,
@@ -30,16 +31,36 @@ export interface DesignPerson {
   email: string
   company?: string
   staffNo?: string
+  website?: string
   /** A portrait as image bytes. */
   photo?: Buffer | null
   /** Where the QR code leads. Without it the design shows no code. */
   link?: string
 }
-export interface DesignInput {
+/** What a person can show or hide on a design. The logo, the licence and the rates are not among them. */
+export const PARTS = {
+  photo: 'My photo',
+  nameAr: 'Name in Arabic',
+  name: 'Name',
+  title: 'Job title',
+  phone: 'Phone number',
+  email: 'E-mail address',
+  website: 'Website',
+  code: 'QR code',
+  mark: 'Betterway sign on the photo',
+  linkedin: 'LinkedIn page',
+  address: 'Office address',
+} as const
+export type Part = keyof typeof PARTS
+export type Point = [heading: string, text: string]
+/** A person's own changes to one design. What is missing stays as Betterway made it. */
+export interface DesignEdits extends Omit<SharedEdits, 'show'> {
+  show?: Partial<Record<Part, boolean>>
+}
+export interface DesignInput extends Omit<DesignEdits, 'picture'> {
   person: DesignPerson
   look?: Look
-  headline?: string
-  subline?: string
+  picture?: Buffer | null
   rates?: { fixed: string; eibor: string; asOf: string }
 }
 export interface Design {
@@ -53,6 +74,13 @@ export interface Design {
   looks: Look[]
   headline?: string
   subline?: string
+  points?: Point[]
+  /** What can be shown or hidden, and whether it is shown to begin with. */
+  parts: Partial<Record<Part, boolean>>
+  /** The most letters of the extra line; missing: this design has no room for one. */
+  line?: number
+  /** Has a picture that can be replaced by an own one. */
+  picture?: true
   /** Size on paper in millimetres, when it is made for printing. */
   mm?: [number, number]
 }
@@ -60,21 +88,33 @@ export interface Design {
 const C = { navy: '#070E1A', white: '#FFFFFF', paper: '#F6F4EF', emerald: '#0E6954', mint: '#4FC3A1', slate: '#516075', mist: '#A9B6C8', rule: '#DEDAD0', gold: '#D7B158' }
 const MM = 24 // dots per millimetre on cards: about 600 dpi
 
-export const DESIGNS: readonly Design[] = [
-  { id: 'card-front', name: 'Business card, front', use: 'Logo side', w: 85 * MM, h: 55 * MM, group: 'card', looks: ['light', 'dark'], mm: [85, 55] },
-  { id: 'card-back', name: 'Business card, back', use: 'Your name, number and QR code', w: 85 * MM, h: 55 * MM, group: 'card', looks: ['light', 'dark'], mm: [85, 55] },
-  { id: 'share', name: 'Card to send', use: 'For WhatsApp and phone', w: 1080, h: 1350, group: 'card', looks: ['light', 'dark'] },
-  { id: 'badge', name: 'Office badge', use: 'Print on a plastic card, 54 × 86 mm', w: 54 * MM, h: 86 * MM, group: 'card', looks: ['light', 'dark'], mm: [54, 86] },
-  { id: 'avatar', name: 'Profile picture', use: 'For WhatsApp, LinkedIn and e-mail', w: 1080, h: 1080, group: 'profile', looks: ['light', 'dark'] },
-  { id: 'linkedin', name: 'LinkedIn banner', use: 'The wide picture behind your photo', w: 1584, h: 396, group: 'profile', looks: ['light', 'dark'] },
-  { id: 'video', name: 'Video call background', use: 'For Google Meet, Teams and Zoom', w: 1920, h: 1080, group: 'profile', looks: ['light', 'dark'] },
-  { id: 'post', name: 'Post', use: 'Instagram, Facebook and WhatsApp', w: 1080, h: 1080, group: 'post', looks: ['light', 'dark'], headline: 'Know your budget before you view.', subline: 'We compare 24 UAE banks and prepare your pre-approval. No fee to apply.' },
-  { id: 'rates', name: 'Rates this week', use: 'Instagram, Facebook and WhatsApp', w: 1080, h: 1080, group: 'post', looks: ['light', 'dark'], headline: 'Dubai home loan rates this week', subline: 'Your own rate depends on your salary and the property. Ask me.' },
-  { id: 'story', name: 'Story or status', use: 'Instagram story and WhatsApp status', w: 1080, h: 1920, group: 'post', looks: ['light', 'dark'], headline: 'Buying in Dubai? Get your pre-approval first.', subline: 'One call, 24 UAE banks compared.' },
-  { id: 'banner', name: 'Wide banner', use: 'LinkedIn post, e-mail and website', w: 1200, h: 628, group: 'post', looks: ['light', 'dark'], headline: 'Buyers with a pre-approval close faster.', subline: 'We compare 24 UAE banks for you.' },
-  { id: 'flyer', name: 'A4 flyer', use: 'Print it for viewings', w: 1654, h: 2339, group: 'post', looks: ['light', 'dark'], mm: [210, 297], headline: 'Your home loan, from the first call to the keys.', subline: 'Betterway compares 24 UAE banks, prepares the papers and keeps you informed at every step.' },
+const POST_PARTS = { photo: false, email: true, code: true }
+const FLYER_POINTS: Point[] = [
+  ['Pre-approval first', 'Know what you can spend before you make an offer.'],
+  ['24 banks compared', 'Fixed and variable rates, with every fee written down.'],
+  ['One person to call', 'Valuation, final offer, transfer and keys.'],
+  ['No fee to apply', 'The bank pays Betterway. The bank’s own fees still apply.'],
 ]
+const BOTH: Look[] = ['light', 'dark']
+export const DESIGNS: readonly Design[] = [
+  { id: 'card-front', name: 'Business card, front', use: 'Logo side', w: 85 * MM, h: 55 * MM, group: 'card', looks: BOTH, mm: [85, 55], parts: {}, line: 50 },
+  { id: 'card-back', name: 'Business card, back', use: 'Your name, number and QR code', w: 85 * MM, h: 55 * MM, group: 'card', looks: BOTH, mm: [85, 55], parts: { photo: false, nameAr: true, email: true, website: true, code: true }, line: 60 },
+  { id: 'share', name: 'Card to send', use: 'For WhatsApp and phone', w: 1080, h: 1350, group: 'card', looks: BOTH, parts: { photo: false, nameAr: false, email: true, website: true, code: true }, line: 90 },
+  { id: 'badge', name: 'Office badge', use: 'Print on a plastic card, 54 × 86 mm', w: 54 * MM, h: 86 * MM, group: 'card', looks: BOTH, mm: [54, 86], parts: { nameAr: false, code: true } },
+  { id: 'avatar', name: 'Profile picture', use: 'For WhatsApp, LinkedIn and e-mail', w: 1080, h: 1080, group: 'profile', looks: BOTH, parts: { mark: true } },
+  { id: 'linkedin', name: 'LinkedIn banner', use: 'The wide picture behind your photo', w: 1584, h: 396, group: 'profile', looks: BOTH, headline: 'Home loans in Dubai. 24 banks compared.', parts: { phone: true, website: true } },
+  { id: 'video', name: 'Video call background', use: 'For Google Meet, Teams and Zoom', w: 1920, h: 1080, group: 'profile', looks: BOTH, parts: { name: true, title: true, phone: false }, line: 60 },
+  { id: 'post', name: 'Post', use: 'Instagram, Facebook and WhatsApp', w: 1080, h: 1080, group: 'post', looks: BOTH, headline: 'Know your budget before you view.', subline: 'We compare 24 UAE banks and prepare your pre-approval. No fee to apply.', parts: POST_PARTS, picture: true },
+  { id: 'rates', name: 'Rates this week', use: 'Instagram, Facebook and WhatsApp', w: 1080, h: 1080, group: 'post', looks: BOTH, headline: 'Dubai home loan rates this week', subline: 'Your own rate depends on your salary and the property. Ask me.', parts: POST_PARTS },
+  { id: 'story', name: 'Story or status', use: 'Instagram story and WhatsApp status', w: 1080, h: 1920, group: 'post', looks: BOTH, headline: 'Buying in Dubai? Get your pre-approval first.', subline: 'One call, 24 UAE banks compared.', parts: POST_PARTS, picture: true },
+  { id: 'banner', name: 'Wide banner', use: 'LinkedIn post, e-mail and website', w: 1200, h: 628, group: 'post', looks: BOTH, headline: 'Buyers with a pre-approval close faster.', subline: 'We compare 24 UAE banks for you.', parts: POST_PARTS, picture: true },
+  { id: 'flyer', name: 'A4 flyer', use: 'Print it for viewings', w: 1654, h: 2339, group: 'post', looks: BOTH, mm: [210, 297], headline: 'Your home loan, from the first call to the keys.', subline: 'Betterway compares 24 UAE banks, prepares the papers and keeps you informed at every step.', points: FLYER_POINTS, parts: POST_PARTS, picture: true },
+]
+/** The e-mail signature is a table and no picture, but it is edited like one. */
+export const SIGNATURE = { id: 'signature', name: 'E-mail signature', parts: { photo: false, nameAr: false, linkedin: false, address: true } as Design['parts'], line: 90 }
 export const designById = (id: string): Design | undefined => DESIGNS.find(d => d.id === id)
+/** Whether a part is shown: as the person chose, else as the design is made. */
+export const shows = (d: Pick<Design, 'parts'>, part: Part, show?: DesignEdits['show']): boolean => show?.[part] ?? d.parts[part] ?? false
 
 // ------------------------------------------------------------------ Fonts, logo and photos
 
@@ -216,6 +256,11 @@ class Sheet {
     this.x.textAlign = o.align ?? 'left'
     this.x.textBaseline = 'alphabetic'
     const lh = size * (o.lh ?? 1.12)
+    // Arabic is read from the right, so its lines start there; the block itself keeps its place.
+    if (rows.length > 1 && !o.align && /^\P{L}*[\u0600-\u06FF]/u.test(clean)) {
+      x += Math.max(...rows.map(r => this.x.measureText(r).width))
+      this.x.textAlign = 'right'
+    }
     rows.forEach((r, i) => this.x.fillText(r, x, y + i * lh))
     return y + (rows.length - 1) * lh
   }
@@ -278,9 +323,21 @@ const licence = `${BW_COMPANY_NAME} · DET ${BW_DET_LICENCE} · DUL ${BW_DUL_NUM
 // ------------------------------------------------------------------ The designs
 
 type Draw = (s: Sheet, d: DesignInput) => Promise<void> | void
+/** The picture of a post: the person's own one, else the one that belongs to the design. */
+async function scene(s: Sheet, d: DesignInput, file: string, x: number, y: number, w: number, h: number, fx: number, fy: number): Promise<void> {
+  const own = d.picture ? await s.kit.canvas.loadImage(d.picture).catch(() => null) : null
+  if (own) s.photo(own, x, y, w, h, 0, d.at ?? 0.5, d.at ?? 0.5)
+  else s.photo(await s.kit.image(file), x, y, w, h, 0, fx, fy)
+}
 
-/** Name, title and contact lines on posts. */
-function contact(s: Sheet, p: DesignPerson, x: number, y: number, size: number, max: number): void {
+/** Name, title and contact lines on posts, with the person's photo in front when they want it. */
+async function contact(s: Sheet, p: DesignPerson, x: number, y: number, size: number, max: number): Promise<void> {
+  if (p.photo) {
+    const box = size * 4.2
+    await s.portrait(p, x, y - size * 1.25, box, box / 2)
+    x += box + size
+    max -= box + size
+  }
   s.text(p.name, x, y, { size: size * 1.2, font: 'BW Head', max })
   let at = y
   for (const line of [p.company || p.title, [phoneText(p.phone), p.email].filter(Boolean).join('  ·  ')]) if (line) s.text(line, x, (at += size * 1.5), { size, color: s.soft, max })
@@ -288,30 +345,34 @@ function contact(s: Sheet, p: DesignPerson, x: number, y: number, size: number, 
 
 const DRAW: Record<string, Draw> = {
   // The logo stands on plain ground at the left; the quiet outline starts well after it and runs off the edge.
-  'card-front': s => {
+  'card-front': (s, d) => {
     s.look === 'dark' ? s.fill(C.white) : s.fill(C.navy)
     const tone: Look = s.look === 'dark' ? 'light' : 'dark'
     s.emboss(52 * MM, 6 * MM, 70 * MM, tone)
     s.logo(7 * MM, s.h / 2 - 5.25 * MM, 10.5 * MM, 'left', tone)
+    s.text(d.line ?? '', 7 * MM, s.h - 6.4 * MM, { size: 2.7 * MM, color: tone === 'dark' ? C.mist : C.slate, max: s.w - 14 * MM })
   },
-  'card-back': async (s, { person: p }) => {
+  'card-back': async (s, { person: p, line }) => {
     s.fill(s.ground)
     const m = 6 * MM
     const right = s.w - m
     const qr = 16.5 * MM
     const room = p.link ? right - qr - 4 * MM - m : right - m
-    s.mark(right - (9.5 * MM * MARK.iw) / MARK.ih, m, 9.5 * MM)
-    let y = s.text(p.name, m, m + 4.1 * MM, { size: (p.name.length > 22 ? 4.6 : 5.4) * MM, font: 'BW Head', max: 56 * MM, lines: 2, spacing: -0.012 })
-    y = s.text(p.title, m, y + 4.4 * MM, { size: 2.9 * MM, font: 'BW Text Bold', color: s.accent, max: 56 * MM })
-    if (p.nameAr) s.text(p.nameAr, m, y + 4.4 * MM, { size: 3.1 * MM, font: 'BW Arabic', color: s.soft, max: 56 * MM })
+    const wide = (p.photo ? 52 : 56) * MM
+    if (p.photo) await s.portrait(p, right - qr, m, qr, 1.8 * MM)
+    else s.mark(right - (9.5 * MM * MARK.iw) / MARK.ih, m, 9.5 * MM)
+    let y = s.text(p.name, m, m + 4.1 * MM, { size: (p.name.length > 22 ? 4.6 : 5.4) * MM, font: 'BW Head', max: wide, lines: p.nameAr && line ? 1 : 2, spacing: -0.012 })
+    y = s.text(p.title, m, y + 4.4 * MM, { size: 2.9 * MM, font: 'BW Text Bold', color: s.accent, max: wide })
+    if (p.nameAr) y = s.text(p.nameAr, m, y + 4.4 * MM, { size: 3.1 * MM, font: 'BW Arabic', color: s.soft, max: wide })
+    if (line) s.text(line, m, y + 3.9 * MM, { size: 2.5 * MM, color: s.soft, max: wide })
     const base = s.h - m - 0.4 * MM
-    const rows = [phoneText(p.phone), p.email, BW_COMPANY_PRIMARY_WEBSITE].filter(Boolean)
+    const rows = [phoneText(p.phone), p.email, p.website].filter((r): r is string => Boolean(r))
     rows.forEach((r, i) => s.text(r, m, base - 9.4 * MM - (rows.length - 1 - i) * 4.05 * MM, { size: i === 0 ? 3.3 * MM : 2.85 * MM, font: i === 0 ? 'BW Text Bold' : 'BW Text', max: room }))
     s.text(BW_COMPANY_ADDRESS_LINE1, m, base - 3.1 * MM, { size: 2.12 * MM, color: s.soft, max: room })
     s.text(`${BW_COMPANY_ADDRESS_LINE2} · DET ${BW_DET_LICENCE} · DUL ${BW_DUL_NUMBER}`, m, base, { size: 2.12 * MM, color: s.soft, max: room })
     if (p.link) await s.qr(p.link, right - qr, s.h - m - qr, qr)
   },
-  share: async (s, { person: p }) => {
+  share: async (s, { person: p, line }) => {
     s.fill(s.ground)
     const top = 500
     s.fill(s.look === 'dark' ? '#0C1626' : C.navy, 0, 0, s.w, top)
@@ -322,14 +383,23 @@ const DRAW: Record<string, Draw> = {
     s.emboss(690, 50, 640, 'dark')
     s.x.restore()
     s.logo(84, 206, 104, 'left', 'dark')
-    const y = s.text(p.name, 84, top + 130, { size: 76, font: 'BW Head', max: 912, lines: 2, spacing: -0.015 })
-    s.text([p.title, p.company].filter(Boolean).join('  ·  '), 84, y + 62, { size: 36, font: 'BW Text Bold', color: s.accent, max: 912 })
+    if (p.photo) {
+      const box = 340
+      s.x.fillStyle = C.white
+      s.x.beginPath()
+      s.x.arc(s.w - 84 - box / 2, top / 2, box / 2 + 8, 0, Math.PI * 2)
+      s.x.fill()
+      await s.portrait(p, s.w - 84 - box, top / 2 - box / 2, box, box / 2)
+    }
+    let y = s.text(p.name, 84, top + 130, { size: 76, font: 'BW Head', max: 912, lines: 2, spacing: -0.015 })
+    y = s.text([p.title, p.company].filter(Boolean).join('  ·  '), 84, y + 62, { size: 36, font: 'BW Text Bold', color: s.accent, max: 912 })
+    if (p.nameAr) y = s.text(p.nameAr, 84, y + 60, { size: 38, font: 'BW Arabic', color: s.soft, max: 912 })
+    if (line) s.text(line, 84, y + 56, { size: 30, color: s.soft, max: 912, lines: 2, lh: 1.3 })
     const qr = 270
     const bottom = s.h - 84
     const max = p.link ? 912 - qr - 50 : 912
     s.text(phoneText(p.phone), 84, bottom - 176, { size: 46, font: 'BW Text Bold', max })
-    s.text(p.email, 84, bottom - 116, { size: 32, max })
-    s.text(BW_COMPANY_PRIMARY_WEBSITE, 84, bottom - 68, { size: 32, max })
+    ;[p.email, p.website].filter(Boolean).forEach((r, i) => s.text(r!, 84, bottom - 116 + i * 48, { size: 32, max }))
     s.text(licence, 84, bottom, { size: 22, color: s.soft, max })
     if (p.link) await s.qr(p.link, s.w - 84 - qr, bottom - qr, qr)
   },
@@ -349,8 +419,9 @@ const DRAW: Record<string, Draw> = {
     s.x.roundRect(s.w / 2 - size / 2 - MM, 21 * MM - MM, size + 2 * MM, size + 2 * MM, 3.6 * MM)
     s.x.fill()
     await s.portrait(p, s.w / 2 - size / 2, 21 * MM, size, 2.8 * MM)
-    let y = s.text(p.name, s.w / 2, 53 * MM, { size: 4.6 * MM, font: 'BW Head', align: 'center', max: 46 * MM, lines: 2 })
+    let y = s.text(p.name, s.w / 2, 53 * MM, { size: 4.6 * MM, font: 'BW Head', align: 'center', max: 46 * MM, lines: p.nameAr ? 1 : 2 })
     y = s.text(p.title, s.w / 2, y + 4.4 * MM, { size: 2.8 * MM, font: 'BW Text Bold', color: s.accent, align: 'center', max: 46 * MM, lines: 2 })
+    if (p.nameAr) s.text(p.nameAr, s.w / 2, y + 4.4 * MM, { size: 3 * MM, font: 'BW Arabic', color: s.soft, align: 'center', max: 46 * MM })
     const qr = 14 * MM
     const bottom = s.h - 5 * MM
     s.text(p.staffNo ? `Staff no. ${p.staffNo}` : BW_COMPANY_PRIMARY_WEBSITE, 5 * MM, bottom - 6 * MM, { size: 2.6 * MM, font: 'BW Text Bold', max: 28 * MM })
@@ -358,13 +429,14 @@ const DRAW: Record<string, Draw> = {
     s.text(BW_COMPANY_PHONE, 5 * MM, bottom, { size: 2.1 * MM, color: s.soft, max: 28 * MM })
     if (p.link) await s.qr(p.link, s.w - 5 * MM - qr, bottom - qr, qr)
   },
-  avatar: async (s, { person: p }) => {
+  avatar: async (s, { person: p, show }) => {
     s.fill(s.look === 'dark' ? C.navy : C.paper)
     if (!p.photo) {
       s.mark((s.w - (520 * MARK.iw) / MARK.ih) / 2, 280, 520)
       return
     }
     await s.portrait(p, 0, 0, s.w, 0)
+    if (show?.mark === false) return
     const r = 118
     s.x.fillStyle = s.ground
     s.x.beginPath()
@@ -377,27 +449,34 @@ const DRAW: Record<string, Draw> = {
     s.fill(s.look === 'dark' ? C.navy : C.paper)
     s.emboss(-40, -110, 760)
     s.logo(s.w - 84, 78, 92, 'right')
-    s.text('Home loans in Dubai. 24 banks compared.', s.w - 84, 268, { size: 44, font: 'BW Head', align: 'right', max: 860, spacing: -0.01 })
-    s.text([phoneText(d.person.phone), BW_COMPANY_PRIMARY_WEBSITE].filter(Boolean).join('  ·  '), s.w - 84, 322, { size: 26, color: s.soft, align: 'right', max: 860 })
+    const long = (d.headline ?? '').length > 45
+    s.text(d.headline ?? '', s.w - 84, long ? 238 : 268, { size: long ? 36 : 44, font: 'BW Head', align: 'right', max: 860, lines: 2, spacing: -0.01 })
+    s.text([phoneText(d.person.phone), d.person.website].filter(Boolean).join('  ·  '), s.w - 84, 322, { size: 26, color: s.soft, align: 'right', max: 860 })
   },
   // The person sits in the middle, so the logo and the name keep to the upper corners.
-  video: (s, { person: p }) => {
+  video: (s, { person: p, line }) => {
     s.fill(s.look === 'dark' ? C.navy : '#EFECE5')
     s.emboss(1080, 60, 1240)
     s.logo(96, 88, 108)
-    s.text(p.name, s.w - 96, 132, { size: 38, font: 'BW Head', align: 'right', max: 620 })
-    s.text(p.title, s.w - 96, 178, { size: 26, color: s.soft, align: 'right', max: 620 })
+    let y = 132
+    const row = (text: string, size: number, more: Partial<TextOpts>) => {
+      if (!text) return
+      s.text(text, s.w - 96, y, { size, align: 'right', max: 620, ...more })
+      y += 44
+    }
+    row(p.name, 38, { font: 'BW Head' })
+    for (const text of [p.title, phoneText(p.phone), line ?? '']) row(text, 26, { color: s.soft })
   },
   post: async (s, d) => {
     s.fill(s.ground)
     const m = 72
     s.logo(m, 56, 78)
-    s.photo(await s.kit.image('images/villa-courtyard.webp'), 0, 186, s.w, 364, 0, 0.5, 0.62)
+    await scene(s, d, 'images/villa-courtyard.webp', 0, 186, s.w, 364, 0.5, 0.62)
     const y = s.text(d.headline ?? '', m, 646, { size: 70, font: 'BW Head', max: s.w - m * 2, lines: 2, spacing: -0.018, lh: 1.08 })
     s.text(d.subline ?? '', m, y + 56, { size: 31, color: s.soft, max: s.w - m * 2, lines: 2, lh: 1.35 })
     s.line(m, 854, s.w - m * 2, 2)
     const qr = d.person.link ? 150 : 0
-    contact(s, d.person, m, 908, 26, s.w - m * 2 - qr - 40)
+    await contact(s, d.person, m, 908, 26, s.w - m * 2 - qr - 40)
     s.text(licence, m, 1036, { size: 18, color: s.soft })
     if (d.person.link) await s.qr(d.person.link, s.w - m - qr, 886, qr)
   },
@@ -418,7 +497,7 @@ const DRAW: Record<string, Draw> = {
     s.text(d.subline ?? '', m, top + 272, { size: 31, color: s.soft, max: s.w - m * 2, lines: 2, lh: 1.35 })
     s.line(m, 834, s.w - m * 2, 2)
     const qr = d.person.link ? 160 : 0
-    contact(s, d.person, m, 888, 26, s.w - m * 2 - qr - 40)
+    await contact(s, d.person, m, 888, 26, s.w - m * 2 - qr - 40)
     s.text(`Rates as of ${r.asOf}. The bank decides the final rate.`, m, 1010, { size: 18, color: s.soft })
     s.text(licence, m, 1036, { size: 18, color: s.soft })
     if (d.person.link) await s.qr(d.person.link, s.w - m - qr, 876, qr)
@@ -432,22 +511,22 @@ const DRAW: Record<string, Draw> = {
     s.text(d.subline ?? '', m, y + 78, { size: 38, color: s.soft, max: s.w - m * 2, lines: 2, lh: 1.35 })
     const qr = d.person.link ? 210 : 0
     s.line(m, 890, s.w - m * 2, 2)
-    contact(s, d.person, m, 974, 34, s.w - m * 2 - qr - 40)
+    await contact(s, d.person, m, 974, 34, s.w - m * 2 - qr - 40)
     s.text(licence, m, 1142, { size: 22, color: s.soft })
     if (d.person.link) await s.qr(d.person.link, s.w - m - qr, 932, qr)
-    s.photo(await s.kit.image('images/hero-dubai-residence.webp'), 0, 1210, s.w, s.h - 1210, 0, 0.62, 0.2)
+    await scene(s, d, 'images/hero-dubai-residence.webp', 0, 1210, s.w, s.h - 1210, 0.62, 0.2)
   },
   banner: async (s, d) => {
     s.fill(s.ground)
     const m = 60
     const pw = 440
-    s.photo(await s.kit.image('images/villa-courtyard.webp'), s.w - pw, 0, pw, s.h, 0, 0.3, 0.5)
+    await scene(s, d, 'images/villa-courtyard.webp', s.w - pw, 0, pw, s.h, 0.3, 0.5)
     s.logo(m, 52, 66)
     const max = s.w - pw - m * 2
     const y = s.text(d.headline ?? '', m, 230, { size: 54, font: 'BW Head', max, lines: 3, spacing: -0.018, lh: 1.08 })
     s.text(d.subline ?? '', m, y + 48, { size: 25, color: s.soft, max, lines: 2, lh: 1.35 })
     const qr = d.person.link ? 140 : 0
-    contact(s, d.person, m, 486, 20, max - qr - 24)
+    await contact(s, d.person, m, 486, 20, max - qr - 24)
     s.text(licence, m, 584, { size: 15, color: s.soft })
     if (d.person.link) await s.qr(d.person.link, m + max - qr, 444, qr)
   },
@@ -455,17 +534,11 @@ const DRAW: Record<string, Draw> = {
     s.fill(s.ground)
     const m = 120
     s.logo(m, 100, 118)
-    s.photo(await s.kit.image('images/hero-dubai-residence.webp'), 0, 310, s.w, 660, 0, 0.5, 0.05)
+    await scene(s, d, 'images/hero-dubai-residence.webp', 0, 310, s.w, 660, 0.5, 0.05)
     const y = s.text(d.headline ?? '', m, 1140, { size: 108, font: 'BW Head', max: s.w - m * 2, lines: 2, spacing: -0.02, lh: 1.06 })
     s.text(d.subline ?? '', m, y + 88, { size: 42, color: s.soft, max: s.w - m * 2, lines: 2, lh: 1.35 })
-    const points = [
-      ['Pre-approval first', 'Know what you can spend before you make an offer.'],
-      ['24 banks compared', 'Fixed and variable rates, with every fee written down.'],
-      ['One person to call', 'Valuation, final offer, transfer and keys.'],
-      ['No fee to apply', 'The bank pays Betterway. The bank’s own fees still apply.'],
-    ]
     const col = (s.w - m * 2 - 70) / 2
-    points.forEach(([h, b], i) => {
+    ;(d.points ?? FLYER_POINTS).filter(([h, b]) => h || b).forEach(([h, b], i) => {
       const x = m + (i % 2) * (col + 70)
       const top = 1490 + Math.floor(i / 2) * 200
       s.line(x, top, col, 3, s.accent)
@@ -474,7 +547,7 @@ const DRAW: Record<string, Draw> = {
     })
     s.fill(s.look === 'dark' ? '#0C1626' : C.paper, 0, 1930, s.w, s.h - 1930)
     const qr = d.person.link ? 230 : 0
-    contact(s, d.person, m, 2040, 42, s.w - m * 2 - qr - 60)
+    await contact(s, d.person, m, 2040, 42, s.w - m * 2 - qr - 60)
     s.text(`${licence} · ${BW_COMPANY_PRIMARY_WEBSITE}`, m, 2266, { size: 26, color: s.soft, max: s.w - m * 2 - qr - 60 })
     if (d.person.link) await s.qr(d.person.link, s.w - m - qr, 2016, qr)
   },
@@ -489,19 +562,56 @@ export async function drawDesign(id: string, input: DesignInput, scale = 1): Pro
   const x = canvas.getContext('2d')
   x.scale(scale, scale)
   x.imageSmoothingQuality = 'high'
-  await DRAW[id](new Sheet(x, k, d.w, d.h, input.look ?? 'light'), { headline: d.headline, subline: d.subline, ...input })
+  const p = input.person
+  // What is hidden is not handed to the drawing at all. Parts a design does not list are always on it: a post keeps
+  // the name and the number, the badge its photo and staff number.
+  const keep = (part: Part) => !(part in d.parts) || shows(d, part, input.show)
+  const person: DesignPerson = {
+    ...p,
+    name: keep('name') ? p.name : '',
+    title: keep('title') ? p.title : '',
+    phone: keep('phone') ? p.phone : '',
+    email: keep('email') ? p.email : '',
+    website: keep('website') ? BW_COMPANY_PRIMARY_WEBSITE : '',
+    nameAr: keep('nameAr') ? p.nameAr : undefined,
+    link: keep('code') ? p.link : undefined,
+    photo: keep('photo') ? p.photo : null,
+  }
+  await DRAW[id](new Sheet(x, k, d.w, d.h, input.look ?? 'light'), {
+    ...input,
+    person,
+    headline: input.headline || d.headline,
+    subline: input.subline ?? d.subline,
+    points: input.points ?? d.points,
+    line: d.line ? input.line : undefined,
+    picture: d.picture ? input.picture : null,
+  })
+  return canvas.encode('png')
+}
+
+/** The photo of a person as a small square, or their letters: for the e-mail signature. */
+export async function drawPortrait(person: DesignPerson, size: number): Promise<Buffer> {
+  const k = await loadKit()
+  const canvas = k.canvas.createCanvas(size, size)
+  const x = canvas.getContext('2d')
+  x.imageSmoothingQuality = 'high'
+  const s = new Sheet(x, k, size, size, 'light')
+  s.fill(C.white)
+  await s.portrait(person, 0, 0, size, size / 2)
   return canvas.encode('png')
 }
 
 /** The business card (both sides), the badge or the flyer as a PDF in its real size. */
-export async function printPdf(ids: string[], input: DesignInput): Promise<Buffer> {
+export async function printPdf(ids: string[], inputs: DesignInput | ((id: string) => Promise<DesignInput>)): Promise<Buffer> {
   const { PDFDocument } = await import('pdf-lib')
   const pdf = await PDFDocument.create()
-  pdf.setTitle(`${input.person.name}, ${BW_COMPANY_NAME}`)
+  pdf.setTitle(BW_COMPANY_NAME)
   const pt = 72 / 25.4
   for (const id of ids) {
     const d = designById(id)
     if (!d?.mm) throw new Error(`${id} is not made for printing`)
+    const input = typeof inputs === 'function' ? await inputs(id) : inputs
+    pdf.setTitle(`${input.person.name}, ${BW_COMPANY_NAME}`)
     const [w, h] = [d.mm[0] * pt, d.mm[1] * pt]
     pdf.addPage([w, h]).drawImage(await pdf.embedPng(await drawDesign(id, input)), { x: 0, y: 0, width: w, height: h })
   }

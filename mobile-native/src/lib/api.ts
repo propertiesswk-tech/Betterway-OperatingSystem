@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { Platform } from 'react-native';
 
 import {
@@ -11,15 +12,13 @@ import {
 import { secure } from './secure';
 
 const K_API_BASE_URL = 'bw.apiBaseUrl';
-const DEFAULT_APP_BUILD = 63;
-const DEFAULT_APP_VERSION = '4.12.0';
 
 /** The build this install runs (Android versionCode). The server compares it with the latest release. */
 export function getAppBuildNumber(): number {
   const cfg = Constants.expoConfig;
   const raw = cfg?.android?.versionCode;
   const n = Number(raw);
-  return Number.isInteger(n) && n > 0 ? n : DEFAULT_APP_BUILD;
+  return Number.isInteger(n) && n > 0 ? n : 0;
 }
 
 /** Headers every request to the Betterway OS server carries: native client, app build and version. */
@@ -28,8 +27,10 @@ export function nativeClientHeaders(): Record<string, string> {
   return {
     'X-BW-Client': 'native',
     'X-BW-App-Build': String(build),
-    'X-BW-App-Version': String(Constants.expoConfig?.version ?? DEFAULT_APP_VERSION),
+    'X-BW-App-Version': String(Constants.expoConfig?.version ?? ''),
     'X-BW-App-Platform': 'android',
+    // Which native parts this app has: with the same ones as the newest app file, no install is needed.
+    ...(Updates.isEnabled && Updates.runtimeVersion ? { 'X-BW-App-Runtime': Updates.runtimeVersion } : {}),
   };
 }
 
@@ -37,6 +38,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** What the app has to do about it, when the server says so: 'photo' = take a new one. */
+    readonly reason?: string,
   ) {
     super(message);
   }
@@ -143,7 +146,7 @@ export async function pingServerUrl(
 
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; signal?: AbortSignal; skipUnauthorizedHandler?: boolean } = {},
+  init: { method?: string; body?: unknown; headers?: Record<string, string>; signal?: AbortSignal; skipUnauthorizedHandler?: boolean } = {},
 ): Promise<T> {
   const candidates = getApiBaseUrlCandidates();
   const reqInit: RequestInit = {
@@ -151,6 +154,7 @@ export async function api<T>(
     headers: {
       Accept: 'application/json',
       ...nativeClientHeaders(),
+      ...init.headers,
       ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
     },
@@ -192,10 +196,10 @@ export async function api<T>(
     throw new ApiError(`No connection to ${hostLabel}. Check your internet and try again.`, 0);
   }
 
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; reason?: string };
   if (!res.ok) {
     if (res.status === 401 && authToken && !init.skipUnauthorizedHandler) onUnauthorized?.();
-    throw new ApiError(httpErrorText(res.status, data?.error), res.status);
+    throw new ApiError(httpErrorText(res.status, data?.error), res.status, data?.reason);
   }
   return data;
 }
@@ -355,9 +359,9 @@ export async function uploadReceipt(kind: 'company' | 'staff', id: number, file:
   await postMultipart(`/api/v1/expenses/${kind}/${id}/receipt`, form);
 }
 
-/** The photo on a business card. The server turns it the right way up and makes it smaller. */
-export async function uploadCardPhoto(slug: string, file: PickedMobileFile): Promise<void> {
+/** A photo of a person, or a picture for a card. The server turns it the right way up and makes it smaller. */
+export async function uploadPhoto<T = unknown>(path: string, file: PickedMobileFile): Promise<T> {
   const form = new FormData();
   appendPickedFile(form, file);
-  await postMultipart(`/api/v1/brand-kit/${encodeURIComponent(slug)}/photo`, form);
+  return postMultipart<T>(`/api/v1${path}`, form);
 }

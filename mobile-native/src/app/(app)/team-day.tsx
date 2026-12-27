@@ -99,10 +99,10 @@ export default function TeamDayScreen() {
                 <Row style={{ gap: space.sm, flexWrap: 'wrap', marginTop: space.sm }}>
                   {s.attendance.checkIn ? (
                     <Badge label={`In ${s.attendance.checkIn}${s.attendance.checkOut ? ` · Out ${s.attendance.checkOut}` : ''}`} tone="success" />
-                  ) : !working ? (
+                  ) : !working && s.attendance.status !== 'Waiting for approval' ? (
                     <Badge label="Day off" tone="neutral" />
                   ) : (
-                    <Badge label={s.attendance.status || 'Not checked in'} tone="danger" />
+                    <Badge label={s.attendance.status || 'Not checked in'} tone={s.attendance.status === 'Waiting for approval' ? 'warning' : 'danger'} />
                   )}
                   {s.attendance.lateMinutes > 0 ? <Badge label={`Late ${s.attendance.lateMinutes} min`} tone="warning" /> : null}
                   {working || s.attendance.checkIn ? (

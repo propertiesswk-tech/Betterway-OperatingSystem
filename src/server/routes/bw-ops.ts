@@ -47,7 +47,7 @@ export const bwOpsRoutes: FastifyPluginAsync = async app => {
     const snap = latestDbEiborSnapshot(getDefaultLiveRatesSnapshot())
     const activeCases = q.val<number>(`SELECT COUNT(*) FROM mortgage_cases WHERE deleted_at IS NULL`) ?? 0
     const activeLeads = q.val<number>(`SELECT COUNT(*) FROM leads WHERE deleted_at IS NULL AND status IN ('New', 'Contacted', 'Qualified')`) ?? 0
-    const staffCheckedIn = q.val<number>(`SELECT COUNT(DISTINCT employee_id) FROM attendance WHERE att_date = ? AND deleted_at IS NULL`, today) ?? 0
+    const staffCheckedIn = q.val<number>(`SELECT COUNT(DISTINCT employee_id) FROM attendance WHERE att_date = ? AND check_in IS NOT NULL AND deleted_at IS NULL`, today) ?? 0
     const openTasks = q.val<number>(`SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND COALESCE(status, '') <> 'Done'`) ?? 0
     const overdueTasks = q.val<number>(`SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL AND COALESCE(status, '') <> 'Done' AND due_date < ?`, today) ?? 0
     const activeFieldVisits = q.val<number>(`SELECT COUNT(*) FROM field_sessions WHERE deleted_at IS NULL AND (status LIKE 'Active%' OR status LIKE 'SOS%')`) ?? 0
@@ -140,6 +140,8 @@ export const bwOpsRoutes: FastifyPluginAsync = async app => {
     if (!isOwnerBwUser(req.user)) throw forbidden('Only Co-Owners can finalize withdrawal & clawback requests')
     const id = idOf((req.params as { id: string }).id)
     const b = body<{ decision?: 'APPROVED' | 'REJECTED'; note?: string }>(req)
+    if (b.decision !== 'APPROVED' && b.decision !== 'REJECTED') throw bad('decision must be APPROVED or REJECTED')
+    if (!q.get(`SELECT id FROM deal_withdrawals WHERE id = ? AND deleted_at IS NULL`, id)) throw bad('Withdrawal request not found')
     const nextStatus = b.decision === 'REJECTED' ? 'Rejected' : 'Approved by Owner'
     q.run(
       `UPDATE deal_withdrawals SET status = ?, owner_approved_by = ?, owner_approved_at = ?, notes = COALESCE(?, notes), updated_at = ? WHERE id = ?`,
@@ -166,7 +168,8 @@ export const bwOpsRoutes: FastifyPluginAsync = async app => {
     const row = q.get<any>(`SELECT * FROM master_change_requests WHERE id = ? AND deleted_at IS NULL`, id)
     if (!row) throw bad('Master Log request not found')
     const b = body<{ decision?: 'APPROVED' | 'REJECTED'; note?: string }>(req)
-    const approved = b.decision !== 'REJECTED'
+    if (b.decision !== 'APPROVED' && b.decision !== 'REJECTED') throw bad('decision must be APPROVED or REJECTED')
+    const approved = b.decision === 'APPROVED'
 
     if (approved) {
       const def = getDef(row.entity)

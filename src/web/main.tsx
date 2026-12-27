@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App';
+import { startAutoUpdate } from './lib/autoUpdate';
 import { applyLangToDocument, getLang } from './lib/i18n';
 import { MetaProvider } from './lib/meta';
 import { ToastProvider } from './lib/toast';
@@ -23,6 +24,8 @@ if (typeof document !== 'undefined') {
   }
   applyLangToDocument(getLang());
 }
+
+startAutoUpdate();
 
 const queryClient = new QueryClient({
   defaultOptions: {

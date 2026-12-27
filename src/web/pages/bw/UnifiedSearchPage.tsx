@@ -1,15 +1,19 @@
-import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { getVisibleNavItems } from '../../bw/nav';
 import { apiPost } from '../../lib/api';
 import { useMeta } from '../../lib/meta';
-import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { extractErrorMessage } from '../../lib/http-messages';
+import { ActionButton, ErrorBox, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
 import { usePaged } from '../../components/paging';
 
 export function UnifiedSearchPage() {
   const { user, rbacPermissions, openEntities, hasPerm } = useMeta();
-  const [query, setQuery] = useState('');
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('q')?.trim() ?? '';
+  const [query, setQuery] = useState(asked);
+  const [error, setError] = useState<string | null>(null);
   const [cases, setCases] = useState<Array<{ id: number; case_no?: string; client_name?: string; stage?: string }>>([]);
   const [leads, setLeads] = useState<Array<{ id: number; lead_no?: string; company?: string; status?: string }>>([]);
   const [searched, setSearched] = useState(false);
@@ -25,15 +29,33 @@ export function UnifiedSearchPage() {
       .slice(0, 8);
   }, [query, user, rbacPermissions, openEntities]);
 
-  async function runSearch(e: React.FormEvent) {
+  const search = useCallback(
+    async (q: string) => {
+      try {
+        const res = await apiPost<{ cases?: typeof cases; leads?: typeof leads }>('/api/utilities/search', { q });
+        setCases(canSeeCases && Array.isArray(res?.cases) ? res.cases : []);
+        setLeads(canSeeLeads && Array.isArray(res?.leads) ? res.leads : []);
+        setError(null);
+        setSearched(true);
+      } catch (e) {
+        setError(extractErrorMessage(e, 'The search did not work'));
+      }
+    },
+    [canSeeCases, canSeeLeads],
+  );
+  // The words are in the address, so a search can be linked to and "back" brings the results again.
+  useEffect(() => {
+    setQuery(asked);
+    if (asked) void search(asked);
+    else setSearched(false);
+  }, [asked, search]);
+
+  function runSearch(e: React.FormEvent) {
     e.preventDefault();
-    if (!query.trim()) return;
-    const res = await apiPost<{ cases?: typeof cases; leads?: typeof leads }>('/api/utilities/search', {
-      q: query.trim(),
-    }).catch(() => ({ cases: [], leads: [] }));
-    setCases(canSeeCases && Array.isArray(res?.cases) ? res.cases : []);
-    setLeads(canSeeLeads && Array.isArray(res?.leads) ? res.leads : []);
-    setSearched(true);
+    const q = query.trim();
+    if (!q) return;
+    if (q === asked) void search(q);
+    else setParams({ q });
   }
 
   const casesPage = usePaged(cases);
@@ -49,6 +71,8 @@ export function UnifiedSearchPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              type="search"
+              aria-label="What to search for"
               placeholder="Search borrower name, company, case number, or desk…"
               className="w-full h-10 pl-9 pr-3 rounded-xl text-xs bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
             />
@@ -57,15 +81,16 @@ export function UnifiedSearchPage() {
             Search
           </ActionButton>
         </form>
-        {searched && (
+        {error ? <ErrorBox message={error} onRetry={() => void search(asked)} /> : null}
+        {searched && !error && (
           <div className="space-y-4 text-xs">
             {cases.length === 0 && leads.length === 0 && matchingDesks.length === 0 ? (
-              <div className="py-6 text-center text-[var(--bwos-muted,#516075)]">No accessible records matched &ldquo;{query}&rdquo;.</div>
+              <div className="py-6 text-center text-[var(--bwos-muted,#516075)]">Nothing found for &ldquo;{asked}&rdquo;. Try part of the name, the phone number or the case number.</div>
             ) : (
               <>
                 {matchingDesks.length > 0 && (
                   <div className="space-y-2">
-                    <div className="font-bold uppercase tracking-wider text-[10px] text-[#0E6954]">Accessible Desks ({matchingDesks.length})</div>
+                    <div className="font-bold uppercase tracking-wider text-[10px] text-[#0E6954]">Pages ({matchingDesks.length})</div>
                     {matchingDesks.map((desk) => (
                       <Link
                         key={`d-${desk.id}`}

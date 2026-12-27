@@ -7,6 +7,7 @@ import { BrandSplashScreen } from './components/BrandSplashScreen';
 import { NoticePanel } from './components/NoticePanel';
 import { Shell } from './components/Shell';
 import { UiCustomiserProvider } from './context/UiCustomiserContext';
+import { AutoUpdateOnNavigation, isMissingPageFile, reloadForMissingFile } from './lib/autoUpdate';
 import { useMeta } from './lib/meta';
 import { ActionButton } from './ui/kit';
 
@@ -69,10 +70,13 @@ const PipelinePage = lazy(() => import('./pages/bw/PipelinePage').then((m) => ({
 const StatementCheckPage = lazy(() => import('./pages/bw/StatementCheckPage').then((m) => ({ default: m.StatementCheckPage })));
 const SalesDisbursalPage = lazy(() => import('./pages/bw/SalesDisbursalPage').then((m) => ({ default: m.SalesDisbursalPage })));
 const CalculatorsPage = lazy(() => import('./pages/bw/CalculatorsPage').then((m) => ({ default: m.CalculatorsPage })));
+const DemoGuidePage = lazy(() => import('./pages/bw/DemoGuidePage').then((m) => ({ default: m.DemoGuidePage })));
 const DemoScenariosPage = lazy(() => import('./pages/bw/DemoScenariosPage').then((m) => ({ default: m.DemoScenariosPage })));
 const AcademyPage = lazy(() => import('./pages/bw/AcademyPage').then((m) => ({ default: m.AcademyPage })));
 const PartnerAgentsPage = lazy(() => import('./pages/bw/PartnerAgentsPage').then((m) => ({ default: m.PartnerAgentsPage })));
 const DigitalCardsPage = lazy(() => import('./pages/bw/DigitalCardsPage').then((m) => ({ default: m.DigitalCardsPage })));
+const CheckInPage = lazy(() => import('./pages/bw/CheckInPage').then((m) => ({ default: m.CheckInPage })));
+const CheckInsPage = lazy(() => import('./pages/bw/CheckInsPage').then((m) => ({ default: m.CheckInsPage })));
 const FieldDutyPage = lazy(() => import('./pages/bw/FieldDutyPage').then((m) => ({ default: m.FieldDutyPage })));
 const FieldLiveMapPage = lazy(() => import('./pages/bw/FieldLiveMapPage').then((m) => ({ default: m.FieldLiveMapPage })));
 const CallingListsPage = lazy(() => import('./pages/bw/CallingListsPage').then((m) => ({ default: m.CallingListsPage })));
@@ -123,53 +127,52 @@ const OnboardingKitsPage = lazy(() => import('./pages/bw/OnboardingKitsPage').th
 
 class AppErrorBoundary extends Component<
   { children: React.ReactNode },
-  { hasError: boolean; message: string }
+  { error: Error | null; reloading: boolean }
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { error: null, reloading: false };
   }
 
   static getDerivedStateFromError(error: Error) {
-    return { hasError: true, message: error?.message || 'Unexpected UI error' };
+    return { error: error ?? new Error('Unknown error'), reloading: false };
   }
 
   componentDidCatch(error: Error) {
-    const msg = String(error?.message || error || '');
-    const isChunk = /ChunkLoadError|Failed to fetch dynamically imported module|Importing a module script failed/i.test(msg);
-    if (isChunk) {
-      try {
-        const retried = sessionStorage.getItem('bwos_chunk_reload');
-        if (!retried) {
-          sessionStorage.setItem('bwos_chunk_reload', '1');
-          window.location.reload();
-        }
-      } catch {
-        // ignore storage errors
-      }
-    }
+    // A new version was published and the file of this page is gone: load the page again, in the new version.
+    if (isMissingPageFile(error)) this.setState({ reloading: reloadForMissingFile() });
   }
 
   render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-[var(--bwos-bg,#F1EFE9)] p-6">
-          <div className="max-w-md w-full">
-            <NoticePanel
-              tone="error"
-              title="Betterway OS was updated"
-              message={this.state.message}
-              action={
+    const { error, reloading } = this.state;
+    if (!error) return this.props.children;
+    if (reloading) return <BrandSplashScreen message="Loading the new version…" />;
+    const missing = isMissingPageFile(error);
+    return (
+      <div className="min-h-[50vh] flex items-center justify-center p-6">
+        <div className="max-w-md w-full">
+          <NoticePanel
+            tone="error"
+            title={missing ? 'This page could not be loaded' : 'This page stopped working'}
+            message={
+              missing
+                ? 'Check the internet connection, then load it again.'
+                : `Your saved work is safe. Load the page again. If it happens again, send this line to the office admin: ${error.message}`
+            }
+            action={
+              <div className="flex flex-wrap gap-2">
                 <ActionButton variant="primary" size="sm" onClick={() => window.location.reload()}>
-                  Reload Page
+                  Load again
                 </ActionButton>
-              }
-            />
-          </div>
+                <ActionButton variant="secondary" size="sm" onClick={() => window.location.assign('/')}>
+                  Go to my home page
+                </ActionButton>
+              </div>
+            }
+          />
         </div>
-      );
-    }
-    return this.props.children;
+      </div>
+    );
   }
 }
 
@@ -218,6 +221,8 @@ function RbacRouteGuard({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   if (loading) return <BrandSplashScreen message="Verifying Owner access policy…" />;
   const verdict = canAccessRoutePath(location.pathname, rbacPermissions, isOwner, openEntities);
+  // A notice about a task leads to its record; who may not open the task list finds the task under My Work.
+  if (!verdict.allowed && location.pathname.startsWith('/e/tasks')) return <Navigate to="/my-work" replace />;
   if (!verdict.allowed) {
     const homeHref = isOwner ? '/owner' : '/home';
     return (
@@ -251,11 +256,15 @@ function HomeRedirect() {
 }
 
 function WrappedShellRoute({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
   return (
     <RequireAuth>
       <Shell>
         <RbacRouteGuard>
-          <Suspense fallback={<BrandSplashScreen message="Opening Betterway Desk…" />}>{children}</Suspense>
+          {/* A fault stays on its own page: the menu keeps working and the next page starts fresh. */}
+          <AppErrorBoundary key={pathname}>
+            <Suspense fallback={<BrandSplashScreen message="Opening Betterway Desk…" />}>{children}</Suspense>
+          </AppErrorBoundary>
         </RbacRouteGuard>
       </Shell>
     </RequireAuth>
@@ -279,6 +288,7 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <AppErrorBoundary>
         <UiCustomiserProvider>
+          <AutoUpdateOnNavigation />
           <Suspense fallback={<BrandSplashScreen />}>
           <Routes>
           {/* Public & Standalone Authentication */}
@@ -340,6 +350,7 @@ export function App() {
           <Route path="/sales" element={<WrappedShellRoute><SalesDisbursalPage /></WrappedShellRoute>} />
           <Route path="/sales-disbursal" element={<WrappedShellRoute><SalesDisbursalPage /></WrappedShellRoute>} />
           <Route path="/calculators" element={<WrappedShellRoute><CalculatorsPage /></WrappedShellRoute>} />
+          <Route path="/demo-guide" element={<WrappedShellRoute><DemoGuidePage /></WrappedShellRoute>} />
           <Route path="/demo" element={<WrappedShellRoute><DemoScenariosPage /></WrappedShellRoute>} />
           <Route path="/demo-scenarios" element={<WrappedShellRoute><DemoScenariosPage /></WrappedShellRoute>} />
           <Route path="/academy" element={<WrappedShellRoute><AcademyPage /></WrappedShellRoute>} />
@@ -347,7 +358,13 @@ export function App() {
           <Route path="/partners" element={<WrappedShellRoute><PartnerAgentsPage /></WrappedShellRoute>} />
           <Route path="/partner-agents" element={<WrappedShellRoute><PartnerAgentsPage /></WrappedShellRoute>} />
           <Route path="/digital-cards" element={<WrappedShellRoute><DigitalCardsPage /></WrappedShellRoute>} />
+          <Route path="/check-in" element={<WrappedShellRoute><CheckInPage /></WrappedShellRoute>} />
+          <Route path="/check-ins" element={<WrappedShellRoute><CheckInsPage /></WrappedShellRoute>} />
           <Route path="/field-duty" element={<WrappedShellRoute><FieldDutyPage /></WrappedShellRoute>} />
+          {/* Addresses that notices and older bookmarks use. */}
+          <Route path="/field-live-map" element={<Navigate to="/field-live" replace />} />
+          <Route path="/call/:id" element={<Navigate to="/inside" replace />} />
+          <Route path="/partners/:id" element={<WrappedShellRoute><PartnerAgentsPage /></WrappedShellRoute>} />
           <Route path="/field-live" element={<WrappedShellRoute><FieldLiveMapPage /></WrappedShellRoute>} />
           <Route path="/cold-calling" element={<WrappedShellRoute><ColdCallingPage /></WrappedShellRoute>} />
           <Route path="/calling-lists" element={<WrappedShellRoute><CallingListsPage /></WrappedShellRoute>} />

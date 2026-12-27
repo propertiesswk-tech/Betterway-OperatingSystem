@@ -2,9 +2,9 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { api, ApiError, hydratePreferredServerUrl, setAuthToken, setUnauthorizedHandler } from './api';
+import { api, ApiError, getAuthToken, hydratePreferredServerUrl, setAuthToken, setUnauthorizedHandler } from './api';
 import { unregisterVoipToken } from './calls/native-ring';
-import { onLive } from './live';
+import { onLive, stopLive } from './live';
 import { unregisterDevicePushToken } from './notifications-engine';
 import { secure } from './secure';
 import type { Capabilities, SessionUser } from './types';
@@ -45,6 +45,10 @@ interface AuthState {
   setBiometricEnabled: (on: boolean, password?: string) => Promise<void>;
   confirmWithBiometrics: (reason: string) => Promise<boolean>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  /** In the demo account: carry on as another person of the invented company. */
+  becomeDemo: (seat: string) => Promise<void>;
+  /** Changes when the pages must start again, because somebody else is using them. */
+  session: number;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -79,6 +83,7 @@ type MePayload = {
   rbacPermissions?: Record<string, boolean> | null;
   mustChangePassword?: boolean;
   token?: string;
+  demo?: boolean;
 };
 
 function computeInitials(name: string): string {
@@ -89,7 +94,7 @@ function computeInitials(name: string): string {
 }
 
 /** Normalizes Betterway OS v5 Fastify `/api/v1/auth/me` & `/api/v1/auth/login` user payloads. */
-function normalizeSessionUser(raw: RawServerUser, me?: { mustChangePassword?: boolean }): SessionUser {
+function normalizeSessionUser(raw: RawServerUser & { demo?: boolean }, me?: { mustChangePassword?: boolean; demo?: boolean }): SessionUser {
   const role = String(raw.role || raw.bw_role || raw.role_name || 'ADVISOR').trim().toUpperCase();
   const isOwner = Boolean(raw.isOwner || role === 'OWNER');
   const name = String(raw.name || raw.full_name || raw.email || 'Betterway Staff').trim();
@@ -108,6 +113,7 @@ function normalizeSessionUser(raw: RawServerUser, me?: { mustChangePassword?: bo
     initials: raw.initials || computeInitials(name),
     isOwner,
     mustChangePassword: Boolean(me?.mustChangePassword ?? raw.mustChangePassword ?? raw.must_change_password),
+    demo: Boolean(me?.demo ?? raw.demo),
   };
 }
 
@@ -145,6 +151,7 @@ async function biometricLabel(): Promise<string | null> {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
+  const [session, setSession] = useState(0);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [rbacPermissions, setRbacPermissions] = useState<Record<string, boolean> | null>(null);
@@ -370,6 +377,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyMePayload, bioEnabled, user],
   );
 
+  const becomeDemo = useCallback(
+    async (seat: string) => {
+      const before = getAuthToken();
+      const res = await api<{ token?: string }>('/api/demo/become', { body: { seat } });
+      if (!res.token) throw new ApiError('Please update the app and try again.', 500);
+      setAuthToken(res.token);
+      let me: MePayload;
+      try {
+        me = await api<MePayload>('/auth/me');
+      } catch (err) {
+        setAuthToken(before);
+        throw err;
+      }
+      stopLive(); // the live line belongs to the person before
+      clearApiCache();
+      await secure.set(K_TOKEN, res.token).catch(() => undefined);
+      await applyMePayload(me);
+      setSession((n) => n + 1);
+    },
+    [applyMePayload],
+  );
+
   const hasPerm = useCallback(
     (permKey: string | string[]): boolean => {
       if (!user) return false;
@@ -421,6 +450,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setBiometricEnabled,
       confirmWithBiometrics,
       changePassword,
+      becomeDemo,
+      session,
     }),
     [
       status,
@@ -437,6 +468,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setBiometricEnabled,
       confirmWithBiometrics,
       changePassword,
+      becomeDemo,
+      session,
     ],
   );
 

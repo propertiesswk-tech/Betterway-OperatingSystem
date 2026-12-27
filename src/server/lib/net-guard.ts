@@ -4,6 +4,7 @@ import https from 'node:https'
 import net from 'node:net'
 import { Readable } from 'node:stream'
 import { config } from '../config'
+import { isDemoWorkspace } from '../db'
 import { bad } from '../util'
 
 const BLOCKED_HOSTNAMES = new Set([
@@ -354,7 +355,21 @@ async function pinnedFetch(
   })
 }
 
+export const DEMO_NO_OUTSIDE = 'The demo account does not connect to outside services. In the real system this works.'
+
+/** The demo account never sends anything out of this server, whatever a person sets up inside it. */
+export function assertMayGoOutside(): void {
+  if (isDemoWorkspace()) throw bad(DEMO_NO_OUTSIDE)
+}
+
+/** Plain fetch to a fixed address of a service we use. Any address a person can type goes through safeFetch. */
+export async function outsideFetch(url: string, init?: RequestInit): Promise<Response> {
+  assertMayGoOutside()
+  return fetch(url, init)
+}
+
 export async function safeFetch(rawUrl: string, opts: SafeFetchOptions = {}): Promise<Response> {
+  assertMayGoOutside()
   const {
     timeoutMs = 15_000,
     maxRedirects = 0,

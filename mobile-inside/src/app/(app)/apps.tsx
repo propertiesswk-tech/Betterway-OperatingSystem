@@ -42,7 +42,7 @@ export default function InsideLatestAppsScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const cfg = Constants.expoConfig;
-  const currentVersion = String(cfg?.version ?? '1.3.6');
+  const currentVersion = String(cfg?.version ?? '1.4.0');
   const currentBuild = Number(Platform.OS === 'ios' ? cfg?.ios?.buildNumber : cfg?.android?.versionCode ?? 9) || 9;
 
   const fetchReleases = useCallback(async () => {
@@ -144,7 +144,7 @@ export default function InsideLatestAppsScreen() {
           'Betterway Inside',
           'Team chat and calls, alerts, social media and the client vault',
           insideRel,
-          '1.3.6',
+          '1.4.0',
           15,
           '/api/public/inside/apk',
           true,

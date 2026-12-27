@@ -305,7 +305,7 @@ function OnboardingBrandKit({ slug, email }: { slug: string; email: string }) {
   const { data, error, reload } = useBrandKit();
   if (!data) return <KitProblem error={error} retry={reload} />;
   const person = data.people.find((p) => p.slug === slug || p.email.toLowerCase() === email.toLowerCase());
-  return person ? <BrandKit key={person.slug} person={person} designs={data.designs} /> : <EmptyState title="No card yet" description="This person’s card is switched off." />;
+  return person ? <BrandKit key={person.slug} person={person} designs={data.designs} signatureDesign={data.signature} onChanged={reload} /> : <EmptyState title="No card yet" description="This person’s card is switched off." />;
 }
 
 export function OnboardingKitsPage() {
@@ -913,7 +913,7 @@ export function OnboardingKitsPage() {
             },
             {
               id: 'mobile-inside',
-              label: `4. Betterway Inside (v${insideApp?.version || '1.3.6'})`,
+              label: `4. Betterway Inside (v${insideApp?.version || '1.4.0'})`,
               icon: <PhoneCall className="w-3.5 h-3.5" />,
             },
             {
@@ -1436,7 +1436,7 @@ export function OnboardingKitsPage() {
         )}
 
         {/* ================================================================= */}
-        {/* TAB 4: MOBILE APP 2 GUIDE — BETTERWAY INSIDE (v1.3.6)             */}
+        {/* TAB 4: MOBILE APP 2 GUIDE — BETTERWAY INSIDE (v1.4.0)             */}
         {/* ================================================================= */}
         {activeTab === 'mobile-inside' && (
           <div data-testid="onboarding-panel-mobile-inside" className="space-y-5 min-w-0">
@@ -1450,7 +1450,7 @@ export function OnboardingKitsPage() {
                   />
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusPill label={`Version ${insideApp?.version || '1.3.6'}`} tone="gold" />
+                      <StatusPill label={`Version ${insideApp?.version || '1.4.0'}`} tone="gold" />
                       <StatusPill label="Chat, calls and alerts" tone="emerald" />
                     </div>
                     <h2 className="text-xl font-bold">

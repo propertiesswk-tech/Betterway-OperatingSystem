@@ -20,6 +20,7 @@ const { syncSchema } = await import('../src/server/schema')
 const { seedReference } = await import('../src/server/seed')
 const { setLocalStorageRootForTests } = await import('../src/server/integrations/storage')
 const { buildApp } = await import('../src/server/app')
+const { testPhone } = await import('./check-in-kit')
 
 setLocalStorageRootForTests(uploadsDir)
 const pgSchema = `bw_test_suite_${Date.now().toString(36)}`
@@ -99,18 +100,10 @@ try {
       )
       assert.ok(badge.badgeCode, 'Expected signed badgeCode')
 
-      // Staff Wi-Fi check-in (even if employee row wasn't manually pre-linked)
-      const wifiCheckin = await app.inject({
-        method: 'POST',
-        url: '/api/v1/attendance/checkin',
-        headers: advisor.headers,
-        payload: {
-          action: 'wifi_checkin',
-          localIp: '10.255.254.44',
-          latitude: 25.2358,
-          longitude: 55.3117,
-        },
-      })
+      // Staff Wi-Fi check-in (even if employee row wasn't manually pre-linked). The server sees the office line itself.
+      const LINE = { remoteAddress: '10.255.254.44' }
+      const phone = await testPhone(app, advisor.headers)
+      const wifiCheckin = await phone.post('/api/v1/attendance/checkin', { action: 'wifi_checkin', ...(await phone.proof()) }, LINE)
       assert.ok(
         wifiCheckin.statusCode === 200 || wifiCheckin.statusCode === 201,
         `Wi-Fi check-in failed: ${wifiCheckin.body}`,
@@ -123,13 +116,15 @@ try {
 
       const statusAfter = await app.inject({
         method: 'GET',
-        url: '/api/v1/attendance/checkin?localIp=10.255.254.44',
+        url: '/api/v1/attendance/checkin',
         headers: advisor.headers,
+        ...LINE,
       })
       assert.equal(statusAfter.statusCode, 200)
       const sa = statusAfter.json()
       assert.equal(sa.checkedInToday, true)
       assert.equal(sa.onOfficeWifiIp, true)
+      assert.equal(typeof sa.scansBadges, 'boolean', 'the app shows "Scan a badge" only to reception, HR and Owners')
       assert.ok(Array.isArray(sa.events) && sa.events.length >= 1, 'Expected CHECK_IN event in today events')
 
       // Rotating 20s Reception Kiosk HMAC QR check-in for ops user
@@ -142,18 +137,11 @@ try {
       const kioskToken = kioskTokRes.json().token as string
       assert.ok(kioskToken)
 
-      const qrCheckin = await app.inject({
-        method: 'POST',
-        url: '/api/v1/attendance/checkin',
-        headers: ops.headers,
-        payload: {
-          qrToken: kioskToken,
-          latitude: 25.2358,
-          longitude: 55.3117,
-        },
-      })
+      const opsPhone = await testPhone(app, ops.headers)
+      const qrCheckin = await opsPhone.post('/api/v1/attendance/checkin', { qrToken: kioskToken, ...(await opsPhone.proof()) })
       assert.ok(qrCheckin.statusCode === 200 || qrCheckin.statusCode === 201, `Rotating QR check-in failed: ${qrCheckin.body}`)
       assert.equal(qrCheckin.json().eventKind, 'CHECK_IN')
+      assert.equal(qrCheckin.json().waiting, false, qrCheckin.body)
 
       // Printed Wall Poster URL scan for manager user
       const posterCheckin = await app.inject({
@@ -171,6 +159,7 @@ try {
         `Printed poster QR check-in failed: ${posterCheckin.body}`,
       )
       assert.equal(posterCheckin.json().eventKind, 'CHECK_IN')
+      assert.equal(posterCheckin.json().waiting, true, 'the poster never changes, so somebody approves it')
 
       // Daily close + Check-out flow
       const closeRes = await app.inject({
@@ -205,9 +194,9 @@ try {
       assert.equal(afterOut.json().checkedOutToday, true)
 
       // ---- Back from a visit: on duty again, not late again, and the same scan sent twice counts once ----
-      const punch = (payload: object) => app.inject({ method: 'POST', url: '/api/v1/attendance/checkin', headers: advisor.headers, payload })
+      const punch = async (payload: object) => phone.post('/api/v1/attendance/checkin', { ...(await phone.proof()), ...payload }, LINE)
       const today = async () => (await app.inject({ method: 'GET', url: '/api/v1/attendance/checkin', headers: advisor.headers })).json()
-      const wifi = { action: 'wifi_checkin', localIp: '10.255.254.44' }
+      const wifi = { action: 'wifi_checkin' }
       const emp = q.get<{ id: number }>(`SELECT id FROM employees WHERE user_id = (SELECT id FROM users WHERE email = 'advisor1@betterwaymortgages.ae')`)!.id
       q.run(`UPDATE attendance_events SET late_minutes = 7 WHERE employee_id = ? AND check_out_at IS NULL`, emp)
       q.run(`UPDATE attendance SET status = 'Late' WHERE employee_id = ?`, emp)
@@ -274,6 +263,7 @@ try {
         headers: extAuth.headers,
       })
       assert.equal(extBoot.statusCode, 200, `External user must be allowed in /api/inside/bootstrap: ${extBoot.body}`)
+      assert.deepEqual(extBoot.json().photos, {}, 'a partner gets no photos of the staff')
       assert.equal(extBoot.json().isExternal, true)
 
       // 1:1 DM between Internal Advisor & External Partner (with deduplication!)

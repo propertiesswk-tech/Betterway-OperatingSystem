@@ -39,11 +39,12 @@ export function sendAttendanceAlerts(now = new Date()): number {
     // Only people with a staff record, and not the office admin, who is not on attendance.
     const team = visibleStaff(leader).filter(p => Number(p.id) !== Number(leader.id) && p.role !== 'OFFICE_ADMIN' && q.val(`SELECT id FROM employees WHERE user_id = ? AND deleted_at IS NULL`, p.id))
     if (!team.length) continue
-    const out = team.filter(p => !dayOf(Number(p.id)).checkIn && !onLeave.has(Number(p.id)) && !/leave|remote|field/i.test(dayOf(Number(p.id)).status))
+    const waiting = team.filter(p => dayOf(Number(p.id)).waitingSince)
+    const out = team.filter(p => !dayOf(Number(p.id)).checkIn && !dayOf(Number(p.id)).waitingSince && !onLeave.has(Number(p.id)) && !/leave|remote|field/i.test(dayOf(Number(p.id)).status))
     const late = team.filter(p => dayOf(Number(p.id)).lateMinutes > 0)
-    if (out.length || late.length) {
+    if (out.length || late.length || waiting.length) {
       const list = (xs: typeof team) => xs.slice(0, 8).map(p => p.name).join(', ') + (xs.length > 8 ? ` and ${xs.length - 8} more` : '')
-      notify(leader.id, `Attendance today: ${out.length} not in, ${late.length} late`, [out.length ? `Not in: ${list(out)}.` : '', late.length ? `Late: ${list(late)}.` : ''].filter(Boolean).join(' '), '/my-team', 'info', `attendance:${date}:${leader.id}`)
+      notify(leader.id, `Attendance today: ${out.length} not in, ${late.length} late${waiting.length ? `, ${waiting.length} to approve` : ''}`, [out.length ? `Not in: ${list(out)}.` : '', late.length ? `Late: ${list(late)}.` : '', waiting.length ? `Waiting for approval: ${list(waiting)}.` : ''].filter(Boolean).join(' '), waiting.length && !out.length && !late.length ? '/check-ins' : '/my-team', 'info', `attendance:${date}:${leader.id}`)
       sent++
     }
     for (const p of late) {

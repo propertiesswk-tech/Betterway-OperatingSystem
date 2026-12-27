@@ -269,8 +269,8 @@ function DayRow({ d, today, first }: { d: Day; today: string; first: boolean }) 
         <Row style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 1 }}>
           {a.checkIn ? (
             <Badge label={`In ${a.checkIn}${a.checkOut ? ` · Out ${a.checkOut}` : ''}`} tone="success" />
-          ) : d.working ? (
-            <Badge label={a.status || 'Not checked in'} tone={d.missed ? 'danger' : d.date === today ? 'warning' : 'neutral'} />
+          ) : d.working || a.status === 'Waiting for approval' ? (
+            <Badge label={a.status || 'Not checked in'} tone={a.status === 'Waiting for approval' ? 'warning' : d.missed ? 'danger' : d.date === today ? 'warning' : 'neutral'} />
           ) : (
             <Badge label="Day off" tone="neutral" />
           )}

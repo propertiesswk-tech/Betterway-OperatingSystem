@@ -7,7 +7,7 @@ import crypto from 'node:crypto'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { loadUser, type SessionUser } from '../auth'
-import { q, tx } from '../db'
+import { currentDb, q, tx } from '../db'
 import { createRecord, filterCaseLoginsForActor, getDef, maskRecs, rowToApi } from '../engine'
 import { dubaiDateString } from '../lib/website-security'
 import { userHasRbacPermission } from '../lib/rbac-enforce'
@@ -17,7 +17,7 @@ import { idOf, reqCtx } from './helpers'
 import { BW_ROLE_SENIORITY, isOwnerBwUser, resolveBwRole, type BwRole } from '../../shared/bw-staff-access'
 import { getDutyScheduleForDate } from '../../shared/uae-company-standards'
 import { answeredElsewhere } from '../domain/enquiries'
-import { lateArrivals } from '../domain/late-arrivals'
+import { lateArrivals, waitingCheckIns } from '../domain/late-arrivals'
 import { callScope, dayScope, hideCallPlans, hideCallWork, type CallScope } from '../domain/call-scope'
 import { fillPlan, reportOfDay, syncDayWork } from '../domain/day-sync'
 import { countedApart, isAuto } from '../domain/work-sources'
@@ -434,10 +434,10 @@ export function parseWorkLine(line: string): { contactName: string; contactPhone
 }
 
 // Entries from the old phone day log (kept in settings) move into daily_work_entries once.
-let legacyChecked = false
+const legacyChecked = new WeakSet<object>()
 export function importLegacyDayLog(): void {
-  if (legacyChecked) return
-  legacyChecked = true
+  if (legacyChecked.has(currentDb())) return
+  legacyChecked.add(currentDb())
   const raw = q.val<string>(`SELECT value FROM settings WHERE key = 'mobile_day_log_v1'`)
   const rows = safeJson<Array<Record<string, any>>>(raw ?? '[]', [])
   if (!Array.isArray(rows) || !rows.length) return
@@ -503,10 +503,13 @@ export function attendanceFor(userId: number, date: string) {
     : undefined
   const late = empId ? (lateArrivals(date, date, Number(empId)).get(`${empId}|${date}`) ?? 0) : 0
   const closeRaw = q.val<string>(`SELECT value FROM settings WHERE key = ?`, `daily_close:${date}:${userId}`)
+  const waitingSince = empId && !att?.check_in ? (waitingCheckIns(date, date, Number(empId)).get(`${empId}|${date}`) ?? null) : null
   return {
     checkIn: hhmm(att?.check_in),
     checkOut: hhmm(att?.check_out),
-    status: att ? String(att.status || (att.check_in ? 'Present' : '')) : 'Not checked in',
+    status: waitingSince ? 'Waiting for approval' : att ? String(att.status || (att.check_in ? 'Present' : '')) : 'Not checked in',
+    /** A check-in at this time that nobody has approved yet. */
+    waitingSince,
     lateMinutes: late,
     dailyClose: Boolean(closeRaw) || Boolean(att?.daily_report_verified),
   }

@@ -72,6 +72,7 @@ const ICONS = {
   book: ['book.fill', 'menu_book'],
   shield: ['lock.shield.fill', 'shield'],
   edit: ['pencil', 'edit'],
+  camera: ['camera.fill', 'photo_camera'],
   doneAll: ['checkmark.circle', 'done_all'],
   wifi: ['dot.radiowaves.left.and.right', 'sensors'],
   download: ['arrow.down.circle.fill', 'download'],

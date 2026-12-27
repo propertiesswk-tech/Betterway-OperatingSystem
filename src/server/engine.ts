@@ -1,5 +1,5 @@
 import { AI_ADMIN_ENTITIES, AI_ADMIN_ROLES, RESTRICTED_HR_PII_ENTITIES } from '../shared/entity-access'
-import { isPg, db, q, qi, tx, currentDb, inDemo, type Row } from './db'
+import { onPg, db, q, qi, tx, currentDb, inDemo, type Row } from './db'
 import { config } from './config'
 import { ENTITIES } from '../shared/entities'
 import { recordTitle, optValue, type EntityDef, type FieldDef, type Action } from '../shared/types'
@@ -957,7 +957,7 @@ export function formatNumber(key: string, pattern: string, tokens: Record<string
       return '\u0000'
     })
     .replace(/\{(\w+)\}/g, (_m, t) => base[t] ?? '')
-  const seq = nextSeq(`${key}|${isPg ? withoutSeq.replace('\u0000', '{seq}') : withoutSeq}`)
+  const seq = nextSeq(`${key}|${onPg() ? withoutSeq.replace('\u0000', '{seq}') : withoutSeq}`)
   return withoutSeq.replace('\u0000', String(seq).padStart(pad, '0'))
 }
 

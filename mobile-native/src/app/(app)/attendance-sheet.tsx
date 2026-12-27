@@ -32,7 +32,7 @@ function shiftMonth(m: string, n: number): string {
 }
 function colourOf(code: DayCode, t: Theme): string {
   if (code === 'P') return t.success;
-  if (code === 'L' || code === 'H') return t.warning;
+  if (code === 'L' || code === 'H' || code === 'W') return t.warning;
   if (code === 'A' || code === 'U') return t.danger;
   if (code === 'F' || code === 'R') return t.info;
   if (code === 'V' || code === 'PH') return t.gold;

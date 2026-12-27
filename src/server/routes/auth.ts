@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
-import { q, inDemo } from '../db'
+import { q, isDemoWorkspace, runInDb } from '../db'
 import {
   attemptLogin,
   createSession,
@@ -46,7 +46,7 @@ function deviceName(uaRaw: unknown): string {
   return `${browser} on ${os}`
 }
 
-function setSessionCookie(reply: any, token: string) {
+export function setSessionCookie(reply: any, token: string) {
   reply.setCookie(COOKIE, token, {
     path: '/',
     httpOnly: true,
@@ -60,7 +60,7 @@ function setSessionCookie(reply: any, token: string) {
  * The web app is signed in by its HttpOnly cookie alone, so page scripts never see the session token.
  * The phone apps have no cookie jar of their own and keep the token in the phone's secure storage.
  */
-function tokenForClient(req: any, token: string): { token?: string } {
+export function tokenForClient(req: any, token: string): { token?: string } {
   return String(req.headers['x-bw-client'] ?? '').trim().toLowerCase() === 'web' ? {} : { token }
 }
 
@@ -87,6 +87,20 @@ export const authRoutes: FastifyPluginAsync = async app => {
     }
 
     const ua = String(req.headers['user-agent'] ?? '')
+    const demo = app.demo
+    if (demo.isDemoEmail(email) && demo.on) {
+      if (!demo.passwordFits(password)) throw new HttpError(401, 'Incorrect e-mail or password')
+      const db = await demo.ready()
+      return runInDb(db, () => {
+        const { token, expires, user } = demo.signIn(db, undefined, ip ?? undefined, ua)
+        setSessionCookie(reply, token)
+        return {
+          ok: true, ...tokenForClient(req, token), expiresAt: expires.toISOString(), user,
+          rbacPermissions: getUserEffectiveRbac(user), mustChangePassword: false, totpEnabled: false, demo: true,
+        }
+      })
+    }
+
     const result = attemptLogin(email, password, b.totp, ip ?? undefined, ua)
     if (result.needsTotp) {
       return { ok: false, needsTotp: true }
@@ -110,7 +124,7 @@ export const authRoutes: FastifyPluginAsync = async app => {
       rbacPermissions: getUserEffectiveRbac(user),
       mustChangePassword: Boolean(userRow?.must_change_password),
       totpEnabled: Boolean(userRow?.totp_secret),
-      demo: inDemo(),
+      demo: isDemoWorkspace(),
     }
   }
 
@@ -122,7 +136,8 @@ export const authRoutes: FastifyPluginAsync = async app => {
     const authHdr = String(req.headers.authorization ?? '')
     const bearerTok = authHdr.startsWith('Bearer ') ? authHdr.slice(7).trim() : undefined
     const tok = cookieTok || bearerTok
-    if (tok) destroySession(tok)
+    if (req.isDemoSession) app.demo.signOut(tok ?? '')
+    else if (tok) destroySession(tok)
     else if (req.sessionHash) destroySessionByHash(req.sessionHash)
     reply.clearCookie(COOKIE, { path: '/' })
     return { ok: true }
@@ -162,7 +177,7 @@ export const authRoutes: FastifyPluginAsync = async app => {
       totpEnabled: Boolean(row?.totp_secret),
       uiPreferences: safeJson(prefRow?.prefs_json, {}),
       settings: everyoneSettings(),
-      demo: inDemo(),
+      demo: isDemoWorkspace(),
     }
   }
 
@@ -171,6 +186,7 @@ export const authRoutes: FastifyPluginAsync = async app => {
 
   const handleChangePassword = async (req: any, reply: any) => {
     const user = req.user!
+    if (isDemoWorkspace()) throw bad('Passwords cannot be changed in the demo account')
     const b = body<{ currentPassword?: string; newPassword?: string }>(req)
     const curPw = String(b.currentPassword ?? '')
     const newPw = String(b.newPassword ?? '')
@@ -331,7 +347,7 @@ export const authRoutes: FastifyPluginAsync = async app => {
       feePolicy: BW_FEE_POLICY,
       websites: [...BW_OFFICIAL_WEBSITES],
       colors: BW_BRAND_COLORS,
-      demo: inDemo(),
+      demo: isDemoWorkspace(),
     }
   })
 
@@ -386,6 +402,7 @@ export const authRoutes: FastifyPluginAsync = async app => {
     const user = req.user
     if (!user) throw new HttpError(401, 'Sign in first, then approve this device')
     if (user.party_id) throw forbidden('Staff only')
+    if (isDemoWorkspace()) throw bad('The demo cannot sign in another screen. Use the demo e-mail and password there.')
     const clean = String(code ?? '').trim()
     if (!clean) throw bad('QR session code is required')
     const row = q.get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, `qr_login:${clean}`)
@@ -450,6 +467,7 @@ export const authRoutes: FastifyPluginAsync = async app => {
 
   app.post('/api/auth/totp/setup', async req => {
     const user = req.user!
+    if (isDemoWorkspace()) throw bad('Two-step sign-in cannot be set up in the demo account')
     const secret = newTotpSecret()
     const issuer = encodeURIComponent('Betterway Mortgages OS')
     const account = encodeURIComponent(user.email)

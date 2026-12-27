@@ -172,6 +172,8 @@ function PositionCard({ row, past, working, onOpenPerson }: { row: PositionRow; 
           {att ? (
             att.checkIn ? (
               <Pill tone="emerald">{`In ${att.checkIn}${att.checkOut ? ` · Out ${att.checkOut}` : ''}`}</Pill>
+            ) : att.status === 'Waiting for approval' ? (
+              <Pill tone="amber">{att.status}</Pill>
             ) : working ? (
               <Pill tone="crimson">{att.status || 'Not checked in'}</Pill>
             ) : (
@@ -323,6 +325,8 @@ function EveryoneToday({ day, past, onOpenPerson }: { day: TeamDayResponse; past
                     <div className="flex flex-wrap gap-1">
                       {s.attendance.checkIn ? (
                         <Pill tone="emerald">{`In ${s.attendance.checkIn}${s.attendance.checkOut ? ` · Out ${s.attendance.checkOut}` : ''}`}</Pill>
+                      ) : s.attendance.status === 'Waiting for approval' ? (
+                        <Pill tone="amber">{s.attendance.status}</Pill>
                       ) : working ? (
                         <Pill tone="crimson">{s.attendance.status || 'Not checked in'}</Pill>
                       ) : (

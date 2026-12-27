@@ -6,6 +6,44 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Everybody changes their own photo, and every card and post can be edited:**
+  - **Photo:** press the camera on your photo in the menu, on Home, in *My Profile*, in Betterway Inside, or under *Me* and *You* in the phone apps. Move and zoom until the face is in the middle, then save. HR, the Office Admin and the Owners do the same for others in *Staff* and *Staff Accounts*; the person gets a message. The photo of an Owner is changed by the Owners. It is new at once in the menu, the lists, the badge, the cards, the page behind the code and both apps. The replaced photo is deleted.
+  - **Cards, badge, banners, posts, flyer and signature** (`/digital-cards`, *Cards and pictures* in the app): *Edit* changes the words, an extra line, the picture and what is shown, with the result next to it. Before, changed words were gone after a reload. Now they are saved once (`src/server/domain/card-designs.ts`), so the web, the app, the ZIP file and the files for the printer are the same. *Back to the Betterway design* undoes it. The logo, the company name, the licence line and, on the badge, photo and staff number always stay.
+  - **Partners** in the Betterway Hub (*Cards & social posts*) keep their words, picture and contact line too.
+  - **Betterway Inside** shows the photo next to every name, in chats, calls and lists. Partners who are invited there see the first letters only.
+  - **New routes:** `GET|POST|DELETE /api/v1/staff-photo/:user` (`me` or the account number), `PUT|DELETE /api/v1/brand-kit/:slug/designs/:design`, `POST /api/v1/brand-kit/:slug/designs/:design/picture`, `GET /api/v1/public/signature-photo/:slug.png`, `PUT|DELETE /api/v1/partner-portal/designs/:design`, `POST /api/v1/partner-portal/designs/:design/picture`, `PUT /api/v1/partner-portal/designs/contact`.
+  - **Database:** table `card_designs` (migration `037_card_designs`). A picture that was sent and never saved is deleted after a day.
+  - **Fault corrected:** a photo that came with the system was also shown for somebody else with the same first name in the e-mail address, also for the invented people of the demo account. Now the family name has to fit (`src/shared/portrait-match.ts`), and the demo account has drawn photos only.
+  - **Native parts:** Betterway Inside 1.4.0 now contains the photo picker (`expo-image-picker`), so it needs the app file of this version.
+  - **Tests:** `tests/brand-kit.ts`, `tests/demo-account.ts`.
+- **Check-in and visits that cannot be faked easily:**
+  - **Check In** (`/check-in`, the app's *Check in*): a live photo with a hand sign the server asks for, the place and the person's own phone. It counts at once with the changing reception code from the app, or on the office internet. Everything else is *Waiting for approval* and does not count for attendance or salary until somebody approves it. The time stays the time it was sent.
+  - **Bank & Client Visits** (`/field-duty`): start with the place, *I have arrived* with a live photo, finish with the result. A visit without a photo, with impossible travel or with less than two minutes at the place goes to the manager. Forgotten visits are closed in the evening. SOS works without a visit and without a location.
+  - **Check-ins to Approve** (`/check-ins`, new): photo, place and reasons for leaders, HR, the Office Admin and the Owners. Nobody decides about themselves. Owner Home shows how many wait.
+  - **Office internet:** saved by an Owner or the Office Admin from inside the office (same page). **Do this once after the update**, see `docs/OPERATIONS-RUNBOOK.md`. The local Wi-Fi address a phone claims no longer counts.
+  - **Closed ways around it:** check-in from the reception screen for the person signed in there (`POST /api/reception-qr/punch`, removed), a check-in without any proof, a badge picture that was good all day (now two minutes), one reception code used many times, and writing attendance or visits through the general record pages (`attendance`, `attendance_events`, `field_sessions` are read-only there).
+  - **New routes:** `GET /api/v1/attendance/photo-task`, `GET /api/v1/attendance/photo/:id`, `GET /api/v1/attendance/approvals`, `POST /api/v1/attendance/approvals/:id`, `POST /api/v1/attendance/office-network`, `GET /api/field-gps/:id`, `POST /api/field-gps/:id/arrive`, `POST /api/field-gps/:id/review`, `POST /api/field-gps/sos`.
+  - **Database:** table `checkin_photos` and new columns on `attendance_events` and `field_sessions` (migration `036_check_in_photos`). Older records stay as they are and count as before. Photos and places are deleted after 90 days.
+  - **Attendance sheet:** new code *W*, waiting for approval.
+  - **Tests:** `tests/secure-check-in.ts`.
+- **Small changes reach everyone by themselves:**
+  - **Web and iPhone** (`src/web/lib/autoUpdate.ts`): every answer of the server names its version (`X-BW-Build`). When it changes, the page loads the new version when another page is opened, when the app was in the background or after a pause. Never while something typed is not saved, during a call or while something is being sent. Nobody is asked. A page file that no longer exists after a release reloads once by itself.
+  - **Android** (`src/server/lib/app-updates.ts`, `src/server/routes/app-updates.ts`, `scripts/publish-app-update.mjs`): both apps fetch small updates from Betterway OS (`GET /api/v1/public/app-updates/:channel`) and use them at the next start, or after ten minutes away. A new app file is built and asked for only when the native parts changed, and the message comes once for each version.
+  - **Betterway OS 4.16.0 (build 69)** and **Betterway Inside 1.4.0 (build 16)** are the first versions that can do this. They must be installed once by hand.
+  - **New setting, optional:** `BW_APP_UPDATE_SECRET` signs the small updates with a value of their own. Without it the release secret is used.
+- **A demo account with every feature:**
+  - One sign-in opens an invented company with nine people and data on every desk. *Try everything* (`/demo-guide`, `src/shared/demo-guide.ts`) has 123 situations: each opens the right page as the right person, with the steps on top. It works in the web app and in both phone apps.
+  - It has its own database in the server's memory (`src/server/demo/`). It never reads or writes the company's data and sends nothing out: no e-mail, message, call, notification, AI request or file. It starts again once a day while nobody uses it, and with *Start again*.
+  - **Off by default.** An Owner switches it on under *Staff Accounts* with a password of 12 or more characters, or the server does with `DEMO_ENABLED=true` and `DEMO_PASSWORD`.
+- **Faults corrected:**
+  - **Totals:** invoices, bills, quotes, receipts and payments saved from the record pages kept the total 0. The totals are now worked out on the server (`src/server/domain/money-records.ts`). Older records are corrected once when the server starts, so figures in Finance change.
+  - **Field visits on the web** (`src/web/lib/place.ts`): the page saved an invented place when the browser gave none, and said that an SOS was sent when it was not. It now uses the real place or says that there is none, and shows when an SOS failed. Web visits saved before this may show a wrong place.
+  - **Names on the map** were put into the page as code. They are now shown as text.
+  - **Record pages and lists** show names, choices, groups and amounts in place of codes and numbers. Deleting asks first.
+  - **Notices** that led to a page that does not exist now open one.
+  - A fault on one page no longer closes the whole app.
+  - A request without a clear *Approve* or *Reject* no longer counts as approved (`/api/bw-ops/withdrawals/:id/decide`, `/api/bw-ops/master-log/:id/decide`).
+  - **Tests:** `tests/web-updates.ts`, `tests/app-updates.ts`, `tests/demo-account.ts`, `tests/money-records.ts`, `tests/page-links.ts`.
 - **Only mine, numbered pages and an arrow back to the top, on every list:**
   - **Cold Calling** (`/cold-calling`): *All*, *My numbers* and *My team’s numbers* for everyone who sees more than their own numbers. The counts, the names of the lists and the search follow the choice (`GET /api/v1/cold-calling?whose=mine|team&size=50`). It works within `src/server/domain/call-scope.ts`, so nobody sees more than before.
   - **The same choice** (`src/web/components/staff/whose.tsx`) on Leads, All Mortgage Cases, Bank Statement Check, Mortgage Applications, Client Documents, Approval to Payout and all record lists whose records belong to a person. It stays in the address (`?show=mine`, `?show=team`). Record lists also have a filter for the status, and *Export CSV* downloads what is filtered.

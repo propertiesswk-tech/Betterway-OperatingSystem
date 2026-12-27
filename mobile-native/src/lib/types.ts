@@ -25,6 +25,8 @@ export interface SessionUser {
   initials: string;
   isOwner: boolean;
   mustChangePassword?: boolean;
+  /** Signed in to the demo account: invented people and records only. */
+  demo?: boolean;
 }
 
 export interface Capabilities {

@@ -10,6 +10,8 @@ import {
   LogOut,
   Menu,
   Moon,
+  Camera,
+  IdCard,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
@@ -21,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { BwLogo } from './BwBrand';
+import { PhotoDialog } from './PhotoEditor';
 import { StaffPhoto } from './ui/staff-photo';
 import { LogoAmbientBackground } from './motion/LogoAmbientBackground';
 import { DIFC_EASE } from './motion/CorporatePrimitives21';
@@ -30,6 +33,7 @@ import { useLiveReload } from '../lib/live';
 import { CommandPalette } from './CommandPalette';
 import { CustomiseUiDrawer } from './CustomiseUiDrawer';
 import { GuideButton, GuidePanel } from './GuidePanel';
+import { DemoBar } from './demo/DemoBar';
 import { MobileTabBar } from './MobileTabBar';
 import { NoticePanel } from './NoticePanel';
 import { ActionButton, CorporateFooterBar } from '../ui/kit';
@@ -84,7 +88,7 @@ function writeStoredFolders(next: FolderOpenMap): void {
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { user, isOwner, logout, bwRole, sessionError, refreshMeta, rbacPermissions, openEntities, entities } = useMeta();
+  const { user, demo, isOwner, logout, bwRole, sessionError, refreshMeta, rbacPermissions, openEntities, entities } = useMeta();
   const { prefs, toggleTheme, updatePrefs, setDrawerOpen } = useUiCustomization();
   const {
     canEdit: canEditUi,
@@ -104,6 +108,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [layoutTick, setLayoutTick] = useState(0);
   const [sidebarFilter, setSidebarFilter] = useState('');
   const [pendingDecisions, setPendingDecisions] = useState(0);
@@ -389,6 +394,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className="bwos-app min-h-screen w-full overflow-x-hidden bg-[var(--bw-bg,#f1efe9)] text-[var(--bw-ink,#0b1320)] flex flex-col">
       <LogoAmbientBackground variant="os" opacity={prefs.theme === 'dark' ? 0.045 : 0.03} />
 
+      {demo && <DemoBar />}
       {/* 58px Top Sovereign Bar */}
       <header className="bwos-top justify-between">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
@@ -550,6 +556,24 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     {bwRole || user?.role}
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setPhotoOpen(true);
+                  }}
+                  className="w-full text-left flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--bwos-surface-2,#F6F4EF)] cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  Change my photo
+                </button>
+                <Link
+                  to="/digital-cards"
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--bwos-surface-2,#F6F4EF)]"
+                >
+                  <IdCard className="w-3.5 h-3.5" />
+                  My card and posts
+                </Link>
                 <Link
                   to="/profile"
                   className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--bwos-surface-2,#F6F4EF)]"
@@ -580,6 +604,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
             )}
+            {photoOpen && <PhotoDialog user="me" onClose={() => setPhotoOpen(false)} />}
           </div>
         </div>
       </header>

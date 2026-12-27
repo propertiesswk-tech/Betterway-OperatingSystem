@@ -25,6 +25,7 @@ import { apiGet } from '../../lib/api';
 import { calculateUaeEosbGratuity } from '@shared/mortgage/statutory';
 import { fmtMoney } from '../../lib/format';
 import { useMeta } from '../../lib/meta';
+import { EditablePhoto } from '../../components/PhotoEditor';
 import { StaffPhoto } from '../../components/ui/staff-photo';
 import { OwnerStaffManager } from '../../components/admin/OwnerStaffManager';
 import {
@@ -378,7 +379,7 @@ export function TeamPage() {
             <SpotlightSurface className="rounded-2xl border border-[var(--bwos-border,rgba(7,14,26,0.1))] bg-[var(--bwos-surface,#FFFFFF)] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--bwos-border,rgba(7,14,26,0.08))]">
                 <div className="flex items-center gap-3 min-w-0">
-                  <StaffPhoto name={active.name} email={active.email} size={56} />
+                  <EditablePhoto key={active.id} user={active.id} name={active.name} email={active.email} size={56} />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-base font-bold truncate">{active.name}</h2>

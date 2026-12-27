@@ -2,7 +2,7 @@
   "expo": {
     "name": "Betterway OS",
     "slug": "betterway-mortgages",
-    "version": "4.15.0",
+    "version": "4.16.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "betterwayos",
@@ -11,7 +11,7 @@
     "primaryColor": "#0E6954",
     "android": {
       "package": "com.betterwaymortgages.os",
-      "versionCode": 68,
+      "versionCode": 69,
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
@@ -59,15 +59,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Scan the reception QR code to check in at the Betterway office.",
+          "cameraPermission": "Take a live photo and scan the reception code when you check in, and take a photo when you arrive on a visit.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Confirm you are at the Betterway office when you check in, and pin field visits.",
-          "locationAlwaysAndWhenInUsePermission": "Confirm you are at the Betterway office when you check in, and pin field visits.",
+          "locationWhenInUsePermission": "Confirm where you are when you check in or out, and record the visits you start.",
+          "locationAlwaysAndWhenInUsePermission": "Confirm where you are when you check in or out, and record the visits you start.",
           "isAndroidBackgroundLocationEnabled": false
         }
       ],
@@ -106,8 +106,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Attach photos to cases, tasks and enquiries.",
-          "cameraPermission": "Photograph documents to attach to cases, tasks and enquiries."
+          "photosPermission": "Attach photos to cases, tasks and enquiries, and choose your profile photo.",
+          "cameraPermission": "Photograph documents for cases, tasks and enquiries, and take your profile photo."
         }
       ],
       [

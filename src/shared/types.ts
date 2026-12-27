@@ -173,5 +173,11 @@ export function recordTitle(
       return rec[n]
     })
     .filter(v => v !== null && v !== undefined && v !== '')
-  return parts.join(def.titleSep ?? ' · ') || `#${rec.id ?? ''}`
+  // "HSBC – HSBC UAE" says the same thing twice: leave out a part that the next one begins with.
+  const words = parts.map(String)
+  const told = words.filter((w, i) => {
+    const next = words[i + 1]?.toLowerCase()
+    return next === undefined || (next !== w.toLowerCase() && !next.startsWith(`${w.toLowerCase()} `))
+  })
+  return told.join(def.titleSep ?? ' · ') || `#${rec.id ?? ''}`
 }

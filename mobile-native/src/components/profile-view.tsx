@@ -10,8 +10,9 @@ import { humanize } from '@/lib/format';
 import { officeRemindersOn, startOfficeReminders, stopOfficeReminders, type AttendanceToday } from '@/lib/geofence';
 import { fontFor, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { EditableAvatar } from './editable-avatar';
 import { Icon } from './icon';
-import { Avatar, Card, Divider, IconBubble, ListRow, Row, ScreenHeader, SectionHeader, Txt } from './ui';
+import { Card, Divider, IconBubble, ListRow, Row, ScreenHeader, SectionHeader, Txt } from './ui';
 
 export function ProfileView({ showHeader }: { showHeader: boolean }) {
   const t = useTheme();
@@ -57,7 +58,7 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
           style={styles.heroCard}>
           <Row style={{ alignItems: 'center' }}>
             <View style={styles.avatarRing}>
-              <Avatar name={user?.name} initials={user?.initials} url={user?.avatarUrl} size={62} />
+              <EditableAvatar userId={user?.id ?? ''} name={user?.name} initials={user?.initials} url={user?.avatarUrl} size={62} />
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Row style={{ gap: 5, alignItems: 'center' }}>
@@ -89,6 +90,20 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
 
         <SectionHeader title="My day" />
         <Card padded={false}>
+          <ListRow
+            left={<IconBubble name="camera" color={t.brand} />}
+            title="Change my photo"
+            subtitle="New everywhere at once: badge, cards and both apps"
+            onPress={() => router.push({ pathname: '/photo', params: { user: 'me' } })}
+          />
+          <Divider inset={64} />
+          <ListRow
+            left={<IconBubble name="card" color={t.accent} />}
+            title="My card and posts"
+            subtitle="Business card, badge, posts and signature. Edit and send them"
+            onPress={() => router.push('/digital-card')}
+          />
+          <Divider inset={64} />
           {hasPerm('tools.social_media_hub') ? (
             <>
               <ListRow

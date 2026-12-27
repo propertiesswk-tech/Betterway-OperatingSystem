@@ -3,7 +3,7 @@
 Canonical native Android companion app for **Betterway Mortgage Broker L.L.C** built with **React Native 0.88.1 + Expo SDK 58 + Expo Router**, locked to the **Sovereign DIFC** light corporate design system (`#F1EFE9` Alabaster canvas, `#FFFFFF` cards, `#070E1A` Midnight Navy, `#0E6954` Sovereign Emerald, `#D7B158` Champagne Gold).
 
 - **Android Package:** `com.betterwaymortgages.os` (in-place upgrade over legacy v4.0.0 build 48)
-- **Version:** `4.15.0` (`versionCode: 68`, `minSdkVersion: 26`, `targetSdkVersion: 36`)
+- **Version:** `4.16.0` (`versionCode: 69`, `minSdkVersion: 26`, `targetSdkVersion: 36`)
 - **Deep Link Scheme:** `betterwayos://`
 - **Hardcoded Server Origin:** `https://os.betterwaymortgages.ae` (enforced by `src/lib/server-trust.ts`)
 - **Privacy Policy:** `https://os.betterwaymortgages.ae/privacy`
@@ -39,8 +39,8 @@ The full description of every screen is in [docs/MOBILE-APP.md](../docs/MOBILE-A
 - **Betterway Mortgage Academy (`/academy`):** Core UAE mortgage modules, Sales Mastery lessons, CBUAE encyclopedia, jargon dictionary, and live quiz grading via `/api/academy*`.
 - **12 UAE CBUAE Calculators + Quick Quote:** Byte-locked math engine in `src/lib/shared/` (`types.ts`, `cbuae-math.ts`, `uae-calculators.ts`, `banks.ts`, `workflow.ts`, `desk.ts`) kept byte-for-byte identical to `src/shared/mortgage/`.
 - **Dual-Owner Biometric Approvals (`/approval/[id]`):** Biometric confirmation with 1-of-2 and 2-of-2 Dual-Owner status tracking.
-- **Field Operations & Governance:** Geofenced reception QR & office Wi-Fi check-in, field duty GPS & SOS, field reports, daily close, letter studio, multi-page scan to PDF, mortgage glossary, unified search, and Office suite (Home Board, Notes, Invoices, Commissions, Warnings).
-- **Live Update Banner (`src/lib/update.ts`):** Polls `/api/v1/mobile/update-status` with `X-BW-Client: native` and `X-BW-App-Build: 68`. Downloads come only from `https://os.betterwaymortgages.ae`. The words of the update message are in `src/shared/app-release-notes.ts` in the OS, one text for each version.
+- **Field Operations & Governance:** Check-in with a live photo at the office or outside, visits with a live photo on arrival, SOS, check-ins to approve, field reports, daily close, letter studio, multi-page scan to PDF, mortgage glossary, unified search, and Office suite (Home Board, Notes, Invoices, Commissions, Warnings).
+- **Live Update Banner (`src/lib/update.ts`):** Polls `/api/v1/mobile/update-status` with `X-BW-Client: native` and `X-BW-App-Build: 69`. Downloads come only from `https://os.betterwaymortgages.ae`. The words of the update message are in `src/shared/app-release-notes.ts` in the OS, one text for each version.
 
 ## Local Development & Verification
 

@@ -1,7 +1,8 @@
 import * as Haptics from 'expo-haptics';
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -18,6 +19,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAuth } from '@/lib/auth';
 import { initials } from '@/lib/format';
 import { font, radius, space, useTheme } from '@/lib/theme';
 import { Icon, type IconName } from './icon';
@@ -154,22 +156,22 @@ export function Card({ children, style, onPress }: { children: ReactNode; style?
   );
 }
 
-export function Avatar({ name, size = 48, online, tone }: { name: string; size?: number; online?: boolean; tone?: string }) {
+/** The photo of a colleague (`userId`), or the first letters of the name when there is none. `photo` shows another picture, for example one that was just chosen. */
+export function Avatar({ name, size = 48, online, tone, userId, photo }: { name: string; size?: number; online?: boolean; tone?: string; userId?: number | string | null; photo?: string | null }) {
   const t = useTheme();
+  const { photoOf } = useAuth();
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = photo === undefined ? photoOf(userId) : photo;
+  const round = { width: size, height: size, borderRadius: size / 2 };
   return (
     <View style={{ width: size, height: size }}>
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: tone ?? t.brandSoft,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Text style={{ fontFamily: font.bold, fontSize: size * 0.36, color: tone ? '#fff' : t.brand }}>{initials(name)}</Text>
-      </View>
+      {src && src !== failed ? (
+        <Image source={{ uri: src }} style={[round, { backgroundColor: t.surfaceAlt }]} onError={() => setFailed(src)} accessibilityIgnoresInvertColors />
+      ) : (
+        <View style={[round, { backgroundColor: tone ?? t.brandSoft, alignItems: 'center', justifyContent: 'center' }]}>
+          <Text style={{ fontFamily: font.bold, fontSize: size * 0.36, color: tone ? '#fff' : t.brand }}>{initials(name)}</Text>
+        </View>
+      )}
       {online ? (
         <View
           style={{

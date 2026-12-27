@@ -31,10 +31,10 @@ import {
   UAE_STANDARD_SETTINGS,
 } from '../../shared/uae-company-standards'
 import { userHasRbacPermission } from '../lib/rbac-enforce'
+import { portraitKey } from '../../shared/portrait-match'
 import {
   listAvailableStaffPortraitSlugs,
   resolveServerStaffPortrait,
-  slugifyPortraitKey,
 } from '../lib/staff-portraits'
 import { loadSettings } from '../settings'
 import { forbidden, safeJson } from '../util'
@@ -171,10 +171,10 @@ export const onboardingKitsRoutes: FastifyPluginAsync = async app => {
       })
 
       const fallbackSlug =
-        slugifyPortraitKey(card?.slug) ||
+        portraitKey(card?.slug) ||
         portrait?.slug ||
-        slugifyPortraitKey(name) ||
-        slugifyPortraitKey(empCode) ||
+        portraitKey(name) ||
+        portraitKey(empCode) ||
         `staff-${uid}`
 
       return {
@@ -233,8 +233,8 @@ export const onboardingKitsRoutes: FastifyPluginAsync = async app => {
 
     const dutySummary = `Mon–Fri ${monFriStart}–${monFriEnd} · Sat ${satStart}–${satEnd} GST · ${sunOff ? 'Sun Closed' : 'Sun Open'}`
 
-    const osRel = readStoredAppRelease('release:mobile_latest', '4.15.0', 68)
-    const insideRel = readStoredAppRelease('release:inside_latest', '1.3.6', 15)
+    const osRel = readStoredAppRelease('release:mobile_latest', '4.16.0', 69)
+    const insideRel = readStoredAppRelease('release:inside_latest', '1.4.0', 16)
 
     return {
       ok: true,

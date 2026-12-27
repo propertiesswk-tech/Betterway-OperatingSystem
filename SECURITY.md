@@ -26,6 +26,16 @@
 12. **Encrypted Integration Secrets:** Stored connector secrets are encrypted at rest via AES-256-GCM using `APP_SECRET` (`src/server/settings.ts`). Set `REQUIRE_APP_SECRET=true` wherever the server's disk is not kept (Cloud Run, ECS).
 13. **System Details Stay Inside (`src/server/lib/friendly-errors.ts`, `seesSystemDetails`):** Staff, clients and strangers get plain messages without file names, database text, supplier names or code addresses. `/api/health` tells strangers only whether the system works. Versions, provider names and technical errors are shown to the Owners and the IT role only.
 14. **App Downloads From Our Own Address (`src/server/lib/app-files.ts`, `src/server/routes/app-download.ts`):** Phones and browsers get both Android apps from `os.betterwaymortgages.ae`. The code repository never appears in a link, page or answer, so it can be private. New app files are accepted only with a signature over the version, build, file checksum and time.
+15. **Small App Updates (`src/server/lib/app-updates.ts`, `src/server/routes/app-updates.ts`):** Only the build can send them: each request is signed over its content, the app and the time, and is refused after ten minutes. The server checks every file against its SHA-256 value, and the app checks it again. Updates come over HTTPS from `os.betterwaymortgages.ae`; the code in them has no signature of its own, so the secret that sends them must stay secret.
+16. **Demo Account (`src/server/demo/account.ts`):** Off until an Owner switches it on. It is a separate database in the server's memory with invented people. A demo sign-in opens only that database, a real sign-in never does, and nothing leaves it: outside requests, e-mail, notifications, AI and cloud storage are refused inside it. A new password, or switching it off, ends every demo sign-in.
+17. **Check-in and Visits (`src/server/domain/check-in.ts`, `field-visits.ts`, `office-place.ts`):** The server decides; the apps only send.
+    - **Person:** a live photo with a hand sign that the server chooses, valid for five minutes and once. A photo that was used before is refused; one that looks the same is marked.
+    - **Phone:** each person has one accepted phone. Its key is in the app's secure storage or in a cookie that page scripts cannot read. A colleague's phone is refused, a new phone waits for approval.
+    - **Place:** a location that Android calls invented is refused and the managers are told. Impossible travel, a location repeated to the last digit and a very rough one make the check-in wait.
+    - **Office:** proven by the changing reception code (once for each person), or by the internet address of the office. That address is read from Cloudflare's own header or the last proxy hop, never from what the phone claims, and is saved only from inside the office.
+    - **Decision:** what is not certain is *Waiting for approval* and does not count for attendance or salary. Nobody decides about themselves. Attendance, check-ins and visits cannot be written through the general record pages. Every decision is in the audit trail.
+    - **Limits:** no check on a phone is beyond a skilled attacker. A browser cannot say whether a location is invented, and a changed phone can lie. This is why a person compares the photo, and why such check-ins wait.
+    - **Tests:** `tests/secure-check-in.ts` tries each of these tricks.
 
 ---
 
@@ -41,8 +51,10 @@
 ## Production Deployment Checklist
 
 - Create a separate random value of 32 bytes or more (`openssl rand -hex 32`) for each of `APP_SECRET`, `BW_SESSION_SECRET`, `BW_CLOUDFLARE_EDGE_SECRET`, `CRON_SECRET`, `BW_INTAKE_HMAC_SECRET`, `BW_CMS_REVALIDATE_SECRET`, `BW_HIKVISION_HMAC_SECRET`, and `BW_BANK_MAIL_WEBHOOK_SECRET`.
-- Set `NODE_ENV=production`, `DEMO_ENABLED=false`, `STARTER_DATA=false`, `TRUST_PROXY=true`, `BEHIND_CLOUDFLARE=true`, and `COOKIE_SECURE=true`.
+- Set `NODE_ENV=production`, `STARTER_DATA=false`, `TRUST_PROXY=true`, `BEHIND_CLOUDFLARE=true`, and `COOKIE_SECURE=true`.
 - On hosts whose disk is not kept (Cloud Run, ECS), set `REQUIRE_DATABASE_URL=true` and `REQUIRE_APP_SECRET=true`, and connect private file storage: `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`, or `R2_*`.
+- Leave `DEMO_ENABLED=false`. If the demo account is needed, an Owner switches it on under *Staff Accounts* with a password that is used nowhere else, and off again afterwards.
+- Set `BW_APP_UPDATE_SECRET` to a value of its own on the server and in the GitHub secrets. Small app updates run on every phone, and the website also knows the release secret that is used without it.
 - Keep the origin-lock value in a Cloudflare secret, not in the Worker's code.
 - Have one working backup outside the server. Never upload backup workbooks as GitHub Actions artifacts.
 - Set `PG_CA_CERT` when the PostgreSQL host uses a private CA certificate.

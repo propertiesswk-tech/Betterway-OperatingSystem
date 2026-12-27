@@ -1,38 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { matchPortrait } from '../../shared/portrait-match'
+import { isDemoWorkspace } from '../db'
 
 const CACHE_TTL_MS = 30_000
-
-const GENERIC_ROLE_EMAIL_PREFIXES = new Set([
-  'admin',
-  'administrator',
-  'office',
-  'manager',
-  'sales',
-  'operations',
-  'ops',
-  'hr',
-  'marketing',
-  'it',
-  'advisor',
-  'advisor1',
-  'advisor2',
-  'advisor3',
-  'owner',
-  'coowner',
-  'founder',
-  'partner',
-  'info',
-  'support',
-  'hello',
-  'contact',
-  'careers',
-  'compliance',
-  'finance',
-  'accounts',
-  'team',
-  'desk',
-])
 
 interface PortraitCatalog {
   expiresAt: number
@@ -43,21 +14,16 @@ interface PortraitCatalog {
 
 let cachedCatalog: PortraitCatalog | null = null
 
-export function slugifyPortraitKey(raw: string | null | undefined): string {
-  return String(raw || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
-
 function resolveStaffDirs(): string[] {
   const cwd = process.cwd()
   return [path.resolve(cwd, 'public', 'staff'), path.resolve(cwd, 'dist', 'web', 'staff')]
 }
 
+/** The demo account shows invented people: the photo of a real colleague never belongs to one of them. */
+const NO_PORTRAITS: PortraitCatalog = { expiresAt: 0, jpgSlugs: new Set(), webp1080Slugs: new Set(), thumbSlugs: new Set() }
+
 function loadPortraitCatalog(): PortraitCatalog {
+  if (isDemoWorkspace()) return NO_PORTRAITS
   const now = Date.now()
   if (cachedCatalog && cachedCatalog.expiresAt > now) {
     return cachedCatalog
@@ -150,34 +116,8 @@ export function resolveServerStaffPortrait(opts: {
   }
 
   const cat = loadPortraitCatalog()
-  if (cat.jpgSlugs.size === 0) return null
-
-  const nameSlug = slugifyPortraitKey(opts.name)
-  if (nameSlug && cat.jpgSlugs.has(nameSlug)) {
-    return buildPortraitUrls(nameSlug, cat)
-  }
-
-  const emailLocalRaw = String(opts.email || '').split('@')[0] || ''
-  const emailSlug = slugifyPortraitKey(emailLocalRaw)
-  if (!emailSlug) return null
-
-  if (cat.jpgSlugs.has(emailSlug)) {
-    return buildPortraitUrls(emailSlug, cat)
-  }
-
-  if (emailSlug.length >= 4 && !GENERIC_ROLE_EMAIL_PREFIXES.has(emailSlug)) {
-    const matches: string[] = []
-    for (const candidate of cat.jpgSlugs) {
-      if (candidate.startsWith(`${emailSlug}-`)) {
-        matches.push(candidate)
-      }
-    }
-    if (matches.length === 1) {
-      return buildPortraitUrls(matches[0]!, cat)
-    }
-  }
-
-  return null
+  const slug = matchPortrait(opts.name, opts.email, cat.jpgSlugs)
+  return slug ? buildPortraitUrls(slug, cat) : null
 }
 
 /** The photo on a person's business card: the one they uploaded, else the one that came with the system. */

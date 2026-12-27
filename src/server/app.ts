@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
@@ -13,7 +14,7 @@ import { ZodError } from 'zod'
 import { config } from './config'
 import { getSetting } from './settings'
 import { bindDb, currentDb, enterDb, inDemo, mainDb as globalMainDb } from './db'
-import { consumeStreamTicketWithMeta, isDemoStreamTicket, userFromApiKey, userFromToken, type SessionUser } from './auth'
+import { consumeStreamTicketWithMeta, isDemoStreamTicket, loadUser, userFromApiKey, userFromToken, type SessionUser } from './auth'
 import type { Ctx } from './engine'
 import { friendlyValidation, publicErrorText } from './lib/friendly-errors'
 import { seesSystemDetails } from '../shared/bw-staff-access'
@@ -29,6 +30,7 @@ import {
 import { ensureLiveRatesPersistenceRegistered } from './domain/live-rates-db'
 import { registerTaskAlerts } from './domain/task-alerts'
 import { registerPositionRules } from './domain/position-rules'
+import { registerMoneyRules } from './domain/money-records'
 import { HttpError } from './util'
 import { websiteCompatRoutes } from './routes/website-compat'
 import { clientPortalRoutes } from './routes/client-portal'
@@ -51,6 +53,7 @@ import { syncRoutes } from './routes/sync'
 import { layoutRoutes } from './routes/layout'
 import { adminRoutes } from './routes/admin'
 import { appDownloadRoutes } from './routes/app-download'
+import { appUpdateRoutes } from './routes/app-updates'
 import { ownerHomeRoutes } from './routes/owner-home'
 import { ownerSuiteRoutes } from './routes/owner-suite'
 import { bwOpsRoutes } from './routes/bw-ops'
@@ -60,6 +63,7 @@ import { crmVaultRoutes } from './routes/crm-vault'
 import { financeRoutes } from './routes/finance'
 import { commissionsRoutes } from './routes/commissions'
 import { complianceRoutes } from './routes/compliance'
+import { checkInRoutes } from './routes/check-in'
 import { fieldGpsRoutes } from './routes/field-gps'
 import { hrDeskRoutes } from './routes/hr-desk'
 import { chatRoutes } from './routes/chat'
@@ -93,11 +97,16 @@ import { googleWorkspaceRoutes } from './routes/google-workspace'
 import { socialMediaRoutes } from './routes/social-media'
 import { companyVaultRoutes } from './routes/company-vault'
 import { onboardingKitsRoutes } from './routes/onboarding-kits'
+import { DemoAccount, demoBuild } from './demo/account'
+import { demoRoutes } from './routes/demo'
 
 export const COOKIE = 'bw_sid'
 export const DEMO_PREFIX = 'demo.'
 
 declare module 'fastify' {
+  interface FastifyInstance {
+    demo: DemoAccount
+  }
   interface FastifyRequest {
     rawBody?: string
     user: SessionUser | null
@@ -113,7 +122,6 @@ declare module 'fastify' {
 
 export interface BuildAppOptions {
   mainDb?: Database.Database
-  getDemoDb?: () => Database.Database | null
   extraRoutes?: FastifyPluginAsync[]
 }
 
@@ -277,8 +285,11 @@ const PUBLIC_PREFIX_PATHS = [
   '/api/public/',
   '/api/v1/portal/',
   '/api/v1/partner-portal/',
-  '/api/demo/',
 ]
+
+/** Never answered from the demo account: signing in, the app files and versions, and what other systems send us. */
+const REAL_SYSTEM_ONLY = ['/api/health', '/api/auth/login', '/api/v1/auth/login', '/api/auth/qr-session', '/api/app/', '/api/public/app', '/api/public/inside', '/api/v1/mobile/update-status', '/api/inside/update-status', '/api/v1/public/app-updates', '/api/v1/public/mobile-release', '/api/v1/public/inside-release', '/api/v1/intake/', '/api/v1/attendance/hikvision', '/api/v1/rates/cron-sync', '/api/v1/case-logins/bank-mail-webhook']
+const isRealSystemOnly = (pathname: string): boolean => !pathname.endsWith('/approve') && REAL_SYSTEM_ONLY.some(p => pathname === p || pathname.startsWith(p.endsWith('/') ? p : `${p}/`))
 
 const SSE_STREAM_PATHS = new Set([
   '/api/chat/stream',
@@ -287,10 +298,11 @@ const SSE_STREAM_PATHS = new Set([
   '/api/notifications/stream',
 ])
 
-let liveKitOrigin = { value: '', until: 0 }
+const liveKitOrigins = new WeakMap<object, { value: string; until: number }>()
 /** The team-call server's own address, for the browser's list of places a page may talk to. */
 function liveKitHttpOrigin(): string {
-  if (Date.now() < liveKitOrigin.until) return liveKitOrigin.value || "'self'"
+  const known = liveKitOrigins.get(currentDb())
+  if (known && Date.now() < known.until) return known.value || "'self'"
   let value = ''
   try {
     const url = new URL(String(getSetting('livekit_url') || process.env.LIVEKIT_URL || '').trim().replace(/^ws/i, 'http'))
@@ -298,7 +310,7 @@ function liveKitHttpOrigin(): string {
   } catch {
     /* not set up */
   }
-  liveKitOrigin = { value, until: Date.now() + 60_000 }
+  liveKitOrigins.set(currentDb(), { value, until: Date.now() + 60_000 })
   return value || "'self'"
 }
 
@@ -369,22 +381,19 @@ function* inPieces(buf: Buffer): Generator<Buffer> {
 
 export async function buildApp(
   mainDbOrOpts?: Database.Database | BuildAppOptions,
-  getDemoDbArg?: () => Database.Database | null,
-  extraRoutesArg?: FastifyPluginAsync[],
 ): Promise<FastifyInstance> {
   let explicitMainDb: Database.Database | undefined
-  let getDemoDb: (() => Database.Database | null) | undefined = getDemoDbArg
-  let extraRoutes: FastifyPluginAsync[] = extraRoutesArg ?? []
+  let extraRoutes: FastifyPluginAsync[] = []
   registerTaskAlerts()
   registerPositionRules()
+  registerMoneyRules()
 
   if (
     mainDbOrOpts &&
     typeof mainDbOrOpts === 'object' &&
-    ('mainDb' in mainDbOrOpts || 'getDemoDb' in mainDbOrOpts || 'extraRoutes' in mainDbOrOpts)
+    ('mainDb' in mainDbOrOpts || 'extraRoutes' in mainDbOrOpts)
   ) {
     explicitMainDb = mainDbOrOpts.mainDb
-    getDemoDb = mainDbOrOpts.getDemoDb
     extraRoutes = mainDbOrOpts.extraRoutes ?? []
   } else {
     explicitMainDb = mainDbOrOpts as Database.Database | undefined
@@ -408,6 +417,10 @@ export async function buildApp(
           },
         },
   })
+
+  const demo = new DemoAccount(app, capturedBaseDb)
+  app.decorate('demo', demo)
+  app.addHook('onClose', async () => demo.stop())
 
   await app.register(cookie)
 
@@ -471,7 +484,7 @@ export async function buildApp(
     max: isProdEnv() ? 300 : Number(process.env.BW_DEV_RATE_LIMIT_MAX || 2000),
     timeWindow: '1 minute',
     keyGenerator: rateLimitClientKey,
-    allowList: (req) => !req.url.startsWith('/api/') || req.url === '/api/health',
+    allowList: (req) => !req.url.startsWith('/api/') || req.url === '/api/health' || !!demoBuild.getStore(),
   })
 
   // Custom JSON & form parsers preserving rawBody for HMAC checks AND stripping prototype-pollution keys
@@ -511,6 +524,20 @@ export async function buildApp(
 
     const pathOnly = req.url.split('?')[0] ?? '/'
 
+    // The demo is being filled: a call from inside this server, as one of the demo's people. No request from outside
+    // can carry this.
+    const filling = demoBuild.getStore()
+    if (filling) {
+      req._demoDb = filling.db
+      req.isDemoSession = true
+      enterDb(filling.db, () => {
+        req.user = loadUser(filling.userId)
+        req.ctx = { user: req.user }
+        done()
+      })
+      return
+    }
+
     // 1. Cloudflare Origin Lock FIRST (runs on ALL non-/api/health routes BEFORE OPTIONS / CORS / auth)
     if (pathOnly !== '/api/health') {
       const edgeSecret = getCloudflareEdgeSecret()
@@ -540,7 +567,7 @@ export async function buildApp(
         reply.header('Access-Control-Allow-Methods', 'GET, HEAD, POST, PATCH, PUT, DELETE, OPTIONS')
         reply.header(
           'Access-Control-Allow-Headers',
-          'Content-Type, Authorization, X-BW-Client, X-BW-App, X-BW-App-Platform, X-BW-Session, X-BW-App-Build, X-BW-App-Version, X-BW-Live-Service, X-BW-Live-Push-Token, X-Betterway-Signature, X-Betterway-Timestamp, X-Betterway-Edge-Secret, X-Betterway-Origin-Secret, X-Betterway-Client-IP, X-Betterway-Relay-TS, X-Betterway-Relay-Sig, X-Hikvision-Signature, X-Webhook-Secret, X-Cron-Secret',
+          'Content-Type, Authorization, X-BW-Client, X-BW-App, X-BW-App-Platform, X-BW-Session, X-BW-App-Build, X-BW-App-Version, X-BW-App-Runtime, X-BW-Live-Service, X-BW-Live-Push-Token, X-Betterway-Signature, X-Betterway-Timestamp, X-Betterway-Edge-Secret, X-Betterway-Origin-Secret, X-Betterway-Client-IP, X-Betterway-Relay-TS, X-Betterway-Relay-Sig, X-Hikvision-Signature, X-Webhook-Secret, X-Cron-Secret',
         )
         reply.header('Access-Control-Expose-Headers', 'Content-Disposition')
         if (req.method === 'OPTIONS') {
@@ -553,12 +580,6 @@ export async function buildApp(
       }
     } else if (req.method === 'OPTIONS' && pathOnly.startsWith('/api')) {
       reply.code(204).send()
-      return
-    }
-
-    // 3. Production demo lockdown
-    if (pathOnly.startsWith('/api/demo/') && isProdEnv()) {
-      reply.code(403).send({ error: 'Demo workspace is disabled in production', code: 'DEMO_DISABLED' })
       return
     }
 
@@ -587,6 +608,7 @@ export async function buildApp(
             req.isApiKey = true
           }
         }
+        if (isDemo && tokenToVerify) demo.recognise(tokenToVerify)
         if (!req.user && tokenToVerify) {
           const res = userFromToken(tokenToVerify)
           if (res) {
@@ -610,14 +632,21 @@ export async function buildApp(
       })
     }
 
-    if (rawSessionTok.startsWith(DEMO_PREFIX) || (!rawSessionTok && rawQueryTicket && isDemoStreamTicket(rawQueryTicket))) {
-      if (isProdEnv()) {
-        reply.code(403).send({ error: 'Demo sessions are disabled in production', code: 'DEMO_DISABLED' })
+    // 3. The demo account: its own database, and only while an Owner has it switched on.
+    const demoSignIn = rawSessionTok.startsWith(DEMO_PREFIX) || (!rawSessionTok && rawQueryTicket !== '' && isDemoStreamTicket(rawQueryTicket))
+    if (demoSignIn && !isRealSystemOnly(pathOnly)) {
+      if (!demo.on) {
+        if (!pathOnly.startsWith('/api')) return finishInDb(explicitMainDb, '', false)
+        // Signing out and in again must stay possible with an old demo sign-in still in the browser.
+        reply.clearCookie(COOKIE, { path: '/' })
+        if (PUBLIC_EXACT_PATHS.has(pathOnly)) return finishInDb(explicitMainDb, '', false)
+        // 401 takes the app back to its sign-in page.
+        reply.code(pathOnly.endsWith('/auth/me') ? 401 : 403).send({ error: 'The demo account is switched off', code: 'DEMO_DISABLED' })
         return
       }
-      const demoDb = getDemoDb?.()
+      const demoDb = demo.current()
       if (!demoDb) {
-        reply.code(503).send({ error: 'Demo workspace unavailable', code: 'DEMO_UNAVAILABLE' })
+        reply.code(503).header('retry-after', '3').send({ error: 'The demo is being prepared. Try again in a few seconds.', code: 'DEMO_UNAVAILABLE' })
         return
       }
       req._demoDb = demoDb
@@ -627,7 +656,7 @@ export async function buildApp(
       return
     }
 
-    finishInDb(explicitMainDb, rawSessionTok, false)
+    finishInDb(explicitMainDb, demoSignIn ? '' : rawSessionTok, false)
   })
 
   // Re-bind AsyncLocalStorage across body parsing / multipart boundaries so demo or test contexts never leak across tasks.
@@ -754,6 +783,7 @@ export async function buildApp(
   await app.register(layoutRoutes)
   await app.register(adminRoutes)
   await app.register(appDownloadRoutes)
+  await app.register(appUpdateRoutes)
   await app.register(ownerHomeRoutes)
   await app.register(ownerSuiteRoutes)
   await app.register(bwOpsRoutes)
@@ -764,6 +794,7 @@ export async function buildApp(
   await app.register(commissionsRoutes)
   await app.register(hrDeskRoutes)
   await app.register(complianceRoutes)
+  await app.register(checkInRoutes)
   await app.register(fieldGpsRoutes)
   await app.register(chatRoutes)
   await app.register(insideAppRoutes)
@@ -795,6 +826,7 @@ export async function buildApp(
   await app.register(socialMediaRoutes)
   await app.register(companyVaultRoutes)
   await app.register(onboardingKitsRoutes)
+  await app.register(demoRoutes)
 
   for (const plugin of extraRoutes) {
     await app.register(plugin)
@@ -822,24 +854,32 @@ export async function buildApp(
       index: false,
       // The logo in an e-mail signature is loaded by the reader's web mail, so other sites may show our brand pictures.
       setHeaders: (res, file) => {
-        if (file.startsWith(path.join(staticRoot, 'brand') + path.sep)) res.header('Cross-Origin-Resource-Policy', 'cross-origin')
+        // A file in assets/ has its content in its name, so it never changes; every other file is asked for again.
+        if (file.startsWith(path.join(staticRoot, 'assets') + path.sep)) res.header('Cache-Control', 'public, max-age=31536000, immutable')
+        else if (file.endsWith('.html') || file.endsWith(`${path.sep}sw.js`)) res.header('Cache-Control', 'no-cache')
+        if (['brand', 'staff'].some(d => file.startsWith(path.join(staticRoot, d) + path.sep))) res.header('Cross-Origin-Resource-Policy', 'cross-origin')
       },
     })
+
+    // The page knows which version it is, and every answer names the version served now: see src/web/lib/autoUpdate.ts.
+    const builtIndex = path.join(staticRoot, 'index.html')
+    const webBuild = fs.existsSync(builtIndex) ? createHash('sha256').update(fs.readFileSync(builtIndex)).digest('hex').slice(0, 12) : ''
+    const pageHtml = (file: string) => fs.readFileSync(file, 'utf8').replace('</head>', () => `<meta name="bwos-build" content="${webBuild}" /></head>`)
+    if (webBuild) app.addHook('onSend', async (req, reply) => { if (req.url.startsWith('/api/')) reply.header('x-bw-build', webBuild) })
 
     const sendInsideHtml = (reply: FastifyReply) => {
       const indexFile = path.join(staticRoot, 'index.html')
       if (!fs.existsSync(indexFile)) {
         return reply.code(404).send({ error: 'Frontend bundle not built' })
       }
-      let html = fs.readFileSync(indexFile, 'utf8')
-      html = html
+      const html = pageHtml(indexFile)
         .replace(/href="\/manifest\.webmanifest"/gi, 'href="/inside-manifest.webmanifest"')
         .replace(/<title>[^<]*<\/title>/i, '<title>Betterway Inside</title>')
         .replace(
           '</head>',
           '<meta name="apple-mobile-web-app-title" content="Betterway Inside" /></head>',
         )
-      reply.header('content-type', 'text/html; charset=utf-8')
+      reply.header('content-type', 'text/html; charset=utf-8').header('cache-control', 'no-cache')
       return html
     }
 
@@ -850,12 +890,14 @@ export async function buildApp(
       if (req.url.startsWith('/api')) {
         return reply.code(404).send({ error: 'Not found' })
       }
+      // A page file of an earlier version: the page must learn that it is gone and not get a web page as its code.
+      if (req.url.startsWith('/assets/')) return reply.code(404).send({ error: 'Not found' })
       const indexFile = path.join(staticRoot, 'index.html')
       if (fs.existsSync(indexFile)) {
-        reply.header('content-type', 'text/html; charset=utf-8')
+        reply.header('content-type', 'text/html; charset=utf-8').header('cache-control', 'no-cache')
         // The Cloudflare Worker in front replaces Host and passes the address the visitor used in X-Forwarded-Host.
         const host = String(req.headers['x-forwarded-host'] || req.headers.host || '')
-        return withShareCard(fs.readFileSync(indexFile, 'utf8'), req.url, host)
+        return withShareCard(pageHtml(indexFile), req.url, host)
       }
       return reply.code(404).send({ error: 'Not found' })
     })

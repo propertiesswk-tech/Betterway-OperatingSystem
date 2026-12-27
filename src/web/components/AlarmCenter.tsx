@@ -18,10 +18,10 @@ export function AlarmCenter() {
         const overdue = res?.today?.overdueTasks || 0;
         const pending = res?.pendingDecisions || 0;
         if (overdue > 0) {
-          setAlertText(`${overdue} overdue desk task${overdue > 1 ? 's' : ''} require follow-up`);
+          setAlertText(`${overdue} task${overdue > 1 ? 's are' : ' is'} late`);
           setLinkTo('/advisor-desk');
         } else if (pending > 0) {
-          setAlertText(`${pending} owner approval${pending > 1 ? 's' : ''} awaiting action`);
+          setAlertText(`${pending} request${pending > 1 ? 's wait' : ' waits'} for you`);
           setLinkTo('/decisions');
         }
       })

@@ -134,6 +134,7 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
   // My Day
   'sb-pin-owner': Crown,
   'sb-pin-home': Home,
+  'sb-pin-check-in': UserCheck,
   'sb-mw-advisor-desk': Headset,
   'sb-pin-my-work': ListChecks,
   'sb-pin-daily-work': ClipboardPen,
@@ -183,6 +184,7 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
   'sb-hr-desk': CalendarDays,
   'sb-op-positions': Network,
   'sb-hr-attendance-sheet': CalendarCheck,
+  'sb-hr-check-ins': ShieldCheck,
   'sb-hr-pay-salaries': Banknote,
   'sb-op-reception-qr': QrCode,
   'sb-op-field-visits': MapPin,

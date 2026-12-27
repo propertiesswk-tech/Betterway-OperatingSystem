@@ -4,7 +4,8 @@
  */
 import { q } from '../db'
 import { nowIso } from '../util'
-import { resolveServerStaffPortrait, slugifyPortraitKey } from './staff-portraits'
+import { portraitKey } from '../../shared/portrait-match'
+import { resolveServerStaffPortrait } from './staff-portraits'
 
 export interface IdentityChange {
   name?: string
@@ -54,7 +55,7 @@ export function uploadedStaffPhotos(): Record<string, string> {
   for (const u of q.all<{ name: string; email: string; photo_stored: string }>(
     `SELECT name, email, photo_stored FROM users WHERE deleted_at IS NULL AND active = 1 AND party_id IS NULL AND photo_stored LIKE '/%'`,
   ))
-    for (const key of [slugifyPortraitKey(u.name), u.email.trim().toLowerCase()]) if (key) out[key] = u.photo_stored
+    for (const key of [portraitKey(u.name), u.email.trim().toLowerCase()]) if (key) out[key] = u.photo_stored
   return out
 }
 

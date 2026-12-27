@@ -1,12 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { BarChart3, RefreshCw } from 'lucide-react';
 import { apiGet } from '../../lib/api';
-import { fmtPct } from '../../lib/format';
+import { fmtMoney, fmtPct } from '../../lib/format';
+import { usePaged } from '../../components/paging';
+import { TH, TR } from '../../components/staff/bits';
 import { useLiveMarketRates } from '../../hooks/useLiveMarketRates';
 import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge } from '../../ui/kit';
 
+interface Pulse {
+  communities?: Array<{ id: number; name: string; emirate?: string; avg_price_sqft?: number; gross_yield_pct?: number }>;
+}
+
 export function MarketPage() {
-  const [pulse, setPulse] = useState<Record<string, unknown>>({});
+  const [pulse, setPulse] = useState<Pulse | null>(null);
+  const paged = usePaged(pulse?.communities ?? []);
   const {
     data: liveRates,
     syncing,
@@ -22,15 +29,15 @@ export function MarketPage() {
 
   async function load(forceSync = false) {
     const [p] = await Promise.all([
-      apiGet<Record<string, unknown>>('/api/bw-ops/market-pulse').catch(() => ({})),
+      apiGet<Pulse>('/api/bw-ops/market-pulse').catch(() => null),
       refresh(forceSync),
     ]);
-    setPulse(p || {});
+    if (p) setPulse(p);
   }
 
   useEffect(() => {
-    apiGet<Record<string, unknown>>('/api/bw-ops/market-pulse')
-      .then((p) => setPulse(p || {}))
+    apiGet<Pulse>('/api/bw-ops/market-pulse')
+      .then(setPulse)
       .catch(() => {});
   }, []);
 
@@ -39,7 +46,7 @@ export function MarketPage() {
       <PageHeader
         eyebrow="Leads & Cases"
         title="Bank Rates Today"
-        subtitle={`Live CBUAE EIBOR term structure (${effectiveDate || 'Syncing…'}), CBUAE Base ${baseRate != null ? `${baseRate.toFixed(2)}%` : '—'} & 24-bank fixed/revert spreads.`}
+        subtitle={`EIBOR of ${effectiveDate || '…'} from the Central Bank of the UAE, its base rate ${baseRate != null ? `${baseRate.toFixed(2)}%` : '—'}, and the best fixed rate of our banks.`}
         badge={
           <StatusBadge
             status={sourceKind === 'ADMIN_OVERRIDE' ? 'PENDING' : 'ACTIVE'}
@@ -69,11 +76,33 @@ export function MarketPage() {
           tone="emerald"
         />
       </div>
-      <SectionCard title="Market Intelligence Feed">
-        <pre className="text-xs font-mono bg-[var(--bwos-surface-2,#F6F4EF)] p-4 rounded-xl overflow-x-auto">
-          {JSON.stringify(pulse, null, 2)}
-        </pre>
-      </SectionCard>
+      {pulse?.communities?.length ? (
+        <SectionCard title="Prices by area" subtitle="Average price per square foot and what a year of rent brings. A guide for the first talk with a client; the bank's valuation decides." noPad>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr>
+                  <th className={`${TH} pl-4`}>Area</th>
+                  <th className={TH}>Emirate</th>
+                  <th className={`${TH} text-right`}>Price per sq ft</th>
+                  <th className={`${TH} text-right pr-4`}>Rent a year</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paged.rows.map((c) => (
+                  <tr key={c.id} className={TR}>
+                    <td className="py-2 pl-4 pr-3 font-semibold">{c.name}</td>
+                    <td className="py-2 pr-3">{c.emirate || '—'}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums">{c.avg_price_sqft ? fmtMoney(c.avg_price_sqft) : '—'}</td>
+                    <td className="py-2 pr-4 text-right tabular-nums">{c.gross_yield_pct ? fmtPct(c.gross_yield_pct, 1) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="px-4 pb-3">{paged.pager}</div>
+        </SectionCard>
+      ) : null}
     </div>
   );
 }

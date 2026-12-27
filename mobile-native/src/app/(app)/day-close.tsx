@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
+import { livePlace, sendWithPhone } from '@/lib/check-in';
 import { space, useTheme } from '@/lib/theme';
 import { KeyboardScroll } from '@/components/keyboard-scroll';
 
@@ -51,7 +52,7 @@ export default function DayClose() {
           planTomorrow: plan.trim(),
         },
       });
-      if (checkout) await api('/attendance/checkin', { body: { action: 'checkout' } });
+      if (checkout) await sendWithPhone('/attendance/checkin', { action: 'checkout', ...(await livePlace().catch(() => ({}))) });
       success();
       router.back();
     } catch (err) {

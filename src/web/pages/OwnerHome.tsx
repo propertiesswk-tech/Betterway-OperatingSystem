@@ -56,6 +56,7 @@ interface OwnerHomeData {
     disbursedVolumeAed: number;
     collectedMonthAed: number;
     overdueTasks: number;
+    checkInsWaiting?: number;
   };
 }
 
@@ -155,10 +156,10 @@ export function OwnerHome() {
                     <StatTile
                       label={t}
                       value={`${today?.staffCheckedIn ?? 0} / ${today?.staffTotal ?? 9}`}
-                      hint={s}
+                      hint={today?.checkInsWaiting ? `${today.checkInsWaiting} to approve` : s}
                       tone="emerald"
                       icon={<Users className="w-4 h-4" />}
-                      to="/team"
+                      to={today?.checkInsWaiting ? '/check-ins' : '/team'}
                     />
                   )}
                 </EditableUiBlock>

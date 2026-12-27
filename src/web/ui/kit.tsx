@@ -32,7 +32,7 @@ export function PageHeader({
 }) {
   return (
     <header className="bwos-module-head">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_22rem]">
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--bwos-muted,#5E6B7B)] mb-1.5">
             {breadcrumbs.map((b, idx) => (

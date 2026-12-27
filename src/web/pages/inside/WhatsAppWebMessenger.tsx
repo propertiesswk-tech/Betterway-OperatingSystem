@@ -245,7 +245,9 @@ export function WhatsAppWebMessenger({
   }, [activeId, loadMessages]);
 
   useEffect(() => {
-    msgEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Only the list of messages scrolls. scrollIntoView would move the whole page and hide its heading.
+    const list = msgEndRef.current?.parentElement;
+    list?.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
   }, [messages.length, activeId]);
 
   // Live SSE chat stream for instant WhatsApp ticks, reactions, typing & messages

@@ -76,6 +76,7 @@ export const attendanceSheetRoutes: FastifyPluginAsync = async app => {
     if (b.date > todayStr()) throw bad('This day has not come yet')
     const person = attendanceMonth(b.date.slice(0, 7), { employeeIds: new Set([b.employeeId]) })[0]
     if (!person) throw bad('This person is not on the attendance sheet')
+    if (person.userId === Number(u.id) && roleOf(u) !== 'OWNER') throw forbidden('Somebody else corrects your own attendance: ask an Owner')
     tx(() => {
       const row = q.get<{ id: number; note: string | null }>(`SELECT id, note FROM attendance WHERE employee_id = ? AND att_date = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`, b.employeeId, b.date)
       const ctx = { ...reqCtx(req), system: true }

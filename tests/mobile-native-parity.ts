@@ -89,7 +89,7 @@ const appJsonPath = path.join(MOBILE_DIR, 'app.json')
 assert.ok(fs.existsSync(appJsonPath), 'mobile-native/app.json must exist')
 const appJson = JSON.parse(readText(appJsonPath))
 assert.equal(appJson.expo.android.package, 'com.betterwaymortgages.os')
-assert.equal(appJson.expo.version, '4.15.0')
+assert.equal(appJson.expo.version, '4.16.0')
 assert.ok(appJson.expo.android.versionCode >= 53, `Expected versionCode >= 53, got ${appJson.expo.android.versionCode}`)
 assert.equal(appJson.expo.scheme, 'betterwayos')
 assert.equal(appJson.expo.userInterfaceStyle, 'light')
@@ -112,7 +112,7 @@ assert.ok(fs.existsSync(path.join(MOBILE_DIR, 'patches/expo-callkit-telecom+1.0.
 // 3. package.json identity & Expo 58 dependencies
 const pkgJson = JSON.parse(readText(path.join(MOBILE_DIR, 'package.json')))
 assert.equal(pkgJson.name, 'betterway-mortgages-mobile')
-assert.equal(pkgJson.version, '4.15.0')
+assert.equal(pkgJson.version, '4.16.0')
 assert.doesNotMatch(
   fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/config.ts'), 'utf8'),
   /@betterwaymortgages\.com/,
@@ -184,11 +184,16 @@ assert.ok(
 )
 
 assert.ok(
+  fs.readFileSync(path.join(ROOT, 'src/shared/card-edits.ts')).equals(fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/shared/card-edits.ts'))),
+  'mobile-native/src/lib/shared/card-edits.ts must match src/shared/card-edits.ts, so a design edited in the app is the same on the web',
+)
+
+assert.ok(
   fs.readFileSync(path.join(ROOT, 'src/shared/studio-recalc.ts')).equals(fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/shared/studio-recalc.ts'))),
   'mobile-native/src/lib/shared/studio-recalc.ts must match src/shared/studio-recalc.ts, so previews recompute totals the same way',
 )
 
-for (const file of ['give-out.ts', 'staff-reports.ts', 'attendance-month.ts', 'salary.ts', 'staff-follow-up.ts', 'case-groups.ts', 'enquiries.ts', 'expenses.ts', 'status-words.ts']) {
+for (const file of ['give-out.ts', 'staff-reports.ts', 'attendance-month.ts', 'check-in.ts', 'salary.ts', 'staff-follow-up.ts', 'case-groups.ts', 'enquiries.ts', 'expenses.ts', 'status-words.ts']) {
   assert.ok(
     fs.readFileSync(path.join(ROOT, 'src/shared', file)).equals(fs.readFileSync(path.join(MOBILE_DIR, 'src/lib/shared', file))),
     `mobile-native/src/lib/shared/${file} must match src/shared/${file}, so the app and the OS use the same words and rules`,
@@ -237,6 +242,7 @@ const REQUIRED_FILES = [
   'src/app/(app)/academy/course/[id].tsx',
   'src/app/(app)/academy/lesson/[id].tsx',
   'src/app/(app)/check-in.tsx',
+  'src/app/(app)/check-ins.tsx',
   'src/app/(app)/qr.tsx',
   'src/app/(app)/day-close.tsx',
   'src/app/(app)/field-duty.tsx',
@@ -395,12 +401,11 @@ for (const filePath of tsFiles) {
   }
 }
 
-// 12. Run mobile-native unit tests (geo, mortgage, server-trust) via node --test
+// 12. Run mobile-native unit tests (mortgage, server-trust) via node --test
 execFileSync(
   process.execPath,
   [
     '--test',
-    path.join(MOBILE_DIR, 'src/lib/geo.test.ts'),
     path.join(MOBILE_DIR, 'src/lib/mortgage.test.ts'),
     path.join(MOBILE_DIR, 'src/lib/server-trust.test.ts'),
   ],

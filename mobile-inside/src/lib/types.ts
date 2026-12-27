@@ -10,6 +10,10 @@ export interface Bootstrap {
   };
   isOwner: boolean;
   isExternal?: boolean;
+  /** The photos of the staff by account number. */
+  photos?: Record<string, string>;
+  /** Signed in to the demo account: invented people and records only. */
+  demo?: boolean;
   rbacPermissions?: Record<string, boolean>;
   permissions: {
     can_assign_leads: boolean;

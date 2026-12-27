@@ -1,566 +1,180 @@
-import { type BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, View } from 'react-native';
 
-import { Icon } from '@/components/icon';
-import {
-  SirenAttributeStrip,
-  SirenDetailHeader,
-  SirenFilterPills,
-} from '@/components/siren-ui';
-import { Badge, Button, Card, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
-import { api } from '@/lib/api';
-import { askPermission } from '@/lib/ask-permission';
-import { useAuth } from '@/lib/auth';
-import { locateOnTap, useOfficeDistance } from '@/lib/geofence';
-import { Brand, radius, space, useTheme } from '@/lib/theme';
+import { CodeScanner, LivePhotoStep } from '@/components/live-photo';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
+import { Choice } from '@/components/page';
+import { SirenDetailHeader } from '@/components/siren-ui';
+import { Badge, Button, Card, ErrorBanner, Field, Row, Skeleton, success, Txt, warn } from '@/components/ui';
+import { ApiError } from '@/lib/api';
+import { type LivePhoto, livePlace, sendWithPhone } from '@/lib/check-in';
+import type { AttendanceToday } from '@/lib/geofence';
+import { FIELD_REASONS, type FieldReason } from '@/lib/shared/check-in';
+import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
-type Mode = 'office_checkin' | 'scan_reception' | 'my_badge';
+type Mode = '' | 'scan' | 'outside' | 'badge' | 'colleague';
 
-type PunchResult =
-  | { kind: 'idle' }
-  | { kind: 'busy'; label: string }
-  | { kind: 'done'; eventKind: string; time: string; late: number }
-  | { kind: 'error'; message: string };
-
-const OFFICE_WIFI_SSID = 'Betterway_Mortgage';
-const QR_ONLY = { barcodeTypes: ['qr' as const] };
-
-/** The camera. It is drawn once: the checks that run beside it do not restart it. */
-const Scanner = memo(function Scanner({ onCode }: { onCode: (code: string) => void }) {
-  const read = useCallback(({ data }: BarcodeScanningResult) => {
-    if (data) onCode(data);
-  }, [onCode]);
-  return <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={QR_ONLY} onBarcodeScanned={read} />;
-});
-
+const REASONS = FIELD_REASONS.map((r) => ({ value: r, label: r }));
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export default function CheckIn() {
-  const t = useTheme();
-  const insets = useSafeAreaInsets();
-  const { user } = useAuth();
-  const [permission, requestPermission] = useCameraPermissions();
-  // "Scan" shortcuts open the camera straight away.
-  const { mode: opened } = useLocalSearchParams<{ mode?: string }>();
-  const [mode, setMode] = useState<Mode>(opened === 'scan' ? 'scan_reception' : 'office_checkin');
-  const [dutyNote, setDutyNote] = useState('');
-  const [status, setStatus] = useState<PunchResult>({ kind: 'idle' });
-  const scanLock = useRef(false);
-  const office = useOfficeDistance();
-  const {
-    data: badgeData,
-    loading: badgeInitialLoading,
-    refreshing: badgeRefreshing,
-    error: badgeApiErr,
-    reload: loadBadge,
-  } = useApi<{ staffBadgeQrDataUrl?: string; badgeCode?: string }>('/attendance/qr-terminal');
-  const badgeLoading = badgeInitialLoading || (badgeRefreshing && !badgeData?.staffBadgeQrDataUrl);
-  const badgeQr = badgeData?.staffBadgeQrDataUrl ?? null;
-  const badgeError =
-    badgeApiErr?.message ??
-    (!badgeLoading && !badgeQr ? 'Your badge could not be loaded. Tap Refresh.' : null);
-
-  /** On the office Wi-Fi the position is not needed, so nobody waits for it. */
-  const readCoords = async (): Promise<{ latitude?: number; longitude?: number }> => {
-    if (office.wifiVerified) return {};
-    const here = office.coords ?? (await locateOnTap());
-    return here ? { latitude: here.latitude, longitude: here.longitude } : {};
-  };
-
-  const resetStatus = () => {
-    scanLock.current = false;
-    setStatus({ kind: 'idle' });
-    office.refreshNetwork();
-  };
-
-  const submitPunch = async (
-    action: 'wifi_checkin' | 'gps_checkin' | 'remote_checkin' | 'checkout',
-    extra: { qrToken?: string } = {},
-  ) => {
-    if (scanLock.current) return;
-    scanLock.current = true;
-    const label =
-      action === 'checkout'
-        ? 'Checking you out…'
-        : extra.qrToken
-          ? 'Checking the code…'
-          : 'Checking you in…';
-    setStatus({ kind: 'busy', label });
-    const coords = action === 'checkout' ? {} : await readCoords();
-
-    try {
-      const res = await api<{
-        eventKind?: string;
-        personName?: string;
-        dubaiTimeStr?: string;
-        lateMinutes?: number;
-      }>('/attendance/checkin', {
-        body: {
-          action,
-          ...(extra.qrToken ? { qrToken: extra.qrToken } : {}),
-          localIp: office.localIp ?? undefined,
-          notes: dutyNote.trim() || undefined,
-          ...coords,
-        },
-      });
-      success();
-      office.reload();
-      setStatus({
-        kind: 'done',
-        eventKind: res.eventKind || (action === 'checkout' ? 'CHECK_OUT' : 'CHECK_IN'),
-        time: res.dubaiTimeStr || 'Now GST',
-        late: Number(res.lateMinutes || 0),
-      });
-    } catch (err) {
-      warn();
-      scanLock.current = false;
-      setStatus({ kind: 'error', message: (err as Error).message || 'Check-in failed. Please retry.' });
-    }
-  };
-
-  // The camera keeps one steady function; it always runs the newest check-in.
-  const punch = useRef(submitPunch);
-  useEffect(() => {
-    punch.current = submitPunch;
-  });
-  const onCode = useCallback((code: string) => void punch.current('wifi_checkin', { qrToken: code }), []);
-  const cameraOff = permission && !permission.granted && !permission.canAskAgain;
-
-  const ssidLabel = office.branch?.wifi_ssid || OFFICE_WIFI_SSID;
-  const scheduleDisplay =
-    office.schedule?.display || 'Mon–Fri 09:30–18:30 · Sat 10:00–16:00 GST (15m grace)';
-  const branchAddress =
-    office.branch?.address || '';
-  const cameraActive =
-    mode === 'scan_reception' && Boolean(permission?.granted) && status.kind === 'idle';
-
-  const primaryAction: 'wifi_checkin' | 'gps_checkin' | 'remote_checkin' = office.wifiVerified
-    ? 'wifi_checkin'
-    : office.inside
-      ? 'gps_checkin'
-      : 'remote_checkin';
-  // Until the Wi-Fi and the position are known, the button would offer the wrong kind of check-in.
-  const looking = !office.ready || (!office.wifiVerified && !office.coords && office.locating);
-
+/** The staff badge. It changes every minute, so a picture of it is worth nothing. */
+function MyBadge({ onClose }: { onClose: () => void }) {
+  const { data, error, reload } = useApi<{ staffBadgeQrDataUrl: string }>('/attendance/qr-terminal', { pollMs: 45_000 });
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <SirenDetailHeader
-        title="Attendance & Check-In"
-        onBack={leave}
-        verified={office.checkedInToday}
-        rightIcon="tasks"
-        rightAccessibilityLabel="Open Daily Close"
-        onPressRight={() => router.push('/day-close')}
-      />
-
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{
-          paddingBottom: Math.max(insets.bottom, space.xl) + 32,
-          gap: space.md,
-        }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
-        <SirenFilterPills
-          items={[
-            { key: 'office_checkin', label: 'Office & GPS' },
-            { key: 'scan_reception', label: 'Scan Reception QR' },
-            { key: 'my_badge', label: 'My QR Badge' },
-          ]}
-          selectedKey={mode}
-          onSelect={(k) => {
-            scanLock.current = false;
-            if (status.kind === 'error' || status.kind === 'done') setStatus({ kind: 'idle' });
-            setMode(k as Mode);
-          }}
-          contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: 4 }}
-        />
-
-        <View style={{ paddingHorizontal: space.xl, gap: space.md }}>
-          {office.error ? <ErrorBanner message={office.error.message} onRetry={office.reload} /> : null}
-
-          {/* Live Duty Status Strip */}
-          <SirenAttributeStrip
-            items={[
-              {
-                icon: office.checkedInToday ? 'checkCircle' : 'clock',
-                iconColor: office.checkedInToday ? '#0E6954' : '#D7B158',
-                value: office.checkedOutToday
-                  ? 'Checked Out'
-                  : office.checkedInToday
-                    ? 'On Duty'
-                    : office.ready
-                      ? 'Not Signed In'
-                      : 'Checking…',
-                label: 'Today Status',
-              },
-              {
-                icon: 'bolt',
-                iconColor: office.wifiVerified ? '#0E6954' : '#64748B',
-                value: office.wifiVerified ? 'Verified' : office.onWifi ? 'Other Wi-Fi' : 'Mobile Data',
-                label: ssidLabel,
-              },
-              {
-                icon: 'pin',
-                iconColor: office.inside ? '#0E6954' : '#D7B158',
-                value: office.distance !== null ? `${office.distance}m` : office.locating ? 'Checking…' : office.denied ? 'Location off' : 'Not known',
-                label: 'To the office',
-              },
-            ]}
-          />
-
-          {/* UAE Duty Schedule Banner */}
-          <Card>
-            <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Txt variant="label" style={{ color: Brand.emerald }}>
-                  OFFICE HOURS
-                </Txt>
-                <Txt variant="bodyStrong" style={{ marginTop: 2 }}>
-                  {scheduleDisplay}
-                </Txt>
-                <Txt variant="caption" tone="muted" style={{ marginTop: 2 }}>
-                  {branchAddress}
-                </Txt>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Refresh Wi-Fi and GPS status"
-                onPress={office.refreshNetwork}
-                style={styles.refreshCircle}>
-                <Icon name="bolt" size={16} color="#0E6954" />
-              </Pressable>
-            </Row>
-          </Card>
-
-          {/* Status Feedback Panel */}
-          {status.kind === 'busy' ? (
-            <Card>
-              <View style={styles.centerBox}>
-                <ActivityIndicator size="large" color={Brand.emerald} />
-                <Txt variant="bodyStrong">{status.label}</Txt>
-              </View>
-            </Card>
-          ) : status.kind === 'done' ? (
-            <Card>
-              <View style={styles.centerBox}>
-                <View style={styles.okBubble}>
-                  <Icon name="checkCircle" size={38} color="#FFFFFF" />
-                </View>
-                <Txt variant="h2" style={{ textAlign: 'center' }}>
-                  {status.eventKind === 'CHECK_OUT' ? 'Checked Out' : 'Checked In'} · {status.time}
-                </Txt>
-                <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
-                  {status.eventKind === 'CHECK_OUT'
-                    ? 'Your duty shift punch has been logged cleanly.'
-                    : status.late > 0
-                      ? `Recorded ${status.late} min after grace window (${scheduleDisplay}).`
-                      : 'On time within Betterway UAE duty schedule. Have a productive session!'}
-                </Txt>
-                <Row style={{ gap: space.sm, alignSelf: 'stretch', marginTop: 6 }}>
-                  <Button
-                    title="Done"
-                    style={{ flex: 1 }}
-                    onPress={leave}
-                  />
-                  <Button
-                    title="Stay Here"
-                    kind="secondary"
-                    style={{ flex: 1 }}
-                    onPress={resetStatus}
-                  />
-                </Row>
-              </View>
-            </Card>
-          ) : status.kind === 'error' ? (
-            <Card>
-              <View style={styles.centerBox}>
-                <Icon name="warning" size={38} color="#B91C1C" />
-                <Txt variant="bodyStrong" style={{ textAlign: 'center', color: '#B91C1C' }}>
-                  {status.message}
-                </Txt>
-                <Button title="Try Again" onPress={resetStatus} style={{ alignSelf: 'stretch' }} />
-              </View>
-            </Card>
-          ) : mode === 'office_checkin' ? (
-            <Card>
-              <View style={{ gap: space.md }}>
-                <Row style={{ alignItems: 'center', gap: space.md }}>
-                  <View
-                    style={[
-                      styles.modeIconWrap,
-                      { backgroundColor: office.wifiVerified || office.inside ? '#0E6954' : '#FEF3C7' },
-                    ]}>
-                    <Icon
-                      name={office.wifiVerified || office.inside ? 'checkCircle' : 'pin'}
-                      size={26}
-                      color={office.wifiVerified || office.inside ? '#FFFFFF' : '#B45309'}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Txt variant="bodyStrong">
-                      {looking
-                        ? 'Checking where you are…'
-                        : office.wifiVerified
-                        ? `Office Wi-Fi Verified (${ssidLabel})`
-                        : office.inside
-                          ? 'You are at the office'
-                          : 'Field duty check-in'}
-                    </Txt>
-                    <Txt variant="caption" tone="muted">
-                      {looking
-                        ? 'This takes a few seconds'
-                        : office.wifiVerified
-                        ? 'You are on the office network'
-                        : office.inside
-                          ? `${office.distance ?? 0} m from the office`
-                          : `You are away from the office. Add a note about your visit, or join ${ssidLabel} Wi-Fi.`}
-                    </Txt>
-                  </View>
-                </Row>
-
-                <Field
-                  label="Shift / Client Visit Note (Optional)"
-                  value={dutyNote}
-                  onChangeText={setDutyNote}
-                  placeholder="e.g. Morning desk shift / Morning bank meeting"
-                  maxLength={200}
-                />
-
-                {!office.checkedInToday ? (
-                  <Button
-                    title={
-                      office.wifiVerified
-                        ? 'Check in at the office'
-                        : office.inside
-                          ? 'Check in at the office'
-                          : 'Check in for field duty'
-                    }
-                    icon="checkCircle"
-                    loading={looking}
-                    onPress={() => void submitPunch(primaryAction)}
-                  />
-                ) : (
-                  <View style={{ gap: space.sm }}>
-                    {!office.checkedOutToday ? (
-                      <Button
-                        title="Check Out for Today"
-                        icon="logout"
-                        kind="gold"
-                        onPress={() => void submitPunch('checkout')}
-                      />
-                    ) : null}
-                    <Row style={{ gap: space.sm }}>
-                      <Button
-                        title="Log Re-Entry"
-                        kind="secondary"
-                        style={{ flex: 1 }}
-                        disabled={looking}
-                        onPress={() => void submitPunch(primaryAction)}
-                      />
-                      <Button
-                        title="Daily Close"
-                        kind="secondary"
-                        style={{ flex: 1 }}
-                        onPress={() => router.push('/day-close')}
-                      />
-                    </Row>
-                  </View>
-                )}
-              </View>
-            </Card>
-          ) : mode === 'scan_reception' ? (
-            <Card>
-              {!permission ? (
-                <View style={styles.centerBox}>
-                  <ActivityIndicator color={Brand.emerald} />
-                  <Txt variant="caption" tone="muted">
-                    Checking camera permission…
-                  </Txt>
-                </View>
-              ) : !permission.granted ? (
-                <View style={styles.centerBox}>
-                  <Icon name="qr" size={38} color={Brand.emerald} />
-                  <Txt variant="h2" style={{ textAlign: 'center' }}>
-                    Allow Camera for Reception QR
-                  </Txt>
-                  <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
-                    Scan the code on the reception screen or the wall poster.
-                  </Txt>
-                  <Button
-                    title={cameraOff ? 'Open the phone settings' : 'Allow the camera'}
-                    onPress={() => void (cameraOff ? Linking.openSettings() : askPermission(requestPermission))}
-                    style={{ alignSelf: 'stretch' }}
-                  />
-                </View>
-              ) : (
-                <View style={styles.centerBox}>
-                  <Txt variant="label" style={{ color: Brand.emerald }}>
-                    SCAN THE RECEPTION CODE
-                  </Txt>
-                  {/* Bounded camera container prevents Android SurfaceView z-order bleed/flicker */}
-                  <View style={styles.cameraViewport}>
-                    {cameraActive ? <Scanner onCode={onCode} /> : null}
-                    <View pointerEvents="none" style={styles.reticle} />
-                  </View>
-                  <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
-                    Point the camera at the reception screen or the wall poster. Reception staff can also scan a colleague’s badge.
-                  </Txt>
-                </View>
-              )}
-            </Card>
-          ) : (
-            <Card>
-              <View style={styles.centerBox}>
-                <Txt variant="label" style={{ color: Brand.emerald }}>
-                  MY BADGE
-                </Txt>
-                <Txt variant="h2" style={{ textAlign: 'center' }}>
-                  {user?.name || 'Betterway Staff'}
-                </Txt>
-                <Txt variant="caption" tone="muted">
-                  {user?.empCode || 'BW'} · {user?.designation || 'Mortgage Advisory'}
-                </Txt>
-
-                <View style={styles.qrFrame}>
-                  {badgeLoading ? (
-                    <View style={styles.qrPlaceholder}>
-                      <ActivityIndicator size="large" color={Brand.emerald} />
-                      <Txt variant="caption" tone="muted">
-                        Loading your badge…
-                      </Txt>
-                    </View>
-                  ) : badgeQr ? (
-                    <Image source={{ uri: badgeQr }} style={{ width: 210, height: 210 }} contentFit="contain" />
-                  ) : (
-                    <View style={styles.qrPlaceholder}>
-                      <Icon name="warning" size={28} color="#B45309" />
-                      <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
-                        {badgeError || 'Badge unavailable'}
-                      </Txt>
-                    </View>
-                  )}
-                </View>
-
-                <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
-                  Show this to reception. The Office Admin or HR scans it with their Betterway app. It is valid today only.
-                </Txt>
-                <Button title="Refresh" kind="secondary" small onPress={loadBadge} />
-              </View>
-            </Card>
-          )}
-
-          {/* Today's Punches Timeline */}
-          {office.events.length > 0 ? (
-            <Card>
-              <View style={{ gap: 10 }}>
-                <Txt variant="label" tone="muted">
-                  TODAY&apos;S ATTENDANCE LOG
-                </Txt>
-                {office.events.map((ev, idx) => (
-                  <Row
-                    key={ev.id ?? `${ev.event_kind}-${idx}`}
-                    style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Row style={{ alignItems: 'center', gap: 8 }}>
-                      <Icon
-                        name={ev.event_kind === 'CHECK_OUT' ? 'logout' : 'checkCircle'}
-                        size={16}
-                        color={ev.event_kind === 'CHECK_OUT' ? '#D7B158' : '#0E6954'}
-                      />
-                      <View>
-                        <Txt variant="bodyStrong">
-                          {ev.event_kind === 'CHECK_OUT' ? 'Check-Out' : 'Check-In'} · {ev.dubai_time_str}
-                        </Txt>
-                        <Txt variant="caption" tone="muted">
-                          {ev.terminal_type || 'Betterway HQ'}
-                        </Txt>
-                      </View>
-                    </Row>
-                    <Badge
-                      label={
-                        ev.event_kind === 'CHECK_OUT'
-                          ? 'Completed'
-                          : (ev.late_minutes ?? 0) > 0
-                            ? `${ev.late_minutes}m late`
-                            : 'On Time'
-                      }
-                      tone={(ev.late_minutes ?? 0) > 0 ? 'warning' : 'success'}
-                    />
-                  </Row>
-                ))}
-              </View>
-            </Card>
-          ) : null}
-        </View>
-      </ScrollView>
-    </View>
+    <Card style={{ gap: space.md, alignItems: 'center' }}>
+      <Txt variant="h2">My badge</Txt>
+      {data ? <Image source={{ uri: data.staffBadgeQrDataUrl }} style={{ width: 230, height: 230 }} contentFit="contain" accessibilityLabel="My badge code" /> : error ? <ErrorBanner message={error.message} onRetry={reload} /> : <ActivityIndicator />}
+      <Txt variant="caption" tone="muted" style={{ textAlign: 'center' }}>
+        Reception scans it when your camera or location does not work. It changes every minute.
+      </Txt>
+      <Button title="Close" kind="secondary" onPress={onClose} style={{ alignSelf: 'stretch' }} />
+    </Card>
   );
 }
 
-const styles = StyleSheet.create({
-  refreshCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#E8F3EF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centerBox: {
-    alignItems: 'center',
-    gap: space.md,
-    paddingVertical: space.sm,
-  },
-  okBubble: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#0E6954',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modeIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cameraViewport: {
-    width: 264,
-    height: 264,
-    borderRadius: radius.xl,
-    overflow: 'hidden',
-    backgroundColor: '#070E1A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reticle: {
-    width: 204,
-    height: 204,
-    borderRadius: 20,
-    borderWidth: 2.5,
-    borderColor: '#D7B158',
-  },
-  qrFrame: {
-    padding: 16,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#DCE6E2',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  qrPlaceholder: {
-    width: 210,
-    height: 210,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-});
+export default function CheckIn() {
+  const t = useTheme();
+  // "Scan" shortcuts open the code scanner as soon as the photo is taken.
+  const { mode: opened } = useLocalSearchParams<{ mode?: string }>();
+  const { data: today, error, reload } = useApi<AttendanceToday>('/attendance/checkin', { pollMs: 45_000, areas: ['attendance'] });
+  const [mode, setMode] = useState<Mode>(opened === 'scan' ? 'scan' : '');
+  const [photo, setPhoto] = useState<LivePhoto | null>(null);
+  const [reason, setReason] = useState<FieldReason>(FIELD_REASONS[0]);
+  const [place, setPlace] = useState('');
+  const [busy, setBusy] = useState('');
+
+  const say = (title: string, message: string) => {
+    warn();
+    Alert.alert(title, message);
+  };
+
+  /** At the office the server also sees the office internet; anywhere else the place is the proof. */
+  const send = async (what: string, body: Record<string, unknown>, needsPlace: boolean) => {
+    setBusy(what);
+    try {
+      const at = await livePlace().catch((e) => {
+        if (needsPlace) throw e;
+        return {};
+      });
+      const res = await sendWithPhone<{ waiting?: boolean; dubaiTimeStr: string; note?: string; personName?: string }>('/attendance/checkin', { ...body, ...(what === 'out' ? {} : photo), ...at });
+      success();
+      setPhoto(null);
+      setMode('');
+      if (what === 'colleague') Alert.alert('Checked in', `${res.personName} is checked in at ${res.dubaiTimeStr}.`);
+      else if (what === 'out' && res.note) Alert.alert('Checked out', res.note);
+    } catch (e) {
+      if (e instanceof ApiError && e.reason === 'photo') setPhoto(null);
+      say('Not recorded', (e as Error).message);
+    } finally {
+      setBusy('');
+      await reload();
+    }
+  };
+
+  const mine = today?.mine;
+  const inNow = Boolean(today?.checkedInToday && !today.checkedOutToday);
+  const office = Boolean(today?.onOfficeWifiIp);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <SirenDetailHeader title="Check in" onBack={leave} verified={mine?.state === 'counted'} rightIcon="tasks" rightAccessibilityLabel="Open the daily close" onPressRight={() => router.push('/day-close')} />
+      <KeyboardScroll style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
+        {!today || !mine ? (
+          <>
+            <Skeleton height={120} />
+            <Skeleton height={200} />
+          </>
+        ) : (
+          <>
+            {today.schedule ? <Txt tone="muted">Office hours today: {today.schedule.display}</Txt> : null}
+
+            {mine.state !== 'none' ? (
+              <Card style={{ gap: space.sm }}>
+                <Txt variant="h2">
+                  {mine.state === 'counted' ? `Checked in at ${mine.time}` : mine.state === 'waiting' ? `Sent at ${mine.time}: waits for approval` : `The check-in at ${mine.time} was not accepted`}
+                </Txt>
+                {mine.state === 'waiting' ? <Txt>Your time is kept. A manager, HR or an Owner looks at it because of this:</Txt> : null}
+                {mine.state === 'refused' ? <Txt>{mine.answer || 'Speak to your manager.'} Check in again below.</Txt> : null}
+                {mine.state === 'waiting' ? mine.reasons.map((r) => <Txt key={r}>• {r}</Txt>) : null}
+                {inNow ? (
+                  <Row style={{ gap: space.sm, marginTop: space.xs }}>
+                    <Button title="Check out" icon="logout" kind="gold" style={{ flex: 1 }} loading={busy === 'out'} disabled={!!busy} onPress={() => void send('out', { action: 'checkout' }, false)} />
+                    <Button title="Daily close" kind="secondary" style={{ flex: 1 }} disabled={!!busy} onPress={() => router.push('/day-close')} />
+                  </Row>
+                ) : null}
+              </Card>
+            ) : null}
+
+            {!inNow ? (
+              <>
+                <Card style={{ gap: space.md }}>
+                  <Txt variant="h2">1. Your photo</Txt>
+                  <LivePhotoStep value={photo} onChange={setPhoto} onError={(m) => say('Your photo', m)} />
+                </Card>
+                <Card style={{ gap: space.md }}>
+                  <Txt variant="h2">2. Where are you?</Txt>
+                  {!photo ? (
+                    <Txt tone="muted">Take the photo first.</Txt>
+                  ) : busy === 'scan' ? (
+                    <ActivityIndicator size="large" color={t.primary} />
+                  ) : mode === 'scan' ? (
+                    <CodeScanner hint="Point the camera at the code on the reception screen." onClose={() => setMode('')} onCode={(code) => void send('scan', { qrToken: code }, false)} />
+                  ) : (
+                    <>
+                      <Button title="I am at the office" icon="building" loading={busy === 'office'} disabled={!!busy} onPress={() => void send('office', { action: office ? 'wifi_checkin' : 'gps_checkin' }, !office)} />
+                      <Txt variant="caption" tone="muted">
+                        {office ? 'You are on the office internet. This counts at once.' : `You are not on the office internet (${today.branch?.wifi_ssid ?? 'office Wi-Fi'}). Join it or scan the reception code; otherwise a manager approves your check-in.`}
+                      </Txt>
+                      <Button title="Scan the reception code" icon="qr" kind="secondary" disabled={!!busy} onPress={() => setMode('scan')} />
+                      <Button title="Outside the office" icon="pin" kind="secondary" disabled={!!busy} onPress={() => setMode(mode === 'outside' ? '' : 'outside')} />
+                      {mode === 'outside' ? (
+                        <View style={{ gap: space.md }}>
+                          <Choice label="Why" options={REASONS} value={reason} onChange={setReason} />
+                          <Field label="Building and area" value={place} onChangeText={setPlace} maxLength={160} placeholder="For example: ENBD branch, Al Barsha" />
+                          <Button title="Send for approval" icon="send" loading={busy === 'field'} disabled={!!busy || place.trim().length < 5} onPress={() => void send('field', { action: 'field_checkin', reason, place: place.trim() }, true)} />
+                        </View>
+                      ) : null}
+                    </>
+                  )}
+                </Card>
+              </>
+            ) : null}
+
+            {today.events.length ? (
+              <Card style={{ gap: space.sm }}>
+                <Txt variant="h2">Today</Txt>
+                {today.events.map((e, i) => (
+                  <Row key={e.id ?? i} style={{ justifyContent: 'space-between', gap: space.sm }}>
+                    <Txt style={{ flex: 1 }}>
+                      {e.event_kind === 'CHECK_OUT' ? 'Checked out' : 'Checked in'} at {e.dubai_time_str.replace(' GST', '')}
+                    </Txt>
+                    {e.event_kind !== 'CHECK_OUT' && e.review && e.review !== 'Counted' ? <Badge label={e.review} tone={e.review === 'Approved' ? 'success' : e.review === 'Not accepted' ? 'danger' : 'warning'} /> : null}
+                    {(e.late_minutes ?? 0) > 0 ? <Badge label={`${e.late_minutes} min late`} tone="warning" /> : null}
+                  </Row>
+                ))}
+              </Card>
+            ) : null}
+
+            {mode === 'badge' ? (
+              <MyBadge onClose={() => setMode('')} />
+            ) : mode === 'colleague' ? (
+              <Card>
+                <CodeScanner hint="Point the camera at the badge on your colleague's phone." onClose={() => setMode('')} onCode={(code) => void send('colleague', { qrToken: code }, false)} />
+              </Card>
+            ) : (
+              <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
+                <Button small title="My badge" icon="card" kind="secondary" style={{ flex: 1, minWidth: 140 }} onPress={() => setMode('badge')} />
+                {today.scansBadges ? <Button small title="Scan a colleague’s badge" icon="qr" kind="secondary" style={{ flex: 1, minWidth: 190 }} loading={busy === 'colleague'} onPress={() => setMode('colleague')} /> : null}
+              </Row>
+            )}
+            <Button small kind="ghost" title="Going to a bank or a client later? Start the visit" onPress={() => router.push('/field-duty')} />
+          </>
+        )}
+      </KeyboardScroll>
+    </View>
+  );
+}

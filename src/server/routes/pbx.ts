@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
 import { AccessToken } from 'livekit-server-sdk'
-import { q } from '../db'
+import { isDemoWorkspace, q } from '../db'
 import type { SessionUser } from '../auth'
 import { liveScope } from '../notify'
 import { pgPubSub } from '../lib/pg-pubsub'
@@ -50,6 +50,8 @@ export function isTerminalCallStatus(status: string | null | undefined): boolean
 }
 
 function getLiveKitConfig(): { url: string; apiKey: string; apiSecret: string; configured: boolean } {
+  // Rooms are named after the call's number, so a demo call could meet a real one. The demo rings, but no line opens.
+  if (isDemoWorkspace()) return { url: '', apiKey: '', apiSecret: '', configured: false }
   const url = String(getSetting('livekit_url') || process.env.LIVEKIT_URL || '').trim()
   const apiKey = String(getSetting('livekit_api_key') || process.env.LIVEKIT_API_KEY || '').trim()
   const apiSecret = String(getSetting('livekit_api_secret') || process.env.LIVEKIT_API_SECRET || '').trim()

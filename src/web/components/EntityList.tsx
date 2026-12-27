@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Download, Plus, RefreshCw, Search, Upload } from 'lucide-react';
 import { apiGet, apiPost, downloadAuthFile } from '../lib/api';
 import { fmtDate, fmtMoney } from '../lib/format';
+import { FieldValue } from './FieldValue';
 import { useMeta, type WebEntityDef } from '../lib/meta';
 import { isLiveReload, useLiveReload } from '../lib/live';
 import { areasForEntity } from '@shared/live-areas';
@@ -11,6 +12,25 @@ import { Pager } from './paging';
 import { INPUT } from './staff/bits';
 import { personField, useMayChoose, useWhose, WhoseChips } from './staff/whose';
 import { ActionButton, EmptyState, PageHeader, SectionCard, SkeletonRows, StatusBadge } from '../ui/kit';
+
+/** Not worth a column while others are waiting: nearly the same on every row, or said by another column. */
+const MINOR = new Set(['permanent_ref', 'currency', 'branch_id', 'legal_entity_id', 'department_id']);
+const MAX_COLUMNS = 7;
+
+/** The number first, then the marked fields, and always the status and the amount. A column with nothing in it is left out. */
+export function listColumns(def: WebEntityDef | undefined, rows: Array<Record<string, unknown>>): WebEntityDef['fields'] {
+  const all = (def?.fields ?? []).filter((f) => f.listColumn !== false);
+  const marked = all.filter((f) => f.list);
+  if (!marked.length) return all.slice(0, 6);
+  const filled = marked.filter((f) => !rows.length || rows.some((r) => r[f.name] != null && r[f.name] !== ''));
+  const money = filled.filter((f) => f.type === 'money');
+  const amount = money.find((f) => /^(total|amount|loan_amount|amount_aed)$/.test(f.name)) ?? money[0];
+  const keep = new Set([filled[0], filled.find((f) => f.name === def?.statusField), amount].filter(Boolean));
+  for (const minor of [false, true]) {
+    for (const f of filled) if (keep.size < MAX_COLUMNS && MINOR.has(f.name) === minor) keep.add(f);
+  }
+  return filled.filter((f) => keep.has(f));
+}
 
 /** Records on one page. */
 const PAGE = 50;
@@ -110,7 +130,7 @@ export function EntityList({
     }
   }
 
-  const columns = (def?.fields || []).filter((f) => f.listColumn !== false).slice(0, 6);
+  const columns = listColumns(def, rows);
   const fallbackKeys =
     rows[0] ? Object.keys(rows[0]).filter((k) => !['id', 'created_at', 'updated_at', 'deleted_at', '_labels', '_title', 'maskedFields'].includes(k)).slice(0, 5) : [];
 
@@ -120,20 +140,14 @@ export function EntityList({
     return labels && typeof labels === 'object' ? (labels as Record<string, unknown>)[key] || undefined : undefined;
   }
 
-  function formatCell(key: string, value: unknown, type?: string) {
-    if (value === null || value === undefined || value === '') return '—';
-    if (type === 'money' || /amount|price|salary|loan|fee|aed|income/i.test(key)) {
-      const n = Number(value);
-      if (Number.isFinite(n)) return fmtMoney(n);
-    }
-    if (type === 'date' || type === 'datetime' || /_at$|date$/i.test(key)) {
-      return fmtDate(value);
-    }
-    if (/status|stage|state/i.test(key)) {
-      return <StatusBadge status={value} />;
-    }
-    return String(value);
-  }
+  const cell = (r: Record<string, unknown>, c: WebEntityDef['fields'][number]) => (
+    <FieldValue field={c} value={r[c.name]} label={labelOf(r, c.name) as string | undefined} currency={typeof r.currency === 'string' ? r.currency : undefined} />
+  );
+  // On a phone a table hides the status and the amount to the right, so there each record is a block.
+  const [first, ...others] = columns;
+  const badge = others.find((c) => c.name === def?.statusField);
+  const sum = others.find((c) => c.type === 'money');
+  const facts = others.filter((c) => c !== badge && c !== sum).slice(0, 4);
 
   return (
     <div className="space-y-4">
@@ -217,7 +231,28 @@ export function EntityList({
               }
             />
           ) : (
-            <table className="w-full text-left border-collapse text-xs">
+            <>
+            {first ? (
+              <ul className="md:hidden divide-y divide-[var(--bwos-border,rgba(7,14,26,0.08))]">
+                {rows.map((r, idx) => (
+                  <li key={String(r.id || idx)}>
+                    <Link to={`/e/${encodeURIComponent(entity)}/${encodeURIComponent(String(r.id || idx))}`} className="block px-4 py-3 active:bg-[var(--bwos-surface-2,#F6F4EF)]">
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="min-w-0 text-sm font-semibold break-words">{cell(r, first)}</span>
+                        {sum ? <span className="shrink-0 text-sm font-semibold tabular-nums">{cell(r, sum)}</span> : null}
+                      </span>
+                      <span className="mt-1 block text-xs leading-relaxed text-[var(--bwos-muted,#516075)] break-words">
+                        {facts.filter((c) => r[c.name] != null && r[c.name] !== '').map((c, i) => (
+                          <React.Fragment key={c.name}>{i ? ' · ' : ''}<FieldValue plain field={c} value={r[c.name]} label={labelOf(r, c.name) as string | undefined} /></React.Fragment>
+                        ))}
+                      </span>
+                      {badge ? <span className="mt-1.5 inline-block">{cell(r, badge)}</span> : null}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <table className={`${first ? 'hidden md:table' : ''} w-full text-left border-collapse text-xs`}>
               <thead>
                 <tr className="bg-[var(--bwos-surface-2,#F6F4EF)] text-[var(--bwos-muted,#5E6B7B)] border-b border-[var(--bwos-border,rgba(7,14,26,0.08))]">
                   {columns.length > 0
@@ -246,12 +281,12 @@ export function EntityList({
                       {columns.length > 0
                         ? columns.map((c) => (
                             <td key={c.name} className="px-4 py-3 whitespace-nowrap max-w-xs truncate">
-                              {formatCell(c.name, labelOf(r, c.name) ?? r[c.name], c.type)}
+                              {cell(r, c)}
                             </td>
                           ))
                         : fallbackKeys.map((k) => (
                             <td key={k} className="px-4 py-3 whitespace-nowrap max-w-xs truncate">
-                              {formatCell(k, labelOf(r, k) ?? r[k])}
+                              {cell(r, { name: k, label: k, type: 'text' })}
                             </td>
                           ))}
                       <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -268,6 +303,7 @@ export function EntityList({
                 })}
               </tbody>
             </table>
+            </>
           )}
         </div>
         <Pager page={page} size={PAGE} total={total} onPage={setPage} className="px-4 pb-3" />

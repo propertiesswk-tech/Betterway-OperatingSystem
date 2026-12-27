@@ -1,4 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
+import { checkInBoard } from '../domain/check-in'
+import { visitBoard } from '../domain/field-visits'
 import { q, tableExists } from '../db'
 import { isOwnerBwUser } from '../../shared/bw-staff-access'
 import { statutoryDates } from '../../shared/compliance-dates'
@@ -208,6 +210,7 @@ export const ownerHomeRoutes: FastifyPluginAsync = async app => {
     const today = todayStr()
     const monthStart = `${today.slice(0, 7)}-01`
     const decisions = listPendingOwnerDecisions()
+    const board = checkInBoard(req.user!, today)
 
     const counts = {
       total: decisions.length,
@@ -229,7 +232,8 @@ export const ownerHomeRoutes: FastifyPluginAsync = async app => {
       today: {
         date: today,
         staffTotal: safeVal(`SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL AND COALESCE(status, 'Active') IN ('Active', 'Probation')`),
-        staffCheckedIn: safeVal(`SELECT COUNT(DISTINCT employee_id) FROM attendance WHERE att_date = ? AND deleted_at IS NULL`, today),
+        staffCheckedIn: safeVal(`SELECT COUNT(DISTINCT employee_id) FROM attendance WHERE att_date = ? AND check_in IS NOT NULL AND deleted_at IS NULL`, today),
+        checkInsWaiting: board.waiting.length + visitBoard(req.user!, today).waiting.length,
         newLeadsToday: safeVal(`SELECT COUNT(*) FROM leads WHERE substr(created_at, 1, 10) = ? AND deleted_at IS NULL`, today),
         openMortgageCases: safeVal(`SELECT COUNT(*) FROM mortgage_cases WHERE deleted_at IS NULL AND COALESCE(stage, '') NOT IN ('12_CLIENT_CARE', 'Closed', 'Withdrawn')`),
         activeCaseLogins: safeVal(`SELECT COUNT(*) FROM case_logins WHERE deleted_at IS NULL`),

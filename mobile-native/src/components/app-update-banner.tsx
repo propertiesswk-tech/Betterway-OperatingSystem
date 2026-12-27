@@ -3,22 +3,22 @@ import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Txt } from '@/components/ui';
+import { secure } from '@/lib/secure';
 import { resolveSafeUpdateUrl, UPDATE_STATUS_PATH, type MobileUpdateStatus } from '@/lib/update';
 import { useApi } from '@/lib/use-api';
 import { Brand, radius, space, useTheme } from '@/lib/theme';
 
-/** Ask again at most once an hour while the app stays open; the banner stays until the new build is installed. */
-const ALERT_EVERY_MS = 60 * 60 * 1000;
-let lastAlertAt = 0;
+const K_ASKED = 'bw.askedForBuild';
 
 /**
- * Home-screen update notice: asks `/api/v1/mobile/update-status`, shows a pop-up at most once an hour when a newer
- * version is ready, and keeps one line on Home until it is installed. The words come from the server
- * (`src/shared/app-release-notes.ts`), one text for each version.
+ * A new app file is needed. That is rare: small changes arrive by themselves (`lib/auto-update.ts`), and the server
+ * (`/api/v1/mobile/update-status`) says so only when the native parts of the app changed. One question for each
+ * version, then one line on Home until it is installed. Only an app that is too old to work is asked every time. The
+ * words come from the server (`src/shared/app-release-notes.ts`), one text for each version.
  */
 export function AppUpdateBanner() {
   const t = useTheme();
-  const { data } = useApi<MobileUpdateStatus>(UPDATE_STATUS_PATH, { pollMs: 10 * 60_000 });
+  const { data } = useApi<MobileUpdateStatus>(UPDATE_STATUS_PATH, { pollMs: 60 * 60_000 });
   const needsUpdate = Boolean(data?.needsUpdate || data?.updateRequired);
   const url = resolveSafeUpdateUrl(data);
   const version = `New version${data?.latestVersion ? ` ${data.latestVersion}` : ''}`;
@@ -26,12 +26,20 @@ export function AppUpdateBanner() {
 
   useEffect(() => {
     if (!needsUpdate || !data?.latestBuild || !url) return;
-    if (Date.now() - lastAlertAt < ALERT_EVERY_MS) return;
-    lastAlertAt = Date.now();
-    Alert.alert(title, data.releaseNotes || 'It is ready to install.', [
-      ...(data.forceUpdate ? [] : [{ text: 'Later', style: 'cancel' as const }]),
-      { text: 'Update now', onPress: () => void Linking.openURL(url) },
-    ]);
+    const build = String(data.latestBuild);
+    let gone = false;
+    void (async () => {
+      if (!data.forceUpdate && (await secure.get(K_ASKED).catch(() => null)) === build) return;
+      if (gone) return;
+      await secure.set(K_ASKED, build).catch(() => {});
+      Alert.alert(title, data.releaseNotes || 'It is ready to install.', [
+        ...(data.forceUpdate ? [] : [{ text: 'Later', style: 'cancel' as const }]),
+        { text: 'Update now', onPress: () => void Linking.openURL(url) },
+      ]);
+    })();
+    return () => {
+      gone = true;
+    };
   }, [data, needsUpdate, title, url]);
 
   if (!needsUpdate || !url || !data?.latestBuild) return null;

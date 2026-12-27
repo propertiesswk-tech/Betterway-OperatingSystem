@@ -6,6 +6,7 @@ import { fmtRelativeTime } from '../lib/format';
 import { announceLiveData } from '../lib/live';
 import { leaveIdFromLink } from '@shared/hr-documents';
 import { LeaveDecision } from './hr/LeaveDecision';
+import { demoScenarioOpen } from '../lib/demo';
 import { playChime, POPUP_TONES, PopupCard, popupOutlineButton, popupQuietButton, type PopupTone } from './PopupCard';
 
 interface NotifRow {
@@ -20,6 +21,25 @@ interface NotifRow {
 }
 
 const POPUP_PREF_KEY = 'bwos_notify_popups';
+const LATER_KEY = 'bwos_notify_later';
+const LATER_MS = 2 * 60 * 60_000;
+
+/** Requests answered with "Later", so opening another page or a new version does not ask the same thing again. */
+function readLater(): Record<string, number> {
+  try {
+    const all = JSON.parse(localStorage.getItem(LATER_KEY) || '{}') as Record<string, number>;
+    return Object.fromEntries(Object.entries(all).filter(([, at]) => Date.now() - at < LATER_MS));
+  } catch {
+    return {};
+  }
+}
+function putOff(id: NotifRow['id']): void {
+  try {
+    localStorage.setItem(LATER_KEY, JSON.stringify({ ...readLater(), [String(id)]: Date.now() }));
+  } catch {
+    /* private browsing: it asks again on the next page load */
+  }
+}
 const POLL_MS = 20_000;
 
 type KindStyle = { label: string; icon: LucideIcon; tone: PopupTone };
@@ -116,7 +136,8 @@ export function LiveNotifications() {
         if (fresh.length) announce(fresh);
       } else {
         // First load: leave requests still waiting for this approver pop up again, so none is forgotten overnight.
-        const waiting = list.filter((r) => r.kind === 'approval' && !r.read_at && leaveIdFromLink(r.link) != null).reverse();
+        const later = readLater();
+        const waiting = demoScenarioOpen() ? [] : list.filter((r) => r.kind === 'approval' && !r.read_at && !(String(r.id) in later) && leaveIdFromLink(r.link) != null).reverse();
         if (waiting.length && popupsRef.current) setQueue((prev) => [...prev, ...waiting.filter((r) => !prev.some((p) => String(p.id) === String(r.id)))]);
       }
       noteSeen(list);
@@ -221,6 +242,10 @@ export function LiveNotifications() {
   }, []);
 
   const nextPopup = useCallback(() => setQueue((prev) => prev.slice(1)), []);
+  const later = () => {
+    if (current) putOff(current.id);
+    nextPopup();
+  };
 
   const openNotification = useCallback(
     (n: NotifRow) => {
@@ -345,10 +370,10 @@ export function LiveNotifications() {
           note={`${current.created_at ? fmtRelativeTime(current.created_at) : 'Just now'}${queue.length > 1 ? ` · 1 of ${queue.length}` : ''}`}
           title={current.title || 'New notification'}
           body={current.body || current.message}
-          onClose={nextPopup}
+          onClose={later}
           actions={
             <>
-              <button type="button" onClick={nextPopup} className={popupQuietButton}>Later</button>
+              <button type="button" onClick={later} className={popupQuietButton}>Later</button>
               <button
                 type="button"
                 data-testid="notification-popup-read"

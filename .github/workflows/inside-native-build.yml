@@ -17,6 +17,7 @@ on:
       - 'mobile-inside/**'
       - 'src/server/routes/inside-app.ts'
       - '.github/workflows/inside-native-build.yml'
+      - 'scripts/publish-app-update.mjs'
   pull_request:
     paths:
       - 'mobile-inside/**'
@@ -30,15 +31,19 @@ permissions:
   contents: read
 
 env:
-  APP_VERSION: '1.3.6'
+  APP_VERSION: '1.4.0'
   # Android versionCode matching mobile-inside/app.json
-  APP_BUILD: '15'
+  APP_BUILD: '16'
+  EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
 
 jobs:
   verify:
     name: Typecheck, test, lint & Expo bundle
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      runtime: ${{ steps.native.outputs.runtime }}
+      apk: ${{ steps.decide.outputs.apk }}
     defaults:
       run:
         working-directory: mobile-inside
@@ -53,14 +58,50 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npx expo lint
-      - run: npx expo export --platform android --output-dir dist
+      # What phones get by themselves: the code and pictures, made for one set of native parts.
+      - name: Which native parts does this app have?
+        id: native
+        run: |
+          set -eo pipefail
+          RUNTIME=$(npx fingerprint fingerprint:generate --platform android | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).hash')
+          [[ "$RUNTIME" =~ ^[a-f0-9]{40,64}$ ]] || { echo "::error::The native parts could not be told"; exit 1; }
+          echo "runtime=$RUNTIME" >> "$GITHUB_OUTPUT"
+      - name: Export the code and pictures
+        env:
+          BW_RUNTIME_VERSION: ${{ steps.native.outputs.runtime }}
+        run: |
+          npx expo export --platform android --output-dir dist
+          node ../scripts/publish-app-update.mjs --describe dist
+      - name: Do the phones need a new app file?
+        id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUNTIME: ${{ steps.native.outputs.runtime }}
+          IS_MAIN: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+        run: |
+          APK=true
+          if [ "$IS_MAIN" = "true" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] &&
+             gh release view inside-latest --repo "$GH_REPO" --json body --jq .body 2>/dev/null | grep -qF "native parts $RUNTIME"; then
+            APK=false
+            echo "::notice::The native parts did not change: phones get this version by themselves, and nobody has to install anything."
+          fi
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: inside-update
+          path: mobile-inside/dist
+          retention-days: 14
 
   build-android:
     name: Android APK & Play Store AAB
     needs: verify
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.verify.outputs.apk == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      BW_RUNTIME_VERSION: ${{ needs.verify.outputs.runtime }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -89,15 +130,12 @@ jobs:
           fi
       - name: Install & generate native Android project (including Kotlin BwLiveService)
         working-directory: mobile-inside
-        env:
-          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
         run: |
           npm ci
           npx expo prebuild --platform android --no-install --clean
       - name: Build signed APK + Play Store AAB
         working-directory: mobile-inside/android
         env:
-          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
           ANDROID_KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/main' && (secrets.INSIDE_ANDROID_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64) || '' }}
           ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && (secrets.INSIDE_ANDROID_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD) || '' }}
           ANDROID_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && (secrets.INSIDE_ANDROID_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS) || '' }}
@@ -144,6 +182,8 @@ jobs:
     needs: [verify, build-android]
     if: always() && needs.verify.result == 'success' && needs.build-android.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    env:
+      RUNTIME: ${{ needs.verify.outputs.runtime }}
     permissions:
       contents: write
     steps:
@@ -162,7 +202,7 @@ jobs:
           SHORT_SHA="${GITHUB_SHA:0:7}"
           PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
           TITLE="Betterway Inside v${APP_VERSION} build ${APP_BUILD} (Android APK/AAB · ${SHORT_SHA})"
-          NOTES="Native Betterway Inside for Android (com.betterwaymortgages.inside) with Kotlin BwLiveService from ${GITHUB_SHA}. Served at /get-inside."
+          NOTES="Native Betterway Inside for Android (com.betterwaymortgages.inside) with Kotlin BwLiveService from ${GITHUB_SHA}. Served at /get-inside. Made for the native parts ${RUNTIME}."
           if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --repo "$GH_REPO" --clobber
             gh release edit "$TAG" --repo "$GH_REPO" --title "$TITLE" --notes "$NOTES"
@@ -212,6 +252,7 @@ jobs:
               packageId: "com.betterwaymortgages.inside",
               version: process.env.APP_VERSION,
               buildNumber: Number(process.env.APP_BUILD),
+              runtimeVersion: process.env.RUNTIME,
               publishedAt: process.env.PUBLISHED_AT,
               assets: { androidApk: f ? { name: path.basename(f), sizeBytes: fs.statSync(f).size } : null },
             }));
@@ -226,6 +267,38 @@ jobs:
             -H "Content-Type: application/json" \
             -H "x-betterway-signature: ${SIG}" \
             -d "${PAYLOAD}" || echo "::warning::Webhook notification failed."
+
+  # Runs whether or not a new app file was made. After it, so a phone is never offered an app file that is not there yet.
+  publish-update:
+    name: Send the small update to the phones
+    needs: [verify, build-android, publish]
+    if: >-
+      always() &&
+      needs.verify.result == 'success' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' &&
+      (needs.publish.result == 'success' || needs.verify.outputs.apk == 'false')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: inside-update
+          path: update
+      - name: Send the update to Betterway OS
+        env:
+          BW_OS_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
+          WEBHOOK_SECRET: ${{ secrets.BW_APP_UPDATE_SECRET || secrets.BW_CMS_REVALIDATE_SECRET || secrets.BW_INTAKE_HMAC_SECRET }}
+        run: |
+          if [ "$EXPO_PUBLIC_API_URL" != "$BW_OS_URL" ]; then
+            echo "::notice::This build talks to another server, so it is not sent to the phones."
+            exit 0
+          fi
+          node scripts/publish-app-update.mjs inside update
 
   play-internal:
     name: Upload AAB to Google Play internal testing

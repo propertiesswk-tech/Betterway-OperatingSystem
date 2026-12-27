@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import type Database from 'better-sqlite3'
-import { q, runInDb, tx } from '../db'
+import { isDemoWorkspace, q, runInDb, tx } from '../db'
 import { nowIso, safeJson } from '../util'
 import { createOwnerApproval } from '../engine'
 import {
@@ -378,6 +378,8 @@ let lastBgSyncAttemptMs = 0
  */
 export function triggerBackgroundCbuaeSync(dbRef: Database.Database, maxAgeHours = 6, actor = 'Auto CBUAE Live Sync'): void {
   if (process.env.NODE_ENV === 'test' || process.env.VITEST) return
+  // The demo keeps its invented rates, and never uses up the turn of the real system.
+  if (isDemoWorkspace()) return
   if (bgSyncInflight) return
   const nowMs = Date.now()
   if (nowMs - lastBgSyncAttemptMs < 60_000) return

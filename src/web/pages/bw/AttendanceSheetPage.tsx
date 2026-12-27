@@ -34,6 +34,7 @@ const CELL: Record<string, string> = {
   V: 'bg-violet-500/14 text-violet-800 dark:text-violet-300',
   O: 'text-slate-400',
   PH: 'bg-[#D7B158]/20 text-[#7A5A12] dark:text-[#D7B158]',
+  W: 'bg-orange-500/18 text-orange-800 dark:text-orange-300',
 };
 const thisMonth = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' }).slice(0, 7);
 

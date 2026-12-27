@@ -388,6 +388,7 @@ export default function NewChat() {
                     ]}>
                     <Avatar
                       name={item.name}
+                      userId={item.isExternal ? null : item.userId}
                       size={46}
                       online={item.online}
                       tone={item.isExternal ? '#8A6B1F' : '#0E6954'}

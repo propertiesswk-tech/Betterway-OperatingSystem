@@ -225,15 +225,27 @@ export function openPg(schema: string): Database.Database {
 export const mainDb: Database.Database = isPg ? openPg(config.pgSchema) : openDatabase(dirs.db)
 
 /**
- * The isolated demo workspace uses its own database (a separate SQLite file, or a separate PostgreSQL schema).
+ * Each request runs on one database: the company's, or the one of the demo account (a throw-away SQLite database in the
+ * server's memory, also when the company's data is on PostgreSQL: see demo.ts).
  */
 const als = new AsyncLocalStorage<Database.Database>()
 export const currentDb = (): Database.Database => als.getStore() ?? mainDb
 export const runInDb = <T>(d: Database.Database, fn: () => T): T => als.run(d, fn)
+/** Any database other than the company's own: the demo account, and the databases tests open. */
 export const inDemo = () => {
   const s = als.getStore()
   return !!s && s !== mainDb
 }
+
+const demoDbs = new WeakSet<object>()
+export const markDemoDb = <T extends Database.Database>(d: T): T => {
+  demoDbs.add(d)
+  return d
+}
+/** True only inside the demo account. Everything that leaves this server, or touches the company's files, asks this first. */
+export const isDemoWorkspace = (): boolean => demoDbs.has(currentDb())
+/** The database of this request is on PostgreSQL (the demo account never is). */
+export const onPg = (): boolean => isPg && (currentDb() as unknown as { kind?: string }).kind === 'pg'
 export const enterDb = (d: Database.Database | undefined, done: () => void) => (d ? als.run(d, done) : done())
 export const bindDb = (d: Database.Database) => {
   als.enterWith(d)
@@ -267,7 +279,7 @@ export const qi = (name: string) => '"' + name.replace(/"/g, '""') + '"'
 
 /** Columns of a table as {name, type} with SQLite-style type names (INTEGER / REAL / TEXT) on both databases. */
 export function columnsOf(table: string): { name: string; type: string }[] {
-  if (!isPg) return q.all<{ name: string; type: string }>(`PRAGMA table_info(${qi(table)})`)
+  if (!onPg()) return q.all<{ name: string; type: string }>(`PRAGMA table_info(${qi(table)})`)
   return q
     .all<{ name: string; type: string }>(
       `SELECT column_name AS name, data_type AS type FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ? ORDER BY ordinal_position`,
@@ -280,6 +292,6 @@ export function columnsOf(table: string): { name: string; type: string }[] {
 }
 
 export const tableExists = (table: string): boolean =>
-  isPg
+  onPg()
     ? !!q.val(`SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = ?`, table)
     : !!q.val(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`, table)

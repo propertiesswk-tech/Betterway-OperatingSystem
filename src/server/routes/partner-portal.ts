@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify'
-import { partnerDesigns, sendPartnerDesign } from './brand-kit'
+import { keepPartnerPicture, partnerDesigns, savePartnerContact, savePartnerDesign, sendPartnerDesign } from './brand-kit'
 import { z } from 'zod'
 import { q } from '../db'
 import { verifyPassword } from '../auth'
@@ -420,24 +420,49 @@ export const partnerPortalRoutes: FastifyPluginAsync = async app => {
     return reply.code(200).send({ ok: true, ...listPartnerResources(partner, tutorials ? 'Tutorials' : 'Documents centre') })
   })
 
-  /** Cards and posts with the partner's name. The words in the address are only for this one picture. */
-  app.get('/api/v1/partner-portal/designs', async (req, reply) => {
-    const partner = activePartner(req, reply)
-    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
-    return reply.code(200).send({ ok: true, designs: partnerDesigns() })
-  })
-  app.get('/api/v1/partner-portal/designs/:design', async (req, reply) => {
-    const partner = activePartner(req, reply)
-    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
+  /** Cards and posts with the partner's name, their own words and the details they want on them. */
+  const partnerPerson = (partner: Record<string, any>) => {
     const pub = sanitizePartnerPublic(partner) as Record<string, any>
     const name = String(pub.contactName || pub.companyName || 'Partner')
-    return sendPartnerDesign(req, reply, {
+    return {
       name,
       company: pub.companyName && pub.companyName !== name ? String(pub.companyName) : '',
       phone: String(pub.phone || ''),
       email: String(pub.email || ''),
       link: portalContext(partner).clientLink ?? undefined,
-    })
+    }
+  }
+  app.get('/api/v1/partner-portal/designs', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
+    return reply.code(200).send({ ok: true, ...partnerDesigns(Number(partner.id), partnerPerson(partner)) })
+  })
+  app.get('/api/v1/partner-portal/designs/:design', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
+    return sendPartnerDesign(req, reply, Number(partner.id), partnerPerson(partner))
+  })
+  app.put('/api/v1/partner-portal/designs/contact', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
+    return reply.code(200).send({ ok: true, contact: savePartnerContact(Number(partner.id), req.body) })
+  })
+  app.put('/api/v1/partner-portal/designs/:design', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
+    const edits = await savePartnerDesign(Number(partner.id), (req.params as { design: string }).design, (req.body as { edits?: unknown })?.edits ?? {})
+    return reply.code(200).send({ ok: true, edits })
+  })
+  app.delete('/api/v1/partner-portal/designs/:design', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
+    await savePartnerDesign(Number(partner.id), (req.params as { design: string }).design, null)
+    return reply.code(200).send({ ok: true, edits: {} })
+  })
+  app.post('/api/v1/partner-portal/designs/:design/picture', async (req, reply) => {
+    const partner = activePartner(req, reply)
+    if (!partner || !requireFeature(partner, reply, 'digital_assets')) return reply
+    return reply.code(200).send({ ok: true, picture: await keepPartnerPicture(req, Number(partner.id), (req.params as { design: string }).design) })
   })
 
   app.get('/api/v1/partner-portal/refer-earn', async (req, reply) => {

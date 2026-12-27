@@ -5,6 +5,7 @@ import { Badge, Button, Card, ErrorBanner, Row, Txt } from '@/components/ui';
 import { getAppBuildNumber } from '@/lib/api';
 import { getActiveApiBaseUrl } from '@/lib/config';
 import { space, useTheme } from '@/lib/theme';
+import { UPDATE_STATUS_PATH, type MobileUpdateStatus } from '@/lib/update';
 import { useApi } from '@/lib/use-api';
 
 interface ReleaseManifest {
@@ -38,13 +39,15 @@ export default function LatestAppsScreen() {
   const t = useTheme();
   const osRel = useApi<ReleaseManifest>('/api/v1/public/mobile-release');
   const insideRel = useApi<ReleaseManifest>('/api/v1/public/inside-release');
+  const status = useApi<MobileUpdateStatus>(UPDATE_STATUS_PATH);
 
   const currentBuild = getAppBuildNumber();
-  const currentVersion = String(Constants.expoConfig?.version ?? '4.12.0');
+  const currentVersion = String(Constants.expoConfig?.version ?? '');
 
   const onRefresh = () => {
     void osRel.refresh();
     void insideRel.refresh();
+    void status.refresh();
   };
 
   const renderAppCard = (
@@ -52,15 +55,13 @@ export default function LatestAppsScreen() {
     subtitle: string,
     manifest: ReleaseManifest | undefined,
     fallbackVersion: string,
-    fallbackBuild: number,
     fallbackPath: string,
     isCurrentApp: boolean,
   ) => {
     const version = manifest?.version ?? fallbackVersion;
-    const build = manifest?.build ?? fallbackBuild;
     const published = manifest?.publishedAt ?? manifest?.release?.publishedAt ?? null;
     const apkUrl = manifest?.androidApkUrl || `${getActiveApiBaseUrl()}${fallbackPath}`;
-    const hasUpdate = isCurrentApp && build > currentBuild;
+    const hasUpdate = isCurrentApp && Boolean(status.data?.needsUpdate);
 
     return (
       <Card style={{ gap: space.md }}>
@@ -106,7 +107,7 @@ export default function LatestAppsScreen() {
         <Txt variant="label" tone="primary">This phone</Txt>
         <Txt variant="bodyStrong">Installed: Betterway OS v{currentVersion} (build {currentBuild})</Txt>
         <Txt variant="caption" tone="muted">
-          The newest version of each app is always offered here.
+          Small changes arrive by themselves the next time the app opens. You install a file only when this page says so.
         </Txt>
       </Card>
 
@@ -114,8 +115,7 @@ export default function LatestAppsScreen() {
         'Betterway OS',
         'Mortgage calculators, cases, tasks, check-in and approvals',
         osRel.data,
-        '4.12.0',
-        65,
+        currentVersion,
         '/api/public/app/apk',
         true,
       )}
@@ -124,8 +124,7 @@ export default function LatestAppsScreen() {
         'Betterway Inside',
         'Team chat and calls, alerts, social media and the client vault',
         insideRel.data,
-        '1.3.6',
-        15,
+        '1.4.0',
         '/api/public/inside/apk',
         false,
       )}

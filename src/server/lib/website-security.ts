@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import net from 'node:net'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { config } from '../config'
-import { q } from '../db'
+import { isDemoWorkspace, q } from '../db'
 import { isPrivateIp } from './net-guard'
 import { bad, HttpError, nowIso } from '../util'
 
@@ -225,9 +225,9 @@ function getClientPortalSecret(): string {
     process.env.BW_SESSION_SECRET ??
     ''
   ).trim()
-  if (s) return `client-portal:${s}`
+  if (s) return `client-portal:${isDemoWorkspace() ? 'demo:' : ''}${s}`
   if (isProdEnv()) throw missingSessionSecret()
-  return 'client-portal:dev-betterway-session-secret-change-in-prod'
+  return `client-portal:${isDemoWorkspace() ? 'demo:' : ''}dev-betterway-session-secret-change-in-prod`
 }
 
 export function signClientPortalToken(input: { caseLoginId: string | number; refId: string }): string {
@@ -319,9 +319,9 @@ function getPartnerPortalSecret(): string {
     process.env.BW_SESSION_SECRET ??
     ''
   ).trim()
-  if (s) return `partner-portal:${s}`
+  if (s) return `partner-portal:${isDemoWorkspace() ? 'demo:' : ''}${s}`
   if (isProdEnv()) throw missingSessionSecret()
-  return 'partner-portal:dev-betterway-session-secret-change-in-prod'
+  return `partner-portal:${isDemoWorkspace() ? 'demo:' : ''}dev-betterway-session-secret-change-in-prod`
 }
 
 export function signPartnerToken(partnerId: string | number, code: string): string {

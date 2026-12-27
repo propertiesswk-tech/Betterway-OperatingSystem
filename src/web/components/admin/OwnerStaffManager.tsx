@@ -24,7 +24,7 @@ import { BW_ALL_ROLES, BW_CORPORATE_DOMAIN, type BwRole } from '@shared/bw-staff
 import { apiDelete, apiGet, apiPatch, apiPost } from '../../lib/api';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
-import { StaffPhoto } from '../ui/staff-photo';
+import { EditablePhoto } from '../PhotoEditor';
 import { ActionButton, SectionCard, SkeletonRows, StatusBadge } from '../../ui/kit';
 import { isLiveReload, useLiveReload } from '../../lib/live';
 import { usePaged } from '../paging';
@@ -351,7 +351,7 @@ export function OwnerStaffManager({
                     <tr key={row.id} className="hover:bg-[var(--bwos-surface-2,#F6F4EF)]/60" data-testid={`staff-row-${row.id}`}>
                       <td className="py-2.5 pr-3">
                         <div className="flex items-center gap-2.5">
-                          <StaffPhoto name={row.name} email={row.email} size={34} />
+                          <EditablePhoto user={row.id} name={row.name} email={row.email} size={38} />
                           <div className="min-w-0">
                             <div className="font-bold flex items-center gap-1.5">
                               <span className="truncate">{row.name}</span>

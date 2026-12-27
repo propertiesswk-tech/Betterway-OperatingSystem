@@ -66,6 +66,7 @@ export default function Leads() {
     <Screen>
       <SirenTopBar
         avatarName={boot?.user.name || 'Betterway'}
+        avatarUser={boot?.user.id}
         avatarTone={Brand.midnight}
         online={live}
         onPressAvatar={() => router.navigate('/me')}

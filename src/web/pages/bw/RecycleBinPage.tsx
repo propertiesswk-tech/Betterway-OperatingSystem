@@ -53,7 +53,7 @@ export function RecycleBinPage() {
                   <div className="text-[11px] opacity-75">{[r.requested_by_name, fmtDateTime(r.requested_at || r.created_at)].filter(Boolean).map(String).join(', ')}</div>
                   {r.reason ? <div className="mt-0.5">Reason: {String(r.reason)}</div> : null}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={r.status || 'PENDING'} />
                   {isOwner && OPEN_STATUSES.includes(String(r.status)) && (
                     <>

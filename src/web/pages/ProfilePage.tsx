@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { useNavigate } from 'react-router-dom';
-import { KeyRound, PencilLine, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
+import { IdCard, KeyRound, PencilLine, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../lib/api';
+import { deviceName } from '../lib/device';
 import { fmtDateTime } from '../lib/format';
 import { useMeta } from '../lib/meta';
 import { useToast } from '../lib/toast';
-import { StaffPhoto } from '../components/ui/staff-photo';
+import { EditablePhoto } from '../components/PhotoEditor';
 import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../ui/kit';
 
 interface SessionRow {
@@ -119,7 +120,7 @@ export function ProfilePage() {
       <SectionCard>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <StaffPhoto name={user?.name} email={user?.email} photo={user?.avatar_url ?? undefined} size={64} />
+            <EditablePhoto name={user?.name} email={user?.email} photo={user?.avatar_url ?? undefined} size={72} />
             <div>
               <div className="text-lg font-bold">{user?.name}</div>
               <div className="text-xs text-[var(--bwos-muted,#516075)]">{user?.email}</div>
@@ -127,7 +128,8 @@ export function ProfilePage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <ActionButton size="sm" icon={<PencilLine className="w-3.5 h-3.5" />} onClick={() => navigate('/digital-cards?edit=1')}>Change photo or number</ActionButton>
+            <ActionButton size="sm" icon={<PencilLine className="w-3.5 h-3.5" />} onClick={() => navigate('/digital-cards?edit=1')}>Change my number</ActionButton>
+            <ActionButton size="sm" icon={<IdCard className="w-3.5 h-3.5" />} onClick={() => navigate('/digital-cards')}>My card and posts</ActionButton>
             <StatusBadge status={totpEnabled ? 'VERIFIED' : 'PENDING'} label={totpEnabled ? '2FA Active' : '2FA Optional'} />
           </div>
         </div>
@@ -229,7 +231,7 @@ export function ProfilePage() {
                 <Smartphone className="w-4 h-4 text-[#0E6954] shrink-0" />
                 <div className="min-w-0">
                   <div className="font-semibold truncate">
-                    {s.userAgent || 'Browser Session'}{' '}
+                    {deviceName(s.userAgent)}{' '}
                     {s.current && (
                       <span className="ml-1.5 px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px]">
                         Current

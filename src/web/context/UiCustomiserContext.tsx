@@ -276,7 +276,14 @@ export function UiCustomiserProvider({ children }: { children: React.ReactNode }
     saveLocalConfig(fresh);
     setDirty(false);
     if (canEdit) {
-      await apiPut('/api/office/ui-customisation', { config: fresh }).catch(() => undefined);
+      try {
+        await apiPut('/api/office/ui-customisation', { config: fresh });
+      } catch (err) {
+        // Only this device is back to the standard look; everybody else still has the old one.
+        setDirty(true);
+        toast.error(err);
+        return;
+      }
     }
     toast.success('All UI customisations restored to Betterway defaults');
   }, [canEdit, toast]);

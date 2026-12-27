@@ -80,6 +80,8 @@ const NATIVE: Record<string, Href> = {
   '/cold-calling': '/call-sheet',
   '/team': '/team',
   '/hr-desk': '/hr/leave',
+  '/check-in': '/check-in',
+  '/check-ins': '/check-ins',
   '/reception-qr': '/check-in',
   '/field-duty': '/field-duty',
   '/warnings': '/office/warnings',

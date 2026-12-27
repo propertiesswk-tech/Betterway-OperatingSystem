@@ -1,10 +1,9 @@
 import { BW_COMPANY_ADDRESS } from '../../shared/corporate-footer'
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
-import { q } from '../db'
+import { currentDb, q } from '../db'
 import { alertStickyNote } from '../domain/task-alerts'
 import { can, createRecord, getDef, requestDeleteOrExecute, updateRecord, type Ctx } from '../engine'
-import { liveScope } from '../notify'
 import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { bad, forbidden, fromCents, notFound, nowIso, safeJson, toCents, todayStr } from '../util'
 import { body, idOf, logAudit, reqCtx } from './helpers'
@@ -451,16 +450,15 @@ function savePayout(r: Rec, ctx: Ctx): Rec {
 
 // ------------------------------------------------------------------------------------------------ old records
 
-const importedScopes = new Set<string>()
+const importedDbs = new WeakSet<object>()
 
 /**
  * Notes, warnings and invoices saved by earlier app versions were kept apart from the OS records.
  * They move into the shared tables once; the old copies stay in settings untouched.
  */
 export function importLegacyOfficePapers(): void {
-  const scope = liveScope()
-  if (importedScopes.has(scope)) return
-  importedScopes.add(scope)
+  if (importedDbs.has(currentDb())) return
+  importedDbs.add(currentDb())
   const old = { notes: readList('office_mobile:notes'), warnings: readList('office_mobile:warnings'), invoices: readList('office_mobile:invoices') }
   if (!old.notes.length && !old.warnings.length && !old.invoices.length) return
   const token = JSON.stringify(crypto.randomUUID())

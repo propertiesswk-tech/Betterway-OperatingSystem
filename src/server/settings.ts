@@ -1,4 +1,4 @@
-import { q, currentDb, inDemo } from './db'
+import { q, currentDb, inDemo, isDemoWorkspace } from './db'
 import { nowIso, safeJson } from './util'
 import { config, dirs } from './config'
 import crypto from 'node:crypto'
@@ -331,6 +331,8 @@ export function loadSettings(): Record<string, any> {
   let cache = caches.get(currentDb()) ?? null
   if (!cache) {
     cache = { ...SETTING_DEFAULTS }
+    // The company's storage is not part of the demo account, not even its address.
+    if (isDemoWorkspace()) Object.assign(cache, { supabase_url: '', supabase_service_key: '' })
     caches.set(currentDb(), cache)
     for (const r of q.all<{ key: string; value: string }>('SELECT key, value FROM settings')) {
       const val = safeJson(r.value, null)
@@ -455,8 +457,14 @@ export function decryptSecret(v: string): string {
   }
 }
 
-export function hmacWithAppSecret(payload: string): string {
+/** For values that say themselves whether they belong to the demo account (stream tickets, demo sign-ins). */
+export function hmacAnyWorkspace(payload: string): string {
   return crypto.createHmac('sha256', secretKey()).update(payload).digest('hex')
+}
+
+/** Signs a value for this workspace only: a badge, QR code or link made in the demo account is worth nothing in the real system. */
+export function hmacWithAppSecret(payload: string): string {
+  return hmacAnyWorkspace(isDemoWorkspace() ? `demo:${payload}` : payload)
 }
 
 /** Company details as currently saved in Settings (falling back to the official defaults), for pages and documents. */

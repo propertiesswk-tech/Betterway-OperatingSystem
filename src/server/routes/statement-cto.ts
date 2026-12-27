@@ -7,6 +7,7 @@
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { q } from '../db'
+import { liveScope } from '../notify'
 import { storage } from '../integrations/storage'
 import { extractStatementFile, StatementPasswordError, StatementUnreadableError } from '../integrations/statement-extract'
 import { callAiOmniRouter } from '../integrations/ai-omni-router'
@@ -262,7 +263,7 @@ function markUnread(id: number, status: 'password' | 'failed', message: string):
 }
 
 /** Passwords for protected files: only in memory, only until the file is read. Never saved. */
-const passwords = new Map<number, string>()
+const passwords = new Map<string, string>()
 
 async function readStatement(id: number, progress: (text: string) => void): Promise<void> {
   const row = fetchRow(id)
@@ -279,8 +280,8 @@ async function readStatement(id: number, progress: (text: string) => void): Prom
     return
   }
   const tmp = await toTempFile(String(file.stored_name))
-  const password = passwords.get(id)
-  passwords.delete(id)
+  const password = passwords.get(`${liveScope()}:${id}`)
+  passwords.delete(`${liveScope()}:${id}`)
   try {
     const read = await extractStatementFile(tmp.path, String(file.mime || ''), String(file.file_name || ''), {
       password,
@@ -541,7 +542,7 @@ export const statementCtoRoutes: FastifyPluginAsync = async app => {
       if (b.language && !isStatementLanguage(b.language)) throw bad('Unknown language')
       q.run(`UPDATE statement_analyses SET language_chosen = ?, language = ? WHERE id = ?`, b.language ? 1 : 0, b.language || 'en', id)
     }
-    if (b.password) passwords.set(id, String(b.password).slice(0, 200))
+    if (b.password) passwords.set(`${liveScope()}:${id}`, String(b.password).slice(0, 200))
     if (!requeue(id)) throw new HttpError(409, 'This statement is being read now')
     logAudit(reqCtx(req), 'statement_analyses', id, 'reread', { language: b.language ?? null, withPassword: Boolean(b.password) })
     await readSoon(id)

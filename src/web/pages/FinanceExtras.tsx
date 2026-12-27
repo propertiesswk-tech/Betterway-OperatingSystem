@@ -2,23 +2,26 @@ import React, { useEffect, useState } from 'react';
 import { Download, FileSpreadsheet, FileText, Landmark, Receipt } from 'lucide-react';
 import { apiGet, apiPost, downloadAuthPostFile } from '../lib/api';
 import { fmtMoney } from '../lib/format';
+import { useMeta } from '../lib/meta';
 import { useToast } from '../lib/toast';
 import { ActionButton, PageHeader, SectionCard, StatTile, StatusBadge } from '../ui/kit';
 
 export function FinanceExtras() {
   const toast = useToast();
+  const { hasPerm } = useMeta();
+  const mayVat = hasPerm('finance.vat201_consolidated');
   const [vat, setVat] = useState<{ boxes?: Record<string, number>; trn?: string } | null>(null);
   const [pint, setPint] = useState<{ readiness?: { message?: string; level?: string; providerName?: string }; invoices?: Array<{ id: number; invoice_no: string; total: number; status: string }> } | null>(null);
 
   useEffect(() => {
     Promise.all([
-      apiGet<typeof vat>('/api/finance/vat201').catch(() => null),
+      mayVat ? apiGet<typeof vat>('/api/finance/vat201').catch(() => null) : null,
       apiGet<typeof pint>('/api/finance/pint-ae').catch(() => null),
     ]).then(([v, p]) => {
       if (v) setVat(v);
       if (p) setPint(p);
     });
-  }, []);
+  }, [mayVat]);
 
   async function downloadInvoiceXml(invoiceId: number, invoiceNo: string) {
     try {

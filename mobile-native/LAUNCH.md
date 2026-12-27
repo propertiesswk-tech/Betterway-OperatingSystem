@@ -20,9 +20,9 @@ Team chat, client WhatsApp messages, and voice and video calling live in the sta
 
 ## 2. Permissions & Play Console Declarations
 
-- `CAMERA`: Reception QR check-in, multi-page document scan to PDF, and photos added to cases, tasks and enquiries.
+- `CAMERA`: Live photo and reception code at check-in, live photo on arrival at a visit, multi-page document scan to PDF, and photos added to cases, tasks and enquiries.
 - `RECORD_AUDIO` / `MODIFY_AUDIO_SETTINGS` / `BLUETOOTH_CONNECT`: Voice messages and calls, started by the user.
-- `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`: Foreground geofence verification at office check-in and GPS-pinned field visits (no background location permission requested in store builds).
+- `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`: Location at check-in and check-out, and on visits the person starts (no background location permission requested in store builds).
 - `USE_BIOMETRIC` / `USE_FINGERPRINT`: App unlock and biometric confirmation for Dual-Owner approvals.
 - `POST_NOTIFICATIONS`: Approvals, bank case handoffs, task assignments, and attendance alerts.
 - `USE_FULL_SCREEN_INTENT`, `MANAGE_OWN_CALLS` & `FOREGROUND_SERVICE_*` (phone call, microphone, camera): Declared under Play Console calling category for native LiveKit / CallKit voice and video bridges.
@@ -50,7 +50,7 @@ Use `--profile preview` to generate an installable APK for internal QA across Ow
 - Sign in as a **Management** account (Team Manager / Operations Manager / Office Admin): verify `Today`, `Pipeline`, `Tasks`, and `Team` tabs.
 - Sign in as an **Advisor / Staff** account: verify `Today`, `Pipeline`, `Tasks`, and `Me` tabs, *All desks*, *Calls*, leave requests, Advisor Desk CRUD, Mortgage Academy quiz submission, and all 12 UAE CBUAE calculators.
 - Verify the update banner, and that *Privacy policy* and *Terms and copyright* open from *Me*.
-- Declare the same data in Play Console as in `https://os.betterwaymortgages.ae/privacy`: name and work email, precise location while the app is in use (check-in and field visits, GPS points kept 90 days), photos and files the user adds, voice messages, and the notification token. Encrypted in transit, never sold, not used for ads.
+- Declare the same data in Play Console as in `https://os.betterwaymortgages.ae/privacy`: name and work email, precise location while the app is in use (check-in, check-out and visits, kept 90 days), live photos at check-in and on arrival (kept 90 days), photos and files the user adds, voice messages, and the notification token. Encrypted in transit, never sold, not used for ads.
 
 ## 6. iPhone & iPad Access (Safari PWA)
 

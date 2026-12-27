@@ -1,10 +1,10 @@
 import crypto from 'node:crypto'
 import type { FastifyPluginAsync } from 'fastify'
 import { sendNotification } from 'web-push'
-import { q } from '../db'
+import { isDemoWorkspace, q } from '../db'
 import { registerNotificationPushHook } from '../notify'
 import { hasLiveAck } from '../lib/pg-pubsub'
-import { safeFetch } from '../lib/net-guard'
+import { outsideFetch, safeFetch } from '../lib/net-guard'
 import { decryptSecret, getSetting } from '../settings'
 import { bad, nowIso, safeJson } from '../util'
 import { body } from './helpers'
@@ -22,7 +22,7 @@ async function getGcpMetadataFcmToken(): Promise<string> {
   if (cachedFcmToken && cachedFcmToken.clientEmail === '__gcp_metadata__' && cachedFcmToken.expiresAt > Date.now() + 60_000) {
     return cachedFcmToken.token
   }
-  const res = await fetch(
+  const res = await outsideFetch(
     'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token?scopes=https://www.googleapis.com/auth/firebase.messaging',
     {
       headers: { 'Metadata-Flavor': 'Google' },
@@ -93,6 +93,8 @@ export async function dispatchPushWithLiveDedup(
     extraData?: Record<string, string>
   },
 ): Promise<{ skipped: boolean; reason?: string; configured: boolean; delivered: number; targets: number }> {
+  // Notices of the demo account stay on its own screens; phones get nothing.
+  if (isDemoWorkspace()) return { skipped: true, reason: 'demo', configured: false, delivered: 0, targets: 0 }
   if (hasLiveAck(userId, payload.liveKey)) {
     return { skipped: true, reason: 'live_ack_deduplicated', configured: true, delivered: 0, targets: 0 }
   }

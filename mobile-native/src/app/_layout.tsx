@@ -11,6 +11,7 @@ import { LockScreen, PrivacyCover } from '@/components/lock-screen';
 import { NotificationPopup } from '@/components/notification-popup';
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { useAutoUpdate } from '@/lib/auto-update';
 import { CALL_ANSWER, CALL_DECLINE, CHAT_READ, CHAT_REPLY, isActiveThread } from '@/lib/chat-notify'; // also registers the chat reply task
 import '@/lib/geofence'; // registers the background geofence task before the OS can fire it
 import '@/lib/calls/globals'; // LiveKit WebRTC globals + system call UI listeners, before anything rings
@@ -48,8 +49,9 @@ if (Platform.OS !== 'web') {
 }
 
 function Gate() {
-  const { status, locked, user } = useAuth();
+  const { status, locked, user, session } = useAuth();
   const t = useTheme();
+  useAutoUpdate();
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const fontsReady = fontsLoaded || Boolean(fontError);
 
@@ -156,7 +158,7 @@ function Gate() {
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack key={session} screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={status === 'signedIn'}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>

@@ -192,11 +192,13 @@ const absUrl = (u: string | null | undefined) =>
 export function Avatar({ name, initials, url, size = 40, online }: { name?: string; initials?: string; url?: string | null; size?: number; online?: boolean }) {
   const t = useTheme();
   const src = absUrl(url);
+  // A photo that was just replaced on another device is gone: the letters stand in until the new one is known.
+  const [gone, setGone] = useState<string | null>(null);
   const letters = (initials || (name || '?').split(' ').map((p) => p[0]).slice(0, 2).join('')).toUpperCase();
   return (
     <View style={{ width: size, height: size }}>
-      {src ? (
-        <Image source={src} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.surfaceAlt }} contentFit="cover" transition={150} />
+      {src && src !== gone ? (
+        <Image source={src} onError={() => setGone(src)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.surfaceAlt }} contentFit="cover" transition={150} />
       ) : (
         <LinearGradient
           colors={[Brand.teal, Brand.emerald]}
@@ -379,6 +381,7 @@ export function Field({ label, error, ...props }: TextInputProps & { label: stri
     <View style={{ gap: 6 }}>
       <Txt variant="field">{label}</Txt>
       <TextInput
+        accessibilityLabel={label}
         placeholderTextColor={t.textFaint}
         {...props}
         onFocus={(e) => {
@@ -436,8 +439,8 @@ export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: (
       style={[styles.errorBanner, { backgroundColor: `${t.danger}14`, borderColor: `${t.danger}40` }]}>
       <Icon name="warning" size={16} color={t.danger} />
       <Txt variant="caption" style={{ flex: 1, color: t.danger }}>
-        {message}
-        {onRetry ? '  Tap to retry.' : ''}
+        {onRetry && !/[.!?…]$/.test(message) ? `${message}.` : message}
+        {onRetry ? ' Tap to retry.' : ''}
       </Txt>
     </Pressable>
   );

@@ -12,7 +12,7 @@ This software belongs to the company and is not open source. See [LICENSE](LICEN
 | **Live address** | `https://os.betterwaymortgages.ae`; Betterway Hub for clients and partners `https://hub.betterwaymortgages.ae`; public website `https://betterwaymortgages.ae` |
 | **Live hosting** | **Google Cloud Run** behind **Cloudflare**. Every change merged to `main` goes live by itself once the checks pass. See [docs/DEPLOY-CLOUDRUN.md](docs/DEPLOY-CLOUDRUN.md) |
 | **Other hosting (prepared, not in use)** | AWS Lightsail / EC2 with Docker Compose ([docs/DEPLOY-LIGHTSAIL.md](docs/DEPLOY-LIGHTSAIL.md)); AWS ECS Fargate ([docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md)) |
-| **Phone apps** | **Betterway OS** (`mobile-native/`, `com.betterwaymortgages.os`, 4.15.0 build 68) and **Betterway Inside** (`mobile-inside/`, `com.betterwaymortgages.inside`, 1.3.6 build 15) for Android. iPhone and iPad use the web app from Safari. See [docs/MOBILE-APP.md](docs/MOBILE-APP.md) |
+| **Phone apps** | **Betterway OS** (`mobile-native/`, `com.betterwaymortgages.os`, 4.16.0 build 69) and **Betterway Inside** (`mobile-inside/`, `com.betterwaymortgages.inside`, 1.4.0 build 16) for Android. iPhone and iPad use the web app from Safari. See [docs/MOBILE-APP.md](docs/MOBILE-APP.md) |
 
 ---
 
@@ -30,14 +30,14 @@ npm start                         # runs the built version on http://0.0.0.0:808
 Tests:
 
 ```bash
-npm test                          # all 43 test suites (same as npm run test:all)
+npm test                          # all 56 test suites (same as npm run test:all)
 npm run test:audit                # only the check for other companies' names and dead paths
 npm run test:e2e                  # browser test of the web app
 RUN_PLAYWRIGHT=1 npm test         # all suites, then both browser tests
 npx tsx tests/hr-desk.ts          # one suite on its own
 ```
 
-The list of all suites is in `tests/run-all.mjs`. CI (`.github/workflows/ci.yml`) runs a shorter list: the 17 suites in `tests/run-all.sh`, the browser test, and the database suites on PostgreSQL 16. Run `npm test` before you merge, because CI does not cover the other suites.
+The list of all suites is in `tests/run-all.mjs`. CI (`.github/workflows/ci.yml`) runs a shorter list: the 19 suites in `tests/run-all.sh`, the browser test, and the database suites on PostgreSQL 16. Run `npm test` before you merge, because CI does not cover the other suites.
 
 > **First passwords in production:** `src/server/seed.ts` never sets a shared default password when `NODE_ENV=production`. Set `BW_DEFAULT_STAFF_PASSWORD` (12 or more characters) or one password per role (`OWNER_PASSWORD`, `OWNER2_PASSWORD`, `ADMIN_PASSWORD` and so on), or let the first start create a one-time password for each new account. One-time passwords are printed once in the server log and must be changed at first sign-in. These variables are read only when an account is first created.
 
@@ -51,7 +51,7 @@ What each desk is for is in [docs/SIDEBAR-GUIDE.md](docs/SIDEBAR-GUIDE.md).
 - **Leads & Mortgage Cases** (`/pipeline`, `/case-groups`, `/crm`, `/enquiries`, `/assign-work`, `/team-leads`, `/calling-lists`, `/mortgage-desk`, `/statement-check`, `/bank-forms`, `/coordinator` and the record lists for valuations, final offers, NOCs, cheques and transfers): the 12 stages from `01` Enquiry to `12` Client Care, with the CBUAE eligibility check, 1 to 3 bank proposals, bank statement checks and case logins with co-applicants. A *Case Group* brings together the people of one case, with updates and follow-ups.
 - **Enquiries** (`/enquiries`): everything people send from the website, live chat, the Hub, partners and the client portal, answered from one list. The team is alerted at once and again after one hour without an answer.
 - **Company Operations** (`/decisions`, `/owner-suite`, `/dashboard`, `/reports`, `/calendar`, `/meetings`, `/partners`, `/website-studio`, `/recycle-bin`): approvals by both Co-Owners, reports, partners, the public website and delete requests.
-- **HR & Team** (`/team`, `/hr-desk`, `/company-vault`, `/attendance-sheet`, `/pay-salaries`, `/reception-qr`, `/digital-cards`, `/warnings`, `/field-duty`, `/academy`): staff files, leave, salary certificates, the monthly attendance sheet, salaries paid from it with payslips and the WPS `.SIF` bank file, reception check-in, field visits, business cards and the Mortgage Academy.
+- **HR & Team** (`/team`, `/hr-desk`, `/company-vault`, `/attendance-sheet`, `/pay-salaries`, `/check-ins`, `/reception-qr`, `/digital-cards`, `/warnings`, `/field-duty`, `/academy`): staff files, leave, salary certificates, the monthly attendance sheet, salaries paid from it with payslips and the WPS `.SIF` bank file, check-ins and visits with a live photo that a manager can approve (`/check-in`, `/check-ins`), the reception code, business cards and the Mortgage Academy.
 - **Accounts & Compliance** (`/expenses`, `/commissions`, `/invoice-designer`, `/finance/bank-import`, `/finance/year-end`, `/compliance`): VAT invoices, commission splits, bank matching, VAT 201 and KYC / AML / goAML records.
 - **Tools** (`/studio`, `/word-studio`, `/document-tools`, `/calculators`, `/translator`, `/ai`): 40 built-in document templates, PDF and picture-to-text tools that run on our own server, 12 calculators and an AI assistant that hides client details.
 - **Betterway Inside** (`/inside` and `mobile-inside/`): team chat, voice and video calls between colleagues, a record of client calls and WhatsApp messages (sent from the person's own phone), and the masked Client Vault.

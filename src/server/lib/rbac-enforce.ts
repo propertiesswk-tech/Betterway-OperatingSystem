@@ -124,6 +124,13 @@ export function resolveRequiredApiPermission(
     pathOnly === '/api/v1/attendance/hikvision' ||
     pathOnly === '/api/v1/attendance/checkin' ||
     pathOnly === '/api/v1/attendance/qr-terminal' ||
+    // The photo of a check-in, its approval and the office internet: each checks who is asking.
+    pathOnly === '/api/v1/attendance/photo-task' ||
+    matchPrefix(pathOnly, '/api/v1/attendance/photo') ||
+    matchPrefix(pathOnly, '/api/v1/attendance/approvals') ||
+    pathOnly === '/api/v1/attendance/office-network' ||
+    // One visit and its check, and a call for help, which nobody is ever refused.
+    /^\/api\/field-gps\/(\d+(\/(review|sos))?|sos)$/.test(pathOnly) ||
     pathOnly === '/api/v1/rates/cron-sync' ||
     pathOnly === '/api/v1/case-logins/bank-mail-webhook' ||
     matchPrefix(pathOnly, '/api/push') ||
@@ -171,7 +178,6 @@ export function resolveRequiredApiPermission(
     pathOnly === '/api/v1/dashboard' ||
     matchPrefix(pathOnly, '/api/v1/tasks') ||
     pathOnly === '/api/v1/offline-sync' ||
-    pathOnly === '/api/reception-qr/punch' ||
     pathOnly === '/api/inside/bootstrap' ||
     pathOnly === '/api/inside/live-ack' ||
     pathOnly === '/api/inside/stream' ||
@@ -188,6 +194,8 @@ export function resolveRequiredApiPermission(
     // Everyone sees and saves the business cards and posts and changes their own; the handler refuses clients,
     // partners and changes to somebody else's card.
     matchPrefix(pathOnly, '/api/v1/brand-kit') ||
+    // Everyone changes their own photo; HR, the Office Admin and the Owners also others. The handler decides.
+    matchPrefix(pathOnly, '/api/v1/staff-photo') ||
     (pathOnly === '/api/team' && method === 'GET') ||
     (pathOnly === '/api/v1/rates/live' && method === 'GET') ||
     (pathOnly === '/api/integrations/ai-omni' && method === 'GET')
@@ -431,7 +439,7 @@ export function resolveRequiredApiPermission(
   ) {
     return 'governance.rbac_audit_manage'
   }
-  if (matchPrefix(pathOnly, '/api/admin') || pathOnly === '/api/settings') {
+  if (matchPrefix(pathOnly, '/api/admin') || matchPrefix(pathOnly, '/api/demo-account') || pathOnly === '/api/settings') {
     return 'governance.admin_console'
   }
 

@@ -149,7 +149,7 @@ export const finance: EntityDef[] = [
     fields: [
       T('invoice_no', 'Document no.', { readonly: true, list: true, search: true, section: 'Document' }),
       T('permanent_ref', 'Permanent Ref #', { list: true, search: true }),
-      S('invoice_type', 'Billing Category', ['BANK_DSA', 'ADVISORY_FEE', 'PARTNER_BILL', 'CREDIT_NOTE'], {
+      S('invoice_type', 'Billing Category', [{ value: 'BANK_DSA', label: 'Bank commission' }, { value: 'ADVISORY_FEE', label: 'Advisory fee' }, { value: 'PARTNER_BILL', label: 'Partner bill' }, { value: 'CREDIT_NOTE', label: 'Credit note' }], {
         required: true,
         default: 'BANK_DSA',
         list: true,
@@ -175,7 +175,7 @@ export const finance: EntityDef[] = [
       S('status', 'Status', ['Draft', 'Posted', 'Partially paid', 'Paid', 'Void'], {
         default: 'Draft',
         list: true,
-        readonly: true,
+        help: 'Posted means sent. Paid and partially paid follow by themselves from the receipts and payments.',
       }),
       M('subtotal', 'Subtotal', { computed: true }),
       M('vat_total', 'VAT', { computed: true }),
@@ -185,7 +185,7 @@ export const finance: EntityDef[] = [
       M('base_total', 'Total (AED)', { computed: true }),
       R('bank_account_id', 'Remit to bank account', 'bank_accounts'),
       R('journal_id', 'Journal', 'journal_entries', { readonly: true }),
-      T('void_reason', 'Void reason', { readonly: true }),
+      T('void_reason', 'Void reason', { help: 'Needed when the status is Void' }),
       S('einvoice_status', 'UAE e-invoice (PINT AE)', ['', 'Not sent', 'Submitted', 'Accepted', 'Rejected'], { readonly: true }),
       T('einvoice_ref', 'E-invoice reference', { readonly: true }),
       DT('einvoice_at', 'E-invoice sent at', { readonly: true }),
@@ -258,7 +258,7 @@ export const finance: EntityDef[] = [
       S('status', 'Status', ['Draft', 'Posted', 'Partially paid', 'Paid', 'Void'], {
         default: 'Draft',
         list: true,
-        readonly: true,
+        help: 'Posted means sent. Paid and partially paid follow by themselves from the receipts and payments.',
       }),
       M('subtotal', 'Subtotal', { computed: true }),
       M('vat_total', 'VAT', { computed: true }),
@@ -271,7 +271,7 @@ export const finance: EntityDef[] = [
         readonly: true,
       }),
       R('journal_id', 'Journal', 'journal_entries', { readonly: true }),
-      T('void_reason', 'Void reason', { readonly: true }),
+      T('void_reason', 'Void reason', { help: 'Needed when the status is Void' }),
       TA('notes', 'Notes'),
     ],
     defaultSort: { field: 'id', dir: 'desc' },
@@ -325,7 +325,7 @@ export const finance: EntityDef[] = [
       M('allocated', 'Allocated', { computed: true }),
       M('unallocated', 'Unallocated', { computed: true, list: true }),
       T('reference', 'Bank reference', { list: true }),
-      S('status', 'Status', ['Draft', 'Posted', 'Void'], { default: 'Draft', list: true, readonly: true }),
+      S('status', 'Status', ['Draft', 'Posted', 'Void'], { default: 'Posted', list: true, help: 'Posted counts in the figures. Draft and Void do not.' }),
       R('journal_id', 'Journal', 'journal_entries', { readonly: true }),
       TA('notes', 'Notes'),
     ],
@@ -370,7 +370,7 @@ export const finance: EntityDef[] = [
       M('allocated', 'Allocated', { computed: true }),
       M('unallocated', 'Unallocated', { computed: true }),
       T('reference', 'Bank reference', { list: true }),
-      S('status', 'Status', ['Draft', 'Posted', 'Void'], { default: 'Draft', list: true, readonly: true }),
+      S('status', 'Status', ['Draft', 'Posted', 'Void'], { default: 'Posted', list: true, help: 'Posted counts in the figures. Draft and Void do not.' }),
       S('approval_status', 'Approval', ['Not required', 'Pending', 'Approved', 'Rejected'], {
         default: 'Not required',
         readonly: true,

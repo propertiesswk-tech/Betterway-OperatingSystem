@@ -99,7 +99,7 @@ export default function CallPeople() {
                 <ListRow
                   title={item.name}
                   subtitle={item.designation || 'Betterway Mortgages'}
-                  left={<Avatar name={item.name} />}
+                  left={<Avatar name={item.name} userId={item.id} />}
                   right={<Icon name={on ? 'checkCircle' : 'circle'} size={24} color={on ? t.brand : t.textFaint} />}
                   onPress={() => toggle(item.id)}
                 />

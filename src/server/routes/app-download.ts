@@ -23,7 +23,11 @@ interface StoredReleaseInfo {
   notes: string
   publishedAt: string
   apkSizeBytes?: number
+  /** Fingerprint of the native parts in this app file. A phone with the same parts gets every change by itself. */
+  runtimeVersion?: string
 }
+
+const runtimeOf = (raw: unknown): string | undefined => /^[a-f0-9]{40,64}$/.exec(String(raw ?? ''))?.[0]
 
 /** The app file of a published version in the private release store. Stays on this server. */
 interface ReleaseSource {
@@ -74,8 +78,8 @@ const CHANNEL_DEFAULTS: Record<
     appName: 'Betterway OS',
     fileName: 'Betterway-OS',
     packageId: 'com.betterwaymortgages.os',
-    defaultVersion: '4.15.0',
-    defaultBuild: 68,
+    defaultVersion: '4.16.0',
+    defaultBuild: 69,
     settingKey: 'release:mobile_latest',
     tag: 'mobile-latest',
     iconUrl: '/brand/betterway-os-ios-icon-3d.png',
@@ -84,8 +88,8 @@ const CHANNEL_DEFAULTS: Record<
     appName: 'Betterway Inside',
     fileName: 'Betterway-Inside',
     packageId: 'com.betterwaymortgages.inside',
-    defaultVersion: '1.3.6',
-    defaultBuild: 15,
+    defaultVersion: '1.4.0',
+    defaultBuild: 16,
     settingKey: 'release:inside_latest',
     tag: 'inside-latest',
     iconUrl: '/brand/betterway-inside-ios-icon-3d.png',
@@ -112,6 +116,7 @@ function readStoredRelease(channel: AppChannel): StoredReleaseInfo | null {
       notes: peopleNotes(r.notes),
       publishedAt: String(r.publishedAt || ''),
       apkSizeBytes: Number(r.apkSizeBytes) > 0 ? Number(r.apkSizeBytes) : undefined,
+      runtimeVersion: runtimeOf(r.runtimeVersion),
     }
   } catch {
     return null
@@ -157,6 +162,7 @@ async function latestSource(channel: AppChannel): Promise<ReleaseSource | null> 
             notes: peopleNotes(data.body),
             publishedAt: String(data.published_at || '').slice(0, 60),
             apkSizeBytes: Number(apk.size) > 0 ? Number(apk.size) : undefined,
+            runtimeVersion: runtimeOf(/native parts ([a-f0-9]{40,64})/.exec(String(data.body ?? ''))?.[1]),
           },
         }
       }
@@ -198,7 +204,7 @@ async function appFileFor(channel: AppChannel): Promise<AppFile | null> {
   return job
 }
 
-const webhookSecret = () =>
+export const webhookSecret = () =>
   (process.env.BW_CMS_REVALIDATE_SECRET || '').trim() ||
   (process.env.BW_INTAKE_HMAC_SECRET || '').trim() ||
   (process.env.INTAKE_HMAC_SECRET || '').trim() ||
@@ -228,6 +234,16 @@ function verifyReleaseWebhookOrOwner(req: FastifyRequest): { ok: true } | { ok: 
   return { ok: true }
 }
 
+/**
+ * Does this phone need a new app file? Only when the newest one has other native parts than the phone: every other
+ * change reaches it by itself (routes/app-updates.ts). Older apps do not name their parts; there the build decides.
+ */
+export function needsNewAppFile(req: FastifyRequest, build: number, latestBuild: number, latestRuntime: string | undefined): boolean {
+  if (build > latestBuild) return false
+  const own = runtimeOf(req.headers['x-bw-app-runtime'])
+  return own && latestRuntime ? own !== latestRuntime : build < latestBuild
+}
+
 async function resolveLatestRelease(channel: AppChannel): Promise<StoredReleaseInfo | null> {
   return readStoredRelease(channel) ?? (await latestSource(channel))?.info ?? null
 }
@@ -236,13 +252,13 @@ async function resolveLatestRelease(channel: AppChannel): Promise<StoredReleaseI
  * The latest Betterway OS phone release: BW_APP_VERSION / BW_APP_BUILD when set, else the published
  * `mobile-latest` release, else the built-in defaults. The download page and the phone's update check share it.
  */
-export async function latestMobileAppRelease(): Promise<{ version: string; build: number; notes: string }> {
+export async function latestMobileAppRelease(): Promise<{ version: string; build: number; notes: string; runtimeVersion?: string }> {
   const meta = CHANNEL_DEFAULTS.mobile
   const resolved = await resolveLatestRelease('mobile')
   const version = (process.env.BW_APP_VERSION?.trim() || resolved?.version || meta.defaultVersion).trim()
   const parsed = Number(process.env.BW_APP_BUILD?.trim() || resolved?.build || meta.defaultBuild)
   const build = Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : meta.defaultBuild
-  return { version, build, notes: releaseNotesFor('mobile', version, resolved?.notes) }
+  return { version, build, notes: releaseNotesFor('mobile', version, resolved?.notes), runtimeVersion: resolved?.runtimeVersion }
 }
 
 export const appDownloadRoutes: FastifyPluginAsync = async app => {
@@ -304,6 +320,7 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
       notes: peopleNotes(body.notes),
       publishedAt: String(body.publishedAt ?? nowIso()).trim().slice(0, 60) || nowIso(),
       apkSizeBytes: Number.isFinite(size) && size > 0 ? Math.trunc(size) : undefined,
+      runtimeVersion: runtimeOf(body.runtimeVersion),
     }
     saveRelease(channel, release)
     return { ok: true, currentLatestOnly: true, packageId: meta.packageId, iconUrl: meta.iconUrl, release: { ...release, notes: releaseNotesFor(channel, release.version, release.notes) } }
@@ -353,12 +370,13 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
   app.post('/api/v1/public/inside-release', handleReleaseWebhook('inside'))
   app.put('/api/v1/public/inside-release/file', { bodyLimit: 200 * 1024 * 1024 }, handleFileUpload('inside'))
 
-  app.get('/api/inside/update-status', async () => {
+  app.get('/api/inside/update-status', async req => {
     const resolved = await resolveLatestRelease('inside')
     const base = safePublicBaseUrl()
     const meta = CHANNEL_DEFAULTS.inside
     const latestVersion = (process.env.BW_INSIDE_VERSION || '').trim() || resolved?.version || meta.defaultVersion
     const latestBuild = Number((process.env.BW_INSIDE_BUILD || '').trim() || resolved?.build || meta.defaultBuild)
+    const build = Number(req.headers['x-bw-app-build'])
     return {
       ok: true,
       currentLatestOnly: true,
@@ -367,7 +385,8 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
       latestVersion,
       latestBuild,
       minSupportedVersion: meta.defaultVersion,
-      updateAvailable: false,
+      // Asked only of an app that says which native parts it has: everything else arrives by itself.
+      updateAvailable: build > 0 && needsNewAppFile(req, build, latestBuild, resolved?.runtimeVersion),
       forceReload: false,
       downloadUrl: `${base}/api/public/inside/apk`,
       releaseNotes: releaseNotesFor('inside', latestVersion, resolved?.notes),

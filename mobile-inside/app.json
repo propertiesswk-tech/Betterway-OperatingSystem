@@ -2,7 +2,7 @@
   "expo": {
     "name": "Betterway Inside",
     "slug": "betterway-inside",
-    "version": "1.3.6",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "betterwayinside",
@@ -11,7 +11,7 @@
     "primaryColor": "#0E6954",
     "android": {
       "package": "com.betterwaymortgages.inside",
-      "versionCode": 15,
+      "versionCode": 16,
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
@@ -55,6 +55,13 @@
       "expo-router",
       "expo-secure-store",
       "expo-local-authentication",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose your profile photo.",
+          "cameraPermission": "Take your profile photo and make video calls on Betterway Inside."
+        }
+      ],
       [
         "expo-splash-screen",
         {

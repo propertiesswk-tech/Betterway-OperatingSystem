@@ -11,7 +11,7 @@ import { parseSse } from './sse';
  * `BwLiveService` or wakes the JS bridge in the background) and reconnects cleanly on foreground resume.
  */
 export type LiveEvent = {
-  event: 'chat' | 'notification' | 'notify' | 'pbx' | 'inside' | 'ready';
+  event: 'chat' | 'notification' | 'notify' | 'pbx' | 'inside' | 'data' | 'ready';
   data: any;
 };
 

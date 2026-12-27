@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { ArrowLeft, CheckCircle2, Clock, Printer, QrCode, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Clock, IdCard, Printer, QrCode, RefreshCw } from 'lucide-react';
 import { getDutyScheduleForDate, UAE_OFFICE_HOURS_DISPLAY } from '@shared/uae-company-standards';
 import { BwLogo } from '../components/BwBrand';
 import { apiGet, apiPost } from '../lib/api';
@@ -9,19 +9,19 @@ import { extractErrorMessage } from '../lib/http-messages';
 import { fmtDubaiClock } from '../lib/format';
 import { ActionButton, CorporateFooterBar, SectionCard } from '../ui/kit';
 import { NoticePanel } from '../components/NoticePanel';
+import { CodeScanner } from '../components/staff/LiveCamera';
 import { useMeta } from '../lib/meta';
 
 export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) {
   const { authenticated, isOwner, bwRole } = useMeta();
   const canShowCode = authenticated && (isOwner || ['OFFICE_ADMIN', 'HR_MANAGER', 'OPERATIONS_MANAGER'].includes(String(bwRole)));
-  const [busy, setBusy] = useState(false);
-  const [tokenData, setTokenData] = useState<{ token?: string; ttlSeconds?: number } | null>(null);
+  const [params] = useSearchParams();
+  const [scan, setScan] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [portalQrUrl, setPortalQrUrl] = useState<string>('');
   const [clock, setClock] = useState(() => fmtDubaiClock());
   const [punchResult, setPunchResult] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [manualCode, setManualCode] = useState('');
   const dutyToday = getDutyScheduleForDate(new Date());
 
   // Runs every few seconds by itself, so it leaves a message about a check-in on the screen.
@@ -29,7 +29,6 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
   const refreshToken = useCallback(async () => {
     try {
       const res = await apiGet<{ ok?: boolean; token?: string; ttlSeconds?: number }>('/api/reception-qr/token');
-      setTokenData(res);
       if (res?.token) {
         const url = await QRCode.toDataURL(res.token, {
           width: 240,
@@ -40,7 +39,6 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
       }
       setCodeErr(null);
     } catch (error) {
-      setTokenData(null);
       setQrDataUrl('');
       setCodeErr(extractErrorMessage(error, 'The reception code could not be loaded. Check the connection.'));
     }
@@ -65,45 +63,21 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
     };
   }, [refreshToken, canShowCode]);
 
-  async function punchIn(e: React.FormEvent) {
-    e.preventDefault();
+  /** The badge on a colleague's phone, for somebody whose camera or location does not work. */
+  async function readBadge(code: string) {
+    setScan(false);
     setErr(null);
-    const token = manualCode.trim() || tokenData?.token || '';
-    if (!token) {
-      setErr('The reception code is not ready yet. Try again in a moment.');
-      return;
-    }
+    setPunchResult(null);
     try {
-      const res = await apiPost<{ dubaiTimeStr?: string }>('/api/reception-qr/punch', { token });
-      setPunchResult(`Your check-in was recorded at ${res?.dubaiTimeStr || clock.time}.`);
-      setManualCode('');
-      refreshToken();
+      const res = await apiPost<{ dubaiTimeStr?: string; personName?: string }>('/api/v1/attendance/checkin', { qrToken: code });
+      setPunchResult(`${res.personName} is checked in at ${res?.dubaiTimeStr || clock.time}.`);
     } catch (error) {
-      setErr(extractErrorMessage(error, 'Your check-in was not recorded'));
+      setErr(extractErrorMessage(error, 'The badge could not be read'));
     }
   }
 
-  /** Someone who scanned the printed poster with a phone camera: the phone's location shows they are at the office. */
-  async function punchFromPoster() {
-    setErr(null);
-    setBusy(true);
-    try {
-      const pos = await new Promise<GeolocationPosition | null>((resolve) =>
-        navigator.geolocation
-          ? navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), { enableHighAccuracy: true, timeout: 15_000 })
-          : resolve(null),
-      );
-      const res = await apiPost<{ dubaiTimeStr?: string }>('/api/v1/attendance/checkin', {
-        qrToken: 'BW-POSTER:reception',
-        ...(pos ? { latitude: pos.coords.latitude, longitude: pos.coords.longitude } : {}),
-      });
-      setPunchResult(`Your check-in was recorded at ${res?.dubaiTimeStr || clock.time}.`);
-    } catch (error) {
-      setErr(extractErrorMessage(error, 'Your check-in was not recorded'));
-    } finally {
-      setBusy(false);
-    }
-  }
+  // The printed poster leads here: staff go on to the check-in page, clients to their portal.
+  if (authenticated && (!canShowCode || params.has('poster'))) return <Navigate to="/check-in?poster=1" replace />;
 
   if (!canShowCode) {
     return (
@@ -112,23 +86,13 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
           <BwLogo variant="master" style={{ height: 30 }} />
           <SectionCard title="Welcome to Betterway Mortgages" subtitle={`${clock.weekday}, ${clock.date} · ${clock.time}`}>
             <div className="space-y-3 text-sm">
-              {err && <NoticePanel tone="warn" title="Not recorded" message={err} />}
-              {punchResult && <NoticePanel tone="success" title="Checked in" message={punchResult} />}
-              {authenticated ? (
-                <ActionButton variant="primary" size="md" className="w-full" disabled={busy} icon={<CheckCircle2 className="w-4 h-4" />} onClick={() => void punchFromPoster()}>
-                  {busy ? 'Checking your location…' : 'Check in at the office'}
-                </ActionButton>
-              ) : (
-                <>
-                  <p>Please tell our reception team that you have arrived.</p>
-                  <Link to="/portal" className="block">
-                    <ActionButton variant="primary" size="md" className="w-full">I am a client: open my portal</ActionButton>
-                  </Link>
-                  <Link to="/login" className="block">
-                    <ActionButton variant="secondary" size="md" className="w-full">I work here: sign in</ActionButton>
-                  </Link>
-                </>
-              )}
+              <p>Please tell our reception team that you have arrived.</p>
+              <Link to="/portal" className="block">
+                <ActionButton variant="primary" size="md" className="w-full">I am a client: open my portal</ActionButton>
+              </Link>
+              <Link to="/login" className="block">
+                <ActionButton variant="secondary" size="md" className="w-full">I work here: sign in</ActionButton>
+              </Link>
             </div>
           </SectionCard>
           <CorporateFooterBar />
@@ -193,23 +157,18 @@ export function ReceptionQrPage({ kioskMode = false }: { kioskMode?: boolean }) 
                 </span>
               </div>
               <p className="text-xs text-[var(--bwos-muted,#516075)]">
-                Scan this code with the Betterway app. The button below records the person signed in on this screen.
+                Scan this code in the Betterway app or on the Check In page. It works once for each person, together with their photo and location.
               </p>
               {codeErr && <NoticePanel tone="warn" title="The code is not available" message={codeErr} />}
               {err && <NoticePanel tone="warn" title="Not recorded" message={err} />}
               {punchResult && <NoticePanel tone="success" title="Checked in" message={punchResult} />}
-              <form onSubmit={punchIn} className="flex gap-2">
-                <input
-                  type="text"
-                  value={manualCode}
-                  onChange={(e) => setManualCode(e.target.value)}
-                  placeholder={tokenData?.token ? 'Code ready' : 'Enter the reception code'}
-                  className="flex-1 h-10 px-3 rounded-xl text-xs font-mono bg-[var(--bwos-surface-2,#F6F4EF)] border border-[var(--bwos-border,rgba(7,14,26,0.14))]"
-                />
-                <ActionButton type="submit" variant="primary" size="sm" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
-                  Check In
+              {scan ? (
+                <CodeScanner onCode={(code) => void readBadge(code)} onClose={() => setScan(false)} onError={setErr} />
+              ) : (
+                <ActionButton size="sm" icon={<IdCard className="w-3.5 h-3.5" />} onClick={() => setScan(true)}>
+                  Scan a colleague’s badge
                 </ActionButton>
-              </form>
+              )}
 
               {portalQrUrl && (
                 <div className="pt-2 border-t border-[var(--bwos-border,rgba(7,14,26,0.1))] flex items-center gap-3 text-xs">
