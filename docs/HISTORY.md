@@ -6,6 +6,12 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Check in without a photo on the office Wi-Fi, and no more messages about updates:**
+  - **Check In** (web and app): on the office internet there is one button, *Check in*. No photo is asked. The person's own phone or browser and a location near the office are still needed. Without the office internet, outside the office and on visits the live photo stays.
+  - **Older apps** (before 4.16.0) count on the office internet too, as long as the person has no known phone yet. The record says *with an older app*.
+  - **Updates:** neither app asks people to install a new file any more, also not the versions installed long ago, because the server no longer tells them to. Small changes still arrive by themselves. The *Apps* screen names a newer file without asking for it.
+  - **Environment variables:** `BW_MOBILE_MIN_BUILD` lost its built-in value 49, and `BW_INSIDE_MIN_BUILD` is new. Both are off. Set, they stop a build that must not be used any more.
+  - Tests: `tests/secure-check-in.ts`, `tests/app-updates.ts`, `tests/website-compat.ts`.
 - **The office Wi-Fi is known, and its internet address keeps itself up to date:**
   - *Betterway_Mortgage* and *Betterway_Guest* are both named wherever somebody has to join the office Wi-Fi. Other names under *Branches* replace them.
   - A Wi-Fi name can be copied, so the proof stays the public address the server sees. When an Owner or the Office Admin checks in with the app on their own phone, on the office router and inside the office, the server saves that address and tells the Owners (`learnOfficeNetwork` in `src/server/domain/check-in.ts`). Nobody else can teach it.

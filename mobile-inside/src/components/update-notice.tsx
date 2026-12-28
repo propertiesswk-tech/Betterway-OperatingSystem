@@ -37,8 +37,9 @@ function safeDownloadUrl(raw?: string): string {
 const openDownload = (raw?: string) => void Linking.openURL(safeDownloadUrl(raw)).catch(() => {});
 
 /**
- * A new app file is needed: rare, because small changes arrive by themselves (`lib/auto-update.ts`). One question for
- * each version; after that only the line on the You tab.
+ * Normally this shows nothing: nobody is pushed to update. Small changes arrive by themselves (`lib/auto-update.ts`),
+ * and the server asks only when an Owner stopped an old build with `BW_INSIDE_MIN_BUILD`. Then one question for each
+ * version, and the line on the You tab.
  */
 export function UpdatePrompt() {
   const status = useUpdateStatus();

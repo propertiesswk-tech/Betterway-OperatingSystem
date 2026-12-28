@@ -551,7 +551,7 @@ try {
         headers: { 'x-bw-client': 'native', 'x-bw-app-build': '48', 'x-bw-app-version': '4.0.0' },
       })
       assert.equal(mob48.statusCode, 200)
-      assert.equal(mob48.json().updateRequired, true, 'Legacy build 48 must immediately get updateRequired: true')
+      assert.equal(mob48.json().updateRequired, false, 'nobody is pushed to update, also not with an old app')
       assert.equal(mob48.json().myBuild, 48)
       assert.ok(Number(mob48.json().latestBuild) > 48)
 
@@ -563,7 +563,7 @@ try {
       assert.equal(mobNew.statusCode, 200)
       assert.equal(mobNew.json().updateRequired, false)
 
-      // The update check follows the published release, so the previous build is told to update.
+      // The update check follows the published release. The Apps page names the newer file; nobody is asked.
       const info = (await app.inject({ method: 'GET', url: '/api/public/app/info' })).json()
       const mobPrev = await app.inject({
         method: 'GET',
@@ -572,13 +572,13 @@ try {
       })
       assert.equal(mobPrev.json().latestBuild, info.build, 'update-status must report the same latest build as the download page')
       assert.equal(mobPrev.json().latestVersion, info.version)
-      assert.equal(mobPrev.json().updateRequired, true, 'the previous build must be told to update')
+      assert.deepEqual([mobPrev.json().newerFile, mobPrev.json().updateRequired, mobPrev.json().needsUpdate, mobPrev.json().forceUpdate], [true, false, false, false], 'the previous build is not pushed')
       const mobCurrent = await app.inject({
         method: 'GET',
         url: '/api/v1/mobile/update-status',
         headers: { 'x-bw-client': 'native', 'x-bw-app-build': String(info.build) },
       })
-      assert.equal(mobCurrent.json().updateRequired, false, 'the current build must not be told to update')
+      assert.deepEqual([mobCurrent.json().newerFile, mobCurrent.json().updateRequired], [false, false])
     }
 
     // -----------------------------------------------------------------------

@@ -148,26 +148,28 @@ export const PAGE_GUIDES: PageGuide[] = [
   {
     paths: ['/check-in'],
     title: 'Check In',
-    what: 'Starts and ends your working day. Each check-in has a new photo of you, the place and the phone, so nobody can do it for somebody else.',
+    what: 'Starts and ends your working day. On the office Wi-Fi it is one press. Anywhere else it takes a new photo of you, the place and the phone, so nobody can do it for somebody else.',
     who: 'Everyone.',
     steps: [
-      'Press “Open the camera”. The page asks for a hand sign, for example two fingers. Show it next to your face and take the photo.',
-      'At the office, scan the code on the reception screen, or press “I am at the office” when you are on the office Wi-Fi. It counts at once.',
+      'At the office, join the office Wi-Fi and press “Check in”. No photo is needed, and it counts at once.',
+      'Without the office Wi-Fi, press “Open the camera”. The page asks for a hand sign, for example two fingers. Show it next to your face and take the photo. Then scan the code on the reception screen.',
       'If you start the day at a bank, a client or at home, press “Outside the office”, choose why and write the building. A manager looks at it.',
       'Press “Check out” when you go home.',
     ],
     cases: [
       ['It says “waits for approval”', 'Your time is kept. The page shows the reason. When your manager, HR or an Owner approves it, it counts from the time you sent it.'],
+      ['I use a phone and a computer', 'Check in with the same one every day. Another one counts as a new phone, and a manager has to accept it first.'],
       ['I have a new phone', 'Check in as usual. The first time it waits, and the manager accepts your new phone.'],
       ['My camera or location does not work', 'Press “My badge” and show it at reception. The Office Admin or HR scans it.'],
       ['I am on the office Wi-Fi, but the page says I am not', 'The office got a new internet address. An Owner or the Office Admin presses “This is the office internet” on this page in the office, or checks in there with the phone app. Until then scan the reception code.'],
       ['It says that an app invents my location', 'Switch off the app that changes the location, also in the developer settings of the phone. The managers were told.'],
     ],
     buttons: {
+      'Check in': 'Checks you in at the office, without a photo. | When you are on the office Wi-Fi. | Allow the location, and use your own phone or computer.',
       'Open the camera': 'Opens the camera for one live photo. | | A picture from the gallery does not work.',
       'Take the photo': 'Takes the photo. Your face and the hand sign must be seen.',
       'Take another photo': 'Opens the camera again with a new hand sign.',
-      'I am at the office': 'Checks you in at the office. On the office internet it counts at once, otherwise a manager approves it.',
+      'I am at the office': 'Sends your photo and your place. A manager approves it. | When you are at the office without its Wi-Fi. | On the office Wi-Fi you need no photo, and it counts at once.',
       'Scan the reception code': 'Opens the camera to read the code on the reception screen. | | The code changes every 20 seconds and works once for each person.',
       'Outside the office': 'Opens the form for a day that starts somewhere else.',
       'Send for approval': 'Sends the photo, the place and the reason to your manager. | | It counts only after somebody approves it.',
@@ -183,7 +185,7 @@ export const PAGE_GUIDES: PageGuide[] = [
     what: 'Check-ins and visits that do not count yet, each with its photo, its place and the reason why it waits.',
     who: 'Everyone who leads people: team leaders, managers, HR, the Office Admin and the Owners, each for their own people. Nobody decides about themselves.',
     steps: [
-      'Compare the face and the hand sign with what was asked for.',
+      'Compare the face and the hand sign with what was asked for. A check-in on the office Wi-Fi has no photo.',
       'Read what the system noticed, and open the map to compare the place with what the person wrote.',
       'Press “Approve”, or “Do not accept” and write why. The person is told.',
       'Under “Visits”, open the visit to see the way, the photo on arrival and the times.',
@@ -1314,7 +1316,7 @@ export const PAGE_GUIDES: PageGuide[] = [
   {
     paths: ['/reception-qr*'],
     title: 'Attendance QR',
-    what: 'The code at reception. Staff scan it to check in, together with their live photo. Clients scan the small code to open their portal.',
+    what: 'The code at reception. Staff without the office Wi-Fi scan it to check in, together with their live photo. Clients scan the small code to open their portal.',
     who: 'Owners, the Office Admin and HR open the code. Everyone checks in with it.',
     steps: ['Leave this page open on the reception screen. The code changes every 20 seconds.', 'Staff open Check In, take the photo and scan the code.', 'For somebody whose camera does not work, press “Scan a colleague’s badge”.'],
     cases: [
@@ -1731,7 +1733,7 @@ export const PAGE_GUIDES: PageGuide[] = [
     what: 'Install the two phone apps: Betterway OS for work, Betterway Inside for calls and chat.',
     who: 'Everyone.',
     steps: ['Open this page on your phone.', 'Android: press “Download for Android”, open the file and allow the installation.', 'iPhone: open the page in Safari, press Share, then “Add to Home Screen”.', 'Sign in with the same e-mail and password as on the computer.'],
-    cases: [['Android says the file may be harmful', 'This appears for every app outside the Play Store. Check that the address is download.betterwaymortgages.ae, then allow it.'], ['Do I have to update the app?', 'Small changes arrive by themselves. Only when Android itself needs a new app file, it asks once: press Update. Your data stays.']],
+    cases: [['Android says the file may be harmful', 'This appears for every app outside the Play Store. Check that the address is download.betterwaymortgages.ae, then allow it.'], ['Do I have to update the app?', 'No. Small changes arrive by themselves, and the app does not ask you. A newer file is here when you want it. Your data stays.']],
     buttons: {
       'Download for Android': 'Downloads the newest app for Android phones.',
       'Install page to share': 'Opens the page you can send to a colleague.',

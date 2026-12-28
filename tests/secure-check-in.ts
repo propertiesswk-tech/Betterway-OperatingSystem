@@ -176,6 +176,43 @@ try {
     assert.equal(page.json().waiting, false, page.body)
     fresh(advisor2.id)
 
+    // ---- On the office internet no photo is asked, and everything else still holds ----
+    const WIFI = { action: 'wifi_checkin' }
+    const plain = async (phone = phone2, at = OFFICE) => ({ ...(await phone.proof(at)), photo: undefined, photoToken: undefined })
+    const noPhoto = await phone2.post(IN, { ...WIFI, ...(await plain()) }, LINE)
+    assert.equal(noPhoto.json().waiting, false, noPhoto.body)
+    assert.equal(events(advisor2.id)[0].proof, 'Office internet')
+    assert.equal(onSheet(advisor2.id), 1)
+    fresh(advisor2.id)
+    refused(await phone2.post(IN, { ...WIFI, ...(await plain()) }), 400, /not on the office internet/)
+    waits(await phone2.post(IN, { action: 'gps_checkin', ...(await plain()) }), /No live photo/)
+    fresh(advisor2.id)
+    waits(await phone2.post(IN, { ...WIFI, ...(await plain(phone2, HOME)) }, LINE), /km from the office, although/)
+    fresh(advisor2.id)
+    waits(await phone2.post(IN, { ...WIFI }, LINE), /location was not shared/)
+    fresh(advisor2.id)
+    refused(await phone2.post(IN, { ...WIFI, ...(await plain()), mocked: true }, LINE), 422, /changes your location/)
+    refused(await phone2.post(IN, { action: 'field_checkin', reason: 'Bank meeting', place: 'Emirates NBD, Al Barsha', ...(await plain()) }, LINE), 400, /Take the photo first/)
+    refused(await lent.post(IN, { ...WIFI, ...(await plain(lent)) }, LINE), 403, /belongs to/)
+    waits(await (await testPhone(app, advisor2.headers)).post(IN, { ...WIFI, ...(await plain()) }, LINE), /New phone/)
+    fresh(advisor2.id)
+    // An app from before the phone keys. It counts for somebody without a known phone; for others it is not that phone.
+    const app415 = (build = '68') => ({ ...LINE, headers: { ...advisor2.headers, 'x-bw-client': 'native', 'x-bw-app-build': build } })
+    const oldPunch = { ...WIFI, localIp: '10.255.254.44', ...OFFICE, accuracy_m: 15 }
+    waits(await phone2.post(IN, oldPunch, app415()), /phone is not known/)
+    fresh(advisor2.id)
+    q.run(`DELETE FROM staff_devices WHERE user_id = ?`, advisor2.id)
+    waits(await phone2.post(IN, oldPunch, app415('70')), /phone is not known/)
+    fresh(advisor2.id)
+    waits(await phone2.post(IN, { ...oldPunch, action: 'gps_checkin' }, { headers: app415().headers }), /phone is not known/)
+    fresh(advisor2.id)
+    waits(await phone2.post(IN, oldPunch, { ...LINE, headers: { ...app415().headers, 'sec-fetch-mode': 'cors' } }), /browser is not known/)
+    fresh(advisor2.id)
+    const older = await phone2.post(IN, oldPunch, app415())
+    assert.equal(older.json().waiting, false, older.body)
+    assert.equal(events(advisor2.id)[0].proof, 'Office internet, with an older app')
+    fresh(advisor2.id)
+
     // ---- The office gets a new internet address: the next Owner or Office Admin who checks in there teaches it ----
     const NEW = { remoteAddress: '11.22.33.55' }
     const ROUTER = { network: { wifi: true, ip: '10.255.254.31' } }

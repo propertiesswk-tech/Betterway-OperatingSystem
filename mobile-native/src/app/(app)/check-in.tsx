@@ -11,7 +11,7 @@ import { Badge, Button, Card, ErrorBanner, Field, Row, Skeleton, success, Txt, w
 import { api, ApiError } from '@/lib/api';
 import { type LivePhoto, livePlace, sendWithPhone } from '@/lib/check-in';
 import type { AttendanceToday } from '@/lib/geofence';
-import { FIELD_REASONS, type FieldReason, officeInternetText } from '@/lib/shared/check-in';
+import { FIELD_REASONS, type FieldReason, noPhotoHint, officeInternetText } from '@/lib/shared/check-in';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
@@ -37,7 +37,7 @@ function MyBadge({ onClose }: { onClose: () => void }) {
 
 export default function CheckIn() {
   const t = useTheme();
-  // "Scan" shortcuts open the code scanner as soon as the photo is taken.
+  // "Scan" shortcuts open the code scanner as soon as the photo is taken. On the office Wi-Fi neither is needed.
   const { mode: opened } = useLocalSearchParams<{ mode?: string }>();
   const { data: today, error, reload } = useApi<AttendanceToday>('/attendance/checkin', { pollMs: 45_000, areas: ['attendance'] });
   const [mode, setMode] = useState<Mode>(opened === 'scan' ? 'scan' : '');
@@ -59,7 +59,7 @@ export default function CheckIn() {
         if (needsPlace) throw e;
         return {};
       });
-      const res = await sendWithPhone<{ waiting?: boolean; dubaiTimeStr: string; note?: string; personName?: string }>('/attendance/checkin', { ...body, ...(what === 'out' ? {} : photo), ...at });
+      const res = await sendWithPhone<{ waiting?: boolean; dubaiTimeStr: string; note?: string; personName?: string }>('/attendance/checkin', { ...body, ...(what === 'out' || what === 'wifi' ? {} : photo), ...at });
       success();
       setPhoto(null);
       setMode('');
@@ -133,10 +133,20 @@ export default function CheckIn() {
               </Card>
             ) : null}
 
-            {!inNow ? (
+            {!inNow && office ? (
+              <Card style={{ gap: space.md }}>
+                <Txt variant="h2">You are at the office</Txt>
+                <Txt tone="muted">{officeInternetText(today)}</Txt>
+                <Button title="Check in" icon="building" loading={busy === 'wifi'} disabled={!!busy} onPress={() => void send('wifi', { action: 'wifi_checkin' }, false)} />
+                <Txt variant="caption" tone="muted">Allow the location when you are asked. Use your own phone.</Txt>
+              </Card>
+            ) : null}
+
+            {!inNow && !office ? (
               <>
                 <Card style={{ gap: space.md }}>
                   <Txt variant="h2">1. Your photo</Txt>
+                  {today.officeInternetSaved ? <Txt tone="muted">{noPhotoHint({ ...today, names: today.branch?.wifi_ssid })}</Txt> : null}
                   <LivePhotoStep value={photo} onChange={setPhoto} onError={(m) => say('Your photo', m)} />
                 </Card>
                 <Card style={{ gap: space.md }}>
@@ -149,7 +159,7 @@ export default function CheckIn() {
                     <CodeScanner hint="Point the camera at the code on the reception screen." onClose={() => setMode('')} onCode={(code) => void send('scan', { qrToken: code }, false)} />
                   ) : (
                     <>
-                      <Button title="I am at the office" icon="building" loading={busy === 'office'} disabled={!!busy} onPress={() => void send('office', { action: office ? 'wifi_checkin' : 'gps_checkin' }, !office)} />
+                      <Button title="I am at the office" icon="building" loading={busy === 'office'} disabled={!!busy} onPress={() => void send('office', { action: 'gps_checkin' }, true)} />
                       <Txt variant="caption" tone="muted">
                         {officeInternetText({ ...today, names: today.branch?.wifi_ssid })}
                       </Txt>

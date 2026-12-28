@@ -12,7 +12,7 @@ import type { PhotoTask } from './shared/check-in';
 
 const K_PHONE = 'bw.phoneKey';
 
-/** The key this phone was given with its first photo. It stays in the phone's safe storage and never leaves for a backup. */
+/** The key this phone was given with its first check-in. It stays in the phone's safe storage and never leaves for a backup. */
 async function phoneHeaders(): Promise<Record<string, string>> {
   const key = await secure.get(K_PHONE).catch(() => null);
   return key ? { 'X-BW-Phone': key } : {};
@@ -44,6 +44,8 @@ async function wifiNow(): Promise<{ wifi: boolean; ip?: string } | undefined> {
 
 /** Sends a check-in or a step of a visit, together with the key and the name of this phone. */
 export async function sendWithPhone<T>(path: string, body: Record<string, unknown>): Promise<T> {
+  // On the office Wi-Fi no photo is taken, and the key comes with the task for a photo: ask for it once.
+  if ((await secure.get(K_PHONE).catch(() => undefined)) === null) await newPhotoTask();
   return api<T>(path, { body: { ...body, phoneName: Device.modelName ?? undefined, network: await wifiNow() }, headers: await phoneHeaders() });
 }
 

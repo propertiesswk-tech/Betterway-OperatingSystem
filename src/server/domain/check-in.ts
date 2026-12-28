@@ -1,8 +1,8 @@
 // Check-in that cannot be done for somebody else, from somewhere else, or with an old photo.
 //
-// A check-in counts at once only with all of these: the person's own phone, a live photo with the hand sign the
-// server asked for, and proof of the place that the server sees itself (the office internet, or a fresh reception
-// code together with the live location). Whatever is missing or looks odd is kept with its real time and waits for a
+// On the office internet a check-in counts at once with the person's own phone and its location: the server sees that
+// internet itself, so no photo is asked. Anywhere else it takes the own phone, a live photo with the hand sign the
+// server asked for, and a fresh reception code together with the live location. Whatever is missing or looks odd is kept with its real time and waits for a
 // manager, HR or an Owner. An invented location, somebody else's phone and a used code or photo are refused.
 import crypto from 'node:crypto'
 import type { FastifyReply, FastifyRequest } from 'fastify'
@@ -224,8 +224,20 @@ function acceptPhone(userId: number, deviceId: string, by: number): void {
   q.run(`UPDATE staff_devices SET status = 'Approved', decided_by = ? WHERE user_id = ? AND device_id = ?`, by, userId, deviceId)
 }
 const phoneNote = (state: ReturnType<typeof claimPhone>, phone: Phone): string[] =>
-  state === 'own' ? [] : state === 'new' ? [`New phone: ${phone.label}`] : ['The phone is not known: the app on it is an older version']
+  state === 'own' ? [] : state === 'new' ? [`New phone: ${phone.label}`] : [phone.browser ? 'The browser is not known: it does not keep cookies' : 'The phone is not known: the app on it is an older version']
 export const claimPhoneNotes = (user: { id: number }, phone: Phone): string[] => phoneNote(claimPhone(user, phone), phone)
+
+/** The first app that keeps a key for its phone (4.16.0). */
+const FIRST_KEY_BUILD = 69
+/**
+ * An app from before that. Nobody is pushed to install a new one, so on the office internet it counts, as long as the
+ * person has no phone of their own yet. After that, a check-in without a key is not from that phone.
+ */
+function olderApp(req: FastifyRequest, user: { id: number }, phone: Phone): boolean {
+  const build = Number(req.headers['x-bw-app-build'])
+  return !phone.id && !phone.browser && build > 0 && build < FIRST_KEY_BUILD &&
+    !q.get(`SELECT id FROM staff_devices WHERE user_id = ? AND device_id LIKE 'ph_%' AND status = 'Approved' AND revoked_at IS NULL`, user.id)
+}
 
 // ----------------------------------------------------------------------------- the place
 
@@ -531,10 +543,9 @@ export async function checkIn(req: FastifyRequest, reply: FastifyReply, b: Atten
   if (place && !byBadge) reasons.push(...travelNote(lastSeen(user.id), place, now.getTime()), ...(field ? sameSpotNote(user.id, place) : []))
 
   const photo = byBadge ? null : await readLivePhoto(user.id, b.photo, b.photoToken)
-  if (!byBadge) {
-    if (!photo) reasons.push('No live photo')
-    else reasons.push(...photo.notes)
-  }
+  const atOffice = onNetwork && !field
+  if (photo) reasons.push(...photo.notes)
+  else if (!byBadge && !atOffice) reasons.push('No live photo')
 
   const settings = loadSettings()
   const arrival = evaluateDubaiArrival(now, settings)
@@ -544,7 +555,8 @@ export async function checkIn(req: FastifyRequest, reply: FastifyReply, b: Atten
     ev = await withPhoto(photo, keep => {
       // Only once per person: the picture of a code that was already used does not work a second time.
       if (nonce && !useOnce('code', user.id, nonce, 180_000)) throw new UsedTwice('You used this code already. Wait for the next one on the reception screen.', 'code')
-      if (!byBadge) reasons.push(...phoneNote(claimPhone(user, phone), phone))
+      if (atOffice && olderApp(req, user, phone)) proof = 'Office internet, with an older app'
+      else if (!byBadge) reasons.push(...phoneNote(claimPhone(user, phone), phone))
       const came = q.get(`SELECT id FROM attendance_events WHERE employee_id = ? AND work_date = ? AND deleted_at IS NULL AND ${IS_IN} AND NOT (${NOT_COUNTED_SQL}) LIMIT 1`, emp.id, date)
       const waiting = reasons.length > 0
       if (b.notes && !field) notes.push(String(b.notes).slice(0, 200))

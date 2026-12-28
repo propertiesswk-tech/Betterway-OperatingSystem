@@ -103,7 +103,7 @@ export default function InsideLatestAppsScreen() {
             <Txt variant="small">{subtitle}</Txt>
           </View>
           {isCurrentApp ? (
-            <Pill label={hasUpdate ? 'Update available' : 'Up to date'} tone={hasUpdate ? Brand.gold : t.success} />
+            <Pill label={hasUpdate ? 'Newer file here' : 'Up to date'} tone={hasUpdate ? Brand.midnight : t.success} />
           ) : (
             <Pill label="Latest version" tone={Brand.gold} />
           )}
@@ -118,7 +118,7 @@ export default function InsideLatestAppsScreen() {
         {manifest?.release?.notes ? <Txt variant="small">{manifest.release.notes}</Txt> : null}
 
         <Button
-          label={hasUpdate ? `Update to version ${version}` : 'Download for Android'}
+          label="Download for Android"
           icon="download"
           tone={isCurrentApp ? 'primary' : 'secondary'}
           onPress={() => void Linking.openURL(apkUrl)}
@@ -137,7 +137,7 @@ export default function InsideLatestAppsScreen() {
         <Card style={{ gap: 4 }}>
           <Txt variant="caption" color={t.brand}>This phone</Txt>
           <Txt variant="label">Installed: Betterway Inside v{currentVersion} (build {currentBuild})</Txt>
-          <Txt variant="small">The newest version of each app is always offered here.</Txt>
+          <Txt variant="small">Small changes arrive by themselves. You do not have to install anything.</Txt>
         </Card>
 
         {renderCard(
