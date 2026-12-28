@@ -8,10 +8,10 @@ import { KeyboardScroll } from '@/components/keyboard-scroll';
 import { Choice } from '@/components/page';
 import { SirenDetailHeader } from '@/components/siren-ui';
 import { Badge, Button, Card, ErrorBanner, Field, Row, Skeleton, success, Txt, warn } from '@/components/ui';
-import { ApiError } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { type LivePhoto, livePlace, sendWithPhone } from '@/lib/check-in';
 import type { AttendanceToday } from '@/lib/geofence';
-import { FIELD_REASONS, type FieldReason } from '@/lib/shared/check-in';
+import { FIELD_REASONS, type FieldReason, officeInternetText } from '@/lib/shared/check-in';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
@@ -74,6 +74,20 @@ export default function CheckIn() {
     }
   };
 
+  const saveInternet = async () => {
+    setBusy('internet');
+    try {
+      await api('/attendance/office-network', { body: await livePlace() });
+      success();
+      Alert.alert('Saved', 'From now on this internet is the office.');
+    } catch (e) {
+      say('Not saved', (e as Error).message);
+    } finally {
+      setBusy('');
+      await reload();
+    }
+  };
+
   const mine = today?.mine;
   const inNow = Boolean(today?.checkedInToday && !today.checkedOutToday);
   const office = Boolean(today?.onOfficeWifiIp);
@@ -109,6 +123,16 @@ export default function CheckIn() {
               </Card>
             ) : null}
 
+            {today.keepsOfficeInternet && !office ? (
+              <Card style={{ gap: space.sm }}>
+                <Txt variant="h2">Are you in the office now?</Txt>
+                <Txt tone="muted">
+                  {today.officeInternetSaved ? 'This internet is not known as the office.' : 'The office internet is not saved yet, so check-ins wait for approval.'} If you are on the Wi-Fi {today.branch?.wifi_ssid}, save it here once.
+                </Txt>
+                <Button title="This is the office internet" icon="building" loading={busy === 'internet'} disabled={!!busy} onPress={() => void saveInternet()} />
+              </Card>
+            ) : null}
+
             {!inNow ? (
               <>
                 <Card style={{ gap: space.md }}>
@@ -127,7 +151,7 @@ export default function CheckIn() {
                     <>
                       <Button title="I am at the office" icon="building" loading={busy === 'office'} disabled={!!busy} onPress={() => void send('office', { action: office ? 'wifi_checkin' : 'gps_checkin' }, !office)} />
                       <Txt variant="caption" tone="muted">
-                        {office ? 'You are on the office internet. This counts at once.' : `You are not on the office internet (${today.branch?.wifi_ssid ?? 'office Wi-Fi'}). Join it or scan the reception code; otherwise a manager approves your check-in.`}
+                        {officeInternetText({ ...today, names: today.branch?.wifi_ssid })}
                       </Txt>
                       <Button title="Scan the reception code" icon="qr" kind="secondary" disabled={!!busy} onPress={() => setMode('scan')} />
                       <Button title="Outside the office" icon="pin" kind="secondary" disabled={!!busy} onPress={() => setMode(mode === 'outside' ? '' : 'outside')} />

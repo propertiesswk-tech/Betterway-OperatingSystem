@@ -246,6 +246,8 @@ export function CheckInsPage() {
           ...(data.network ? [{ id: 'network' as const, label: 'Office internet' }] : []),
         ]}
       />
+      {/* Without it nearly everybody waits, so it is not hidden behind its tab. */}
+      {tab === 'waiting' && data.network && !data.network.known.length && <OfficeNetwork net={data.network} onDone={load} />}
       {tab === 'waiting' &&
         (data.checkIns.waiting.length ? (
           <div className="space-y-3">

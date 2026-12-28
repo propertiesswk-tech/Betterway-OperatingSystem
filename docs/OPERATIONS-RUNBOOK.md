@@ -77,8 +77,10 @@ For showing the system or practising. It is an invented company with its own dat
 
 ### Check-in and visits
 
-- **First step after the update:** an Owner or the Office Admin opens *Check-ins to Approve* > *Office internet* in the office, on the office Wi-Fi, and presses *This is the office internet*. Until then only the reception code from the phone app counts at once; every other check-in waits for a manager.
-- **The office gets a new internet line or router:** do the same again and remove the old address. The page also suggests the address from which several colleagues scanned the reception code.
+- **The office Wi-Fi** is *Betterway_Mortgage* or *Betterway_Guest*. The name proves nothing, because a hotspot at home can have the same one, and a browser does not tell it. What counts is the public internet address of the office, which only the server sees.
+- **The server learns that address by itself:** when an Owner or the Office Admin checks in with the phone app (their own phone, on the office router, inside the office with an exact and real location), the address is saved and the Owners are told. A check-in of anybody else teaches nothing.
+- **Or by hand:** an Owner or the Office Admin opens *Check In* or *Check-ins to Approve* in the office, on the office Wi-Fi, and presses *This is the office internet*. Until the address is saved only the reception code from the phone app counts at once; every other check-in waits for a manager.
+- **The office gets a new internet line, router or address:** the same again. The Owners and the Office Admin get a message when somebody checks in from the office Wi-Fi and the address is not known. Remove the old address under *Office internet*. A new router with another range than the one in `src/server/domain/office-place.ts` needs a change there; the button works with every router.
 - **Somebody has a new phone:** their first check-in waits. Tick *This is their own new phone* when you approve it.
 - **The camera or the location of a phone does not work:** the person opens *My badge*, and the Office Admin or HR scans it on the reception screen or with the app.
 - **An older version of the phone app** sends no photo, so its check-ins wait. Install the new version.

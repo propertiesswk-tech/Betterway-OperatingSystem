@@ -6,6 +6,12 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **The office Wi-Fi is known, and its internet address keeps itself up to date:**
+  - *Betterway_Mortgage* and *Betterway_Guest* are both named wherever somebody has to join the office Wi-Fi. Other names under *Branches* replace them.
+  - A Wi-Fi name can be copied, so the proof stays the public address the server sees. When an Owner or the Office Admin checks in with the app on their own phone, on the office router and inside the office, the server saves that address and tells the Owners (`learnOfficeNetwork` in `src/server/domain/check-in.ts`). Nobody else can teach it.
+  - The button *This is the office internet* is now also on *Check In* (web and app), and the box comes first on *Check-ins to Approve* while no address is saved.
+  - The Owners and the Office Admin get a message, once a day, when somebody checks in on the office Wi-Fi and the address is not known.
+  - Tests: `tests/secure-check-in.ts`.
 - **The switch of the demo account is easy to find:** it was the last box on *Staff Accounts*, under the whole staff list, and missing where the same list is shown on other pages. Now it is the first box, the staff list has a button *Demo account* everywhere else, and a search for "demo" finds the page. The hint names every rule for the password. Tests: `tests/demo-account.ts`.
 - **Everybody changes their own photo, and every card and post can be edited:**
   - **Photo:** press the camera on your photo in the menu, on Home, in *My Profile*, in Betterway Inside, or under *Me* and *You* in the phone apps. Move and zoom until the face is in the middle, then save. HR, the Office Admin and the Owners do the same for others in *Staff* and *Staff Accounts*; the person gets a message. The photo of an Owner is changed by the Owners. It is new at once in the menu, the lists, the badge, the cards, the page behind the code and both apps. The replaced photo is deleted.

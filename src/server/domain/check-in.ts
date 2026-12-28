@@ -20,7 +20,7 @@ import { bad, conflict, forbidden, HttpError, notFound, nowIso, nowLocal, todayS
 import { FIELD_REASONS, HAND_SIGNS, kmText, REVIEW, type CheckInRow, type HandSign, type LeftRow, type MyCheckIn, type PhotoTask, type ReviewStatus } from '../../shared/check-in'
 import { evaluateDubaiArrival, getDutyScheduleForDate, isWithinDubaiDutyHours } from '../../shared/uae-company-standards'
 import { NOT_COUNTED_SQL } from './late-arrivals'
-import { headOffice, metresBetween, onOfficeNetwork, provenAddress } from './office-place'
+import { changeOfficeNetworks, headOffice, metresBetween, officeNetworks, onOfficeNetwork, provenAddress, saysOfficeWifi } from './office-place'
 import { resolveOrEnsureEmployeeForUser } from './own-employee'
 import { pictureSize } from './staff-photo'
 
@@ -366,6 +366,43 @@ export function settleDay(employeeId: number, date: string): Row | null {
   return q.get<Row>(`SELECT * FROM attendance WHERE id = ?`, day!.id) ?? null
 }
 
+// ----------------------------------------------------------------------------- the office internet
+
+/** The Owners and the Office Admin say which internet connection is the office's. */
+export const keepsNetwork = (user: SessionUser) => !user.party_id && ['OWNER', 'OFFICE_ADMIN'].includes(String(roleOf(user)))
+const networkKeepers = () =>
+  q.all<{ id: number }>(`SELECT id FROM users WHERE active = 1 AND deleted_at IS NULL AND party_id IS NULL`).map(r => loadUser(Number(r.id))!).filter(u => u && keepsNetwork(u))
+
+export function officeNetworkChanged(req: FastifyRequest, known: string[], what: 'added' | 'removed', how = ''): void {
+  const user = req.user!
+  logAudit(reqCtx(req), 'branches', 0, `office-network-${what}`, { known, ...(how ? { how } : {}) }, 'Office internet')
+  for (const o of networkKeepers().filter(o => roleOf(o) === 'OWNER' && Number(o.id) !== Number(user.id))) {
+    notify(o.id, 'The office internet was changed', `${user.name} ${what} an address${how ? ` ${how}` : ''}. A check-in from the office internet counts at once.`, '/check-ins?tab=network', 'info')
+  }
+}
+
+/**
+ * The provider can give the office a new internet address at any time. The next Owner or Office Admin who checks in with
+ * the app on their own phone, inside the office and on its router, teaches the server the new one. They could press the
+ * button for it as well; nobody else can teach it, because a phone at home can claim any Wi-Fi.
+ */
+function learnOfficeNetwork(req: FastifyRequest, user: SessionUser, b: AttendancePunch, place: Place | null, inside: boolean, phone: Phone): boolean {
+  if (isDemoWorkspace() || !keepsNetwork(user) || phone.browser || !phone.id || !saysOfficeWifi(b.network)) return false
+  if (!place || !inside || b.mocked !== false || place.accuracyM === null || place.accuracyM > maxAccuracy()) return false
+  const phones = q.all<{ device_id: string; own: number }>(`SELECT device_id, CASE WHEN status = 'Approved' AND revoked_at IS NULL THEN 1 ELSE 0 END AS own FROM staff_devices WHERE user_id = ? AND device_id LIKE 'ph_%'`, user.id)
+  const thisOne = phones.find(p => p.device_id === phone.id)
+  // Their own phone, or the very first one, which becomes theirs with this check-in.
+  if (thisOne ? !Number(thisOne.own) : phones.some(p => Number(p.own))) return false
+  const address = provenAddress(req)
+  if (!address) return false
+  try {
+    officeNetworkChanged(req, changeOfficeNetworks(address, true), 'added', 'by checking in at the office')
+  } catch {
+    return false // The list is full, or the address cannot be an office. The page says so when somebody presses the button.
+  }
+  return onOfficeNetwork(req)
+}
+
 // ----------------------------------------------------------------------------- checking in and out
 
 export interface AttendancePunch extends PlaceInput {
@@ -375,6 +412,8 @@ export interface AttendancePunch extends PlaceInput {
   photo?: string
   photoToken?: string
   phoneName?: string
+  /** From the app: is the phone on a Wi-Fi, and which address did the router give it. */
+  network?: { wifi?: boolean; ip?: string }
   reason?: string
   place?: string
   notes?: string
@@ -429,11 +468,12 @@ export async function checkIn(req: FastifyRequest, reply: FastifyReply, b: Atten
   if (same) return same
 
   const office = headOffice()
-  const onNetwork = !byBadge && onOfficeNetwork(req)
+  let onNetwork = !byBadge && onOfficeNetwork(req)
   const place = byBadge ? null : readPlace(user, b, req)
   const metres = place ? metresBetween(place.lat, place.lng, office.latitude, office.longitude) : null
   const near = metres !== null && metres <= office.geofenceRadiusM + Math.min(place!.accuracyM ?? 0, 150)
   const phone = phoneOf(req, b.phoneName)
+  if (!byBadge && !onNetwork) onNetwork = learnOfficeNetwork(req, user, b, place, metres !== null && metres <= office.geofenceRadiusM, phone)
   const reasons: string[] = []
   const notes: string[] = []
   let proof = ''
@@ -543,6 +583,11 @@ export async function checkIn(req: FastifyRequest, reply: FastifyReply, b: Atten
     const twin = e instanceof UsedTwice ? repeated() : null
     if (twin) return twin
     throw e
+  }
+  if (!onNetwork && near && saysOfficeWifi(b.network)) {
+    for (const k of networkKeepers()) {
+      notify(k.id, 'The office internet is not known', `${user.name} is on the office Wi-Fi, but the server does not know its internet address${officeNetworks().length ? ' any more' : ' yet'}. Open this in the office and press “This is the office internet”.`, '/check-ins?tab=network', 'approval', `office-net:${date}:${k.id}`)
+    }
   }
   if (reasons.length) {
     for (const id of decidersOf(user)) {

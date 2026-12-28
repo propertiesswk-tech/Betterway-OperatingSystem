@@ -17,10 +17,10 @@ import { caseGroupEvent } from '../domain/case-groups'
 import { alertStickyNote, alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
 import { assertCanAssignTask, assignableStaff } from '../domain/task-hierarchy'
 import { callScope, hideCallWork } from '../domain/call-scope'
-import { badgeCode, canScanBadges, checkIn, checkOut, decidesAbout, myCheckIn, type AttendancePunch } from '../domain/check-in'
+import { badgeCode, canScanBadges, checkIn, checkOut, decidesAbout, keepsNetwork, myCheckIn, type AttendancePunch } from '../domain/check-in'
 import { closeDay } from '../domain/day-sync'
 import { arriveAtVisit, endVisit, listVisits, pingVisit, sosVisit, startVisit, visitRow } from '../domain/field-visits'
-import { headOffice, onOfficeNetwork } from '../domain/office-place'
+import { headOffice, officeNetworks, onOfficeNetwork } from '../domain/office-place'
 import { resolveOrEnsureEmployeeForUser } from '../domain/own-employee'
 import { importLegacyDayLog, logDailyWork, visibleStaff } from './staff-day'
 import { seesAllVisits } from './field-gps'
@@ -948,6 +948,8 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
       branch: headOffice(),
       schedule,
       onOfficeWifiIp: onOfficeNetwork(req),
+      officeInternetSaved: officeNetworks().length > 0,
+      keepsOfficeInternet: keepsNetwork(user),
       scansBadges: canScanBadges(user),
       mine,
       checkedInToday,

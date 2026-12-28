@@ -14,6 +14,20 @@ const DEFAULT_LNG = 55.3117
 const DEFAULT_RADIUS_M = 600
 /** The office router's own address range. The server only sees it when it runs inside the office. */
 const OFFICE_LAN_PREFIX = '10.255.254.'
+/** What the office Wi-Fi is called. It tells people what to join and proves nothing: a hotspot at home can have any name. */
+const OFFICE_WIFI = ['Betterway_Mortgage', 'Betterway_Guest']
+
+/** The names written under Branches when they are others, for example after a new router. */
+function wifiNames(saved: unknown): string[] {
+  const own = String(saved ?? '').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean)
+  return own.some(n => !OFFICE_WIFI.includes(n)) ? own : OFFICE_WIFI
+}
+
+/** What the app says about its Wi-Fi: the address the router gave this phone. Only a hint, because a phone can say anything. */
+export const saysOfficeWifi = (network: unknown): boolean => {
+  const n = (network ?? {}) as { wifi?: unknown; ip?: unknown }
+  return n.wifi === true && net.isIPv4(String(n.ip ?? '')) && String(n.ip).startsWith(OFFICE_LAN_PREFIX)
+}
 
 export function metresBetween(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const rad = (d: number) => (d * Math.PI) / 180
@@ -32,7 +46,7 @@ export function headOffice() {
     code: String(row?.code || 'HQ'),
     name: String(row?.name || 'Betterway Mortgages head office'),
     address: String(row?.address || BW_COMPANY_ADDRESS),
-    wifi_ssid: String(row?.wifi_ssid || 'Betterway_Mortgage'),
+    wifi_ssid: wifiNames(row?.wifi_ssid).join(' or '),
     latitude: Number.isFinite(lat) && lat !== 0 ? lat : DEFAULT_LAT,
     longitude: Number.isFinite(lng) && lng !== 0 ? lng : DEFAULT_LNG,
     geofence_radius_m: radius,
