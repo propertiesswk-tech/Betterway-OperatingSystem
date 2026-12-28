@@ -1832,6 +1832,11 @@ export const MIGRATIONS: { id: string; sql: string; needs?: string }[] = [
     );
   `,
   },
+  {
+    // A number to reach in a plan, such as 40 calls. 0 is one single thing to do.
+    id: '038_numbers_in_the_plan',
+    sql: `ALTER TABLE daily_plan_items ADD COLUMN qty INTEGER NOT NULL DEFAULT 0;`,
+  },
 ]
 
 /** Translate SQLite-dialect DDL to PostgreSQL-compatible DDL. */

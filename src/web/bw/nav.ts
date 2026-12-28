@@ -265,7 +265,7 @@ export const QUICK_CREATE: QuickCreateItem[] = [
     id: 'qc-deal',
     label: 'New Mortgage Case',
     subtitle: 'Open a case file',
-    path: '/e/mortgage_cases/new',
+    path: '/coordinator?new=1',
     icon: Briefcase,
   },
   {

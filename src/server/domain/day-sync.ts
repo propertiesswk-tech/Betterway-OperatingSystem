@@ -9,12 +9,14 @@ import { NEXT_STEP } from '../../shared/staff-follow-up'
 import { getDubaiTimeParts, getDutyScheduleForDate } from '../../shared/uae-company-standards'
 import { currentDb, q, tx } from '../db'
 import { createRecord, getDef, SYSTEM_CTX } from '../engine'
-import { CLOSED_LEAD_STATUSES, dubaiDayRange, fulfils, insertPlanItem, listDailyWork, listPlan, nextWorkDate, norm, systemCounts, digits, type WorkInput, type WorkKind } from '../routes/staff-day'
+import { CLOSED_LEAD_STATUSES, dubaiDayRange, fulfils, insertPlanItem, inWords, leftOfNumbers, listDailyWork, listPlan, nextWorkDate, norm, systemCounts, tickNumbers, digits, type WorkInput, type WorkKind } from '../routes/staff-day'
 import { claimDailyJob, releaseDailyJob } from '../scheduler'
 import { loadSettings } from '../settings'
 import { addDays, nowIso, safeJson, todayStr } from '../util'
 import { NO_CALLS } from './call-scope'
+import { taskDetails } from './task-details'
 import { isAuto, recordLine, waiting, type AutoSource } from './work-sources'
+import { extractPermanentRef } from '../../shared/permanent-ref'
 
 type Row = Record<string, any>
 type Person = { id: number; name: string }
@@ -23,6 +25,9 @@ const marks = (list: unknown[]) => list.map(() => '?').join(',')
 const cut = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
 /** A number that can be dialled; a protected client has only a reference here. */
 const dialled = (v: unknown) => (/^[+\d][\d\s()-]{6,}$/.test(String(v ?? '').trim()) ? String(v).trim() : '')
+
+/** "28 Dec 2026" for a stored date. */
+const dayWords = (v: unknown) => new Date(`${String(v).slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 const activeStaff = () => q.all<Person>(`SELECT id, name FROM users WHERE deleted_at IS NULL AND active = 1 AND party_id IS NULL`)
 
@@ -92,13 +97,22 @@ function gather(ids: number[], date: string): Map<number, { lines: Line[]; calls
     add(l.created_by, { key: `lead:${l.id}`, source: 'lead', kind: 'ENQUIRY', at: l.created_at, title: `New lead: ${name}`, contactName: name, contactPhone: dialled(l.phone), caseRef: l.permanent_ref || l.lead_no, notes: l.source ? `Source: ${l.source}` : '' })
   }
   const filledFromCase = new Set<string>()
+  const openedCase = new Set<string>()
   for (const c of day(`SELECT id, created_by_user_id, ref_id, permanent_ref, main_applicant_json, source_lead_id, created_at FROM case_logins WHERE created_by_user_id IN (${who}) AND created_at >= ? AND created_at <= ? AND deleted_at IS NULL ORDER BY id`)) {
-    const name = cut(safeJson<Row>(c.main_applicant_json, {}).fullName || 'Client', 140)
+    const main = safeJson<Row>(c.main_applicant_json, {})
+    const name = cut(main.fullName || 'Client', 140)
+    openedCase.add(`${c.created_by_user_id}:${c.permanent_ref || c.ref_id}`)
     if (c.source_lead_id) filledFromCase.add(`${c.created_by_user_id}:${c.source_lead_id}`)
-    add(c.created_by_user_id, { key: `case:${c.id}`, source: 'case', kind: 'LOGIN', at: c.created_at, title: `Opened case ${c.permanent_ref || c.ref_id} · ${name}`, contactName: name, caseRef: c.permanent_ref || c.ref_id })
+    add(c.created_by_user_id, { key: `case:${c.id}`, source: 'case', kind: 'LOGIN', at: c.created_at, title: `Opened case ${c.permanent_ref || c.ref_id} · ${name}`, contactName: name, contactPhone: dialled(main.phone), caseRef: c.permanent_ref || c.ref_id })
   }
-  for (const t of day(`SELECT id, assignee_id, title, link_label, updated_at FROM tasks WHERE assignee_id IN (${who}) AND updated_at >= ? AND updated_at <= ? AND deleted_at IS NULL AND status = 'Done' ORDER BY id`)) {
-    add(t.assignee_id, { key: `task:${t.id}`, source: 'task', kind: 'OTHER', at: t.updated_at, title: `Finished task: ${cut(t.title || 'Task', 140)}`, notes: t.link_label, plan: `task:${t.id}` })
+  const finished = day(`SELECT id, assignee_id, title, description, due_date, created_by, link_entity, link_id, link_label, updated_at FROM tasks WHERE assignee_id IN (${who}) AND updated_at >= ? AND updated_at <= ? AND deleted_at IS NULL AND status = 'Done' ORDER BY id`)
+  const about = taskDetails(finished)
+  for (const t of finished) {
+    const d = about.get(Number(t.id))!
+    add(t.assignee_id, {
+      key: `task:${t.id}`, source: 'task', kind: 'OTHER', at: t.updated_at, title: `Finished task: ${cut(t.title || 'Task', 140)}`, contactName: d.client, contactPhone: dialled(d.phone), caseRef: d.ref, plan: `task:${t.id}`,
+      notes: [cut(t.description, 400), d.lastNote && `Last note: ${d.lastNote}`, d.givenBy && `Given by ${d.givenBy}`, t.due_date && `Due ${dayWords(t.due_date)}`].filter(Boolean).join(' · '),
+    })
   }
   for (const v of q.all<Row>(`SELECT id, user_id, assigned_location, notes, started_at, created_at, ended_at FROM field_sessions WHERE user_id IN (${who}) AND duty_date = ? AND deleted_at IS NULL AND status <> 'Scheduled' ORDER BY id`, ...ids, date)) {
     const place = cut(v.assigned_location || 'Bank or client', 140)
@@ -113,6 +127,8 @@ function gather(ids: number[], date: string): Map<number, { lines: Line[]; calls
     if (NOT_WORK.test(String(r.action))) continue
     const owner = `${r.user_id}:${r.record_id}`
     if (r.entity === 'leads' && (r.action === 'create' || newLeads.has(owner) || filledFromCase.has(owner))) continue
+    // The line "Opened case" above says it already.
+    if (r.entity === 'mortgage_cases' && r.action === 'create' && openedCase.has(`${r.user_id}:${extractPermanentRef(r.record_label)}`)) continue
     let kind = RECORD_KIND[String(r.entity)]!
     if (r.entity === 'case_logins') {
       const what = safeJson<Row>(r.changes, {})
@@ -196,11 +212,13 @@ function writeDayWork(userIds: number[], date: string): void {
   const found = gather(ids, date)
   const rows = q.all<Row>(`SELECT * FROM daily_work_entries WHERE user_id IN (${marks(ids)}) AND work_date = ?`, ...ids, date)
   const plans = q.all<Row>(`SELECT * FROM daily_plan_items WHERE user_id IN (${marks(ids)}) AND plan_date = ? AND deleted_at IS NULL AND status <> 'Done' ORDER BY id`, ...ids, date)
+  const numbers = new Set(q.all<Row>(`SELECT DISTINCT user_id FROM daily_plan_items WHERE user_id IN (${marks(ids)}) AND plan_date = ? AND deleted_at IS NULL AND qty > 0`, ...ids, date).map(r => Number(r.user_id)))
   tx(() => {
     for (const [userId, day] of found) {
       const mine = rows.filter(r => Number(r.user_id) === userId)
       const byKey = new Map(mine.filter(r => r.source_key).map(r => [String(r.source_key), r]))
-      const open = plans.filter(p => Number(p.user_id) === userId)
+      // A number to reach, such as 40 calls, is ticked at the end.
+      const open = plans.filter(p => Number(p.user_id) === userId && !Number(p.qty))
       // The person's own lines about a call: typed ones, and follow-ups and answers given by phone.
       const typed = mine.filter(r => !r.deleted_at && !isAuto(r.source) && r.source !== 'count')
       const own = [
@@ -252,7 +270,7 @@ function writeDayWork(userIds: number[], date: string): void {
           if (!id) continue
         }
         if (have?.plan_item_id) continue
-        const item = open.find(p => (l.plan && String(p.source_key).startsWith(`${l.plan}:`)) || (p.kind === l.kind && fulfils(p, { title: v.title, contactName: v.contact_name, contactPhone: v.contact_phone, caseRef: v.case_ref })))
+        const item = open.find(p => (l.plan && String(p.source_key).startsWith(`${l.plan}:`)) || (p.kind === l.kind && l.source !== 'task' && fulfils(p, { title: v.title, contactName: v.contact_name, contactPhone: v.contact_phone, caseRef: v.case_ref })))
         if (!item) continue
         open.splice(open.indexOf(item), 1)
         q.run(`UPDATE daily_plan_items SET status = 'Done', done_entry_id = ?, done_at = ?, updated_at = ? WHERE id = ?`, id, at, nowIso(), item.id)
@@ -263,6 +281,7 @@ function writeDayWork(userIds: number[], date: string): void {
       for (const p of open.filter(x => String(x.source_key).startsWith('numbers:')))
         if (!numbersWaiting(userId).some(n => String(p.source_key).startsWith(`numbers:${n.list}:`)))
           q.run(`UPDATE daily_plan_items SET status = 'Done', done_at = ?, updated_at = ? WHERE id = ?`, nowIso(), nowIso(), p.id)
+      if (numbers.has(userId)) tickNumbers(userId, date)
     }
   })
 }
@@ -294,8 +313,11 @@ function pendingFor(userId: number, date: string, lateCases: Row[]): Pending[] {
   for (const e of q.all<Row>(`SELECT id, contact_name, contact_phone, last_message FROM enquiry_threads WHERE assigned_to = ? AND status <> 'Closed' AND waiting_since IS NOT NULL ORDER BY waiting_since, id LIMIT 30`, userId)) {
     put(`enq:${e.id}`, 'ENQUIRY', { title: `Answer ${e.contact_name || 'the visitor'}`, contactName: String(e.contact_name || ''), contactPhone: String(e.contact_phone || ''), notes: cut(e.last_message, 200) })
   }
-  for (const t of q.all<Row>(`SELECT id, title, due_date, link_label FROM tasks WHERE deleted_at IS NULL AND assignee_id = ? AND COALESCE(status,'') <> 'Done' AND (due_date IS NULL OR due_date = '' OR due_date <= ?) ORDER BY CASE WHEN due_date IS NULL OR due_date = '' THEN 1 ELSE 0 END, due_date, id LIMIT 30`, userId, date)) {
-    put(`task:${t.id}`, 'OTHER', { title: cut(t.title || 'Task', 160), notes: [t.due_date ? `Task due ${String(t.due_date).slice(0, 10)}` : 'Open task', t.link_label].filter(Boolean).join(' · ') })
+  const tasks = q.all<Row>(`SELECT id, title, description, due_date, assignee_id, created_by, link_entity, link_id, link_label FROM tasks WHERE deleted_at IS NULL AND assignee_id = ? AND COALESCE(status,'') <> 'Done' AND (due_date IS NULL OR due_date = '' OR due_date <= ?) ORDER BY CASE WHEN due_date IS NULL OR due_date = '' THEN 1 ELSE 0 END, due_date, id LIMIT 30`, userId, date)
+  const about = taskDetails(tasks)
+  for (const t of tasks) {
+    const d = about.get(Number(t.id))!
+    put(`task:${t.id}`, 'OTHER', { title: cut(t.title || 'Task', 160), notes: [t.due_date ? `Task due ${String(t.due_date).slice(0, 10)}` : 'Open task', d.client, d.ref, cut(t.description, 200), d.givenBy && `Given by ${d.givenBy}`].filter(Boolean).join(' · ') })
   }
   // The coordinator moves a case on; until there is one, whoever opened it does.
   for (const c of lateCases.filter(x => Number(x.operations_manager_id || x.created_by_user_id) === userId).slice(0, 20)) {
@@ -329,7 +351,9 @@ export function fillPlan(people: Person[], date = nextWorkDate()): Map<number, n
           // Planned again or done on a later day: that is where it goes on.
           !planned.some(x => x.plan_date > p.plan_date && about(p, x)) && !worked.some(x => x.work_date > p.plan_date && about(p, x)),
       )
-      const carried: Pending[] = undone.map(p => ({ key: `plan:${p.id}`, kind: p.kind, item: { title: p.title, contactName: p.contact_name, contactPhone: p.contact_phone, company: p.company, caseRef: p.case_ref, notes: p.notes } }))
+      // Of a number, only what is missing: 9 calls when 31 of 40 are made.
+      const missing = new Map([...new Set(undone.filter(p => Number(p.qty)).map(p => String(p.plan_date)))].flatMap(d => [...leftOfNumbers(id, d)]))
+      const carried: Pending[] = undone.map(p => ({ key: `plan:${p.id}`, kind: p.kind, item: { title: p.title, contactName: p.contact_name, contactPhone: p.contact_phone, company: p.company, caseRef: p.case_ref, notes: p.notes, qty: missing.get(Number(p.id)) } }))
       const wanted = new Map([...carried, ...left].map(p => [p.key, p]))
 
       const have = q.all<Row>(`SELECT * FROM daily_plan_items WHERE user_id = ? AND plan_date = ? AND status <> 'Done'`, id, date)
@@ -337,7 +361,7 @@ export function fillPlan(people: Person[], date = nextWorkDate()): Map<number, n
       for (const p of [...live]) {
         const now = p.source_key ? wanted.get(String(p.source_key)) : undefined
         if (now) {
-          if (String(now.item.notes ?? '') !== String(p.notes ?? '')) q.run(`UPDATE daily_plan_items SET notes = ?, updated_at = ? WHERE id = ?`, String(now.item.notes ?? ''), nowIso(), p.id)
+          if (String(now.item.notes ?? '') !== String(p.notes ?? '') || (now.item.qty ?? 0) !== Number(p.qty)) q.run(`UPDATE daily_plan_items SET notes = ?, qty = ?, updated_at = ? WHERE id = ?`, String(now.item.notes ?? ''), now.item.qty ?? 0, nowIso(), p.id)
         } else if (p.source_key) {
           // Done since it was put here. An item of an earlier day goes only when that one is really done.
           const origin = /^plan:(\d+)$/.exec(String(p.source_key))?.[1]
@@ -392,7 +416,7 @@ export function reportOfDay(userId: number, date: string): DayReport {
   for (const [kind, label] of GROUPS) {
     const list = work.filter(e => e.kind === kind)
     if (!list.length) continue
-    const lines = [...new Set(list.filter(e => e.source !== 'count').map(e => cut([e.title, e.outcome].filter(Boolean).join(': '), 90)))]
+    const lines = [...new Set(list.filter(e => e.source !== 'count').map(e => cut([inWords(e), e.outcome].filter(Boolean).join(': '), 90)))]
     const shown = lines.slice(0, 5).join('; ')
     parts.push(`${label}: ${sum(list)}${shown ? ` (${shown}${lines.length > 5 ? `; and ${lines.length - 5} more` : ''})` : ''}`)
   }
@@ -405,7 +429,7 @@ export function reportOfDay(userId: number, date: string): DayReport {
     casesProgressed: new Set(work.filter(e => e.source === 'case' || (e.source === 'record' && e.caseRef)).map(e => norm(e.caseRef))).size,
     tasksDone: counts.tasksDone,
     summary: parts.join('\n').slice(0, 2000),
-    plan: [...new Set(plan.map(p => cut(p.title, 120)))].slice(0, 25).join('\n').slice(0, 2000),
+    plan: [...new Set(plan.map(p => cut(inWords(p), 120)))].slice(0, 25).join('\n').slice(0, 2000),
   }
 }
 

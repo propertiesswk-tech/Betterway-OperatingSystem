@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { Badge, Card, Chip, EmptyState, ErrorBanner, KpiTile, Row, Skeleton, Txt } from '@/components/ui';
 import { dayLabel, shiftDate, todayDubai } from '@/lib/format';
-import { itemLine, kindCount, kindMeta, PLAN_STATE_META, WORK_KINDS, type Attendance, type PlanItem } from '@/lib/staff-day';
+import { itemLine, kindCount, kindMeta, PLAN_STATE_META, reached, WORK_KINDS, type Attendance, type PlanItem } from '@/lib/staff-day';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
@@ -135,7 +135,7 @@ export default function TeamDayScreen() {
                   <View key={p.id} style={{ marginTop: 6, paddingLeft: space.sm, borderLeftWidth: 2, borderColor: past ? t.danger : t.warning, gap: 2 }}>
                     <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
                       <Txt variant="caption" style={{ flex: 1 }} numberOfLines={2}>
-                        {kindMeta(p.kind).one}: {itemLine(p)}
+                        {p.qty ? '' : `${kindMeta(p.kind).one}: `}{[itemLine(p), reached(p)].filter(Boolean).join(' · ')}
                       </Txt>
                       <Badge label={PLAN_STATE_META[p.state].label} tone={PLAN_STATE_META[p.state].tone} />
                     </Row>

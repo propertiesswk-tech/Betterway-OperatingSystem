@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronRight, RefreshCw, Users } from 'lucide-react';
 import { apiGet } from '../../lib/api';
 import { extractErrorMessage } from '../../lib/http-messages';
-import { addDays, count, dayLabel, dubaiTime, KIND_LABEL, lineFor, Pill, PLAN_LABEL, type PlanState, workSummary } from '../../components/staff/bits';
+import { addDays, count, dayLabel, dubaiTime, KIND_LABEL, kindHead, lineFor, Pill, PLAN_LABEL, type PlanState, reached, workSummary, WorkText } from '../../components/staff/bits';
 import { ActionButton, EmptyState, ErrorBox, PageHeader, SectionCard, SkeletonRows, StatTile, TabsBar } from '../../ui/kit';
 import { isLiveReload, useLiveReload } from '../../lib/live';
 import { useMeta } from '../../lib/meta';
@@ -27,6 +27,8 @@ interface WorkEntry {
   caseRef: string;
   outcome: string;
   notes: string;
+  source: string;
+  qty: number;
   planItemId: string | null;
   createdAt: string;
 }
@@ -40,6 +42,8 @@ interface PlanItem {
   company: string;
   caseRef: string;
   notes: string;
+  qty: number;
+  doneQty: number;
   state: PlanState;
   missReason: string;
 }
@@ -230,10 +234,7 @@ function PositionCard({ row, past, working, onOpenPerson }: { row: PositionRow; 
               <ul className="space-y-1.5">
                 {row.entries.map((e) => (
                   <li key={e.id} className="text-xs border-l-2 border-[#0E6954]/50 pl-2">
-                    <span className="font-semibold">{KIND_LABEL[e.kind] ?? e.kind}:</span> {lineFor(e)}
-                    <span className="text-[var(--bwos-muted,#516075)]"> · {dubaiTime(e.createdAt)}</span>
-                    {e.outcome ? <div className="text-[var(--bwos-muted,#516075)]">Outcome: {e.outcome}</div> : null}
-                    {e.notes ? <div className="text-[var(--bwos-muted,#516075)]">Notes: {e.notes}</div> : null}
+                    <WorkText x={e} aside={dubaiTime(e.createdAt)} />
                   </li>
                 ))}
               </ul>
@@ -248,7 +249,7 @@ function PositionCard({ row, past, working, onOpenPerson }: { row: PositionRow; 
                 {row.planItems.map((p) => (
                   <li key={p.id} className="text-xs flex items-start justify-between gap-2">
                     <span>
-                      <span className="font-semibold">{KIND_LABEL[p.kind] ?? p.kind}:</span> {lineFor(p)}
+                      <WorkText x={p} aside={reached(p)} />
                       {p.missReason ? <span className="block text-[var(--bwos-muted,#516075)]">Reason given: {p.missReason}</span> : null}
                     </span>
                     <Pill tone={PLAN_LABEL[p.state].tone}>{PLAN_LABEL[p.state].label}</Pill>
@@ -353,7 +354,7 @@ function EveryoneToday({ day, past, onOpenPerson }: { day: TeamDayResponse; past
                       <ul className="mt-1 space-y-0.5">
                         {s.plan.items.map((p) => (
                           <li key={p.id} className="text-[11px] text-[var(--bwos-muted,#516075)]">
-                            {KIND_LABEL[p.kind] ?? p.kind}: {lineFor(p)}
+                            {[kindHead(p), lineFor(p), reached(p)].filter(Boolean).join(' · ')}
                             {p.missReason ? ` (reason: ${p.missReason})` : ''}
                           </li>
                         ))}

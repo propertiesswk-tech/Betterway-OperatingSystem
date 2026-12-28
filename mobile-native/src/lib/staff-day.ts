@@ -21,7 +21,22 @@ export const WORK_KIND_META: Record<WorkKind, { label: string; one: string; icon
 export const kindMeta = (k: string) => WORK_KIND_META[(WORK_KINDS as readonly string[]).includes(k) ? (k as WorkKind) : 'OTHER'];
 
 /** "1 meeting", "3 meetings": a count of one kind of work. */
-export const kindCount = (k: string, n: number) => `${n} ${(n === 1 ? kindMeta(k).one : kindMeta(k).label).toLowerCase()}`;
+export const kindCount = (k: string, n: number) => {
+  const words = (n === 1 ? kindMeta(k).one : kindMeta(k).label).toLowerCase();
+  return n > 1 && / work$/.test(words) ? `${n} × ${words}` : `${n} ${words}`;
+};
+
+/** "Call", or with a number "40 calls". */
+export const kindHead = (i: { kind: string; qty?: number; source?: string }) => ((i.qty ?? 0) > 1 || i.source === 'count' ? kindCount(i.kind, i.qty ?? 1) : kindMeta(i.kind).one);
+
+/** New leads, opened cases and finished tasks have a number of their own next to the kinds of work. */
+export const WORK_GROUPS: { key: string; label: string; icon: IconName }[] = [
+  ...WORK_KINDS.map((k) => ({ key: k as string, label: WORK_KIND_META[k].label, icon: WORK_KIND_META[k].icon })),
+  { key: 'TASKS', label: 'Finished tasks', icon: 'checkCircle' },
+  { key: 'LEADS', label: 'New leads', icon: 'personAdd' },
+  { key: 'CASES', label: 'Opened cases', icon: 'desk' },
+];
+export const workGroup = (e: { kind: string; source: string }): string => ({ task: 'TASKS', lead: 'LEADS', case: 'CASES' })[e.source] ?? e.kind;
 
 export type WorkEntry = {
   id: string;
@@ -36,7 +51,7 @@ export type WorkEntry = {
   notes: string;
   planItemId: string | null;
   source: string;
-  /** More than one when the work was only counted. */
+  /** More than one when the line stands for several of the same, such as 40 calls. */
   qty: number;
   createdAt: string;
 };
@@ -53,6 +68,9 @@ export type PlanItem = {
   company: string;
   caseRef: string;
   notes: string;
+  /** The number to reach, such as 40 calls, and how many are done. 0 (or an older server) is one single thing. */
+  qty?: number;
+  doneQty?: number;
   status: string;
   state: PlanState;
   doneEntryId: string | null;
@@ -68,9 +86,16 @@ export const PLAN_STATE_META: Record<PlanState, { label: string; tone: 'success'
   planned: { label: 'Planned', tone: 'info' },
 };
 
+/** The words of a line; empty for a number without words, where the title only repeats the kind of work. */
+export const titleOf = (i: { kind: string; title: string; source?: string }) => (i.source === 'count' || i.title === kindMeta(i.kind).label ? '' : i.title);
+
+/** "31 of 40 done" for a number in a plan. */
+export const reached = (p: { qty?: number; doneQty?: number }) => (p.qty ? `${Math.min(p.doneQty ?? 0, p.qty)} of ${p.qty} done` : '');
+
 /** One line for a work entry or plan item: what, who, which case (without repeating what the headline already says). */
-export function itemLine(i: { kind: string; title: string; contactName: string; company: string; caseRef: string }): string {
-  const head = i.title || i.contactName || i.company || kindMeta(i.kind).one;
+export function itemLine(i: { kind: string; title: string; contactName: string; company: string; caseRef: string; qty?: number; source?: string }): string {
+  const number = (i.qty ?? 0) > 1 || i.source === 'count' ? kindHead(i) : '';
+  const head = [number, titleOf(i) || (number ? '' : i.contactName || i.company || kindMeta(i.kind).one)].filter(Boolean).join(': ');
   const lower = head.toLowerCase();
   const rest = [i.contactName, i.company, i.caseRef].filter((x) => x && !lower.includes(x.trim().toLowerCase()));
   return rest.length ? `${head} — ${rest.join(' · ')}` : head;
@@ -118,8 +143,10 @@ export type MyDay = {
 };
 
 export type WorkField = 'title' | 'contactName' | 'contactPhone' | 'company' | 'caseRef';
-export type WorkValues = Record<WorkField | 'outcome' | 'notes', string>;
-export const EMPTY_WORK: WorkValues = { title: '', contactName: '', contactPhone: '', company: '', caseRef: '', outcome: '', notes: '' };
+export type WorkValues = Record<WorkField | 'outcome' | 'notes' | 'qty', string>;
+/** What the server takes: the number only when one was written. */
+export const workBody = ({ qty, ...v }: WorkValues) => ({ ...v, ...(Number(qty) ? { qty: Number(qty) } : {}) });
+export const EMPTY_WORK: WorkValues = { qty: '', title: '', contactName: '', contactPhone: '', company: '', caseRef: '', outcome: '', notes: '' };
 
 /** The details asked for each kind of work, in order. */
 export const KIND_FIELDS: Record<WorkKind, WorkField[]> = {

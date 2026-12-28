@@ -30,7 +30,7 @@ npm start                         # runs the built version on http://0.0.0.0:808
 Tests:
 
 ```bash
-npm test                          # all 56 test suites (same as npm run test:all)
+npm test                          # all 58 test suites (same as npm run test:all)
 npm run test:audit                # only the check for other companies' names and dead paths
 npm run test:e2e                  # browser test of the web app
 RUN_PLAYWRIGHT=1 npm test         # all suites, then both browser tests

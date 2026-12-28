@@ -5,9 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, KpiTile, Row, Skeleton, Txt } from '@/components/ui';
+import { LinePhone } from '@/components/work-line';
 import { useAuth } from '@/lib/auth';
 import { clockDubai, dayLabel, shiftDate, todayDubai } from '@/lib/format';
-import { itemLine, kindCount, kindMeta, PLAN_STATE_META, WORK_KINDS, type Attendance, type PlanItem, type WorkEntry } from '@/lib/staff-day';
+import { itemLine, kindCount, kindMeta, PLAN_STATE_META, reached, WORK_KINDS, workGroup, type Attendance, type PlanItem, type WorkEntry } from '@/lib/staff-day';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
@@ -296,7 +297,7 @@ function PositionCard({ p, working, past }: { p: Position; working: boolean; pas
               {p.entries.map((e) => (
                 <View key={e.id} style={{ paddingLeft: space.sm, borderLeftWidth: 2, borderColor: t.border }}>
                   <Txt variant="caption">
-                    {kindMeta(e.kind).one}: {itemLine(e)}
+                    {e.qty > 1 || e.source === 'count' || workGroup(e) !== e.kind ? '' : `${kindMeta(e.kind).one}: `}{itemLine(e)}
                     {e.createdAt ? ` · ${clockDubai(e.createdAt)}` : ''}
                   </Txt>
                   {e.outcome ? (
@@ -304,11 +305,7 @@ function PositionCard({ p, working, past }: { p: Position; working: boolean; pas
                       {e.outcome}
                     </Txt>
                   ) : null}
-                  {e.contactPhone ? (
-                    <Txt variant="caption" tone="muted">
-                      {e.contactPhone}
-                    </Txt>
-                  ) : null}
+                  <LinePhone phone={e.contactPhone} name={e.contactName} />
                   {e.notes ? (
                     <Txt variant="caption" tone="faint">
                       {e.notes}
@@ -327,7 +324,7 @@ function PositionCard({ p, working, past }: { p: Position; working: boolean; pas
                 <View key={i.id} style={{ paddingLeft: space.sm, borderLeftWidth: 2, borderColor: i.state === 'done' ? t.success : past ? t.danger : t.warning, gap: 2 }}>
                   <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
                     <Txt variant="caption" style={{ flex: 1 }} numberOfLines={2}>
-                      {kindMeta(i.kind).one}: {itemLine(i)}
+                      {i.qty ? '' : `${kindMeta(i.kind).one}: `}{[itemLine(i), reached(i)].filter(Boolean).join(' · ')}
                     </Txt>
                     <Badge label={PLAN_STATE_META[i.state].label} tone={PLAN_STATE_META[i.state].tone} />
                   </Row>

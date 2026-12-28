@@ -80,8 +80,8 @@ const BOOK: Record<string, Entry[]> = {
       { web: '/my-work', os: '/tasks' }],
   ],
   'sb-pin-daily-work': [
-    [ADVISOR, 'Write the day and plan tomorrow', 'Calls and meetings of today are counted already. Only the words are missing.',
-      ['Tick the plan items that are done.', 'For one that is not done, choose the reason.', 'Write tomorrow’s plan and close the day.'],
+    [ADVISOR, 'Write the day and plan tomorrow', 'Calls, finished tasks and papers of today are in the list already, with their details.',
+      ['Press a number to see only that work.', 'Write 10 calls in one line, with the result. The plan of 20 calls fills by itself.', 'Record the plan items that are done.', 'For one that is not done, choose the reason.', 'Write tomorrow’s plan and close the day.'],
       { web: '/daily-work', os: '/day-log' }],
     [ADVISOR_2, 'A day that was not closed', 'Grace has plan items of last week without a result. Her manager sees the same list.',
       ['Look at the older days.', 'Give each open item a result.'],

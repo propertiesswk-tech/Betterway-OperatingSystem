@@ -8,9 +8,10 @@ import { KeyboardScroll } from '@/components/keyboard-scroll';
 import { ManyLines } from '@/components/many-lines';
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, Row, SectionHeader, Skeleton, success, Txt, warn } from '@/components/ui';
 import { WorkItemForm } from '@/components/work-item-form';
+import { LinePhone, NumberReached } from '@/components/work-line';
 import { api } from '@/lib/api';
 import { dayLabel, shiftDate } from '@/lib/format';
-import { EMPTY_WORK, itemLine, kindMeta, PLAN_STATE_META, type PlanItem, type WorkKind, type WorkValues } from '@/lib/staff-day';
+import { EMPTY_WORK, itemLine, kindMeta, PLAN_STATE_META, reached, workBody, type PlanItem, type WorkKind, type WorkValues } from '@/lib/staff-day';
 import { radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
@@ -49,7 +50,7 @@ export default function DayPlanScreen() {
     if (!p) return;
     setBusy(true);
     try {
-      await api('/day-plan', { body: { date: p.date, kind, ...values } });
+      await api('/day-plan', { body: { date: p.date, kind, ...workBody(values) } });
       success();
       setValues(EMPTY_WORK);
       await plan.reload();
@@ -172,9 +173,10 @@ export default function DayPlanScreen() {
                     <Badge label={PLAN_STATE_META[item.state].label} tone={PLAN_STATE_META[item.state].tone} />
                   </Row>
                   <Txt variant="caption" tone="faint">
-                    {kindMeta(item.kind).label}
-                    {item.contactPhone ? ` · ${item.contactPhone}` : ''}
+                    {item.qty ? 'Fills by itself as you work' : kindMeta(item.kind).label}
                   </Txt>
+                  <LinePhone phone={item.contactPhone} name={item.contactName} />
+                  {item.state === 'planned' ? null : <NumberReached item={item} />}
                   {item.notes ? (
                     <Txt variant="caption" tone="muted">
                       {item.notes}
@@ -213,6 +215,7 @@ export default function DayPlanScreen() {
               <WorkItemForm kind={kind} onKind={setKind} values={values} onChange={setValues} notesLabel="Notes" />
               <Button title="Add to plan" icon="plus" loading={busy} onPress={add} />
               <Txt variant="caption" tone="faint">
+                One thing to do, or a number to reach, such as 40 calls. A number fills by itself as you work.{' '}
                 The plan can change until the day starts. On the day, record the work under Daily work; matching items are marked done.
               </Txt>
             </>
@@ -250,7 +253,7 @@ function ReasonRow({ item, onSaved }: { item: PlanItem; onSaved: () => void }) {
       <Txt variant="caption" tone="muted">
         {dayLabel(item.date)} · {kindMeta(item.kind).one}
       </Txt>
-      <Txt variant="bodyStrong">{itemLine(item)}</Txt>
+      <Txt variant="bodyStrong">{[itemLine(item), reached(item)].filter(Boolean).join(' · ')}</Txt>
       <Row style={{ gap: space.sm }}>
         <TextInput
           value={reason}

@@ -6,7 +6,7 @@ import { fmtDate } from '../../../lib/format';
 import { extractErrorMessage } from '../../../lib/http-messages';
 import { isLiveReload, useLiveReload } from '../../../lib/live';
 import { useToast } from '../../../lib/toast';
-import { addDays, AREA, Chips, count, dayLabel, dubaiTime, Field, INPUT, KIND_LABEL, lineFor, MUTED, Pill, PLAN_LABEL, type PlanState, TH, TR, workSummary } from '../../../components/staff/bits';
+import { addDays, AREA, Chips, count, dayLabel, dubaiTime, Field, INPUT, MUTED, Pill, PLAN_LABEL, type PlanState, TH, TR, workSummary, WorkText } from '../../../components/staff/bits';
 import { AskDialog, PipelineCard } from './FollowUp';
 import { ActionButton, ErrorBox, ModalDialog, PageHeader, SectionCard, SkeletonRows, StatTile } from '../../../ui/kit';
 import { usePaged } from '../../../components/paging';
@@ -19,6 +19,8 @@ interface Plan {
   contactPhone: string;
   company: string;
   caseRef: string;
+  notes: string;
+  qty: number;
   state: PlanState;
   missReason: string;
 }
@@ -228,7 +230,7 @@ export function PersonActivity({ userId, onBack, onReported, onOpenQuestion }: {
                   <ul className="space-y-2 text-xs">
                     {data.nextPlan.items.map((p) => (
                       <li key={p.id} className="flex items-start justify-between gap-2">
-                        <span><b>{KIND_LABEL[p.kind] ?? p.kind}:</b> {lineFor(p)}</span>
+                        <WorkText x={p} />
                         <Pill tone={PLAN_LABEL[p.state].tone}>{PLAN_LABEL[p.state].label}</Pill>
                       </li>
                     ))}

@@ -6,6 +6,20 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Daily work shows what is behind each number, and people can add numbers of their own:**
+  - **Details:** press a number on *Daily Work & Plan* (web) or *Daily work* (app), such as *Calls 12* or *Finished tasks 3*, to see its lines with the client, a phone number to call, the bank or company, the case number, the result, the notes and the time. *My Team* shows the same lines.
+  - **Finished work is in the list already:** a finished task carries its client, case number, description, last note, who gave it and the day it was due. The phone number of a lead is shown only to the advisor who has the lead. *My Work* has *Open* and *Finished*, with *Open again*. The task list of the app shows the newest finished tasks first, and many old ones no longer push open ones off the list. *Whole team* there now really shows the team; the tasks of the Owners stay with the Owners.
+  - **Own numbers:** the number in *Quick count* can be typed, for all ten kinds of work. *Record work* has *How many*, so one line can say "40 calls, 6 interested".
+  - **Numbers in the plan:** "40 calls" shows *31 of 40 done*. It fills by itself from everything that counts as a call that day, and what is missing goes into the next plan.
+  - **Yesterday:** finished work somebody forgot can be written down for the day before, not further back.
+  - **Database:** column `daily_plan_items.qty` (migration `038_numbers_in_the_plan`). `POST /api/v1/daily-work` takes `qty` and `date`, `POST /api/v1/daily-work/quick` takes `qty`, `GET /api/v1/daily-work` tells `canAdd`.
+  - Tests: `tests/daily-work-numbers.ts`.
+- **Cases added on *All Mortgage Cases* are in *Mortgage Applications* and in the phone app too:**
+  - **Before:** a case added on the board was saved as a card only. *Mortgage Applications*, *Client Documents*, the follow-ups, the daily work and the app read the case file, which did not exist.
+  - **Now** the file is opened together with the card (`src/server/domain/board-cases.ts`), also for a list that is imported. Later changes of the client, the advisor, the bank, the amounts and the step reach the file, and a deleted card takes a file that is still empty with it.
+  - **Older cards** without a file get one a few seconds after the start of this version, with their own date and without messages (job `case-files`).
+  - *New Case* on the board opens the step-by-step form. The client's phone number is filled in only from a lead or client the person may see. A case that came from the board has no portal password yet.
+  - Tests: `tests/board-cases.ts`.
 - **Check in without a photo on the office Wi-Fi, and no more messages about updates:**
   - **Check In** (web and app): on the office internet there is one button, *Check in*. No photo is asked. The person's own phone or browser and a location near the office are still needed. Without the office internet, outside the office and on visits the live photo stays.
   - **Older apps** (before 4.16.0) count on the office internet too, as long as the person has no known phone yet. The record says *with an older app*.

@@ -9,6 +9,7 @@ import { notify, notifyLeadership } from '../notify'
 import { bad, forbidden, notFound } from '../util'
 import { isOwnerBwUser, resolveBwRole } from '../../shared/bw-staff-access'
 import { findPipelineStageDef } from '../../shared/mortgage/workflow'
+import { boardCaseChanged, boardCaseDeleted, boardCaseOpened } from './board-cases'
 import { caseGroupEvent, followUpDone } from './case-groups'
 import { assertCanAssignTask } from './task-hierarchy'
 
@@ -128,6 +129,9 @@ export function registerTaskAlerts(): void {
       return calls.all ? null : calls.where()
     },
     caseMoved: (rec, by) => caseGroupEvent([rec.permanent_ref, rec.case_no], `The case is now at: ${findPipelineStageDef(rec.stage).label}`, by),
+    caseOpened: boardCaseOpened,
+    caseChanged: boardCaseChanged,
+    caseDeleted: boardCaseDeleted,
   })
   registerEntityHooks('tasks', {
     // Nobody gives a task to an Owner or to someone senior to them; system jobs are exempt.
