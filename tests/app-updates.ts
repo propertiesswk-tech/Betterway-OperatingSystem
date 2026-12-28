@@ -113,21 +113,38 @@ const damaged = 'c'.repeat(64)
 const put = await app.inject({ method: 'PUT', url: `/api/v1/public/app-updates/mobile/files/${damaged}`, headers: { 'content-type': 'application/vnd.betterway.update-file', 'x-betterway-timestamp': now, 'x-betterway-signature': `sha256=${crypto.createHmac('sha256', SECRET).update(['file', 'mobile', damaged, now].join('|')).digest('hex')}` }, payload: 'x' })
 assert.equal(put.statusCode, 400, 'a file damaged on the way is refused')
 
-// "Please install": only when the newest app file has other native parts than the phone.
+// A newer app file is named on the Apps page when it has other native parts than the phone. Nobody is asked to install it.
 q.run(`INSERT INTO settings(key, value, updated_at) VALUES ('release:mobile_latest', ?, ?), ('release:inside_latest', ?, ?)`,
   JSON.stringify({ version: '4.18.0', build: 72, notes: '', publishedAt: '', runtimeVersion: RUNTIME }), 'now', JSON.stringify({ version: '1.5.0', build: 18, notes: '', publishedAt: '', runtimeVersion: RUNTIME }), 'now')
 const status = async (path: string, headers: Record<string, string>) => (await app.inject({ method: 'GET', url: path, headers })).json() as Record<string, unknown>
 const os_ = '/api/v1/mobile/update-status'
-assert.equal((await status(os_, { 'x-bw-app-build': '69', 'x-bw-app-runtime': RUNTIME })).needsUpdate, false, 'the change arrives by itself, so nobody is asked')
-assert.equal((await status(os_, { 'x-bw-app-build': '69', 'x-bw-app-runtime': OTHER })).needsUpdate, true, 'other native parts need a new app file')
-assert.equal((await status(os_, { 'x-bw-app-build': '68' })).needsUpdate, true, 'an app from before this cannot update itself')
-assert.equal((await status(os_, { 'x-bw-app-build': '72', 'x-bw-app-runtime': OTHER })).needsUpdate, true, 'also when the number of the app file was not raised')
-assert.equal((await status(os_, { 'x-bw-app-build': '72' })).needsUpdate, false)
-assert.equal((await status(os_, { 'x-bw-app-build': '73', 'x-bw-app-runtime': RUNTIME })).needsUpdate, false, 'a small update raised the number past the app file')
-assert.equal((await status(os_, { 'x-bw-app-build': '12', 'x-bw-app-runtime': RUNTIME })).forceUpdate, true, 'a build below the oldest supported one still has to')
 const inside = '/api/inside/update-status'
-assert.equal((await status(inside, { 'x-bw-app-build': '16', 'x-bw-app-runtime': RUNTIME })).updateAvailable, false)
-assert.equal((await status(inside, { 'x-bw-app-build': '16', 'x-bw-app-runtime': OTHER })).updateAvailable, true)
+const PUSH = ['needsUpdate', 'updateRequired', 'forceUpdate', 'updateAvailable', 'forceReload']
+const pushed = (r: Record<string, unknown>) => PUSH.some(k => Boolean(r[k]))
+for (const [path, build, runtime, newer, why] of [
+  [os_, '69', RUNTIME, false, 'the change arrives by itself'],
+  [os_, '69', OTHER, true, 'other native parts'],
+  [os_, '68', '', true, 'an app from before this cannot update itself'],
+  [os_, '72', OTHER, true, 'also when the number of the app file was not raised'],
+  [os_, '72', '', false, 'the newest one'],
+  [os_, '73', RUNTIME, false, 'a small update raised the number past the app file'],
+  [os_, '12', '', true, 'a very old app'],
+  [inside, '16', RUNTIME, false, 'the change arrives by itself'],
+  [inside, '16', OTHER, true, 'other native parts'],
+  [inside, '3', '', true, 'a very old app'],
+] as const) {
+  const r = await status(path, { 'x-bw-app-build': build, ...(runtime ? { 'x-bw-app-runtime': runtime } : {}) })
+  assert.equal(r.newerFile, newer, `${path} ${build}: ${why}`)
+  assert.equal(pushed(r), false, `${path} ${build}: nobody is pushed to update`)
+}
+assert.equal(pushed(await status(os_, {})), false, 'also not an app that does not say its build')
+// Only an Owner can stop an old build.
+process.env.BW_MOBILE_MIN_BUILD = '60'
+process.env.BW_INSIDE_MIN_BUILD = '10'
+assert.deepEqual([pushed(await status(os_, { 'x-bw-app-build': '59' })), pushed(await status(os_, { 'x-bw-app-build': '60' }))], [true, false])
+assert.deepEqual([pushed(await status(inside, { 'x-bw-app-build': '9' })), pushed(await status(inside, { 'x-bw-app-build': '10' }))], [true, false])
+delete process.env.BW_MOBILE_MIN_BUILD
+delete process.env.BW_INSIDE_MIN_BUILD
 assert.equal((await status(inside, {})).updateAvailable, false, 'the browser version has nothing to install')
 
 // Both apps are set up for it, each for its own channel, and only a real build switches it on.

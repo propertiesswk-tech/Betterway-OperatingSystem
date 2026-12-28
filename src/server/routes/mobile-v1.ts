@@ -19,6 +19,7 @@ import { assertCanAssignTask, assignableStaff } from '../domain/task-hierarchy'
 import { callScope, hideCallWork } from '../domain/call-scope'
 import { badgeCode, canScanBadges, checkIn, checkOut, decidesAbout, keepsNetwork, myCheckIn, type AttendancePunch } from '../domain/check-in'
 import { closeDay } from '../domain/day-sync'
+import { taskDetails, type TaskDetails } from '../domain/task-details'
 import { arriveAtVisit, endVisit, listVisits, pingVisit, sosVisit, startVisit, visitRow } from '../domain/field-visits'
 import { headOffice, officeNetworks, onOfficeNetwork } from '../domain/office-place'
 import { resolveOrEnsureEmployeeForUser } from '../domain/own-employee'
@@ -294,7 +295,10 @@ export function normalizeLeadDto(rawLead: Record<string, any>): Record<string, a
   }
 }
 
-function normalizeTaskDto(t: Record<string, any>, userNameById: Map<number, string>, fileCounts?: Map<number, number>): Record<string, any> {
+/** Open tasks by their day, then the finished ones, the newest first. */
+const OPEN_FIRST = `ORDER BY CASE WHEN status = 'Done' THEN 1 ELSE 0 END, CASE WHEN status = 'Done' THEN '' ELSE COALESCE(NULLIF(due_date, ''), '9999-12-31') END, updated_at DESC, id DESC`
+
+function normalizeTaskDto(t: Record<string, any>, userNameById: Map<number, string>, fileCounts?: Map<number, number>, about?: TaskDetails): Record<string, any> {
   const assigneeId = t.assignee_id ? Number(t.assignee_id) : null
   const creatorId = t.created_by ? Number(t.created_by) : null
   return {
@@ -317,6 +321,7 @@ function normalizeTaskDto(t: Record<string, any>, userNameById: Map<number, stri
     group_title: t.link_entity === 'case_groups' ? String(t.link_label || '') : '',
     completed_at: t.status === 'Done' ? t.updated_at || nowIso() : null,
     attachmentCount: fileCounts?.get(Number(t.id)) ?? 0,
+    ...(about ? { contactName: about.client, caseRef: about.ref, lastNote: about.lastNote } : {}),
   }
 }
 
@@ -793,22 +798,25 @@ export const mobileV1Routes: FastifyPluginAsync = async app => {
     const names = loadUserNameMap()
     const qScope = String((req.query as any)?.scope || '')
     const isSup = isOwnerBwUser(user) || ['TEAM_MANAGER', 'OPERATIONS_MANAGER', 'OFFICE_ADMIN', 'HR_MANAGER'].includes(resolveBwRole(user) || '')
-    // HR follows up everyone except the Owners and the office admin.
-    const staff = resolveBwRole(user) === 'HR_MANAGER' && !isOwnerBwUser(user) ? visibleStaff(user).map(p => Number(p.id)) : null
+    // The tasks of the people whose day they may open: nobody but an Owner reads the tasks of the Owners.
+    const staff = isSup && !isOwnerBwUser(user) ? visibleStaff(user).map(p => Number(p.id)) : null
     const followed = staff ? `AND (assignee_id IS NULL OR created_by = ? OR assignee_id IN (${staff.map(() => '?').join(', ')}))` : ''
     const rows =
-      qScope === 'team' && isSup
+      // The phone app asks for "all"; until December 2026 that gave people only their own.
+      ['team', 'all'].includes(qScope) && isSup
         ? q.all<any>(
-            `SELECT * FROM tasks WHERE deleted_at IS NULL ${followed} ORDER BY COALESCE(due_date,'9999-12-31') ASC, id DESC LIMIT 150`,
+            `SELECT * FROM tasks WHERE deleted_at IS NULL ${followed} ${OPEN_FIRST} LIMIT 150`,
             ...(staff ? [user.id, ...staff] : []),
           )
         : q.all<any>(
-            `SELECT * FROM tasks WHERE deleted_at IS NULL AND (assignee_id = ? OR created_by = ?) ORDER BY COALESCE(due_date,'9999-12-31') ASC, id DESC LIMIT 120`,
+            `SELECT * FROM tasks WHERE deleted_at IS NULL AND (assignee_id = ? OR created_by = ?) ${OPEN_FIRST} LIMIT 200`,
             user.id,
             user.id,
           )
     const counts = taskFileCounts(rows.map(r => Number(r.id)))
-    return { ok: true, tasks: rows.map(r => normalizeTaskDto(r, names, counts)) }
+    // The client and the last note are for the two people of a task.
+    const about = taskDetails(rows.filter(r => [r.assignee_id, r.created_by].some(id => Number(id) === Number(user.id))))
+    return { ok: true, tasks: rows.map(r => normalizeTaskDto(r, names, counts, about.get(Number(r.id)))) }
   })
 
   // One task, for its detail screen: whoever it is assigned to or from, managers and Owners.

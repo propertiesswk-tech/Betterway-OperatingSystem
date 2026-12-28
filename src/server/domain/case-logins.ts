@@ -289,6 +289,8 @@ export interface CreateCaseLoginParams {
   internalStaffNote?: string
   /** Created by the system on someone's behalf (website application): notify the actor seat too. */
   systemCreated?: boolean
+  /** A case that is on All Mortgage Cases already: its file keeps that reference and that day (domain/board-cases.ts). */
+  boardCase?: { ref: string; openedAt: string; openedBy: number | null; coordinatorUserId: number | null; quiet: boolean }
 }
 
 /** What a new case was opened with, for writing back to the enquiry it came from. */
@@ -398,10 +400,12 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
   tempPasswordIssuedOnce?: string
 } {
   const tm = resolveDeskUserByRole('TEAM_MANAGER', 'manager@betterwaymortgages.ae')
-  const ops = resolveDeskUserByRole('OPERATIONS_MANAGER', 'operations@betterwaymortgages.ae')
+  const board = params.boardCase
+  const opsId = board?.coordinatorUserId ?? resolveDeskUserByRole('OPERATIONS_MANAGER', 'operations@betterwaymortgages.ae')?.id ?? null
   const now = new Date()
   const nowStr = now.toISOString()
-  const dubaiDate = dubaiDateString(now)
+  const openedAt = board?.openedAt ?? nowStr
+  const dubaiDate = dubaiDateString(new Date(openedAt))
   const year = dubaiDate.slice(0, 4)
 
   // Never invent property figures: unknown value/loan stay 0 and community stays "To be confirmed",
@@ -453,7 +457,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
 
   const result = tx(() => {
     const existingRefs = existingCaseLoginRefsSet()
-    let resolvedRef = normalizePermanentRef(params.preferredRefId) || normalizePermanentRef(params.permanentRef)
+    let resolvedRef = normalizePermanentRef(board?.ref) || normalizePermanentRef(params.preferredRefId) || normalizePermanentRef(params.permanentRef)
     let resolvedLeadId = params.sourceLeadId ?? null
 
     if (!resolvedRef && resolvedLeadId) {
@@ -473,16 +477,17 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
 
     const allUsedRefs = new Set<string>([...existingRefs, ...existingLeadRefsSet()])
     const refId =
-      resolvedRef && !existingRefs.has(resolvedRef.toUpperCase())
+      board?.ref ??
+      (resolvedRef && !existingRefs.has(resolvedRef.toUpperCase())
         ? resolvedRef.toUpperCase()
-        : generatePermanentRef('BW-REF', year, allUsedRefs)
+        : generatePermanentRef('BW-REF', year, allUsedRefs))
 
     const stageHistory = [
       {
         stage,
         updatedAt: nowStr,
         updatedBy: params.actorName,
-        note: `Mortgage Application ${refId} opened`,
+        note: board ? `Mortgage Application ${refId} opened from All Mortgage Cases` : `Mortgage Application ${refId} opened`,
       },
     ]
     const infoSheet = {
@@ -521,7 +526,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       params.actorName,
       params.actorRole,
       params.teamManagerUserId ?? tm?.id ?? null,
-      ops?.id ?? null,
+      opsId,
       dubaiDate,
       resolvedLeadId,
       clampString(params.leadChannel ?? 'Direct', 60) || 'Direct',
@@ -543,7 +548,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       1,
       providedPw ? 1 : 0,
       providedPw ? nowStr : null,
-      nowStr,
+      openedAt,
       nowStr,
     )
 
@@ -572,16 +577,18 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
     const welcomeMessage =
       params.initialClientNote ||
       `Welcome ${firstName}. Your Betterway Mortgages Client Portal (${refId}) is open. Upload your documents below; your advisor will contact you within one working day.`
-    q.run(
-      `INSERT INTO case_login_notes(case_login_id, author_type, author_user_id, author_name, message, created_at)
-       VALUES (?,?,?,?,?,?)`,
-      id,
-      'client_visible',
-      params.actorUserId,
-      params.actorName,
-      welcomeMessage,
-      nowStr,
-    )
+    // Nobody has given the client a password for a case that comes from the board, so there is nobody to welcome yet.
+    if (!board)
+      q.run(
+        `INSERT INTO case_login_notes(case_login_id, author_type, author_user_id, author_name, message, created_at)
+         VALUES (?,?,?,?,?,?)`,
+        id,
+        'client_visible',
+        params.actorUserId,
+        params.actorName,
+        welcomeMessage,
+        nowStr,
+      )
 
     if (params.internalStaffNote) {
       q.run(
@@ -596,7 +603,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
       )
     }
 
-    if (resolvedLeadId) {
+    if (resolvedLeadId && !board?.quiet) {
       q.run(
         `UPDATE leads SET status = 'Case Logged In', permanent_ref = COALESCE(permanent_ref, ?), updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
         refId,
@@ -638,7 +645,7 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
             has_co_borrower: coApplicants.length > 0,
             advisor_id: params.actorUserId,
             team_manager_id: params.teamManagerUserId ?? tm?.id ?? null,
-            ops_manager_id: ops?.id ?? null,
+            ops_manager_id: opsId,
             property_type: propType,
             residency: normResidency,
             employment_profile: normEmp,
@@ -667,11 +674,12 @@ export function createCaseLoginRecord(params: CreateCaseLoginParams): {
     return { row, docs, notes, tempPasswordIssuedOnce: oneTimeTemp }
   })
 
+  if (board?.quiet) return result
   const loanText = reqLoan > 0 ? `AED ${reqLoan.toLocaleString('en-US')}` : 'loan amount to be confirmed'
   // Coordinator (operations) takes over for review and pre-approval; advisor and team manager stay informed.
   notifyCaseParticipants(
     result.row,
-    params.systemCreated ? null : params.actorUserId,
+    board ? board.openedBy : params.systemCreated ? null : params.actorUserId,
     `New Mortgage Application · ${result.row.ref_id}`,
     `${params.mainApplicant.fullName ?? 'Client'} (${propertyDetails.community}, ${loanText}) logged by ${params.actorName}. Coordinator: review documents and start bank submissions.`,
     { kind: 'approval', dedupe: `case-login-opened:${result.row.id}` },

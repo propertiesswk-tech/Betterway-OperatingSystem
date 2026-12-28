@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Building2, CheckCircle2, Clock, IdCard, LogOut, MapPin, QrCode, Wifi } from 'lucide-react';
-import { FIELD_REASONS, officeInternetText, type MyCheckIn } from '@shared/check-in';
+import { FIELD_REASONS, noPhotoHint, officeInternetText, type MyCheckIn } from '@shared/check-in';
 import { apiGet, apiPost } from '../../lib/api';
 import { extractErrorMessage, ApiHttpError } from '../../lib/http-messages';
 import { useLiveReload } from '../../lib/live';
@@ -88,9 +88,17 @@ export function CheckInPage() {
     } catch (e) {
       if (e instanceof ApiHttpError && (e.payload as { reason?: string } | undefined)?.reason === 'photo') setPhoto(null);
       toast.error(e);
+      // The phone may have left the office Wi-Fi since the page was opened.
+      await load();
     } finally {
       setBusy('');
     }
+  }
+  /** On the office internet: no photo. The browser gets the key it is known by, which otherwise comes with the photo. */
+  async function onOfficeWifi() {
+    setBusy('wifi');
+    await apiGet('/api/v1/attendance/photo-task').catch(() => undefined);
+    await send('wifi', { action: 'wifi_checkin' }, false);
   }
   const at = (payload: Record<string, unknown>) => ({ ...payload, ...photo });
 
@@ -142,9 +150,18 @@ export function CheckInPage() {
         </SectionCard>
       )}
 
-      {!inNow && (
+      {!inNow && today.onOfficeWifiIp && (
+        <SectionCard title="You are at the office" subtitle={officeInternetText(today)}>
+          <ActionButton variant="primary" size="lg" className="w-full" icon={<Building2 className="h-4 w-4" />} loading={busy === 'wifi'} disabled={!!busy} onClick={() => void onOfficeWifi()}>
+            Check in
+          </ActionButton>
+          <p className={`mt-2 text-xs ${MUTED}`}>Allow the location when you are asked. Use your own phone or computer, always the same one.</p>
+        </SectionCard>
+      )}
+
+      {!inNow && !today.onOfficeWifiIp && (
         <>
-          <SectionCard title="1. Your photo" subtitle="A new photo each time, with your face and the hand sign.">
+          <SectionCard title="1. Your photo" subtitle={`A new photo each time, with your face and the hand sign. ${noPhotoHint({ ...today, names: today.branch.wifi_ssid })}`}>
             <LivePhotoStep value={photo} onChange={setPhoto} onError={(m) => toast.error(m)} />
           </SectionCard>
           <SectionCard title="2. Where are you?">
@@ -161,7 +178,7 @@ export function CheckInPage() {
               />
             ) : (
               <div className="space-y-3">
-                <ActionButton variant="primary" size="lg" className="w-full" icon={<Building2 className="h-4 w-4" />} loading={busy === 'office'} disabled={!!busy} onClick={() => void send('office', at(poster ? { qrToken: 'BW-POSTER:reception' } : { action: today.onOfficeWifiIp ? 'wifi_checkin' : 'gps_checkin' }), !today.onOfficeWifiIp)}>
+                <ActionButton variant="primary" size="lg" className="w-full" icon={<Building2 className="h-4 w-4" />} loading={busy === 'office'} disabled={!!busy} onClick={() => void send('office', at(poster ? { qrToken: 'BW-POSTER:reception' } : { action: 'gps_checkin' }), true)}>
                   I am at the office
                 </ActionButton>
                 <p className={`text-xs ${MUTED}`}>

@@ -1402,8 +1402,8 @@ export function OnboardingKitsPage() {
                   body: 'Log geo-verified developer briefings, bank branch signings, and DLD Trustee escorts with live GPS timestamps — plus a 1-tap SOS alert to leadership if assistance is required.',
                 },
                 {
-                  title: '9. Social Media and updates',
-                  body: 'Copy approved 7-platform post packs, send in your videos for review, and update the app when it tells you a new version is ready.',
+                  title: '9. Social Media',
+                  body: 'Copy approved 7-platform post packs, and send in your videos for review. The apps keep themselves up to date.',
                 },
               ].map((card) => (
                 <div

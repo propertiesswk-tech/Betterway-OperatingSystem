@@ -9,16 +9,20 @@ import { ManyLines } from '@/components/many-lines';
 import { QuickCount } from '@/components/quick-count';
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, IconBubble, Row, SectionHeader, Skeleton, success, Txt, warn } from '@/components/ui';
 import { WorkItemForm } from '@/components/work-item-form';
+import { LinePhone, NumberReached } from '@/components/work-line';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { clockDubai, dayLabel, shiftDate, timeAgo } from '@/lib/format';
+import { clockDubai, dayLabel, shiftDate } from '@/lib/format';
 import {
   EMPTY_WORK,
   itemLine,
   kindMeta,
   PLAN_STATE_META,
-  WORK_KIND_META,
+  titleOf,
+  WORK_GROUPS,
   WORK_KINDS,
+  workBody,
+  workGroup,
   type PlanItem,
   type WorkEntry,
   type WorkKind,
@@ -33,6 +37,8 @@ type DailyWork = {
   user: { id: string; name: string };
   self: boolean;
   canLog: boolean;
+  /** Today and yesterday: finished work can still be written down. */
+  canAdd?: boolean;
   entries: WorkEntry[];
   plan: PlanItem[];
   counts: { byKind: Record<string, number>; enquiries: number; caseLogins: number; tasksDone: number };
@@ -58,22 +64,23 @@ export default function DailyWorkScreen() {
   const [planItem, setPlanItem] = useState<PlanItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [group, setGroup] = useState('');
 
   const logFromPlan = (p: PlanItem) => {
     setPlanItem(p);
     setKind(p.kind);
-    setValues({ ...EMPTY_WORK, title: p.title, contactName: p.contactName, contactPhone: p.contactPhone, company: p.company, caseRef: p.caseRef });
+    setValues({ ...EMPTY_WORK, qty: p.qty ? String(Math.max(1, p.qty - (p.doneQty ?? 0))) : '', title: titleOf(p), contactName: p.contactName, contactPhone: p.contactPhone, company: p.company, caseRef: p.caseRef });
     setNotice('');
   };
 
   const save = async () => {
     setBusy(true);
     try {
-      const res = await api<{ planItem: PlanItem | null }>('/daily-work', { body: { kind, ...values, planItemId: planItem?.id } });
+      const res = await api<{ planItem: PlanItem | null }>('/daily-work', { body: { kind, ...workBody(values), planItemId: planItem?.id, ...(d && d.date !== d.today ? { date: d.date } : {}) } });
       success();
       setValues(EMPTY_WORK);
       setPlanItem(null);
-      setNotice(res.planItem ? `Matched your plan: “${itemLine(res.planItem)}” is done.` : 'Added to today’s work.');
+      setNotice(res.planItem?.state === 'done' ? `Matched your plan: “${itemLine(res.planItem)}” is done.` : `Added to ${dayName} work.`);
       await day.reload();
     } catch (err) {
       warn();
@@ -102,7 +109,15 @@ export default function DailyWorkScreen() {
 
   const today = d?.today ?? '';
   const dates = today ? Array.from({ length: 7 }, (_, i) => shiftDate(today, -i)) : [];
-  const byKind = WORK_KINDS.map((k) => ({ k, items: (d?.entries ?? []).filter((e) => e.kind === k) })).filter((g) => g.items.length);
+  const dayName = !d || d.date === today ? 'today’s' : `${dayLabel(d.date)}’s`;
+  const canAdd = d?.canAdd ?? d?.canLog ?? false;
+  const groups = WORK_GROUPS.map((g) => {
+    const items = (d?.entries ?? []).filter((e) => workGroup(e) === g.key);
+    return { ...g, items, total: items.reduce((n, e) => n + e.qty, 0) };
+  });
+  const filled = groups.filter((g) => g.items.length);
+  const open = filled.some((g) => g.key === group) ? group : '';
+  const shown = open ? filled.filter((g) => g.key === open) : filled;
   const openPlan = (d?.plan ?? []).filter((p) => p.state !== 'done');
 
   return (
@@ -143,23 +158,29 @@ export default function DailyWorkScreen() {
         <>
           <Card>
             <Row style={{ flexWrap: 'wrap', rowGap: space.md, columnGap: space.md }}>
-              {WORK_KINDS.map((k) => (
-                <View key={k} style={{ width: '30%', minWidth: 92, gap: 2 }}>
+              {groups.map((g) => (
+                <Pressable
+                  key={g.key}
+                  disabled={!g.total}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: open === g.key }}
+                  accessibilityLabel={`${g.label}: ${g.total}`}
+                  onPress={() => setGroup(open === g.key ? '' : g.key)}
+                  style={{ width: '30%', minWidth: 92, gap: 2, borderRadius: 10, padding: 6, margin: -6, backgroundColor: open === g.key ? t.surfaceAlt : 'transparent' }}>
                   <Row style={{ gap: 6 }}>
-                    <Icon name={WORK_KIND_META[k].icon} size={14} color={d.counts.byKind[k] ? t.primary : t.textFaint} />
-                    <Txt variant="numeral" style={{ fontSize: 20 }} tone={d.counts.byKind[k] ? 'text' : 'faint'}>
-                      {d.counts.byKind[k] ?? 0}
+                    <Icon name={g.icon} size={14} color={g.total ? t.primary : t.textFaint} />
+                    <Txt variant="numeral" style={{ fontSize: 20 }} tone={g.total ? 'text' : 'faint'}>
+                      {g.total}
                     </Txt>
                   </Row>
                   <Txt variant="caption" tone="muted" numberOfLines={1}>
-                    {WORK_KIND_META[k].label}
+                    {g.label}
                   </Txt>
-                </View>
+                </Pressable>
               ))}
             </Row>
             <Txt variant="caption" tone="faint" style={{ marginTop: space.md }}>
-              Also recorded in the system: {d.counts.enquiries} new lead{d.counts.enquiries === 1 ? '' : 's'} · {d.counts.caseLogins} mortgage case
-              {d.counts.caseLogins === 1 ? '' : 's'} opened · {d.counts.tasksDone} task{d.counts.tasksDone === 1 ? '' : 's'} completed
+              Press a number to see only that work, with its details, at the bottom of this page.
             </Txt>
           </Card>
 
@@ -181,6 +202,8 @@ export default function DailyWorkScreen() {
                     </Row>
                     <Badge label={PLAN_STATE_META[p.state].label} tone={PLAN_STATE_META[p.state].tone} />
                   </Row>
+                  <NumberReached item={p} />
+                  <LinePhone phone={p.contactPhone} name={p.contactName} />
                   {p.notes ? (
                     <Txt variant="caption" tone="muted">
                       {p.notes}
@@ -191,7 +214,8 @@ export default function DailyWorkScreen() {
                       Reason: {p.missReason}
                     </Txt>
                   ) : null}
-                  {d.canLog && p.state === 'due' ? (
+                  <HowDone item={p} entries={d.entries} />
+                  {canAdd && p.state !== 'done' && p.state !== 'planned' ? (
                     <Row style={{ marginTop: 4 }}>
                       <Button small kind="secondary" icon="check" title="Record as done" onPress={() => logFromPlan(p)} />
                     </Row>
@@ -211,11 +235,15 @@ export default function DailyWorkScreen() {
             </Txt>
           ) : null}
 
-          {d.canLog ? (
+          {canAdd ? (
             <>
-              <QuickCount entries={d.entries} onSaved={day.reload} />
-              <ManyLines target="work" onSaved={day.reload} />
-              <SectionHeader title="Record work done" />
+              {d.date === today ? (
+                <>
+                  <QuickCount entries={d.entries} onSaved={day.reload} />
+                  <ManyLines target="work" onSaved={day.reload} />
+                </>
+              ) : null}
+              <SectionHeader title={d.date === today ? 'Record work done' : `Record work you forgot on ${dayLabel(d.date)}`} />
               {planItem ? (
                 <Card>
                   <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
@@ -229,47 +257,43 @@ export default function DailyWorkScreen() {
                 </Card>
               ) : null}
               <WorkItemForm kind={kind} onKind={setKind} values={values} onChange={setValues} counts={d.counts.byKind} withOutcome notesLabel="What happened and what is next" />
-              <Button title="Add to today’s work" loading={busy} onPress={save} />
+              <Button title={`Add to ${dayName} work`} loading={busy} onPress={save} />
               {notice ? (
                 <Txt variant="caption" tone="success">
                   {notice}
                 </Txt>
               ) : (
                 <Txt variant="caption" tone="faint">
-                  Work that matches an item in today’s plan (same section and the same client, phone, company or reference) marks it done.
+                  One piece of work with its details, or a number such as 40 calls. Work that matches an item in the plan of the day (same section and the same client, phone, company or reference) marks it done.
                 </Txt>
               )}
             </>
           ) : null}
 
-          <SectionHeader title="Work done, by section" />
-          {byKind.length === 0 ? (
-            <EmptyState icon="tasks" title="Nothing recorded" body={d.canLog ? 'Add your first entry above.' : 'No work was recorded on this day.'} />
+          <SectionHeader title="Work done, by section" action={open ? 'Show all »' : undefined} onAction={open ? () => setGroup('') : undefined} />
+          {filled.length === 0 ? (
+            <EmptyState icon="tasks" title="Nothing recorded" body={canAdd ? 'Add your first entry above.' : 'No work was recorded on this day.'} />
           ) : (
-            byKind.map((g) => (
-              <View key={g.k} style={{ gap: space.sm }}>
+            shown.map((g) => (
+              <View key={g.key} style={{ gap: space.sm }}>
                 <Row style={{ gap: space.sm }}>
-                  <IconBubble name={WORK_KIND_META[g.k].icon} color={t.primary} size={28} />
+                  <IconBubble name={g.icon} color={t.primary} size={28} />
                   <Txt variant="bodyStrong">
-                    {WORK_KIND_META[g.k].label} · {d.counts.byKind[g.k] ?? g.items.length}
+                    {g.label} · {g.total}
                   </Txt>
                 </Row>
                 <Card padded={false}>
                   {g.items.map((e, i) => (
                     <View key={e.id} style={{ padding: space.md, gap: 3, borderTopWidth: i ? 1 : 0, borderColor: t.border }}>
                       <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-                        <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={2}>
-                          {e.source === 'count' ? `${e.qty} counted` : itemLine(e)}
+                        <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={3}>
+                          {itemLine(e)}
                         </Txt>
                         <Txt variant="caption" tone="faint">
-                          {d.date === today ? timeAgo(e.createdAt) : clockDubai(e.createdAt)}
+                          {clockDubai(e.createdAt)}
                         </Txt>
                       </Row>
-                      {e.contactPhone ? (
-                        <Txt variant="caption" tone="muted">
-                          {e.contactPhone}
-                        </Txt>
-                      ) : null}
+                      <LinePhone phone={e.contactPhone} name={e.contactName} />
                       {e.outcome ? <Txt variant="body">Result: {e.outcome}</Txt> : null}
                       {e.notes ? (
                         <Txt variant="caption" tone="muted">
@@ -279,7 +303,8 @@ export default function DailyWorkScreen() {
                       <Row style={{ gap: space.sm, marginTop: 2 }}>
                         {e.planItemId ? <Badge label="From plan" tone="success" /> : null}
                         {e.source === 'follow-up' ? <Badge label="Follow-up log" tone="info" /> : null}
-                        {d.canLog ? (
+                        {e.source === 'count' ? <Badge label="Counted" tone="info" /> : null}
+                        {d.canLog || (d.self && writtenOn(e) === today) ? (
                           <Pressable hitSlop={10} onPress={() => remove(e)} accessibilityLabel="Remove entry" style={{ marginLeft: 'auto' }}>
                             <Icon name="trash" size={15} color={t.textFaint} />
                           </Pressable>
@@ -294,5 +319,21 @@ export default function DailyWorkScreen() {
         </>
       )}
     </KeyboardScroll>
+  );
+}
+
+/** The Dubai day on which a line was written; yesterday's work can be written today. */
+const writtenOn = (e: WorkEntry) => new Date(Date.parse(e.createdAt) + 4 * 3_600_000).toISOString().slice(0, 10);
+
+/** What was recorded for a planned item that is done. */
+function HowDone({ item, entries }: { item: PlanItem; entries: WorkEntry[] }) {
+  const e = item.state === 'done' ? entries.find((x) => x.planItemId === item.id) : undefined;
+  if (!e) return null;
+  const words = [titleOf(e) === titleOf(item) ? '' : titleOf(e), e.outcome].filter(Boolean).join(': ');
+  return (
+    <Txt variant="caption" tone="success">
+      Done at {clockDubai(e.createdAt)}
+      {words ? ` · ${words}` : ''}
+    </Txt>
   );
 }

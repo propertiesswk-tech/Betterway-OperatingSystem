@@ -11,8 +11,9 @@ import { Brand, radius, space, useTheme } from '@/lib/theme';
 const K_ASKED = 'bw.askedForBuild';
 
 /**
- * A new app file is needed. That is rare: small changes arrive by themselves (`lib/auto-update.ts`), and the server
- * (`/api/v1/mobile/update-status`) says so only when the native parts of the app changed. One question for each
+ * Normally this shows nothing: nobody is pushed to update. Small changes arrive by themselves (`lib/auto-update.ts`),
+ * and a newer app file is only named on the Apps page. The server (`/api/v1/mobile/update-status`) asks here only when
+ * an Owner stopped an old build with `BW_MOBILE_MIN_BUILD`. One question for each
  * version, then one line on Home until it is installed. Only an app that is too old to work is asked every time. The
  * words come from the server (`src/shared/app-release-notes.ts`), one text for each version.
  */

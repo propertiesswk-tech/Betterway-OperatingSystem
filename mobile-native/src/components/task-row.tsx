@@ -2,11 +2,13 @@ import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 
 import { api } from '@/lib/api';
-import { dueLabel } from '@/lib/format';
+import { clockDubai, dayLabel, dueLabel } from '@/lib/format';
 import { useTheme } from '@/lib/theme';
 import type { Task, TaskStatus } from '@/lib/types';
 import { Icon } from './icon';
 import { Badge, priorityTone, Row, success, Txt } from './ui';
+
+const dubaiDay = (iso: string) => new Date(Date.parse(iso) + 4 * 3_600_000).toISOString().slice(0, 10);
 
 /** One-tap completable task row (optimistic, reverts on failure); tapping the text opens the task with its files. */
 export function TaskRow({ task, assignee, onChange }: { task: Task; assignee?: string; onChange: (next: Task) => void }) {
@@ -51,22 +53,32 @@ export function TaskRow({ task, assignee, onChange }: { task: Task; assignee?: s
         <Txt variant="bodyStrong" style={done && { textDecorationLine: 'line-through', color: t.textFaint }} numberOfLines={2}>
           {task.title}
         </Txt>
+        {task.contactName || task.caseRef ? (
+          <Txt variant="caption" tone="muted" numberOfLines={1}>
+            {[task.contactName, task.caseRef].filter(Boolean).join(' · ')}
+          </Txt>
+        ) : null}
+        {task.description ? (
+          <Txt variant="caption" tone="muted" numberOfLines={2}>
+            {task.description}
+          </Txt>
+        ) : null}
+        {task.lastNote ? (
+          <Txt variant="caption" tone="muted" numberOfLines={2}>
+            Last note: {task.lastNote}
+          </Txt>
+        ) : null}
         <Row style={{ gap: 6, flexWrap: 'wrap' }}>
           {task.priority !== 'Normal' ? <Badge label={task.priority} tone={priorityTone(task.priority)} /> : null}
           {task.followUpStage && task.followUpStage !== 'New' ? (
             <Badge label={task.followUpStage} tone={task.followUpStage === 'Done' ? 'success' : task.followUpStage === 'Escalated' ? 'danger' : 'gold'} />
           ) : null}
           <Txt variant="caption" tone={due.overdue && !done ? 'danger' : 'muted'}>
-            {due.text}
+            {done && task.completed_at ? `Finished ${dayLabel(dubaiDay(task.completed_at))}, ${clockDubai(task.completed_at)}` : due.text}
           </Txt>
           {assignmentLabel ? (
             <Txt variant="caption" tone="muted">
               · {assignmentLabel}
-            </Txt>
-          ) : null}
-          {task.contactName ? (
-            <Txt variant="caption" tone="faint" numberOfLines={1}>
-              · {task.contactName}
             </Txt>
           ) : null}
           {task.attachmentCount && task.attachmentCount > 0 ? (

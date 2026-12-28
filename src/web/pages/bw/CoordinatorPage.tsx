@@ -268,7 +268,7 @@ function computeNextStepGuidance(c: CaseLoginItem): { tone: 'emerald' | 'gold' |
 export function CoordinatorPage() {
   const { user } = useMeta();
   const toast = useToast();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [rows, setRows] = useState<CaseLoginItem[]>([]);
   const scope = getCaseLoginScope(user);
   const whose = useWhose(scope !== 'CREATOR_ONLY');
@@ -353,6 +353,17 @@ export function CoordinatorPage() {
       })
       .catch(() => {});
   }, []);
+
+  // ?new=1: "New Case" on All Mortgage Cases and in the New menu open the form. Taken out of the address, so a reload does not open it again.
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return;
+    setNewCaseOpen(true);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('new');
+      return next;
+    }, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   // Auto-load ?case=<id> (links from notifications) and ?ref= permanent reference
   useEffect(() => {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { startOutboundCall } from '../../lib/pbxLive';
 
 // Small pieces shared by the pages about people and their day: My Team, Daily Work & Plan, Staff Report, Enquiries,
 // Team Leads, My Expenses and the Attendance Sheet.
@@ -79,10 +80,69 @@ export function workSummary(byKind: Record<string, number>): string {
   return parts.length ? parts.join(' · ') : 'No work recorded';
 }
 
-export function lineFor(x: { title: string; contactName: string; company: string; caseRef: string; contactPhone: string }): string {
-  const who = [x.contactName, x.company, x.caseRef].filter((v) => v && !x.title.toLowerCase().includes(v.trim().toLowerCase())).join(' · ');
-  return [x.title, who, x.contactPhone].filter(Boolean).join(' · ');
+/** One line of work done or planned, as the server sends it. */
+export interface WorkLine {
+  kind: string;
+  title: string;
+  contactName: string;
+  company: string;
+  caseRef: string;
+  contactPhone: string;
+  outcome?: string;
+  notes?: string;
+  /** Several of the same: 40 calls. */
+  qty?: number;
+  source?: string;
 }
+
+/** "Call", or with a number "40 calls". */
+export function kindHead(x: { kind: string; qty?: number; source?: string }): string {
+  const n = x.qty ?? 0;
+  // A line of work always stands for one; only a counted 1 is worth saying.
+  if (n < 2 && x.source !== 'count') return KIND_LABEL[x.kind] ?? x.kind;
+  if (n === 1) return `1 ${(KIND_LABEL[x.kind] ?? x.kind).toLowerCase()}`;
+  const many = (KIND_PLURAL[x.kind] ?? x.kind).toLowerCase();
+  return / work$/.test(many) ? `${n} × ${many}` : `${n} ${many}`;
+}
+
+/** The words of the line; empty for a number without words. */
+export const titleOf = (x: WorkLine): string => (x.title === KIND_PLURAL[x.kind] || x.source === 'count' ? '' : x.title);
+
+const whoOf = (x: WorkLine) => [x.contactName, x.company, x.caseRef].filter((v) => v && !titleOf(x).toLowerCase().includes(v.trim().toLowerCase())).join(' · ');
+
+/** Everything in one line of text, without the kind of work. */
+export function lineFor(x: WorkLine): string {
+  return [titleOf(x), whoOf(x), x.contactPhone].filter(Boolean).join(' · ');
+}
+
+/** What was done or planned, with everything known about it: client, company, reference, a number to call, result and notes. */
+export function WorkText({ x, aside }: { x: WorkLine; aside?: React.ReactNode }) {
+  const title = titleOf(x);
+  const who = whoOf(x);
+  return (
+    <span className="min-w-0 break-words">
+      {/* "Finished task: …", "New lead: …" and "Opened case …" say themselves what they are. */}
+      {groupOf(x) === x.kind ? <><b>{kindHead(x)}{title ? ':' : ''}</b> {title}</> : <b>{title}</b>}{aside ? <span className={MUTED}> {aside}</span> : null}
+      {who || x.contactPhone ? (
+        <span className="block">
+          {who}{who && x.contactPhone ? ' · ' : ''}
+          {/^\+?[\d\s()-]{7,}$/.test(x.contactPhone) ? (
+            <a href={`tel:${x.contactPhone}`} onClick={(e) => { e.preventDefault(); void startOutboundCall({ phone: x.contactPhone, contactName: x.contactName || undefined }); }} className="font-semibold text-[#0E6954] dark:text-emerald-300 hover:underline">{x.contactPhone}</a>
+          ) : x.contactPhone}
+        </span>
+      ) : null}
+      {x.outcome ? <span className="block">Result: {x.outcome}</span> : null}
+      {x.notes ? <span className={`block whitespace-pre-wrap ${MUTED}`}>{x.notes}</span> : null}
+    </span>
+  );
+}
+
+/** "31 of 40 done" for a number in a plan. */
+export const reached = (p: { qty?: number; doneQty?: number }): string => (p.qty ? `${Math.min(p.doneQty ?? 0, p.qty)} of ${p.qty} done` : '');
+
+/** New leads, opened cases and finished tasks have a number of their own next to the kinds of work. */
+export const GROUP_LABEL: Record<string, string> = { ...KIND_PLURAL, TASKS: 'Finished tasks', LEADS: 'New leads', CASES: 'Opened cases' };
+export const groupOf = (x: { kind: string; source?: string }): string => ({ task: 'TASKS', lead: 'LEADS', case: 'CASES' })[x.source ?? ''] ?? x.kind;
 
 export const MUTED = 'text-[var(--bwos-muted,#516075)]';
 export const INK = 'text-[var(--bwos-ink,#070E1A)]';

@@ -235,8 +235,15 @@ function verifyReleaseWebhookOrOwner(req: FastifyRequest): { ok: true } | { ok: 
 }
 
 /**
- * Does this phone need a new app file? Only when the newest one has other native parts than the phone: every other
- * change reaches it by itself (routes/app-updates.ts). Older apps do not name their parts; there the build decides.
+ * May the app ask people to install a new file? No, unless the Owner decides it for a build that must not be used any
+ * more (BW_MOBILE_MIN_BUILD, BW_INSIDE_MIN_BUILD; not set). Every installed version asks only when the server says so.
+ */
+export const mustInstall = (channel: AppChannel, build: number): boolean =>
+  build > 0 && build < (Number(channel === 'inside' ? process.env.BW_INSIDE_MIN_BUILD : process.env.BW_MOBILE_MIN_BUILD) || 0)
+
+/**
+ * Is there a newer app file for this phone? Only shown on the Apps page. Every change that keeps the native parts
+ * reaches the phone by itself (routes/app-updates.ts). Older apps do not name their parts; there the build decides.
  */
 export function needsNewAppFile(req: FastifyRequest, build: number, latestBuild: number, latestRuntime: string | undefined): boolean {
   if (build > latestBuild) return false
@@ -385,8 +392,8 @@ export const appDownloadRoutes: FastifyPluginAsync = async app => {
       latestVersion,
       latestBuild,
       minSupportedVersion: meta.defaultVersion,
-      // Asked only of an app that says which native parts it has: everything else arrives by itself.
-      updateAvailable: build > 0 && needsNewAppFile(req, build, latestBuild, resolved?.runtimeVersion),
+      updateAvailable: mustInstall('inside', build),
+      newerFile: build > 0 && needsNewAppFile(req, build, latestBuild, resolved?.runtimeVersion),
       forceReload: false,
       downloadUrl: `${base}/api/public/inside/apk`,
       releaseNotes: releaseNotesFor('inside', latestVersion, resolved?.notes),

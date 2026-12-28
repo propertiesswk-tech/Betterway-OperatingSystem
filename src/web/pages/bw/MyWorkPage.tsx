@@ -1,18 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Check, Plus, RotateCcw } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { apiGet, apiPatch, apiPost } from '../../lib/api';
 import { fmtDate, fmtDateTime } from '../../lib/format';
 import { useLiveReload } from '../../lib/live';
 import { useMeta } from '../../lib/meta';
 import { useToast } from '../../lib/toast';
-import { ActionButton, PageHeader, SectionCard, StatusBadge } from '../../ui/kit';
+import { Pill } from '../../components/staff/bits';
+import { ActionButton, PageHeader, SectionCard, StatusBadge, TabsBar } from '../../ui/kit';
 import { usePaged } from '../../components/paging';
 
 interface Task {
   id: number;
   title: string;
+  description?: string;
+  priority?: string;
   status?: string;
   due_date?: string;
+  assignee_id?: number;
+  created_by?: number;
+  updated_at?: string;
+  /** Server: domain/task-details.ts */
+  details?: { client: string; phone: string; ref: string; givenBy: string; lastNote: string };
 }
 
 interface Handover {
@@ -30,8 +39,11 @@ const EMPTY = 'py-6 text-center text-[var(--bwos-muted,#516075)]';
 
 export function MyWorkPage() {
   const toast = useToast();
+  const navigate = useNavigate();
   const { user } = useMeta();
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+  const [all, setAll] = useState<Task[]>([]);
+  const [tab, setTab] = useState<'open' | 'done'>('open');
   const [handovers, setHandovers] = useState<Handover[]>([]);
   const [team, setTeam] = useState<Array<{ id: number; name: string }>>([]);
   const [toUserId, setToUserId] = useState('');
@@ -42,7 +54,7 @@ export function MyWorkPage() {
       apiGet<{ tasks?: Task[] }>('/api/home/tasks').catch(() => null),
       apiGet<{ handovers?: Handover[] }>('/api/work/shift-handovers').catch(() => null),
     ]);
-    if (t?.tasks) setTasks(t.tasks.filter((x) => x.status !== 'Done'));
+    if (t?.tasks) setAll(t.tasks);
     if (h?.handovers) setHandovers(h.handovers);
   }
 
@@ -72,25 +84,33 @@ export function MyWorkPage() {
     }, 'Handover sent');
   }
 
-  const tasksPage = usePaged(tasks);
+  const openTasks = all.filter((t) => t.status !== 'Done').sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'));
+  const doneTasks = all.filter((t) => t.status === 'Done').sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+  const tasks = tab === 'open' ? openTasks : doneTasks;
+  const tasksPage = usePaged(tasks, { key: tab });
   const handoversPage = usePaged(handovers, { size: 10 });
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="My Day" title="My Work" subtitle="Your open tasks, and notes for the colleague who takes over from you." />
+      <PageHeader
+        eyebrow="My Day"
+        title="My Work"
+        subtitle="Your tasks, open and finished, and notes for the colleague who takes over from you."
+        actions={<ActionButton icon={<Plus className="w-4 h-4" />} onClick={() => navigate('/daily-work?add=1')}>Record finished work</ActionButton>}
+      />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <SectionCard title={`Open tasks (${tasks.length})`}>
-          <div className="space-y-2 text-xs">
-            {tasks.length === 0 && <div className={EMPTY}>No open tasks.</div>}
+        <SectionCard title="Tasks" subtitle="A finished task is also written in your daily work, with its details.">
+          <div className="mb-3"><TabsBar value={tab} onChange={setTab} tabs={[{ id: 'open', label: 'Open', count: openTasks.length }, { id: 'done', label: 'Finished', count: doneTasks.length }]} /></div>
+          <div className="space-y-2 text-xs" data-testid="my-tasks">
+            {tasks.length === 0 && <div className={EMPTY}>{tab === 'open' ? 'No open tasks.' : 'No finished tasks yet.'}</div>}
             {tasksPage.rows.map((t) => (
-              <div key={t.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex flex-wrap justify-between items-center gap-2">
-                <div>
-                  <div className="font-semibold">{t.title}</div>
-                  {t.due_date && <div className="text-[11px] opacity-70 mt-0.5">Due {fmtDate(t.due_date)}</div>}
-                </div>
-                <ActionButton variant="secondary" size="sm" icon={<Check className="w-3.5 h-3.5" />} onClick={() => run(() => apiPatch(`/api/home/tasks/${t.id}`, { status: 'Done' }), 'Task done')}>
-                  Done
-                </ActionButton>
+              <div key={t.id} className="p-3 rounded-xl bg-[var(--bwos-surface-2,#F6F4EF)] flex justify-between items-start gap-3">
+                <TaskText t={t} me={Number(user?.id)} today={today} toName={team.find((m) => m.id === t.assignee_id)?.name} />
+                {tab === 'open' ? (
+                  <ActionButton variant="secondary" size="sm" icon={<Check className="w-3.5 h-3.5" />} onClick={() => run(() => apiPatch(`/api/home/tasks/${t.id}`, { status: 'Done' }), 'Task done')}>Done</ActionButton>
+                ) : (
+                  <ActionButton variant="ghost" size="sm" icon={<RotateCcw className="w-3.5 h-3.5" />} onClick={() => run(() => apiPatch(`/api/home/tasks/${t.id}`, { status: 'Todo' }), 'Task is open again')}>Open again</ActionButton>
+                )}
               </div>
             ))}
           </div>
@@ -131,6 +151,27 @@ export function MyWorkPage() {
           {handoversPage.pager}
         </SectionCard>
       </div>
+    </div>
+  );
+}
+
+/** A task with everything known about it: what to do, for which client, from whom, and when it was finished. */
+function TaskText({ t, me, today, toName }: { t: Task; me: number; today: string; toName?: string }) {
+  const d = t.details;
+  const done = t.status === 'Done';
+  const late = !done && !!t.due_date && t.due_date.slice(0, 10) < today;
+  const facts = [
+    d?.givenBy && t.created_by !== me ? `From ${d.givenBy}` : '',
+    t.assignee_id && t.assignee_id !== me ? `For ${toName ?? 'a colleague'}` : '',
+    t.due_date ? `Due ${fmtDate(t.due_date)}` : '',
+  ].filter(Boolean);
+  return (
+    <div className="min-w-0 flex-1 break-words space-y-0.5">
+      <div className="font-semibold">{t.title}{t.priority && t.priority !== 'Normal' ? <span className="ml-2"><Pill tone={t.priority === 'Low' ? 'slate' : 'amber'}>{t.priority}</Pill></span> : null}</div>
+      {t.description ? <div className="whitespace-pre-wrap">{t.description}</div> : null}
+      {d && (d.client || d.ref) ? <div>{[d.client, d.ref, d.phone].filter(Boolean).join(' · ')}</div> : null}
+      {d?.lastNote ? <div>Last note: {d.lastNote}</div> : null}
+      <div className={`text-[11px] ${late ? 'text-rose-600 font-semibold' : 'opacity-70'}`}>{[...facts, late ? 'late' : '', done && t.updated_at ? `Finished ${fmtDateTime(t.updated_at)}` : ''].filter(Boolean).join(' · ')}</div>
     </div>
   );
 }

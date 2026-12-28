@@ -8,7 +8,7 @@ import { cardPhoto } from '../lib/staff-portraits'
 import { bad, notFound, nowIso, safeJson } from '../util'
 import { extractProxyClientIp } from '../app'
 import { safePublicBaseUrl } from './helpers'
-import { latestMobileAppRelease, needsNewAppFile } from './app-download'
+import { latestMobileAppRelease, mustInstall, needsNewAppFile } from './app-download'
 import {
   BW_COMPANY_ADDRESS,
   BW_COMPANY_EMAIL,
@@ -324,11 +324,10 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
     const envBuild = Number(process.env.BW_MOBILE_LATEST_BUILD || process.env.MOBILE_LATEST_BUILD || 0)
     const envWins = Number.isFinite(envBuild) && envBuild > latest.build
     const latestBuild = envWins ? envBuild : latest.build
-    const minSupportedBuild = Number(process.env.BW_MOBILE_MIN_BUILD || 49)
     const latestVersion = String((envWins && process.env.BW_MOBILE_LATEST_VERSION) || latest.version)
     const currentVersion = clampString(req.headers['x-bw-app-version'] ?? qObj.version ?? '', 40)
-    const forceUpdate = normalizedBuild > 0 && normalizedBuild < minSupportedBuild
-    const updateRequired = forceUpdate || normalizedBuild <= 0 || needsNewAppFile(req, normalizedBuild, latestBuild, envWins ? undefined : latest.runtimeVersion)
+    const forceUpdate = mustInstall('mobile', normalizedBuild)
+    const newerFile = normalizedBuild > 0 && needsNewAppFile(req, normalizedBuild, latestBuild, envWins ? undefined : latest.runtimeVersion)
 
     if (req.user?.id && normalizedBuild > 0) {
       try {
@@ -349,12 +348,13 @@ export const websiteCompatRoutes: FastifyPluginAsync = async app => {
       ok: true,
       myBuild: normalizedBuild,
       latestBuild,
-      minSupportedBuild,
       latestVersion,
       currentVersion: currentVersion || undefined,
-      updateRequired,
-      needsUpdate: updateRequired,
+      // These three make the app show a message, also in versions installed long ago.
+      updateRequired: forceUpdate,
+      needsUpdate: forceUpdate,
       forceUpdate,
+      newerFile,
       downloadUrl: `${baseUrl}/api/public/app/apk`,
       releaseNotes: latest.notes,
     }

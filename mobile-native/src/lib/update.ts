@@ -11,6 +11,8 @@ export interface MobileUpdateStatus {
   updateRequired?: boolean;
   needsUpdate: boolean;
   forceUpdate?: boolean;
+  /** There is a newer app file. Only the Apps page says so; nobody is asked to install it. */
+  newerFile?: boolean;
   downloadUrl: string | null;
   releasePageUrl?: string;
   releaseNotes?: string;

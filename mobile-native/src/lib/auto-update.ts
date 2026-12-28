@@ -11,7 +11,7 @@ const CHECK_EVERY_MS = 15 * 60_000;
  * Small changes arrive by themselves. When the app opens, it asks Betterway OS for an update made for its native
  * parts, downloads it without a word and uses it at the next start. Here is the rest: ask again when the person comes
  * back or keeps the app open for long, and start the downloaded update after a longer break. Nobody is asked to do
- * anything. A new app file is needed only when the native parts change: see `components/app-update-banner.tsx`.
+ * anything. When the native parts change there is a newer app file; only the Apps page names it.
  */
 export function useAutoUpdate(): void {
   const { isUpdatePending } = Updates.useUpdates();

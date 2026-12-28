@@ -16,6 +16,7 @@ import { runBankFormsCheck } from './routes/bank-forms'
 import { runRatesUpdateIfDue } from './routes/rates'
 import { runNightlyBackupJob } from './domain/daily-backup'
 import { runCaseLoginSlaSweep } from './domain/case-workflow'
+import { openMissingCaseFiles } from './domain/board-cases'
 import { purgeAbandonedUploads } from './lib/uploads'
 import { startJobWatch } from './lib/background-jobs'
 import { pgPubSub } from './lib/pg-pubsub'
@@ -46,6 +47,8 @@ async function main() {
     registerScheduledJob('case-login-sla-sweep', () => {
       runCaseLoginSlaSweep()
     })
+    // A few seconds after the start and then hourly: cases that are only on All Mortgage Cases get their application file.
+    registerScheduledJob('case-files', async () => void (await openMissingCaseFiles()))
     // Hourly: the new EIBOR comes out on weekdays at about 12:15 Dubai; no outside timer or password needed.
     registerScheduledJob('rates-update', async () => void (await runRatesUpdateIfDue()))
     // Daily: re-download every tracked bank form and keep a new version when the bank changed it.

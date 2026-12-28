@@ -58,7 +58,10 @@ export interface Task {
   group_id?: string | null;
   group_title?: string;
   completed_at: string | null;
+  /** The client the task is about, the case or lead number and the last note; for the two people of the task. */
   contactName?: string;
+  caseRef?: string;
+  lastNote?: string;
   bankName?: string;
   followUpStage?: string;
   nextFollowUpDate?: string | null;

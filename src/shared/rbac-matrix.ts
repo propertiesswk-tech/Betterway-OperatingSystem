@@ -836,7 +836,7 @@ export const NAV_ITEM_PERMISSIONS: Readonly<Record<string, RbacPermRequirement>>
 
   // Quick Create (top bar "New")
   'qc-lead': 'crm.leads_create_edit',
-  'qc-deal': ['pipeline.stage_advance', 'cases.login_create'],
+  'qc-deal': 'cases.login_create',
 };
 
 /**

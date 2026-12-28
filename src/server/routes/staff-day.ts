@@ -19,9 +19,11 @@ import { getDutyScheduleForDate } from '../../shared/uae-company-standards'
 import { answeredElsewhere } from '../domain/enquiries'
 import { lateArrivals, waitingCheckIns } from '../domain/late-arrivals'
 import { callScope, dayScope, hideCallPlans, hideCallWork, type CallScope } from '../domain/call-scope'
-import { fillPlan, reportOfDay, syncDayWork } from '../domain/day-sync'
+import { closeDay, fillPlan, reportOfDay, syncDayWork } from '../domain/day-sync'
 import { countedApart, isAuto } from '../domain/work-sources'
 import { allTeams, ledUserIds, positionLineManagerUserIds, teamsForUser, type TeamInfo, type TeamMember } from '../domain/teams'
+
+type Row = Record<string, any>
 
 // ----------------------------------------------------------------------------- kinds
 export const WORK_KINDS = ['CALL', 'VISIT', 'MEETING', 'BANK', 'DOCS', 'LOGIN', 'FOLLOW_UP', 'ENQUIRY', 'B2B', 'OTHER'] as const
@@ -40,6 +42,11 @@ export function normalizeWorkKind(raw: unknown): WorkKind {
   if (LEGACY_KINDS[k]) return LEGACY_KINDS[k]!
   throw bad('Choose what kind of work this was')
 }
+
+/** The name of a number without any words to it: 40 *Calls*. The pages leave it out next to the number. */
+export const KIND_WORDS: Record<WorkKind, string> = { CALL: 'Calls', VISIT: 'Visits', MEETING: 'Meetings', BANK: 'Bank work', DOCS: 'Documents', LOGIN: 'Bank submissions', FOLLOW_UP: 'Follow-ups', ENQUIRY: 'Enquiries', B2B: 'Partner work', OTHER: 'Other work' }
+/** A line as plain text, with its number when it has one: "40 × Calls to new leads". */
+export const inWords = (x: { title: string; qty?: number }) => (Number(x.qty) > 1 ? `${x.qty} × ${x.title}` : x.title)
 
 // ----------------------------------------------------------------------------- who sees whom
 const TEAM_VIEW_ROLES = new Set<BwRole>(['OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'HR_MANAGER'])
@@ -200,7 +207,7 @@ function entryDto(r: Record<string, any>) {
     notes: r.notes || '',
     planItemId: r.plan_item_id ? String(r.plan_item_id) : null,
     source: r.source || 'manual',
-    /** More than 1 only for a counted entry, such as "25 calls". */
+    /** More than 1 when the line stands for several of the same, such as "25 calls". */
     qty: Math.max(1, Number(r.qty) || 1),
     createdAt: r.created_at,
   }
@@ -208,7 +215,7 @@ function entryDto(r: Record<string, any>) {
 
 export type PlanState = 'done' | 'missed' | 'due' | 'planned'
 
-export function planDto(r: Record<string, any>, today: string) {
+export function planDto(r: Record<string, any>, today: string, doneQty = 0) {
   const done = r.status === 'Done'
   const state: PlanState = done ? 'done' : r.plan_date < today ? 'missed' : r.plan_date === today ? 'due' : 'planned'
   return {
@@ -223,6 +230,9 @@ export function planDto(r: Record<string, any>, today: string) {
     company: r.company || '',
     caseRef: r.case_ref || '',
     notes: r.notes || '',
+    /** The number to reach, such as 40 calls, and how many are done. 0: one single thing to do. */
+    qty: Number(r.qty) || 0,
+    doneQty,
     status: r.status,
     state,
     doneEntryId: r.done_entry_id ? String(r.done_entry_id) : null,
@@ -248,7 +258,11 @@ export interface WorkInput {
   caseRef?: string
   outcome?: string
   notes?: string
+  /** How many of the same: 40 calls. */
+  qty?: number
   planItemId?: string | number | null
+  /** The day it was done: today, or yesterday when somebody forgot to write it. */
+  date?: string
 }
 
 /** Null when an item with this key is in the plan already, or was there and the person removed it. */
@@ -256,10 +270,10 @@ export function insertPlanItem(user: { id: number; name: string }, date: string,
   const now = nowIso()
   const v = (x: unknown) => String(x ?? '')
   const id = q.val<number>(
-    `INSERT INTO daily_plan_items(user_id, user_name, plan_date, kind, title, contact_name, contact_phone, company, case_ref, notes, status, source_key, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Planned', ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id`,
-    user.id, user.name, date, kind, item.title || item.contactName || item.company || item.caseRef || kind,
-    v(item.contactName), v(item.contactPhone), v(item.company), v(item.caseRef), v(item.notes), sourceKey, now, now,
+    `INSERT INTO daily_plan_items(user_id, user_name, plan_date, kind, title, contact_name, contact_phone, company, case_ref, notes, qty, status, source_key, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Planned', ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id`,
+    user.id, user.name, date, kind, item.title || item.contactName || item.company || item.caseRef || KIND_WORDS[kind],
+    v(item.contactName), v(item.contactPhone), v(item.company), v(item.caseRef), v(item.notes), item.qty ?? 0, sourceKey, now, now,
   )
   return id ? Number(id) : null
 }
@@ -276,7 +290,7 @@ function planDay(date: string): string {
 function matchPlanItem(userId: number, date: string, kind: WorkKind, e: Omit<WorkInput, 'kind'>): number | null {
   const open = q.all<Record<string, any>>(
     `SELECT * FROM daily_plan_items
-     WHERE deleted_at IS NULL AND user_id = ? AND plan_date = ? AND kind = ? AND status <> 'Done'
+     WHERE deleted_at IS NULL AND user_id = ? AND plan_date = ? AND kind = ? AND qty = 0 AND status <> 'Done'
      ORDER BY id ASC`,
     userId,
     date,
@@ -296,6 +310,46 @@ export function fulfils(p: Record<string, any>, e: Omit<WorkInput, 'kind'>): boo
   return Boolean(e.title && p.title && norm(e.title) === norm(p.title))
 }
 
+/** Of each number in a plan, how many are done: what was recorded on that line, then the rest of that kind, in the order of the plan. */
+function doneOfNumbers(plans: Row[], entries: Row[]): Map<number, number> {
+  const numbers = plans.filter(p => Number(p.qty) > 0)
+  const out = new Map<number, number>(numbers.map(p => [Number(p.id), 0]))
+  const free: Record<string, number> = {}
+  for (const e of entries) {
+    const n = Math.max(1, Number(e.qty) || 1)
+    const line = Number(e.plan_item_id)
+    if (out.has(line)) out.set(line, out.get(line)! + n)
+    else free[e.kind] = (free[e.kind] ?? 0) + n
+  }
+  for (const p of numbers) {
+    const id = Number(p.id)
+    const more = Math.min(free[p.kind] ?? 0, Math.max(0, Number(p.qty) - out.get(id)!))
+    free[p.kind] = (free[p.kind] ?? 0) - more
+    out.set(id, out.get(id)! + more)
+  }
+  return out
+}
+
+const workRows = (userId: number, date: string) => q.all<Row>(`SELECT kind, qty, plan_item_id FROM daily_work_entries WHERE deleted_at IS NULL AND user_id = ? AND work_date = ?`, userId, date)
+
+/** What is still to do of each number in this day's plan. */
+export function leftOfNumbers(userId: number, date: string): Map<number, number> {
+  const plans = q.all<Row>(`SELECT id, kind, qty FROM daily_plan_items WHERE deleted_at IS NULL AND user_id = ? AND plan_date = ? AND qty > 0 ORDER BY id`, userId, date)
+  const reached = plans.length ? doneOfNumbers(plans, workRows(userId, date)) : new Map<number, number>()
+  return new Map(plans.map(p => [Number(p.id), Math.max(0, Number(p.qty) - reached.get(Number(p.id))!)]))
+}
+
+/** A number in the plan is done when it is reached, whoever counted: the system, the counter or the person's own line. */
+export function tickNumbers(userId: number, date: string): void {
+  const left = leftOfNumbers(userId, date)
+  if (!left.size) return
+  for (const p of q.all<Row>(`SELECT id, status FROM daily_plan_items WHERE id IN (${[...left.keys()].map(() => '?').join(',')})`, ...left.keys())) {
+    const done = !left.get(Number(p.id))
+    if (done === (p.status === 'Done')) continue
+    q.run(`UPDATE daily_plan_items SET status = ?, done_at = ?, updated_at = ? WHERE id = ?`, done ? 'Done' : 'Planned', done ? nowIso() : null, nowIso(), p.id)
+  }
+}
+
 /** Log work for today. `sourceKey` names the record it was reported on, so it is not written a second time. Ticks off the plan item it fulfils (the one chosen, or a matching one). */
 export function logDailyWork(user: { id: number; name: string }, input: WorkInput, source = 'manual', sourceKey = '') {
   const kind = normalizeWorkKind(input.kind)
@@ -308,31 +362,37 @@ export function logDailyWork(user: { id: number; name: string }, input: WorkInpu
     outcome: str(input.outcome, 300),
     notes: str(input.notes, 2000),
   }
-  if (!hasContent(e)) throw bad('Add who or what this work was about')
+  const qty = Math.trunc(Number(input.qty)) || 0
+  if (!hasContent(e) && !qty) throw bad('Add who or what this work was about, or how many')
   const today = todayStr()
+  const date = input.date || today
+  if (date !== today && date !== addDays(today, -1)) throw bad('Work can be added for today and for yesterday')
   const now = nowIso()
 
   let planId: number | null = null
+  // A number in the plan is ticked off when it is reached, not by one line.
+  let number = false
   if (input.planItemId) {
     const p = q.get<Record<string, any>>(
       `SELECT * FROM daily_plan_items WHERE id = ? AND deleted_at IS NULL`,
       idOf(input.planItemId),
     )
     if (!p || Number(p.user_id) !== Number(user.id)) throw notFound('That plan item is not yours')
-    if (p.status === 'Done') throw bad('That plan item is already done')
-    if (String(p.plan_date) > today) throw bad('That plan item is for a later day')
+    if (p.status === 'Done' && !Number(p.qty)) throw bad('That plan item is already done')
+    if (String(p.plan_date) > date) throw bad('That plan item is for a later day')
+    number = Number(p.qty) > 0
     planId = Number(p.id)
   } else {
-    planId = matchPlanItem(user.id, today, kind, e)
+    planId = matchPlanItem(user.id, date, kind, e)
   }
-  const title = e.title || e.contactName || e.company || e.caseRef || kind
+  const title = e.title || e.contactName || e.company || e.caseRef || KIND_WORDS[kind]
   return tx(() => {
     const id = q.insert(
-      `INSERT INTO daily_work_entries(user_id, user_name, work_date, kind, title, contact_name, contact_phone, company, case_ref, outcome, notes, plan_item_id, source, source_key, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO daily_work_entries(user_id, user_name, work_date, kind, title, contact_name, contact_phone, company, case_ref, outcome, notes, qty, plan_item_id, source, source_key, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       user.id,
       user.name,
-      today,
+      date,
       kind,
       title,
       e.contactName,
@@ -341,13 +401,14 @@ export function logDailyWork(user: { id: number; name: string }, input: WorkInpu
       e.caseRef,
       e.outcome,
       e.notes,
+      qty || 1,
       planId,
       source,
       sourceKey,
       now,
       now,
     )
-    if (planId) {
+    if (planId && !number) {
       q.run(
         `UPDATE daily_plan_items SET status = 'Done', done_entry_id = ?, done_at = ?, updated_at = ? WHERE id = ?`,
         id,
@@ -356,6 +417,7 @@ export function logDailyWork(user: { id: number; name: string }, input: WorkInpu
         planId,
       )
     }
+    tickNumbers(user.id, date)
     const entry = entryDto(q.get<Record<string, any>>(`SELECT * FROM daily_work_entries WHERE id = ?`, id)!)
     const plan = planId ? planDto(q.get<Record<string, any>>(`SELECT * FROM daily_plan_items WHERE id = ?`, planId)!, today) : null
     return { entry, planItem: plan }
@@ -375,14 +437,9 @@ export function listDailyWork(userId: number, date: string, calls?: CallScope) {
 }
 
 export function listPlan(userId: number, date: string, today = todayStr(), calls?: CallScope) {
-  return hideCallPlans(
-    q.all<Record<string, any>>(
-      `SELECT * FROM daily_plan_items WHERE deleted_at IS NULL AND user_id = ? AND plan_date = ? ORDER BY id ASC LIMIT 200`,
-      userId,
-      date,
-    ),
-    calls,
-  ).map(r => planDto(r, today))
+  const rows = q.all<Row>(`SELECT * FROM daily_plan_items WHERE deleted_at IS NULL AND user_id = ? AND plan_date = ? ORDER BY id ASC LIMIT 200`, userId, date)
+  const reached = rows.some(r => Number(r.qty) > 0) ? doneOfNumbers(rows, workRows(userId, date)) : undefined
+  return hideCallPlans(rows, calls).map(r => planDto(r, today, reached?.get(Number(r.id))))
 }
 
 /** Work recorded elsewhere in the system on that day: enquiries filed, case logins opened, tasks finished. */
@@ -592,6 +649,7 @@ const followUpSchema = z.object({
 })
 
 // ----------------------------------------------------------------------------- routes
+const howMany = z.coerce.number().int('Write a whole number').min(1, 'Write 1 or more').max(999, 'Write up to 999').optional()
 const workSchema = z.object({
   kind: z.string().trim().min(1).max(40),
   title: z.string().max(400).optional(),
@@ -602,6 +660,8 @@ const workSchema = z.object({
   outcome: z.string().max(600).optional(),
   notes: z.string().max(4000).optional(),
   context: z.string().max(4000).optional(),
+  qty: howMany,
+  date: z.string().trim().regex(DATE_RE).optional(),
   planItemId: z.union([z.string(), z.number()]).nullish(),
 })
 
@@ -614,6 +674,7 @@ const planSchema = z.object({
   company: z.string().max(400).optional(),
   caseRef: z.string().max(120).optional(),
   notes: z.string().max(4000).optional(),
+  qty: howMany,
 })
 
 
@@ -719,14 +780,14 @@ function teamUpdates(
         at: e.createdAt,
         type: 'work',
         kind: e.kind,
-        text: e.source === 'count' ? `${e.qty} counted` : e.title,
+        text: e.source === 'count' ? `${e.qty} counted` : inWords(e),
         detail: [who && who !== e.title ? who : '', e.outcome, e.planItemId ? 'From the plan' : ''].filter(Boolean).join(' — '),
       })
     }
     for (const item of p.full ? p.plan : p.plan.map(teamSafePlan)) {
       if (item.state === 'done' || !item.missReason) continue
       // A reason is given after the day, so it is shown at the end of that day.
-      out.push({ ...base, at: dubaiInstant(date, '23:59'), type: 'reason', kind: item.kind, text: `Not done: ${item.title}`, detail: `Reason: ${item.missReason}` })
+      out.push({ ...base, at: dubaiInstant(date, '23:59'), type: 'reason', kind: item.kind, text: `Not done: ${inWords(item)}`, detail: `Reason: ${item.missReason}` })
     }
     const leads = q.all<{ lead_no: string | null; company: string | null; created_at: string }>(
       `SELECT lead_no, company, created_at FROM leads WHERE deleted_at IS NULL AND created_by = ? AND created_at >= ? AND created_at <= ? ORDER BY id DESC LIMIT 50`,
@@ -1035,6 +1096,8 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
       user: { id: String(who.id), name: who.name },
       self: who.id === viewer.id,
       canLog: who.id === viewer.id && date === today,
+      /** Work that was done can be written for yesterday too. Apart from `canLog`, which older phone apps read as "today". */
+      canAdd: who.id === viewer.id && (date === today || date === addDays(today, -1)),
       entries,
       plan,
       counts: { byKind: countByKind(entries), ...systemCounts(who.id, date) },
@@ -1047,6 +1110,8 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
     const user = staffOnly(req)
     const b = workSchema.parse(req.body ?? {})
     const res = logDailyWork(user, { ...b, notes: b.notes ?? b.context })
+    // The report of yesterday was written in the evening.
+    if (b.date && b.date !== todayStr()) closeDay(user, b.date)
     reply.code(201)
     return { ok: true, ...res }
   })
@@ -1056,7 +1121,8 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
     const id = idOf((req.params as { id: string }).id)
     const row = q.get<Record<string, any>>(`SELECT * FROM daily_work_entries WHERE id = ? AND deleted_at IS NULL`, id)
     if (!row || Number(row.user_id) !== Number(user.id)) throw notFound('Entry not found')
-    if (row.work_date !== todayStr()) throw forbidden('Only today\'s entries can be removed')
+    // Also what was written today about yesterday.
+    if (row.work_date !== todayStr() && dubaiDateString(new Date(row.created_at)) !== todayStr()) throw forbidden('Only today\'s entries can be removed')
     const now = nowIso()
     tx(() => {
       q.run(`UPDATE daily_work_entries SET deleted_at = ?, updated_at = ? WHERE id = ?`, now, now, id)
@@ -1068,23 +1134,25 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
           id,
         )
       }
+      tickNumbers(user.id, row.work_date)
     })
     return { ok: true }
   })
 
-  // One tap: 5 more calls today. Kept as one counted entry per kind of work; back to 0 removes it.
+  // One tap: 5 more calls today, or the number itself. Kept as one counted entry per kind of work; back to 0 removes it.
   app.post('/api/v1/daily-work/quick', async req => {
     const user = staffOnly(req)
-    const b = z.object({ kind: z.string().trim().min(1).max(40), delta: z.coerce.number().int().min(-500).max(500) }).parse(req.body ?? {})
+    const b = z.object({ kind: z.string().trim().min(1).max(40), delta: z.coerce.number().int().min(-500).max(500).default(0), qty: z.coerce.number().int('Write a whole number').min(0).max(999, 'Write up to 999').optional() }).parse(req.body ?? {})
     const kind = normalizeWorkKind(b.kind)
     const today = todayStr()
     const now = nowIso()
     const qty = tx(() => {
       const row = q.get<{ id: number; qty: number }>(`SELECT id, qty FROM daily_work_entries WHERE deleted_at IS NULL AND user_id = ? AND work_date = ? AND kind = ? AND source = 'count' ORDER BY id LIMIT 1`, user.id, today, kind)
-      const next = Math.min(999, Math.max(0, Number(row?.qty ?? 0) + b.delta))
+      const next = b.qty ?? Math.min(999, Math.max(0, Number(row?.qty ?? 0) + b.delta))
       if (row && !next) q.run(`UPDATE daily_work_entries SET deleted_at = ?, updated_at = ? WHERE id = ?`, now, now, row.id)
       else if (row) q.run(`UPDATE daily_work_entries SET qty = ?, updated_at = ? WHERE id = ?`, next, now, row.id)
       else if (next) q.insert(`INSERT INTO daily_work_entries(user_id, user_name, work_date, kind, title, source, qty, created_at, updated_at) VALUES (?, ?, ?, ?, 'Counted', 'count', ?, ?, ?)`, user.id, user.name, today, kind, next, now, now)
+      tickNumbers(user.id, today)
       return next
     })
     return { ok: true, kind, qty }
@@ -1184,8 +1252,9 @@ export const staffDayRoutes: FastifyPluginAsync = async app => {
       company: str(b.company, 140),
       caseRef: str(b.caseRef, 60),
       notes: str(b.notes, 2000),
+      qty: b.qty,
     }
-    if (!hasContent(item)) throw bad('Add who or what you plan to do')
+    if (!hasContent(item) && !item.qty) throw bad('Add who or what you plan to do, or how many')
     const id = insertPlanItem(user, b.date, kind, item)!
     reply.code(201)
     return { ok: true, item: planDto(q.get<Record<string, any>>(`SELECT * FROM daily_plan_items WHERE id = ?`, id)!, today) }

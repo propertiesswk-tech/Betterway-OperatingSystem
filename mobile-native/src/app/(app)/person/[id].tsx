@@ -176,7 +176,7 @@ export default function PersonScreen() {
               {d.nextPlan.items.length ? (
                 d.nextPlan.items.map((p) => (
                   <Txt key={p.id} variant="caption">
-                    {`${kindMeta(p.kind).one}: ${itemLine(p)}`}
+                    {`${p.qty ? '' : `${kindMeta(p.kind).one}: `}${itemLine(p)}`}
                   </Txt>
                 ))
               ) : (

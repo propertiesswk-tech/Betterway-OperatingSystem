@@ -35,6 +35,7 @@ export function TasksView({ initialScope = 'mine', showHeader = true }: { initia
 
   const sections = useMemo(() => {
     const today = todayDubai();
+    const newest = (a: Task, b: Task) => (b.completed_at ?? '').localeCompare(a.completed_at ?? '');
     const filtered = rawTasks.filter((x) => {
       if (filter === 'to-me') return (x.toId ?? x.assigned_to) === user?.id;
       if (filter === 'by-me') return (x.fromId ?? x.created_by) === user?.id;
@@ -44,11 +45,11 @@ export function TasksView({ initialScope = 'mine', showHeader = true }: { initia
     });
 
     if (filter === 'done') {
-      return filtered.length ? [{ title: 'Done', data: filtered.slice(0, 50) }] : [];
+      return filtered.length ? [{ title: 'Done', data: filtered.sort(newest).slice(0, 100) }] : [];
     }
 
     const open = filtered.filter((x) => x.status !== 'Done');
-    const done = filtered.filter((x) => x.status === 'Done');
+    const done = filtered.filter((x) => x.status === 'Done').sort(newest);
     const dueOf = (x: Task) => (x.due_date || x.dueDate || '').trim();
     const groups = [
       {

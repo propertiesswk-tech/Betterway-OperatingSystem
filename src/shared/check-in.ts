@@ -116,7 +116,12 @@ export const mapLink = (lat: number, lng: number): string => `https://maps.googl
 
 /** What stands under "I am at the office". `names` are the Wi-Fi networks of the office. */
 export function officeInternetText(t: { onOfficeWifiIp?: boolean; officeInternetSaved?: boolean; names?: string | null }): string {
-  if (t.onOfficeWifiIp) return 'You are on the office internet. This counts at once.'
+  if (t.onOfficeWifiIp) return 'You are on the office internet. No photo is needed, and it counts at once.'
   if (t.officeInternetSaved === false) return 'The office internet is not saved yet. Scan the reception code with the app, or a manager approves your check-in.'
   return `You are not on the office internet. Join the Wi-Fi ${t.names || 'of the office'}, or scan the reception code with the app. Otherwise a manager approves your check-in.`
+}
+
+/** What stands above the photo when somebody is not on the office internet. */
+export function noPhotoHint(t: { officeInternetSaved?: boolean; names?: string | null }): string {
+  return t.officeInternetSaved ? `In the office? Join the Wi-Fi ${t.names || 'of the office'}. Then no photo is needed.` : ''
 }

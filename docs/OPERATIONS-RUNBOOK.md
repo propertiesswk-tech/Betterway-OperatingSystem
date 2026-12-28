@@ -77,13 +77,14 @@ For showing the system or practising. It is an invented company with its own dat
 
 ### Check-in and visits
 
+- **On the office Wi-Fi a check-in is one press, without a photo.** It counts at once with the person's own phone (or computer) and a location near the office. What remains against a check-in for a colleague is the phone: a second one waits, and a colleague's one is refused. Everywhere else the live photo stays.
 - **The office Wi-Fi** is *Betterway_Mortgage* or *Betterway_Guest*. The name proves nothing, because a hotspot at home can have the same one, and a browser does not tell it. What counts is the public internet address of the office, which only the server sees.
 - **The server learns that address by itself:** when an Owner or the Office Admin checks in with the phone app (their own phone, on the office router, inside the office with an exact and real location), the address is saved and the Owners are told. A check-in of anybody else teaches nothing.
 - **Or by hand:** an Owner or the Office Admin opens *Check In* or *Check-ins to Approve* in the office, on the office Wi-Fi, and presses *This is the office internet*. Until the address is saved only the reception code from the phone app counts at once; every other check-in waits for a manager.
 - **The office gets a new internet line, router or address:** the same again. The Owners and the Office Admin get a message when somebody checks in from the office Wi-Fi and the address is not known. Remove the old address under *Office internet*. A new router with another range than the one in `src/server/domain/office-place.ts` needs a change there; the button works with every router.
 - **Somebody has a new phone:** their first check-in waits. Tick *This is their own new phone* when you approve it.
 - **The camera or the location of a phone does not work:** the person opens *My badge*, and the Office Admin or HR scans it on the reception screen or with the app.
-- **An older version of the phone app** sends no photo, so its check-ins wait. Install the new version.
+- **An older version of the phone app** (before 4.16.0) also counts on the office Wi-Fi, as long as the person has not used another phone or browser for a check-in. The server cannot tell such phones apart, so *Check-ins to Approve* shows *with an older app*. Away from the office Wi-Fi its check-ins wait, because it sends no photo.
 - **Forgotten visits** are closed by the system in the evening (setting `field_duty_auto_stop_hour`) and wait for the manager.
 - **Photos and places** are deleted after 90 days (setting `gps_retention_days`; change `public/privacy.html` with it).
 
@@ -150,7 +151,7 @@ The workbook is a readable copy of the data, not a full database copy. For a ful
 - Staff download from `https://os.betterwaymortgages.ae/get-app` (Betterway OS) and `/get-inside` (Betterway Inside). The old address `download.betterwaymortgages.ae` leads to the same page.
 - Each build sends its file to the server (signed with `BW_CMS_REVALIDATE_SECRET`, or `BW_INTAKE_HMAC_SECRET` when that is not set). The server keeps it in the company's private storage. As a second way, the server fetches the file from the code repository.
 - Small updates go the same way, without a new file. If phones do not get them: open *Actions* and look at the job **publish-update**. An answer `401` means that the secret on GitHub and on the server differ.
-- Versions before Betterway OS 4.16.0 and Betterway Inside 1.4.0 cannot update by themselves. They need one last download.
+- Versions before Betterway OS 4.16.0 and Betterway Inside 1.4.0 cannot update by themselves. They need one last download. **The apps never ask for it.** To make them ask after all, for a build that must not be used any more, set `BW_MOBILE_MIN_BUILD` or `BW_INSIDE_MIN_BUILD` on the server to the oldest build that is still good.
 - **Before the code repository becomes private:**
   1. Set `BW_GITHUB_TOKEN` on the server: a fine-grained token with *Contents: read* for this repository only.
   2. Put the current version live.

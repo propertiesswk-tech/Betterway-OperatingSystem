@@ -75,6 +75,8 @@ export interface Hooks {
   beforeSave?: (a: HookArgs) => void
   afterSave?: (a: HookArgs) => void
   beforeDelete?: (a: DeleteArgs) => void
+  /** The record is really gone now. `beforeDelete` also runs when a deletion is only asked for. */
+  afterDelete?: (a: DeleteArgs) => void
 }
 
 const hookRegistry = new Map<string, Hooks>()
@@ -96,6 +98,10 @@ interface EngineCallbacks {
   callRows?: (user: SessionUser) => { sql: string; args: any[] } | null
   /** The step of a mortgage case was changed on its record. */
   caseMoved?: (rec: Rec, by: SessionUser | null) => void
+  /** A card on All Mortgage Cases was added, changed or deleted: its application file goes along (domain/board-cases.ts). */
+  caseOpened?: (rec: Rec, ctx: Ctx) => void
+  caseChanged?: (rec: Rec, old: Rec, by: SessionUser | null) => void
+  caseDeleted?: (rec: Rec) => void
 }
 let engineCallbacks: EngineCallbacks = {}
 export function registerEngineCallbacks(cb: EngineCallbacks): void {
@@ -203,6 +209,11 @@ registerEntityHooks('mortgage_cases', {
         /* ignore */
       }
     }
+    // A second case of the same client has its own reference, as on the step-by-step form: one reference is one case.
+    if (ref && isNew && q.val<number>(`SELECT 1 FROM mortgage_cases WHERE deleted_at IS NULL AND (upper(case_no) = ? OR upper(permanent_ref) = ?) LIMIT 1`, ref, ref)) {
+      ref = null
+      rec.case_no = rec.permanent_ref = null
+    }
     if (ref) {
       rec.permanent_ref = ref
       if (isNew || !rec.case_no) rec.case_no = ref
@@ -218,11 +229,15 @@ registerEntityHooks('mortgage_cases', {
     }
   },
   afterSave({ rec, old, isNew, ctx }) {
-    if (isNew || !old || String(old.stage) === String(rec.stage)) return
-    const run = () => engineCallbacks.caseMoved?.(rec, ctx.user)
+    const run = () => {
+      if (isNew || !old) return engineCallbacks.caseOpened?.(rec, ctx)
+      engineCallbacks.caseChanged?.(rec, old, ctx.user)
+      if (String(old.stage) !== String(rec.stage)) engineCallbacks.caseMoved?.(rec, ctx.user)
+    }
     if (ctx.after) ctx.after.push(run)
     else run()
   },
+  afterDelete: ({ rec }) => engineCallbacks.caseDeleted?.(rec),
 })
 
 registerEntityHooks('mortgage_proposals', {
@@ -1735,6 +1750,7 @@ export function deleteRecord(def: EntityDef, id: number, ctx: Ctx) {
       ctx.user?.id ?? null,
       id,
     )
+    hooksFor(def.key).afterDelete?.({ def, rec, ctx })
     audit(ctx, def, id, 'delete', reason ? { _reason: reason } : null, rec._title)
     q.run(`DELETE FROM record_likes WHERE entity = ? AND record_id = ?`, def.key, id)
     if (!ctx.system && reason) {

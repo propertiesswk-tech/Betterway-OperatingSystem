@@ -61,7 +61,7 @@ export default function LatestAppsScreen() {
     const version = manifest?.version ?? fallbackVersion;
     const published = manifest?.publishedAt ?? manifest?.release?.publishedAt ?? null;
     const apkUrl = manifest?.androidApkUrl || `${getActiveApiBaseUrl()}${fallbackPath}`;
-    const hasUpdate = isCurrentApp && Boolean(status.data?.needsUpdate);
+    const hasUpdate = isCurrentApp && Boolean(status.data?.newerFile || status.data?.needsUpdate);
 
     return (
       <Card style={{ gap: space.md }}>
@@ -71,7 +71,7 @@ export default function LatestAppsScreen() {
             <Txt variant="caption" tone="muted">{subtitle}</Txt>
           </View>
           {isCurrentApp ? (
-            <Badge label={hasUpdate ? 'Update available' : 'Up to date'} tone={hasUpdate ? 'warning' : 'success'} />
+            <Badge label={hasUpdate ? 'Newer file here' : 'Up to date'} tone={hasUpdate ? 'neutral' : 'success'} />
           ) : (
             <Badge label="Latest version" tone="gold" />
           )}
@@ -86,7 +86,7 @@ export default function LatestAppsScreen() {
         {manifest?.release?.notes ? <Txt variant="caption" tone="muted">{manifest.release.notes}</Txt> : null}
 
         <Button
-          title={hasUpdate ? `Update to version ${version}` : 'Download for Android'}
+          title="Download for Android"
           icon="download"
           kind={isCurrentApp ? 'primary' : 'gold'}
           onPress={() => void Linking.openURL(apkUrl)}
@@ -107,7 +107,7 @@ export default function LatestAppsScreen() {
         <Txt variant="label" tone="primary">This phone</Txt>
         <Txt variant="bodyStrong">Installed: Betterway OS v{currentVersion} (build {currentBuild})</Txt>
         <Txt variant="caption" tone="muted">
-          Small changes arrive by themselves the next time the app opens. You install a file only when this page says so.
+          Small changes arrive by themselves the next time the app opens. You do not have to install anything.
         </Txt>
       </Card>
 

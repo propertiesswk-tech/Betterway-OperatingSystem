@@ -4,6 +4,7 @@ import { latestDbEiborSnapshot } from '../domain/live-rates-db'
 import { getDefaultLiveRatesSnapshot } from '../../shared/mortgage/live-rates'
 import { bad, forbidden, nowIso, safeJson, todayStr } from '../util'
 import { alertStickyNote, alertTaskAssigned, alertTaskStatus, assertCanChangeTask } from '../domain/task-alerts'
+import { taskDetails } from '../domain/task-details'
 import { assertCanAssignTask } from '../domain/task-hierarchy'
 import { body, idOf } from './helpers'
 import { importLegacyOfficePapers, NOTE_OPEN_SQL } from './office-records'
@@ -47,7 +48,8 @@ export const homeBoardRoutes: FastifyPluginAsync = async app => {
       user.id,
       user.id,
     )
-    return { ok: true, tasks: rows }
+    const about = taskDetails(rows)
+    return { ok: true, tasks: rows.map(t => ({ ...t, details: about.get(Number(t.id)) })) }
   })
 
   app.post('/api/home/tasks', async (req, reply) => {

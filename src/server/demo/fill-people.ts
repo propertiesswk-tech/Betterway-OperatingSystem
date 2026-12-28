@@ -185,8 +185,8 @@ export async function fillPeople(m: Maker): Promise<void> {
     const plan = (seat: string, date: string, kind: string, title: string, status: string, more: Row = {}) => {
       const at = new Date(`${m.d(-1) < date ? m.d(-1) : date}T08:00:00+04:00`).toISOString()
       return q.insert(
-        `INSERT INTO daily_plan_items(user_id, user_name, plan_date, kind, title, contact_name, contact_phone, company, case_ref, notes, status, done_at, miss_reason, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        users[seat]!.id, users[seat]!.name, date, kind, title, more.name ?? '', more.phone ?? '', more.company ?? '', more.ref ?? '', '', status, status === 'Done' ? at : null, more.reason ?? '', at, at,
+        `INSERT INTO daily_plan_items(user_id, user_name, plan_date, kind, title, contact_name, contact_phone, company, case_ref, notes, status, done_at, miss_reason, created_at, updated_at, qty) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        users[seat]!.id, users[seat]!.name, date, kind, title, more.name ?? '', more.phone ?? '', more.company ?? '', more.ref ?? '', '', status, status === 'Done' ? at : null, more.reason ?? '', at, at, more.qty ?? 0,
       )
     }
     for (let back = 1; back <= 12; back++) {
@@ -220,6 +220,7 @@ export async function fillPeople(m: Maker): Promise<void> {
     plan('BW-007', day, 'FOLLOW_UP', 'Call back about the offer', 'Planned', { name: 'Elena Rossi', phone: '+971501000106' })
     plan('BW-007', day, 'MEETING', 'Show the bank comparison', 'Planned', { name: 'Maria Fernandez', phone: '+971501000103' })
     plan('BW-007', day, 'CALL', 'Call the leads from yesterday', 'Done', {})
+    plan('BW-007', day, 'CALL', 'Calls', 'Planned', { qty: 20 })
     plan('BW-008', day, 'CALL', 'Call 20 numbers from my list', 'Planned', {})
     plan('BW-004', day, 'BANK', 'Send the final offer for signature', 'Planned', { name: 'Sara Ibrahim', company: 'ADCB' })
     plan('BW-003', day, 'OTHER', 'Write the weekly report for the Owners', 'Planned', {})

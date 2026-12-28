@@ -256,7 +256,8 @@ export function PipelinePage() {
             >
               Refresh
             </ActionButton>
-            <Link to="/e/mortgage_cases/new">
+            {/* The step-by-step form asks for the phone number and the papers too. */}
+            <Link to={hasPerm('cases.login_create') ? '/coordinator?new=1' : '/e/mortgage_cases/new'}>
               <ActionButton variant="gold" size="sm" icon={<Plus className="w-3.5 h-3.5" />}>
                 New Case
               </ActionButton>
