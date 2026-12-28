@@ -6,6 +6,7 @@ import { assertCaseLoginAccess, filterCaseLoginsForActor, MASK } from '../engine
 import { storage } from '../integrations/storage'
 import { mailConfigured, sendMail } from '../integrations/mailer'
 import { docMatchesRequest } from '../domain/case-workflow'
+import { casesOnlyOnBoard, openMissingCaseFiles } from '../domain/board-cases'
 import { bad, forbidden, HttpError, notFound, nowIso } from '../util'
 import { assertCookieCsrfIfBrowser, logAudit, reqCtx } from './helpers'
 import { leadVisible } from './staff-day'
@@ -203,6 +204,8 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
     const qObj = (req.query ?? {}) as Record<string, unknown>
     const stageFilter = String(qObj.stage ?? '').trim()
     const want = Math.min(500, Math.max(1, Number(qObj.limit) || 200))
+    // Every case of the board belongs on this list. One without a file gets it now, without waiting for the hourly check.
+    await openMissingCaseFiles().catch(err => req.log.error(err, 'open missing case files'))
     // Filter by access while reading, newest first, so a user's own cases are found however old they are
     // (reading only the newest 200 company-wide used to hide older cases from advisors).
     const BATCH = 500
@@ -228,6 +231,7 @@ export const caseLoginRoutes: FastifyPluginAsync = async app => {
     return {
       ok: true,
       count: visible.length,
+      onlyOnBoard: stageFilter ? [] : casesOnlyOnBoard(actor),
       caseLogins: visible.map(r => {
         const ch = loadCaseLoginChildren(r.id)
         return sanitizeCaseLoginForStaff(r, ch.docs, ch.notes)

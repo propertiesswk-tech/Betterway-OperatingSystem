@@ -16,7 +16,8 @@ const { pgPubSub } = await import('../src/server/lib/pg-pubsub')
 const { syncSchema } = await import('../src/server/schema')
 const { seedReference } = await import('../src/server/seed')
 const { buildApp, COOKIE } = await import('../src/server/app')
-const { openMissingCaseFiles } = await import('../src/server/domain/board-cases')
+const { casesOnlyOnBoard, openMissingCaseFiles } = await import('../src/server/domain/board-cases')
+const { loadUser } = await import('../src/server/auth')
 const { createRecord, getDef, SYSTEM_CTX } = await import('../src/server/engine')
 const { BW_STAFF_ACCOUNTS } = await import('../src/shared/bw-staff-access')
 
@@ -107,14 +108,15 @@ try {
 
     // ---- Cases added before this version: opened quietly, once, with their own date ----
     const old = '2026-11-03T08:00:00.000Z'
-    const insert = (ref: string, client: string, advisor: number | null) =>
-      q.insert(`INSERT INTO mortgage_cases(case_no, permanent_ref, client_name, stage, advisor_id, created_by, property_value_aed, loan_amount_aed, created_at, updated_at) VALUES (?,?,?,'04_COLLECT_PAPERS',?,?,100000000,80000000,?,?)`, ref, ref, client, advisor, admin.id, old, old)
+    const insert = (ref: string | null, client: string, advisor: number | null, by = admin.id, at = old) =>
+      q.insert(`INSERT INTO mortgage_cases(case_no, permanent_ref, client_name, stage, advisor_id, created_by, property_value_aed, loan_amount_aed, created_at, updated_at) VALUES (?,?,?,'04_COLLECT_PAPERS',?,?,100000000,80000000,?,?)`, ref, ref, client, advisor, by, at, at)
     insert('BW-REF-2026-QLD7AA', 'Old Client One', a1.id)
     insert('BW-REF-2026-QLD7AB', 'Old Client Two', null)
     const before = [owner, admin, ops, manager, a1].map(w => bell(w.id))
     const leadsBefore = Number(q.val(`SELECT COUNT(*) FROM leads`))
-    assert.equal((await fileOf(ops, 'Old Client One')).length, 0)
-    assert.equal(await openMissingCaseFiles(), 2)
+    assert.deepEqual(casesOnlyOnBoard(loadUser(ops.id)!).map(c => c.ref), ['BW-REF-2026-QLD7AB', 'BW-REF-2026-QLD7AA'], 'named as long as they are missing')
+    const [opened, sameRun] = await Promise.all([openMissingCaseFiles(), openMissingCaseFiles()])
+    assert.deepEqual([opened, sameRun], [2, 2], 'two people at the same moment share one run')
     assert.equal(await openMissingCaseFiles(), 0, 'nothing is opened twice')
     const [first] = await fileOf(a1, 'Old Client One')
     assert.deepEqual([first!.permanentRef, first!.pipelineStage, first!.createdDateDubai, first!.propertyDetails.propertyValueAed], ['BW-REF-2026-QLD7AA', '04_COLLECT_PAPERS', '2026-11-03', 1000000])
@@ -122,6 +124,45 @@ try {
     assert.deepEqual([owner, admin, ops, manager, a1].map(w => bell(w.id)), before, 'nobody gets a message about it')
     assert.equal(Number(q.val(`SELECT COUNT(*) FROM leads`)), leadsBefore)
     assert.equal((await call(a1, 'GET', '/api/v1/daily-work')).json.entries.filter((e: Row) => /Old Client/.test(e.title)).length, 0, 'and it is not work of today')
+
+    // ---- No timer needed: opening Mortgage Applications is enough. Cards with a broken date or no number as well ----
+    insert('BW-REF-2026-QLD7AC', 'Old Client Three', a2.id)
+    insert('BW-REF-2026-QLD7AD', 'Broken Date', a2.id, admin.id, '20/12/2026')
+    insert(null, 'Without Number', a2.id)
+    const list = (await call(a2, 'GET', '/api/v1/case-logins')).json
+    for (const name of ['Old Client Three', 'Broken Date', 'Without Number']) assert.equal(list.caseLogins.filter((f: Row) => f.mainApplicant.fullName === name).length, 1, name)
+    assert.deepEqual(list.onlyOnBoard, [])
+    assert.match(String(q.val(`SELECT permanent_ref FROM mortgage_cases WHERE client_name = 'Without Number'`)), /^BW-REF-/)
+
+    // ---- Two sales managers: what one adds for an advisor is on their own list, also when the file came later ----
+    const role = q.get<Row>(`SELECT role_id, password_hash FROM users WHERE id = ?`, manager.id)!
+    q.insert(`INSERT INTO users(name, email, role_id, password_hash, active, created_at, updated_at) VALUES ('Second Manager', 'second@betterwaymortgages.ae', ?, ?, 1, ?, ?)`, role.role_id, role.password_hash, old, old)
+    const second2 = await login('second@betterwaymortgages.ae')
+    const given = await add(second2, { client_name: 'Added For Advisor', advisor_id: a1.id })
+    assert.equal(Number(q.val(`SELECT team_manager_id FROM mortgage_cases WHERE id = ?`, given.id)), second2.id, 'who added it stays its manager')
+    insert('BW-REF-2026-QLD7AE', 'Added Long Ago', owner.id, second2.id)
+    q.run(`UPDATE mortgage_cases SET team_manager_id = ? WHERE permanent_ref = 'BW-REF-2026-QLD7AE'`, manager.id)
+    insert('BW-REF-2026-QLD7AF', 'Case Of An Owner', owner.id, owner.id)
+    q.run(`UPDATE mortgage_cases SET team_manager_id = ? WHERE permanent_ref = 'BW-REF-2026-QLD7AF'`, manager.id)
+    for (const name of ['Added For Advisor', 'Added Long Ago', 'Old Client One', 'Old Client Three']) assert.equal((await fileOf(second2, name)).length, 1, `the second manager sees: ${name}`)
+    const theirs = (await call(second2, 'GET', '/api/v1/case-logins')).json
+    const ownerName = String(q.val(`SELECT name FROM users WHERE id = ?`, owner.id))
+    const outside = theirs.onlyOnBoard as Row[]
+    assert.deepEqual(outside.find(c => c.ref === 'BW-REF-2026-QLD7AF'), { ref: 'BW-REF-2026-QLD7AF', holder: ownerName, fault: '' }, 'a case outside their team is named, not opened')
+    assert.ok(outside.every(c => c.holder && !c.fault) && !outside.some(c => c.ref === 'BW-REF-2026-QLD7AE'), JSON.stringify(outside))
+    assert.equal((await fileOf(second2, 'Case Of An Owner')).length, 0)
+    const closed = q.val<number>(`SELECT id FROM case_logins WHERE permanent_ref = 'BW-REF-2026-QLD7AF'`)
+    assert.equal((await call(second2, 'GET', `/api/v1/case-logins/${closed}`)).status, 403)
+    // The board and the list of applications hold the same cases for everyone who runs them.
+    for (const [name, who] of Object.entries({ owner, admin, ops, manager })) {
+      const all = (await call(who, 'GET', '/api/v1/case-logins?limit=500')).json
+      assert.deepEqual(all.onlyOnBoard, [], name)
+      const refs = new Set(all.caseLogins.map((f: Row) => f.permanentRef))
+      const board = (await call(who, 'GET', '/api/pipeline/cases')).json.cases as Row[]
+      assert.ok(board.length > 8 && board.every(c => refs.has(c.permanent_ref ?? c.case_no ?? c.case_code)), `${name}: every case of the board`)
+    }
+    // An advisor still sees only their own.
+    assert.equal((await fileOf(a2, 'Added For Advisor')).length, 0)
 
     // ---- A sheet ----
     const csv = await app.inject({
@@ -135,7 +176,7 @@ try {
     } else assert.fail(`import: ${csv.statusCode} ${csv.body}`)
     await app.close()
   })
-  console.log('PASS: a case added on the board has its application file: new, old, from a sheet, changed and deleted.')
+  console.log('PASS: a case added on the board has its application file: new, old, from a sheet, changed and deleted, for every manager.')
 } finally {
   await pgPubSub.close()
   if (isPg) (testDb as any).dropSchema?.()

@@ -812,6 +812,7 @@ export const PAGE_GUIDES: PageGuide[] = [
       ['Two people buy together', 'Press “Add Co-Applicant”. Each person has their own papers and income.'],
       ['The bank refused', 'Write the reason in the bank’s line and apply to the next bank with the same file.'],
       ['The client forgot the portal password', 'Send a new invitation. The old password stops working.'],
+      ['A case of All Mortgage Cases is not here', 'Every case of the board comes here by itself. If one cannot, a yellow box above the list names it and says why, for example because it belongs to somebody who is not in your team.'],
     ],
     buttons: {
       'BW-REF': 'Opens this client’s file. “Docs” shows how many papers are ready.',

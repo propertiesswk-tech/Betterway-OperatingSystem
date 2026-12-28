@@ -47,7 +47,8 @@ async function main() {
     registerScheduledJob('case-login-sla-sweep', () => {
       runCaseLoginSlaSweep()
     })
-    // A few seconds after the start and then hourly: cases that are only on All Mortgage Cases get their application file.
+    // Cases that are only on All Mortgage Cases get their application file: now, also where the hourly timer is off, and hourly.
+    void openMissingCaseFiles().catch(err => console.error('[board-cases]', err instanceof Error ? err.message : err))
     registerScheduledJob('case-files', async () => void (await openMissingCaseFiles()))
     // Hourly: the new EIBOR comes out on weekdays at about 12:15 Dubai; no outside timer or password needed.
     registerScheduledJob('rates-update', async () => void (await runRatesUpdateIfDue()))

@@ -102,6 +102,8 @@ interface EngineCallbacks {
   caseOpened?: (rec: Rec, ctx: Ctx) => void
   caseChanged?: (rec: Rec, old: Rec, by: SessionUser | null) => void
   caseDeleted?: (rec: Rec) => void
+  /** The people whose day this user may open (My Team), themselves included. */
+  teamOf?: (user: SessionUser) => number[]
 }
 let engineCallbacks: EngineCallbacks = {}
 export function registerEngineCallbacks(cb: EngineCallbacks): void {
@@ -143,7 +145,7 @@ for (const place of ['employees', 'digital_cards'] as const) {
   })
 }
 
-function collectExistingPermanentRefs(): Set<string> {
+export function collectExistingPermanentRefs(): Set<string> {
   const refs = new Set<string>()
   const queries = [
     `SELECT lead_no AS ref FROM leads WHERE lead_no IS NOT NULL`,
@@ -655,9 +657,37 @@ export function filterFastTrackForActor<T extends { private_to_owner_id?: number
 /**
  * Non-overridable row-level scoping for `case_logins` (cannot be relaxed via `/admin/roles`).
  */
+/**
+ * What a Team Manager reaches besides the files with their own name on them: the files of the people in My Team, and
+ * of the cases they added on All Mortgage Cases, whoever the advisor is. Kept with the signed-in user of one request.
+ */
+const managerReach = new WeakMap<object, { people: Set<string>; refs: Set<string> }>()
+function managerReachOf(actor: SessionUser | BwAccessUser): { people: Set<string>; refs: Set<string> } {
+  let reach = managerReach.get(actor)
+  if (!reach) {
+    const id = resolveActorNumericId(actor)
+    reach = {
+      people: new Set((engineCallbacks.teamOf?.(actor as SessionUser) ?? []).map(String)),
+      refs: new Set(
+        id === null
+          ? []
+          : q
+              .all<{ case_no: string | null; permanent_ref: string | null }>(`SELECT case_no, permanent_ref FROM mortgage_cases WHERE created_by = ? AND deleted_at IS NULL`, id)
+              .flatMap(c => [c.case_no, c.permanent_ref])
+              .filter(Boolean)
+              .map(r => String(r).trim().toUpperCase()),
+      ),
+    }
+    managerReach.set(actor, reach)
+  }
+  return reach
+}
+
 export function canAccessCaseLoginRow(
   row:
     | {
+        ref_id?: string | null
+        permanent_ref?: string | null
         created_by_user_id?: number | string | null
         team_manager_user_id?: number | string | null
         operations_manager_id?: number | string | null
@@ -678,7 +708,9 @@ export function canAccessCaseLoginRow(
     if (row.team_manager_user_id === null || row.team_manager_user_id === undefined || String(row.team_manager_user_id) === '') {
       return true
     }
-    return actorIds.has(String(row.team_manager_user_id)) || actorIds.has(String(row.created_by_user_id ?? ''))
+    if (actorIds.has(String(row.team_manager_user_id)) || actorIds.has(String(row.created_by_user_id ?? ''))) return true
+    const { people, refs } = managerReachOf(actor)
+    return people.has(String(row.created_by_user_id ?? '')) || [row.ref_id, row.permanent_ref].some(r => !!r && refs.has(String(r).trim().toUpperCase()))
   }
   return actorIds.has(String(row.created_by_user_id ?? ''))
 }

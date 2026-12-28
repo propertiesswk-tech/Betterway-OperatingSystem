@@ -12,6 +12,7 @@ import { findPipelineStageDef } from '../../shared/mortgage/workflow'
 import { boardCaseChanged, boardCaseDeleted, boardCaseOpened } from './board-cases'
 import { caseGroupEvent, followUpDone } from './case-groups'
 import { assertCanAssignTask } from './task-hierarchy'
+import { visibleStaff } from '../routes/staff-day'
 
 type Actor = Parameters<typeof isOwnerBwUser>[0] & { id: number; name?: string | null; isOwner?: boolean }
 
@@ -132,6 +133,7 @@ export function registerTaskAlerts(): void {
     caseOpened: boardCaseOpened,
     caseChanged: boardCaseChanged,
     caseDeleted: boardCaseDeleted,
+    teamOf: user => visibleStaff(user).map(p => p.id),
   })
   registerEntityHooks('tasks', {
     // Nobody gives a task to an Owner or to someone senior to them; system jobs are exempt.
