@@ -3,11 +3,13 @@
 // phone apps read. The step-by-step form always made both. A case added on the board, from a lead or from a sheet made
 // only the card, so it was missing everywhere else. Here such a case gets its file, and the file follows the card.
 import { loadUser, type SessionUser } from '../auth'
-import { q, tx } from '../db'
-import { getDef, getRecord, MASK, SYSTEM_CTX, type Ctx, type Rec } from '../engine'
+import { currentDb, q, tx } from '../db'
+import { can, canAccessCaseLoginRow, collectExistingPermanentRefs, getDef, getRecord, MASK, SYSTEM_CTX, type Ctx, type Rec } from '../engine'
 import { pingEntityChange } from '../lib/live-data'
+import { generatePermanentRef } from '../../shared/permanent-ref'
 import { nowIso, safeJson } from '../util'
 import { createCaseLoginRecord, resolveDeskUserByRole } from './case-logins'
+import { getCaseLoginScope } from '../../shared/bw-staff-access'
 import { findPipelineStageDef } from '../../shared/mortgage/workflow'
 
 type Row = Record<string, any>
@@ -50,6 +52,10 @@ function holderOf(rec: Row): { id: number; name: string; role: string } | null {
   }
   return null
 }
+
+/** A Team Manager who added the case for somebody else stays its manager. */
+const managerWhoAdded = (rec: Row): number | null =>
+  q.val<number>(`SELECT u.id FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND r.name = 'TEAM_MANAGER' AND u.active = 1 AND u.deleted_at IS NULL`, Number(rec.created_by) || 0) ?? null
 
 /** Phone and e-mail of the client or lead chosen on the card, only when `reader` may open that record and see them. */
 function contactOf(rec: Row, reader: SessionUser | null): { phone: string; email: string } {
@@ -95,7 +101,7 @@ function openFile(rec: Row, by: SessionUser | null, quiet: boolean): boolean {
       actorUserId: holder.id,
       actorName: holder.name,
       actorRole: holder.role,
-      teamManagerUserId: rec.team_manager_id ?? null,
+      teamManagerUserId: rec.team_manager_id ?? managerWhoAdded(rec),
       sourceLeadId: rec.lead_id ?? null,
       leadChannel: rec.lead_id ? (q.val<string>(`SELECT source FROM leads WHERE id = ?`, Number(rec.lead_id)) ?? undefined) : undefined,
       pipelineStage: findPipelineStageDef(rec.stage).code,
@@ -108,7 +114,7 @@ function openFile(rec: Row, by: SessionUser | null, quiet: boolean): boolean {
       // Shown to staff only. The partner's own page stays as it is.
       referral: { referredBy: nameOf('partner_agencies', rec.partner_agency_id) },
       internalStaffNote: String(rec.notes ?? '').trim() || undefined,
-      boardCase: { ref: refs[0]!, openedAt: String(rec.created_at || nowIso()), openedBy: by?.id ?? null, coordinatorUserId: rec.ops_manager_id ?? null, quiet },
+      boardCase: { ref: refs[0]!, openedAt: Number.isNaN(Date.parse(String(rec.created_at))) ? nowIso() : String(rec.created_at), openedBy: by?.id ?? null, coordinatorUserId: rec.ops_manager_id ?? null, quiet },
     })
     // The same two people on the card, so the case is also under their My Cases.
     q.run(
@@ -157,11 +163,18 @@ function writeFile(file: Row, rec: Row, old: Row | null, by: SessionUser | null)
   if (cols.length) q.run(`UPDATE case_logins SET ${cols.map(c => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...cols.map(c => set[c]), now, file.id)
 }
 
+/** Why the file of a card could not be opened the last time, for each database. */
+const faults = new WeakMap<object, Map<number, string>>()
+
 // A fault here never loses the case that was just saved: it is written to the log, and the hourly check opens the file.
 function guarded(rec: Row, work: () => void): void {
+  const known = faults.get(currentDb()) ?? new Map<number, string>()
+  faults.set(currentDb(), known)
   try {
     work()
+    known.delete(Number(rec.id))
   } catch (err) {
+    known.set(Number(rec.id), String(err instanceof Error ? err.message : err).slice(0, 160))
     console.error(`[board-cases] file of case ${rec.id} (${refsOf(rec)[0] ?? 'no reference'}):`, err instanceof Error ? err.message : err)
   }
 }
@@ -192,30 +205,66 @@ export function boardCaseDeleted(rec: Rec): void {
   q.run(`UPDATE case_logins SET deleted_at = ? WHERE id = ?`, nowIso(), file.id)
 }
 
-let running = false
-/** Opens the files of all cases on the board that have none. Run after the start and every hour; does nothing twice. */
-export async function openMissingCaseFiles(): Promise<number> {
-  if (running) return 0
-  running = true
+const running = new WeakMap<object, Promise<number>>()
+/**
+ * Opens the files of all cases on the board that have none; does nothing twice. Run after the start, every hour, and
+ * whenever somebody opens Mortgage Applications, so that no case waits for a timer.
+ */
+export function openMissingCaseFiles(): Promise<number> {
+  const db = currentDb()
+  const now = running.get(db)
+  if (now) return now
+  const job = openMissing().finally(() => running.delete(db))
+  running.set(db, job)
+  return job
+}
+
+async function openMissing(): Promise<number> {
   let opened = 0
-  try {
-    const have = new Set(q.all<Row>(`SELECT ref_id AS case_no, permanent_ref FROM case_logins WHERE deleted_at IS NULL`).flatMap(refsOf))
-    const missing = q
-      .all<Row>(`SELECT id, case_no, permanent_ref FROM mortgage_cases WHERE deleted_at IS NULL ORDER BY id`)
-      .filter(c => refsOf(c).length > 0 && !refsOf(c).some(r => have.has(r)))
-    for (const c of missing) {
-      guarded(c, () => {
-        if (openFile(getRecord(getDef('mortgage_cases'), Number(c.id), SYSTEM_CTX, { children: false }), null, true)) opened++
-      })
-      // Leave the server free for people in between.
-      await new Promise(r => setImmediate(r))
-    }
-    if (opened) {
-      pingEntityChange('case_logins', 'create')
-      console.log(`[board-cases] opened the application file of ${opened} cases that were only on All Mortgage Cases`)
-    }
-  } finally {
-    running = false
+  const have = new Set(q.all<Row>(`SELECT ref_id AS case_no, permanent_ref FROM case_logins WHERE deleted_at IS NULL`).flatMap(refsOf))
+  const missing = q
+    .all<Row>(`SELECT id, case_no, permanent_ref FROM mortgage_cases WHERE deleted_at IS NULL ORDER BY id`)
+    .filter(c => !refsOf(c).some(r => have.has(r)))
+  for (const c of missing) {
+    guarded(c, () => {
+      if (!refsOf(c).length) {
+        const ref = generatePermanentRef(undefined, collectExistingPermanentRefs(), 'BW-REF')
+        q.run(`UPDATE mortgage_cases SET case_no = ?, permanent_ref = ? WHERE id = ?`, ref, ref, c.id)
+      }
+      if (!openFile(getRecord(getDef('mortgage_cases'), Number(c.id), SYSTEM_CTX, { children: false }), null, true)) throw new Error('Nobody is named on the case')
+      opened++
+    })
+    // Leave the server free for people in between.
+    await new Promise(r => setImmediate(r))
+  }
+  if (opened) {
+    pingEntityChange('case_logins', 'create')
+    console.log(`[board-cases] opened the application file of ${opened} cases that were only on All Mortgage Cases`)
   }
   return opened
+}
+
+export interface OnlyOnBoard {
+  ref: string
+  /** Whose case it is, when the file exists and this person may not open it. */
+  holder: string
+  /** Why the file could not be made, when there is none. */
+  fault: string
+}
+
+/** The cases this person sees on All Mortgage Cases and not on Mortgage Applications, with the reason. */
+export function casesOnlyOnBoard(user: SessionUser): OnlyOnBoard[] {
+  if (!can(user, 'mortgage', 'view')) return []
+  const all = getCaseLoginScope(user) !== 'CREATOR_ONLY'
+  const files = new Map<string, Row>()
+  for (const f of q.all<Row>(`SELECT ref_id, permanent_ref, created_by_user_id, created_by_name, team_manager_user_id, operations_manager_id FROM case_logins WHERE deleted_at IS NULL`))
+    for (const ref of refsOf({ case_no: f.ref_id, permanent_ref: f.permanent_ref })) files.set(ref, f)
+  const out: OnlyOnBoard[] = []
+  for (const c of q.all<Row>(`SELECT id, case_no, permanent_ref, advisor_id, team_manager_id, ops_manager_id, created_by FROM mortgage_cases WHERE deleted_at IS NULL ORDER BY id DESC`)) {
+    if (!all && ![c.advisor_id, c.team_manager_id, c.ops_manager_id, c.created_by].some(id => Number(id) === Number(user.id))) continue
+    const file = refsOf(c).map(r => files.get(r)).find(Boolean)
+    if (file && canAccessCaseLoginRow(file, user)) continue
+    out.push({ ref: refsOf(c)[0] ?? `#${c.id}`, holder: file ? String(file.created_by_name) : '', fault: file ? '' : (faults.get(currentDb())?.get(Number(c.id)) ?? 'not tried yet') })
+  }
+  return out
 }

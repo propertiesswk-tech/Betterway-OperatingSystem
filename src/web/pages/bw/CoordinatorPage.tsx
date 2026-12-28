@@ -90,6 +90,12 @@ export interface BankLoginEntry {
   history?: Array<{ at: string; by: string; event: string; fromStatus?: string; toStatus?: string; note?: string }>;
 }
 
+interface OnlyOnBoard {
+  ref: string;
+  holder: string;
+  fault: string;
+}
+
 /** Canonical bank statuses (same list the server uses). */
 const SCOPE_WORDS: Record<string, string> = {
   OWNER_ALL_COMPANY: 'All cases of the company',
@@ -270,6 +276,8 @@ export function CoordinatorPage() {
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [rows, setRows] = useState<CaseLoginItem[]>([]);
+  /** Cases of the board that are not on this list, with the reason. */
+  const [onlyOnBoard, setOnlyOnBoard] = useState<OnlyOnBoard[]>([]);
   const scope = getCaseLoginScope(user);
   const whose = useWhose(scope !== 'CREATOR_ONLY');
   // A case belongs to the person who opened it and to the coordinator who takes it to the bank.
@@ -324,9 +332,10 @@ export function CoordinatorPage() {
   const load = useCallback(async () => {
     if (!isLiveReload()) setLoading(true);
     try {
-      const res = await apiGet<{ ok?: boolean; caseLogins?: CaseLoginItem[] }>('/api/v1/case-logins?limit=500');
+      const res = await apiGet<{ ok?: boolean; caseLogins?: CaseLoginItem[]; onlyOnBoard?: OnlyOnBoard[] }>('/api/v1/case-logins?limit=500');
       const list = Array.isArray(res?.caseLogins) ? res.caseLogins : [];
       setRows(list);
+      setOnlyOnBoard(res?.onlyOnBoard ?? []);
       setActiveCaseId((prev) => (prev && list.some((c) => String(c.id) === String(prev)) ? prev : list[0]?.id ?? null));
     } catch (err) {
       toast.error(err);
@@ -704,6 +713,23 @@ export function CoordinatorPage() {
           </p>
         )}
       </SectionCard>
+
+      {onlyOnBoard.length > 0 && (
+        <div className="p-4 rounded-2xl border bg-[#FAF5E8] border-[#E6D6AA] text-[#5B4D2A] text-sm" data-testid="only-on-board" role="status">
+          <div className="font-bold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {onlyOnBoard.length === 1 ? '1 case' : `${onlyOnBoard.length} cases`} of All Mortgage Cases {onlyOnBoard.length === 1 ? 'is' : 'are'} not on this list
+          </div>
+          <ul className="mt-1.5 space-y-0.5">
+            {onlyOnBoard.slice(0, 10).map((c) => (
+              <li key={c.ref}>
+                <span className="font-mono">{c.ref}</span>: {c.holder ? `belongs to ${c.holder}, who is not in your team` : `its file could not be opened (${c.fault})`}
+              </li>
+            ))}
+            {onlyOnBoard.length > 10 && <li>and {onlyOnBoard.length - 10} more</li>}
+          </ul>
+        </div>
+      )}
 
       {/* Master-Detail Coordinator Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

@@ -6,6 +6,12 @@ Newest entries appear first. Any change that alters runtime behaviour, routes, e
 
 ## December 2026 — Betterway OS v5 (`5.0.0`)
 
+- **Every case of the board is on *Mortgage Applications*, without waiting for a timer:**
+  - **Before:** older cards got their file only from the hourly timer of the server. Where that timer does not run (`SCHEDULER_ENABLED=false`, or a server that sleeps between requests), nothing happened. A sales manager also did not see a case they had added for an advisor when another manager was named on it.
+  - **Now** the files are opened at every start and each time somebody opens *Mortgage Applications* (web and app). Two people at the same moment share one run. A card without a number gets one, and a date that cannot be read no longer stops its file.
+  - **Who sees what:** a Team Manager sees the files of the people in *My Team* and of every case they added, besides the ones with their own name on them. Advisors still see only their own.
+  - **Nothing is missing silently:** a case that is on the board and not on the list is named above the list, with the person it belongs to or the reason (`onlyOnBoard` in `GET /api/v1/case-logins`).
+  - Tests: `tests/board-cases.ts`.
 - **Daily work shows what is behind each number, and people can add numbers of their own:**
   - **Details:** press a number on *Daily Work & Plan* (web) or *Daily work* (app), such as *Calls 12* or *Finished tasks 3*, to see its lines with the client, a phone number to call, the bank or company, the case number, the result, the notes and the time. *My Team* shows the same lines.
   - **Finished work is in the list already:** a finished task carries its client, case number, description, last note, who gave it and the day it was due. The phone number of a lead is shown only to the advisor who has the lead. *My Work* has *Open* and *Finished*, with *Open again*. The task list of the app shows the newest finished tasks first, and many old ones no longer push open ones off the list. *Whole team* there now really shows the team; the tasks of the Owners stay with the Owners.
