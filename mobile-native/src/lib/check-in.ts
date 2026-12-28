@@ -1,5 +1,6 @@
 import * as Device from 'expo-device';
 import * as Location from 'expo-location';
+import * as Network from 'expo-network';
 import { Platform } from 'react-native';
 
 import { api } from './api';
@@ -28,9 +29,22 @@ export async function newPhotoTask(): Promise<PhotoTask> {
   return task;
 }
 
+/**
+ * Is the phone on a Wi-Fi, and which address did the router give it? Only a hint for the server: it learns a new
+ * internet address of the office from it when an Owner or the Office Admin checks in there.
+ */
+async function wifiNow(): Promise<{ wifi: boolean; ip?: string } | undefined> {
+  try {
+    const { type } = await Network.getNetworkStateAsync();
+    return type === Network.NetworkStateType.WIFI ? { wifi: true, ip: await Network.getIpAddressAsync() } : { wifi: false };
+  } catch {
+    return undefined;
+  }
+}
+
 /** Sends a check-in or a step of a visit, together with the key and the name of this phone. */
 export async function sendWithPhone<T>(path: string, body: Record<string, unknown>): Promise<T> {
-  return api<T>(path, { body: { ...body, phoneName: Device.modelName ?? undefined }, headers: await phoneHeaders() });
+  return api<T>(path, { body: { ...body, phoneName: Device.modelName ?? undefined, network: await wifiNow() }, headers: await phoneHeaders() });
 }
 
 export interface LivePlace {

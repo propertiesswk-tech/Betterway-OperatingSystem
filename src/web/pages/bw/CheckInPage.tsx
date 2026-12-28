@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Building2, CheckCircle2, Clock, IdCard, LogOut, MapPin, QrCode } from 'lucide-react';
-import { FIELD_REASONS, type MyCheckIn } from '@shared/check-in';
+import { Building2, CheckCircle2, Clock, IdCard, LogOut, MapPin, QrCode, Wifi } from 'lucide-react';
+import { FIELD_REASONS, officeInternetText, type MyCheckIn } from '@shared/check-in';
 import { apiGet, apiPost } from '../../lib/api';
 import { extractErrorMessage, ApiHttpError } from '../../lib/http-messages';
 import { useLiveReload } from '../../lib/live';
@@ -15,6 +15,9 @@ interface Today {
   branch: { wifi_ssid: string; address: string };
   schedule: { display: string };
   onOfficeWifiIp: boolean;
+  officeInternetSaved: boolean;
+  /** Owners and the Office Admin say which internet is the office's. */
+  keepsOfficeInternet: boolean;
   checkedInToday: boolean;
   checkedOutToday: boolean;
   mine: MyCheckIn;
@@ -54,6 +57,19 @@ export function CheckInPage() {
     void load();
   }, [load]);
   useLiveReload(load, ['attendance']);
+
+  async function saveInternet() {
+    setBusy('internet');
+    try {
+      await apiPost('/api/v1/attendance/office-network', await currentPlace());
+      toast.success('Saved. From now on this internet is the office.');
+      await load();
+    } catch (e) {
+      toast.error(e);
+    } finally {
+      setBusy('');
+    }
+  }
 
   async function send(what: string, payload: Record<string, unknown>, needsPlace: boolean) {
     setBusy(what);
@@ -117,6 +133,15 @@ export function CheckInPage() {
         </SectionCard>
       )}
 
+      {today.keepsOfficeInternet && !today.onOfficeWifiIp && (
+        <SectionCard title="Are you in the office now?" subtitle={`${today.officeInternetSaved ? 'This internet is not known as the office.' : 'The office internet is not saved yet, so check-ins wait for approval.'} If you are on the Wi-Fi ${today.branch.wifi_ssid}, save it here once.`} testId="save-office-internet">
+          <ActionButton variant="primary" icon={<Wifi className="h-4 w-4" />} loading={busy === 'internet'} disabled={!!busy} onClick={() => void saveInternet()}>
+            This is the office internet
+          </ActionButton>
+          <p className={`mt-2 text-xs ${MUTED}`}>Only Owners and the Office Admin see this. Your location is checked, and the Owners are told.</p>
+        </SectionCard>
+      )}
+
       {!inNow && (
         <>
           <SectionCard title="1. Your photo" subtitle="A new photo each time, with your face and the hand sign.">
@@ -140,7 +165,7 @@ export function CheckInPage() {
                   I am at the office
                 </ActionButton>
                 <p className={`text-xs ${MUTED}`}>
-                  {today.onOfficeWifiIp ? 'You are on the office internet. This counts at once.' : `You are not on the office internet (${today.branch.wifi_ssid}). Join it, or a manager approves your check-in.`}
+                  {officeInternetText({ ...today, names: today.branch.wifi_ssid })}
                 </p>
                 <ActionButton size="lg" className="w-full" icon={<QrCode className="h-4 w-4" />} loading={busy === 'scan'} disabled={!!busy} onClick={() => setMode('scan')}>
                   Scan the reception code

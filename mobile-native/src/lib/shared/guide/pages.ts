@@ -160,6 +160,7 @@ export const PAGE_GUIDES: PageGuide[] = [
       ['It says “waits for approval”', 'Your time is kept. The page shows the reason. When your manager, HR or an Owner approves it, it counts from the time you sent it.'],
       ['I have a new phone', 'Check in as usual. The first time it waits, and the manager accepts your new phone.'],
       ['My camera or location does not work', 'Press “My badge” and show it at reception. The Office Admin or HR scans it.'],
+      ['I am on the office Wi-Fi, but the page says I am not', 'The office got a new internet address. An Owner or the Office Admin presses “This is the office internet” on this page in the office, or checks in there with the phone app. Until then scan the reception code.'],
       ['It says that an app invents my location', 'Switch off the app that changes the location, also in the developer settings of the phone. The managers were told.'],
     ],
     buttons: {
@@ -171,6 +172,7 @@ export const PAGE_GUIDES: PageGuide[] = [
       'Outside the office': 'Opens the form for a day that starts somewhere else.',
       'Send for approval': 'Sends the photo, the place and the reason to your manager. | | It counts only after somebody approves it.',
       'Check out': 'Ends your working day now.',
+      'This is the office internet': 'Saves the internet address you use now as the office. | In the office, on the office Wi-Fi. | Only Owners and the Office Admin see it. Your location is compared with the office first.',
       'My badge': 'Shows your own code for reception. | When your camera or location does not work. | It changes every minute.',
       'Close the camera': 'Closes the camera. Nothing is sent.',
     },
@@ -187,7 +189,7 @@ export const PAGE_GUIDES: PageGuide[] = [
       'Under “Visits”, open the visit to see the way, the photo on arrival and the times.',
     ],
     cases: [
-      ['Everybody waits, also at the office', 'The office internet is not saved yet, or it has changed. An Owner or the Office Admin opens “Office internet” in the office and presses “This is the office internet”.'],
+      ['Everybody waits, also at the office', 'The office internet is not saved yet, or it has changed. An Owner or the Office Admin checks in at the office with the phone app, or opens “Office internet” there and presses “This is the office internet”.'],
       ['The photo shows somebody else', 'Do not accept it and talk to the person. The photo, the place and your answer are kept.'],
       ['The person called before and came later', 'Tick “The time was agreed” before you approve. It is then not late.'],
     ],

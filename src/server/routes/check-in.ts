@@ -1,19 +1,15 @@
 // The photo task, the approvals page and the office network. Checking in itself is /api/v1/attendance/checkin.
 import type { FastifyPluginAsync } from 'fastify'
-import { loadUser, type SessionUser } from '../auth'
-import { q } from '../db'
-import { checkInBoard, checkInPhoto, decideCheckIn, givePhoneKey, likelyOfficeNetworks, newPhotoTask, readPlace } from '../domain/check-in'
+import type { SessionUser } from '../auth'
+import { checkInBoard, checkInPhoto, decideCheckIn, givePhoneKey, keepsNetwork, likelyOfficeNetworks, newPhotoTask, officeNetworkChanged, readPlace } from '../domain/check-in'
 import { visitBoard } from '../domain/field-visits'
 import { changeOfficeNetworks, headOffice, metresBetween, officeNetworks, onOfficeNetwork, provenAddress } from '../domain/office-place'
-import { notify } from '../notify'
 import { bad, forbidden, todayStr } from '../util'
 import { kmText } from '../../shared/check-in'
-import { body, idOf, logAudit, reqCtx } from './helpers'
+import { body, idOf } from './helpers'
 import { canSeeTeamDay, roleOf } from './staff-day'
 
 const A = '/api/v1/attendance'
-const keepsNetwork = (user: SessionUser) => !user.party_id && ['OWNER', 'OFFICE_ADMIN'].includes(String(roleOf(user)))
-const ownerIds = () => q.all<{ id: number }>(`SELECT id FROM users WHERE active = 1 AND deleted_at IS NULL AND party_id IS NULL`).map(r => Number(r.id)).filter(id => roleOf(loadUser(id)!) === 'OWNER')
 const mayApprove = (user: SessionUser) => !user.party_id && (roleOf(user) === 'OWNER' || canSeeTeamDay(user))
 
 export const checkInRoutes: FastifyPluginAsync = async app => {
@@ -84,10 +80,7 @@ export const checkInRoutes: FastifyPluginAsync = async app => {
       }
       known = changeOfficeNetworks(address, true)
     }
-    logAudit(reqCtx(req), 'branches', 0, b.remove ? 'office-network-removed' : 'office-network-added', { known }, 'Office internet')
-    for (const id of ownerIds().filter(id => id !== Number(user.id))) {
-      notify(id, 'The office internet was changed', `${user.name} ${b.remove ? 'removed an address' : 'added an address'}. A check-in from the office internet counts at once.`, '/check-ins?tab=network', 'info')
-    }
+    officeNetworkChanged(req, known, b.remove ? 'removed' : 'added')
     return { ok: true, known }
   })
 }

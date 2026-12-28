@@ -19,7 +19,7 @@ const { buildApp } = await import('../src/server/app')
 const { config } = await import('../src/server/config')
 const { closeForgottenVisits } = await import('../src/server/domain/field-visits')
 const { forgetOldEvidence } = await import('../src/server/domain/check-in')
-const { networkOf } = await import('../src/server/domain/office-place')
+const { headOffice, networkOf, officeNetworks } = await import('../src/server/domain/office-place')
 const { attendanceMonth } = await import('../src/server/domain/attendance-month')
 const { attendanceFor } = await import('../src/server/routes/staff-day')
 const { addDays, todayStr } = await import('../src/server/util')
@@ -175,6 +175,43 @@ try {
     const page = await phone2.post(IN, { action: 'wifi_checkin', ...(await phone2.proof()) }, { ...LINE, headers: { ...advisor2.headers, 'x-bw-client': 'web', 'sec-fetch-mode': 'cors' }, cookies: { bw_phone: phone2.key } })
     assert.equal(page.json().waiting, false, page.body)
     fresh(advisor2.id)
+
+    // ---- The office gets a new internet address: the next Owner or Office Admin who checks in there teaches it ----
+    const NEW = { remoteAddress: '11.22.33.55' }
+    const ROUTER = { network: { wifi: true, ip: '10.255.254.31' } }
+    const known = () => officeNetworks()
+    assert.match(headOffice().wifi_ssid, /Betterway_Mortgage or Betterway_Guest/, 'both office networks are named')
+    fresh(admin.id)
+    // A colleague cannot teach it, also not with the right words: at home every hotspot can look like the office.
+    waits(await phone2.post(IN, { action: 'gps_checkin', ...ROUTER, ...(await phone2.proof()) }, NEW), /not on the office internet/)
+    assert.deepEqual(known(), ['11.22.33.44'])
+    assert.ok(q.val(`SELECT id FROM notifications WHERE user_id = ? AND title = 'The office internet is not known'`, admin.id), 'the people who can save it are told')
+    fresh(advisor2.id)
+    const teach = async (what: string, more: object, line: object = NEW, phone = adminPhone) => {
+      fresh(admin.id)
+      const res = await phone.post(IN, { action: 'gps_checkin', ...ROUTER, ...(await phone.proof()), ...more }, line)
+      assert.deepEqual(known(), ['11.22.33.44'], `${what}: ${res.body}`)
+    }
+    await teach('on mobile data', { network: { wifi: false } })
+    await teach('on another router', { network: { wifi: true, ip: '192.168.1.31' } })
+    await teach('an address that only looks like it', { network: { wifi: true, ip: '10.255.254.31.example.com' } })
+    await teach('an older app', { network: undefined })
+    await teach('at home', HOME)
+    await teach('an app that invents the location', { mocked: true })
+    await teach('a phone that does not say whether the location is real', { mocked: undefined })
+    await teach('a rough location', { accuracy_m: 900 })
+    await teach('a browser that says it is the app', {}, { ...NEW, headers: { ...adminPhone.headers, 'sec-fetch-mode': 'cors' } })
+    await teach('a second phone nobody has accepted', {}, NEW, await testPhone(app, admin.headers))
+    fresh(admin.id)
+    q.run(`DELETE FROM notifications WHERE user_id = ?`, owner.id)
+    const taught = await adminPhone.post(IN, { action: 'gps_checkin', ...ROUTER, ...(await adminPhone.proof()) }, NEW)
+    assert.equal(taught.json().waiting, false, taught.body)
+    assert.deepEqual(known(), ['11.22.33.44', '11.22.33.55'])
+    assert.ok(q.val(`SELECT id FROM notifications WHERE user_id = ? AND title = 'The office internet was changed'`, owner.id), 'the Owners are told')
+    const after = await phone2.post(IN, { action: 'wifi_checkin', ...(await phone2.proof()) }, NEW)
+    assert.equal(after.json().waiting, false, 'colleagues count at once on the new address')
+    fresh(advisor2.id)
+    fresh(admin.id)
 
     // The address is never taken from a header the sender wrote.
     const cfg = config as { trustProxy: boolean; behindCloudflare: boolean }

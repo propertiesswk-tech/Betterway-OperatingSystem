@@ -38,6 +38,9 @@ export interface AttendanceToday {
   schedule?: DutyScheduleInfo;
   /** The server sees the internet address of the phone itself; the app cannot claim it. */
   onOfficeWifiIp?: boolean;
+  officeInternetSaved?: boolean;
+  /** Owners and the Office Admin say which internet is the office's. */
+  keepsOfficeInternet?: boolean;
   /** Reception, HR and Owners may scan a colleague's badge. */
   scansBadges?: boolean;
   mine: MyCheckIn;
